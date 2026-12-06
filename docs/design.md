@@ -150,8 +150,17 @@ Archon にないため、arsenal が持つ機能:
 - `ARCHON_VERSION` ファイルに、次の 3 つを書く。
   - タグ `v0.18.0`
   - コミット `92f03ef6db1817fd582d862fd78bbd1dafaacc3d`（2026-12-06 に `git ls-remote` で確認。この日時点の最新リリース）
-  - 使用するリリース成果物ごとの SHA-256
-- インストール時は、バージョンを指定して成果物を取得し、SHA-256 を照合してから配置する。`curl | bash` によるインストールと、Docker の `:latest` タグは使わない。
+  - 使用するリリース成果物ごとの SHA-256。3 行目から、成果物 1 つを 1 行で、`sha256sum` の形（値、空白 2 つ、成果物の名前）で書く。値は、成果物を取得して計算した。書くのは、実際に使う OS と CPU の成果物だけにする（いまは `archon-linux-arm64`）。ほかで使うことになったら、その成果物の行を足す。
+- インストール時は、バージョンを指定して成果物を取得し、SHA-256 を照合してから配置する。`curl | bash` によるインストールと、Docker の `:latest` タグは使わない。手順は、次のコマンドで、リポジトリの最上位で実行する。`sha256sum -c` が照合に失敗すると、そこで止まり、配置しない。スクリプトにしないのは、版を入れるときに人が 1 回実行するだけで、`sha256sum -c` が照合と停止をするためである。
+
+  ```sh
+  f=archon-linux-arm64  # ARCHON_VERSION の 3 行目以降にある名前
+  d=$(mktemp -d)
+  curl -fL -o "$d/$f" "https://github.com/coleam00/Archon/releases/download/$(head -n 1 ARCHON_VERSION)/$f" &&
+    grep "  $f\$" ARCHON_VERSION | (cd "$d" && sha256sum -c -) &&
+    install -m 755 "$d/$f" ~/.local/bin/archon
+  ```
+
 - Archon が実行状態を保存するディレクトリ（`ARCHON_HOME`）は、arsenal 専用に 1 つ用意する。起動スクリプトが指定する（2.9）。
 - v0.18.0 は、終了した実行の成果物とログを、デフォルトで 14 日後に削除する。未回答の質問や待機中の実行は削除しない。残したい記録は、各 weapon の最後のステップで、非公開の保存先へコピーする（6.3）。保持日数は設定に明示する。
 
