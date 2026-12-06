@@ -271,8 +271,9 @@ Archon に在るので、自作をやめて任せる物:
 | 依頼の状態のボード | works-dispatch |
 | 持ち主への知らせ（電話への通知など） | works-dispatch |
 | workflow の定義と実行 | arsenal（Archon） |
-| 実行中の問いの状態 | arsenal（Archon） |
-| 答えの記録（台帳の行） | works-dispatch |
+| 持ち主への問いと答え（正本） | works-dispatch の芯 |
+| 実行を止めて答えを待つ印 | arsenal（Archon） |
+| 依頼を取る印（期限つき） | works-dispatch の芯 |
 | 部品・観点・関門・記録 | arsenal |
 
 ### 2.2 流れ
@@ -303,8 +304,13 @@ sequenceDiagram
 ```
 
 - 依頼を受ける: works-dispatch の依頼 1 件を Archon のアイテム 1 件にする。アイテムの鍵は works-dispatch の依頼の id にし、両方の記録を突き合わせられるようにする。起こすのは `archon workflow run <workflow> --item <依頼の id> --input … --detach --json` で、実行の id が返る（v0.18.0 の `--help` で確かめた。`--detach` を付けないと人向けの文字が混ざり、機械で読めない）。
-- 問い: 実行が止まっている間の問いの正本は Archon に置く。works-dispatch は問いを台帳に載せるが、Archon の問いの id を持つ写しとして載せる。問いの状態を 2 か所に割らない（前の工場の構想で「半分だけ預ける」案を選ばなかった訳と同じ）。つなぎは `archon workflow attention --watch --protocol --json --all` を流し続け、問いの `ref` を鍵に、まだ載せていない問いを works-dispatch に載せる（途中で切れても、cursor から読み直せる）。答えは works-dispatch の台帳に追記してから、つなぎが `archon workflow answer --occurrence <id> --as works-dispatch --json` で Archon に渡す。`--occurrence` で 1 回の停止に固定するので、2 度答えても後のほうは断られる。
-- 重大度: 問いには重大度（止まっていて急ぐ・今日中・いつでも）を付ける。どの重大度を電話に通知するかは works-dispatch が決める（Gas Town の、重大度で段を踏んで人へ上げる作りを借りる。段の振り分けは works-dispatch の側）。
+- 問い: 持ち主への問いの正本は works-dispatch の芯に置き、Archon の問いの id（`ref`）を芯の問いに結ぶ。Archon の問いは、実行を止めて答えを待つための印として使う。決め手は、同じ問いに電話のアプリ（Memoria）や Muse からも答えられるようにするには、答えの口を芯の 1 か所にまとめる必要があること（works-dispatch のタスクの API の設計 <https://github.com/raiki61/claude-plugins/blob/main/works-dispatch/docs/specs/2026-12-06-task-api-and-phone-notify-design.md> の 3。司令塔の見立てと同じ。技術の選び方なので、正本を 1 つにする業界の定石で決めた）。
+  - つなぎは `archon workflow attention --watch --protocol --json --all` を流し続け、まだ芯に無い問いを芯に載せる（途中で切れても、cursor から読み直せる）。
+  - 答えは芯で閉じる（`--settle` か API の `POST /api/v1/questions/<問いの番号>/settle`）。つなぎは芯で閉じた問いを見て、`archon workflow answer --occurrence <id> --as works-dispatch --json` で Archon に渡す。`--occurrence` で 1 回の停止に固定するので、2 度渡しても後のほうは断られる。
+  - Archon の側の答えの口（Web の画面・Slack・CLI で人が直に答える）は使わない。答えが 2 か所から入ると、正本が割れるため。
+  - 食い違い（works-dispatch に頼む所）: 今の芯の持ち主の問いは、結果報告の頭書きの `[[open]]` からだけ生まれる。実行の途中で、タスクを閉じずに問いだけを載せる口が要る。それが入るまでは、つなぎは途中の問いを `--deliver` の `[[open]]` で返し、答えの後の続きは `--again` で返す。
+- 重大度: 問いには、芯の `[[open]]` の `severity`（`P0` 止まっていて答えまで進めない・`P1` 今日中・`P2` それ以外）を付けて載せる。どの重大度を電話に通知するかは works-dispatch が決める（同じ設計の 4 と 6）。
+- 依頼を取る: つなぎは workflow を起こす前に、芯の取る操作（`--claim <依頼の id> --claimant arsenal` か API の `POST /api/v1/tasks/<番号>/claim`。期限つきで 1 者だけ）で依頼を取る。取れなければ起こさない。Archon の実行が終わるまで（人の答えを待って止まっている間も）、つなぎが `--heartbeat` で期限を延ばし、結果を返したら `--release` で外す。Archon の「1 つのアイテムで同じ workflow の実行は 1 本」の決まりは arsenal の中の重なりだけを防ぐので、ほかの取り手（Memoria・Muse・サーバー）との取り合いは芯の取る操作で防ぐ。
 - 結果を返す: 各 workflow の最後の script のノードが、固定の形（`contracts/result.schema.json`）の結果を書く。つなぎは `archon workflow result <実行の id> --json` で読み、works-dispatch の結果報告にする。
 - 依存の向き: arsenal のつなぎは works-dispatch の口を知る。works-dispatch は arsenal の中身を知らず、「workflow の名前と入力の JSON を渡すと、結果と問いが返る」ことだけを知る。
 - works-dispatch の芯の口が固まるまでは、つなぎは今の works-dispatch の CLI（依頼・結果報告の命令）を呼ぶ。口が固まったら、つなぎの中だけを書き換える。
