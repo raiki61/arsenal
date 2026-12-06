@@ -7,7 +7,7 @@
 # 見出しと説明は英語、書く中身は日本語にする（オーナーの判断）。
 # コマンド（gh issue create）で作るときは、この形は適用されない。同じ見出しで本文を書く。
 name: Task
-description: One unit of work for arsenal. Write the content in Japanese.
+description: One unit of work for arsenal.
 body:
   - type: checkboxes
     id: preflight
