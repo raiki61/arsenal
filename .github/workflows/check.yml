@@ -35,12 +35,36 @@ jobs:
       - run: bun run check
       - run: bun run test
 
+  # core/ だけを空の場所に写し、core/ の依存だけを入れて、型検査とテストを通す（開発ルール 4.6、「検査の書き方」）。確かめる性質は 2 つである。
+  # - core/ は、実行ツールのアダプターと AI のアダプター（ほかの区画）が無くても、型検査とテストが通る。ほかの区画を参照すると、tsc が失敗する。
+  # - core/ は、外部のパッケージを import しない。入れるのは型の道具（typescript、@types/bun）だけなので、ほかの import は tsc が失敗する（TS2307）。
+  # 止められない例: core の中で、process.env から Archon の名前の値を読むこと（型検査は通る）。型だけのパッケージを core/package.json に足すこと（差分で見る）。
+  core-alone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: cp -R core "$RUNNER_TEMP/core"
+      - run: bun install --frozen-lockfile
+        working-directory: ${{ runner.temp }}/core
+      - run: bunx tsc
+        working-directory: ${{ runner.temp }}/core
+      - run: bun test
+        working-directory: ${{ runner.temp }}/core
+
   # main の保護ルールの必須チェックは、このジョブ 1 つだけにする。
   # GitHub は、飛ばされたジョブを成功として扱う。そのため、ほかのジョブの結果をここで判定し、
   # 成功以外（失敗、取り消し、飛ばし）をすべて失敗にする。ジョブを足したら、needs に足す。
   ci:
     if: always()
-    needs: [lint]
+    needs: [lint, core-alone]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

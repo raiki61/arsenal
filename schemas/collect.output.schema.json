@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "base": { "type": "string" },
+    "fork": { "type": "string" },
+    "diff_path": { "type": "string" },
+    "untracked": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["base", "fork", "diff_path", "untracked"]
+}

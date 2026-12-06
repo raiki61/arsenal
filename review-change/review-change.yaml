@@ -1,0 +1,57 @@
+# ワークフロー「変更をレビューする」。読むだけで、対象のリポジトリを書き換えない（設計書の 5.1）。
+# 外へ出す操作（push、PR の作成、コメントの投稿）はしない（開発ルール 3.5）。
+# 結果は、review の出力（指摘の配列）を、宣言した結果として返す。ほかのワークフローから workflow: で呼んで読める。
+name: review-change
+description: >-
+  Review the change on the current branch: the diff from where it forked off the base branch,
+  uncommitted changes and new untracked files included. Reads only; changes no file.
+  Returns the findings as JSON. Run it with --no-worktree to review work in progress as it is.
+returns: review
+nodes:
+  # output_format は、schemas/collect.output.schema.json と同じにする（検査 output-format-matches-schema）。
+  - id: collect
+    script: collect
+    runtime: bun
+    output_format:
+      type: object
+      properties:
+        base: { type: string }
+        fork: { type: string }
+        diff_path: { type: string }
+        untracked: { type: array, items: { type: string } }
+      required: [base, fork, diff_path, untracked]
+
+  # プロンプトを、facets/ と steps/review.json から組み立てる（docs/specs/prompt-assembly.md の 6 章）。
+  - id: assemble-review
+    script: assemble
+    runtime: bun
+    depends_on: [collect]
+    with: { step: review, change: $collect.output }
+    output_format:
+      type: object
+      properties: { prompt: { type: string } }
+      required: [prompt]
+
+  # AI のステップの設定は、設計書の 2.9 で決めた。
+  - id: review
+    depends_on: [assemble-review]
+    context: fresh
+    model: "@review"
+    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（開発ルール 3.5、5.1）。
+    allowed_tools: [Read, Grep, Glob]
+    prompt: $assemble-review.output.prompt
+    # output_format は、schemas/review.output.schema.json と同じにする（検査 output-format-matches-schema）。
+    output_format:
+      type: object
+      properties:
+        findings:
+          type: array
+          items:
+            type: object
+            properties:
+              path: { type: string }
+              excerpt: { type: string, pattern: "^[^\\n]*$" }
+              problem: { type: string, pattern: "^[^\\n]*$" }
+              reason: { type: string, pattern: "^[^\\n]*$" }
+            required: [path, problem, reason]
+      required: [findings]

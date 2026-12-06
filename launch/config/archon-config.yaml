@@ -1,4 +1,5 @@
 # 起動スクリプトが、weapon の起動（workflow run）のときに --config で渡す。理由は docs/specs/launch.md の 4 章。
+# launch/ の直下ではなく config/ に置く。arsenal はパックなので、Archon は、根の直下のフォルダの直下の YAML を、すべてワークフローとして読み、読めないと `workflow list` と `workflow test` が失敗する（検証 13）。
 # 既定のアシスタント。専用フォルダの初回の準備を、プロバイダーの導入 1 つにするため。Archon が既定で claude を選ぶようになったら外せる。
 assistant: claude
 assistants:
@@ -6,3 +7,7 @@ assistants:
     # AI のステップが読む設定の範囲を、空にする。呼び出し元の設定フォルダと対象のリポジトリの、指示ファイル、フック、設定を入れないため（検証 7、検証 11、検証 12）。
     # Archon が、呼び出し元と対象のリポジトリの設定を読まない既定を持ったら外せる。
     settingSources: []
+# モデルと effort の別名。ステップには別名だけを書き、値はここで替える（設計書の 2.9）。
+aliases:
+  # 変更を読んで、指摘を集める役（review-change）。見落としが、後の修正の質を決めるので、上位のモデルで深く考えさせる。費用か時間で困ったら下げる。
+  "@review": { provider: claude, model: opus, effort: high }

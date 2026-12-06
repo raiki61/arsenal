@@ -25,17 +25,26 @@ function checkTree(files: Record<string, string>): string[] {
 }
 
 // 例。file に text を置くと、errors のとおりに報告される。見落としが見つかったら、テストを足さずに、ここに例を足す。
+const plugin = JSON.stringify({ entrypoints: { wf: "wf/wf.yaml" } });
 const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "facets/bad.sh", text: "# コード\n", errors: ["facets/bad.sh: error[content-is-not-code]"] },
   { file: "core/bad.sh", text: "# TypeScript 以外\n", errors: ["core/bad.sh: error[code-is-typescript]"] },
-  { file: "core/names.ts", text: "const dir = process.env.ARTIFACTS_DIR;\n", errors: ["core/names.ts:1: error[core-no-runtime-names]"] },
-  // 通る例（誤って失敗させたことがある）: Archon と関係のない名前と、区画の名前と同じ語
-  { file: "core/ok.ts", text: 'export const MAX_INPUTS = 3;\nexport const kinds = ["lint", "launch"];\n', errors: [] },
-  { file: "core/upward.ts", text: 'import { run } from "../.archon/workflows/x/scripts/run";\n', errors: ["core/upward.ts:1: error[core-no-upward-import]"] },
-  { file: ".archon/workflows/x/scripts/config.ts", text: "export const env = { CLAUDE_CONFIG_DIR };\n", errors: [".archon/workflows/x/scripts/config.ts:1: error[config-dir-not-set]"] },
+  { file: "core/bun.lock", text: "{}\n", errors: [] },
+  { file: ".shared/scripts/config.ts", text: "export const env = { CLAUDE_CONFIG_DIR };\n", errors: [".shared/scripts/config.ts:1: error[config-dir-not-set]"] },
   { file: "launch/arsenal.test.ts", text: "export {};\n", errors: [] },
   { file: "facets/holes.md", text: "差分は {{diff}} を見ること。\n", errors: ["facets/holes.md:1: error[facet-no-holes]"] },
-  { file: ".archon/workflows/x/prompt.md", text: "範囲は $scope.output.summary のとおり。\n", errors: [".archon/workflows/x/prompt.md:1: error[prompt-no-node-names]"] },
+  // ワークフローのフォルダは、archon-plugin.json の entrypoints から求める。
+  { file: "archon-plugin.json", text: plugin, errors: [] },
+  { file: "wf/bad.sh", text: "# 宣言したワークフローのフォルダも、アダプターである\n", errors: ["wf/bad.sh: error[code-is-typescript]"] },
+  {
+    file: "wf/wf.yaml",
+    text: "name: wf\nnodes:\n  - id: x\n    output_format: { type: object, properties: { a: { type: string } } }\n",
+    errors: ["wf/wf.yaml（x）: error[output-format-matches-schema]"],
+  },
+  { file: "schemas/x.output.schema.json", text: '{ "type": "object", "properties": { "a": { "type": "number" } } }', errors: [] },
+  { file: "steps/x.json", text: '{ "output_contract": "c" }', errors: [] },
+  // 拾うのは「- `名前`:」の行だけである。本文の中で触れた `other` は見ない（約束した書き方）。
+  { file: "facets/output-contracts/c.md", text: "`other` に触れてよい。\n\n- `a`: ある。\n- `b`: 無い。\n", errors: ["facets/output-contracts/c.md:4: error[contract-fields-in-schema]"] },
 ];
 const expected = cases.flatMap((example) => example.errors);
 

@@ -25,3 +25,13 @@ updates:
     groups:
       tools:
         patterns: ["*"]
+  # core/ の型の道具の版（core/package.json と core/bun.lock）。core/ は独立したパッケージなので、別に上げる。根の版と同じ月にそろう。
+  - package-ecosystem: bun
+    directory: /core
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      core-tools:
+        patterns: ["*"]

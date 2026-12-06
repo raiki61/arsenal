@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "kind": "workflow-pack",
+  "name": "arsenal",
+  "owner": "raiki61",
+  "compatibility": { "archon": "0.18.0" },
+  "description": "Workflows for review and fix loops, built from Archon-independent prompt facets",
+  "skill": { "name": "arsenal", "path": "skill/arsenal" },
+  "entrypoints": {
+    "review-change": "review-change/review-change.yaml"
+  }
+}

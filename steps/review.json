@@ -1,0 +1,7 @@
+{
+  "persona": "reviewer",
+  "policies": ["review"],
+  "instruction": "review",
+  "output_contract": "findings",
+  "inputs": ["change"]
+}

@@ -2,7 +2,7 @@
 
 仕事を weapon にして AI に回させ、使うほど貯まる武器庫
 
-weapon は、名前を 1 つ指定して起動できる作業の単位である（例: 文書の初見レビュー）。中身は、Archon（ワークフロー実行ツール）のワークフローで書く。貯まるのは、weapon と、その部品（プロンプトの部品、レビュー観点、合否判定のコード）。
+weapon は、名前を 1 つ指定して起動できる作業の単位である（例: 変更のレビュー）。中身は、Archon（ワークフロー実行ツール）のワークフローで書く。貯まるのは、weapon と、その部品（プロンプトの部品、レビュー観点、合否判定のコード）。
 
 ## 必要なもの
 
@@ -11,6 +11,29 @@ weapon は、名前を 1 つ指定して起動できる作業の単位である�
 - Claude の認証: weapon の中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.9）。認証は、普通のログインか、環境変数で用意する。arsenal は、呼び出し元の物をそのまま使い、方法を決めない（[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。
 
 bun と Archon は、自動では入れない。
+
+## 使い方
+
+使えるワークフローは、`archon-plugin.json` の `entrypoints` にある（いまは `review-change`。ブランチの変更を読み、指摘を JSON で返す。読むだけで、ファイルを書き換えない）。作業の対象のリポジトリで、arsenal の起動スクリプトを打つ。対象のリポジトリに、arsenal を入れる必要はない。
+
+```sh
+bun <arsenal の場所>/launch/arsenal.ts provider add claude   # 初回だけ
+bun <arsenal の場所>/launch/arsenal.ts workflow run review-change --no-worktree --detach --json   # 実行 ID（runId）が返る
+bun <arsenal の場所>/launch/arsenal.ts workflow wait <実行 ID> --json
+bun <arsenal の場所>/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json   # result.value が結果
+```
+
+- `--no-worktree` を付けると、いまの作業ツリー（コミットしていない変更を含む）をそのまま見る。付けないと、Archon が基準のブランチから横の作業ツリーを作って動かす。
+- 成否は、結果の JSON の `status` と `outcome` で見る。終了コードでは見ない。
+- 細かい手順（質問への回答、横の作業ツリーの片付け）は、[方式設計書](docs/design.md) の 3.3 にある。
+
+Claude Code の会話の中から使うときは、入口の手順書（スキル）を、自分のスキルのフォルダにシンボリックリンクで置く。会話で「arsenal で変更をレビューして」のように頼むと、手順書に沿ってワークフローを起動し、結果を受け取る。
+
+```sh
+ln -s <arsenal の場所>/skill/arsenal ~/.claude/skills/arsenal
+```
+
+`archon skill add --pack` は使えない。GitHub から導入したパックにしか効かず、書き込み先が対象のリポジトリになるためである（[検証記録](docs/trials.md) の検証 13）。
 
 ## 文書
 

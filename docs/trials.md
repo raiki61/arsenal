@@ -4,16 +4,17 @@
 
 検証には、検証用の使い捨てリポジトリを使った。使った道具の版は、次のとおりである。結果は、この版での動きである。版が変わると、結果も変わりうる。Archon の版を上げるときに確かめ直すものは、設計書の 1.3 の手順にある。
 
-| 道具                                                | 版                                              |
-| --------------------------------------------------- | ----------------------------------------------- |
-| Archon                                              | v0.18.0（リリースバイナリ。SHA-256 を照合済み） |
-| Archon が AI を呼ぶのに使う部品（Claude Agent SDK） | 0.3.327                                         |
-| Claude Code                                         | 2.1.337                                         |
-| モデル（検証 7 から検証 12）                        | claude-haiku-5-5                                |
-| モデル（検証 10 の、モデルの指定の確認だけ）        | claude-sonnet-5-5                               |
-| bun                                                 | 1.4.5                                           |
-| git                                                 | 2.43.0                                          |
-| OS                                                  | Linux                                           |
+| 道具                                                | 版                                                |
+| --------------------------------------------------- | ------------------------------------------------- |
+| Archon                                              | v0.18.0（リリースバイナリ。SHA-256 を照合済み）   |
+| Archon が AI を呼ぶのに使う部品（Claude Agent SDK） | 0.3.327                                           |
+| Claude Code                                         | 2.1.337                                           |
+| モデル（検証 7 から検証 12）                        | claude-haiku-5-5                                  |
+| モデル（検証 10 の、モデルの指定の確認だけ）        | claude-sonnet-5-5                                 |
+| モデル（検証 13）                                   | claude-opus-5-5（別名 `@review`。effort は high） |
+| bun                                                 | 1.4.5                                             |
+| git                                                 | 2.43.0                                            |
+| OS                                                  | Linux                                             |
 
 ## 検証 1: 値をファイルで渡し、AI に読ませる
 
@@ -479,3 +480,47 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - 普通のログイン（設定フォルダへの保存）での認証。検証した端末には、ログインの保存が無かった。
 - API キー、ゲートウェイ、Bedrock、Vertex、Foundry での認証。
 - 範囲が空のときに、ステップの `skills:` に書いた、設定フォルダのスキルが渡るか。
+
+## 検証 13: 1 本目のワークフロー（変更をレビューする）を、別のリポジトリで動かす
+
+目的: 1 本目のワークフロー（`review-change`。設計書の 5.1）が、起動スクリプトを通して名前 1 つで起動でき、結果を JSON で受け取れるか。別のリポジトリに arsenal を入れずに動くか。組み立てたプロンプトに Archon の記号が残らないか。あわせて、この作りが頼る、Archon の文書に無い動きを記録する（開発ルール 4.4）。
+
+方法: 使い捨ての対象のリポジトリを作った（ローカルの bare リポジトリをリモートに持つ。`.archon/` は持たない）。根の `AGENTS.md` に「公開する関数には、テストを書く」という決まりを置き、作業のブランチに、引き算の引数を逆にした関数を足すコミット 1 件と、その関数を正しく説明した、追跡されていない文書 1 つを置いた。起動スクリプトは、使い捨てのホームディレクトリ（`HOME`）で動かし、専用フォルダもその下に作らせた。認証は、OAuth トークンを環境変数で渡した。
+
+### 結果（その場で動かす。実機で確かめた事実）
+
+- `bun <arsenal>/launch/arsenal.ts workflow run review-change --no-worktree --detach --json`、`workflow wait <実行 ID> --json`、`workflow result <実行 ID> --project-of <実行 ID> --json` の順で、結果を JSON で受け取れた。状態は完了（`status: completed`）で、指摘の配列は `result.value.findings` にあった。
+- 開始から完了まで約 15 秒、費用は約 0.06 ドルだった（入力は約 2.6 万トークン。うち、キャッシュの読み込みが約 1.9 万、書き込みが約 0.5 万。出力は約 1,200）。AI のステップは、新しい会話（`fresh`）で、`claude-opus-5-5`、effort high で動いた。
+- 指摘は 2 件だった。引数が逆の計算（`excerpt` は、ファイルの行と一致した。根拠に、追跡されていない文書の説明を挙げた）と、`AGENTS.md` の決まりに反するテストの不足である。決まりは、ポリシーのファセットの指示で、AI が自分で `AGENTS.md` を探して読んだ。
+- AI のツールの呼び出しは、Read が 3 回（差分のファイル、追跡されていない文書、`AGENTS.md` の順）と Glob が 1 回だった。パスで渡した差分のファイル（`collect/change.diff`）は、最初に読まれた。
+- 対象のリポジトリの作業ツリーは、変わらなかった（実行の前後の `git status --porcelain` が同じ）。
+- 生成したプロンプトの記録（作業ディレクトリの `review/prompt.md`）に、検査 `facet-no-holes` と同じ正規表現で探した記号（`{{`、`$INPUTS`、`$ARTIFACTS_DIR`、`$<名前>.output` など）は、0 件だった。共通の値は宣言していないので、「入力」の `run` は空のオブジェクトだった。
+- 起動のたびに、Archon は、ラッパーが環境変数 `ARCHON_CLI_COMMAND` を読むことを「バインディングに無い」と警告する。警告だけで、実行は止まらない。
+- 前の試作（PR #14）では、指摘の行の番号を求めると、AI は、ファイルを開かずに差分の中の位置から数え、6 行目の箇所を 11 行目と答えた。行の番号をやめ、箇所をそのまま写させる形（`excerpt`）にすると、ファイルの行と一致した。
+
+### 結果（値の届き方。前の試作と、この作業の準備で確かめた事実。Archon の文書に無い）
+
+- Archon は、`with:` の値と、宣言した入力を、どちらも環境変数 `INPUTS_<名前>` でスクリプトに渡す。名前は大文字にされ、ハイフンは下線になる。オブジェクトは JSON の文字列で、文字列はそのまま届く。
+- 宣言した入力は、スクリプトから、元の名前（ハイフンを含む）と、既定値を足した値で読める。環境変数 `ARCHON_CLI_COMMAND`（JSON の配列）に `workflow get <環境変数 WORKFLOW_ID> --json` を付けて実行し、`metadata.inputs` を読む。値は文字列である（`--input pr-number=12` は `"12"`）。Archon の文書には、「実行の開始時に `$INPUTS` の全体を、実行のメタデータに書く」とだけある。ラッパーは、この動きで、共通の値とステップの結果を見分ける。この実行でも、`metadata.inputs` を読んで、空の `run` を作った。
+
+### 結果（パックの置き方。実機で確かめた事実。Archon の文書に無い）
+
+1. 根の `archon-plugin.json`（`kind: workflow-pack`）の `entrypoints` は、「根の直下のフォルダ/ファイル.yaml」の形しか受け付けない。`.archon/workflows/...` を書くと宣言が無効になり、`.archon/` しか写されず、スクリプトから `core/` を読めない（前の試作で確かめた）。
+2. 宣言が有効なまま `.archon/workflows/arsenal/` も残すと、同じパックが 2 つあるとして、どちらも読まれない（前の試作で確かめた）。
+3. ワークフローのフォルダを根の直下に、共有のスクリプトを根の `.shared/scripts/` に置くと、写されたコピーで、スクリプトから `core/` と `facets/` などを相対パスで読めた。この実行でも、組み立ては、写されたコピーの `steps/` と `facets/` を読んだ。
+4. `.shared/scripts/<名前>.ts` は、`script: <名前>` で呼べた（組み立てのラッパー）。Archon の文書は、`.shared/` を「`script:` の対象にはならない」としており、文書と違う。文書どおりの置き場（`<ワークフローのフォルダ>/scripts/`）は、そのワークフローだけが使うスクリプト（`collect`）に使った。
+5. Archon は、パックの根の直下のフォルダの、直下の YAML を、すべてワークフローとして読む。`launch/archon-config.yaml` が「`name` が無い」として読み込みの失敗になり、`workflow list` は失敗を表示し、`workflow test` は、例が通っても終了コード 1 になった。1 段深い YAML（`launch/config/archon-config.yaml`、`fixtures/*.stubs.yaml`）と、ドットで始まるフォルダ（`.github/`）の中は読まない。ドットで始まるファイル（`launch/.x.yaml`）は読む。そこで、設定を `launch/config/` に移した。
+
+### 結果（AI を呼ばない確認。実機で確かめた事実）
+
+- `workflow test` は、例（`fixtures/*.stubs.yaml`）を、プロジェクトの `.archon/workflows/` の下と、専用フォルダの `workflows/` の下と、同梱のワークフローからしか探さない。根に置いたパックの例は、名前でもパスでも見つからない（`No workflow in any discovery scope declares fixtures`）。専用フォルダの `workflows/` に置いたシンボリックリンクも、たどらない。
+- git が管理するファイルを、使い捨てのプロジェクトの `.archon/workflows/arsenal/` に写し、そこで起動スクリプトを通して `workflow test review-change` を実行すると、例が通り、終了コードは 0 だった（手順は設計書の 1.3）。AI のステップのプロンプトの参照を、わざと別のノードの出力に替えると、例は失敗した。
+- `bun launch/arsenal.ts validate workflows review-change` は、`Unknown alias '@review'` で失敗する。別名は、起動スクリプトが `workflow run` のときだけ `--config` で渡す設定にあり、`validate` は `--config` を受け付けない（`--config can only be used with workflow run, trigger fire, trigger schedule, or pack bindings.`。前の試作で確かめた）。
+- 定義をわざと壊して、`workflow test` が止まるかを見た（前の試作で確かめた）。存在しないノードへの `depends_on`、存在しないプロンプトのファイル、存在しないスクリプト、存在しないノードの出力の参照、存在しないノードを指す `returns:`、`context:` に許されない値、YAML の書式の誤りの 7 つは、どれも終了コード 1 で失敗した。キーの綴りの誤り（`allowd_tools`）は、`workflow test` では通り、`validate workflows` でも警告だけだった。
+- 結果は `returns:` で返る。一時的な親のワークフローから `workflow:` ノードで呼ぶと、次のスクリプトのノードで、子が宣言した結果を読めた（前の試作で確かめた）。
+
+### 結果（入口の手順書。実機で確かめた事実）
+
+- `archon skill add --pack arsenal` も、arsenal のパスを渡しても、「導入されていない（`archon plugin add` で入れる）」として失敗した。`archon plugin add` は、GitHub のリポジトリだけを受け付ける。`archon skill add` は、手順書を、対象のリポジトリの `.claude/skills/` と `.agents/skills/` に書き込む。
+- 手順書のフォルダ（`skill/arsenal/`）を、Claude Code の設定フォルダの `skills/` に、シンボリックリンクで置くと、会話から手順書を使えた。手順書の中の `${CLAUDE_SKILL_DIR}` は、リンクのパスに置き換わる。
+- 手順書に「`<arsenal>` は `${CLAUDE_SKILL_DIR}/../..`」とだけ書くと、AI（claude-haiku-5-5 で試した）は `..` を文字の上で縮め、設定フォルダを arsenal の場所だと取り違えた。シェルの `realpath "${CLAUDE_SKILL_DIR}/../.."` は、リンクをたどって arsenal のリポジトリの根を返す。そこで、手順書に、`realpath` で求めるよう書いた。作業ディレクトリの外への `cd` は、Claude Code に拒まれたので、`cd` は使わない。

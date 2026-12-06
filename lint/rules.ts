@@ -10,10 +10,14 @@
 //   premise  前提。何が起きたら、この検査を外せるか
 //   added    入れた日
 //
-// 検査の形は 3 つだけにする。足す前に、この 3 つで書けないかを調べる。
+// 検査の形は 4 つだけにする。足す前に、この 4 つで書けないかを調べる。
 //   allow    そのディレクトリに置いてよいファイルの形を決め、それ以外を失敗させる
 //   forbid   ファイルの全文に、その語が出たら失敗させる
 //   maxLines 行数の上限（per: "dir" は合計、"file" は 1 本ごと）
+//   across   ファイルをまたいで、解釈した後の構造を比べ、違反の場所を返す。ほかの 3 つは 1 ファイルずつ見るので、
+//            2 つのファイルの食い違い（YAML とスキーマなど）を書けないため、足した
+// adapter: true の定義は、dir に加えて、実行ツールのアダプターのほかのディレクトリにも当てる。
+// どのディレクトリがアダプターかは、archon-plugin.json（ワークフローのフォルダと手順書の置き場の正本）から求める（adapterDirs）。
 // forbid が全文を見るのは、構文の種類（識別子、文字列、コメントなど）を並べて見る形だと、
 // 並べ忘れた種類の書き方がすり抜けるためである。構文を見る道具を使っていたときに、実際に起きた。
 import { lstatSync, readFileSync } from "node:fs";
@@ -21,19 +25,20 @@ import { join } from "node:path";
 
 type Meta = { id: string; message: string; note: string; fact: string; premise: string; added: string };
 // 形は、1 つの定義に 1 つだけ書ける。2 つ書くと、片方が調べられないままになるので、型で止める。
+// across は、git が管理するファイルの一覧と、ファイルを読む関数を受け取り、違反の場所を返す。読めないファイルは、read が報告して undefined を返す。
+type Across = (files: string[], read: (file: string) => string | undefined) => string[];
 type Shape =
-  | { allow: RegExp; files?: never; forbid?: never; maxLines?: never }
-  | { files: RegExp; forbid: RegExp; allow?: never; maxLines?: never }
-  | { files: RegExp; maxLines: number; per: "dir" | "file"; allow?: never; forbid?: never };
-export type Rule = Meta & { dir: string } & Shape;
+  | { allow: RegExp; files?: never; forbid?: never; maxLines?: never; across?: never }
+  | { files: RegExp; forbid: RegExp; allow?: never; maxLines?: never; across?: never }
+  | { files: RegExp; maxLines: number; per: "dir" | "file"; allow?: never; forbid?: never; across?: never }
+  | { across: Across; allow?: never; files?: never; forbid?: never; maxLines?: never };
+export type Rule = Meta & { dir: string; adapter?: true } & Shape;
 
 const added = "2026-12-06";
 // 複数の定義が、同じ事実を根拠にしている。
 const spread =
   "旧ファクトリーは、Archon に依存する書き方が全体に広がり、Archon の変更に追従できなくなった。プロンプトでは、Archon の記法が 107 ファイル、895 か所にあり、記法の 1 つが廃止されたとき、数十ファイルが読み込めなくなった。";
-const TS = /\.ts$/;
 const SOURCE = /(?<!\.test)\.ts$/; // 行数は、テストを除いて数える
-const CODE = /(?<!\.test)\.(ts|json)$/; // 禁止する語の検査で使う。テストは、禁止する語を例として書くことがあるので除く
 const JSON_FILE = /\.json$/;
 const NODE_OUTPUT = "\\$[A-Za-z_][A-Za-z0-9_-]*\\.output";
 const MD = /\.md$/;
@@ -43,7 +48,7 @@ const content = (dir: string, allow: RegExp, what: string): Rule => ({
   dir,
   allow,
   message: `${dir}/ に、${what} 以外のファイルがある。理由: 内容の区画には文書とデータだけを置き、コードを置かない。`,
-  note: "直し方: コードは core/ に移す。Archon から呼ぶ薄いスクリプトなら .archon/ に置く。",
+  note: "直し方: コードは core/ に移す。Archon から呼ぶ薄いスクリプトなら .shared/scripts/ に置く。",
   fact: "旧ファクトリーは、プロンプトやスキーマと同じ場所に、コードを置いていた。",
   premise: `${dir}/ を ${what} 以外の形式で持つと決めたら見直す。`,
   added,
@@ -71,8 +76,64 @@ const noHoles = (dir: string): Rule => ({
     "仮の見張りである。テンプレートの書き方を教える文（例の中の {{ や $INPUTS）も止めてしまう。Archon の変数のうち、$LOOP_PREV や $USER_MESSAGE などは止められない。組み立て処理に、記号を置き換える機能を作らず、「ファセットの本文が、変わらずにプロンプトに入る」をテストで確かめるようにしたら外す。",
   added,
 });
-// 仮の見張り。止めるのは、うっかり書いた参照だけである。
-const isolation = "仮の見張りである。「ほかの区画を消した状態で、型検査とテストが通る」を CI で確かめるようにしたら外す。";
+
+// archon-plugin.json の読み方。ワークフローのフォルダ（entrypoints）と手順書の置き場（skill）の正本である。
+type Plugin = { entrypoints?: Record<string, string>; skill?: { path?: string } };
+const plugin = (files: string[], read: (file: string) => string | undefined): Plugin =>
+  files.includes("archon-plugin.json") ? ((parseJson(read("archon-plugin.json")) as Plugin | undefined) ?? {}) : {};
+// 実行ツールのアダプターのディレクトリ。.archon と .shared は Archon が名前を決めた場所で、ほかは archon-plugin.json が宣言する。
+const adapterDirs = (files: string[], read: (file: string) => string | undefined): string[] => {
+  const declared = plugin(files, read);
+  const paths = [...Object.values(declared.entrypoints ?? {}), declared.skill?.path ?? ""];
+  return [...new Set([".archon", ".shared", ...paths.map((path) => path.split("/")[0] ?? "").filter(Boolean)])];
+};
+const parseJson = (text: string | undefined): unknown => (text === undefined ? undefined : JSON.parse(text));
+const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+// スキーマのどこかの properties のキーを、入れ子まで集める。
+const fieldNames = (schema: unknown): string[] =>
+  Array.isArray(schema)
+    ? schema.flatMap(fieldNames)
+    : isObject(schema)
+      ? Object.entries(schema).flatMap(([key, value]) => [...(key === "properties" && isObject(value) ? Object.keys(value) : []), ...fieldNames(value)])
+      : [];
+const schemaOf = (id: string) => `schemas/${id}.output.schema.json`;
+
+// ワークフローの YAML の output_format と、schemas/ のスキーマ（正本）を、解釈した後の構造で比べる（docs/specs/prompt-assembly.md の 8 章）。
+const formatsMatch: Across = (files, read) => {
+  const where: string[] = [];
+  for (const yaml of Object.values(plugin(files, read).entrypoints ?? {})) {
+    const text = read(yaml);
+    if (text === undefined) continue;
+    const nodes = (Bun.YAML.parse(text) as { nodes?: { id: string; output_format?: unknown }[] }).nodes ?? [];
+    for (const node of nodes) {
+      const schema = files.includes(schemaOf(node.id)) ? parseJson(read(schemaOf(node.id))) : undefined;
+      const isAiStep = files.includes(`steps/${node.id}.json`);
+      if ((schema !== undefined || isAiStep) && !Bun.deepEquals(node.output_format, schema)) where.push(`${yaml}（${node.id}）`);
+    }
+  }
+  return where;
+};
+
+// 出力契約のファセットの「- `名前`:」の行に書いたフィールド名が、そのステップのスキーマにあるかを確かめる。
+// 拾うのは、この書き方の行だけにする。本文の中で触れた名前まで拾うと、例や説明の語で誤って失敗するため。
+const CONTRACT_FIELD = /^- `([^`]+)`:/;
+const contractsMatch: Across = (files, read) => {
+  const where: string[] = [];
+  for (const file of files.filter((name) => /^steps\/[^/]+\.json$/.test(name))) {
+    const step = parseJson(read(file));
+    if (!isObject(step) || typeof step.output_contract !== "string") continue;
+    const contract = `facets/output-contracts/${step.output_contract}.md`;
+    const text = files.includes(contract) ? read(contract) : undefined;
+    if (text === undefined) continue;
+    const schema = schemaOf(file.slice("steps/".length, -".json".length));
+    const names = files.includes(schema) ? fieldNames(parseJson(read(schema))) : [];
+    text.split("\n").forEach((line, index) => {
+      const name = line.match(CONTRACT_FIELD)?.[1];
+      if (name !== undefined && !names.includes(name)) where.push(`${contract}:${index + 1}`);
+    });
+  }
+  return where;
+};
 
 export const rules: Rule[] = [
   content("facets", MD, "Markdown"),
@@ -80,38 +141,17 @@ export const rules: Rule[] = [
   content("criteria", MD, "Markdown"),
   content("schemas", JSON_FILE, "JSON"),
   content("steps", JSON_FILE, "JSON"),
-  code("core", /\.(ts|json)$/, "TypeScript と JSON"), // 置いてよい形には、テストも含める
-  code("launch", /\.(ts|json|ya?ml)$/, "TypeScript、JSON、YAML"), // YAML は、Archon に渡す設定（archon-config.yaml）
-  code(".archon", /\.(ts|json|ya?ml|md)$/, "TypeScript、JSON、YAML、Markdown"),
-  {
-    id: "core-no-runtime-names",
-    dir: "core",
-    files: CODE,
-    forbid: /\bINPUTS_|\$INPUTS|ARTIFACTS_DIR|\bARCHON_|CLAUDE_CONFIG_DIR|CLAUDE_CODE_/,
-    message: "core/ に、Archon か Claude Code に固有の名前がある。理由: core は Archon も Claude Code も知らないコードで、Archon なしでテストできる状態を保つ。",
-    note: "直し方: その値は .archon/ のスクリプトか launch/ で読み、引数として core に渡す。",
-    fact: spread,
-    premise: isolation,
-    added,
-  },
-  {
-    id: "core-no-upward-import",
-    dir: "core",
-    files: TS,
-    forbid: /["'`](\.{1,2}\/)+(\.archon|launch|lint)[/"'`]/, // 相対パスでの参照だけを見る。語そのもの（"lint" など）は止めない
-    message: "core/ が、ほかの区画（.archon/、launch/、lint/）のパスを参照している。理由: 参照の向きは .archon → core の 1 方向で、逆向きを許すと core を切り出せなくなる。",
-    note: "直し方: .archon/ の側から core を呼ぶ形にする。共通で要る処理は core に置く。",
-    fact: spread,
-    premise: isolation,
-    added,
-  },
+  code("core", /(\.(ts|json)|\/bun\.lock)$/, "TypeScript、JSON、bun.lock"), // 置いてよい形には、テストも含める。bun.lock は、core を独立したパッケージにするため
+  code("launch", /\.(ts|json|ya?ml)$/, "TypeScript、JSON、YAML"), // YAML は、Archon に渡す設定（config/archon-config.yaml）
+  { ...code(".shared", /\.(ts|json|ya?ml|md)$/, "TypeScript、JSON、YAML、Markdown"), adapter: true }, // YAML はワークフローの定義、Markdown は入口の手順書
   {
     id: "config-dir-not-set",
-    dir: ".archon",
+    dir: ".shared",
+    adapter: true,
     files: /./,
     forbid: /CLAUDE_CONFIG_DIR/,
     message:
-      ".archon/ に、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダは呼び出し元が決める。arsenal の中で替えると、呼び出し元のログインが AI のステップから見えなくなる。",
+      "実行ツールのアダプターに、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダは呼び出し元が決める。arsenal の中で替えると、呼び出し元のログインが AI のステップから見えなくなる。",
     note: "直し方: この記述を消す。設定フォルダは呼び出し元が決め、arsenal の中では替えない（docs/specs/launch.md の 3 章）。",
     fact: "起動スクリプトが設定フォルダを専用の場所に向け直していたときは、呼び出し元のログインが使えず、認証を渡す仕組みを arsenal が持つことになった（docs/design.md の「全体構成」の、分ける理由）。",
     premise: "Claude Code が、設定とログインを別の場所に持つようになったら見直す。",
@@ -121,14 +161,25 @@ export const rules: Rule[] = [
   noHoles("runtime-notes"),
   noHoles("criteria"),
   {
-    id: "prompt-no-node-names",
-    dir: ".archon",
-    files: MD,
-    forbid: new RegExp(NODE_OUTPUT),
-    message: "プロンプトの本文に、前のステップの名前を使った変数（$名前.output）がある。理由: ステップの名前を本文に書くと、そのプロンプトは、その名前のステップを持つワークフローでしか使えなくなる。",
-    note: "直し方: 値は YAML の with: で渡し、本文では $INPUTS でまとめて受け取る。長い内容は、ファイルに書いてパスを渡す。",
-    fact: spread,
-    premise: "プロンプトをすべて内容の区画（facets/）に移し、.archon/ にプロンプトを置かなくなったら外せる。",
+    id: "output-format-matches-schema",
+    dir: "schemas",
+    across: formatsMatch,
+    message:
+      "ワークフローの YAML の output_format が、schemas/<ノード id>.output.schema.json と一致しない（AI のステップなら、スキーマが無い）。理由: 同じ形を 2 か所に書くので、片方だけを直すと、Archon が確かめる形と、arsenal が正本とする形が食い違う。",
+    note: "直し方: schemas/ のスキーマを正本として、YAML の output_format を同じ内容に直す。AI のステップには、スキーマのファイルを置く（docs/specs/prompt-assembly.md の 8 章）。",
+    fact: "旧ファクトリーは、ステップの出力の形を、YAML とプロンプトとコードに別々に書き、片方だけが直されて食い違った。この仕様の 8 章は、同じ形を YAML とスキーマの 2 か所に書く作りにした。",
+    premise: "Archon が、output_format にスキーマのファイルを指定できるようになったら外せる。",
+    added,
+  },
+  {
+    id: "contract-fields-in-schema",
+    dir: "facets/output-contracts",
+    across: contractsMatch,
+    message:
+      "出力契約のファセットの「- `名前`:」の行に書いたフィールド名が、そのステップのスキーマ（schemas/<ステップ名>.output.schema.json）に無い。理由: AI が、スキーマに無い名前で答えようとする。",
+    note: "直し方: スキーマを正本として、フィールド名を合わせる。フィールドの説明は「- `名前`: 説明」の行で書く。",
+    fact: "前の試作（PR #14）は、指摘のフィールド名を、プロンプトと output_format の 2 か所に手で書いた。名前を diff から diff_path に替えるときも、2 か所を手で直した。",
+    premise: "出力契約の文を、スキーマから機械で作るようにしたら外せる。",
     added,
   },
   {
@@ -157,12 +208,13 @@ export const rules: Rule[] = [
   },
   {
     id: "wrapper-stays-thin",
-    dir: ".archon",
+    dir: ".shared",
+    adapter: true,
     files: SOURCE,
     maxLines: 40,
     per: "file",
     message:
-      ".archon/ の中のスクリプトが、1 本で 40 行を超えた。理由: 実行ツールのアダプターのスクリプトは、Archon から届いた値をコアに渡すだけの薄いものに保つ。ここに処理があると、Archon の版を上げるたびに壊れる。",
+      "実行ツールのアダプターの中のスクリプトが、1 本で 40 行を超えた。理由: 実行ツールのアダプターのスクリプトは、Archon から届いた値をコアに渡すだけの薄いものに保つ。ここに処理があると、Archon の版を上げるたびに壊れる。",
     note: "直し方: 計算、判断、整形の処理を core/ に移し、ここからは呼ぶだけにする。",
     fact: spread,
     premise: "実行ツールを Archon に固定し、実行ツールのアダプターとコアを分けないと決めたら外せる。ワークフローの YAML の中に直接書いた処理は、数えない。",
@@ -205,9 +257,25 @@ export function check(root: string): string[] {
       errors.add(unchecked(file, "ファイルを読めない", "切れたリンクや、ディレクトリへのリンクを置かない。"));
     }
   };
-  for (const rule of rules) {
+  let adapters: string[] = [];
+  try {
+    adapters = adapterDirs(files, read);
+  } catch (error) {
+    errors.add(unchecked("archon-plugin.json", `解釈できない（${error instanceof Error ? error.message : String(error)}）`, "JSON の書式を直す。"));
+  }
+  // adapter: true の定義は、アダプターのディレクトリごとに 1 件ずつ当てる。
+  const expanded = rules.flatMap((rule) => (rule.adapter ? [...new Set([rule.dir, ...adapters])].map((dir) => ({ ...rule, dir })) : [rule]));
+  for (const rule of expanded) {
     const report = (where: string) => errors.add(`${where}: error[${rule.id}]: ${rule.message}\n = ${rule.note}`);
     const all = files.filter((file) => file.startsWith(`${rule.dir}/`));
+    if (rule.across !== undefined) {
+      try {
+        for (const where of rule.across(files, read)) report(where);
+      } catch (error) {
+        errors.add(unchecked(rule.dir, `比べるファイルを解釈できない（${error instanceof Error ? error.message : String(error)}）`, "YAML か JSON の書式を直す。"));
+      }
+      continue;
+    }
     if (rule.allow !== undefined) {
       for (const file of all) if (!rule.allow.test(file)) report(file);
       continue;

@@ -77,7 +77,7 @@ test("版が違うと、version-mismatch で終了し、起動しない", async 
 });
 
 test("workflow run のとき、2 つが足され、ほかは変わらない", async () => {
-  const added = ["--workflow-source", repo, "--config", join(repo, "launch/archon-config.yaml")];
+  const added = ["--workflow-source", repo, "--config", join(repo, "launch/config/archon-config.yaml")];
   for (const [args, expected] of [
     [
       ["workflow", "run", "foo", "--input", "x"],

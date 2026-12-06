@@ -27,7 +27,7 @@ if (installed !== pinned) fail(`ARCHON_VERSION pins ${pinned}, but the installed
 const args = process.argv.slice(2);
 if (args[0] === "workflow" && args[1] === "run") {
   const end = args.indexOf("--");
-  args.splice(end < 0 ? args.length : end, 0, "--workflow-source", repo, "--config", join(repo, "launch/archon-config.yaml"));
+  args.splice(end < 0 ? args.length : end, 0, "--workflow-source", repo, "--config", join(repo, "launch/config/archon-config.yaml"));
 }
 const child = Bun.spawn(["archon", ...args], { env, stdio: ["inherit", "inherit", "inherit"] });
 process.exit(await child.exited);
