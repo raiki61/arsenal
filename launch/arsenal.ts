@@ -14,8 +14,8 @@ try {
     Bun.spawnSync(["archon", "--version"], { env })
       .stdout.toString()
       .match(/^Archon CLI (v\S+)/m)?.[1] ?? "unknown";
-} catch {
-  installed = "not found on PATH";
+} catch (error) {
+  installed = `not runnable (${error instanceof Error ? error.message : String(error)})`;
 }
 if (installed !== pinned) fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but the installed archon is ${installed}`);
 syncSettings(repo);

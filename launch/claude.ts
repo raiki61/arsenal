@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, renameSync } from "node:fs";
+import { copyFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fail } from "./fail";
@@ -20,14 +20,12 @@ export function claudeEnv(): Record<string, string> {
   return { ...passed, CLAUDE_CONFIG_DIR: config, ARCHON_HOME: join(dedicated, "archon-home") };
 }
 
-// 専用の設定を、正本で上書きする。同時に動く実行が、書きかけのファイルを読まないように、別名に写してから置き換える。
+// 専用の設定を、正本で上書きする。
 export function syncSettings(repo: string): void {
   try {
     mkdirSync(config, { recursive: true });
     mkdirSync(join(dedicated, "archon-home"), { recursive: true });
-    const partial = join(config, `settings.json.${process.pid}`);
-    copyFileSync(join(repo, "launch/settings.json"), partial);
-    renameSync(partial, join(config, "settings.json"));
+    copyFileSync(join(repo, "launch/settings.json"), join(config, "settings.json"));
   } catch (error) {
     fail("settings-sync-failed", error instanceof Error ? error.message : String(error));
   }
