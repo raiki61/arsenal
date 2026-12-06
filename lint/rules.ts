@@ -4,8 +4,8 @@
 // 使い方: bun lint/rules.ts（どこから実行しても、このリポジトリのルートを調べる）
 //
 // 定義に書くこと（理由は docs/rules.md の「検査の書き方」）
-//   message  何に違反したかと、理由（1 行。画面に出る文なので、英語で書く）
-//   note     直し方（1 行。同じく英語で書く）
+//   message  何に違反したかと、理由（1 行）
+//   note     直し方（1 行）
 //   fact     根拠にした事実。実際に何が起きたか（docs/rules.md の 1.1）
 //   premise  前提。何が起きたら、この検査を外せるか
 //   added    入れた日
@@ -42,8 +42,8 @@ const content = (dir: string, allow: RegExp, what: string): Rule => ({
   id: "content-is-not-code",
   dir,
   allow,
-  message: `${dir}/ contains a file that is not ${what}. Why: content directories hold documents and data only, never code.`,
-  note: "Fix: move code to core/. If it is a thin script called from Archon, put it in .archon/.",
+  message: `${dir}/ に、${what} 以外のファイルがある。理由: 内容の区画には文書とデータだけを置き、コードを置かない。`,
+  note: "直し方: コードは core/ に移す。Archon から呼ぶ薄いスクリプトなら .archon/ に置く。",
   fact: "旧ファクトリーは、プロンプトやスキーマと同じ場所に、コードを置いていた。",
   premise: `${dir}/ を ${what} 以外の形式で持つと決めたら見直す。`,
   added,
@@ -52,8 +52,8 @@ const code = (dir: string, allow: RegExp, what: string): Rule => ({
   id: "code-is-typescript",
   dir,
   allow,
-  message: `${dir}/ contains a file that is not ${what}. Why: the code checks (line limits, import direction) only read TypeScript, so code in another language slips past them.`,
-  note: "Fix: write code in .ts.",
+  message: `${dir}/ に、${what} 以外のファイルがある。理由: コードの検査（行数、参照の向き）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。`,
+  note: "直し方: コードは .ts で書く。",
   fact: "この検査を構文の道具で書いていたとき、道具が見ない書き方が、検査をすり抜けた（検査を入れた PR のレビューで見つかった）。",
   premise: "コードの検査を、ほかの言語にも広げたら外せる。",
   added,
@@ -64,8 +64,8 @@ const noHoles = (dir: string): Rule => ({
   files: MD,
   forbid: new RegExp(`\\{\\{|\\{%|\\$INPUTS|\\$ARGUMENTS|\\$ARTIFACTS_DIR|${NODE_OUTPUT}|@import|@include`),
   message:
-    "Prompt text (facets, runtime notes, criteria) contains a value placeholder or an include of another file. Why: with placeholders, reading the file no longer tells you what the AI receives, so a person cannot review and fix it.",
-  note: "Fix: pass values as the output of the previous step, and keep only fixed text here.",
+    "プロンプトに入れる文（ファセット、実行環境の注意、レビュー観点）に、値を入れる記号か、ほかのファイルの取り込みがある。理由: 記号があると、ファイルを読んだだけでは AI に渡る文が分からず、人がレビューして直せない。",
+  note: "直し方: 値は前のステップの出力として渡し、ここには固定の文だけを書く。",
   fact: spread,
   premise:
     "仮の見張りである。テンプレートの書き方を教える文（例の中の {{ や $INPUTS）も止めてしまう。Archon の変数のうち、$LOOP_PREV や $USER_MESSAGE などは止められない。組み立て処理に、記号を置き換える機能を作らず、「ファセットの本文が、変わらずにプロンプトに入る」をテストで確かめるようにしたら外す。",
@@ -80,16 +80,16 @@ export const rules: Rule[] = [
   content("criteria", MD, "Markdown"),
   content("schemas", JSON_FILE, "JSON"),
   content("steps", JSON_FILE, "JSON"),
-  code("core", CODE, "TypeScript or JSON"),
-  code("launch", CODE, "TypeScript or JSON"),
-  code(".archon", /\.(ts|json|ya?ml|md)$/, "TypeScript, JSON, YAML or Markdown"),
+  code("core", CODE, "TypeScript と JSON"),
+  code("launch", CODE, "TypeScript と JSON"),
+  code(".archon", /\.(ts|json|ya?ml|md)$/, "TypeScript、JSON、YAML、Markdown"),
   {
     id: "core-no-runtime-names",
     dir: "core",
     files: CODE,
     forbid: /\bINPUTS_|\$INPUTS|ARTIFACTS_DIR|\bARCHON_|CLAUDE_CONFIG_DIR|CLAUDE_CODE_/,
-    message: "core/ contains a name specific to Archon or Claude Code. Why: core knows neither Archon nor Claude Code, and must stay testable without Archon.",
-    note: "Fix: read the value in a script under .archon/ or in launch/, and pass it to core as an argument.",
+    message: "core/ に、Archon か Claude Code に固有の名前がある。理由: core は Archon も Claude Code も知らないコードで、Archon なしでテストできる状態を保つ。",
+    note: "直し方: その値は .archon/ のスクリプトか launch/ で読み、引数として core に渡す。",
     fact: spread,
     premise: isolation,
     added,
@@ -99,8 +99,8 @@ export const rules: Rule[] = [
     dir: "core",
     files: TS,
     forbid: /["'`](\.{1,2}\/)+(\.archon|launch|lint)[/"'`]/, // 相対パスでの参照だけを見る。語そのもの（"lint" など）は止めない
-    message: "core/ references a path in another area (.archon/, launch/, lint/). Why: imports go one way, .archon -> core. Allowing the reverse makes core impossible to extract.",
-    note: "Fix: call core from .archon/ instead. Put shared logic in core.",
+    message: "core/ が、ほかの区画（.archon/、launch/、lint/）のパスを参照している。理由: 参照の向きは .archon → core の 1 方向で、逆向きを許すと core を切り出せなくなる。",
+    note: "直し方: .archon/ の側から core を呼ぶ形にする。共通で要る処理は core に置く。",
     fact: spread,
     premise: isolation,
     added,
@@ -110,8 +110,8 @@ export const rules: Rule[] = [
     dir: ".archon",
     files: /./,
     forbid: /CLAUDE_CONFIG_DIR/,
-    message: ".archon/ sets the Claude Code config directory (CLAUDE_CONFIG_DIR). Why: if two places decide the config directory, the settings of AI steps change with how the run was launched.",
-    note: "Fix: remove it. Only the launch script in launch/ decides the config directory.",
+    message: ".archon/ に、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダを決める場所が 2 つあると、起動のしかたで AI のステップの設定が変わる。",
+    note: "直し方: この記述を消す。設定フォルダは launch/ の起動スクリプトだけが決める。",
     fact: "呼び出し元の個人の指示ファイルが、AI のステップに読み込まれていた（docs/trials.md の検証 1）。",
     premise: "呼び出し元の設定が AI のステップに混ざらないことを、Archon が自分で保証するようになったら外せる。",
     added,
@@ -124,8 +124,8 @@ export const rules: Rule[] = [
     dir: ".archon",
     files: MD,
     forbid: new RegExp(NODE_OUTPUT),
-    message: "Prompt text contains a variable that names a previous step ($name.output). Why: a prompt that names a step only works in workflows that have a step with that name.",
-    note: "Fix: pass values with `with:` in the YAML and receive them together as $INPUTS. For long content, write a file and pass its path.",
+    message: "プロンプトの本文に、前のステップの名前を使った変数（$名前.output）がある。理由: ステップの名前を本文に書くと、そのプロンプトは、その名前のステップを持つワークフローでしか使えなくなる。",
+    note: "直し方: 値は YAML の with: で渡し、本文では $INPUTS でまとめて受け取る。長い内容は、ファイルに書いてパスを渡す。",
     fact: spread,
     premise: "プロンプトをすべて内容の区画（facets/）に移し、.archon/ にプロンプトを置かなくなったら外せる。",
     added,
@@ -136,8 +136,8 @@ export const rules: Rule[] = [
     files: SOURCE,
     maxLines: 200,
     per: "dir",
-    message: "core/assemble/ is over 200 lines in total. Why: assembly only concatenates. Once it grows, conditional output and hard-coded text creep in.",
-    note: "Fix: first check whether the added logic can move to a policy facet or an Archon feature. Splitting files does not help: the total is counted. Do not squeeze lines to pass.",
+    message: "core/assemble/ の合計が 200 行を超えた。理由: 組み立て処理は、並べることだけを行う。育つと、条件による出し分けや固定の文が入り込む。",
+    note: "直し方: 足した処理を、ポリシーのファセットか Archon の機能に移せないかを先に調べる。ファイルを分けても、合計で数える。行を詰めて通さない。",
     fact: "旧ファクトリーは、もっともらしい理由でオプションと構造を 1 つずつ足し続け、減らす力が働かなかった。",
     premise: "組み立て処理をやめるか、別のリポジトリに切り出したら外せる。",
     added,
@@ -148,8 +148,8 @@ export const rules: Rule[] = [
     files: SOURCE,
     maxLines: 100,
     per: "dir",
-    message: "launch/ is over 100 lines of code in total. Why: the launch script only prepares the environment and hands over to Archon.",
-    note: "Fix: first check whether the added logic can be done in the Archon config. Splitting files does not help: the total is counted. Do not squeeze lines to pass.",
+    message: "launch/ のコードの合計が 100 行を超えた。理由: 起動スクリプトは、環境を整えて Archon に渡すだけの部品に保つ。",
+    note: "直し方: 足した処理を、Archon の設定でできないかを先に調べる。ファイルを分けても、合計で数える。行を詰めて通さない。",
     fact: "旧ファクトリーは、起動の処理でホームディレクトリまで向け直し、鍵の保管場所の探索や git の設定の扱いなど、周辺の処理が増えた。",
     premise: "起動スクリプトをやめたら外せる。",
     added,
@@ -160,8 +160,9 @@ export const rules: Rule[] = [
     files: SOURCE,
     maxLines: 40,
     per: "file",
-    message: "A script under .archon/ is over 40 lines. Why: adapter scripts only pass values from Archon to core. Logic here breaks on every Archon upgrade.",
-    note: "Fix: move computation, decisions and formatting to core/, and only call it from here.",
+    message:
+      ".archon/ の中のスクリプトが、1 本で 40 行を超えた。理由: 実行ツールのアダプターのスクリプトは、Archon から届いた値をコアに渡すだけの薄いものに保つ。ここに処理があると、Archon の版を上げるたびに壊れる。",
+    note: "直し方: 計算、判断、整形の処理を core/ に移し、ここからは呼ぶだけにする。",
     fact: spread,
     premise: "実行ツールを Archon に固定し、実行ツールのアダプターとコアを分けないと決めたら外せる。ワークフローの YAML の中に直接書いた処理は、数えない。",
     added,
@@ -190,9 +191,9 @@ function tracked(root: string): { files: string[] } | { error: string } {
 
 // root は、git のリポジトリのルートを渡す。途中のディレクトリを渡すと、パスが定義の dir と合わず、何も調べない。
 export function check(root: string): string[] {
-  const unchecked = (where: string, what: string, note: string) => `${where}: error[cannot-check]: ${what}. Why: passing without checking would miss violations.\n = Fix: ${note}`;
+  const unchecked = (where: string, what: string, note: string) => `${where}: error[cannot-check]: ${what}。理由: 調べないまま通すと、違反を見逃す。\n = 直し方: ${note}`;
   const listed = tracked(root);
-  if ("error" in listed) return [unchecked(root, `cannot list files with git (${listed.error})`, "follow the git error message.")];
+  if ("error" in listed) return [unchecked(root, `git で、ファイルの一覧を取れない（${listed.error}）`, "git のエラーの文に従って直す。")];
   const { files } = listed;
   const errors = new Set<string>();
   // 読めないファイル（切れたリンク、ディレクトリへのリンク）は、例外で止めずに報告する。
@@ -200,7 +201,7 @@ export function check(root: string): string[] {
     try {
       return readFileSync(join(root, file), "utf8");
     } catch {
-      errors.add(unchecked(file, "cannot read the file", "do not leave broken links or links to directories."));
+      errors.add(unchecked(file, "ファイルを読めない", "切れたリンクや、ディレクトリへのリンクを置かない。"));
     }
   };
   for (const rule of rules) {
@@ -224,7 +225,7 @@ export function check(root: string): string[] {
     } else {
       const sizes = texts.map(({ file, text }) => ({ where: file, lines: countLines(text) }));
       const targets = rule.per === "file" ? sizes : [{ where: rule.dir, lines: sizes.reduce((sum, size) => sum + size.lines, 0) }];
-      for (const { where, lines } of targets) if (lines > rule.maxLines) report(`${where} (${lines} lines)`);
+      for (const { where, lines } of targets) if (lines > rule.maxLines) report(`${where}（${lines} 行）`);
     }
   }
   return [...errors];
