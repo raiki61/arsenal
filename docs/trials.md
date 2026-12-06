@@ -9,7 +9,7 @@
 | Archon                                              | v0.18.0（リリースバイナリ。SHA-256 を照合済み） |
 | Archon が AI を呼ぶのに使う部品（Claude Agent SDK） | 0.3.327                                         |
 | Claude Code                                         | 2.1.337                                         |
-| モデル（検証 7 から検証 10）                        | claude-haiku-5-5                                |
+| モデル（検証 7 から検証 11）                        | claude-haiku-5-5                                |
 | モデル（検証 10 の、モデルの指定の確認だけ）        | claude-sonnet-5-5                               |
 | bun                                                 | 1.4.5                                           |
 | git                                                 | 2.43.0                                          |
@@ -338,3 +338,102 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 そのほかに分かったこと（実機で確かめた事実）:
 
 - 子プロセスに通す環境変数から、プロキシの指定を落とすと、プロキシが要る環境では、AI のステップは、失敗せずに、応答の無いまま再試行を続けた。
+
+## 検証 11: 別のリポジトリから weapon を呼ぶ
+
+目的: weapon（Archon のワークフロー 1 本）の定義を arsenal のリポジトリに置き、別の「対象のリポジトリ」で作業している Claude Code の会話の中から、その weapon を対象のリポジトリに対して動かせるか。動かせる呼び方はどれか。使い勝手（打つコマンドの短さ、起動から最初の AI のステップまでの秒数、失敗したときの見え方）はどうか。
+
+方法: 検証 7 の切り離し（専用の設定フォルダ、専用フォルダの `archon-home/` を `ARCHON_HOME` に指定、子プロセスには決めた名前の環境変数だけを通す）で動かした。arsenal のリポジトリと、対象のリポジトリ（`.archon/` を持たない。ローカルの bare リポジトリをリモートに持つ）を、検証用の使い捨てとして作った。ほかに、リモートが無いリポジトリと、git のリポジトリでないフォルダも用意した。対象のリポジトリには、合言葉入りの指示ファイルと、目印のファイルを作るフックを置いた。専用の設定フォルダには、別の合言葉入りの指示ファイルと、目印を作るフックを置いた。起動は、Claude Code の中の Bash から行った。AI のステップは、すべて小さいモデル、新しい会話、ツールを絞った形で、2 回に分けて合計 20 回実行した。費用の合計は、0.05 ドルに満たなかった。2 回目は、1 回目の結果から絞った 1 つの形（arsenal のリポジトリの根に `archon-plugin.json` を置き、`--workflow-source` で指し、設定は `archon-home/config.yaml` に書く）だけを調べた。
+
+### 結果（定義の見つけ方。実機で確かめた事実）
+
+- 対象のリポジトリで `archon workflow run <名前> --workflow-source <arsenal のリポジトリ>` を打つと、arsenal のリポジトリの `.archon/workflows/` にある定義が、対象のリポジトリに対して動いた。その場（`--no-worktree`）でも、横の作業ツリー（既定）でも動いた。
+- `--workflow-source` を付けないと、`Workflow '...' not found.` で終了コード 1 になった。`--cwd <対象>` を付けても同じだった。`--cwd <arsenal のリポジトリ>` は、arsenal のリポジトリに対して動いた。`--project <arsenal のリポジトリ>` と `--cwd <対象>` の組み合わせは、対象の定義だけを探し、同じ not found になった。
+- `archon-home/` 直下の `workflows/`、`commands/`、`scripts/` に、arsenal のリポジトリの `.archon/` の下へのシンボリックリンクを置くと、`--workflow-source` なしで動いた（その場でも横でも。AI のステップも、pack の形も動いた）。
+- `--workflow-source` で指す先に無い名前は、同梱の同名のワークフローがあっても動かない。`Workflow '...' is not in --workflow-source ...; Archon found it only in the bundled scope. Nothing was started.` と出て、終了コード 1 になった。存在しない場所を指すと、`--workflow-source is not a directory` で終了コード 1 になった。
+- `workflow list` では、`--workflow-source` が使えない（`can only be used with workflow run, validate workflows, ...`）。`archon validate workflows --workflow-source <場所>` は、使える。
+- arsenal のリポジトリでコミットしていない変更も、そのまま読まれた。
+
+### 結果（設定の効き。実機で確かめた事実）
+
+- arsenal のリポジトリの `.archon/config.yaml` は、対象が別のリポジトリのとき、効かなかった。`aliases:` の別名は、`Unknown alias '@...'. Defined aliases: small, medium, large` で失敗した（`validate` でも同じ）。`settingSources:` の指定も効かず、対象の指示ファイルの合言葉とフックが AI のステップに入った。`worktree.postCreate` も実行されなかった。
+- 対象のリポジトリにコミットした `.archon/config.yaml` の `worktree.postCreate` は、横の作業ツリーで実行された。`archon-home/` 直下の `config.yaml` の `worktree.postCreate` は、実行されなかった。
+- `archon-home/` 直下の `config.yaml`（グローバル）に `assistants.claude.settingSources: [user]` と `aliases:` を書くと、別名と切り離しが効いた。AI のステップに、専用の設定フォルダの合言葉は入り、対象の合言葉は入らなかった。対象のフックは動かず、専用の設定フォルダのフックは動いた。
+- 同じ設定を、`--config <ファイル>` で渡しても、同じ結果になった。`--config` に `worktree:` を含むファイルを渡すと、`Run config key 'worktree' cannot apply: ...` で、実行の前に失敗した。
+- 定義が arsenal のリポジトリにあり、設定だけが `archon-home/` 直下にある形では、`model: '@名前'` の別名が解決された。会話の記録のリクエストに、別名に書いたモデルと effort（高と低の 2 つ）が、指定どおり載った。
+- 定義を `archon-home/` 直下の `workflows/` に置く形では、別名が使えない。`uses custom model alias '@...', which is not portable for global workflows` で、検査が失敗した。small、medium、large か、モデル名そのものを使う必要がある。
+- 対象のリポジトリに、`settingSources: [project, user]` を書いた `.archon/config.yaml` があると、`archon-home/` 直下の `[user]` より、対象の指定が勝った。対象の合言葉とフックが AI のステップに入り、切り離しが崩れた。その場でも、横の作業ツリー（その設定ファイルを、リモートの基準ブランチに載せた場合）でも、同じだった。`--config` で `[user]` を渡すと、対象の指定に勝ち、切り離しが保たれた。
+
+### 結果（arsenal のコードと部品の読み込み。実機で確かめた事実）
+
+- 平らな配置（`.archon/scripts/*.ts`）の名前付きスクリプトは、`archon-home/` の下の凍結されたコピー（Archon が、実行の前に定義とスクリプトを写して固定したもの）から動く。相対 import で arsenal のリポジトリの `core/` を読むと、失敗した。カレントディレクトリは、対象のリポジトリ（横の作業ツリーなら、その作業ツリー）だった。
+- 呼び出し元が arsenal のリポジトリの場所を環境変数で渡すと、スクリプトのノードから、その場所の `core/` を import できた。環境変数は、起動したプロセスから、そのままノードに届く。Archon が用意する、arsenal のリポジトリの場所を表す変数は、見つからなかった。
+- pack の形（`.archon/workflows/<pack>/` の下に、`.shared/core/` と `.shared/parts/` を置く）では、スクリプトから相対 import（`../../.shared/core/...`）で `core/` を読めた。`$PACK_DIR/.shared/parts/...` を、AI のステップが Read で読めた。
+- arsenal のリポジトリの根に `archon-plugin.json`（`kind: workflow-pack`）を置き、`--workflow-source` でその根を指す形では、リポジトリ全体が凍結される。最上位の `core/`（TypeScript）は、名前付きスクリプトから `../../core/...` の相対 import で読めた。最上位の `facets/`（Markdown）は、スクリプトからは `$PACK_DIR/facets/...` で読め、AI のステップは、プロンプトに書いた `$PACK_DIR/facets/...` を Read で読めた。`$PACK_DIR` は、凍結されたコピーの根を指す。
+- 名前を付けずにワークフローの中に書いたスクリプトの中では、相対 import は使えない（`import.meta.dir` が、カレントディレクトリになる）。環境変数 `PACK_DIR` を使った絶対パスの import は、通った。
+- `.archon/commands/*.md` のプロンプトは、AI のステップが使えた。
+- 最上位の `core/` が外部のパッケージ（`ms`）に依存する場合（`package.json` と `bun.lock` はコミット済み、`node_modules` は無視されている）:
+  - 凍結されたコピーに `node_modules` は含まれない。それでも、bun の自動の導入で `ms` が解決された。その場でも、横の作業ツリーでも通った。
+  - 導入されたバージョンは、凍結されたコピーの `package.json` に従った（`2.0.0` に書き換えて確かめた。bun のキャッシュに `2.0.0` が増えた）。
+  - 対象のリポジトリの根に、`bunfig.toml`（`[install] auto = "disable"`）を置くと、`Cannot find package 'ms'` で失敗した。bun が読む設定は、実行時のカレントディレクトリ（対象のリポジトリ）のものである。arsenal のリポジトリの `bunfig.toml` は、使われない。横の作業ツリーでは、その `bunfig.toml` をコミットしただけでは入らず、リモートの基準ブランチに載せると効いた。
+  - 自動の導入を切ったままで通す方法として、arsenal のリポジトリで `node_modules` を git の追跡に入れる形（`git add -f`）を試し、通った。
+
+### 結果（結果の受け取り。実機で確かめた事実）
+
+- 対象のリポジトリから、`workflow run --detach --json`、`workflow wait <実行 ID> --json`、`workflow result <実行 ID> --project-of <実行 ID> --json` の 3 つが、その場でも横でも通った。`result` は、`--project-of` が要る。付けないと、`Usage: ... --project-of ...` で終了コード 1 になる。対象のリポジトリの外のフォルダからも、通った。
+- `returns:` を宣言したワークフローは、`"result":{"kind":"result","value":{...}}` を返した。宣言が無いと、`"kind":"none"` と `not_declared` になった。
+- `wait` は、標準出力に最終の JSON、標準エラーに進捗の JSON（`"result":"waiting"`）を出した。
+- `--detach` の起動は、約 1.0〜1.7 秒で実行 ID を返した。AI を使わない小さい実行の全体（起動、待つ、結果）は、その場で約 1.2 秒、横で約 2.3 秒だった。
+- AI が書いたファイルは、その場では対象のリポジトリの作業フォルダにできた。横の作業ツリーでは、作業ツリーの中にでき、対象のリポジトリ本体は汚れなかった。`$ARTIFACTS_DIR` は、`archon-home/` の下の、リポジトリごとの `artifacts/runs/<実行 ID>/` だった。
+- 横の作業ツリーは、未コミットの変更がある場合（フックが作る目印のファイルでも）と、リモートの無いリポジトリで、`Kept worktree ...` と出て、残った。後始末は、呼び出し元の仕事になる。
+
+### 結果（Claude Code の会話の中から打つ。実機で確かめた事実）
+
+- Claude Code の Bash から起動して、入れ子の検出、環境変数、サンドボックス、権限による支障は、出なかった。呼び出し元の環境変数を残したままの起動でも、同じだった。
+- 起動から最初の AI のステップが始まるまでは、典型で、その場が約 1.25 秒、横の作業ツリーが約 1.5〜2.0 秒だった。2.4〜3.5 秒かかった実行も、何度かあった（原因は調べていない）。
+- AI のステップ 1 つ（ツールは Read だけ）の weapon の全体は、その場が 3.6〜4.5 秒、横が 5.6〜7.1 秒だった。AI を使わない weapon は、その場が約 0.7 秒、横が約 1.0〜1.3 秒だった。
+
+### 結果（前提が欠けたとき。実機で確かめた事実）
+
+- 認証が無い場合は、AI のステップが始まる前に、`Credential preflight failed for provider 'claude' (vendor 'anthropic'): no usable login; ...` で、終了コード 1 になった（約 0.9 秒）。`--detach --json` でも、同じ文が `{"ok":false,"error":...}` で出た。横の作業ツリーは、残らなかった。
+- 対象が git のリポジトリでない場合は、その場でも横でも、`Not in a git repository.` で終了コード 1 になった。`--folder` を付けると、その場で動いた。
+- リモートが無い場合は、その場も横も動いた（横は、作業ツリーが残る）。
+
+### 結果（凍結の範囲と費用。実機で確かめた事実）
+
+- `--workflow-source` が `archon-plugin.json` のある根のとき、凍結されるのは、git が追跡するファイルと、無視されていない未追跡のファイルだった。`.git/` と、無視された `node_modules/` は含まれなかった。
+- 凍結されたコピーは、`archon-home/` の下の、リポジトリごとの `workflow-source/store/<鍵>/` にできる。実行ごとの `workflow-source/runs/<実行 ID>` は、そこへのリンクである。同じ内容の実行は、1 つのコピーを共有した。実行が終わっても、コピーは残った。`archon home status` は、実行の終了から 14 日を過ぎたものを、解放の対象とした。コピーには、同梱のワークフローと部品も入る（文書）ため、中身が小さくても、1 つが約 1.4 MB あった。
+- ダミーの Markdown（各 41 行）を、arsenal のリポジトリの追跡に足して、スクリプトだけの実行で、起動から最初のノードの開始までと、ノードの間を測った。
+
+| 追加したファイル数 | ディスク上の大きさ | 最初のノードまで（秒） | ノードの間（秒） | コピー 1 つの大きさ |
+| ------------------ | ------------------ | ---------------------- | ---------------- | ------------------- |
+| 0                  | 0                  | 約 0.6                 | 約 0.04          | 1.4 MB              |
+| 500                | 2.1 MB             | 約 0.85                | 約 0.13          | 3.5 MB              |
+| 5,000              | 20 MB              | 1.4〜3.3               | 約 0.7           | 約 21 MB            |
+
+- 500 件の表の値は、同じ内容での 2 回目以降である（内容が変わった最初の 1 回は 1.1 秒）。5,000 件は、3 回の値の幅で、最初の 1 回が 1.4 秒、続く 2 回が 1.9 秒と 3.3 秒だった。伸びた理由は調べていない。
+- ノードの間は、ファイル数に応じて伸びた。
+
+### 読んで分かったこと
+
+- `--workflow-source` は、定義、コマンド、スクリプトを読む場所を指す。`--cwd` は、実行が作用する場所を指す。前者を指定した場合、`.archon/config.yaml` は、起動した場所（対象のリポジトリ）のものを読む（文書）。この記述は、実機の結果と合った。
+- `--config` で渡せる設定は、`assistant`、`assistants`、`tiers`、`aliases`、`workflows`、`docs.path`、`env` である。`worktree`、`container`、`commands`、`defaults` は、渡せない（文書。`worktree` は、実機でも失敗した）。
+- `worktree.*` は、登録されたリポジトリの設定から読む（文書）。
+- 横の作業ツリーは、リモートの基準ブランチを元に作る。コミットしただけでリモートに載せていない変更は、入らない（文書。`bunfig.toml` で、実機でも見た）。
+- pack の形について、文書に「pack の中のスクリプトは、対象のプロジェクトの `package.json` と `node_modules` に依存しない」とある。実機では、凍結されたコピーの中の `package.json` が、bun の自動の導入に使われた。
+- 凍結されたコピーは、実行の前と、ノードごとに、全体の内容が検査される（文書）。
+
+### 推測
+
+- 外部のパッケージの解決は、bun の自動の導入と、bun のキャッシュに頼る。キャッシュが空で、ネットワークに出られない環境では、失敗すると見られる。
+- 2.4〜3.5 秒かかった起動は、bun のキャッシュ、ディスク、AI の部品の起動の揺れによると見られる。原因は、切り分けていない。
+- 文書が数千ファイルになると、ノードの間が伸びる分、ノードの多い weapon ほど遅くなると見られる。文書を、凍結される範囲の外に置くか、weapon の部品だけの pack に分ける形が、有利と見られる。
+
+### 未確認の点
+
+- 版は、Archon v0.18.0 だけで確かめた。
+- `node_modules` を追跡に入れる形の、大きさと更新の手間。ネットワークに出られず、bun のキャッシュが空の環境での、外部のパッケージの解決。
+- 対象のリポジトリの `.archon/config.yaml` が、`settingSources` 以外の項目（`aliases:` など）で、`archon-home/` 直下の設定と食い違う場合の、項目ごとの優先順位。
+- 上位のモデルでの、所要時間と費用。AI のステップが多い weapon での、凍結にかかる時間の影響。
+- 動いている最中に、arsenal のリポジトリを書き換えた場合の、実機での確認（文書に「動いている実行は、凍結されたコピーを使い続ける」とある）。
+- `isolation cleanup` による、残った作業ツリーの片付け（検証では、git で消した）。
