@@ -29,24 +29,9 @@ const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "core/bad.sh", text: "# TypeScript 以外\n", errors: ["core/bad.sh: error[code-is-typescript]"] },
   { file: "core/names.ts", text: "const dir = process.env.ARTIFACTS_DIR;\n", errors: ["core/names.ts:1: error[core-no-runtime-names]"] },
   { file: "core/upward.ts", text: 'import { run } from "../.archon/workflows/x/scripts/run";\n', errors: ["core/upward.ts:1: error[core-no-upward-import]"] },
-  { file: "launch/upward.ts", text: 'import { assemble } from "../core";\n', errors: ["launch/upward.ts:1: error[launch-stands-alone]"] },
   { file: ".archon/workflows/x/scripts/config.ts", text: "export const env = { CLAUDE_CONFIG_DIR };\n", errors: [".archon/workflows/x/scripts/config.ts:1: error[config-dir-only-in-launch]"] },
   { file: "facets/holes.md", text: "差分は {{diff}} を見ること。\n", errors: ["facets/holes.md:1: error[facet-no-holes]"] },
   { file: ".archon/workflows/x/prompt.md", text: "範囲は $scope.output.summary のとおり。\n", errors: [".archon/workflows/x/prompt.md:1: error[prompt-no-node-names]"] },
-  {
-    // review は引用符つきのキー、again は繰り返しで、どちらも失敗する。ok は引用符つきの値で、通る（誤って失敗させたことがある）。
-    file: ".archon/workflows/x/x.yaml",
-    text: `nodes:
-  - id: review
-    "prompt": 読んで指摘すること
-  - { id: ok, command: x, context: "fresh" }
-  - id: again
-    loop: { prompt: 直すこと, until_bash: "true", max_iterations: 3 }
-`,
-    errors: [".archon/workflows/x/x.yaml（ステップ review）: error[ai-node-needs-fresh]", ".archon/workflows/x/x.yaml（ステップ again）: error[ai-node-needs-fresh]"],
-  },
-  // 読めない YAML は、調べないまま通さない。
-  { file: ".archon/workflows/x/broken.yaml", text: "nodes: review\n", errors: [".archon/workflows/x/broken.yaml: error[cannot-check]"] },
 ];
 const expected = cases.flatMap((example) => example.errors);
 

@@ -4,9 +4,7 @@
     "noEmit": true,
     "target": "esnext",
     "module": "preserve",
-    "moduleResolution": "bundler",
     "types": ["bun"],
     "skipLibCheck": true
-  },
-  "exclude": ["node_modules"]
+  }
 }
