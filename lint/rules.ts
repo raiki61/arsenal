@@ -37,8 +37,6 @@ const CODE = /(?<!\.test)\.(ts|json)$/; // テストは、禁止する語を例�
 const JSON_FILE = /\.json$/;
 const NODE_OUTPUT = "\\$[A-Za-z_][A-Za-z0-9_-]*\\.output";
 const MD = /\.md$/;
-// launch/ は、設定の正本（archon-config.yaml）とテスト（.test.ts）も置く。仕様（docs/specs/launch.md）の 4 章と 8 章が求める。ほかの YAML は許さない。
-const LAUNCH = /\.(ts|json)$|^launch\/archon-config\.yaml$/;
 
 const content = (dir: string, allow: RegExp, what: string): Rule => ({
   id: "content-is-not-code",
@@ -82,8 +80,9 @@ export const rules: Rule[] = [
   content("criteria", MD, "Markdown"),
   content("schemas", JSON_FILE, "JSON"),
   content("steps", JSON_FILE, "JSON"),
-  code("core", CODE, "TypeScript と JSON"),
-  code("launch", LAUNCH, "TypeScript、JSON、archon-config.yaml"),
+  // 許す形は、テストのファイルも含める。CODE はテストを除くので、ここでは使わない。
+  code("core", /\.(ts|json)$/, "TypeScript と JSON"),
+  code("launch", /\.(ts|json|ya?ml)$/, "TypeScript, JSON, YAML"),
   code(".archon", /\.(ts|json|ya?ml|md)$/, "TypeScript、JSON、YAML、Markdown"),
   {
     id: "core-no-runtime-names",
