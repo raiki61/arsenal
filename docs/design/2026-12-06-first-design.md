@@ -69,7 +69,7 @@ flowchart LR
   end
   subgraph 自作["自作（arsenal の工夫）"]
     direction TB
-    c1["値を JSON のファイルで渡す（指示文に差し込まない）"]
+    c1["値をファイルに置く決まりと、書く小さな script<br/>（値を運ぶのは Archon）"]
     c2["Archon の書き方を pack/ に閉じ込める検査"]
     c3["部品の汚れの検査"]
     c4["関門のコード（gates/）"]
@@ -163,9 +163,30 @@ flowchart TB
 決まり（前の工場の教訓から）:
 
 - 値を指示文に差し込まない。前の工程の結果は、script のノードが決まった場所の JSON のファイル（`input.json`）に書き、指示文は「入力のファイルを読め」とだけ書く。Archon の `$node.output` の置き換えは、script のノードと分岐の式の中でだけ使う。
+  - 値を運ぶ仕組みは Archon の物をそのまま使う（`with:` で script のノードに渡し、`output_format` で形を確かめる）。使わないのは、AI のノードの指示文（command の md）の中で `$INPUTS.…` や `$node.output` を置き換える使い方だけ。Archon の手引き（Build your first workflow）は command の md に `$INPUTS.<name>` を差し込む書き方を勧めているので、arsenal は Archon の勧めとも違う使い方をしていることになる。
+  - 2026-12-06 に Archon v0.18.0（linux-arm64 のリリースのバイナリ。SHA-256 を照合）で、捨ててよい手元のリポジトリを使って確かめた（1.1.1）。
 - 流れはつなぐだけで、判断を書かない。判断は工程の中の AI か、関門のコードがする。
 - 合否は関門と CI だけが言う。AI の判定は材料にとどめ、新しい判定はまず記録だけして効かせない（シャドウ）。
 - Archon が持つ役（受け付け・工程のつなぎ・人への問いと答え・止まった工程の再開・実行の記録）を、自前のコードで作り直さない。
+
+#### 1.1.1 値をファイルで渡す形の確かめ（2026-12-06）
+
+3 つのノードの workflow を組んで、`archon validate workflows` と 1 回の実行を通した。使った workflow は `docs/design/try-json-handoff/` に置いた。
+
+1. `produce`（script）: 差分と前回の指摘を JSON で出す。`output_format` で形を宣言する。
+2. `prepare-review`（script）: `with: { payload: $produce.output }` で受け、環境変数 `INPUTS_PAYLOAD` から読んで `$ARTIFACTS_DIR/review/input.json` に書く。
+3. `review`（AI。`command: review`）: 指示文は固定の md で、「`$ARTIFACTS_DIR/review/input.json` を読め」と書くだけ。値は差し込まない。`output_format` で答えの形を決める。
+
+結果:
+
+- 通しで完了した。AI のノードは 4.7 秒、費用は約 0.18 ドル（入力 4.3 万トークンの大半は Claude Code の既定の文脈）。
+- 実行の記録に、AI が `input.json` を Read で読んだ呼び出しが残った。答えの `first_key` はファイルにしか無い値（`calc.py:add:符号`）で、AI がファイルから読んだことが分かる。
+- `produce` の出力の形を壊すと（配列の所に文字列）、`produce` が `output_contract` で落ち、後ろの 2 つのノードは飛ばされた。形の崩れた値は AI に渡る前に止まる。
+- 指示文に残る置き換えは `$ARTIFACTS_DIR`（実行ごとの置き場のパス）だけ。これは値でなく置き場の名前なので、部品を流れ専用にしない。
+
+分かった制約:
+
+- AI のノードの `command:` は md のファイル 1 本を引く。部品を 5 種のファイルに分けたとき、1 つのノードで複数の部品（役・方針・知識・手順・出力の形）をどう合わせて渡すかは、まだ決まっていない（要確認に足した）。
 
 ### 1.2 Archon v0.18.0 の固定のしかた
 
@@ -417,6 +438,7 @@ Gas Town の Refinery は Bors 方式のマージキューで、エージェン�
 ## 要確認
 
 - takt の部品のファイル形式と、ここの 5 種の分け方が、そのまま互換になるか（1.3）。
+- 1 つの AI のノードに、5 種の部品を合わせて渡す形（1.1.1）。`command:` は md 1 本なので、候補は Archon の AI のノードの `skills:`・`systemPrompt` で部品を足すか、部品を固定の順でつないだ command の md をビルドの段で作るか。確かめ方: 両方を 1.1.1 と同じ手元の workflow で回し、指示文が固定のまま保たれるか（キャッシュの読みが効くか）を記録で見る。
 - Archon v0.18.0 で、works-dispatch の依頼の id を鍵にしてアイテムを作り workflow を起こす CLI の形（2.2）。
 - `archon workflow attention` に機械が読める出力（JSON）があるか（2.2）。確かめ方: v0.18.0 を入れて `--help` と試しの問いで見る。
 - GitHub のマージキューの対象の条件が今も変わっていないか（5.2）。確かめ方: GitHub の文書「Merging a pull request with a merge queue」の対象の欄。

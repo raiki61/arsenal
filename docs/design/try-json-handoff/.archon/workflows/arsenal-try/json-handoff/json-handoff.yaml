@@ -1,0 +1,41 @@
+name: json-handoff
+description: |
+  値を指示文に差し込まず、script のノードが input.json に書き、AI は固定の command で読む形を試す。
+nodes:
+  - id: produce
+    runtime: bun
+    script: |
+      console.log(JSON.stringify({
+        change: "diff --git a/calc.py b/calc.py\n-    return a + b\n+    return a - b\n",
+        previous_findings: [{ key: "calc.py:add:符号", severity: "high" }]
+      }));
+    output_format:
+      type: object
+      properties:
+        change: { type: string }
+        previous_findings: { type: array, items: { type: object } }
+      required: [change, previous_findings]
+  - id: prepare-review
+    depends_on: [produce]
+    runtime: bun
+    script: write-input
+    with:
+      payload: $produce.output
+    output_format:
+      type: object
+      properties:
+        path: { type: string }
+      required: [path]
+  - id: review
+    depends_on: [prepare-review]
+    command: review
+    context: fresh
+    output_format:
+      type: object
+      properties:
+        read_ok: { type: boolean }
+        finding_count: { type: integer }
+        first_key: { type: string }
+        verdict_on_change: { type: string }
+      required: [read_ok, finding_count, first_key, verdict_on_change]
+      additionalProperties: false
