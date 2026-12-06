@@ -1,6 +1,8 @@
 # ast-grep（構文を解析して検索する lint の道具）の設定。
 # 検査の定義は lint/rules/ に、定義ごとの「違反する例」は lint/rule-tests/ に置く。
 # 実行: bun run check（CI も同じコマンドを呼ぶ）
+# 実行するときは、--no-ignore hidden を付ける（package.json に書いてある）。
+# 付けないと、ast-grep は隠しディレクトリ（.github/）を調べず、action の検査が何も調べないまま通る。
 ruleDirs:
   - lint/rules
 testConfigs:
