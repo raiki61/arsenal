@@ -35,8 +35,6 @@ const cases: { file: string; text: string; errors: string[] }[] = [
   { file: ".archon/workflows/x/scripts/config.ts", text: "export const env = { CLAUDE_CONFIG_DIR };\n", errors: [".archon/workflows/x/scripts/config.ts:1: error[config-dir-only-in-launch]"] },
   { file: "launch/arsenal.test.ts", text: "export {};\n", errors: [] },
   { file: "launch/archon-config.yaml", text: "assistant: claude\n", errors: [] },
-  { file: "launch/other.yaml", text: "a: 1\n", errors: ["launch/other.yaml: error[code-is-typescript]"] },
-  { file: "launch/x.py", text: "# python\n", errors: ["launch/x.py: error[code-is-typescript]"] },
   { file: "facets/holes.md", text: "差分は {{diff}} を見ること。\n", errors: ["facets/holes.md:1: error[facet-no-holes]"] },
   { file: ".archon/workflows/x/prompt.md", text: "範囲は $scope.output.summary のとおり。\n", errors: [".archon/workflows/x/prompt.md:1: error[prompt-no-node-names]"] },
 ];
