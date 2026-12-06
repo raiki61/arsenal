@@ -409,7 +409,7 @@ Claude Code への依存（AI のアダプター）は、`.archon/` と `launch/
 
 ### 3.3 Archon の動かし方（外部からの呼び出し）
 
-arsenal の weapon は、起動スクリプト（`launch/arsenal.ts`）を通した Archon の CLI だけで使える。呼び出し元は、作業の対象のリポジトリの中で、arsenal の場所（`<arsenal の場所>`）を付けて、起動スクリプトを実行する。対象のリポジトリに、arsenal を入れる必要はない。arsenal の場所と設定は、起動スクリプトが足すので、呼び出し元は書かない（2.9）。呼び出し元が人でも、他のツールでも、手順は同じである。
+arsenal の weapon は、起動スクリプト（`launch/arsenal.ts`）を通した Archon の CLI だけで使える。呼び出し元は、作業の対象のリポジトリの中で、起動スクリプトを実行する。以下の `<arsenal の場所>` は、呼び出し元の手元にある arsenal のリポジトリ（clone）のパスで、起動スクリプトのパス（`bun <arsenal の場所>/launch/arsenal.ts`）として書く。対象のリポジトリに、arsenal を入れる必要はない。Archon に渡すオプション（`--workflow-source` と `--config`）は、起動スクリプトが足すので、呼び出し元は書かない（2.9）。呼び出し元が人でも、他のツールでも、手順は同じである。
 
 1. 起動する。裏で動かし、実行 ID を受け取る: `bun <arsenal の場所>/launch/arsenal.ts workflow run <weapon の名前> --detach --json --item <依頼の ID> --input …`
 2. 待つ: `bun <arsenal の場所>/launch/arsenal.ts workflow wait <実行 ID> --json`。完了するか、質問で一時停止すると戻る（検証 8）。
