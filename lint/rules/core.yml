@@ -11,7 +11,7 @@ files: ["core/**"]
 message: "core/ に、実行ツールに固有の名前がある。理由: core は Archon も Claude Code も知らないコードで、Archon なしでテストできる状態を保つ。"
 note: "直し方: その値は .archon/ のスクリプトか launch/ で読み、引数として core に渡す。"
 metadata:
-  premise: "仮の見張りである。「アダプターのディレクトリを消した状態で、core のテストが通る」を CI で確かめるようにしたら外す。"
+  premise: "仮の見張りである。「アダプターのディレクトリを消した状態で、core の型検査とテストが通る」を CI で確かめるようにしたら外す。"
   added: "2026-12-06"
 rule:
   any:
@@ -28,7 +28,7 @@ files: ["core/**"]
 message: "core/ が、ほかの区画（.archon/、launch/、lint/）のパスを参照している。理由: 参照の向きは .archon → core の 1 方向で、逆向きを許すと core を切り出せなくなる。"
 note: "直し方: .archon/ の側から core を呼ぶ形にする。共通で要る処理は core に置く。"
 metadata:
-  premise: "仮の見張りである。「アダプターのディレクトリを消した状態で、core のテストが通る」を CI で確かめるようにしたら外す。"
+  premise: "仮の見張りである。「アダプターのディレクトリを消した状態で、core の型検査とテストが通る」を CI で確かめるようにしたら外す。"
   added: "2026-12-06"
 rule:
   kind: string_fragment
