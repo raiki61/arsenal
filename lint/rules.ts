@@ -23,11 +23,7 @@ import { join } from "node:path";
 
 type Meta = { id: string; message: string; note: string; fact: string; premise: string; added: string };
 type Step = Record<string, unknown>;
-type Shape =
-  | { allow: RegExp }
-  | { files: RegExp; forbid: RegExp }
-  | { files: RegExp; maxLines: number; per: "dir" | "file" }
-  | { files: RegExp; node: (step: Step) => boolean };
+type Shape = { allow: RegExp } | { files: RegExp; forbid: RegExp } | { files: RegExp; maxLines: number; per: "dir" | "file" } | { files: RegExp; node: (step: Step) => boolean };
 export type Rule = Meta & { dir: string } & Shape;
 
 const added = "2026-12-06";
@@ -67,10 +63,12 @@ const noHoles = (dir: string): Rule => ({
   dir,
   files: MD,
   forbid: new RegExp(`\\{\\{|\\{%|\\$INPUTS|\\$ARGUMENTS|\\$ARTIFACTS_DIR|${NODE_OUTPUT}|@import|@include`),
-  message: "プロンプトに入れる文（ファセット、実行環境の注意、レビュー観点）に、値を入れる記号か、ほかのファイルの取り込みがある。理由: 記号があると、ファイルを読んだだけでは AI に渡る文が分からず、人がレビューして直せない。",
+  message:
+    "プロンプトに入れる文（ファセット、実行環境の注意、レビュー観点）に、値を入れる記号か、ほかのファイルの取り込みがある。理由: 記号があると、ファイルを読んだだけでは AI に渡る文が分からず、人がレビューして直せない。",
   note: "直し方: 値は前のステップの出力として渡し、ここには固定の文だけを書く。",
   fact: notation,
-  premise: "仮の見張りである。テンプレートの書き方を教える文（例の中の {{ や $INPUTS）も止めてしまう。Archon の変数のうち、$LOOP_PREV や $USER_MESSAGE などは止められない。組み立て処理に、記号を置き換える機能を作らず、「ファセットの本文が、変わらずにプロンプトに入る」をテストで確かめるようにしたら外す。",
+  premise:
+    "仮の見張りである。テンプレートの書き方を教える文（例の中の {{ や $INPUTS）も止めてしまう。Archon の変数のうち、$LOOP_PREV や $USER_MESSAGE などは止められない。組み立て処理に、記号を置き換える機能を作らず、「ファセットの本文が、変わらずにプロンプトに入る」をテストで確かめるようにしたら外す。",
   added,
 });
 // 仮の見張り。止めるのは、うっかり書いた参照だけである。
@@ -148,7 +146,8 @@ export const rules: Rule[] = [
     dir: ".archon",
     files: /\.ya?ml$/,
     node: (step) => (isAi(step) && step.context !== "fresh") || (isMap(step.loop) && isAi(step.loop) && step.loop.fresh_context !== true),
-    message: "prompt: か command: を持つステップに context: fresh がないか、繰り返し（loop:）に fresh_context: true がない。理由: Archon は、書かないと前のステップや前の回の会話を引き継ぐ。arsenal は、ステップ間を値と文書ファイルだけで渡す。",
+    message:
+      "prompt: か command: を持つステップに context: fresh がないか、繰り返し（loop:）に fresh_context: true がない。理由: Archon は、書かないと前のステップや前の回の会話を引き継ぐ。arsenal は、ステップ間を値と文書ファイルだけで渡す。",
     note: "直し方: そのステップに context: fresh を足す。繰り返しなら、loop: の中に fresh_context: true を足す。",
     fact: "Archon は、書かないと前のステップの会話を引き継ぐ（docs/trials.md の検証 3）。困った事実はまだ無い。受け渡しを値と文書ファイルだけにする設計を、最初から守るために置いた。",
     premise: "Archon の既定が「新しい会話で始める」に変わったら外せる。見るのは nodes の直下のステップと loop: だけで、まとめて繰り返すノード（loop_group:）の中は見ない。",
@@ -184,7 +183,8 @@ export const rules: Rule[] = [
     files: SOURCE,
     maxLines: 40,
     per: "file",
-    message: ".archon/ の中のスクリプトが、1 本で 40 行を超えた。理由: アダプターのスクリプトは、Archon から届いた値をコアに渡すだけの薄いものに保つ。ここに処理があると、Archon の版を上げるたびに壊れる。",
+    message:
+      ".archon/ の中のスクリプトが、1 本で 40 行を超えた。理由: アダプターのスクリプトは、Archon から届いた値をコアに渡すだけの薄いものに保つ。ここに処理があると、Archon の版を上げるたびに壊れる。",
     note: "直し方: 計算、判断、整形の処理を core/ に移し、ここからは呼ぶだけにする。",
     fact: notation,
     premise: "実行ツールを Archon に固定し、アダプターとコアを分けないと決めたら外せる。",
@@ -225,10 +225,12 @@ export function check(root: string): string[] {
       for (const file of all) if (!rule.allow.test(file)) report(file);
       continue;
     }
-    const texts = all.filter((file) => rule.files.test(file)).flatMap((file) => {
-      const text = read(file);
-      return text === undefined ? [] : [{ file, text }];
-    });
+    const texts = all
+      .filter((file) => rule.files.test(file))
+      .flatMap((file) => {
+        const text = read(file);
+        return text === undefined ? [] : [{ file, text }];
+      });
     if ("forbid" in rule) {
       for (const { file, text } of texts) {
         const at = text.search(rule.forbid);

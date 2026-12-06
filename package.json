@@ -3,10 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "rumdl check . && bun lint/rules.ts",
+    "check": "biome check . && tsc && rumdl check . && bun lint/rules.ts",
     "test": "bun test"
   },
   "devDependencies": {
-    "rumdl": "0.3.11"
+    "@biomejs/biome": "2.6.10",
+    "@types/bun": "1.4.5",
+    "rumdl": "0.3.11",
+    "typescript": "7.0.2"
   }
 }
