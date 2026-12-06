@@ -3,4 +3,4 @@
 # lint/fixtures/ は、わざと違反させた例の置き場なので見ない。
 [global]
 enable = ["MD051", "MD057"]
-exclude = ["node_modules/**", "lint/fixtures/**"]
+exclude = ["lint/fixtures/**"]

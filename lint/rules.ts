@@ -30,6 +30,7 @@ export type Rule = Meta & { dir: string } & Shape;
 const added = "2026-12-06";
 const TS = /\.ts$/;
 const CODE = /\.(ts|json)$/;
+const JSON_FILE = /\.json$/;
 const NODE_OUTPUT = "\\$[A-Za-z_][A-Za-z0-9_-]*\\.output";
 const MD = /\.md$/;
 
@@ -51,17 +52,27 @@ const code = (dir: string, allow: RegExp, what: string): Rule => ({
   premise: "コードの検査を、ほかの言語にも広げたら外せる。",
   added,
 });
+const noHoles = (dir: string): Rule => ({
+  id: "facet-no-holes",
+  dir,
+  files: MD,
+  forbid: new RegExp(`\\{\\{|\\{%|\\$INPUTS|\\$ARGUMENTS|\\$ARTIFACTS_DIR|${NODE_OUTPUT}|@import|@include`),
+  message: "プロンプトに入れる文（ファセット、実行環境の注意、レビュー観点）に、値を入れる記号か、ほかのファイルの取り込みがある。理由: 記号があると、ファイルを読んだだけでは AI に渡る文が分からず、人がレビューして直せない。",
+  note: "直し方: 値は前のステップの出力として渡し、ここには固定の文だけを書く。",
+  premise: "仮の見張りである。組み立て処理に、記号を置き換える機能を作らず、「ファセットの本文が、変わらずにプロンプトに入る」をテストで確かめるようにしたら外す。",
+  added,
+});
 // 仮の見張り。止めるのは、うっかり書いた参照だけである。
-const isolation = "「ほかの区画を消した状態で、型検査とテストが通る」を CI で確かめるようにしたら外す。";
+const isolation = "仮の見張りである。「ほかの区画を消した状態で、型検査とテストが通る」を CI で確かめるようにしたら外す。";
 
 export const rules: Rule[] = [
   content("facets", MD, "Markdown"),
   content("runtime-notes", MD, "Markdown"),
   content("criteria", MD, "Markdown"),
-  content("schemas", /\.json$/, "JSON"),
-  content("steps", /\.json$/, "JSON"),
-  code("core", /\.(ts|json)$/, "TypeScript と JSON"),
-  code("launch", /\.(ts|json)$/, "TypeScript と JSON"),
+  content("schemas", JSON_FILE, "JSON"),
+  content("steps", JSON_FILE, "JSON"),
+  code("core", CODE, "TypeScript と JSON"),
+  code("launch", CODE, "TypeScript と JSON"),
   code(".archon", /\.(ts|json|ya?ml|md)$/, "TypeScript、JSON、YAML、Markdown"),
   {
     id: "core-no-runtime-names",
@@ -70,7 +81,7 @@ export const rules: Rule[] = [
     forbid: /INPUTS|ARTIFACTS_DIR|ARCHON_|CLAUDE_CONFIG_DIR|CLAUDE_CODE_/,
     message: "core/ に、Archon か Claude Code に固有の名前がある。理由: core は Archon も Claude Code も知らないコードで、Archon なしでテストできる状態を保つ。",
     note: "直し方: その値は .archon/ のスクリプトか launch/ で読み、引数として core に渡す。",
-    premise: `仮の見張りである。${isolation}`,
+    premise: isolation,
     added,
   },
   {
@@ -80,7 +91,7 @@ export const rules: Rule[] = [
     forbid: /["'`/](\.archon|launch|lint)[/"'`]/,
     message: "core/ が、ほかの区画（.archon/、launch/、lint/）のパスを参照している。理由: 参照の向きは .archon → core の 1 方向で、逆向きを許すと core を切り出せなくなる。",
     note: "直し方: .archon/ の側から core を呼ぶ形にする。共通で要る処理は core に置く。",
-    premise: `仮の見張りである。${isolation}`,
+    premise: isolation,
     added,
   },
   {
@@ -90,7 +101,7 @@ export const rules: Rule[] = [
     forbid: /["'`/](core|\.archon|lint)[/"'`]/,
     message: "launch/ が、ほかの区画（core/、.archon/、lint/）のパスを参照している。理由: 起動スクリプトは、ほかの区画を参照せず、要らなくなれば消すだけで済む作りにする。",
     note: "直し方: 必要な処理は launch/ の中に書く。ワークフローに関わる処理なら、launch/ ではなく .archon/ か core/ に置く。",
-    premise: `仮の見張りである。${isolation}`,
+    premise: isolation,
     added,
   },
   {
@@ -103,16 +114,9 @@ export const rules: Rule[] = [
     premise: "起動した側の設定が AI のステップに混ざらないことを、Archon が自分で保証するようになったら外せる。",
     added,
   },
-  ...["facets", "runtime-notes", "criteria"].map((dir): Rule => ({
-    id: "facet-no-holes",
-    dir,
-    files: MD,
-    forbid: new RegExp(`\\{\\{|\\{%|\\$INPUTS|\\$ARGUMENTS|\\$ARTIFACTS_DIR|${NODE_OUTPUT}|@import|@include`),
-    message: "プロンプトに入れる文（ファセット、実行環境の注意、レビュー観点）に、値を入れる記号か、ほかのファイルの取り込みがある。理由: 記号があると、ファイルを読んだだけでは AI に渡る文が分からず、人がレビューして直せない。",
-    note: "直し方: 値は前のステップの出力として渡し、ここには固定の文だけを書く。",
-    premise: "仮の見張りである。組み立て処理に、記号を置き換える機能を作らず、「ファセットの本文が、変わらずにプロンプトに入る」をテストで確かめるようにしたら外す。",
-    added,
-  })),
+  noHoles("facets"),
+  noHoles("runtime-notes"),
+  noHoles("criteria"),
   {
     id: "prompt-no-node-names",
     dir: ".archon",
@@ -175,6 +179,7 @@ const filesIn = (dir: string): string[] =>
         .map((entry) => join(entry.parentPath, entry.name))
     : [];
 const read = (file: string) => readFileSync(file, "utf8");
+const isMap = (value: unknown): value is Step => typeof value === "object" && value !== null && !Array.isArray(value);
 const countLines = (text: string) => text.replace(/\n$/, "").split("\n").length;
 
 export function check(root: string): string[] {
@@ -191,27 +196,29 @@ export function check(root: string): string[] {
     const files = all.filter((file) => rule.files.test(file));
     if ("forbid" in rule) {
       for (const file of files) {
-        const at = read(file).search(rule.forbid);
-        if (at >= 0) report(`${path(file)}:${countLines(read(file).slice(0, at) + "x")}`);
+        const text = read(file);
+        const at = text.search(rule.forbid);
+        if (at >= 0) report(`${path(file)}:${text.slice(0, at).split("\n").length}`);
       }
     } else if ("node" in rule) {
       for (const file of files) {
-        // nodes を持たない YAML（Archon の設定など）は、ワークフローではないので見ない。
-        // nodes があるのに読めない形（配列でない、要素がマップでない）は、調べずに通さず、失敗させる。
-        let doc: unknown;
+        // 読めない YAML は、この検査の理由と直し方では直せないので、別の文で報告する。
+        const unreadable = (why: string) =>
+          errors.push(`${path(file)}: error[workflow-yaml-readable]: ワークフローの YAML を読めない（${why}）。理由: 読めないと、ステップを調べないまま通してしまう。\n = 直し方: YAML の構文を直し、nodes を、ステップ（マップ）の配列として書く。`);
+        let docs: unknown[];
         try {
-          doc = Bun.YAML.parse(read(file));
+          docs = [Bun.YAML.parse(read(file))].flat(); // 文書が複数なら配列で返るので、そろえる
         } catch (error) {
-          report(`${path(file)}（YAML として読めない: ${(error as Error).message}）`);
+          unreadable((error as Error).message);
           continue;
         }
-        const docs = Array.isArray(doc) ? doc : [doc];
-        for (const nodes of docs.map((one) => (one as { nodes?: unknown } | null)?.nodes).filter((one) => one !== undefined)) {
-          const steps = Array.isArray(nodes) ? nodes : [nodes];
-          for (const step of steps) {
-            if (typeof step !== "object" || step === null || Array.isArray(nodes) === false) report(`${path(file)}（nodes を、ステップの配列として読めない）`);
-            else if (rule.node(step as Step)) report(`${path(file)}（ステップ ${String((step as Step).id)}）`);
-          }
+        for (const doc of docs) {
+          // nodes を持たない YAML（Archon の設定など）は、ワークフローではないので見ない。
+          const nodes = isMap(doc) ? doc.nodes : undefined;
+          if (nodes === undefined) continue;
+          // nodes があるのに読めない形は、調べずに通さず、失敗させる。
+          if (!Array.isArray(nodes) || !nodes.every(isMap)) unreadable("nodes が、ステップの配列ではない");
+          else for (const step of nodes) if (rule.node(step)) report(`${path(file)}（ステップ ${String(step.id)}）`);
         }
       }
     } else {
