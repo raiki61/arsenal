@@ -25,8 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # bun の版は .bun-version にだけ書く。検査の道具の版は package.json に書く。
-      # action と検査の道具の版は、Dependabot が上げる（.github/dependabot.yml）。bun の版は、手で上げる。
+      # bun の版は .bun-version にだけ書く。検査の道具の版は package.json に書く。版の上げ方は .github/dependabot.yml に書いた。
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -35,7 +34,7 @@ jobs:
 
   # main の保護ルールの必須チェックは、このジョブ 1 つだけにする。
   # GitHub は、飛ばされたジョブを成功として扱う。そのため、ほかのジョブの結果をここで判定し、
-  # 成功以外（失敗、取り消し、飛ばし）をすべて失敗にする。ジョブを足したら、needs と下の判定に足す。
+  # 成功以外（失敗、取り消し、飛ばし）をすべて失敗にする。ジョブを足したら、needs に足す。
   ci:
     if: always()
     needs: [lint]
@@ -44,5 +43,5 @@ jobs:
     steps:
       - name: すべてのジョブが成功したことを確かめる
         env:
-          LINT_RESULT: ${{ needs.lint.result }}
-        run: test "$LINT_RESULT" = "success"
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'all(.[]; .result == "success")' <<<"$NEEDS"

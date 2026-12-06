@@ -1,6 +1,0 @@
-id: facet-no-holes
-# note で「値の埋め込みでない $ は使ってよい」と約束しているので、通る例も 1 つ置く。
-valid:
-  - "設定は `$HOME/.config` に置く。"
-invalid:
-  - "差分は {{diff}} を見ること。"

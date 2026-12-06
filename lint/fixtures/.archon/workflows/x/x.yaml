@@ -1,0 +1,4 @@
+nodes:
+  - id: review
+    "prompt": 読んで指摘すること
+  - { id: ok, command: x, context: "fresh" }

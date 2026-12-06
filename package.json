@@ -3,13 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "ast-grep scan --no-ignore hidden --report-style medium && ast-grep test --skip-snapshot-tests && rumdl check . && bun lint/files.ts && bun test lint"
+    "check": "rumdl check . && bun lint/rules.ts && bun test lint"
   },
   "devDependencies": {
-    "@ast-grep/cli": "0.51.3",
     "rumdl": "0.3.11"
-  },
-  "trustedDependencies": [
-    "@ast-grep/cli"
-  ]
+  }
 }
