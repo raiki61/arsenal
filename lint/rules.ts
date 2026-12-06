@@ -1,4 +1,6 @@
 // リポジトリの検査。定義は、下の rules の配列だけに書く。
+// 例外は、検査そのものが調べられない場合の報告（調べる場所が git の管理下にない、ファイルや YAML を読めない）で、
+// これは定義ではないので、末尾の check に直接書いてある。
 // 使い方: bun lint/rules.ts [調べるルートディレクトリ]
 //
 // 定義に書くこと（理由は docs/rules.md の「検査の書き方」）
@@ -15,8 +17,8 @@
 // forbid が全文を見るのは、構文の種類（識別子、文字列、コメントなど）を並べて見る形だと、
 // 並べ忘れた種類の書き方がすり抜けるためである。構文を見る道具を使っていたときに、実際に起きた。
 // node が YAML を解釈するのは、書き方（1 行の形、引用符、取り込み）の違いを、解釈に任せるためである。
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 type Meta = { id: string; message: string; note: string; premise: string; added: string };
 type Step = Record<string, unknown>;
@@ -29,6 +31,7 @@ export type Rule = Meta & { dir: string } & Shape;
 
 const added = "2026-12-06";
 const TS = /\.ts$/;
+const SOURCE = /(?<!\.test)\.ts$/; // 行数は、テストを除いて数える
 const CODE = /\.(ts|json)$/;
 const JSON_FILE = /\.json$/;
 const NODE_OUTPUT = "\\$[A-Za-z_][A-Za-z0-9_-]*\\.output";
@@ -59,7 +62,7 @@ const noHoles = (dir: string): Rule => ({
   forbid: new RegExp(`\\{\\{|\\{%|\\$INPUTS|\\$ARGUMENTS|\\$ARTIFACTS_DIR|${NODE_OUTPUT}|@import|@include`),
   message: "プロンプトに入れる文（ファセット、実行環境の注意、レビュー観点）に、値を入れる記号か、ほかのファイルの取り込みがある。理由: 記号があると、ファイルを読んだだけでは AI に渡る文が分からず、人がレビューして直せない。",
   note: "直し方: 値は前のステップの出力として渡し、ここには固定の文だけを書く。",
-  premise: "仮の見張りである。組み立て処理に、記号を置き換える機能を作らず、「ファセットの本文が、変わらずにプロンプトに入る」をテストで確かめるようにしたら外す。",
+  premise: "仮の見張りである。テンプレートの書き方を教える文（例の中の {{ や $INPUTS）も止めてしまう。Archon の変数のうち、$LOOP_PREV や $USER_MESSAGE などは止められない。組み立て処理に、記号を置き換える機能を作らず、「ファセットの本文が、変わらずにプロンプトに入る」をテストで確かめるようにしたら外す。",
   added,
 });
 // 仮の見張り。止めるのは、うっかり書いた参照だけである。
@@ -87,7 +90,7 @@ export const rules: Rule[] = [
   {
     id: "core-no-upward-import",
     dir: "core",
-    files: CODE,
+    files: TS,
     forbid: /["'`/](\.archon|launch|lint)[/"'`]/,
     message: "core/ が、ほかの区画（.archon/、launch/、lint/）のパスを参照している。理由: 参照の向きは .archon → core の 1 方向で、逆向きを許すと core を切り出せなくなる。",
     note: "直し方: .archon/ の側から core を呼ぶ形にする。共通で要る処理は core に置く。",
@@ -97,9 +100,9 @@ export const rules: Rule[] = [
   {
     id: "launch-stands-alone",
     dir: "launch",
-    files: CODE,
-    forbid: /["'`/](core|\.archon|lint)[/"'`]/,
-    message: "launch/ が、ほかの区画（core/、.archon/、lint/）のパスを参照している。理由: 起動スクリプトは、ほかの区画を参照せず、要らなくなれば消すだけで済む作りにする。",
+    files: TS,
+    forbid: /["'`/](core|\.archon|lint|facets|runtime-notes|criteria|schemas|steps)[/"'`]/,
+    message: "launch/ が、ほかの区画（core/、.archon/、lint/、内容の区画）のパスを参照している。理由: 起動スクリプトは、ほかの区画を参照せず、要らなくなれば消すだけで済む作りにする。",
     note: "直し方: 必要な処理は launch/ の中に書く。ワークフローに関わる処理なら、launch/ ではなく .archon/ か core/ に置く。",
     premise: isolation,
     added,
@@ -131,16 +134,16 @@ export const rules: Rule[] = [
     id: "ai-node-needs-fresh",
     dir: ".archon",
     files: /\.ya?ml$/,
-    node: (step) => ("prompt" in step || "command" in step) && step.context !== "fresh",
-    message: "prompt: か command: を持つステップに、context: fresh がない。理由: Archon は、書かないと前のステップの会話を引き継ぐ。arsenal は、ステップ間を値と文書ファイルだけで渡す。",
-    note: "直し方: そのステップに context: fresh を足す。",
-    premise: "Archon の既定が「新しい会話で始める」に変わったら外せる。見るのは nodes の直下のステップだけで、ループの中に書いたプロンプトは見ない。",
+    node: (step) => (isAi(step) && step.context !== "fresh") || (isMap(step.loop) && isAi(step.loop) && step.loop.fresh_context !== true),
+    message: "prompt: か command: を持つステップに context: fresh がないか、繰り返し（loop:）に fresh_context: true がない。理由: Archon は、書かないと前のステップや前の回の会話を引き継ぐ。arsenal は、ステップ間を値と文書ファイルだけで渡す。",
+    note: "直し方: そのステップに context: fresh を足す。繰り返しなら、loop: の中に fresh_context: true を足す。",
+    premise: "Archon の既定が「新しい会話で始める」に変わったら外せる。見るのは nodes の直下のステップと loop: だけで、まとめて繰り返すノード（loop_group:）の中は見ない。",
     added,
   },
   {
     id: "assemble-stays-small",
     dir: "core/assemble",
-    files: TS,
+    files: SOURCE,
     maxLines: 200,
     per: "dir",
     message: "core/assemble/ の合計が 200 行を超えた。理由: 組み立て処理は、並べることだけを行う。育つと、条件による出し分けや固定の文が入り込む。",
@@ -151,7 +154,7 @@ export const rules: Rule[] = [
   {
     id: "launch-stays-small",
     dir: "launch",
-    files: TS,
+    files: SOURCE,
     maxLines: 100,
     per: "dir",
     message: "launch/ のコードの合計が 100 行を超えた。理由: 起動スクリプトは、環境を整えて Archon に渡すだけの部品に保つ。",
@@ -162,7 +165,7 @@ export const rules: Rule[] = [
   {
     id: "wrapper-stays-thin",
     dir: ".archon",
-    files: TS,
+    files: SOURCE,
     maxLines: 40,
     per: "file",
     message: ".archon/ の中のスクリプトが、1 本で 40 行を超えた。理由: アダプターのスクリプトは、Archon から届いた値をコアに渡すだけの薄いものに保つ。ここに処理があると、Archon の版を上げるたびに壊れる。",
@@ -172,42 +175,52 @@ export const rules: Rule[] = [
   },
 ];
 
-const filesIn = (dir: string): string[] =>
-  existsSync(dir)
-    ? readdirSync(dir, { recursive: true, withFileTypes: true })
-        .filter((entry) => !entry.isDirectory()) // シンボリックリンクも、ファイルとして調べる
-        .map((entry) => join(entry.parentPath, entry.name))
-    : [];
-const read = (file: string) => readFileSync(file, "utf8");
 const isMap = (value: unknown): value is Step => typeof value === "object" && value !== null && !Array.isArray(value);
+const isAi = (step: Step) => "prompt" in step || "command" in step;
 const countLines = (text: string) => text.replace(/\n$/, "").split("\n").length;
 
+// 調べるのは、git が管理するファイルと、これから管理に入るファイルである（.gitignore に書いたものは除く）。
+// ディスク上のファイルをすべて拾うと、OS が作るファイル（.DS_Store など）で、手元だけ失敗する。
+function filesIn(root: string, dir: string): string[] | undefined {
+  const git = Bun.spawnSync(["git", "-C", root, "ls-files", "-co", "--exclude-standard", "-z", "--", dir]);
+  return git.exitCode === 0 ? git.stdout.toString().split("\0").filter(Boolean) : undefined;
+}
+
 export function check(root: string): string[] {
-  if (!existsSync(root)) return [`${root}: error[root-exists]: 調べるルートディレクトリが無い。\n = 直し方: 引数のパスを確かめる。`];
-  const errors: string[] = [];
+  const unchecked = (where: string, what: string, note: string) => `${where}: error[cannot-check]: ${what}。理由: 調べないまま通すと、違反を見逃す。\n = 直し方: ${note}`;
+  if (filesIn(root, ".") === undefined) return [unchecked(root, "調べる場所が、git のリポジトリの中にない", "引数のパスを確かめる。")];
+  const errors = new Set<string>();
+  // 読めないファイル（切れたリンク、ディレクトリへのリンク）は、例外で止めずに報告する。
+  const read = (file: string): string | undefined => {
+    try {
+      return readFileSync(join(root, file), "utf8");
+    } catch {
+      errors.add(unchecked(file, "ファイルを読めない", "切れたリンクや、ディレクトリへのリンクを置かない。"));
+    }
+  };
   for (const rule of rules) {
-    const report = (where: string) => errors.push(`${where}: error[${rule.id}]: ${rule.message}\n = ${rule.note}`);
-    const all = filesIn(join(root, rule.dir));
-    const path = (file: string) => relative(root, file);
+    const report = (where: string) => errors.add(`${where}: error[${rule.id}]: ${rule.message}\n = ${rule.note}`);
+    const all = filesIn(root, rule.dir) ?? [];
     if ("allow" in rule) {
-      for (const file of all) if (!rule.allow.test(file)) report(path(file));
+      for (const file of all) if (!rule.allow.test(file)) report(file);
       continue;
     }
-    const files = all.filter((file) => rule.files.test(file));
+    const texts = all.filter((file) => rule.files.test(file)).flatMap((file) => {
+      const text = read(file);
+      return text === undefined ? [] : [{ file, text }];
+    });
     if ("forbid" in rule) {
-      for (const file of files) {
-        const text = read(file);
+      for (const { file, text } of texts) {
         const at = text.search(rule.forbid);
-        if (at >= 0) report(`${path(file)}:${text.slice(0, at).split("\n").length}`);
+        if (at >= 0) report(`${file}:${text.slice(0, at).split("\n").length}`);
       }
     } else if ("node" in rule) {
-      for (const file of files) {
+      for (const { file, text } of texts) {
         // 読めない YAML は、この検査の理由と直し方では直せないので、別の文で報告する。
-        const unreadable = (why: string) =>
-          errors.push(`${path(file)}: error[workflow-yaml-readable]: ワークフローの YAML を読めない（${why}）。理由: 読めないと、ステップを調べないまま通してしまう。\n = 直し方: YAML の構文を直し、nodes を、ステップ（マップ）の配列として書く。`);
+        const unreadable = (why: string) => errors.add(unchecked(file, `ワークフローの YAML を読めない（${why}）`, "YAML の構文を直し、nodes を、ステップ（マップ）の配列として書く。"));
         let docs: unknown[];
         try {
-          docs = [Bun.YAML.parse(read(file))].flat(); // 文書が複数なら配列で返るので、そろえる
+          docs = [Bun.YAML.parse(text)].flat(); // 文書が複数なら配列で返るので、そろえる
         } catch (error) {
           unreadable((error as Error).message);
           continue;
@@ -218,16 +231,16 @@ export function check(root: string): string[] {
           if (nodes === undefined) continue;
           // nodes があるのに読めない形は、調べずに通さず、失敗させる。
           if (!Array.isArray(nodes) || !nodes.every(isMap)) unreadable("nodes が、ステップの配列ではない");
-          else for (const step of nodes) if (rule.node(step)) report(`${path(file)}（ステップ ${String(step.id)}）`);
+          else for (const step of nodes) if (rule.node(step)) report(`${file}（ステップ ${String(step.id)}）`);
         }
       }
     } else {
-      const sizes = files.map((file) => ({ where: path(file), lines: countLines(read(file)) }));
+      const sizes = texts.map(({ file, text }) => ({ where: file, lines: countLines(text) }));
       const targets = rule.per === "file" ? sizes : [{ where: rule.dir, lines: sizes.reduce((sum, size) => sum + size.lines, 0) }];
       for (const { where, lines } of targets) if (lines > rule.maxLines) report(`${where}（${lines} 行）`);
     }
   }
-  return errors;
+  return [...errors];
 }
 
 if (import.meta.main) {
