@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
       # bun の版は .bun-version にだけ書く。検査の道具の版は package.json に書く。
-      # 固定した版を自動で上げる仕組みは、まだ入れていない。入れるかは、オーナーの判断を待っている。
+      # action と検査の道具の版は、Dependabot が上げる（.github/dependabot.yml）。bun の版は、手で上げる。
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
