@@ -1,32 +1,30 @@
 <!--
-PR の形。形は、この 1 つだけにする（開発ルール 1.4）。
-構成と見出しは、Anthropic の公開リポジトリ（anthropics/claude-quickstarts）の PR の形から写した（オーナーの判断）。
+PR の形。形は、この 1 つだけにする（開発ルール 1.4）。gh pr create で作るときの扱いは、開発ルール 1.2 にある。
+構成と見出しは、anthropics/claude-quickstarts の PR の形から写した（オーナーの判断）。
   写したもの: Description、Testing、Additional Notes
-  外したもの: Quickstart（写す元のリポジトリ専用の欄）、Screenshots（arsenal には画面が無い）、
-              Type of Change（オーナー 1 人で、種類で PR を分けて扱う場面が無い。issue の形で Priority と Feature Category を外したのと同じ基準）、
-              Testing のチェックボックス（自己申告で、合否の根拠にならない。合否は検査と CI で決める。開発ルール 5.2）
-  足したもの: Owner action、Closes。オーナーは PR を読んで main に入れるかを決めるので、求められていることと閉じる issue を、
-              探さずに見つけられるようにする。本文の中の決まった行ではなく見出しにしたのは、長い本文に埋もれず、書き忘れも空の見出しで分かるためである。
+  外したもの: Quickstart（写す元の専用の欄）、Screenshots（画面が無い）、
+              Type of Change（オーナー 1 人で、種類で分けて扱う場面が無い。issue の形の Priority と同じ基準）、
+              Testing のチェックボックス（自己申告で、合否の根拠にならない。開発ルール 5.2）
+  足したもの: Owner action、Closes。オーナーが探さずに見つけられるように、本文の中の行ではなく見出しにした。
 見出しと説明は英語、書く中身は日本語にする（オーナーの判断）。
-コマンド（gh pr create）で作るときは、この形は適用されない。同じ見出しで本文を書く（開発ルール 1.2）。
 -->
 
 ## Owner action
 
-<!-- What the owner should do with this PR (review, decide, merge). Write "None" if nothing. -->
+<!-- What the owner should do (review, decide, merge). "None" if nothing. -->
 
 ## Closes
 
-<!-- "Closes #<number>" for each issue this PR finishes. "Refs #<number>" if it does not finish one. Write "None" if there are none. -->
+<!-- "Closes #<number>" per finished issue, "Refs #<number>" otherwise. "None" if none. -->
 
 ## Description
 
-<!-- Describe the changes you've made, and why. -->
+<!-- What changed, and why. -->
 
 ## Testing
 
-<!-- Describe the testing you've done (commands you ran and their results). -->
+<!-- Commands you ran and their results. -->
 
 ## Additional Notes
 
-<!-- Add any additional context or notes about the changes. -->
+<!-- Anything else the reviewer should know. -->
