@@ -1,42 +1,43 @@
 # 作業の issue の形。形は、この 1 つだけにする（開発ルール 1.4）。
 # 前提: issue を書くのも読むのも、文脈を持たない人か AI である。済みの条件が無い issue は、終わったかを判定できない。
 # 見出しは、最初の 4 件の issue を初見の読み手に読ませて、答えが無いと指摘された点（誰が決めるか、いつ着手できるか）から決めた。
+# 見出しと説明は英語、書く中身は日本語にする（オーナーの判断）。
 # コマンド（gh issue create）で作るときは、この形は適用されない。同じ見出しで本文を書く。
-name: 作業
-description: 着手できる作業を 1 件書く。1 件は、PR 1 本で済む大きさにする。
+name: Task
+description: One unit of work that fits in a single pull request. Write the content in Japanese.
 body:
   - type: textarea
     id: what
     attributes:
-      label: 何をするか
-      description: このリポジトリを初めて見る人が読んでも分かるように書く。独自の用語は、初出で 1 行の説明を付ける。
+      label: What
+      description: What to do. Write it so that someone new to this repository can follow. Explain project-specific terms in one line on first use.
     validations:
       required: true
   - type: textarea
     id: why
     attributes:
-      label: なぜ要るか
-      description: 実際に困った事実（どこで何が起きたか）か、方式設計書の該当の箇所を書く。「あとで要りそう」では起こさない。
+      label: Why
+      description: The fact that caused trouble (where and what happened), or the section of docs/design.md that calls for it. Do not open an issue for "might need it later".
     validations:
       required: true
   - type: textarea
     id: done
     attributes:
-      label: 済みの条件
-      description: 閉じてよいかを、実行して確かめられる形で書く（通るコマンド、確かめる動き）。「実装する」「対応する」だけにしない。
+      label: Done when
+      description: Conditions that can be checked by running something (a command that passes, a behavior to observe). Not just "implemented".
     validations:
       required: true
   - type: textarea
     id: decide
     attributes:
-      label: 着手のときに決めること
-      description: 技術の選び方は、着手する人が決めて、理由を PR に書く。価値で選ぶこと（何を作るか、どれを採るか）は、オーナーに聞く項目として、分けて書く。無ければ「なし」。
+      label: Decide at start
+      description: Technical choices are made by whoever takes the issue, with the reason written in the pull request. List value choices (what to build, which option to take) separately as questions for the owner. Write "None" if there are none.
     validations:
       required: true
   - type: textarea
     id: refs
     attributes:
-      label: 関連する文書と、先に済ませるもの
-      description: 読む文書の箇所と、先に閉じている必要がある issue の番号を書く。先に済ませるものが無ければ、いつでも着手できる。
+      label: References and blockers
+      description: Sections of the docs to read, and issue numbers that must be closed first. With no blockers, the issue can be started at any time.
     validations:
       required: false
