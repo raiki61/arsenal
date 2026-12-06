@@ -35,9 +35,8 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(tmp, { recursive: true }));
 
-async function launch(args: string[], extra: Record<string, string> = {}, token: string | null = TOKEN) {
-  const env: Record<string, string> = { PATH: `${bin}:${process.env.PATH}`, HOME: home, ...extra };
-  if (token !== null) env.CLAUDE_CODE_OAUTH_TOKEN = token;
+async function launch(args: string[], extra: Record<string, string> = {}) {
+  const env: Record<string, string> = { PATH: `${bin}:${process.env.PATH}`, HOME: home, CLAUDE_CODE_OAUTH_TOKEN: TOKEN, ...extra };
   const child = Bun.spawn([process.execPath, join(repo, "launch/arsenal.ts"), ...args], { env, stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
   const pick = (prefix: string) =>
@@ -48,24 +47,12 @@ async function launch(args: string[], extra: Record<string, string> = {}, token:
   return { stdout, stderr, code, pick };
 }
 
-const dedicated = () => join(home, ".arsenal");
-
-// 仕様の 8 章の 1 と 2。あわせて、通す環境変数を決めた名前に絞ること（仕様の 3 章）。
-test("設定フォルダと Archon のホームが専用フォルダを指し、呼び出し元の環境変数は引き継がれない", async () => {
-  const r = await launch(["status"], { CLAUDE_CONFIG_DIR: "/elsewhere", SECRET_FOO: "1", HTTPS_PROXY: "http://p" });
-  expect(r.pick("CLAUDE_CONFIG_DIR=")).toEqual([join(dedicated(), "claude-config")]);
-  expect(r.pick("ARCHON_HOME=")).toEqual([join(dedicated(), "archon-home")]);
-  expect(r.pick("name=")).toContain("HTTPS_PROXY");
-  expect(r.pick("name=")).not.toContain("SECRET_FOO");
-  expect(r.pick("name=")).not.toContain("NO_PROXY");
-});
-
-test("専用の設定は、起動のたびに正本で上書きされる", async () => {
-  const target = join(dedicated(), "claude-config/settings.json");
-  mkdirSync(join(dedicated(), "claude-config"), { recursive: true });
-  writeFileSync(target, '{"hooks":{}}');
-  await launch(["status"]);
-  expect(readFileSync(target, "utf8")).toBe(readFileSync(join(repo, "launch/settings.json"), "utf8"));
+// 仕様の 8 章の 1 と 2。
+test("Archon のホームだけが専用フォルダを指し、呼び出し元の環境変数は、設定フォルダと認証を含めて、そのまま渡る", async () => {
+  const r = await launch(["status"], { CLAUDE_CONFIG_DIR: "/elsewhere", ARCHON_HOME: "/callers", ANTHROPIC_API_KEY: "k", HTTPS_PROXY: "http://p" });
+  expect(r.pick("ARCHON_HOME=")).toEqual([join(home, ".arsenal/archon-home")]);
+  expect(r.pick("CLAUDE_CONFIG_DIR=")).toEqual(["/elsewhere"]);
+  for (const name of ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "HTTPS_PROXY"]) expect(r.pick("name=")).toContain(name);
 });
 
 test("workflow run 以外では、引数が変わらずに渡る", async () => {
@@ -77,17 +64,9 @@ test("workflow run 以外では、引数が変わらずに渡る", async () => {
   }
 });
 
-test("認証の値が無いと、auth-missing で終了し、Archon は起動されない", async () => {
-  const r = await launch(["status"], {}, null);
-  expect(r.code).toBe(1);
-  expect(r.stderr).toStartWith("launch: auth-missing: ");
-  expect(r.stdout).toBe("");
-});
-
 test("認証の値は、出力にも引数にも現れない", async () => {
   const r = await launch(["status"]);
   expect(r.stdout + r.stderr).not.toContain(TOKEN);
-  expect(r.pick("name=")).toContain("CLAUDE_CODE_OAUTH_TOKEN");
 });
 
 test("版が違うと、version-mismatch で終了し、起動しない", async () => {

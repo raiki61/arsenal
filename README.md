@@ -8,8 +8,9 @@ weapon は、名前を 1 つ指定して起動できる作業の単位である�
 
 - [bun](https://bun.sh/): 起動スクリプトと検査を動かす。版は、`.bun-version` が正本である。
 - [Archon](https://github.com/coleam00/Archon): weapon を動かす。版は、`ARCHON_VERSION` が正本である。入れ方は、Archon の公式の案内に従う。
+- Claude の認証: 普通のログインか、環境変数で用意する。arsenal は、呼び出し元の物をそのまま使い、方法を決めない（[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。
 
-どちらも、自動では入れない。
+bun と Archon は、自動では入れない。
 
 ## 文書
 
