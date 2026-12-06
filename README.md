@@ -7,7 +7,7 @@ weapon は、名前を 1 つ指定して起動できる作業の単位である�
 ## 必要なもの
 
 - [bun](https://bun.sh/): 起動スクリプトと検査を動かす。版は、`.bun-version` が正本である。
-- [Archon](https://github.com/coleam00/Archon): weapon を動かす。版は、`ARCHON_VERSION` が正本である。入れ方は、Archon の公式の案内に従う。起動スクリプトは、版が違うと起動しない。
+- [Archon](https://github.com/coleam00/Archon): weapon を動かす。版は、`ARCHON_VERSION` が正本である。入れ方は、Archon の公式の案内に従う。
 
 どちらも、自動では入れない。
 

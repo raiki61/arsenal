@@ -33,7 +33,8 @@ const spread =
   "旧ファクトリーは、Archon に依存する書き方が全体に広がり、Archon の変更に追従できなくなった。プロンプトでは、Archon の記法が 107 ファイル、895 か所にあり、記法の 1 つが廃止されたとき、数十ファイルが読み込めなくなった。";
 const TS = /\.ts$/;
 const SOURCE = /(?<!\.test)\.ts$/; // 行数は、テストを除いて数える
-const CODE = /(?<!\.test)\.(ts|json)$/; // テストは、禁止する語を例として書くことがあるので除く
+const CODE = /(?<!\.test)\.(ts|json)$/; // 禁止する語と行数の検査で使う。テストは、禁止する語を例として書くことがあるので除く
+const CODE_WITH_TESTS = /\.(ts|json)$/; // 区画に置いてよい形の検査で使う。テストも置いてよい
 const JSON_FILE = /\.json$/;
 const NODE_OUTPUT = "\\$[A-Za-z_][A-Za-z0-9_-]*\\.output";
 const MD = /\.md$/;
@@ -80,9 +81,8 @@ export const rules: Rule[] = [
   content("criteria", MD, "Markdown"),
   content("schemas", JSON_FILE, "JSON"),
   content("steps", JSON_FILE, "JSON"),
-  // 許す形は、テストのファイルも含める。CODE はテストを除くので、ここでは使わない。
-  code("core", /\.(ts|json)$/, "TypeScript と JSON"),
-  code("launch", /\.(ts|json|ya?ml)$/, "TypeScript、JSON、YAML"),
+  code("core", CODE_WITH_TESTS, "TypeScript と JSON"),
+  code("launch", /\.(ts|json|ya?ml)$/, "TypeScript、JSON、YAML"), // YAML は、Archon に渡す設定（archon-config.yaml）
   code(".archon", /\.(ts|json|ya?ml|md)$/, "TypeScript、JSON、YAML、Markdown"),
   {
     id: "core-no-runtime-names",
