@@ -1,4 +1,4 @@
-// 定義 1 件につき、違反する例を 1 つ置き、その例で失敗することを確かめる。
+// 定義の id ごとに、違反する例を 1 つ置き、その例で失敗することを確かめる。
 // 中身の形を確かめる例は、lint/fixtures/ にファイルで置く。行数を確かめる例は、上限の値から、テストの中で作る。
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -6,26 +6,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { check, rules } from "./rules";
 
-const found = (list: string[], rule: { id: string; dir: string }) => list.filter((error) => error.startsWith(rule.dir) && error.includes(`error[${rule.id}]`));
-
 // lint/fixtures/ を調べた結果の全部（場所と、定義の名前）。違反する例を足したら、ここにも足す。
 // 全部を比べるのは、通るはずの例（x.yaml のステップ ok など）が誤って失敗することも、同じテストで見つけるためである。
 const expected = [
   "facets/bad.sh: error[content-is-not-code]",
-  "runtime-notes/bad.sh: error[content-is-not-code]",
-  "criteria/bad.sh: error[content-is-not-code]",
-  "schemas/bad.sh: error[content-is-not-code]",
-  "steps/bad.sh: error[content-is-not-code]",
   "core/bad.sh: error[code-is-typescript]",
-  "launch/bad.sh: error[code-is-typescript]",
-  ".archon/bad.sh: error[code-is-typescript]",
   "core/names.ts:1: error[core-no-runtime-names]",
   "core/upward.ts:1: error[core-no-upward-import]",
   "launch/upward.ts:1: error[launch-stands-alone]",
   ".archon/workflows/x/scripts/config.ts:1: error[config-dir-only-in-launch]",
   "facets/holes.md:1: error[facet-no-holes]",
-  "runtime-notes/holes.md:1: error[facet-no-holes]",
-  "criteria/holes.md:1: error[facet-no-holes]",
   ".archon/workflows/x/prompt.md:1: error[prompt-no-node-names]",
   ".archon/workflows/x/x.yaml（ステップ review）: error[ai-node-needs-fresh]",
   ".archon/workflows/x/x.yaml（ステップ again）: error[ai-node-needs-fresh]",
@@ -54,17 +44,20 @@ function checkLines(dir: string, lines: number): string[] {
 }
 
 for (const rule of rules) {
-  if ("maxLines" in rule) {
-    // 1 本ごとに数える検査では、2 本に分けると、上限の 2 倍で、1 本が上限ちょうどになる。
-    const limit = rule.per === "file" ? rule.maxLines * 2 : rule.maxLines;
-    test(`${rule.id}: 上限ちょうどは通り、1 行超えると失敗する`, () => {
-      expect(found(checkLines(rule.dir, limit), rule)).toBeEmpty();
-      expect(found(checkLines(rule.dir, limit + 1), rule)).toHaveLength(1);
-    });
-    continue;
-  }
-  test(`${rule.id}: ${rule.dir}/ に、違反する例がある`, () => {
-    expect(found(expected, rule)).not.toBeEmpty();
+  if (!("maxLines" in rule)) continue;
+  // 1 本ごとに数える検査では、2 本に分けると、上限の 2 倍で、1 本が上限ちょうどになる。
+  const limit = rule.per === "file" ? rule.maxLines * 2 : rule.maxLines;
+  const over = (list: string[]) => list.filter((error) => error.includes(`error[${rule.id}]`));
+  test(`${rule.id}: 上限ちょうどは通り、1 行超えると失敗する`, () => {
+    expect(over(checkLines(rule.dir, limit))).toBeEmpty();
+    expect(over(checkLines(rule.dir, limit + 1))).toHaveLength(1);
+  });
+}
+
+// 同じ id の定義（対象のディレクトリだけが違うもの）は、守る性質が同じなので、例は id ごとに 1 つにする。
+for (const id of new Set(rules.filter((rule) => !("maxLines" in rule)).map((rule) => rule.id))) {
+  test(`${id}: 違反する例がある`, () => {
+    expect(expected.filter((line) => line.endsWith(`error[${id}]`))).not.toBeEmpty();
   });
 }
 

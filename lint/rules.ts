@@ -6,6 +6,7 @@
 // 定義に書くこと（理由は docs/rules.md の「検査の書き方」）
 //   message  何に違反したかと、理由（1 行）
 //   note     直し方（1 行）
+//   fact     根拠にした事実。実際に何が起きたか（docs/rules.md の 1.1）
 //   premise  前提。何が起きたら、この検査を外せるか
 //   added    入れた日
 //
@@ -20,7 +21,7 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-type Meta = { id: string; message: string; note: string; premise: string; added: string };
+type Meta = { id: string; message: string; note: string; fact: string; premise: string; added: string };
 type Step = Record<string, unknown>;
 type Shape =
   | { allow: RegExp }
@@ -30,6 +31,10 @@ type Shape =
 export type Rule = Meta & { dir: string } & Shape;
 
 const added = "2026-12-06";
+// 根拠にした事実のうち、複数の定義で使うもの。
+const notation = "旧ファクトリーは、Archon の記法がプロンプトの 107 ファイル、895 か所に広がり、Archon が記法の 1 つを廃止したとき、数十ファイルが読み込めなくなった。";
+const launcher = "旧ファクトリーは、起動の処理でホームディレクトリまで向け直し、鍵の保管場所の探索や git の設定の扱いなど、周辺の処理が増えた。";
+const growth = "旧ファクトリーは、もっともらしい理由でオプションと構造を 1 つずつ足し続け、減らす力が働かなかった。";
 const TS = /\.ts$/;
 const SOURCE = /(?<!\.test)\.ts$/; // 行数は、テストを除いて数える
 const CODE = /\.(ts|json)$/;
@@ -43,6 +48,7 @@ const content = (dir: string, allow: RegExp, what: string): Rule => ({
   allow,
   message: `${dir}/ に、${what} 以外のファイルがある。理由: 内容の区画には文書とデータだけを置き、コードを置かない。`,
   note: "直し方: コードは core/ に移す。Archon から呼ぶ薄いスクリプトなら .archon/ に置く。",
+  fact: "旧ファクトリーは、プロンプトやスキーマと同じ場所に、コードを置いていた。",
   premise: `${dir}/ を ${what} 以外の形式で持つと決めたら見直す。`,
   added,
 });
@@ -52,6 +58,7 @@ const code = (dir: string, allow: RegExp, what: string): Rule => ({
   allow,
   message: `${dir}/ に、${what} 以外のファイルがある。理由: コードの検査（行数、参照の向き）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。`,
   note: "直し方: コードは .ts で書く。",
+  fact: "この検査を構文の道具で書いていたとき、道具が見ない書き方が、検査をすり抜けた（検査を入れた PR のレビューで見つかった）。",
   premise: "コードの検査を、ほかの言語にも広げたら外せる。",
   added,
 });
@@ -62,6 +69,7 @@ const noHoles = (dir: string): Rule => ({
   forbid: new RegExp(`\\{\\{|\\{%|\\$INPUTS|\\$ARGUMENTS|\\$ARTIFACTS_DIR|${NODE_OUTPUT}|@import|@include`),
   message: "プロンプトに入れる文（ファセット、実行環境の注意、レビュー観点）に、値を入れる記号か、ほかのファイルの取り込みがある。理由: 記号があると、ファイルを読んだだけでは AI に渡る文が分からず、人がレビューして直せない。",
   note: "直し方: 値は前のステップの出力として渡し、ここには固定の文だけを書く。",
+  fact: notation,
   premise: "仮の見張りである。テンプレートの書き方を教える文（例の中の {{ や $INPUTS）も止めてしまう。Archon の変数のうち、$LOOP_PREV や $USER_MESSAGE などは止められない。組み立て処理に、記号を置き換える機能を作らず、「ファセットの本文が、変わらずにプロンプトに入る」をテストで確かめるようにしたら外す。",
   added,
 });
@@ -84,6 +92,7 @@ export const rules: Rule[] = [
     forbid: /INPUTS|ARTIFACTS_DIR|ARCHON_|CLAUDE_CONFIG_DIR|CLAUDE_CODE_/,
     message: "core/ に、Archon か Claude Code に固有の名前がある。理由: core は Archon も Claude Code も知らないコードで、Archon なしでテストできる状態を保つ。",
     note: "直し方: その値は .archon/ のスクリプトか launch/ で読み、引数として core に渡す。",
+    fact: notation,
     premise: isolation,
     added,
   },
@@ -94,6 +103,7 @@ export const rules: Rule[] = [
     forbid: /["'`/](\.archon|launch|lint)[/"'`]/,
     message: "core/ が、ほかの区画（.archon/、launch/、lint/）のパスを参照している。理由: 参照の向きは .archon → core の 1 方向で、逆向きを許すと core を切り出せなくなる。",
     note: "直し方: .archon/ の側から core を呼ぶ形にする。共通で要る処理は core に置く。",
+    fact: notation,
     premise: isolation,
     added,
   },
@@ -104,6 +114,7 @@ export const rules: Rule[] = [
     forbid: /["'`/](core|\.archon|lint|facets|runtime-notes|criteria|schemas|steps)[/"'`]/,
     message: "launch/ が、ほかの区画（core/、.archon/、lint/、内容の区画）のパスを参照している。理由: 起動スクリプトは、ほかの区画を参照せず、要らなくなれば消すだけで済む作りにする。",
     note: "直し方: 必要な処理は launch/ の中に書く。ワークフローに関わる処理なら、launch/ ではなく .archon/ か core/ に置く。",
+    fact: launcher,
     premise: isolation,
     added,
   },
@@ -114,6 +125,7 @@ export const rules: Rule[] = [
     forbid: /CLAUDE_CONFIG_DIR/,
     message: ".archon/ に、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダを決める場所が 2 つあると、起動のしかたで AI のステップの設定が変わる。",
     note: "直し方: この記述を消す。設定フォルダは launch/ の起動スクリプトだけが決める。",
+    fact: "呼び出し元の個人の指示ファイルが、AI のステップに読み込まれていた（docs/trials.md の検証 1）。",
     premise: "呼び出し元の設定が AI のステップに混ざらないことを、Archon が自分で保証するようになったら外せる。",
     added,
   },
@@ -127,7 +139,8 @@ export const rules: Rule[] = [
     forbid: new RegExp(NODE_OUTPUT),
     message: "プロンプトの本文に、前のステップの名前を使った変数（$名前.output）がある。理由: ステップの名前を本文に書くと、そのプロンプトは、その名前のステップを持つワークフローでしか使えなくなる。",
     note: "直し方: 値は YAML の with: で渡し、本文では $INPUTS でまとめて受け取る。長い内容は、ファイルに書いてパスを渡す。",
-    premise: "プロンプトをすべて内容の区画（facets/）に移し、.archon/ にプロンプトを置かなくなったら外せる。旧ファクトリーでは、この書き方が 895 か所に増えた。",
+    fact: notation,
+    premise: "プロンプトをすべて内容の区画（facets/）に移し、.archon/ にプロンプトを置かなくなったら外せる。",
     added,
   },
   {
@@ -137,6 +150,7 @@ export const rules: Rule[] = [
     node: (step) => (isAi(step) && step.context !== "fresh") || (isMap(step.loop) && isAi(step.loop) && step.loop.fresh_context !== true),
     message: "prompt: か command: を持つステップに context: fresh がないか、繰り返し（loop:）に fresh_context: true がない。理由: Archon は、書かないと前のステップや前の回の会話を引き継ぐ。arsenal は、ステップ間を値と文書ファイルだけで渡す。",
     note: "直し方: そのステップに context: fresh を足す。繰り返しなら、loop: の中に fresh_context: true を足す。",
+    fact: "Archon は、書かないと前のステップの会話を引き継ぐ（docs/trials.md の検証 3）。困った事実はまだ無い。受け渡しを値と文書ファイルだけにする設計を、最初から守るために置いた。",
     premise: "Archon の既定が「新しい会話で始める」に変わったら外せる。見るのは nodes の直下のステップと loop: だけで、まとめて繰り返すノード（loop_group:）の中は見ない。",
     added,
   },
@@ -148,6 +162,7 @@ export const rules: Rule[] = [
     per: "dir",
     message: "core/assemble/ の合計が 200 行を超えた。理由: 組み立て処理は、並べることだけを行う。育つと、条件による出し分けや固定の文が入り込む。",
     note: "直し方: 足した処理を、ポリシーのファセットか Archon の機能に移せないかを先に調べる。ファイルを分けても、合計で数える。行を詰めて通さない。",
+    fact: growth,
     premise: "組み立て処理をやめるか、別のリポジトリに切り出したら外せる。",
     added,
   },
@@ -159,6 +174,7 @@ export const rules: Rule[] = [
     per: "dir",
     message: "launch/ のコードの合計が 100 行を超えた。理由: 起動スクリプトは、環境を整えて Archon に渡すだけの部品に保つ。",
     note: "直し方: 足した処理を、Archon の設定でできないかを先に調べる。ファイルを分けても、合計で数える。行を詰めて通さない。",
+    fact: launcher,
     premise: "起動スクリプトをやめたら外せる。",
     added,
   },
@@ -170,6 +186,7 @@ export const rules: Rule[] = [
     per: "file",
     message: ".archon/ の中のスクリプトが、1 本で 40 行を超えた。理由: アダプターのスクリプトは、Archon から届いた値をコアに渡すだけの薄いものに保つ。ここに処理があると、Archon の版を上げるたびに壊れる。",
     note: "直し方: 計算、判断、整形の処理を core/ に移し、ここからは呼ぶだけにする。",
+    fact: notation,
     premise: "実行ツールを Archon に固定し、アダプターとコアを分けないと決めたら外せる。",
     added,
   },
