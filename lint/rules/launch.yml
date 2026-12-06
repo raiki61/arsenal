@@ -2,20 +2,20 @@ id: launch-stands-alone
 language: TypeScript
 severity: error
 files: ["launch/**"]
-message: "launch/ が、ほかの区画（core/、pack/、lint/）を import している。理由: 起動スクリプトは、ほかの区画を参照せず、要らなくなれば消すだけで済む作りにする。"
-note: "直し方: 必要な処理は launch/ の中に書く。ワークフローに関わる処理なら、launch/ ではなく pack/ か core/ に置く。"
+message: "launch/ が、ほかの区画（core/、.archon/、lint/）を import している。理由: 起動スクリプトは、ほかの区画を参照せず、要らなくなれば消すだけで済む作りにする。"
+note: "直し方: 必要な処理は launch/ の中に書く。ワークフローに関わる処理なら、launch/ ではなく .archon/ か core/ に置く。"
 metadata:
   premise: "起動スクリプトを別のリポジトリに切り出したら外せる。"
   added: "2026-12-06"
 rule:
   kind: string_fragment
-  regex: '(^|/)(core|pack|lint)(/|$)'
+  regex: '(^|/)(core|\.archon|lint)(/|$)'
   inside: { kind: import_statement, stopBy: end }
 ---
 id: config-dir-only-in-launch-ts
 language: TypeScript
 severity: error
-files: ["pack/**"]
+files: [".archon/**"]
 message: "launch/ 以外に、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダを決める場所が 2 つあると、起動のしかたで AI のステップの設定が変わる。"
 note: "直し方: この記述を消す。設定フォルダは launch/ の起動スクリプトだけが決める。"
 metadata:
@@ -32,7 +32,7 @@ rule:
 id: config-dir-only-in-launch-yaml
 language: Yaml
 severity: error
-files: ["pack/**"]
+files: [".archon/**"]
 message: "launch/ 以外に、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダを決める場所が 2 つあると、起動のしかたで AI のステップの設定が変わる。"
 note: "直し方: この記述を消す。設定フォルダは launch/ の起動スクリプトだけが決める。"
 metadata:

@@ -9,7 +9,7 @@ language: TypeScript
 severity: error
 files: ["core/**"]
 message: "core/ に、実行ツールに固有の名前がある。理由: core は Archon も Claude Code も知らないコードで、Archon なしでテストできる状態を保つ。"
-note: "直し方: その値は pack/ のスクリプトか launch/ で読み、引数として core に渡す。"
+note: "直し方: その値は .archon/ のスクリプトか launch/ で読み、引数として core に渡す。"
 metadata:
   premise: "実行ツールを Archon に固定し、core を単独でテストしないと決めたら外せる。"
   added: "2026-12-06"
@@ -25,12 +25,12 @@ id: core-no-upward-import
 language: TypeScript
 severity: error
 files: ["core/**"]
-message: "core/ が pack/ か launch/ を import している。理由: 参照の向きは pack → core の 1 方向で、逆向きを許すと core を切り出せなくなる。"
-note: "直し方: pack/ の側から core を呼ぶ形にする。共通で要る処理は core に置く。"
+message: "core/ が .archon/ か launch/ を import している。理由: 参照の向きは .archon → core の 1 方向で、逆向きを許すと core を切り出せなくなる。"
+note: "直し方: .archon/ の側から core を呼ぶ形にする。共通で要る処理は core に置く。"
 metadata:
   premise: "core を別のパッケージにして、外から内部を参照できなくしたら外せる。"
   added: "2026-12-06"
 rule:
   kind: string_fragment
-  regex: '(^|/)(pack|launch|lint)(/|$)'
+  regex: '(^|/)(\.archon|launch|lint)(/|$)'
   inside: { kind: import_statement, stopBy: end }

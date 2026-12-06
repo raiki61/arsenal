@@ -4,3 +4,7 @@ invalid:
     nodes:
       - id: review
         prompt: 読んで指摘すること
+---
+id: prompt-no-node-names
+invalid:
+  - "範囲は $scope.output.summary のとおり。"

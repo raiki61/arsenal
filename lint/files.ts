@@ -1,5 +1,5 @@
 // ast-grep では表せない 2 種類の検査（置いてよいファイルの種類、行数の上限）を行う。
-// 定義は下の 2 つの配列だけに書く。項目の意味は lint/rules/core.yml の冒頭と同じ。
+// 定義は下の 3 つの配列だけに書く。項目の意味は lint/rules/core.yml の冒頭と同じ。
 // 使い方: bun lint/files.ts [調べるルートディレクトリ]
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -7,6 +7,7 @@ import { join, relative } from "node:path";
 type Base = { id: string; message: string; note: string; premise: string; added: string };
 type Kind = Base & { dir: string; allow: RegExp };
 type Budget = Base & { dir: string; maxLines: number };
+type FileBudget = Base & { dir: string; match: RegExp; maxLines: number };
 
 export const kinds: Kind[] = [
   {
@@ -14,7 +15,7 @@ export const kinds: Kind[] = [
     dir: "facets",
     allow: /\.md$/,
     message: "facets/ に、Markdown 以外のファイルがある。理由: 内容の区画には文書とデータだけを置き、コードを置かない。",
-    note: "直し方: コードは core/ か pack/ に移す。",
+    note: "直し方: コードは core/ か .archon/ に移す。",
     premise: "ファセットを Markdown 以外の形式で持つと決めたら見直す。",
     added: "2026-12-06",
   },
@@ -23,7 +24,7 @@ export const kinds: Kind[] = [
     dir: "checks",
     allow: /\.md$/,
     message: "checks/ に、Markdown 以外のファイルがある。理由: 内容の区画には文書とデータだけを置き、コードを置かない。",
-    note: "直し方: コードは core/ か pack/ に移す。",
+    note: "直し方: コードは core/ か .archon/ に移す。",
     premise: "チェック観点を Markdown 以外の形式で持つと決めたら見直す。",
     added: "2026-12-06",
   },
@@ -68,6 +69,19 @@ export const budgets: Budget[] = [
   },
 ];
 
+export const fileBudgets: FileBudget[] = [
+  {
+    id: "wrapper-stays-thin",
+    dir: ".archon",
+    match: /\.(ts|js|py|sh)$/,
+    maxLines: 40,
+    message: ".archon/ の中のスクリプトが、1 本で 40 行を超えた。理由: アダプターのスクリプトは、Archon から届いた値をコアに渡すだけの薄いものに保つ。ここに処理があると、Archon の版を上げるたびに壊れる。",
+    note: "直し方: 計算、判断、整形の処理を core/ に移し、ここからは呼ぶだけにする。",
+    premise: "実行ツールを Archon に固定し、アダプターとコアを分けないと決めたら外せる。",
+    added: "2026-12-06",
+  },
+];
+
 function walk(dir: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).flatMap((name) => {
@@ -90,6 +104,12 @@ export function check(root: string): string[] {
     const code = walk(join(root, rule.dir)).filter((file) => !/\.(json|md)$/.test(file));
     const lines = code.reduce((sum, file) => sum + readFileSync(file, "utf8").split("\n").length, 0);
     if (lines > rule.maxLines) report(`${rule.dir}（${lines} 行）`, rule);
+  }
+  for (const rule of fileBudgets) {
+    for (const file of walk(join(root, rule.dir)).filter((path) => rule.match.test(path))) {
+      const lines = readFileSync(file, "utf8").split("\n").length;
+      if (lines > rule.maxLines) report(`${relative(root, file)}（${lines} 行）`, rule);
+    }
   }
   return errors;
 }

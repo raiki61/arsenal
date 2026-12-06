@@ -5,4 +5,4 @@ invalid:
 ---
 id: core-no-upward-import
 invalid:
-  - 'import { run } from "../pack/scripts/run";'
+  - 'import { run } from "../.archon/workflows/arsenal/.shared/run";'
