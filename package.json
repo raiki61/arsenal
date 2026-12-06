@@ -1,6 +1,7 @@
 {
   "name": "arsenal",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "check": "biome check . && tsc && rumdl check . && bun lint/rules.ts",
