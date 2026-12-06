@@ -1,6 +1,0 @@
-nodes:
-  - id: review
-    "prompt": 読んで指摘すること
-  - { id: ok, command: x, context: "fresh" }
-  - id: again
-    loop: { prompt: 直すこと, until_bash: "true", max_iterations: 3 }

@@ -27,10 +27,10 @@ type Shape = { allow: RegExp } | { files: RegExp; forbid: RegExp } | { files: Re
 export type Rule = Meta & { dir: string } & Shape;
 
 const added = "2026-12-06";
-// 根拠にした事実のうち、複数の定義で使うもの。
-const notation = "旧ファクトリーは、Archon の記法がプロンプトの 107 ファイル、895 か所に広がり、Archon が記法の 1 つを廃止したとき、数十ファイルが読み込めなくなった。";
+// 根拠にした事実のうち、複数の定義が、同じ事実を根拠にしているもの。
+const spread =
+  "旧ファクトリーは、Archon に依存する書き方が全体に広がり、Archon の変更に追従できなくなった。プロンプトでは、Archon の記法が 107 ファイル、895 か所にあり、記法の 1 つが廃止されたとき、数十ファイルが読み込めなくなった。";
 const launcher = "旧ファクトリーは、起動の処理でホームディレクトリまで向け直し、鍵の保管場所の探索や git の設定の扱いなど、周辺の処理が増えた。";
-const growth = "旧ファクトリーは、もっともらしい理由でオプションと構造を 1 つずつ足し続け、減らす力が働かなかった。";
 const TS = /\.ts$/;
 const SOURCE = /(?<!\.test)\.ts$/; // 行数は、テストを除いて数える
 const CODE = /\.(ts|json)$/;
@@ -66,7 +66,7 @@ const noHoles = (dir: string): Rule => ({
   message:
     "プロンプトに入れる文（ファセット、実行環境の注意、レビュー観点）に、値を入れる記号か、ほかのファイルの取り込みがある。理由: 記号があると、ファイルを読んだだけでは AI に渡る文が分からず、人がレビューして直せない。",
   note: "直し方: 値は前のステップの出力として渡し、ここには固定の文だけを書く。",
-  fact: notation,
+  fact: spread,
   premise:
     "仮の見張りである。テンプレートの書き方を教える文（例の中の {{ や $INPUTS）も止めてしまう。Archon の変数のうち、$LOOP_PREV や $USER_MESSAGE などは止められない。組み立て処理に、記号を置き換える機能を作らず、「ファセットの本文が、変わらずにプロンプトに入る」をテストで確かめるようにしたら外す。",
   added,
@@ -90,7 +90,7 @@ export const rules: Rule[] = [
     forbid: /INPUTS|ARTIFACTS_DIR|ARCHON_|CLAUDE_CONFIG_DIR|CLAUDE_CODE_/,
     message: "core/ に、Archon か Claude Code に固有の名前がある。理由: core は Archon も Claude Code も知らないコードで、Archon なしでテストできる状態を保つ。",
     note: "直し方: その値は .archon/ のスクリプトか launch/ で読み、引数として core に渡す。",
-    fact: notation,
+    fact: spread,
     premise: isolation,
     added,
   },
@@ -101,7 +101,7 @@ export const rules: Rule[] = [
     forbid: /["'`/](\.archon|launch|lint)[/"'`]/,
     message: "core/ が、ほかの区画（.archon/、launch/、lint/）のパスを参照している。理由: 参照の向きは .archon → core の 1 方向で、逆向きを許すと core を切り出せなくなる。",
     note: "直し方: .archon/ の側から core を呼ぶ形にする。共通で要る処理は core に置く。",
-    fact: notation,
+    fact: spread,
     premise: isolation,
     added,
   },
@@ -112,7 +112,7 @@ export const rules: Rule[] = [
     forbid: /["'`/](core|\.archon|lint|facets|runtime-notes|criteria|schemas|steps)[/"'`]/,
     message: "launch/ が、ほかの区画（core/、.archon/、lint/、内容の区画）のパスを参照している。理由: 起動スクリプトは、ほかの区画を参照せず、要らなくなれば消すだけで済む作りにする。",
     note: "直し方: 必要な処理は launch/ の中に書く。ワークフローに関わる処理なら、launch/ ではなく .archon/ か core/ に置く。",
-    fact: launcher,
+    fact: "困った事実はまだ無い。起動スクリプトを、要らなくなれば消すだけで済む部品に保つ設計を、最初から守るために置いた。",
     premise: isolation,
     added,
   },
@@ -137,7 +137,7 @@ export const rules: Rule[] = [
     forbid: new RegExp(NODE_OUTPUT),
     message: "プロンプトの本文に、前のステップの名前を使った変数（$名前.output）がある。理由: ステップの名前を本文に書くと、そのプロンプトは、その名前のステップを持つワークフローでしか使えなくなる。",
     note: "直し方: 値は YAML の with: で渡し、本文では $INPUTS でまとめて受け取る。長い内容は、ファイルに書いてパスを渡す。",
-    fact: notation,
+    fact: spread,
     premise: "プロンプトをすべて内容の区画（facets/）に移し、.archon/ にプロンプトを置かなくなったら外せる。",
     added,
   },
@@ -161,7 +161,7 @@ export const rules: Rule[] = [
     per: "dir",
     message: "core/assemble/ の合計が 200 行を超えた。理由: 組み立て処理は、並べることだけを行う。育つと、条件による出し分けや固定の文が入り込む。",
     note: "直し方: 足した処理を、ポリシーのファセットか Archon の機能に移せないかを先に調べる。ファイルを分けても、合計で数える。行を詰めて通さない。",
-    fact: growth,
+    fact: "旧ファクトリーは、もっともらしい理由でオプションと構造を 1 つずつ足し続け、減らす力が働かなかった。",
     premise: "組み立て処理をやめるか、別のリポジトリに切り出したら外せる。",
     added,
   },
@@ -186,7 +186,7 @@ export const rules: Rule[] = [
     message:
       ".archon/ の中のスクリプトが、1 本で 40 行を超えた。理由: アダプターのスクリプトは、Archon から届いた値をコアに渡すだけの薄いものに保つ。ここに処理があると、Archon の版を上げるたびに壊れる。",
     note: "直し方: 計算、判断、整形の処理を core/ に移し、ここからは呼ぶだけにする。",
-    fact: notation,
+    fact: spread,
     premise: "実行ツールを Archon に固定し、アダプターとコアを分けないと決めたら外せる。",
     added,
   },
@@ -198,8 +198,8 @@ const countLines = (text: string) => text.replace(/\n$/, "").split("\n").length;
 
 // 調べるのは、git が管理するファイルと、これから管理に入るファイルである（.gitignore に書いたものは除く）。
 // ディスク上のファイルをすべて拾うと、OS が作るファイル（.DS_Store など）で、手元だけ失敗する。
-function filesIn(root: string, dir: string): string[] | undefined {
-  const git = Bun.spawnSync(["git", "-C", root, "ls-files", "-co", "--exclude-standard", "-z", "--", dir]);
+function tracked(root: string): string[] | undefined {
+  const git = Bun.spawnSync(["git", "-C", root, "ls-files", "-co", "--exclude-standard", "-z"]);
   if (git.exitCode !== 0) return undefined;
   // 手元で消して、git にまだ伝えていないファイルは、一覧に残るので除く。切れたリンクは残す（読めないファイルとして報告する）。
   const onDisk = (file: string) => lstatSync(join(root, file), { throwIfNoEntry: false }) !== undefined;
@@ -208,7 +208,8 @@ function filesIn(root: string, dir: string): string[] | undefined {
 
 export function check(root: string): string[] {
   const unchecked = (where: string, what: string, note: string) => `${where}: error[cannot-check]: ${what}。理由: 調べないまま通すと、違反を見逃す。\n = 直し方: ${note}`;
-  if (filesIn(root, ".") === undefined) return [unchecked(root, "調べる場所が、git のリポジトリの中にない", "引数のパスを確かめる。")];
+  const files = tracked(root);
+  if (files === undefined) return [unchecked(root, "調べる場所が、git のリポジトリの中にない", "引数のパスを確かめる。")];
   const errors = new Set<string>();
   // 読めないファイル（切れたリンク、ディレクトリへのリンク）は、例外で止めずに報告する。
   const read = (file: string): string | undefined => {
@@ -220,7 +221,7 @@ export function check(root: string): string[] {
   };
   for (const rule of rules) {
     const report = (where: string) => errors.add(`${where}: error[${rule.id}]: ${rule.message}\n = ${rule.note}`);
-    const all = filesIn(root, rule.dir) ?? [];
+    const all = files.filter((file) => file.startsWith(`${rule.dir}/`));
     if ("allow" in rule) {
       for (const file of all) if (!rule.allow.test(file)) report(file);
       continue;

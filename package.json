@@ -4,7 +4,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "check": "biome check . && tsc && rumdl check . && bun lint/rules.ts",
+    "check": "biome check . && tsc && rumdl check --deny-config-warnings . && bun lint/rules.ts",
     "fix": "biome check --write .",
     "test": "bun test"
   },

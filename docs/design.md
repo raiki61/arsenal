@@ -520,7 +520,7 @@ arsenal 自身を、同梱ワークフローで実装する作業（8 章）は�
 arsenal/
 ├── ARCHON_VERSION              固定する Archon のバージョンと、成果物の SHA-256
 ├── launch/                     アダプター。起動スクリプトと、AI のステップが読む設定の正本
-├── lint/                       ルールを守らせる検査の定義と、違反する例
+├── lint/                       ルールを守らせる検査の定義と、そのテスト
 ├── .archon/                    アダプター。Archon が標準で読み込む場所
 │   ├── config.yaml             全ステップの既定の設定
 │   └── workflows/arsenal/      ワークフロー定義
