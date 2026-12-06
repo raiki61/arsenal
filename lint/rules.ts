@@ -17,7 +17,7 @@
 // forbid が全文を見るのは、構文の種類（識別子、文字列、コメントなど）を並べて見る形だと、
 // 並べ忘れた種類の書き方がすり抜けるためである。構文を見る道具を使っていたときに、実際に起きた。
 // node が YAML を解釈するのは、書き方（1 行の形、引用符、取り込み）の違いを、解釈に任せるためである。
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 type Meta = { id: string; message: string; note: string; premise: string; added: string };
@@ -183,7 +183,10 @@ const countLines = (text: string) => text.replace(/\n$/, "").split("\n").length;
 // ディスク上のファイルをすべて拾うと、OS が作るファイル（.DS_Store など）で、手元だけ失敗する。
 function filesIn(root: string, dir: string): string[] | undefined {
   const git = Bun.spawnSync(["git", "-C", root, "ls-files", "-co", "--exclude-standard", "-z", "--", dir]);
-  return git.exitCode === 0 ? git.stdout.toString().split("\0").filter(Boolean) : undefined;
+  if (git.exitCode !== 0) return undefined;
+  // 手元で消して、git にまだ伝えていないファイルは、一覧に残るので除く。切れたリンクは残す（読めないファイルとして報告する）。
+  const onDisk = (file: string) => lstatSync(join(root, file), { throwIfNoEntry: false }) !== undefined;
+  return git.stdout.toString().split("\0").filter(Boolean).filter(onDisk);
 }
 
 export function check(root: string): string[] {
