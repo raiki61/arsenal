@@ -11,7 +11,18 @@ export type Request = {
   notes: string[]; // 実行環境の注意の名前。実行ツール用、モデル用の順（3.3）
 };
 
-type Kind = "step-not-found" | "step-invalid" | "unknown-key" | "facet-not-found" | "input-missing" | "input-unexpected" | "input-not-json" | "path-invalid" | "too-long" | "record-failed";
+type Kind =
+  | "step-not-found"
+  | "step-invalid"
+  | "unknown-key"
+  | "facet-not-found"
+  | "run-name-invalid"
+  | "input-missing"
+  | "input-unexpected"
+  | "input-not-json"
+  | "path-invalid"
+  | "too-long"
+  | "record-failed";
 
 // エラーの行の形（5.3）は、ここだけが持つ。ラッパーは message を出すだけにする。
 export class AssembleError extends Error {
@@ -73,7 +84,11 @@ function note(name: string): string {
 }
 
 // 値を 1 つにまとめる（4.2）。ステップの結果だけを JSON として読む。
+// 共通の値の名前も、値の名前の決まり（2 章）で確かめる。ハイフンのある名前は、Archon の環境変数で下線に替わり、
+// ラッパーがステップの結果と見分けられなくなるためである。
 function collect(request: Request, inputs: string[]): Record<string, unknown> {
+  const badRun = Object.keys(request.run).filter((name) => !VALUE.test(name));
+  if (badRun.length > 0) throw new AssembleError("run-name-invalid", `names must match ${VALUE.source}: ${badRun.join(", ")}`);
   const given = Object.keys(request.results);
   const missing = inputs.filter((name) => !given.includes(name));
   if (missing.length > 0) throw new AssembleError("input-missing", missing.join(", "));

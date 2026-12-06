@@ -208,6 +208,7 @@ arsenal の前に作ったワークフローの仕組み（以下、旧ファク
 - コードの整形と静的検査: `biome.json`（Biome。規則は、道具の推奨のまま）
 - 型検査: `tsconfig.json`（`tsc`）。検査の定義の必須の欄が欠けると、ここで失敗する
 - コアの独立（ほかの区画が無くても型検査とテストが通ること、外部のパッケージを import しないこと。4.6）: CI（`.github/workflows/check.yml`）の `core-alone` のジョブ。コアは、独立したパッケージ（`core/package.json`）である
+- ワークフローの定義の誤り（存在しないノード、ファイル、出力の参照など）と、AI を呼ばない例（各ワークフローの `fixtures/`）: CI の `workflow-test` のジョブ。版を固定した Archon で `bun run workflow-test` を実行する（方式設計書 1.3、7.1）
 
 action をコミットの SHA で固定することは、検査ではなく、GitHub のリポジトリの設定で強制している（[リポジトリの設定](repo-settings.md)）。固定していない action を使う GitHub Actions のワークフローは、実行時に失敗する。
 

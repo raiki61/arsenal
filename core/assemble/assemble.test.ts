@@ -82,7 +82,8 @@ test("3: 存在しないステップ、定義にないキー、形の違う定�
   fails({ step: "no-criterion", results: {} }, "facet-not-found");
 });
 
-test("4: 値が足りない、余る、JSON として読めないと、エラーになる", () => {
+test("4: 値が足りない、余る、JSON として読めない、共通の値の名前が決まりに合わないと、エラーになる", () => {
+  fails({ run: { "pr-number": "12" } }, "run-name-invalid");
   fails({ results: {} }, "input-missing");
   fails({ results: { ...request().results, other: "{}" } }, "input-unexpected");
   fails({ results: { ...request().results, run: "{}" } }, "input-unexpected");

@@ -6,7 +6,8 @@
   "scripts": {
     "check": "biome check . && tsc && rumdl check --deny-config-warnings . && bun lint/rules.ts",
     "fix": "biome check --write .",
-    "test": "bun test . ./.shared"
+    "test": "bun test . ./.shared",
+    "workflow-test": "d=$(mktemp -d) && git -C \"$d\" init -q && mkdir -p \"$d/.archon/workflows/arsenal\" && git ls-files -z | tar --null -T - -cf - | tar -xf - -C \"$d/.archon/workflows/arsenal\" && cd \"$d\" && bun \"$OLDPWD/launch/arsenal.ts\" workflow test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
