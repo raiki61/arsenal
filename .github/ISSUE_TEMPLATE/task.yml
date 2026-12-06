@@ -1,0 +1,71 @@
+# 作業の issue の形。形は、この 1 つだけにする（開発ルール 1.4）。
+# 構成と見出しは、Anthropic の公開リポジトリ（anthropics/claude-code）の要望用のフォームから写した（オーナーの判断）。
+#   写したもの: Preflight Checklist、Problem Statement、Proposed Solution、Alternative Solutions、Additional Context
+#   外したもの: Priority、Feature Category、Use Case Example（オーナー 1 人で、issue が数件のうちは、使う場面が無い）
+#   足したもの: Done when、Decide at start。最初の 4 件の issue を初見の読み手に読ませたとき、
+#               終わったかの判定と、誰が決めるかが分からない、と指摘されたためである。
+# 見出しと説明は英語、書く中身は日本語にする（オーナーの判断）。
+# コマンド（gh issue create）で作るときは、この形は適用されない。同じ見出しで本文を書く。
+name: Task
+description: One unit of work for arsenal. Write the content in Japanese.
+body:
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight Checklist
+      options:
+        - label: I have searched [existing issues](https://github.com/raiki61/arsenal/issues?q=is%3Aissue) and this has not been filed yet
+          required: true
+        - label: This is a single task (it fits in one pull request)
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: |
+        What problem are you trying to solve? Why is this needed?
+        Focus on the problem, not the solution. Write the fact that caused trouble (where and what happened), or the section of docs/design.md that calls for it.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: |
+        What should be done? Be specific.
+        Write it so that someone new to this repository can follow. Explain project-specific terms in one line on first use.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternative Solutions
+      description: |
+        What alternatives have you considered or tried?
+        Include what could be removed instead of adding something (docs/rules.md 1.3).
+    validations:
+      required: false
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Conditions that can be checked by running something (a command that passes, a behavior to observe). Not just "implemented".
+    validations:
+      required: true
+  - type: textarea
+    id: decide
+    attributes:
+      label: Decide at start
+      description: Technical choices are made by whoever takes the issue, with the reason written in the pull request. List value choices (what to build, which option to take) separately as questions for the owner. Write "None" if there are none.
+    validations:
+      required: true
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional Context
+      description: |
+        - Sections of the docs to read
+        - Issue numbers that must be closed first
+        - Any other relevant information
+    validations:
+      required: false
