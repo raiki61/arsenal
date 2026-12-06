@@ -1,0 +1,8 @@
+# 集めた変更が、レビューのステップのプロンプトに届き、レビューの結果で完了する。
+collect: { base: main, fork: "0000000", diff: /artifacts/change.diff, untracked: [notes/new.md] }
+review: { findings: [{ path: src/a.ts, excerpt: "return a - b;", problem: "Returns the wrong sign.", reason: "add() subtracts." }] }
+fixture:
+  expect: completed
+  reached: [collect, review]
+  resolved-text-contains:
+    review: /artifacts/change.diff

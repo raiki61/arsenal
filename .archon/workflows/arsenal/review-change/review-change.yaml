@@ -1,0 +1,44 @@
+# weapon「変更をレビューする」。読むだけで、対象のリポジトリを書き換えない（設計書の 5.1）。
+# 結果は、review の出力（指摘の配列）を、宣言した結果として返す。ほかの weapon から workflow: で呼んで読める。
+name: review-change
+description: >-
+  Review the change on the current branch: the diff from where it forked off the base branch,
+  uncommitted changes and new untracked files included. Reads only; changes no file.
+  Returns the findings as JSON. Run it with --no-worktree to review work in progress as it is.
+returns: review
+nodes:
+  - id: collect
+    script: collect
+    runtime: bun
+    output_format:
+      type: object
+      properties:
+        base: { type: string }
+        fork: { type: string }
+        diff: { type: string }
+        untracked: { type: array, items: { type: string } }
+      required: [base, fork, diff, untracked]
+
+  - id: review
+    command: review
+    depends_on: [collect]
+    context: fresh
+    model: "@review"
+    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（開発ルール 3.5、5.1）。
+    allowed_tools: [Read, Grep, Glob]
+    with:
+      change: $collect.output
+    output_format:
+      type: object
+      properties:
+        findings:
+          type: array
+          items:
+            type: object
+            properties:
+              path: { type: string }
+              excerpt: { type: string }
+              problem: { type: string }
+              reason: { type: string }
+            required: [path, problem, reason]
+      required: [findings]
