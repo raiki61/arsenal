@@ -174,7 +174,7 @@ flowchart TB
 3 つのノードの workflow を組んで、`archon validate workflows` と 1 回の実行を通した。使った workflow は `docs/design/try-json-handoff/` に置いた。
 
 1. `produce`（script）: 差分と前回の指摘を JSON で出す。`output_format` で形を宣言する。
-2. `prepare-review`（script）: `with: { payload: $produce.output }` で受け、環境変数 `INPUTS_PAYLOAD` から読んで `$ARTIFACTS_DIR/review/input.json` に書く。
+2. `prepare-review`（script）: `with: { payload: $produce.output }` で受け、環境変数 `INPUTS_PAYLOAD` から読んで `$ARTIFACTS_DIR/review/input.json` に書く。`$produce.output` はフィールドを付けない形なので、`produce` の出力の全体（`change` と `previous_findings` の両方）を指す。Archon はそれを JSON の文字列にして `INPUTS_PAYLOAD` に入れ、script はそれを読み直してそのままファイルに書く。
 3. `review`（AI。`command: review`）: 指示文は固定の md で、「`$ARTIFACTS_DIR/review/input.json` を読め」と書くだけ。値は差し込まない。`output_format` で答えの形を決める。
 
 結果:
@@ -182,8 +182,8 @@ flowchart TB
 - 通しで完了した。AI のノードは 4.7 秒、費用は約 0.18 ドル（入力 4.3 万トークンの大半は Claude Code の既定の文脈）。
 - 初見の読み手の検査で command の md の書き足りない所（入力のフィールドの意味・答えの返し方）を直した後、直した文でもう一度回して同じ答えを得た（AI のノードは 4.6 秒、費用は約 0.05 ドル。2 回目はキャッシュが効いた）。`docs/design/try-json-handoff/` に置いたのは、この 2 回目の文。
 - 実行の記録に、AI が `input.json` を Read で読んだ呼び出しが残った。答えの `first_key` はファイルにしか無い値（`calc.py:add:符号`）で、AI がファイルから読んだことが分かる。
-- `produce` の出力の形を壊すと（配列の所に文字列）、`produce` が `output_contract` で落ち、後ろの 2 つのノードは飛ばされた。形の崩れた値は AI に渡る前に止まる。
-- 指示文に残る置き換えは `$ARTIFACTS_DIR`（実行ごとの置き場のパス）だけ。これは値でなく置き場の名前なので、部品を流れ専用にしない。
+- `produce` の出力の形を壊すと（配列の所に文字列）、`produce` が `output_contract`（出力が `output_format` で宣言した形に合わないときに Archon が付ける失敗の種類）で落ち、後ろの 2 つのノードは飛ばされた。形の崩れた値は AI に渡る前に止まる。
+- 指示文に残る置き換えは `$ARTIFACTS_DIR`（実行ごとの置き場のパス）だけ。`$produce.output` のような置き換えは、`produce` というノードを持つ流れの中でしか意味を持たないので、それを書いた指示文はその流れ専用になり、ほかの workflow で使い回せない（前の工場が汚れたのはこの形）。`$ARTIFACTS_DIR` はどの workflow のどの実行にも Archon が用意する置き場の名前で、特定のノードの名前も値も含まない。だから指示文はどの流れからでも同じ文のまま使え、部品を流れ専用にしない。
 
 分かった制約:
 
