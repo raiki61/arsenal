@@ -1,7 +1,7 @@
 // リポジトリの検査。定義は、下の rules の配列だけに書く。
 // 例外は、検査そのものが調べられない場合の報告（調べる場所が git の管理下にない、ファイルを読めない）で、
 // これは定義ではないので、末尾の check に直接書いてある。
-// 使い方: bun lint/rules.ts [調べるルートディレクトリ]
+// 使い方: bun lint/rules.ts（どこから実行しても、このリポジトリのルートを調べる）
 //
 // 定義に書くこと（理由は docs/rules.md の「検査の書き方」）
 //   message  何に違反したかと、理由（1 行）
@@ -20,7 +20,11 @@ import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 type Meta = { id: string; message: string; note: string; fact: string; premise: string; added: string };
-type Shape = { allow: RegExp } | { files: RegExp; forbid: RegExp } | { files: RegExp; maxLines: number; per: "dir" | "file" };
+// 形は、1 つの定義に 1 つだけ書ける。2 つ書くと、片方が調べられないままになるので、型で止める。
+type Shape =
+  | { allow: RegExp; files?: never; forbid?: never; maxLines?: never }
+  | { files: RegExp; forbid: RegExp; allow?: never; maxLines?: never }
+  | { files: RegExp; maxLines: number; per: "dir" | "file"; allow?: never; forbid?: never };
 export type Rule = Meta & { dir: string } & Shape;
 
 const added = "2026-12-06";
@@ -29,7 +33,7 @@ const spread =
   "旧ファクトリーは、Archon に依存する書き方が全体に広がり、Archon の変更に追従できなくなった。プロンプトでは、Archon の記法が 107 ファイル、895 か所にあり、記法の 1 つが廃止されたとき、数十ファイルが読み込めなくなった。";
 const TS = /\.ts$/;
 const SOURCE = /(?<!\.test)\.ts$/; // 行数は、テストを除いて数える
-const CODE = /\.(ts|json)$/;
+const CODE = /(?<!\.test)\.(ts|json)$/; // テストは、禁止する語を例として書くことがあるので除く
 const JSON_FILE = /\.json$/;
 const NODE_OUTPUT = "\\$[A-Za-z_][A-Za-z0-9_-]*\\.output";
 const MD = /\.md$/;
@@ -83,7 +87,7 @@ export const rules: Rule[] = [
     id: "core-no-runtime-names",
     dir: "core",
     files: CODE,
-    forbid: /INPUTS|ARTIFACTS_DIR|ARCHON_|CLAUDE_CONFIG_DIR|CLAUDE_CODE_/,
+    forbid: /\bINPUTS_|\$INPUTS|ARTIFACTS_DIR|\bARCHON_|CLAUDE_CONFIG_DIR|CLAUDE_CODE_/,
     message: "core/ に、Archon か Claude Code に固有の名前がある。理由: core は Archon も Claude Code も知らないコードで、Archon なしでテストできる状態を保つ。",
     note: "直し方: その値は .archon/ のスクリプトか launch/ で読み、引数として core に渡す。",
     fact: spread,
@@ -94,7 +98,7 @@ export const rules: Rule[] = [
     id: "core-no-upward-import",
     dir: "core",
     files: TS,
-    forbid: /["'`/](\.archon|launch|lint)[/"'`]/,
+    forbid: /["'`](\.{1,2}\/)+(\.archon|launch|lint)[/"'`]/, // 相対パスでの参照だけを見る。語そのもの（"lint" など）は止めない
     message: "core/ が、ほかの区画（.archon/、launch/、lint/）のパスを参照している。理由: 参照の向きは .archon → core の 1 方向で、逆向きを許すと core を切り出せなくなる。",
     note: "直し方: .archon/ の側から core を呼ぶ形にする。共通で要る処理は core に置く。",
     fact: spread,
@@ -160,27 +164,37 @@ export const rules: Rule[] = [
       ".archon/ の中のスクリプトが、1 本で 40 行を超えた。理由: アダプターのスクリプトは、Archon から届いた値をコアに渡すだけの薄いものに保つ。ここに処理があると、Archon の版を上げるたびに壊れる。",
     note: "直し方: 計算、判断、整形の処理を core/ に移し、ここからは呼ぶだけにする。",
     fact: spread,
-    premise: "実行ツールを Archon に固定し、アダプターとコアを分けないと決めたら外せる。",
+    premise: "実行ツールを Archon に固定し、アダプターとコアを分けないと決めたら外せる。ワークフローの YAML の中に直接書いた処理は、数えない。",
     added,
   },
 ];
 
-const countLines = (text: string) => text.replace(/\n$/, "").split("\n").length;
+const countLines = (text: string) => (text === "" ? 0 : text.replace(/\n$/, "").split("\n").length);
 
-// 調べるのは、git が管理するファイルと、これから管理に入るファイルである（.gitignore に書いたものは除く）。
-// ディスク上のファイルをすべて拾うと、OS が作るファイル（.DS_Store など）で、手元だけ失敗する。
-function tracked(root: string): string[] | undefined {
-  const git = Bun.spawnSync(["git", "-C", root, "ls-files", "-co", "--exclude-standard", "-z"]);
-  if (git.exitCode !== 0) return undefined;
+// 調べるのは、git が管理するファイルだけである。管理に入れていないファイルまで拾うと、
+// OS やエディターが作るファイル（.DS_Store、.swp など）で、手元だけ失敗する。新しいファイルは、git add してから調べる。
+// 失敗したときは、git のエラーの文を返す。
+function tracked(root: string): { files: string[] } | { error: string } {
+  const git = Bun.spawnSync(["git", "-C", root, "ls-files", "-z"]);
+  if (git.exitCode !== 0) return { error: git.stderr.toString().trim() };
   // 手元で消して、git にまだ伝えていないファイルは、一覧に残るので除く。切れたリンクは残す（読めないファイルとして報告する）。
-  const onDisk = (file: string) => lstatSync(join(root, file), { throwIfNoEntry: false }) !== undefined;
-  return git.stdout.toString().split("\0").filter(Boolean).filter(onDisk);
+  const onDisk = (file: string) => {
+    try {
+      return lstatSync(join(root, file), { throwIfNoEntry: false }) !== undefined;
+    } catch {
+      return false; // 途中のディレクトリが、ファイルに置き換わっている
+    }
+  };
+  // マージの衝突の間は、同じファイルが複数回返るので、重複を除く。
+  return { files: [...new Set(git.stdout.toString().split("\0").filter(Boolean))].filter(onDisk) };
 }
 
+// root は、git のリポジトリのルートを渡す。途中のディレクトリを渡すと、パスが定義の dir と合わず、何も調べない。
 export function check(root: string): string[] {
   const unchecked = (where: string, what: string, note: string) => `${where}: error[cannot-check]: ${what}。理由: 調べないまま通すと、違反を見逃す。\n = 直し方: ${note}`;
-  const files = tracked(root);
-  if (files === undefined) return [unchecked(root, "調べる場所が、git のリポジトリの中にない", "引数のパスを確かめる。")];
+  const listed = tracked(root);
+  if ("error" in listed) return [unchecked(root, `git で、ファイルの一覧を取れない（${listed.error}）`, "git のエラーの文に従って直す。")];
+  const { files } = listed;
   const errors = new Set<string>();
   // 読めないファイル（切れたリンク、ディレクトリへのリンク）は、例外で止めずに報告する。
   const read = (file: string): string | undefined => {
@@ -193,7 +207,7 @@ export function check(root: string): string[] {
   for (const rule of rules) {
     const report = (where: string) => errors.add(`${where}: error[${rule.id}]: ${rule.message}\n = ${rule.note}`);
     const all = files.filter((file) => file.startsWith(`${rule.dir}/`));
-    if ("allow" in rule) {
+    if (rule.allow !== undefined) {
       for (const file of all) if (!rule.allow.test(file)) report(file);
       continue;
     }
@@ -203,7 +217,7 @@ export function check(root: string): string[] {
         const text = read(file);
         return text === undefined ? [] : [{ file, text }];
       });
-    if ("forbid" in rule) {
+    if (rule.forbid !== undefined) {
       for (const { file, text } of texts) {
         const at = text.search(rule.forbid);
         if (at >= 0) report(`${file}:${text.slice(0, at).split("\n").length}`);
@@ -218,7 +232,7 @@ export function check(root: string): string[] {
 }
 
 if (import.meta.main) {
-  const errors = check(process.argv[2] ?? ".");
+  const errors = check(join(import.meta.dir, ".."));
   for (const error of errors) console.error(error);
   process.exit(errors.length > 0 ? 1 : 0);
 }

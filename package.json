@@ -6,7 +6,7 @@
   "scripts": {
     "check": "biome check . && tsc && rumdl check --deny-config-warnings . && bun lint/rules.ts",
     "fix": "biome check --write .",
-    "test": "bun test"
+    "test": "bun test . ./.archon"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

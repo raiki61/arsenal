@@ -6,5 +6,6 @@
     "module": "preserve",
     "types": ["bun"],
     "skipLibCheck": true
-  }
+  },
+  "include": ["**/*", ".archon/**/*"]
 }

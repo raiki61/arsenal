@@ -13,7 +13,8 @@ permissions: {}
 
 concurrency:
   group: check-${{ github.ref }}
-  cancel-in-progress: true
+  # 取り消すのは、PR の古い実行だけにする。main では取り消さない。続けてマージしたときに、前のコミットが検査されないまま失敗の表示になるためである。
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
