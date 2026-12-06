@@ -35,10 +35,10 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(tmp, { recursive: true }));
 
-async function launch(args: string[], extra: Record<string, string> = {}, token: string | null = TOKEN) {
+async function launch(args: string[], extra: Record<string, string> = {}, token: string | null = TOKEN, cwd = repo) {
   const env: Record<string, string> = { PATH: `${bin}:${process.env.PATH}`, HOME: home, ...extra };
   if (token !== null) env.CLAUDE_CODE_OAUTH_TOKEN = token;
-  const child = Bun.spawn([process.execPath, join(repo, "launch/arsenal.ts"), ...args], { env, stdout: "pipe", stderr: "pipe" });
+  const child = Bun.spawn([process.execPath, join(repo, "launch/arsenal.ts"), ...args], { env, cwd, stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
   const pick = (prefix: string) =>
     stdout
@@ -60,12 +60,18 @@ test("設定フォルダと Archon のホームが専用フォルダを指し、
   expect(r.pick("name=")).not.toContain("NO_PROXY");
 });
 
-test("専用の設定は、起動のたびに正本で上書きされる", async () => {
+test("専用の設定は、起動のたびに正本で上書きされ、書き込みの禁止は起動したフォルダが arsenal のときだけ残る", async () => {
   const target = join(dedicated(), "claude-config/settings.json");
+  const canonical = JSON.parse(readFileSync(join(repo, "launch/settings.json"), "utf8"));
   mkdirSync(join(dedicated(), "claude-config"), { recursive: true });
-  writeFileSync(target, "{}");
-  await launch(["status"]);
-  expect(readFileSync(target, "utf8")).toBe(readFileSync(join(repo, "launch/settings.json"), "utf8"));
+  for (const [cwd, deny] of [
+    [repo, canonical.permissions.deny],
+    [tmp, undefined],
+  ]) {
+    writeFileSync(target, "{}");
+    await launch(["status"], {}, TOKEN, cwd);
+    expect(JSON.parse(readFileSync(target, "utf8")).permissions.deny).toEqual(deny);
+  }
 });
 
 test("workflow run 以外では、引数が変わらずに渡る", async () => {

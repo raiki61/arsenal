@@ -6,8 +6,3 @@ assistants:
     # AI のステップが読む設定を、専用フォルダのユーザー設定だけにする。呼び出し元と対象のリポジトリの設定を入れないため（検証 7、検証 11）。空にしない。
     # Archon が、対象のリポジトリの設定を読まない既定を持ったら外せる。
     settingSources: [user]
-aliases:
-  # 同梱の計画と実装（.archon/workflows/archon-sdlc/）が使う別名。書かないと、いちばん上のモデルで動く（検証 9）。
-  # 2026-12-06 の試用で、Sonnet 5.5 で足りた。effort は、足りないと分かるまで既定のままにする。写した定義を消したら外す。
-  "@planner": { provider: claude, model: claude-sonnet-5-5 }
-  "@implementer": { provider: claude, model: claude-sonnet-5-5 }
