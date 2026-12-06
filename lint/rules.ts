@@ -82,7 +82,7 @@ export const rules: Rule[] = [
   content("steps", JSON_FILE, "JSON"),
   // 許す形は、テストのファイルも含める。CODE はテストを除くので、ここでは使わない。
   code("core", /\.(ts|json)$/, "TypeScript と JSON"),
-  code("launch", /\.(ts|json|ya?ml)$/, "TypeScript, JSON, YAML"),
+  code("launch", /\.(ts|json|ya?ml)$/, "TypeScript、JSON、YAML"),
   code(".archon", /\.(ts|json|ya?ml|md)$/, "TypeScript、JSON、YAML、Markdown"),
   {
     id: "core-no-runtime-names",
