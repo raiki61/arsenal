@@ -23,7 +23,8 @@ bun <arsenal の場所>/launch/arsenal.ts workflow wait <実行 ID> --json
 bun <arsenal の場所>/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json   # result.value が結果
 ```
 
-- `--no-worktree` を付けると、いまの作業ツリー（コミットしていない変更を含む）をそのまま見る。付けないと、Archon が基準のブランチから横の作業ツリーを作って動かす。
+- `--no-worktree` を付けると、いまの作業ツリー（コミットしていない変更を含む）をそのまま見る。付けないと、Archon が基準のブランチから横の作業ツリーを作って動かすので、`review-change` はレビューする変更が無く失敗する。作業のブランチを見るなら、`--from <ブランチ>` を付ける。
+- 起動のたびに、Archon が「`assemble-review` のスクリプトが `ARCHON_CLI_COMMAND` を読むが、バインディングに無い」という警告を出す。想定どおりで、無視してよい（[検証記録](docs/trials.md) の検証 13）。
 - 成否は、結果の JSON の `status` と `outcome` で見る。終了コードでは見ない。
 - 細かい手順（質問への回答、横の作業ツリーの片付け）は、[方式設計書](docs/design.md) の 3.3 にある。
 

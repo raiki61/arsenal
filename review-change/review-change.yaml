@@ -4,7 +4,7 @@
 name: review-change
 description: >-
   Review the change on the current branch: the diff from where it forked off the base branch,
-  uncommitted changes and new untracked files included. Reads only; changes no file.
+  uncommitted changes and new untracked files included. Fails when there is no change. Reads only; changes no file.
   Returns the findings as JSON. Run it with --no-worktree to review work in progress as it is.
 returns: review
 nodes:
@@ -18,8 +18,7 @@ nodes:
         base: { type: string }
         fork: { type: string }
         diff_path: { type: string }
-        untracked: { type: array, items: { type: string } }
-      required: [base, fork, diff_path, untracked]
+      required: [base, fork, diff_path]
 
   # プロンプトを、facets/ と steps/review.json から組み立てる（docs/specs/prompt-assembly.md の 6 章）。
   - id: assemble-review

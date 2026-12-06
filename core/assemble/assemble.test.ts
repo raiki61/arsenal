@@ -4,7 +4,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import type * as Assemble from "./assemble";
 
 const root = mkdtempSync(join(tmpdir(), "assemble-"));
@@ -94,7 +94,7 @@ test("5: 50,000 文字を超えると、エラーになる", () => {
 });
 
 test("8: _path のフィールドが、無い、作業ディレクトリの外、空、相対パスのファイルを指すとエラーになる。入れ子の中も見る", () => {
-  for (const path of [join(work, "none.txt"), join(work, "link.txt"), join(work, "empty.txt"), "scope/diff.patch"]) {
+  for (const path of [join(work, "none.txt"), join(work, "link.txt"), join(work, "empty.txt"), relative(process.cwd(), join(work, "scope/diff.patch"))]) {
     fails({ results: { scope: scope({ nested: [{ doc_path: path }] }) } }, "path-invalid");
   }
 });

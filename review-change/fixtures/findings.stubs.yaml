@@ -1,5 +1,5 @@
 # 集めた変更が組み立てに渡り、組み立てたプロンプトがレビューのステップに届き、レビューの結果で完了する。
-collect: { base: main, fork: "0000000", diff_path: /artifacts/collect/change.diff, untracked: [notes/new.md] }
+collect: { base: main, fork: "0000000", diff_path: /artifacts/collect/change.diff }
 assemble-review: { prompt: "assembled prompt for the review step" }
 review: { findings: [{ path: src/a.ts, excerpt: "return a - b;", problem: "Returns the wrong sign.", reason: "add() subtracts." }] }
 fixture:
