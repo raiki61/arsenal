@@ -12,7 +12,8 @@
 3. タスク管理（依頼・結果報告・持ち主への問い・ボード）は works-dispatch が持つ。arsenal は「workflow を回す側」に徹し、works-dispatch とは薄いつなぎ（`adapters/works-dispatch/`）1 つでつなぐ。arsenal は works-dispatch が無くても CLI だけで回る。
 4. 最初に workflow にする仕事は、推す案では 2 本: (a) 自分の番の PR の深いレビュー（今の `/attention:my-turn-deep` の移譲）と、(b) arsenal 自身の小さな直し（issue から PR まで）。別案は「未解決の質問」に並べた。
 5. 公開リポジトリ（このリポジトリ）に置くのは、誰の仕事にも使える部品・関門・型・作り物の試験の事例だけ。実行の記録・実際の PR から作った事例・持ち主の決めの帳面は、非公開の置き場に置く。
-6. CI は GitHub Actions の標準のランナーで回し、action は commit SHA で固定する。GitHub のマージキューは個人の持ち物のリポジトリでは使えないので、「マージした後の形で試験を通してから入れる」という検証つきマージの考え方を、ブランチの保護の規則（最新の main に追いついたブランチだけを入れる）で借りる。
+6. Archon に任せる物・他の仕組みから借りる物・自作する物を、図で色分けした（0 のセクション）。公開の工場（Archon の作り手の workflow のパック）からは問いの形・マージの関門・シャドウなど 10 の作りを借り、指示文に値を差し込む作りだけは借りない。
+7. CI は GitHub Actions の標準のランナーで回し、action は commit SHA で固定する。GitHub のマージキューは個人の持ち物のリポジトリでは使えないので、「マージした後の形で試験を通してから入れる」という検証つきマージの考え方を、ブランチの保護の規則（最新の main に追いついたブランチだけを入れる）で借りる。
 
 ## 語
 
@@ -30,6 +31,90 @@
 - 前の修正の工場 works-factory（<https://github.com/raiki61/works-factory>。2026-12-06 にアーカイブ）は、修正の依頼を工程で回す仕組みに絞って作り込んだ。土台の Archon が `outcome_field:` を消したことで、それを書いた定義が数十ファイル単位で読み込めなくなる所まで行った。工程ごとに指示文と検査を持たせたので、直した物が他の工程に効かず、指示文に値を差し込む口が数百か所に増えて部品が流れ専用に汚れた。
 - arsenal は works-factory とは関係なく作る（持ち主の決め）。works-factory のコードも設定も引かず、読んで教訓だけを借りる。
 - 持ち主の言葉: 「私のあらゆることをworkflow化する感じでしょ。taktとかarchonがやってるようなことの上に乗って私のアセットを蓄えていく場所でしょ。」「試すんじゃなくてもう本気で作っていくよ」
+
+## 0. 任せる物・借りる物・自作する物
+
+この文書の図は、次の 4 色で塗り分ける。
+
+- 緑「任せる」: Archon がそのまま持つ機能。arsenal は使うだけで、書かない。
+- 青「借りる」: 他の仕組みの作りを借りて、arsenal の中に書く物。借り元は、Archon の作り手の公開の工場（dynamous-community/archon-software-factory。以下「公開の工場」）・takt・Gas Town。
+- 橙「自作」: arsenal が自分で考えて書く物。主に、前の工場の教訓から足した物。
+- 灰「外」: arsenal の外の仕組み（works-dispatch）。
+
+```mermaid
+flowchart LR
+  subgraph 任せる["任せる（Archon v0.18.0）"]
+    direction TB
+    a1["受け付けとアイテム"]
+    a2["工程のつなぎ（バインディング）"]
+    a3["人への問いと答え（returns.asks）"]
+    a4["止まった工程の再開"]
+    a5["実行の記録"]
+    a6["PR のチェックの決着待ち（checks.settled）"]
+  end
+  subgraph 借りる["借りる（型を借りて arsenal に書く）"]
+    direction TB
+    b1["問いの形: 事実・選択肢・推す案（公開の工場）"]
+    b2["マージの関門: 既定は毎回問う（公開の工場）"]
+    b3["シャドウ: 新しい判定は記録だけ（公開の工場）"]
+    b4["方針ファイル: 使う側が勝つ（公開の工場）"]
+    b5["答え済みの決めを読み二度問わない（公開の工場）"]
+    b6["見つけた別の仕事を積み、まとめて取り出す（公開の工場）"]
+    b7["大きい仕事を割る・計画へ戻す（公開の工場）"]
+    b8["工程ごとのモデルの推奨（公開の工場）"]
+    b9["届けた物で測る物差し（公開の工場）"]
+    b10["部品の 5 種の分け方（takt）"]
+    b11["入れる前に試す検証つきマージ（Gas Town）"]
+    b12["重大度で段を踏む問い（Gas Town）"]
+  end
+  subgraph 自作["自作（arsenal の工夫）"]
+    direction TB
+    c1["値を JSON のファイルで渡す（指示文に差し込まない）"]
+    c2["Archon の書き方を pack/ に閉じ込める検査"]
+    c3["部品の汚れの検査"]
+    c4["関門のコード（gates/）"]
+    c5["記録を非公開の置き場へ写す"]
+    c6["公開の線の守り"]
+    c7["版を上げる手順"]
+    c8["works-dispatch とのつなぎ"]
+  end
+  wd["works-dispatch（外）"]
+  wd <-->|"依頼・結果・問い"| c8
+  自作 -->|"使う"| 任せる
+  借りる -->|"使う"| 任せる
+
+  classDef rely fill:#d1fae5,stroke:#059669,color:#064e3b
+  classDef borrow fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+  classDef own fill:#ffedd5,stroke:#ea580c,color:#7c2d12
+  classDef outside fill:#e5e7eb,stroke:#6b7280,color:#111827,stroke-dasharray:4 3
+  class a1,a2,a3,a4,a5,a6 rely
+  class b1,b2,b3,b4,b5,b6,b7,b8,b9,b10,b11,b12 borrow
+  class c1,c2,c3,c4,c5,c6,c7,c8 own
+  class wd outside
+  style 任せる fill:#ecfdf5,stroke:#059669
+  style 借りる fill:#eff6ff,stroke:#2563eb
+  style 自作 fill:#fff7ed,stroke:#ea580c
+```
+
+### 0.1 公開の工場から借りる物
+
+公開の工場は、issue を受けて、振り分け・計画・実装・確かめ・マージまでを Archon の上で回す workflow のパック。arsenal と同じ土台・同じ版（Archon 0.18.0 以上）で動く。手元に取り寄せて README と中身を読んだ（2026-12-06）。
+
+- Archon にできるだけ持たせ、パックは最小にする。工程どうしのつなぎは Archon のバインディングだけが持ち、工程の中の script は事実を読むだけで判断しない。
+- 人への問い: 工程は人を待たず、事実・選択肢・推す案つきの問いを残して終わり、答えで次の工程を起こす。
+- マージの関門: CI が緑の変更も、既定では毎回「入れるか」を問う。問わずに入れてよい条件（方針の行）は、記録がたまってから足す。
+- シャドウ: 新しい判定や workflow は、まず横で走らせて「効かせたらこうした」を記録するだけにし、実際と比べてから効かせる。
+- 方針ファイル: 工程ごとの方針（`policy/review.md` など）は、パックの既定より使う側のリポジトリの物が勝つ。
+- 答え済みの決めの帳面（`rulings.md`）: 工程が問いを出す前に読み、答え済みの問いは二度問わない。arsenal では帳面を非公開の置き場に置く（4.1）。
+- 見つけた別の仕事: 確かめの工程が気づいた無関係な問題を、新しい仕事として積む。積んだ仕事から何を取るかは、まとめて決める工程（drain）が選ぶ。
+- 大きい仕事を割る・計画へ戻す: 大きい依頼は自分で割って 1 つずつ回す。確かめで計画が悪いと分かったら、実装でなく計画の工程へ戻す。
+- 工程ごとのモデルの推奨: どの工程をどのモデルで回すかを、理由つきの推奨ファイルで持つ。
+- 届けた物で測る: 受け付けからマージまでの時間・1 件あたりの問いの数・推す案つきの問いの割合（6）。
+
+借りない物:
+
+- 指示文に値を差し込む作り。公開の工場は、前の工程の結果や依頼の中身を `$INPUTS.answers` などの形で指示文に直に差し込む（手元で数えて、指示の md 26 本が使う）。前の工場で部品が流れ専用に汚れたのと同じ形なので、arsenal では値を JSON のファイルで渡す（1.1）。
+- パックにそのまま乗ること。乗るとパックの版も追うことになる。型を写して自分で持つ案を推す（未解決の質問の Q3）。
 
 ## 1. 土台
 
@@ -62,7 +147,18 @@ flowchart TB
   flow -->|"つなぎを宣言する"| archon
   parts -.->|"知らない"| flow
   gates -.->|"知らない"| flow
+
+  classDef rely fill:#d1fae5,stroke:#059669,color:#064e3b
+  classDef borrow fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+  classDef own fill:#ffedd5,stroke:#ea580c,color:#7c2d12
+  classDef outside fill:#e5e7eb,stroke:#6b7280,color:#111827,stroke-dasharray:4 3
+  class archon rely
+  class flow,parts borrow
+  class adapter,gates own
+  class wd outside
 ```
+
+色は 0 のセクションと同じ（緑は任せる・青は借りる・橙は自作・灰は外）。流れは公開の工場の型を、部品は takt の分け方を借りて書く。関門とつなぎは自作する。
 
 決まり（前の工場の教訓から）:
 
@@ -117,10 +213,16 @@ Archon は v1 より前で、互換を約束しない（メンテナーの裁定
 
 ```mermaid
 sequenceDiagram
-  participant O as 持ち主
-  participant W as works-dispatch
-  participant A as arsenal のつなぎ
-  participant R as Archon
+  box rgb(229,231,235) 外
+    participant O as 持ち主
+    participant W as works-dispatch
+  end
+  box rgb(255,237,213) 自作
+    participant A as arsenal のつなぎ
+  end
+  box rgb(209,250,229) 任せる
+    participant R as Archon
+  end
   O->>W: 依頼（workflow の名前と入力）
   W->>A: 依頼の id・workflow の名前・入力の JSON
   A->>R: workflow を起こす（アイテムの鍵 = 依頼の id）
@@ -239,7 +341,16 @@ flowchart LR
   miss --> pr["部品・観点・関門を直す PR（公開・一般化して）"]
   pr --> eval["事例を足す<br/>（作り物は公開・実例は非公開）"]
   eval --> run
+
+  classDef rely fill:#d1fae5,stroke:#059669,color:#064e3b
+  classDef borrow fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+  classDef own fill:#ffedd5,stroke:#ea580c,color:#7c2d12
+  class run rely
+  class miss,eval borrow
+  class rec,pr own
 ```
+
+色は 0 のセクションと同じ。実行は Archon に任せる。覆した判定を残して直す材料にする作りと、事例を足して再生する作りは、公開の工場から借りる。記録を非公開の置き場へ写すことと、非公開の記録を一般化して公開の PR にすることは自作する。
 
 - 各 workflow の最後の script のノードが、結果・指摘・問いと答え・かかった時間と費用を、非公開の `records/` に写す。Archon の保持（14 日で消す）に記録を預けない。
 - 持ち主が判定を覆したとき（下書きを捨てた・指摘を誤りとした）は、訳と一緒に `overrules/` に残し、部品を直す材料にする。
