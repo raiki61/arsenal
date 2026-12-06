@@ -12,3 +12,7 @@ weapon は、名前を 1 つ指定して起動できる作業の単位である�
 - [起動スクリプトの仕様](docs/specs/launch.md): Archon（ワークフロー実行ツール）を起動する入口の決まり。
 - [リポジトリの設定](docs/repo-settings.md): GitHub のマージ方式と main の保護ルール、その理由。
 - [検証記録](docs/trials.md): 設計の根拠として試した内容。
+
+## ライセンス
+
+[MIT](LICENSE)
