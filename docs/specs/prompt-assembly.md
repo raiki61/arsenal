@@ -43,6 +43,19 @@ AI のステップに渡すプロンプトを、再利用できる部品（フ�
 
 - 前のステップの出力を、Archon の `with:` で組み立て処理に渡す。
 - 値は JSON として解釈できること。解釈できない場合はエラーで終了する。
+- 値の形式は、ステップごとに JSON Schema（`contracts/`）で定義する。数値、真偽値、列挙値、短い文字列、配列を、フィールドごとに型を決めて持つ。前のステップの `output_format` に同じスキーマを指定し、形式が合わない値は AI に渡る前に Archon が止める。
+- 長い文章（差分、文書の本文、ログなど）は JSON のフィールドに入れない。元の形式のままファイルに保存し、JSON にはファイルパスを持たせる（5 章）。JSON の文字列に長い文章を入れると、改行や引用符がエスケープされて、人にも AI にも読みにくくなるためである。
+
+```json
+{
+  "pr_number": 12,
+  "changed_files": 3,
+  "is_draft": false,
+  "severity_floor": "medium",
+  "previous_findings": [{ "key": "calc.py:add:符号", "severity": "high" }],
+  "diff_path": "artifacts/review/change.diff"
+}
+```
 
 ## 3. 出力
 
