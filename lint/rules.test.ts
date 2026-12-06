@@ -27,3 +27,8 @@ test("MD051・MD057: リンクの切れた文書で失敗する", () => {
   expect(output).toContain("MD051");
   expect(output).toContain("MD057");
 });
+
+// 読めない YAML を、調べないまま通さないことを確かめる。
+test("workflow-yaml-readable: nodes が配列でない YAML で失敗する", () => {
+  expect(errors.filter((error) => error.includes("broken.yaml: error[workflow-yaml-readable]"))).toHaveLength(1);
+});
