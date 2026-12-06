@@ -32,7 +32,7 @@ const cases: { file: string; text: string; errors: string[] }[] = [
   // 通る例（誤って失敗させたことがある）: Archon と関係のない名前と、区画の名前と同じ語
   { file: "core/ok.ts", text: 'export const MAX_INPUTS = 3;\nexport const kinds = ["lint", "launch"];\n', errors: [] },
   { file: "core/upward.ts", text: 'import { run } from "../.archon/workflows/x/scripts/run";\n', errors: ["core/upward.ts:1: error[core-no-upward-import]"] },
-  { file: ".archon/workflows/x/scripts/config.ts", text: "export const env = { CLAUDE_CONFIG_DIR };\n", errors: [".archon/workflows/x/scripts/config.ts:1: error[config-dir-only-in-launch]"] },
+  { file: ".archon/workflows/x/scripts/config.ts", text: "export const env = { CLAUDE_CONFIG_DIR };\n", errors: [".archon/workflows/x/scripts/config.ts:1: error[config-dir-not-set]"] },
   { file: "launch/arsenal.test.ts", text: "export {};\n", errors: [] },
   { file: "facets/holes.md", text: "差分は {{diff}} を見ること。\n", errors: ["facets/holes.md:1: error[facet-no-holes]"] },
   { file: ".archon/workflows/x/prompt.md", text: "範囲は $scope.output.summary のとおり。\n", errors: [".archon/workflows/x/prompt.md:1: error[prompt-no-node-names]"] },
