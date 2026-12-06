@@ -1,4 +1,4 @@
-# 起動スクリプトが、weapon の起動（workflow run）のときに --config で渡す。理由は docs/specs/launch.md の 4 章。
+# 起動スクリプトが、ワークフローの起動（workflow run）のときに --config で渡す。理由は docs/specs/launch.md の 4 章。
 # launch/ の直下ではなく config/ に置く。arsenal はパックなので、Archon は、根の直下のフォルダの直下の YAML を、すべてワークフローとして読み、読めないと `workflow list` と `workflow test` が失敗する（検証 13）。
 # 既定のアシスタント。専用フォルダの初回の準備を、プロバイダーの導入 1 つにするため。Archon が既定で claude を選ぶようになったら外せる。
 assistant: claude
