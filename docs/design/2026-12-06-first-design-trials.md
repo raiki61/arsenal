@@ -62,7 +62,7 @@ Archon v0.18.0 のドキュメント（リポジトリの `packages/docs-web/src
 
 - `workflow run --item <キー> --detach --json`: アイテムのキーを指定して起動し、実行 ID を返す。`--detach` を付けないと、人向けの出力が混ざる。
 - `workflow attention --watch --protocol --json`: 人の対応を待っているものをストリームで出力する。カーソルから再開できる。
-- `workflow answer <実行 ID> --occurrence <ID> --as <名前>`: 1 回の停止を指定して回答する。同じ停止に 2 回回答すると、2 回目は拒否される。
+- `workflow answer <実行 ID> --occurrence <ID> --as <名前>`: 1 回の停止を指定して回答する。同じ停止に 2 回回答すると、2 回目は拒否される。設計書が採用したのは、`wait:` ノードに回答する `workflow respond` で、検証 6 で動作を確認した。`workflow answer` は実機では試していない。
 - `workflow result <実行 ID> --json`、`workflow wake --watch`、`workflow notice`、`archon metrics`、`forge pr.merge`（承認したコミットを指定してマージする）、`plugin add <owner/repo>@<tag>`。
 
 未確認の点: 実際に質問を出して、`--protocol` の出力を読むこと。アダプターの実装タスクで確認する。
