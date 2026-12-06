@@ -1,5 +1,5 @@
 {
-  "description": "仕事を weapon にして AI に回させ、使うほど貯まる武器庫",
+  "description": "仕事をワークフローにして AI に回させ、使うほど貯まる武器庫",
   "has_wiki": false,
   "allow_squash_merge": true,
   "allow_merge_commit": false,
