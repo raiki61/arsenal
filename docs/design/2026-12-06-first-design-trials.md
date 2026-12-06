@@ -92,3 +92,23 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - コストは約 1.07 ドルだった（入力は約 11 万トークン、キャッシュへの書き込みは約 6.6 万トークン）。検証 2（約 0.17 ドル）の約 6 倍である。
 
 分かったこと: `prompt: $assemble.output.prompt` の形では、32,768 文字を超えても全文が渡る。約 51,000 文字を超える長さは確認していない。検証用のファセットとワークフローは、リポジトリには置いていない（長さを稼ぐだけの内容のため）。
+
+## 検証 6: 質問で一時停止し、回答で再開する
+
+目的: 質問を出して一時停止し、回答 1 回で続きが動くかを、常駐プロセスなしで確認する。使用したワークフローは `try-ask-pause/` に置いた。AI のステップは使っていない。
+
+3 つのノードを接続した。
+
+1. `plan`（スクリプト）: 質問の文を JSON で出力する。
+2. `ask`（`wait:` ノード）: `form: select` で選択肢 2 つと推奨案を出す。選択肢の 1 つに `value: { size: small }` を付けた。
+3. `after`（スクリプト）: `with: { answer: $ask.output }` で回答を受け取り、そのまま出力する。
+
+結果:
+
+- `archon workflow run ask-pause` は、`ask` で一時停止して終了した（終了コード 0）。出力に、推奨案と、選択肢ごとの回答コマンド（`archon workflow respond <実行 ID> plan-a [text]` など）が表示された。
+- `archon workflow attention --json` で、質問の文、形式、選択肢、実行 ID、ノード名、停止の ID（`occurrence`）を JSON で取得できた。
+- `archon workflow respond <実行 ID> plan-a "小さく進める"` を実行すると、その場で続きが動いて完了した。`plan` は再実行されず（`Skipped (prior_success)`）、`after` は `{"decision":"plan-a","text":"小さく進める","value":{"size":"small"}}` を受け取った。
+- 完了した実行にもう一度 `respond` を実行すると、`Cannot approve run with status 'completed'. Only paused runs can be approved.` というエラーで拒否された。
+- 一時停止から回答までの間、常駐プロセスも再開用のコマンドも使っていない。
+
+未確認の点: `--detach` で起動した場合の動作、実行中にプロセスが異常終了した場合の扱い。
