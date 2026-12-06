@@ -1,0 +1,11 @@
+# 既定のアシスタント。専用フォルダの初回の準備を、プロバイダーの導入 1 つにするため。
+assistant: claude
+assistants:
+  claude:
+    # AI のステップが読む設定を、ユーザー設定（専用フォルダ）だけにするため。空にしない。
+    settingSources: [user]
+aliases:
+  # 同梱の計画が使う別名。effort は書かない。
+  "@planner": { provider: claude, model: claude-sonnet-5-5 }
+  # 同梱の実装が使う別名。
+  "@implementer": { provider: claude, model: claude-sonnet-5-5 }
