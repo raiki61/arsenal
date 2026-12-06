@@ -1,11 +1,12 @@
 # リポジトリの設定
 
-GitHub のリポジトリ（arsenal）の設定について、そう設定した理由をまとめた文書である。設定の値は、次の 2 つのファイルが正本で、この文書には写さない。JSON にはコメントを書けないので、理由だけをここに書く。
+GitHub のリポジトリ（arsenal）の設定について、そう設定した理由をまとめた文書である。設定の値は、次のファイルが正本で、この文書には写さない。JSON にはコメントを書けないので、理由だけをここに書く。
 
 - [`.github/repo-settings.json`](../.github/repo-settings.json): マージ方式など、リポジトリ全体の設定。
 - [`.github/rulesets/main.json`](../.github/rulesets/main.json): main ブランチの保護ルール（GitHub のルールセットという機能）。
+- [`.github/actions-permissions.json`](../.github/actions-permissions.json): GitHub Actions で使える action の制限。
 
-GitHub は、この 2 つのファイルを自動では読まない。設定を変えるときは、PR でファイルとこの文書を直し、マージしてから、末尾の手順で適用する。
+GitHub は、これらのファイルを自動では読まない。設定を変えるときは、PR でファイルとこの文書を直し、マージしてから、末尾の手順で適用する。
 
 ## 設定の狙い
 
@@ -19,12 +20,16 @@ main を、いつでも動く状態に保つ。人も AI も、main を直接書
 
 ## main の保護ルールの理由
 
-- **PR を必須にする**: ワークフローの中の AI が、main に直接 push できないようにする。検査と人の確認を、必ず通す。
-- **必要な承認の数を 0 にする**: オーナー 1 人で使うリポジトリで、GitHub は自分の PR を自分で承認できない。1 以上にすると、誰もマージできなくなる。マージするかどうかは、オーナーがマージの操作で決める。
+- **PR を必須にする**: ワークフローの中の AI が、main に直接 push できないようにする。検査を、必ず通す。人の確認は、GitHub では強制していない（次の項）。
+- **必要な承認の数を 0 にする**: オーナー 1 人で使うリポジトリで、GitHub は自分の PR を自分で承認できない。1 以上にすると、誰もマージできなくなる。マージするかどうかは、オーナーがマージの操作で決める。このため、書き込みの権限を持つ主体なら、検査に通った PR を誰でもマージできる。ワークフローの中の AI がオーナーの権限で動く間は、AI もマージできる。人の確認は、「ワークフローがマージの前に必ず質問する」という手順で通す。GitHub の側で強制するには、AI を別の主体で動かして、承認を必須にする必要がある（方式設計書の「決めていない事項」）。
 - **必須チェックを `ci` の 1 つだけにする**: `ci` は、CI のほかのジョブの結果をまとめて判定するジョブである（`.github/workflows/check.yml`）。GitHub は、条件で飛ばされたジョブを成功として扱う。個々のジョブを必須にすると、飛ばされたときにマージできてしまう。
 - **最新の main に追従してからマージする**: マージ直前の main と統合した状態で、検査に通ったものだけが入る。別々に通った変更が、合わさって壊れるのを防ぐ。
 - **force push とブランチの削除を禁止し、履歴を一直線にする**: main の履歴を、後から書き換えられないようにする。
 - **ルールを迂回できる人を置かない**: 例外の経路があると、AI が動かす作業がそこを通るおそれがある。
+
+## GitHub Actions の設定の理由
+
+- **action を、コミットの SHA で固定することを強制する**: タグは、後から別のコミットに付け替えられる。固定していない action を使うワークフローは、GitHub が実行時に失敗させる。検査で見つけるより確実なので、設定で強制している。
 
 ## 入れていない設定
 
@@ -38,6 +43,7 @@ main を、いつでも動く状態に保つ。人も AI も、main を直接書
 gh api -X PATCH repos/{owner}/{repo} --input .github/repo-settings.json
 gh api repos/{owner}/{repo}/rulesets --jq '.[] | "\(.id) \(.name)"'
 gh api -X PUT repos/{owner}/{repo}/rulesets/<ID> --input .github/rulesets/main.json
+gh api -X PUT repos/{owner}/{repo}/actions/permissions --input .github/actions-permissions.json
 ```
 
 ルールセットがまだない場合は、3 行目の代わりに、新しく作成する。
@@ -45,3 +51,5 @@ gh api -X PUT repos/{owner}/{repo}/rulesets/<ID> --input .github/rulesets/main.j
 ```sh
 gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/main.json
 ```
+
+適用した後は、GitHub の実際の設定が、ファイルと同じかを確かめる。GitHub は、ファイルに無い項目を既定値で足すことがある。月 1 回の見直しのときにも、突き合わせる。

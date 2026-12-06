@@ -1,4 +1,11 @@
 id: ai-node-needs-fresh
+# 引用符つきの "fresh" を誤って落としたことがあるので、通る例も 1 つ置く。
+valid:
+  - |
+    nodes:
+      - id: review
+        prompt: 読んで指摘すること
+        context: "fresh"
 invalid:
   - |
     nodes:

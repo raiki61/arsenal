@@ -3,21 +3,29 @@ language: Yaml
 severity: error
 files: [".archon/**/*.yaml", ".archon/**/*.yml"]
 message: "prompt: か command: を持つステップに、context: fresh がない。理由: Archon は、書かないと前のステップの会話を引き継ぐ。arsenal は、ステップ間を値と文書ファイルだけで渡す。"
-note: "直し方: そのステップに context: fresh を足す（引用符は付けない）。"
+note: "直し方: そのステップに context: fresh を足す。"
 metadata:
   premise: "Archon の既定が「新しい会話で始める」に変わったら外せる。"
   added: "2026-12-06"
 rule:
-  kind: block_mapping
-  has:
-    kind: block_mapping_pair
-    has: { field: key, regex: "^(prompt|command)$" }
-  not:
-    has:
-      kind: block_mapping_pair
-      all:
-        - has: { field: key, regex: "^context$" }
-        - has: { field: value, regex: "^fresh$" }
+  # YAML の 2 つの書き方（複数行に書く形と、{ } で 1 行に書く形）の両方を見る。
+  any:
+    - kind: block_mapping
+      has: { kind: block_mapping_pair, has: { field: key, regex: "^(prompt|command)$" } }
+      not:
+        has:
+          kind: block_mapping_pair
+          all:
+            - has: { field: key, regex: "^context$" }
+            - has: { field: value, regex: "^[\"']?fresh[\"']?$" }
+    - kind: flow_mapping
+      has: { kind: flow_pair, has: { field: key, regex: "^(prompt|command)$" } }
+      not:
+        has:
+          kind: flow_pair
+          all:
+            - has: { field: key, regex: "^context$" }
+            - has: { field: value, regex: "^[\"']?fresh[\"']?$" }
 ---
 id: prompt-no-node-names
 language: Markdown
@@ -26,7 +34,7 @@ files: [".archon/**/*.md"]
 message: "プロンプトの本文に、前のステップの名前を使った変数（$名前.output）がある。理由: ステップの名前を本文に書くと、そのプロンプトは、その名前のステップを持つワークフローでしか使えなくなる。"
 note: "直し方: 値は YAML の with: で渡し、本文では $INPUTS でまとめて受け取る。長い内容は、ファイルに書いてパスを渡す。"
 metadata:
-  premise: "プロンプトをすべて内容の区画（facets/）に移し、.archon/ にプロンプトを置かなくなったら外せる。"
+  premise: "プロンプトをすべて内容の区画（facets/）に移し、.archon/ にプロンプトを置かなくなったら外せる。旧ファクトリーでは、この書き方が 895 か所に増えた。"
   added: "2026-12-06"
 rule:
   any:

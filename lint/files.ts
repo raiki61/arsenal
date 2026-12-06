@@ -9,43 +9,32 @@ type Kind = Base & { dir: string; allow: RegExp };
 type Budget = Base & { dir: string; maxLines: number };
 type FileBudget = Base & { dir: string; match: RegExp; maxLines: number };
 
+const content = (dir: string, allow: RegExp, what: string): Kind => ({
+  id: "content-is-not-code",
+  dir,
+  allow,
+  message: `${dir}/ に、${what} 以外のファイルがある。理由: 内容の区画には文書とデータだけを置き、コードを置かない。`,
+  note: "直し方: コードは core/ に移す。Archon から呼ぶ薄いスクリプトなら .archon/ に置く。",
+  premise: `${dir}/ を ${what} 以外の形式で持つと決めたら見直す。`,
+  added: "2026-12-06",
+});
+const code = (dir: string): Kind => ({
+  id: "code-is-typescript",
+  dir,
+  allow: /\.(ts|json)$/,
+  message: `${dir}/ に、TypeScript と JSON 以外のファイルがある。理由: 区画の参照の向きの検査は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。`,
+  note: "直し方: .ts で書く。",
+  premise: "参照の向きの検査を、ほかの言語にも広げたら外せる。",
+  added: "2026-12-06",
+});
+
 export const kinds: Kind[] = [
-  {
-    id: "content-is-not-code",
-    dir: "facets",
-    allow: /\.md$/,
-    message: "facets/ に、Markdown 以外のファイルがある。理由: 内容の区画には文書とデータだけを置き、コードを置かない。",
-    note: "直し方: コードは core/ か .archon/ に移す。",
-    premise: "ファセットを Markdown 以外の形式で持つと決めたら見直す。",
-    added: "2026-12-06",
-  },
-  {
-    id: "content-is-not-code",
-    dir: "checks",
-    allow: /\.md$/,
-    message: "checks/ に、Markdown 以外のファイルがある。理由: 内容の区画には文書とデータだけを置き、コードを置かない。",
-    note: "直し方: コードは core/ か .archon/ に移す。",
-    premise: "チェック観点を Markdown 以外の形式で持つと決めたら見直す。",
-    added: "2026-12-06",
-  },
-  {
-    id: "content-is-not-code",
-    dir: "contracts",
-    allow: /\.json$/,
-    message: "contracts/ に、JSON 以外のファイルがある。理由: 内容の区画には文書とデータだけを置き、コードを置かない。",
-    note: "直し方: スキーマは JSON Schema のファイルにする。検証のコードは core/ に移す。",
-    premise: "スキーマを JSON 以外の形式で持つと決めたら見直す。",
-    added: "2026-12-06",
-  },
-  {
-    id: "content-is-not-code",
-    dir: "steps",
-    allow: /\.json$/,
-    message: "steps/ に、JSON 以外のファイルがある。理由: ステップ定義はデータで書き、ステップごとの処理をコードにしない。",
-    note: "直し方: ステップ定義は JSON にする。処理が要るなら core/ に 1 つだけ書く。",
-    premise: "ステップ定義を JSON 以外の形式で持つと決めたら見直す。",
-    added: "2026-12-06",
-  },
+  content("facets", /\.md$/, "Markdown"),
+  content("checks", /\.md$/, "Markdown"),
+  content("contracts", /\.json$/, "JSON"),
+  content("steps", /\.json$/, "JSON"),
+  code("core"),
+  code("launch"),
 ];
 
 export const budgets: Budget[] = [
@@ -54,7 +43,7 @@ export const budgets: Budget[] = [
     dir: "core/assemble",
     maxLines: 200,
     message: "core/assemble/ の合計が 200 行を超えた。理由: 組み立て処理は、並べることだけを行う。育つと、条件による出し分けや固定の文が入り込む。",
-    note: "直し方: 足した処理を、ポリシーのファセットか Archon の機能に移せないかを先に調べる。ファイルを分けても、合計で数える。",
+    note: "直し方: 足した処理を、ポリシーのファセットか Archon の機能に移せないかを先に調べる。ファイルを分けても、合計で数える。行を詰めて通さない。",
     premise: "組み立て処理をやめるか、別のリポジトリに切り出したら外せる。",
     added: "2026-12-06",
   },
@@ -63,7 +52,7 @@ export const budgets: Budget[] = [
     dir: "launch",
     maxLines: 100,
     message: "launch/ のコードの合計が 100 行を超えた。理由: 起動スクリプトは、環境を整えて Archon に渡すだけの部品に保つ。",
-    note: "直し方: 足した処理を、Archon の設定でできないかを先に調べる。ファイルを分けても、合計で数える。",
+    note: "直し方: 足した処理を、Archon の設定でできないかを先に調べる。ファイルを分けても、合計で数える。行を詰めて通さない。",
     premise: "起動スクリプトをやめたら外せる。",
     added: "2026-12-06",
   },

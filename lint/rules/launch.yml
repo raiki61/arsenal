@@ -2,15 +2,15 @@ id: launch-stands-alone
 language: TypeScript
 severity: error
 files: ["launch/**"]
-message: "launch/ が、ほかの区画（core/、.archon/、lint/）を import している。理由: 起動スクリプトは、ほかの区画を参照せず、要らなくなれば消すだけで済む作りにする。"
+message: "launch/ が、ほかの区画（core/、.archon/、lint/）のパスを参照している。理由: 起動スクリプトは、ほかの区画を参照せず、要らなくなれば消すだけで済む作りにする。"
 note: "直し方: 必要な処理は launch/ の中に書く。ワークフローに関わる処理なら、launch/ ではなく .archon/ か core/ に置く。"
 metadata:
   premise: "起動スクリプトを別のリポジトリに切り出したら外せる。"
   added: "2026-12-06"
 rule:
   kind: string_fragment
-  regex: '(^|/)(core|\.archon|lint)(/|$)'
-  inside: { kind: import_statement, stopBy: end }
+  regex: '(^|/)(core|\.archon|lint)/'
+  # import 文に限らず、文字列に区画のパスが出たら検出する。require、動的な import、export from をまとめて拾うため。
 ---
 id: config-dir-only-in-launch-ts
 language: TypeScript
