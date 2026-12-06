@@ -1,0 +1,1 @@
+{ "persona": "reviewer", "policies": ["review"], "knowledge": ["test-strength"], "instruction": "review", "output_contract": "review-result" }
