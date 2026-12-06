@@ -1,0 +1,8 @@
+# 定義 1 件につき、違反する例を 1 つだけ置く。違反しない例は、リポジトリ全体が検査に通ることで確かめる。
+id: core-no-runtime-names
+invalid:
+  - "const dir = process.env.ARTIFACTS_DIR;"
+---
+id: core-no-upward-import
+invalid:
+  - 'import { run } from "../pack/scripts/run";'

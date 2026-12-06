@@ -1,0 +1,16 @@
+id: facet-no-holes
+language: Markdown
+severity: error
+files: ["facets/**/*.md", "checks/**/*.md"]
+message: "ファセットかチェック観点に、値を入れる記号か、ほかのファイルの取り込みがある。理由: 記号があると、ファイルを読んだだけでは AI に渡る文が分からず、人がレビューして直せない。"
+note: "直し方: 値は前のステップの出力として渡し、ここには固定の文だけを書く。シェルのコード例の $HOME のような、値の埋め込みでない $ は使ってよい。"
+metadata:
+  premise: "ファセットを人がレビューして直す運用をやめたら外せる。"
+  added: "2026-12-06"
+rule:
+  any:
+    - kind: inline
+    - kind: code_fence_content
+    - kind: indented_code_block
+    - kind: html_block
+  regex: '\{\{|\{%|\$INPUTS|\$ARGUMENTS|\$[A-Za-z_][A-Za-z0-9_-]*\.output|@import|@include'

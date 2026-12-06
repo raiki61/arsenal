@@ -1,0 +1,6 @@
+id: ai-node-needs-fresh
+invalid:
+  - |
+    nodes:
+      - id: review
+        prompt: 読んで指摘すること

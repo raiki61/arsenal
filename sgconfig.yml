@@ -1,0 +1,7 @@
+# ast-grep（構文を解析して検索する lint の道具）の設定。
+# 検査の定義は lint/rules/ に、定義ごとの「違反する例」は lint/rule-tests/ に置く。
+# 実行: bun run check（CI も同じコマンドを呼ぶ）
+ruleDirs:
+  - lint/rules
+testConfigs:
+  - testDir: lint/rule-tests

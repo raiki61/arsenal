@@ -1,0 +1,3 @@
+id: facet-no-holes
+invalid:
+  - "差分は {{diff}} を見ること。"

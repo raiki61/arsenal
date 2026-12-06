@@ -1,0 +1,14 @@
+{
+  "name": "arsenal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "ast-grep scan --no-ignore hidden --report-style medium && ast-grep test --skip-snapshot-tests && bun lint/files.ts && bun test lint"
+  },
+  "devDependencies": {
+    "@ast-grep/cli": "0.51.3"
+  },
+  "trustedDependencies": [
+    "@ast-grep/cli"
+  ]
+}

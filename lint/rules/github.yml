@@ -1,0 +1,15 @@
+id: action-pinned-by-sha
+language: Yaml
+severity: error
+files: [".github/workflows/**"]
+message: "action が、40 桁のコミット SHA で固定されていない。理由: タグは後から別のコミットに付け替えられるので、知らない間に実行されるコードが変わる。"
+note: "直し方: uses: owner/repo@<40 桁の SHA> # v1.2.3 の形で書く。"
+metadata:
+  premise: "GitHub が、タグを書き換えられない仕組みを全 action に強制したら外せる。"
+  added: "2026-12-06"
+rule:
+  kind: block_mapping_pair
+  all:
+    - has: { field: key, regex: "^uses$" }
+    - not: { has: { field: value, regex: "@[0-9a-f]{40}$" } }
+    - not: { has: { field: value, regex: '^\./' } }

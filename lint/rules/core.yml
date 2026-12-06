@@ -1,0 +1,36 @@
+# 定義の書き方（全ファイル共通）
+#   message          何に違反したかと、理由（1 行）
+#   note             直し方（1 行）
+#   metadata.premise 前提。何が起きたら、この検査を外せるか
+#   metadata.added   入れた日
+# 警告の段は使わない。severity は error だけにする。
+id: core-no-runtime-names
+language: TypeScript
+severity: error
+files: ["core/**"]
+message: "core/ に、実行ツールに固有の名前がある。理由: core は Archon も Claude Code も知らないコードで、Archon なしでテストできる状態を保つ。"
+note: "直し方: その値は pack/ のスクリプトか launch/ で読み、引数として core に渡す。"
+metadata:
+  premise: "実行ツールを Archon に固定し、core を単独でテストしないと決めたら外せる。"
+  added: "2026-12-06"
+rule:
+  any:
+    - kind: identifier
+    - kind: property_identifier
+    - kind: string_fragment
+    - kind: comment
+  regex: "INPUTS_|ARTIFACTS_DIR|ARCHON_|CLAUDE_CONFIG_DIR|CLAUDE_CODE_"
+---
+id: core-no-upward-import
+language: TypeScript
+severity: error
+files: ["core/**"]
+message: "core/ が pack/ か launch/ を import している。理由: 参照の向きは pack → core の 1 方向で、逆向きを許すと core を切り出せなくなる。"
+note: "直し方: pack/ の側から core を呼ぶ形にする。共通で要る処理は core に置く。"
+metadata:
+  premise: "core を別のパッケージにして、外から内部を参照できなくしたら外せる。"
+  added: "2026-12-06"
+rule:
+  kind: string_fragment
+  regex: '(^|/)(pack|launch|lint)(/|$)'
+  inside: { kind: import_statement, stopBy: end }

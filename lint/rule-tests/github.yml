@@ -1,0 +1,5 @@
+id: action-pinned-by-sha
+invalid:
+  - |
+    steps:
+      - uses: actions/checkout@v7

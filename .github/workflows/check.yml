@@ -1,0 +1,47 @@
+name: check
+
+# マージ前の検査。手元と同じ 1 つのコマンド（bun run check）を走らせる。
+# パスでは絞らない。絞ると、走らなかったときに必須チェックが待ちのまま残り、マージが止まる。
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# 権限は空を既定にし、ジョブごとに要るものだけを足す。
+permissions: {}
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    # ubuntu-latest は、予告の後に指す先が替わる。版の付いた名前で固定し、上げるときはここを変える。
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # bun の版は .bun-version にだけ書く。
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+
+  # main の保護ルールの必須チェックは、このジョブ 1 つだけにする。
+  # GitHub は、飛ばされたジョブを成功として扱う。そのため、ほかのジョブの結果をここで判定し、
+  # 成功以外（失敗、取り消し、飛ばし）をすべて失敗にする。ジョブを足したら、needs と下の判定に足す。
+  ci:
+    if: always()
+    needs: [lint]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: すべてのジョブが成功したことを確かめる
+        env:
+          LINT_RESULT: ${{ needs.lint.result }}
+        run: test "$LINT_RESULT" = "success"
