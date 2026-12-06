@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 const repo = join(import.meta.dir, "..");
 // 環境変数は、呼び出し元の値をそのまま渡す。認証と Claude Code の設定フォルダは、呼び出し元が決めた物だからである（docs/specs/launch.md の 3 章）。
-// 替えるのは、Archon の実行状態の置き場だけ。呼び出し元の Archon の設定と定義を、weapon に混ぜないためである。
+// 替えるのは、Archon の実行状態を置く専用フォルダだけ（理由は、同じ 3 章）。
 const env = { ...process.env, ARCHON_HOME: join(homedir(), ".arsenal/archon-home") };
 
 function fail(detail: string): never {
