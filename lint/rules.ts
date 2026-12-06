@@ -13,7 +13,7 @@
 //   maxLines 行数の上限（per: "dir" は合計、"file" は 1 本ごと）
 //   node     YAML を解釈した後の、ワークフローのステップ 1 つずつを確かめる
 // forbid が全文を見るのは、構文の種類（識別子、文字列、コメントなど）を並べて見る形だと、
-// 並べ忘れた種類の書き方がすり抜けるためである。構文を見る道具（ast-grep）で実際に起きた。
+// 並べ忘れた種類の書き方がすり抜けるためである。構文を見る道具を使っていたときに、実際に起きた。
 // node が YAML を解釈するのは、書き方（1 行の形、引用符、取り込み）の違いを、解釈に任せるためである。
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -29,6 +29,8 @@ export type Rule = Meta & { dir: string } & Shape;
 
 const added = "2026-12-06";
 const TS = /\.ts$/;
+const CODE = /\.(ts|json)$/;
+const NODE_OUTPUT = "\\$[A-Za-z_][A-Za-z0-9_-]*\\.output";
 const MD = /\.md$/;
 
 const content = (dir: string, allow: RegExp, what: string): Rule => ({
@@ -54,6 +56,7 @@ const isolation = "「ほかの区画を消した状態で、型検査とテス�
 
 export const rules: Rule[] = [
   content("facets", MD, "Markdown"),
+  content("runtime-notes", MD, "Markdown"),
   content("criteria", MD, "Markdown"),
   content("schemas", /\.json$/, "JSON"),
   content("steps", /\.json$/, "JSON"),
@@ -63,9 +66,9 @@ export const rules: Rule[] = [
   {
     id: "core-no-runtime-names",
     dir: "core",
-    files: TS,
+    files: CODE,
     forbid: /INPUTS|ARTIFACTS_DIR|ARCHON_|CLAUDE_CONFIG_DIR|CLAUDE_CODE_/,
-    message: "core/ に、実行ツールに固有の名前がある。理由: core は Archon も Claude Code も知らないコードで、Archon なしでテストできる状態を保つ。",
+    message: "core/ に、Archon か Claude Code に固有の名前がある。理由: core は Archon も Claude Code も知らないコードで、Archon なしでテストできる状態を保つ。",
     note: "直し方: その値は .archon/ のスクリプトか launch/ で読み、引数として core に渡す。",
     premise: `仮の見張りである。${isolation}`,
     added,
@@ -73,8 +76,8 @@ export const rules: Rule[] = [
   {
     id: "core-no-upward-import",
     dir: "core",
-    files: TS,
-    forbid: /["'`/](\.archon|launch|lint)\//,
+    files: CODE,
+    forbid: /["'`/](\.archon|launch|lint)[/"'`]/,
     message: "core/ が、ほかの区画（.archon/、launch/、lint/）のパスを参照している。理由: 参照の向きは .archon → core の 1 方向で、逆向きを許すと core を切り出せなくなる。",
     note: "直し方: .archon/ の側から core を呼ぶ形にする。共通で要る処理は core に置く。",
     premise: `仮の見張りである。${isolation}`,
@@ -83,8 +86,8 @@ export const rules: Rule[] = [
   {
     id: "launch-stands-alone",
     dir: "launch",
-    files: TS,
-    forbid: /["'`/](core|\.archon|lint)\//,
+    files: CODE,
+    forbid: /["'`/](core|\.archon|lint)[/"'`]/,
     message: "launch/ が、ほかの区画（core/、.archon/、lint/）のパスを参照している。理由: 起動スクリプトは、ほかの区画を参照せず、要らなくなれば消すだけで済む作りにする。",
     note: "直し方: 必要な処理は launch/ の中に書く。ワークフローに関わる処理なら、launch/ ではなく .archon/ か core/ に置く。",
     premise: `仮の見張りである。${isolation}`,
@@ -95,17 +98,17 @@ export const rules: Rule[] = [
     dir: ".archon",
     files: /./,
     forbid: /CLAUDE_CONFIG_DIR/,
-    message: "launch/ 以外に、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダを決める場所が 2 つあると、起動のしかたで AI のステップの設定が変わる。",
+    message: ".archon/ に、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダを決める場所が 2 つあると、起動のしかたで AI のステップの設定が変わる。",
     note: "直し方: この記述を消す。設定フォルダは launch/ の起動スクリプトだけが決める。",
     premise: "起動した側の設定が AI のステップに混ざらないことを、Archon が自分で保証するようになったら外せる。",
     added,
   },
-  ...["facets", "criteria"].map((dir): Rule => ({
+  ...["facets", "runtime-notes", "criteria"].map((dir): Rule => ({
     id: "facet-no-holes",
     dir,
     files: MD,
-    forbid: /\{\{|\{%|\$INPUTS|\$ARGUMENTS|\$ARTIFACTS_DIR|\$[A-Za-z_][A-Za-z0-9_-]*\.output|@import|@include/,
-    message: "ファセットかレビュー観点に、値を入れる記号か、ほかのファイルの取り込みがある。理由: 記号があると、ファイルを読んだだけでは AI に渡る文が分からず、人がレビューして直せない。",
+    forbid: new RegExp(`\\{\\{|\\{%|\\$INPUTS|\\$ARGUMENTS|\\$ARTIFACTS_DIR|${NODE_OUTPUT}|@import|@include`),
+    message: "プロンプトに入れる文（ファセット、実行環境の注意、レビュー観点）に、値を入れる記号か、ほかのファイルの取り込みがある。理由: 記号があると、ファイルを読んだだけでは AI に渡る文が分からず、人がレビューして直せない。",
     note: "直し方: 値は前のステップの出力として渡し、ここには固定の文だけを書く。",
     premise: "仮の見張りである。組み立て処理に、記号を置き換える機能を作らず、「ファセットの本文が、変わらずにプロンプトに入る」をテストで確かめるようにしたら外す。",
     added,
@@ -114,7 +117,7 @@ export const rules: Rule[] = [
     id: "prompt-no-node-names",
     dir: ".archon",
     files: MD,
-    forbid: /\$[A-Za-z_][A-Za-z0-9_-]*\.output/,
+    forbid: new RegExp(NODE_OUTPUT),
     message: "プロンプトの本文に、前のステップの名前を使った変数（$名前.output）がある。理由: ステップの名前を本文に書くと、そのプロンプトは、その名前のステップを持つワークフローでしか使えなくなる。",
     note: "直し方: 値は YAML の with: で渡し、本文では $INPUTS でまとめて受け取る。長い内容は、ファイルに書いてパスを渡す。",
     premise: "プロンプトをすべて内容の区画（facets/）に移し、.archon/ にプロンプトを置かなくなったら外せる。旧ファクトリーでは、この書き方が 895 か所に増えた。",
@@ -168,13 +171,14 @@ export const rules: Rule[] = [
 const filesIn = (dir: string): string[] =>
   existsSync(dir)
     ? readdirSync(dir, { recursive: true, withFileTypes: true })
-        .filter((entry) => entry.isFile())
+        .filter((entry) => !entry.isDirectory()) // シンボリックリンクも、ファイルとして調べる
         .map((entry) => join(entry.parentPath, entry.name))
     : [];
 const read = (file: string) => readFileSync(file, "utf8");
 const countLines = (text: string) => text.replace(/\n$/, "").split("\n").length;
 
 export function check(root: string): string[] {
+  if (!existsSync(root)) return [`${root}: error[root-exists]: 調べるルートディレクトリが無い。\n = 直し方: 引数のパスを確かめる。`];
   const errors: string[] = [];
   for (const rule of rules) {
     const report = (where: string) => errors.push(`${where}: error[${rule.id}]: ${rule.message}\n = ${rule.note}`);
@@ -192,9 +196,22 @@ export function check(root: string): string[] {
       }
     } else if ("node" in rule) {
       for (const file of files) {
-        const steps = (Bun.YAML.parse(read(file)) as { nodes?: unknown } | null)?.nodes;
-        for (const step of Array.isArray(steps) ? (steps as Step[]) : []) {
-          if (rule.node(step)) report(`${path(file)}（ステップ ${String(step.id)}）`);
+        // nodes を持たない YAML（Archon の設定など）は、ワークフローではないので見ない。
+        // nodes があるのに読めない形（配列でない、要素がマップでない）は、調べずに通さず、失敗させる。
+        let doc: unknown;
+        try {
+          doc = Bun.YAML.parse(read(file));
+        } catch (error) {
+          report(`${path(file)}（YAML として読めない: ${(error as Error).message}）`);
+          continue;
+        }
+        const docs = Array.isArray(doc) ? doc : [doc];
+        for (const nodes of docs.map((one) => (one as { nodes?: unknown } | null)?.nodes).filter((one) => one !== undefined)) {
+          const steps = Array.isArray(nodes) ? nodes : [nodes];
+          for (const step of steps) {
+            if (typeof step !== "object" || step === null || Array.isArray(nodes) === false) report(`${path(file)}（nodes を、ステップの配列として読めない）`);
+            else if (rule.node(step as Step)) report(`${path(file)}（ステップ ${String((step as Step).id)}）`);
+          }
         }
       }
     } else {

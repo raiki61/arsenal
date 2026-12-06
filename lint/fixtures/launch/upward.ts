@@ -1,1 +1,1 @@
-import { assemble } from "../core/assemble";
+import { assemble } from "../core";

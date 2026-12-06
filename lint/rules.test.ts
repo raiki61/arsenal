@@ -11,6 +11,19 @@ for (const rule of rules) {
 }
 
 // 引用符つきの "fresh" を誤って落としたことがあるので、通る例も 1 つ確かめる。
+// 例の YAML には、違反するステップ（review）と、通るステップ（ok）を 1 つずつ書いてある。
 test("ai-node-needs-fresh: context に fresh を書いたステップは通る", () => {
-  expect(errors.join("\n")).not.toContain("（ステップ ok）");
+  const found = errors.filter((error) => error.includes("error[ai-node-needs-fresh]"));
+  expect(found).toHaveLength(1);
+  expect(found[0]).toContain("（ステップ review）");
+});
+
+// リンク切れの検査の定義（.rumdl.toml）にも、違反する例を 1 つ置く。
+// 設定のルール名を書き間違えると、rumdl は警告だけを出して成功するためである。
+test("MD051・MD057: リンクの切れた文書で失敗する", () => {
+  const run = Bun.spawnSync(["bunx", "rumdl", "check", "--no-exclude", "lint/fixtures/docs/broken-link.md"], { cwd: `${import.meta.dir}/..` });
+  const output = run.stdout.toString() + run.stderr.toString();
+  expect(run.exitCode).not.toBe(0);
+  expect(output).toContain("MD051");
+  expect(output).toContain("MD057");
 });
