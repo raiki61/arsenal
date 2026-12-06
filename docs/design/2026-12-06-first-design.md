@@ -235,6 +235,30 @@ Archon は v1 より前で、互換を約束しない（メンテナーの裁定
 4. Archon の書き方に依る範囲を `pack/` に閉じ込め、CI で守る。`pack/` の外のファイルに Archon の鍵（`returns:`・`depends_on:`・`$` で始まる置き換えなど）が出たら CI で落とす。`pack/` の中のファイルの数を毎回数えて記録し、増え方を見る（互換の破れ 1 回あたりに直すファイルの上限の目安になる）。
 5. 逃げ道: 部品・観点・型・関門は Archon を知らないので、Archon をやめるときも書き直すのは `pack/` とつなぎだけになる。
 
+### 1.5 Archon の機能の洗い出しと、それで変えた所（2026-12-06）
+
+Archon v0.18.0 の文書（`packages/docs-web/src/content/docs/` の書く側と動かす側）を全部読み、「Archon に既に在るので自作しない物」と「Archon に無いので自作のまま残す物」を分けた。主な CLI の引数は、手元のバイナリの `--help` でも確かめた。
+
+Archon に無いので、自作のまま残す物:
+
+- 部品から指示文を組み立てる仕組み。command の md には、別のファイルを取り込む仕組みも、引き継ぐ仕組みも無い（`guides/authoring-commands.md`）。Archon の置き換えは `$` の参照を 1 回だけ値にすることだけ。だから 1.1 の組み立ての script は残す。
+- 部品を command の md として直に使わない訳: md の本文の `$` はコードの囲みの中でも参照として扱われ、指す先が無ければ読み込みで落ち、`$ARGUMENTS` などは黙って置き換わる（`reference/variables.md`）。組み立てた全文を `prompt:` で 1 回渡す形なら、部品の中の `$` は文字のまま AI に届く。
+- 足せる見込み（作るときに試す）: 役と方針を `systemPrompt:` に分けて渡す。知識を `skills:` で読ませる形は、効いたかを毎回同じ結果で確かめられないので使わない。
+
+Archon に在るので、自作をやめて任せる物:
+
+- 起こす・問う・答える・結果を読む口: `workflow run --item <鍵> --detach --json`・`workflow attention --watch --protocol --json`・`workflow answer --occurrence <id> --as <名乗り> --json`・`workflow result --json`。つなぎ（2.2）は、これを呼ぶだけの薄い物にする。
+- 答えた後の再開: `workflow wake --watch`（または `archon serve`）を常に動かしておく。
+- 工程の連鎖と人の答え待ち: バインディング（`on.runEnded`・`on.asksSettled`・同じ工程の回数の上限 `binding.limit`）。
+- 返事の要らない知らせ: `workflow notice`。works-dispatch へは、つなぎが `attention --notices --json` を読んで写す。
+- 依頼ごとの記録: アイテムの裁定・終了・関係・PR の URL（`workflow rule`・`end`・`link`・`change`）。
+- 測り: `archon metrics`（ノードが返す数・モデルごとの比べ）と、問いのラベルの数え上げ（推す案が採られた回数 `followed` を含む）。6 の測りはこれで取る。
+- シャドウ: 工程に数えない実行の印 `observes: true` を使う（Archon の文書が使い道に shadow judgment を挙げている）。本番の判定との比べ方は、作るときに `archon metrics` の分け方で決める（`--compare` は時刻の前後で比べる物で、シャドウ専用ではない）。
+- PR のマージ: `forge pr.merge` は、承認した head の commit に固定してマージし、マージをアイテムに記録する。チェックの決着待ちは `checks.settled`。5.2 の検証つきマージは、GitHub の ruleset とこれを合わせて作る。
+- パックの版の固定: `archon plugin add <owner/repo>@<tag>` で、パックを 1 つの commit ごと入れる。受け付けた時点で workflow の中身と設定が凍結される。
+
+ロックインの線: Archon の役（実行・問い・再開・記録・測り・マージ）には寄せきる。前の工場の苦しさは、Archon に寄せたことではなく、(1) 開発中の版を追ったこと、(2) Archon の書き方が指示文の中にまで広がったこと、(3) Archon に無い所を自作で埋め続けたこと、から来た。(1) は 1.2 と 1.4 で、(2) は 1.1 の決まりと CI で、(3) はこの節の「任せる物」で防ぐ。部品・観点・型・関門は Archon の書き方を知らない形のまま貯める。
+
 ## 2. works-dispatch との線引き
 
 タスク管理（依頼・結果報告・持ち主への問い・ボード）は works-dispatch が持つ（持ち主の決め、2026-12-06）。works-dispatch の芯（依頼・結果・問いを追記で残す台帳と、その読み書き）は、今ちょうど HTTP の JSON の口に開く設計が並行で進んでいる。arsenal はその口が固まる前に作り始めるので、つなぎを薄く 1 か所に置く。
@@ -278,10 +302,10 @@ sequenceDiagram
   A->>W: 結果報告（要約・成果物の場所・PR）
 ```
 
-- 依頼を受ける: works-dispatch の依頼 1 件を Archon のアイテム 1 件にする。アイテムの鍵は works-dispatch の依頼の id にし、両方の記録を突き合わせられるようにする。起こし方（CLI のどの命令と引数か）は 要確認（確かめ方: v0.18.0 の CLI の `workflow run` と `--item` の扱いを手元で確かめる）。
-- 問い: 実行が止まっている間の問いの正本は Archon に置く。works-dispatch は問いを台帳に載せるが、Archon の問いの id を持つ写しとして載せる。問いの状態を 2 か所に割らない（前の工場の構想で「半分だけ預ける」案を選ばなかった訳と同じ）。つなぎは `archon workflow attention` の一覧を読んで、まだ載せていない問いを works-dispatch に載せる。答えは works-dispatch の台帳に追記してから、つなぎが Archon に渡す。
+- 依頼を受ける: works-dispatch の依頼 1 件を Archon のアイテム 1 件にする。アイテムの鍵は works-dispatch の依頼の id にし、両方の記録を突き合わせられるようにする。起こすのは `archon workflow run <workflow> --item <依頼の id> --input … --detach --json` で、実行の id が返る（v0.18.0 の `--help` で確かめた。`--detach` を付けないと人向けの文字が混ざり、機械で読めない）。
+- 問い: 実行が止まっている間の問いの正本は Archon に置く。works-dispatch は問いを台帳に載せるが、Archon の問いの id を持つ写しとして載せる。問いの状態を 2 か所に割らない（前の工場の構想で「半分だけ預ける」案を選ばなかった訳と同じ）。つなぎは `archon workflow attention --watch --protocol --json --all` を流し続け、問いの `ref` を鍵に、まだ載せていない問いを works-dispatch に載せる（途中で切れても、cursor から読み直せる）。答えは works-dispatch の台帳に追記してから、つなぎが `archon workflow answer --occurrence <id> --as works-dispatch --json` で Archon に渡す。`--occurrence` で 1 回の停止に固定するので、2 度答えても後のほうは断られる。
 - 重大度: 問いには重大度（止まっていて急ぐ・今日中・いつでも）を付ける。どの重大度を電話に通知するかは works-dispatch が決める（Gas Town の、重大度で段を踏んで人へ上げる作りを借りる。段の振り分けは works-dispatch の側）。
-- 結果を返す: 各 workflow の最後の script のノードが、固定の形（`contracts/result.schema.json`）の結果を書き、つなぎがそれを works-dispatch の結果報告にする。
+- 結果を返す: 各 workflow の最後の script のノードが、固定の形（`contracts/result.schema.json`）の結果を書く。つなぎは `archon workflow result <実行の id> --json` で読み、works-dispatch の結果報告にする。
 - 依存の向き: arsenal のつなぎは works-dispatch の口を知る。works-dispatch は arsenal の中身を知らず、「workflow の名前と入力の JSON を渡すと、結果と問いが返る」ことだけを知る。
 - works-dispatch の芯の口が固まるまでは、つなぎは今の works-dispatch の CLI（依頼・結果報告の命令）を呼ぶ。口が固まったら、つなぎの中だけを書き換える。
 
@@ -431,7 +455,7 @@ Gas Town の Refinery は Bors 方式のマージキューで、エージェン�
 
 ## 6. 測り
 
-公開の工場の物差しを借りて `targets.md` に置く。
+公開の工場の物差しを借りて `targets.md` に置く。数は Archon の `archon metrics` と問いのラベルの数え上げで取り、自作の集計は作らない（1.5）。
 
 - 依頼から結果報告までの時間
 - 結果報告 1 件あたりの問いの数
@@ -461,8 +485,7 @@ Gas Town の Refinery は Bors 方式のマージキューで、エージェン�
 - takt の部品のファイル形式と、ここの 5 種の分け方が、そのまま互換になるか（1.3）。
 - 組み立てた全文が 32,768 文字を超えたとき、`prompt: $assemble.output.prompt` で AI のノードに全文が渡るか（1.1.2）。確かめ方: 大きな知識の部品を足して 1.1.2 の workflow を回し、AI の答えが部品の末尾の中身に触れるかを見る。超えるなら、全文をファイルに書いて command の md から読ませる形に替える。
 - （済み。1.1.2）1 つの AI のノードに、5 種の部品を合わせて渡す形。組み立ての script で組んで渡せた。
-- Archon v0.18.0 で、works-dispatch の依頼の id を鍵にしてアイテムを作り workflow を起こす CLI の形（2.2）。
-- `archon workflow attention` に機械が読める出力（JSON）があるか（2.2）。確かめ方: v0.18.0 を入れて `--help` と試しの問いで見る。
+- （済み。1.5・2.2）works-dispatch の依頼の id を鍵にして workflow を起こす CLI の形と、問いを機械で読む形。v0.18.0 の `--help` で引数が在ることを確かめた。実際に問いを出して `--protocol` の出力を読むのは、つなぎを作るタスクで確かめる。
 - GitHub のマージキューの対象の条件が今も変わっていないか（5.2）。確かめ方: GitHub の文書「Merging a pull request with a merge queue」の対象の欄。
 
 ## 決めの記録
