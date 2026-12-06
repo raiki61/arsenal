@@ -33,7 +33,7 @@ const spread =
   "旧ファクトリーは、Archon に依存する書き方が全体に広がり、Archon の変更に追従できなくなった。プロンプトでは、Archon の記法が 107 ファイル、895 か所にあり、記法の 1 つが廃止されたとき、数十ファイルが読み込めなくなった。";
 const TS = /\.ts$/;
 const SOURCE = /(?<!\.test)\.ts$/; // 行数は、テストを除いて数える
-const CODE = /(?<!\.test)\.(ts|json)$/; // テストは、禁止する語を例として書くことがあるので除く
+const CODE = /(?<!\.test)\.(ts|json)$/; // 禁止する語の検査で使う。テストは、禁止する語を例として書くことがあるので除く
 const JSON_FILE = /\.json$/;
 const NODE_OUTPUT = "\\$[A-Za-z_][A-Za-z0-9_-]*\\.output";
 const MD = /\.md$/;
@@ -80,8 +80,8 @@ export const rules: Rule[] = [
   content("criteria", MD, "Markdown"),
   content("schemas", JSON_FILE, "JSON"),
   content("steps", JSON_FILE, "JSON"),
-  code("core", CODE, "TypeScript と JSON"),
-  code("launch", CODE, "TypeScript と JSON"),
+  code("core", /\.(ts|json)$/, "TypeScript と JSON"), // 置いてよい形には、テストも含める
+  code("launch", /\.(ts|json|ya?ml)$/, "TypeScript、JSON、YAML"), // YAML は、Archon に渡す設定（archon-config.yaml）
   code(".archon", /\.(ts|json|ya?ml|md)$/, "TypeScript、JSON、YAML、Markdown"),
   {
     id: "core-no-runtime-names",
@@ -106,14 +106,15 @@ export const rules: Rule[] = [
     added,
   },
   {
-    id: "config-dir-only-in-launch",
+    id: "config-dir-not-set",
     dir: ".archon",
     files: /./,
     forbid: /CLAUDE_CONFIG_DIR/,
-    message: ".archon/ に、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダを決める場所が 2 つあると、起動のしかたで AI のステップの設定が変わる。",
-    note: "直し方: この記述を消す。設定フォルダは launch/ の起動スクリプトだけが決める。",
-    fact: "呼び出し元の個人の指示ファイルが、AI のステップに読み込まれていた（docs/trials.md の検証 1）。",
-    premise: "呼び出し元の設定が AI のステップに混ざらないことを、Archon が自分で保証するようになったら外せる。",
+    message:
+      ".archon/ に、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダは呼び出し元が決める。arsenal の中で替えると、呼び出し元のログインが AI のステップから見えなくなる。",
+    note: "直し方: この記述を消す。設定フォルダは呼び出し元が決め、arsenal の中では替えない（docs/specs/launch.md の 3 章）。",
+    fact: "起動スクリプトが設定フォルダを専用の場所に向け直していたときは、呼び出し元のログインが使えず、認証を渡す仕組みを arsenal が持つことになった（docs/design.md の「全体構成」の、分ける理由）。",
+    premise: "Claude Code が、設定とログインを別の場所に持つようになったら見直す。",
     added,
   },
   noHoles("facets"),
