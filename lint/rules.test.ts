@@ -45,6 +45,13 @@ const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "steps/x.json", text: '{ "output_contract": "c" }', errors: [] },
   // 拾うのは「- `名前`:」の行だけである。本文の中で触れた `other` は見ない（約束した書き方）。
   { file: "facets/output-contracts/c.md", text: "`other` に触れてよい。\n\n- `a`: ある。\n- `b`: 無い。\n", errors: ["facets/output-contracts/c.md:4: error[contract-fields-in-schema]"] },
+  // 部品の `…` の語が、値の名前（steps の inputs、schemas のプロパティ名）だと失敗する。出力契約の部品は見ない。
+  { file: "steps/y.json", text: '{ "inputs": ["change"] }', errors: [] },
+  {
+    file: "facets/instructions/i.md",
+    text: "「入力」の節を読む。\n`change.diff_path` を読む。\n`a` に触れる。\n",
+    errors: ["facets/instructions/i.md:2: error[parts-name-no-input]", "facets/instructions/i.md:3: error[parts-name-no-input]"],
+  },
 ];
 const expected = cases.flatMap((example) => example.errors);
 

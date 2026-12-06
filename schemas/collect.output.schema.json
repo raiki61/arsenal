@@ -2,13 +2,16 @@
   "type": "object",
   "properties": {
     "base": {
-      "type": "string"
+      "type": "string",
+      "description": "The base branch the change is compared against."
     },
     "fork": {
-      "type": "string"
+      "type": "string",
+      "description": "The commit where the current branch forked off the base branch."
     },
     "diff_path": {
-      "type": "string"
+      "type": "string",
+      "description": "Absolute path of the file holding the change as a unified diff, from the fork commit to the working tree, uncommitted changes and new untracked files included. The file starts with lines that say so."
     }
   },
   "required": ["base", "fork", "diff_path"]

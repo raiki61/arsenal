@@ -136,6 +136,29 @@ const contractsMatch: Across = (files, read) => {
   return where;
 };
 
+// 部品（出力契約を除く）の中の `…` の語が、値の名前（ステップ定義の inputs と、schemas/ のどれかのプロパティ名）かを確かめる。
+// 拾うのは `…` で囲んだ語だけで、「.」と「[]」で区切った各部を比べる（`change.diff_path` など）。地の文の語は拾わない。
+const PARTS = /^(facets\/(personas|knowledge|policies|instructions)\/|criteria\/|runtime-notes\/).*\.md$/;
+const partsNameNoInput: Across = (files, read) => {
+  const names = new Set([
+    ...files.filter((file) => /^schemas\/[^/]+\.json$/.test(file)).flatMap((file) => fieldNames(parseJson(read(file)))),
+    ...files
+      .filter((file) => /^steps\/[^/]+\.json$/.test(file))
+      .flatMap((file) => {
+        const step = parseJson(read(file));
+        return isObject(step) && Array.isArray(step.inputs) ? step.inputs.filter((name): name is string => typeof name === "string") : [];
+      }),
+  ]);
+  const where: string[] = [];
+  for (const file of files.filter((name) => PARTS.test(name))) {
+    (read(file) ?? "").split("\n").forEach((line, index) => {
+      const spans = [...line.matchAll(/`([^`]+)`/g)].map((match) => match[1] ?? "");
+      if (spans.some((span) => span.split(/[.[\]]/).some((part) => names.has(part)))) where.push(`${file}:${index + 1}`);
+    });
+  }
+  return where;
+};
+
 export const rules: Rule[] = [
   content("facets", MD, "Markdown"),
   content("runtime-notes", MD, "Markdown"),
@@ -182,6 +205,17 @@ export const rules: Rule[] = [
     fact: "前の試作（PR #14）は、指摘のフィールド名を、プロンプトと output_format の 2 か所に手で書いた。名前を diff から diff_path に替えるときも、2 か所を手で直した。",
     premise: "出力契約の文を、スキーマから機械で作るようにしたら外せる。",
     added,
+  },
+  {
+    id: "parts-name-no-input",
+    dir: "facets",
+    across: partsNameNoInput,
+    message:
+      "部品（ペルソナ、ナレッジ、ポリシー、インストラクション、レビュー観点、実行環境の注意）に、値の名前（ステップ定義の inputs か、schemas/ のプロパティ名）が `…` で書いてある。理由: 部品が入力の名前と形を知ると、その名前で値を渡すステップでしか使えなくなる（docs/specs/prompt-assembly.md の 3.1）。",
+    note: "直し方: 入力に当たる言い方（「入力」の節にある物、名前が _path で終わる値はファイル）に書き直す。値の意味は、値を作るステップがスキーマの description とファイルの側に持たせる。出力のフィールド名は、出力契約の部品に書く。",
+    fact: "1 本目のワークフローの手順の部品が、入力の名前とフィールド名（change、change.diff_path、change.base、change.fork）と、入力の出どころ（基準のブランチ、git）で書かれ、差分を change という名前で渡すステップでしか使えなかった（PR #20 のレビューで、持ち主が指摘した）。",
+    premise: "部品を、特定のステップだけで使う物と決めたら外す。地の文で名前に触れる書き方は止められない。",
+    added: "2026-12-07",
   },
   {
     id: "assemble-stays-small",

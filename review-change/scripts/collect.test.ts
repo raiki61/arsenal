@@ -26,11 +26,13 @@ async function collect() {
   return { stdout, stderr, code };
 }
 
-test("追跡していない新しいファイルも、差分のファイルに入る", async () => {
+test("追跡していない新しいファイルも、差分のファイルに入る。ファイルの頭に、何の差分かが書いてある", async () => {
   writeFileSync(join(repo, "new.md"), "new line\n");
   const r = await collect();
   expect(r.code).toBe(0);
-  expect(readFileSync(JSON.parse(r.stdout).diff_path, "utf8")).toContain("+new line");
+  const diff = readFileSync(JSON.parse(r.stdout).diff_path, "utf8");
+  expect(diff).toStartWith("This file is the change under review, as a unified diff.\n");
+  expect(diff).toContain("+new line");
 });
 
 test("変更が無いと、レビューする変更が無いと言って失敗する", async () => {

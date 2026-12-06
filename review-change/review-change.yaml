@@ -15,9 +15,13 @@ nodes:
     output_format:
       type: object
       properties:
-        base: { type: string }
-        fork: { type: string }
-        diff_path: { type: string }
+        base: { type: string, description: "The base branch the change is compared against." }
+        fork: { type: string, description: "The commit where the current branch forked off the base branch." }
+        diff_path:
+          type: string
+          description: >-
+            Absolute path of the file holding the change as a unified diff, from the fork commit to the working tree,
+            uncommitted changes and new untracked files included. The file starts with lines that say so.
       required: [base, fork, diff_path]
 
   # プロンプトを、facets/ と steps/review.json から組み立てる（docs/specs/prompt-assembly.md の 6 章）。

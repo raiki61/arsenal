@@ -17,8 +17,15 @@ try {
   const diff = [git(["diff", "--no-ext-diff", fork]), ...untracked.map((file) => git(["diff", "--no-ext-diff", "--no-index", "--", "/dev/null", file], [0, 1]))].join("");
   if (diff === "")
     throw new Error(`collect: no change to review: the working tree is the same as ${base} (${fork}). Start from a branch with changes (--from <branch>) or run on the working tree (--no-worktree).`);
+  // 何の差分かは、このステップが、ファイルの頭に書く（docs/specs/prompt-assembly.md の 7.2。読む側の部品は、入力の名前と形を知らない）。
+  // git の diff と patch は、最初の diff の行より前の文を読み飛ばすので、差分として読める形は壊れない。
+  const about = [
+    "This file is the change under review, as a unified diff.",
+    `It is the diff from commit ${fork}, where the current branch forked off ${base}, to the working tree.`,
+    "Uncommitted changes and new files that git does not track are included.",
+  ];
   const diff_path = join(process.env.ARTIFACTS_DIR ?? "", "collect", "change.diff");
-  await Bun.write(diff_path, diff);
+  await Bun.write(diff_path, `${about.join("\n")}\n\n${diff}`);
   console.log(JSON.stringify({ base, fork, diff_path }));
 } catch (error) {
   // process.exit() は呼ばない。bun が標準出力を流し切らずに終わるため（Archon の文書）。
