@@ -219,8 +219,13 @@ Archon のバージョンが上がって記法が変わっても、修正する�
   - 並べる処理のコアは数十行で済む。ファセットの読み込み、確認、テストを含めても、200 行以内に収まる見込みである（見積もり）。
   - このライブラリを npm の依存として使っている第三者の OSS は、調べた範囲では見つからなかった。考え方を取り入れている 2 件（個人の設定集と、Rust 製のワークフロー実行ツール）は、どちらも合成を自作している。
   - ライブラリは、0.x のまま破壊的変更が 2 回あり、ファセットを並べる既定の順序も 2 回変わっている。バージョンを固定してコピーするなら追従しない前提になり、同じ規模のコードを自分で持つのと変わらない。
+  - ほかのライブラリも調べた（2026-12-06）。ファセットにプレースホルダーも他ファイルの取り込みも書かせず、連結だけを行う、という要件に合い、採用実績のあるものは見つからなかった。
+    - dotprompt（Google）、Prompty と POML（Microsoft）、汎用のテンプレートエンジンは、値の埋め込み、他ファイルの取り込み、条件分岐を中核の機能として持つ。採用すると、arsenal が禁止したい書き方が「書けば動く」状態になり、禁止は検査だけが頼りになる。
+    - faceted-prompting も、npm の 0.8.0 には、ファセット内の取り込み（`{{include:…}}`）と条件分岐（`{{#if}}`）があり、外部の依存が 3 つある（パッケージの中身で確認した）。
+    - 自作なら、禁止したい機能は実装しないので、そもそも使えない。OpenAI も、プロンプトをサービス側に保存する機能を廃止し、コードベースに置いて組み立て関数と評価用のデータを持つよう案内している。
+    - 検査とテストには既存の道具を使う。禁止する構文の検出は markdownlint のカスタムルール、組み立て結果の固定はテストのスナップショット、ファセット単位の評価は promptfoo を候補とする。
 - **代替案: faceted-prompting を、バージョンを固定して arsenal 内にコピーして使う**。
-  - 別のワークフロー実行ツール（takt）がプロンプト構成のコアに使っている、独立した小さなライブラリである。作者 1 人がメンテナンスしており、MIT ライセンスで、Node の標準機能だけで動く（検証 4）。
+  - 別のワークフロー実行ツール（takt）がプロンプト構成のコアに使っている、独立した小さなライブラリである。作者 1 人がメンテナンスしており、MIT ライセンスである。並べる処理のコアは、Node の標準機能だけで動く（検証 4 で 0.6.1 を確認した）。
   - 並べる処理のコアは約 100 行。ペルソナをシステムプロンプトに、ナレッジ・インストラクション・出力契約・ポリシーをユーザーメッセージに配置する。arsenal の仕様とは並べ方が違うので、合わせるためのコードが別に要る。
 
 どちらの案でも、コードの肥大化を次のルールで防ぐ。このライブラリを使っているツールの本体では、プロンプトを生成する部分が約 2,500 行に育っている。その大半は、git 操作の制限、ステータス判定、リトライ時の注意など、arsenal では Archon が担当する機能のためのコードだった。
@@ -696,6 +701,9 @@ arsenal と同じ基盤・同じバージョン（Archon 0.18.0 以上）で動�
 - 公開ファクトリー: <https://github.com/dynamous-community/archon-software-factory>
 - takt: <https://github.com/nrslib/takt>
 - faceted-prompting: <https://www.npmjs.com/package/faceted-prompting>
+- OpenAI のプロンプト保存機能からの移行案内: <https://developers.openai.com/api/docs/guides/prompting/migrate-from-prompt-object>
+- dotprompt のテンプレート仕様: <https://google.github.io/dotprompt/reference/template/>
+- promptfoo: <https://www.promptfoo.dev/>
 - 詳細レビューの見落とし計測: <https://github.com/raiki61/claude-plugins/blob/main/attention/docs/measures/my-turn-deep-misses-after-redesign.md>
 - 旧ファクトリーの構想（アーカイブ済み・参照のみ）: <https://github.com/raiki61/works-factory/blob/design/next-factory/docs/plans/2026-11-16-dynamic-hybrid.md>
 - GitHub のマージキュー: <https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/merging-a-pull-request-with-a-merge-queue>
