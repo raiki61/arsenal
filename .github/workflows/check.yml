@@ -1,6 +1,7 @@
 name: check
 
-# マージ前の検査。手元と同じ 1 つのコマンド（bun run check）を走らせる。
+# マージ前の検査。軽い検査（bun run check）と、テスト（bun run test）を走らせる。
+# テストは、手元では実行せず、ここで実行する（理由は AGENTS.md）。
 # パスでは絞らない。絞ると、走らなかったときに必須チェックが待ちのまま残り、マージが止まる。
 on:
   pull_request:
@@ -31,6 +32,7 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bun run check
+      - run: bun run test
 
   # main の保護ルールの必須チェックは、このジョブ 1 つだけにする。
   # GitHub は、飛ばされたジョブを成功として扱う。そのため、ほかのジョブの結果をここで判定し、

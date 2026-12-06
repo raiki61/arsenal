@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "rumdl check . && bun lint/rules.ts && bun test lint"
+    "check": "rumdl check . && bun lint/rules.ts",
+    "test": "bun test"
   },
   "devDependencies": {
     "rumdl": "0.3.11"
