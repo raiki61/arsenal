@@ -25,7 +25,7 @@ nodes:
     script: assemble
     runtime: bun
     depends_on: [collect]
-    with: { step: review, change: $collect.output }
+    with: { step: review, change: $nothing.output }
     output_format:
       type: object
       properties: { prompt: { type: string } }
