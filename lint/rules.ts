@@ -114,7 +114,7 @@ export const rules: Rule[] = [
     forbid: /CLAUDE_CONFIG_DIR/,
     message: ".archon/ に、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダを決める場所が 2 つあると、起動のしかたで AI のステップの設定が変わる。",
     note: "直し方: この記述を消す。設定フォルダは launch/ の起動スクリプトだけが決める。",
-    premise: "起動した側の設定が AI のステップに混ざらないことを、Archon が自分で保証するようになったら外せる。",
+    premise: "呼び出し元の設定が AI のステップに混ざらないことを、Archon が自分で保証するようになったら外せる。",
     added,
   },
   noHoles("facets"),
