@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "esnext",
+    "module": "preserve",
+    "types": ["bun"],
+    "skipLibCheck": true
+  },
+  "include": ["**/*", ".archon/**/*"]
+}

@@ -1,0 +1,27 @@
+# 固定した版を上げる PR を、Dependabot に作らせる。
+# 理由: 版を固定すると、上げる操作を誰かがしない限り古いままになる。人の記憶に頼らず、PR として届くようにする。
+# 上げてよいかは、ほかの PR と同じく、CI（ci ジョブ）とオーナーのマージの操作で決まる。
+# bun 自体の版（.bun-version）は、Dependabot の対象にならない。手で上げる。
+version: 2
+updates:
+  # action の版（SHA と、その後ろのコメントの版）
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # 公開されてすぐの版を取り込まない。公開の直後に見つかる不正な版を避けるため。
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+  # 検査の道具の版（package.json と bun.lock）
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      tools:
+        patterns: ["*"]

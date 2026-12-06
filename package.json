@@ -1,0 +1,17 @@
+{
+  "name": "arsenal",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "biome check . && tsc && rumdl check --deny-config-warnings . && bun lint/rules.ts",
+    "fix": "biome check --write .",
+    "test": "bun test . ./.archon"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/bun": "1.4.5",
+    "rumdl": "0.3.11",
+    "typescript": "7.0.2"
+  }
+}
