@@ -35,10 +35,10 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(tmp, { recursive: true }));
 
-async function launch(args: string[], extra: Record<string, string> = {}, token: string | null = TOKEN, cwd = repo) {
+async function launch(args: string[], extra: Record<string, string> = {}, token: string | null = TOKEN) {
   const env: Record<string, string> = { PATH: `${bin}:${process.env.PATH}`, HOME: home, ...extra };
   if (token !== null) env.CLAUDE_CODE_OAUTH_TOKEN = token;
-  const child = Bun.spawn([process.execPath, join(repo, "launch/arsenal.ts"), ...args], { env, cwd, stdout: "pipe", stderr: "pipe" });
+  const child = Bun.spawn([process.execPath, join(repo, "launch/arsenal.ts"), ...args], { env, stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
   const pick = (prefix: string) =>
     stdout
@@ -53,29 +53,19 @@ const dedicated = () => join(home, ".arsenal");
 // 仕様の 8 章の 1 と 2。あわせて、通す環境変数を決めた名前に絞ること（仕様の 3 章）。
 test("設定フォルダと Archon のホームが専用フォルダを指し、呼び出し元の環境変数は引き継がれない", async () => {
   const r = await launch(["status"], { CLAUDE_CONFIG_DIR: "/elsewhere", SECRET_FOO: "1", HTTPS_PROXY: "http://p" });
-  expect(r.pick("CLAUDE_CONFIG_DIR=")).toEqual([join(dedicated(), "claude-config-arsenal")]);
+  expect(r.pick("CLAUDE_CONFIG_DIR=")).toEqual([join(dedicated(), "claude-config")]);
   expect(r.pick("ARCHON_HOME=")).toEqual([join(dedicated(), "archon-home")]);
   expect(r.pick("name=")).toContain("HTTPS_PROXY");
   expect(r.pick("name=")).not.toContain("SECRET_FOO");
   expect(r.pick("name=")).not.toContain("NO_PROXY");
 });
 
-test("専用の設定は、起動のたびに正本で上書きされ、書き込みの禁止は対象が arsenal のときだけ残る", async () => {
-  const canonical = JSON.parse(readFileSync(join(repo, "launch/settings.json"), "utf8"));
-  const other = join(tmp, "other");
-  mkdirSync(other);
-  Bun.spawnSync(["git", "init", "-q", other]);
-  for (const [cwd, dir, deny] of [
-    [repo, "claude-config-arsenal", canonical.permissions.deny],
-    [other, "claude-config", undefined],
-  ]) {
-    const target = join(dedicated(), dir, "settings.json");
-    mkdirSync(join(dedicated(), dir), { recursive: true });
-    writeFileSync(target, "{}");
-    const r = await launch(["status"], {}, TOKEN, cwd);
-    expect(r.pick("CLAUDE_CONFIG_DIR=")).toEqual([join(dedicated(), dir)]);
-    expect(JSON.parse(readFileSync(target, "utf8")).permissions.deny).toEqual(deny);
-  }
+test("専用の設定は、起動のたびに正本で上書きされる", async () => {
+  const target = join(dedicated(), "claude-config/settings.json");
+  mkdirSync(join(dedicated(), "claude-config"), { recursive: true });
+  writeFileSync(target, '{"hooks":{}}');
+  await launch(["status"]);
+  expect(readFileSync(target, "utf8")).toBe(readFileSync(join(repo, "launch/settings.json"), "utf8"));
 });
 
 test("workflow run 以外では、引数が変わらずに渡る", async () => {

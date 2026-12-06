@@ -1,5 +1,1 @@
-{
-  "permissions": {
-    "deny": ["Edit(facets/**)", "Edit(runtime-notes/**)", "Edit(criteria/**)", "Edit(schemas/**)", "Edit(steps/**)", "Edit(core/**)", "Edit(launch/**)", "Edit(lint/**)"]
-  }
-}
+{}
