@@ -37,8 +37,9 @@ nodes:
             type: object
             properties:
               path: { type: string }
-              excerpt: { type: string }
-              problem: { type: string }
-              reason: { type: string }
+              # 文は、どれも 1 行の文字列にする。複数行の文章はファイルで渡す決まり（開発ルール 2.2）の外に出ないため。
+              excerpt: { type: string, pattern: "^[^\\n]*$" }
+              problem: { type: string, pattern: "^[^\\n]*$" }
+              reason: { type: string, pattern: "^[^\\n]*$" }
             required: [path, problem, reason]
       required: [findings]
