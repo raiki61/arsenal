@@ -11,7 +11,6 @@ description: Run an arsenal workflow (a named unit of work, such as review-chang
 1. Check the tools. Run `bun --version`. If it fails, tell the user that arsenal needs bun (<https://bun.sh/>) and stop. Do not install it. The next command checks Archon itself.
 2. Pick the workflow. The workflows are the `entrypoints` in `<arsenal>/archon-plugin.json`. Each workflow's YAML file starts with a `description` of what it does.
 3. Start it: `bun <arsenal>/launch/arsenal.ts workflow run <name> --detach --json`. Keep `runId`. If `ok` is false, show `error` to the user and stop.
-   - Archon prints a warning that the `assemble-review` script reads `ARCHON_CLI_COMMAND`, "which is not provided by its bindings". It is expected; ignore it.
    - By default, the workflow runs in a new worktree cut from the base branch. Add `--from <branch>` to start from a branch; uncommitted changes are not in it. For `review-change`, pass `--from <branch>` or `--no-worktree`.
    - Add `--no-worktree` to run on the working tree as it is, uncommitted changes included. Do not edit files until the run ends.
 4. Wait: `bun <arsenal>/launch/arsenal.ts workflow wait <runId> --json`. It returns when the run ends or asks a question. For a question, read it with `bun <arsenal>/launch/arsenal.ts workflow attention --json`, show the options and the recommendation to the user, and answer with `bun <arsenal>/launch/arsenal.ts workflow respond <runId> <option-id> "<comment>"` only after the user decides. Then wait again.

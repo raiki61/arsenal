@@ -1,28 +1,16 @@
 // プロンプトの組み立ての本体。決まりの正本は docs/specs/prompt-assembly.md で、章の番号はその文書のものである。
-// Archon も Claude Code も知らない。受け取るのは、ステップ名、値、作業ディレクトリ、実行環境の注意の名前だけである（10 章）。
+// 実行ツールも AI の道具も知らない。受け取るのは、ステップ名、値の表、作業ディレクトリ、実行環境の注意の名前だけである（10 章）。
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, sep } from "node:path";
 
 export type Request = {
   step: string;
-  run: Record<string, string>; // 共通の値（4.1）。Archon の宣言には型が無いので、文字列のまま受け取る
-  results: Record<string, string>; // ステップの結果。名前から、JSON の文字列へ
+  values: Record<string, string>; // 値の表。名前から文字列へ。ステップの結果と共通の値は、本体が分ける（4.1）
   workDir: string; // 作業ディレクトリの絶対パス
   notes: string[]; // 実行環境の注意の名前。実行ツール用、モデル用の順（3.3）
 };
 
-type Kind =
-  | "step-not-found"
-  | "step-invalid"
-  | "unknown-key"
-  | "facet-not-found"
-  | "run-name-invalid"
-  | "input-missing"
-  | "input-unexpected"
-  | "input-not-json"
-  | "path-invalid"
-  | "too-long"
-  | "record-failed";
+type Kind = "step-not-found" | "step-invalid" | "unknown-key" | "facet-not-found" | "input-missing" | "input-not-json" | "path-invalid" | "too-long" | "record-failed";
 
 // エラーの行の形（5.3）は、ここだけが持つ。ラッパーは message を出すだけにする。
 export class AssembleError extends Error {
@@ -83,21 +71,15 @@ function note(name: string): string {
   return NAME.test(name) && existsSync(path) ? readFileSync(path, "utf8").trim() : "";
 }
 
-// 値を 1 つにまとめる（4.2）。ステップの結果だけを JSON として読む。
-// 共通の値の名前も、値の名前の決まり（2 章）で確かめる。ハイフンのある名前は、Archon の環境変数で下線に替わり、
-// ラッパーがステップの結果と見分けられなくなるためである。
+// 値の表を分ける（4.1、4.2）。ステップ定義の inputs にある名前がステップの結果で、JSON として読む。残りは共通の値で、文字列のまま run に入れる。
 function collect(request: Request, inputs: string[]): Record<string, unknown> {
-  const badRun = Object.keys(request.run).filter((name) => !VALUE.test(name));
-  if (badRun.length > 0) throw new AssembleError("run-name-invalid", `names must match ${VALUE.source}: ${badRun.join(", ")}`);
-  const given = Object.keys(request.results);
-  const missing = inputs.filter((name) => !given.includes(name));
+  const missing = inputs.filter((name) => !Object.hasOwn(request.values, name));
   if (missing.length > 0) throw new AssembleError("input-missing", missing.join(", "));
-  const extra = given.filter((name) => !inputs.includes(name));
-  if (extra.length > 0) throw new AssembleError("input-unexpected", extra.join(", "));
-  const values: Record<string, unknown> = { run: request.run };
+  const run = Object.fromEntries(Object.entries(request.values).filter(([name]) => !inputs.includes(name)));
+  const values: Record<string, unknown> = { run };
   for (const name of inputs) {
     try {
-      values[name] = JSON.parse(request.results[name] as string);
+      values[name] = JSON.parse(request.values[name] as string);
     } catch {
       throw new AssembleError("input-not-json", name);
     }

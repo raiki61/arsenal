@@ -44,8 +44,7 @@ const { assemble } = (await import(join(root, "core/assemble/assemble.ts"))) as 
 const scope = (fields: object) => JSON.stringify({ count: 1, ...fields });
 const request = (over: Partial<Assemble.Request> = {}): Assemble.Request => ({
   step: "full",
-  run: { pr: "12" },
-  results: { scope: scope({ diff_path: join(work, "scope/diff.patch") }) },
+  values: { pr: "12", scope: scope({ diff_path: join(work, "scope/diff.patch") }) },
   workDir: work,
   notes: ["engine-x", "model-y"],
   ...over,
@@ -68,7 +67,7 @@ test("1, 2, 6, 7: 定義どおりの順と区切りで並び、値は入力に�
 });
 
 test("1, 9: 中身が 0 個のセクションと、無いか空の実行環境の注意は、見出しごと出ない", () => {
-  expect(assemble(request({ step: "bare", run: {}, results: {}, notes: ["model-y", "engine-none"] }))).toBe(
+  expect(assemble(request({ step: "bare", values: {}, notes: ["model-y", "engine-none"] }))).toBe(
     '# ペルソナ\nYou review changes.\n\n# インストラクション\nRead the diff first.\n\n# 出力契約\n- `findings`: the list.\n\n# 入力\n```json\n{\n  "run": {}\n}\n```\n',
   );
 });
@@ -76,26 +75,28 @@ test("1, 9: 中身が 0 個のセクションと、無いか空の実行環境�
 test("3: 存在しないステップ、定義にないキー、形の違う定義、存在しないファセットとレビュー観点は、それぞれの種類のエラーになる", () => {
   fails({ step: "nothing" }, "step-not-found");
   fails({ step: "../steps/full" }, "step-not-found");
-  fails({ step: "extra-key", results: {} }, "unknown-key");
-  fails({ step: "no-persona", results: {} }, "step-invalid");
-  fails({ step: "no-facet", results: {} }, "facet-not-found");
-  fails({ step: "no-criterion", results: {} }, "facet-not-found");
+  fails({ step: "extra-key", values: {} }, "unknown-key");
+  fails({ step: "no-persona", values: {} }, "step-invalid");
+  fails({ step: "no-facet", values: {} }, "facet-not-found");
+  fails({ step: "no-criterion", values: {} }, "facet-not-found");
 });
 
-test("4: 値が足りない、余る、JSON として読めない、共通の値の名前が決まりに合わないと、エラーになる", () => {
-  fails({ run: { "pr-number": "12" } }, "run-name-invalid");
-  fails({ results: {} }, "input-missing");
-  fails({ results: { ...request().results, other: "{}" } }, "input-unexpected");
-  fails({ results: { ...request().results, run: "{}" } }, "input-unexpected");
-  fails({ results: { scope: "not json" } }, "input-not-json");
+test("4: ステップ定義の inputs の値が無い、JSON として読めないと、エラーになる。inputs に無い名前は、共通の値として文字列のまま run に入る", () => {
+  fails({ values: { pr: "12" } }, "input-missing");
+  fails({ values: { scope: "not json" } }, "input-not-json");
+  const input = (over: Partial<Assemble.Request>) => {
+    const prompt = assemble(request(over));
+    return JSON.parse(prompt.slice(prompt.indexOf("```json\n") + 8, prompt.lastIndexOf("```")));
+  };
+  expect(input({ step: "bare", values: { pr_number: "12", repo: "o/n" } })).toEqual({ run: { pr_number: "12", repo: "o/n" } });
 });
 
 test("5: 50,000 文字を超えると、エラーになる", () => {
-  fails({ run: { pr: "字".repeat(50_000) } }, "too-long");
+  fails({ values: { ...request().values, pr: "字".repeat(50_000) } }, "too-long");
 });
 
 test("8: _path のフィールドが、無い、作業ディレクトリの外、空、相対パスのファイルを指すとエラーになる。入れ子の中も見る", () => {
   for (const path of [join(work, "none.txt"), join(work, "link.txt"), join(work, "empty.txt"), relative(process.cwd(), join(work, "scope/diff.patch"))]) {
-    fails({ results: { scope: scope({ nested: [{ doc_path: path }] }) } }, "path-invalid");
+    fails({ values: { scope: scope({ nested: [{ doc_path: path }] }) } }, "path-invalid");
   }
 });
