@@ -113,12 +113,12 @@ flowchart TB
 ```
 
 - **内容**（`facets/`、`runtime-notes/`、`criteria/`、`schemas/`、`steps/`）は、文書とデータだけである。コードを含まない。他の区画を参照しない。
-- **コア**（`core/`）は、Archon も Claude Code も知らないコードである。プロンプトの組み立て（`core/assemble/`）と、ゲート（`core/gates/`）を置く。内容を読むだけで、実行ツールのアダプターと AI のアダプターを参照しない。外部のパッケージに依存しない（開発ルール 4.6）。
+- **コア**（`core/`）は、Archon も Claude Code も知らないコードである。プロンプトの組み立て（`core/assemble/`）、変更を集める処理（`core/collect/`。review-change の collect の本体）、ゲート（`core/gates/`）を置く。内容と対象のリポジトリを読み、渡された書き込み先に書くだけで、実行ツールのアダプターと AI のアダプターを参照しない。外部のパッケージに依存しない（開発ルール 4.6）。
 - **実行ツールのアダプター**は、Archon に依存するものを、すべて集めた区画である。arsenal は、根を 1 つの Archon のパックにしてあり（下の `archon-plugin.json`）、次のディレクトリからなる。
   - ワークフローのフォルダ（根の直下。例: `review-change/`）: ワークフロー定義（YAML）、そのワークフローだけが使うスクリプト（`scripts/`）、AI を呼ばずに配線を確かめる例（`fixtures/`）を置く。どのフォルダがワークフローかは、`archon-plugin.json` の `entrypoints` が正本である。
   - `.shared/scripts/`: 複数のワークフローが使うラッパー（組み立てのラッパー `assemble.ts` など）。パックの共有の場所で、Archon が名前を決めている。
   - `skill/`: 会話から使う入口の手順書（3.3）。`archon-plugin.json` の `skill` で宣言する。
-  - `.archon/`: Archon が標準で読み込む場所。対象が arsenal 自身のときだけ効く設定（3.3）を置く。ワークフローは置かない。`archon-plugin.json` の宣言と、`.archon/workflows/` の下の同じパックが両方あると、Archon はどちらも読まない（検証 13）。
+  - `.archon/`: Archon が標準で読み込む場所。いまは置いていない。対象が arsenal 自身のときだけ効く設定（3.3）が要る事実が出たら置く。ワークフローは置かない。`archon-plugin.json` の宣言と、`.archon/workflows/` の下の同じパックが両方あると、Archon はどちらも読まない（検証 13）。
   - `launch/`: 起動スクリプト。呼び出し元の環境を受け取り、Archon に渡す（2.9）。知っているのは、Archon の引数と環境変数、Claude Code の設定の範囲の指定だけである。ほかの区画を参照しない。
 - **検査**（`lint/`）は、ルールを守らせるコードである。すべての区画を読むが、どの区画からも参照されない。手元では `bun run check` で実行する。検査そのもののテスト（`bun run test`）は、CI が実行する（7.1）。
 - どの区画も、実行ツールのアダプターを参照しない（AI のアダプターは、その中にある）。コアからの逆向きの参照は、CI で失敗させる（コアだけを写した場所で、型検査とテストを通す。`.github/workflows/check.yml` の `core-alone`）。何を検査しているかは、[開発ルール](rules.md) の「検査で守らせているルール」にある。
@@ -458,7 +458,7 @@ arsenal のワークフローは、起動スクリプト（`launch/arsenal.ts`�
   - 呼び出し元がチェックアウトしているブランチを、`--branch` に指定しない。同じブランチを 2 つの作業ツリーでは使えないので、拒否される（検証 8）。起点（`--from`）に指定するのは、かまわない。
   - 作業の対象のファイルについては、コミットしていない変更は、横の作業ツリーに現れない。コミットしてから起動する。
   - Archon は、作業ツリーを作る前に、リモートに問い合わせる。リモートに届かないと、実行を始める前に失敗する。リモートの既定のブランチの情報（`origin/HEAD`）も要る。
-  - 横の作業ツリーには、`node_modules` が無い。対象が arsenal 自身のときは、arsenal の Archon の設定（`.archon/config.yaml` の `worktree.postCreate`）で、作業ツリーを作った直後に `bun install --frozen-lockfile` を実行して入れる。入れないと、bun が、実行時にパッケージを外部から取得する（検証 9）。対象が別のリポジトリのときは、arsenal の `.archon/config.yaml` は効かない（検証 11）。`core/` は外部のパッケージに依存しないので、この設定は要らない（開発ルール 4.6）。
+  - 横の作業ツリーには、`node_modules` が無い。スクリプトが外部のパッケージを使うと、bun が、実行時にパッケージを外部から取得する（検証 9）。いまのワークフローのスクリプトと `core/` は外部のパッケージを使わないので、入れる設定（`.archon/config.yaml` の `worktree.postCreate` で `bun install --frozen-lockfile` を実行する）は置いていない。要る事実が出たら置く。対象が別のリポジトリのときは、arsenal の `.archon/config.yaml` は効かない（検証 11）。
 - **その場**: 作業の途中の状態（コミットしていない変更を含む）に、見直しや修正をそのままかけたいときに使う。会話の中でスキルを使うのと同じ使い方で、呼び出し元と同じファイルを触る点も同じである。動いている間、呼び出し元は、同じファイルを触らない。
 - ワークフローは、どちらで動かしても成り立つように書く。片方でしか安全に動かないもの（質問で長く止まるものなど）だけ、定義で固定する（`worktree.enabled`）。
 
@@ -552,6 +552,7 @@ arsenal のワークフローは、起動スクリプト（`launch/arsenal.ts`�
 | レビュー観点             | `criteria/<観点名>/SKILL.md` | する   |
 | スキーマ                 | `schemas/*.schema.json`      | する   |
 | プロンプト組み立ての処理 | `core/assemble/`             | する   |
+| 変更を集める処理         | `core/collect/`              | する   |
 | ゲートのコード           | `core/gates/`                | する   |
 | ワークフロー定義         | ワークフローのフォルダ       | する   |
 | 合成したテストケース     | `evals/cases/`               | する   |
@@ -574,9 +575,9 @@ arsenal/
 │   └── fixtures/               AI を呼ばずに配線を確かめるための例
 ├── .shared/scripts/            複数のワークフローが使うラッパー（core/ の本体を呼ぶだけ）
 ├── skill/arsenal/SKILL.md      会話から使う入口の手順書（3.3）
-├── .archon/                    Archon が標準で読み込む場所。対象が arsenal 自身のときだけ効く設定を置く（3.3）
 ├── core/                       Archon を知らないコード（独立したパッケージ。package.json と bun.lock を持つ）
 │   ├── assemble/               プロンプト組み立て処理の本体
+│   ├── collect/                変更を集める処理の本体（review-change の collect）
 │   └── gates/                  合否判定のコードと、そのテスト
 ├── steps/                      ステップが使うファセットと、受け取る値の定義
 ├── facets/
