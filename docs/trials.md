@@ -530,12 +530,21 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - 宣言の `change`（既定値 `"declared"`）と同じ名前を `with:` にも書くと、`with:` の値が届き、宣言の値は届かなかった。
 - review-change を、arsenal を入れない別のリポジトリで、その場（`--no-worktree`）で、呼び出し元に `INPUTS_LEAK=leaked` を置いて動かした。警告は出ず、完了した。AI は差分のファイルを最初に Read し、指摘 2 件（引数が逆の計算と、`AGENTS.md` に反するテストの不足）を返した。作業ツリーは変わらず、「入力」の `run` は空で、`leak` も Archon の記号も 0 件だった。
 
-### 結果（パックの置き方。実機で確かめた事実。Archon の文書に無い）
+### 結果（手順の部品から読み方の文を外した後。実機で確かめた事実）
+
+手順の部品（`facets/instructions/review.md`）から、入力の読み方の文（「名前が `_path` で終わる値のファイルを、最初に、最後まで読む」など）を外し、することだけ（リポジトリの決まりを探して読む、変更の周りを読む、問題を挙げる）を書く形にした（組み立ての仕様の 3.1 の書き方の指針）。arsenal を入れない使い捨てのリポジトリで、起動スクリプトから review-change を `--no-worktree` で動かした。
+
+- 差分 23 行で 3 回: 3 回とも、AI は差分のファイルを、1 番目のツールの呼び出しで、offset と limit なしで読んだ（呼び出しは、差分の Read、Glob、`AGENTS.md` の Read の順）。指摘は、前の形と同じ 2 件（`sub` の引き算が逆、公開した `sub` にテストが無い）。費用は 0.044、0.043、0.042 ドル（前の形は 0.060 ドル）。
+- 差分 2637 行（Read の既定の上限を超える。2600 行の表と、末尾に、合計のループが 1 から始まって最初の要素を数えない関数）で 1 回: 1 番目に差分を Read し（既定の上限で切れた）、次に Glob、差分に `^diff --git|^@@` で Grep、`AGENTS.md` を Read、差分を offset 2590、limit 50 で Read して最後まで読んだ。指摘は 4 件（`sub` の引き算が逆、`total` のループが 1 から始まる、`sub` と `total` にテストが無い）。費用は 0.28 ドル。
+- どの回も、対象の作業ツリーは変わらなかった。
+- この作業の確かめ（別の使い捨てのリポジトリ、差分は 1 関数と追跡していない文書、呼び出し元に `INPUTS_LEAK=leaked`）: 完了し、AI は差分のファイルを 1 番目に offset と limit なしで Read し、次に Glob、`AGENTS.md` を Read した。指摘は 2 件（`sub` の引き算が逆で文書とも食い違う、`sub` にテストが無い）。作業ツリーは変わらず、プロンプトの記録に Archon の記号と `leak` は 0 件だった。
+
+### 結果（パックの置き方。実機で確かめた事実。4 を除き、Archon の文書に無い）
 
 1. 根の `archon-plugin.json`（`kind: workflow-pack`）の `entrypoints` は、「根の直下のフォルダ/ファイル.yaml」の形しか受け付けない。`.archon/workflows/...` を書くと宣言が無効になり、`.archon/` しか写されず、スクリプトから `core/` を読めない（前の試作で確かめた）。
 2. 宣言が有効なまま `.archon/workflows/arsenal/` も残すと、同じパックが 2 つあるとして、どちらも読まれない（前の試作で確かめた）。
 3. ワークフローのフォルダを根の直下に、共有のスクリプトを根の `.shared/scripts/` に置くと、写されたコピーで、スクリプトから `core/` と `facets/` などを相対パスで読めた。この実行でも、組み立ては、写されたコピーの `steps/` と `facets/` を読んだ。
-4. `.shared/scripts/<名前>.ts` は、`script: <名前>` で呼べた（組み立てのラッパー）。Archon の文書は、`.shared/` を「`script:` の対象にはならない」としており、文書と違う。文書どおりの置き場（`<ワークフローのフォルダ>/scripts/`）は、そのワークフローだけが使うスクリプト（`collect`）に使った。
+4. `.shared/scripts/<名前>.ts` は、`script: <名前>` で呼べた（組み立てのラッパー）。これは、Archon v0.18.0 の文書にある（script-nodes の「Share a script between workflows of a pack」と、名前の解決の順「resolve from the owning workflow's `scripts/` directory, then from the pack's shared scripts in `<pack>/.shared/scripts/`」）。前にこの記録で「文書と違う」と書いたのは誤りだった。文書が `script:` の対象にならないとしているのは、`.shared/` の直下（`.shared/scripts/` の外）である。そのワークフローだけが使うスクリプト（`collect`）は、`<ワークフローのフォルダ>/scripts/` に置いた。
 5. Archon は、パックの根の直下のフォルダの、直下の YAML を、すべてワークフローとして読む。`launch/archon-config.yaml` が「`name` が無い」として読み込みの失敗になり、`workflow list` は失敗を表示し、`workflow test` は、例が通っても終了コード 1 になった。1 段深い YAML（`launch/config/archon-config.yaml`、`fixtures/*.stubs.yaml`）と、ドットで始まるフォルダ（`.github/`）の中は読まない。ドットで始まるファイル（`launch/.x.yaml`）は読む。そこで、設定を `launch/config/` に移した。
 
 ### 結果（AI を呼ばない確認。実機で確かめた事実）
