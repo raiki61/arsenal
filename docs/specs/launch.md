@@ -130,8 +130,8 @@ arsenal のワークフローは、人の端末からも、他のツールが立
 
 `engine/launch/install-archon.ts` は、起動スクリプトとは別のコマンドで、使う人が打ったときだけ動く（入れる方法を 1 つにした訳は、方式設計書の 1.2）。Archon を起動しないので、2 章の入口には当たらない。引数とオプションを持たない。
 
-- 成果物の名前は、`archon-<OS>-<CPU>` である。OS と CPU は、bun の `process.platform` と `process.arch` の値をそのまま使う（例: `linux`、`arm64`）。`ARCHON_VERSION` にその名前の行が無い環境では、入れない。
-- 取得した物の SHA-256 が `ARCHON_VERSION` の値と合ったときだけ、`~/.local/bin/archon` に置く。実行ごとに別の一時の名前で書いてから付け替える。
+- 成果物の名前は、`archon-<OS>-<CPU>` である。OS と CPU は、bun の `process.platform` と `process.arch` の値をそのまま使う（例: `linux`、`arm64`）。Windows だけは、Archon の配る名前に合わせて、OS を `windows` にし、末尾に `.exe` を付ける（例: `archon-windows-x64.exe`。検証 20）。`ARCHON_VERSION` にその名前の行が無い環境では、入れない。
+- 取得した物の SHA-256 が `ARCHON_VERSION` の値と合ったときだけ、`~/.local/bin/archon`（Windows は `archon.exe`）に置く。実行ごとに別の一時の名前で書いてから付け替える。
 - 失敗したときは、どの失敗でも、終了コード 1 で、標準エラーに `install-archon: <詳細>` の 1 行を出す。照合の前の失敗（行が無い、取得できない、5 分で取得が終わらない、SHA-256 が合わない）では、何も置かない。
 - 置いた後、`PATH` で見つかる `archon` が置いた物でないとき（`PATH` に無い、別の `archon` が先にある）は、そのことを 1 行出す。
 

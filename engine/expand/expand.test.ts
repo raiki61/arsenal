@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { expand } from "./expand";
 
 let tmp: string;
@@ -30,12 +30,12 @@ const put = (root: string, files: Record<string, string>) => {
     writeFileSync(join(root, file), text);
   }
 };
-// 展開先の全ファイル（. で始まる .shared/ も含む）。
+// 展開先の全ファイル（. で始まる .shared/ も含む）。区切りは、OS によらず / にそろえる。
 const tree = (root: string) =>
   Object.fromEntries(
     readdirSync(root, { recursive: true, encoding: "utf8" })
       .filter((file) => statSync(join(root, file)).isFile())
-      .map((file) => [file, readFileSync(join(root, file), "utf8")]),
+      .map((file) => [file.replaceAll(sep, "/"), readFileSync(join(root, file), "utf8")]),
   );
 const OLD = new Date(Date.now() - 25 * 60 * 60 * 1000); // 掃除の対象になる、1 日より前の時刻
 const packs = () => readdirSync(parent).filter((entry) => /^[0-9a-f]{16}$/.test(entry));

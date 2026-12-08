@@ -14,7 +14,7 @@
 | モデル（検証 17 の会話）                                  | claude-sonnet-5-5                               |
 | bun                                                       | 1.4.5                                           |
 | git                                                       | 2.43.0                                          |
-| OS                                                        | Linux                                           |
+| OS                                                        | Linux（検証 20 は macOS と Windows）            |
 
 ## 検証 1: 値をファイルで渡し、AI に読ませる
 
@@ -675,3 +675,30 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - 渡った文字列を、次の AI のノードの `prompt` に入れた場合（確かめたのは、スクリプトのノードの `with:` まで）。
 - 数万字を超える長さ。出力のトークンの上限に当たる長さは、確かめていない。
 - 別のモデル（haiku、sonnet）で、1 字も変えずに返すか。
+
+## 検証 20: macOS と Windows で、入れるスクリプトから答えの例までを CI で通す
+
+目的: 入れるスクリプト（`engine/launch/install-archon.ts`）、起動スクリプト、展開と、コードのテストが、macOS と Windows で動くか。使う人に配る前に、自分の CI（`.github/workflows/check.yml` のジョブ `other-os`）で確かめる。2026-12-09 に、GitHub が貸す機械で動かした。AI は呼んでいない。
+
+方法:
+
+- 照合の値: 固定した版のリリースから、`archon-darwin-arm64` と `archon-windows-x64.exe` を取得し（`curl -fsSL -o <名前> https://github.com/coleam00/Archon/releases/download/<タグ>/<名前>`）、`sha256sum` で計算した。同じリリースの `checksums.txt` の値とも一致した。足したのは、CI が使う 2 つだけである（`macos-15` は arm64、`windows-2025` は x64）。
+- 先に、直しを入れずにジョブを動かし（`gh workflow run check.yml --ref <ブランチ>`）、落ちた所だけを直して、もう一度動かした。
+
+### 結果（実機で確かめた事実）
+
+- **通った形**: macOS（機械 `macos-15`、イメージ `macos-15-arm64` 20261130.0572.1）と Windows（機械 `windows-2025`、イメージ `windows-2025-vs2026` 20261129.326.1）の両方で、入れるスクリプトが Archon v0.18.0 を照合して置き（Windows は `archon.exe`）、`bun run --cwd dev workflow-test` が通った（2 件）。コードのテストは、macOS で 31 件すべて通り、Windows で 30 件が通って 1 件を飛ばした（下の「途中で止まった展開」）。
+- **直した所と、直す前の落ち方**（どれも、直す前の 1 回目の実行で落ちた）:
+  - Windows の成果物の名前: bun の OS の名前は `win32` で、入れるスクリプトは `archon-win32-x64` の行を探した。Archon が配る名前は `archon-windows-x64.exe` で、Windows は `.exe` の無いファイルを実行できない。名前と置く名前を、Windows では替えるようにした。
+  - 展開のパスの区切り: Windows では、フォルダを読んだ結果が `\` で区切られて返り、展開が `tests/steps\step-greet\ok.stubs.yaml is not under ...` で止まった。展開は、区切りを `/` にそろえてから扱うようにした。
+  - 改行: Windows の機械の git は、取り出すときに改行を CRLF に替える。`ARCHON_VERSION` の 1 行目が `v0.18.0\r` と読まれ、版の確認が合わなくなった。`.gitattributes` で、どの OS でも LF で取り出すようにした。
+  - テストの作り: Archon の代わりの偽物が `sh` のスクリプトで、Windows では起動できなかった。bun で 1 つの実行ファイルにする形に替えた。ほかに、Windows はホームを `HOME` ではなく `USERPROFILE` から取る、`PATH` の区切りが `;` である、一時フォルダが短い名前（`RUNNER~1`）で返る、実行の権限のビットが無い、パスが `\` で出る、の違いと、macOS の一時フォルダ（`/var` が `/private/var` を指す）と、大文字と小文字を区別しないファイルシステムで、例のフォルダが重なった所を、テストの側で直した。
+  - 途中で止まった展開のテスト: 書けるファイルの大きさの上限（`ulimit`）で止める作りで、Windows には `ulimit` が無い。Windows では飛ばす。
+- **落ちなかった所**: `workflow-test.ts` が git に渡す `/dev/null`（`GIT_CONFIG_GLOBAL`）は、Windows でも通った。起動スクリプト（`arsenal.ts`）は、直さずに通った。
+
+### 未確認の点
+
+- AI を呼ぶ所。Windows と macOS で、Claude Code の認証が届き、AI のノードまで通るか（CI では AI を呼ばない。方式設計書 7.1）。
+- 差分を集めるスクリプト（`scripts/collect.ts`）の、`git diff --no-index` に渡す `/dev/null`。答えの例は、このスクリプトを動かさない。
+- Intel の macOS、arm64 の Windows、x64 の Linux（`ARCHON_VERSION` に行が無いので、入れずに止まる）。
+- プラグインとして入れた形（検証 15）を、Windows と macOS でたどること。

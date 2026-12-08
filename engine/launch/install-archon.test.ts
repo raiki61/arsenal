@@ -39,7 +39,7 @@ test("SHA-256 が合えば、~/.local/bin/archon に、実行できる形で置�
   expect(r.code).toBe(0);
   const archon = join(home, `.local/bin/archon${EXE}`);
   expect(readFileSync(archon, "utf8")).toBe(BODY);
-  expect(statSync(archon).mode & 0o111).not.toBe(0);
+  if (process.platform !== "win32") expect(statSync(archon).mode & 0o111).not.toBe(0); // Windows には実行の権限が無く、.exe の名前で実行できる
 });
 
 test("SHA-256 が合わなければ、何も置かずに、終了コード 1 で止まる", async () => {

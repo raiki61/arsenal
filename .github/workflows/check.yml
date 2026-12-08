@@ -1,7 +1,7 @@
 name: check
 
 # マージ前の検査。ジョブは 3 つ: lint（dev/ の check と test）、workflow-test（答えの例）、ci（結果のまとめ）。
-# main に入った後と手で動かしたときだけ、もう 1 つ、other-os（macOS と Windows）を動かす。
+# main に入った後と、手で動かしたときは、other-os（macOS と Windows）も動かす。
 # テストは、手元では全部を実行せず、ここで実行する（理由は docs/rules.md の冒頭）。
 # パスでは絞らない。絞ると、走らなかったときに必須チェックが待ちのまま残り、マージが止まる。
 on:
@@ -62,7 +62,7 @@ jobs:
 
   # macOS と Windows で、入れるスクリプトから答えの例までと、コードのテストを動かす。
   # OS ごとの確かめの分け方は、Archon の CI にならう。Archon は、PR では Linux のジョブを動かし、Windows と macOS のジョブは
-  # main への push で動かす（PR が、そのジョブの確かめる所か、全部のジョブを壊しうる所を触ったときを除く）:
+  # main（と dev）への push で動かす（PR が、そのジョブの確かめる所か、全部のジョブを壊しうる所を触ったときを除く）:
   # https://github.com/coleam00/Archon/blob/v0.18.0/.github/workflows/test.yml
   # 確かめる対象は、arsenal の自前のスクリプト（入れる、起動する、展開する）である。Archon が各 OS で動く事は、Archon の CI が見ている。
   # PR では動かさないので、壊れたと分かるのは main に入った後である（気づいたときの扱いは docs/design.md の 7.1）。ci の needs には足さない。
@@ -74,7 +74,7 @@ jobs:
         # 版の付いた名前で固定する。CPU は、ARCHON_VERSION に行のある成果物に合わせる（macos-15 は arm64、windows-2025 は x64）。
         runner: [macos-15, windows-2025]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -86,7 +86,6 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --cwd dev --frozen-lockfile
       - run: bun run --cwd dev test
-        continue-on-error: true # TEMP
       - name: Archon を入れる
         run: bun engine/launch/install-archon.ts
       # PATH の足し方は OS で書き方が違うので、どの OS にもある pwsh で書く。
