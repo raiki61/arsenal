@@ -1,13 +1,23 @@
 // 対象の作業ツリーの状態を、1 つのハッシュにして返す（state）。
 // with: の before（INPUTS_BEFORE）を受け取ったときは、今の状態と比べ、違えば失敗させる。書き換えたのに、黙って続けないため。
-// 見る物: HEAD、git status（追跡していないファイルを含む）、HEAD からの差分（index と作業ツリー）、stash の一覧、追跡していないファイルの中身。
+// 見る物: HEAD、git status（追跡していないファイルを含む）、HEAD からの差分（index と作業ツリー）、stash の一覧、追跡していないファイルの中身
+// （シンボリックリンクは指す先の字、フォルダ（入れ子のリポジトリ）は名前だけ）。
+// 見ない物: .gitignore などで無視されるファイル、タグ、ブランチ、git の設定、ファイルの権限の変化。
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 
 const git = (args: string[]): Buffer => {
   const run = Bun.spawnSync(["git", ...args]);
   if (run.exitCode !== 0) throw new Error(`tree-state: git ${args.join(" ")}: ${run.stderr.toString().trim()}`);
   return run.stdout;
+};
+const content = (file: string): Buffer | string => {
+  try {
+    const kind = lstatSync(file);
+    return kind.isSymbolicLink() ? readlinkSync(file) : kind.isDirectory() ? "directory" : readFileSync(file);
+  } catch (error) {
+    throw new Error(`tree-state: cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`);
+  }
 };
 process.chdir(git(["rev-parse", "--show-toplevel"]).toString().trim()); // ls-files は今いるフォルダの下しか見ないので、根に移る
 const hash = createHash("sha256");
@@ -18,7 +28,7 @@ for (const args of [
   ["stash", "list"],
 ])
   hash.update(git(args)).update("\0");
-for (const file of git(["ls-files", "--others", "--exclude-standard", "-z"]).toString().split("\0").filter(Boolean)) hash.update(file).update("\0").update(readFileSync(file)).update("\0");
+for (const file of git(["ls-files", "--others", "--exclude-standard", "-z"]).toString().split("\0").filter(Boolean)) hash.update(file).update("\0").update(content(file)).update("\0");
 const state = hash.digest("hex");
 const before = process.env.INPUTS_BEFORE;
 if (before !== undefined && before !== state)

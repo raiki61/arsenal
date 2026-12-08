@@ -32,7 +32,7 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 目の出力の形。目のステップ（step-review、step-defects、step-simplify、step-security、step-silent-failures、step-type-design）は、全部この同じ形を返す。直すときは、全部を同じに直す。
+    # 目の出力の形。目のステップは、全部この同じ字の形を返す。直すときは、全部を同じに直す。
     # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、動かして確かめたときにずれたため。
     output_format:
       type: object

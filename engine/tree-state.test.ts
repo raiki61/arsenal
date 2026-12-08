@@ -1,6 +1,6 @@
 // 作業ツリーの状態を取るスクリプト（scripts/tree-state.ts）のテスト。scripts/ の中身は、展開でパックへ写るので、テストはここに置く。
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -53,4 +53,12 @@ test.each([
   expect(r.code).not.toBe(0);
   expect(r.stderr).toContain("tree-state: the working tree of the target repository changed");
   expect(r.stdout).toBe("");
+});
+
+test("追跡していない、壊れたシンボリックリンクと、入れ子のリポジトリがあっても、状態を返す", () => {
+  symlinkSync("missing-target", join(repo, "broken-link"));
+  mkdirSync(join(repo, "nested"));
+  Bun.spawnSync(["git", "-C", join(repo, "nested"), "init", "-q"], { env: env() });
+  const before = state();
+  expect(run(before).code).toBe(0);
 });
