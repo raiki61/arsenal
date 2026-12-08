@@ -1,0 +1,10 @@
+# 目的を渡さずに起動すると、目的の見出しの下が空（既定の空の字）のまま、判定のステップの入力に入る。
+collect: { diff_path: /artifacts/collect/change.diff }
+review: { findings: [] }
+group__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+group__run: { purpose: missing, not_covered: [], units: [], leverage: "", questions: [], dropped: [] }
+fixture:
+  expect: completed
+  reached: [collect, review, group__assemble, group__run]
+  resolved-text-contains:
+    group__run: "## 目的\n\n\n## 変更\n{\"diff_path\""
