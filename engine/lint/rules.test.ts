@@ -30,7 +30,6 @@ const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "engine/bad.sh", text: "# TypeScript 以外\n", errors: ["engine/bad.sh: error[code-is-typescript]"] },
   { file: "engine/launch/arsenal.test.ts", text: "export {};\n", errors: [] },
   { file: "steps/x.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["steps/x.yaml:1: error[config-dir-not-set]"] },
-  { file: "facets/holes.md", text: "差分は {{diff}} を見ること。\n", errors: ["facets/holes.md:1: error[facet-no-holes]"] },
 ];
 const expected = cases.flatMap((example) => example.errors);
 

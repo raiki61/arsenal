@@ -15,6 +15,8 @@ const SOURCE: Record<string, string> = {
   "facets/personas/friend.md": "# 友人\n\n$INPUTS.input は変数ではなく文である。\n",
   "facets/instructions/greet.md": "挨拶する。\n",
   "engine/scripts/assemble.ts": "export {};\n",
+  "tests/workflows/hello/ok.stubs.yaml": "nodes: {}\n",
+  "tests/steps/greet/ok.stubs.yaml": "nodes: { run: {} }\n",
 };
 
 const put = (root: string, files: Record<string, string>) => {
@@ -52,7 +54,9 @@ test("対応の表どおりに、中身を変えずに写り、入口は workflo
   delete out["archon-plugin.json"];
   expect(out).toEqual({
     "hello/hello.yaml": SOURCE["workflows/hello.yaml"],
-    "step-greet/greet.yaml": SOURCE["steps/greet.yaml"],
+    "step-greet/step-greet.yaml": SOURCE["steps/greet.yaml"],
+    "hello/fixtures/ok.stubs.yaml": SOURCE["tests/workflows/hello/ok.stubs.yaml"],
+    "step-greet/fixtures/ok.stubs.yaml": SOURCE["tests/steps/greet/ok.stubs.yaml"],
     "facets/personas/friend.md": SOURCE["facets/personas/friend.md"],
     "facets/instructions/greet.md": SOURCE["facets/instructions/greet.md"],
     ".shared/scripts/assemble.ts": SOURCE["engine/scripts/assemble.ts"],
@@ -94,8 +98,9 @@ test("使われずに 1 日を過ぎた展開先と、作りかけの残りは�
   expect([recent, current].every(existsSync)).toBe(true);
 });
 
-test("workflows/ と steps/ に、<名前>.yaml 以外のファイルがあると、展開せずに止める", () => {
-  for (const file of ["workflows/notes.md", "steps/Greet.yaml", "workflows/sub/x.yaml"]) {
+test("置き場の決まりの外のファイルがあると、展開せずに止める", () => {
+  // workflows/ と steps/ には <名前>.yaml だけ。tests/ の答えの例は、あるワークフローかステップの名前のフォルダの下だけ。
+  for (const file of ["workflows/notes.md", "steps/Greet.yaml", "workflows/sub/x.yaml", "tests/workflows/none/a.yaml", "tests/steps/a.yaml"]) {
     const bad = join(tmp, `bad-${file.replaceAll("/", "-")}`);
     put(bad, { ...SOURCE, [file]: "x\n" });
     expect(() => expand(bad, parent)).toThrow(file);

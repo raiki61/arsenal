@@ -1,10 +1,11 @@
-// 起動のときの展開。人が見る置き場（workflows/、steps/、facets/、engine/scripts/）から、Archon が読める平らなパックを作る。
+// 起動のときの展開。人が見る置き場（workflows/、steps/、facets/、tests/、engine/scripts/）から、Archon が読める平らなパックを作る。
 // 中身は変えず、写すだけである。対応と、展開先の名前、消す時期の理由は、docs/specs/launch.md の 3 章が正本。
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 const KEEP_MS = 24 * 60 * 60 * 1000; // 使われずにこの時間が過ぎた展開先を消す
+type Entry = [path: string, body: Buffer];
 const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名前の決まり（英小文字、数字、ハイフン）
 
 const files = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((file) => statSync(join(dir, file)).isFile()) : []);
@@ -17,16 +18,27 @@ const yamls = (repo: string, dir: string): [string, Buffer][] =>
     return [name, readFileSync(join(repo, dir, file))];
   });
 
+// 答えの例（workflow test の fixtures）。tests/<kind>/<名前>/ の下を、そのワークフローかステップの fixtures/ へ写す。
+const fixtures = (repo: string, kind: string, owners: [string, Buffer][], prefix: string): Entry[] =>
+  files(join(repo, "tests", kind)).map((file) => {
+    const [name = "", ...rest] = file.split("/");
+    if (rest.length === 0 || !owners.some(([owner]) => owner === name)) throw new Error(`tests/${kind}/${file} is not under tests/${kind}/<name>/ of ${kind}/<name>.yaml`);
+    return [`${prefix}${name}/fixtures/${rest.join("/")}`, readFileSync(join(repo, "tests", kind, file))];
+  });
+
 // 展開した物の、パックの根からのパスと、中身。パスの順に並べる（ハッシュを、読んだ順によらず同じにするため）。
-type Entry = [path: string, body: Buffer];
 function layout(repo: string): Entry[] {
   const workflows = yamls(repo, "workflows");
+  const steps = yamls(repo, "steps");
   const copy = (from: string, to: string) => files(join(repo, from)).map((file): Entry => [`${to}/${file}`, readFileSync(join(repo, from, file))]);
   const entrypoints = Object.fromEntries(workflows.map(([name]) => [name, `${name}/${name}.yaml`]));
   const manifest = { schemaVersion: 1, kind: "workflow-pack", name: "arsenal", description: "arsenal workflows", entrypoints };
   const all: Entry[] = [
     ...workflows.map(([name, body]): Entry => [`${name}/${name}.yaml`, body]),
-    ...yamls(repo, "steps").map(([name, body]): Entry => [`step-${name}/${name}.yaml`, body]),
+    // ステップのファイル名にも step- を付ける。ワークフローと同じ名前だと、Archon が、ファイル名の重なりで読み込みを止める。
+    ...steps.map(([name, body]): Entry => [`step-${name}/step-${name}.yaml`, body]),
+    ...fixtures(repo, "workflows", workflows, ""),
+    ...fixtures(repo, "steps", steps, "step-"),
     ...copy("facets", "facets"),
     ...copy("engine/scripts", ".shared/scripts"),
     ["archon-plugin.json", Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)],
@@ -38,7 +50,8 @@ function layout(repo: string): Entry[] {
 export function expand(repo: string, parent: string): string {
   const tree = layout(repo);
   const hash = createHash("sha256");
-  for (const [path, body] of tree) hash.update(`${path}\0${body.length}\0`).update(body);
+  // 展開のコード自身も入れる。入れないと、展開の仕方を変えても、古い展開先が使われる。
+  for (const [path, body] of [...tree, ["", readFileSync(import.meta.path)] as Entry]) hash.update(`${path}\0${body.length}\0`).update(body);
   const name = hash.digest("hex").slice(0, 16);
   const target = join(parent, name);
   if (!existsSync(target)) {

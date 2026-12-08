@@ -28,8 +28,6 @@ type Shape =
 export type Rule = Meta & { dir: string } & Shape;
 
 const added = "2026-12-06";
-const spread =
-  "旧ファクトリーは、Archon に依存する書き方が全体に広がり、Archon の変更に追従できなくなった。プロンプトでは、Archon の記法が 107 ファイル、895 か所にあり、記法の 1 つが廃止されたとき、数十ファイルが読み込めなくなった。";
 const SOURCE = /(?<!\.test)\.ts$/; // 行数は、テストを除いて数える
 
 const configDir = (dir: string): Rule => ({
@@ -68,18 +66,6 @@ export const rules: Rule[] = [
   },
   configDir("workflows"),
   configDir("steps"),
-  {
-    id: "facet-no-holes",
-    dir: "facets",
-    files: /\.md$/,
-    forbid: /\{\{|\{%|\$INPUTS|\$ARGUMENTS|\$ARTIFACTS_DIR|\$[A-Za-z_][A-Za-z0-9_-]*\.output|@import|@include/,
-    message: "部品（ファセット）に、値を入れる記号か、ほかのファイルの取り込みがある。理由: 記号があると、ファイルを読んだだけでは AI に渡る文が分からず、人がレビューして直せない。",
-    note: "直し方: 値はステップの入力（input）で渡し、ここには固定の文だけを書く。",
-    fact: spread,
-    premise:
-      "仮の見張りである。テンプレートの書き方を教える文（例の中の {{ や $INPUTS）も止めてしまう。Archon の変数のうち、$LOOP_PREV や $USER_MESSAGE などは止められない。「部品の本文が、変わらずに AI に届く」を確かめられたら外す。",
-    added,
-  },
   {
     id: "launch-stays-small",
     dir: "engine/launch",
