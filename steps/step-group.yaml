@@ -1,6 +1,6 @@
 # ステップ「指摘をまとめる」。レビューの指摘を、原因ごとにまとめ、誤りと示せた指摘を落とす。
 # 指摘を見つけたレビューのステップとは別の会話で、先入観なしに確かめさせる（開発ルール 3.1 の 2）。差分はファイルで渡す（開発ルール 2.2）。
-# 指摘は、確かめる対象として渡す。指摘の当否は、実物（差分とコード）で確かめさせる。レビューの会話や経緯は渡さない（開発ルール 3.2）。
+# 開発ルール 3.2（見直しには前の AI の判定を渡さない）の例外である。指摘は、このステップが確かめる対象そのものなので渡し、当否は実物（差分とコード）で確かめさせる。
 name: step-group
 description: One grouping step. Checks the review findings against the change and groups them by root cause. Reads only; changes no file.
 inputs:
