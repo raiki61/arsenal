@@ -618,17 +618,17 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 方法:
 
-- 入れるスクリプト: そのまま打つ場合、`ARCHON_VERSION` の値を 1 字変えた写しで打つ場合、自分の成果物の行を消した写しで打つ場合、つながらないプロキシを指定して打つ場合、別の `archon` を `PATH` の先に置いて打つ場合を試した。起動スクリプトを、`archon` の無い `PATH` で打ち、出た 1 行をそのまま打った。
+- 入れるスクリプト: そのまま打つ場合、`ARCHON_VERSION` の SHA-256 の値を 1 字変えた写しで打つ場合、この端末の成果物（`archon-linux-arm64`）の行を消した写しで打つ場合（書き方は方式設計書の 1.2）、つながらないプロキシを指定して打つ場合、別の `archon` を `PATH` の先に置いて打つ場合を試した。起動スクリプトを、`archon` の無い `PATH` で打ち、出た 1 行をそのまま打った。
 - 依存の入る条件: Claude Code の文書（plugins/loading の「Node.js package dependencies」）を読んだ。はじめに、bun のキャッシュが空の使い捨ての HOME で、GitHub の main を入れた。次に、arsenal の clone を git の URL（`file://`）で指す一覧を作り、bun のキャッシュを温めた HOME（同じ `bun.lock` で 1 回 `bun install` を打った）で `claude plugin install` を打った。開発用の依存だけの形（main）、実行時の依存を 1 つ足した形、`dev/` に移した形で比べた。
 
 ### 結果（実機で確かめた事実）
 
-- **入れるスクリプト**: 約 4 秒で、`~/.local/bin/archon`（実行できる権限付き）に置き、`archon --version` は `v0.18.0` だった。置いた物の SHA-256 は、`ARCHON_VERSION` の値と同じだった。値を変えた写しと、行を消した写しと、つながらないときは、`install-archon: ...` の 1 行を出して終了コード 1 になり、`~/.local/bin` もできなかった。別の `archon` が先にあるときは、置いた後に、見つかった `archon` のパスと、`~/.local/bin` を先に置くようにという 1 行が出た。
+- **入れるスクリプト**: 約 4 秒で、`~/.local/bin/archon`（実行できる権限付き）に置き、`archon --version` は `v0.18.0` だった。置いた物の SHA-256 は、`ARCHON_VERSION` の値と同じだった。値を変えた写し、行を消した写し、つながらないプロキシの、どの場合も、`install-archon: ...` の 1 行を出して終了コード 1 になり、`~/.local/bin` もできなかった。別の `archon` が先にあるときは、置いた後に、見つかった `archon` のパスと、`~/.local/bin` を先に置くようにという 1 行が出た。
 - **Windows のとき**: bun の `--preload` で、`process.platform` を `win32`、`process.arch` を `x64` に替えて打つと（Windows の実機ではない）、取得せずに `install-archon: ARCHON_VERSION has no SHA-256 for archon-win32-x64` で終了コード 1 になり、HOME には何もできなかった。Archon が配る Windows 向けの名前（`archon-windows-x64.exe`）とは、名前の形も違う。
 - **起動スクリプトの 1 行**: `archon` が無いと、`launch: version-mismatch` の行の末尾に `install it with: bun "<arsenal の場所>/engine/launch/install-archon.ts"` が出た。プラグインの写しから打っても、写しのパスが入った。その 1 行をそのまま打つと入り、`PATH` に足した後は版の確認が通った。
 - **答えの例**: 入れた Archon で、`bun run --cwd dev workflow-test` が通った（2 件）。
 - **依存の入る条件（文書）**: Claude Code は、写しを作るたび（入れる、更新する、写しの無い端末で会話を始める）に、プラグインの根に `package.json` と対応する lockfile（`bun.lock` など）が両方あれば、依存を入れる。止める設定と環境変数は無い（"You can't turn the automatic install off"）。
-- **依存の入る条件（実機）**: キャッシュを温めた HOME では、開発用の依存だけの形でも、写しに `node_modules`（約 137MB。biome、rumdl、typescript、型の定義）ができた。キャッシュが空の HOME では、依存を入れるのが失敗して、`node_modules` ができなかった。このとき、開発用の依存だけの形では、`claude plugin list` に何の表示も出なかった（実行時の依存を足した形では、「The packages it lists are not installed」と出た）。検証 15（できた）と、はじめの試し（できなかった）で結果が違ったのは、これによる。失敗の原因は詰めていない。
+- **依存の入る条件（実機）**: bun のキャッシュを温めた HOME では、開発用の依存だけの形でも、写しに `node_modules`（約 137MB。biome、rumdl、typescript、型の定義）ができた。bun のキャッシュが空の HOME では、依存を入れるのが失敗して、`node_modules` ができなかった。このとき、開発用の依存だけの形では、`claude plugin list` に何の表示も出なかった（実行時の依存を足した形では、「The packages it lists are not installed」と出た）。検証 15（できた）と、はじめの試し（できなかった）で結果が違ったのは、これによる。失敗の原因は詰めていない。
 - **`dev/` に移した形**: キャッシュを温めた同じ HOME で入れても、写しの根にも `dev/` にも `node_modules` はできず、写しは約 588KB だった。写しの起動スクリプトと入れるスクリプトは動いた。
 
 ### 未確認の点
