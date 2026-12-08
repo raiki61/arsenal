@@ -41,7 +41,7 @@ jobs:
   # 答えの例（tests/）で、ワークフローとステップの配線を、AI を呼ばずに確かめる（docs/design.md の 7.1）。
   # AI を呼ばないので、シークレットもプロバイダーの設定も要らない。
   workflow-test:
-    # ARCHON_VERSION に SHA-256 を書いてある成果物（linux-arm64）を使うため、arm64 のランナーで動かす。版の付いた名前で固定する。
+    # ARCHON_VERSION の linux-arm64 の行の成果物を使うため、arm64 のランナーで動かす。版の付いた名前で固定する。
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     permissions:
@@ -65,7 +65,7 @@ jobs:
   # main（と dev）への push で動かす（PR が、そのジョブの確かめる所か、全部のジョブを壊しうる所を触ったときを除く）:
   # https://github.com/coleam00/Archon/blob/v0.18.0/.github/workflows/test.yml
   # 確かめる対象は、arsenal の自前のスクリプト（入れる、起動する、展開する）である。Archon が各 OS で動く事は、Archon の CI が見ている。
-  # PR では動かさないので、壊れたと分かるのは main に入った後である（気づいたときの扱いは docs/design.md の 7.1）。ci の needs には足さない。
+  # PR では動かさない（気づいたときの扱いは docs/design.md の 7.1）。ci の needs には足さない。
   other-os:
     if: github.event_name != 'pull_request'
     strategy:
@@ -84,19 +84,23 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - run: bun install --cwd dev --frozen-lockfile
+      # テストは外部のパッケージを読まないので、dev/ の道具は入れない。
       - run: bun run --cwd dev test
+      # テストが落ちても、入れる所と答えの例を動かし、どこまで通るかを見る。
       - name: Archon を入れる
+        if: ${{ !cancelled() }}
         run: bun engine/launch/install-archon.ts
       # PATH の足し方は OS で書き方が違うので、どの OS にもある pwsh で書く。
       - name: ~/.local/bin を PATH に足す
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $HOME ".local/bin")
-      - run: bun run --cwd dev workflow-test
+      - if: ${{ !cancelled() }}
+        run: bun run --cwd dev workflow-test
 
   # main の保護ルールの必須チェックは、このジョブ 1 つだけにする。
   # GitHub は、飛ばされたジョブを成功として扱う。そのため、ほかのジョブの結果をここで判定し、
-  # 成功以外（失敗、取り消し、飛ばし）をすべて失敗にする。ジョブを足したら、needs に足す。
+  # 成功以外（失敗、取り消し、飛ばし）をすべて失敗にする。PR で動くジョブを足したら、needs に足す。
   ci:
     if: always()
     needs: [lint, workflow-test]
