@@ -2,7 +2,7 @@
 
 仕事をワークフローにして AI に回させ、使うほど貯まる武器庫
 
-ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更のレビュー）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。ファセットとも呼ぶ。`facets/` の Markdown）。
+ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更のレビューをする `review-change`）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。ファセットとも呼ぶ。`facets/` の Markdown）。
 
 使う人が読んで書くのは、次の 4 つの置き場である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
 
@@ -17,14 +17,14 @@
 
 - [bun](https://bun.sh/): 起動スクリプトと検査を動かす。版は、`.bun-version` が正本である。
 - [Archon](https://github.com/coleam00/Archon): ワークフローを動かす。版は、`ARCHON_VERSION` が正本である。入れ方は、下の手順に従う。
-- Claude の認証: ワークフローの中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.8）。認証は、普通のログインか、環境変数で用意する。arsenal は、呼び出し元の物をそのまま使い、方法を決めない（[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。
+- Claude の認証: ワークフローの中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.8）。認証は、普通のログインか、環境変数で用意する。arsenal は、呼び出し元の認証をそのまま使い、方法を決めない（[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。
 
 bun と Archon は、自動では入れない。
 
-Archon は、固定した版の成果物を取得し、SHA-256 を照合してから入れる（`curl | bash` では入れない。訳は [方式設計書](docs/design.md) の 1.2）。arsenal の置き場（clone か、プラグインとして入った場所）の最上位で、次を打つ。`sha256sum -c` が照合に失敗すると、そこで止まり、入れない。`~/.local/bin` は、`PATH` に入れておく。
+Archon は、固定した版の成果物を取得し、SHA-256 を照合してから入れる（`curl | bash` では入れない。訳は [方式設計書](docs/design.md) の 1.2）。arsenal の置き場（clone か、プラグインとして入った場所。プラグインは `~/.claude/plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に入る）の最上位で、次を打つ。`sha256sum -c` が照合に失敗すると、そこで止まり、入れない。`~/.local/bin` は、`PATH` に入れておく。
 
 ```sh
-f=archon-linux-arm64  # ARCHON_VERSION の 3 行目以降にある成果物の名前
+f=archon-linux-arm64  # 自分の OS と CPU に合う成果物の名前を、ARCHON_VERSION の 3 行目以降から選ぶ
 d=$(mktemp -d)
 curl -fL -o "$d/$f" "https://github.com/coleam00/Archon/releases/download/$(head -n 1 ARCHON_VERSION)/$f" &&
   grep "  $f\$" ARCHON_VERSION | (cd "$d" && sha256sum -c -) &&
@@ -47,13 +47,13 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
 
 会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。初めて使うときは、Claude 用のプロバイダーの導入（`provider add claude`）も、スキルが打つ。
 
-新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。
+新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、「必要なもの」の手順で Archon も入れ直す。
 
 arsenal は、プラグインの置き場と、対象のリポジトリには書かない（書き込む場所は、[方式設計書](docs/design.md) の 3.3）。`review-change` は読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。
 
 ### 会話を使わずに動かす
 
-ワークフローは、起動スクリプト（`engine/launch/arsenal.ts`）を通して動かす。`archon` を直接は打たない。以下の `<arsenal>` は、arsenal の置き場のパスである（clone か、プラグインの入った場所）。
+ワークフローは、起動スクリプト（`engine/launch/arsenal.ts`）を通して動かす。`archon` を直接は打たない。以下の `<arsenal>` は、arsenal の置き場のパスである（clone か、プラグインの入った場所。「必要なもの」を参照）。
 
 初めて使う前に 1 回だけ、Claude 用のプロバイダーを入れる。
 
@@ -63,7 +63,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 例として、いまのブランチの変更をレビューする（`review-change`）。レビューする対象のリポジトリの中で、次を順に打つ。
 
-1. 起動する。裏で動かし、実行 ID を受け取る。`--no-worktree` は、いまの作業ツリーをそのまま読む指定である（commit していない変更も入る）。
+1. 起動する。裏で動かし、出力の JSON から実行 ID を取る。`--no-worktree` は、いまの作業ツリーをそのまま読む指定である（commit していない変更も入る）。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow run review-change --no-worktree --detach --json
@@ -83,7 +83,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 ## 足し方
 
-ワークフローを足すときに書くのは、次の 3 つの置き場と、答えの例である。例は、いまある `review-change` を写して直すと早い。先に、arsenal の clone で `bun install` を 1 回打つ（検査の道具が入る）。
+ワークフローを足すときに書くのは、次の 3 つの置き場と、答えの例である。例は、いまある `review-change` を写して直すと早い。足す作業と下のコマンドは、arsenal の clone の中で行う（プラグインの写しは書き換えない）。先に `bun install` を 1 回打つ（検査の道具が入る）。
 
 1. 部品を足す。AI に渡す文を、`facets/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
 2. ステップを足す。AI に 1 回仕事をさせる単位を、`steps/<名前>.yaml` に書く。形は決まっているので、`steps/review.yaml` を写し、人が選ぶ所だけを直す（組み立ての仕様の 2 章）。
@@ -99,8 +99,8 @@ bun run workflow-test  # Archon が要る
 
 ## 動かないとき
 
-- `bun run check` が失敗する: 出た行の `error[<検査の名前>]` と、`直し方:` の文に従う。ステップの形の違いは `step-has-the-shape` で、括弧の中に違う場所が出る。
-- `bun run workflow-test` が失敗する: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` が落ちたら、部品の文が AI のノードに届いていない。ステップの `with:` に部品を並べ忘れていないかを見る（並べていない部品は、検査では見つからない）。`failed to load` は、無いステップ、スクリプト、`returns:` の id を指している。
+- `bun run check` が失敗する: 出た行の `error[<検査の名前>]` と、`直し方:` の文に従う。ステップの形が型（組み立ての仕様の 2 章）と違うときは `error[step-has-the-shape]` が出て、ファイル名の後の括弧に、違うキーとその違いが出る（例: `steps/x.yaml（nodes.1.context: 無い）`）。
+- `bun run workflow-test` が失敗する: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` が落ちたら、部品の文が AI のノードに届いていない。ステップの `with:` に部品を並べ忘れていないかを見る（並べていない部品は、検査では見つからない）。`failed to load` は、無いステップ、スクリプト、`returns:` の id を指している（`returns:` は、組み立ての仕様の 5 章）。
 - 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）と 3 章（置き場の決まり）を見る。版が違うときの入れ方は、「必要なもの」。
 - 起動した後に失敗する（AI のノードの失敗、出力の形が合わない、など）: 起動したリポジトリの中で、どのノードがなぜ失敗したかを見る。`workflow logs` は、実行の記録をそのまま出す。実行の状態は `~/.arsenal/archon-home/` にある。
 
