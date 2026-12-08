@@ -2,9 +2,9 @@
 
 仕事をワークフローにして AI に回させ、使うほど貯まる武器庫
 
-ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更のレビュー）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文）。
+ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更のレビュー）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。ファセットとも呼ぶ。`facets/` の Markdown）。
 
-使う人が読むのは、次の 3 つである。`engine/`（展開、起動、つなぐコード、検査の仕組み）は読まなくてよい。
+使う人が読むのは、次の 3 つである。`engine/`（展開、起動、つなぐコード、検査の仕組み）は、次の 2 つを除いて読まなくてよい: AI を呼ばないスクリプト（`engine/scripts/`。例: 差分を集める `collect.ts`）と、モデルの別名（`engine/launch/archon-config.yaml`）。
 
 - `workflows/<名前>.yaml`: ワークフロー。何を、どの順でやるか
 - `steps/<名前>.yaml`: ステップ。どの部品を並べ、何を返すか
@@ -52,7 +52,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 ## 足し方
 
-ワークフローを足すときに書くのは、次の 3 つの置き場と、答えの例だけである。`engine/` は読まなくてよい。例は、いまある `review-change` を写して直すと早い。
+ワークフローを足すときに書くのは、次の 3 つの置き場と、答えの例である。例は、いまある `review-change` を写して直すと早い。先に、arsenal の clone で `bun install` を 1 回打つ（検査の道具が入る）。
 
 1. 部品を足す。AI に渡す文を、`facets/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
 2. ステップを足す。AI に 1 回仕事をさせる単位を、`steps/<名前>.yaml` に書く。形は決まっているので、`steps/review.yaml` を写し、人が選ぶ所だけを直す（組み立ての仕様の 2 章）。
@@ -65,6 +65,20 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 bun run check
 bun run workflow-test  # Archon が要る
 ```
+
+## 動かないとき
+
+- `bun run check` が失敗する: 出た行の `error[<検査の名前>]` と、`直し方:` の文に従う。ステップの形の違いは `step-has-the-shape` で、括弧の中に違う場所が出る。
+- `bun run workflow-test` が失敗する: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` が落ちたら、部品の文が AI のノードに届いていない。ステップの `with:` に部品を並べ忘れていないかを見る（並べていない部品は、検査では見つからない）。`failed to load` は、無いステップ、スクリプト、`returns:` の id を指している。
+- 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）と 3 章（置き場の決まり）を見る。版が違うときの入れ方は、[方式設計書](docs/design.md) の 1.2。
+- 起動した後に失敗する（AI のステップの失敗、出力の形が合わない、など）: 起動したリポジトリの中で、どのノードがなぜ失敗したかを見る。`workflow logs` は、実行の記録をそのまま出す。実行の状態は `~/.arsenal/archon-home/` にある。
+
+  ```sh
+  bun <arsenal>/engine/launch/arsenal.ts workflow get <実行 ID> --verbose
+  bun <arsenal>/engine/launch/arsenal.ts workflow logs <実行 ID> --format text
+  ```
+
+- `review-change` が失敗で終わる: 対象のブランチに変更が無いと、指摘 0 件ではなく失敗になる。
 
 ## 文書
 

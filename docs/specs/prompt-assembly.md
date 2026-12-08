@@ -46,6 +46,8 @@ nodes:
 
 この形は、検査が正本である（`engine/lint/rules.ts` の `step-has-the-shape`）。外れると、`bun run check` が、違う場所と直し方を出す。人が書くのは、`name:` の `<名前>`、`with:` に並べる部品、`run` の `model`、`allowed_tools`、`output_format`、それと `description` の文だけである。
 
+`output_format` の項目は、短い値（数、真偽、ID、1 行の文字列）なら、型を付けてそのまま返させる。1 行に縛る `pattern`（`steps/review.yaml` の例）は、この短い値にだけ付ける。複数行の文章は、開発ルール 2.2 のとおり、ファイルに書かせてパスを返させる。ファイルを書かせるには、`allowed_tools` に書くツールが要る。
+
 型にした理由と、検査の外の決まり:
 
 - `name:` を `step-<名前>` にするのは、ワークフローがこの名前で取り込むためである（展開先は [起動スクリプトの仕様](launch.md) の 3 章）。
@@ -90,7 +92,8 @@ nodes:
 ```
 
 - 置き場所は `workflows/<名前>.yaml` とする。AI を呼ばないスクリプト（例の `collect`）は、`engine/scripts/` に置く。取り込むステップとスクリプトが無いと、Archon が読み込みで止める（`bun run workflow-test` が失敗する）。
-- ワークフローの答えの例の置き場は、起動スクリプトの仕様の 3 章にある。答えの例のファイルでは、取り込んだステップのノードの出力を、`<取り込むノードの id>__assemble`、`<取り込むノードの id>__run` のキーで書く（例: `review__run`）。
+- `returns:` には、ワークフローの結果として返すノードの id を書く（例では `review`）。無い id を書くと、Archon が読み込みで止める（`bun run workflow-test` が失敗する）。
+- ワークフローの答えの例の置き場は、起動スクリプトの仕様の 3 章にある。書き方は 6 章にある。
 
 ## 6. テスト項目
 
@@ -100,7 +103,16 @@ nodes:
 2. 空の並びは、空の文字列になる。
 3. 無い部品を書くと、失敗して、何も返さない。
 
-ステップとワークフローの配線は、答えの例（`tests/`）を使い、`bun run workflow-test` で確かめる（AI を呼ばない。動かし方は `engine/launch/workflow-test.ts` の頭のコメント）。ステップの例に `exec-code: true` を書くと、つなぐコードが実際に動き、部品の文が AI のノードの文に入るかまで確かめられる。
+ステップとワークフローの配線は、答えの例（`tests/`）を使い、`bun run workflow-test` で確かめる（AI を呼ばない。動かし方は `engine/launch/workflow-test.ts` の頭のコメント）。
+
+答えの例は、Archon の `workflow test` の fixtures の形で書く（Archon の文書の `reference/cli.md` の「`workflow test`」）。1 つの例が、1 つの `<名前>.stubs.yaml` である。決まったキーの外は、ノードの id ごとの答えの代わりの値になる。
+
+- `<ノードの id>: <値>`: そのノードの出力の代わり。AI のノードには、`output_format` の形の値を書く。取り込んだステップのノードは、`<取り込むノードの id>__assemble`、`<取り込むノードの id>__run` の id で書く（例: `review__run`）。
+- `fixture.expect`: 終わり方。`completed`（既定）、`failed` など。
+- `fixture.reached`: 完了するか、値を差し替えられるはずのノードの id の並び。
+- `fixture.inputs`: ワークフローかステップの `inputs:` に渡す値。ステップの例では `input`。
+- `fixture.resolved-text-contains`: ノードの id ごとに、そのノードに渡る文に入るはずの字。部品の見出しを書くと、部品が AI のノードに届いたかを確かめられる。
+- `exec-code: true`: `script:` のノードを、差し替えずに実際に動かす。ステップの例に書くと、つなぐコードが動き、部品の文が AI のノードの文に入るかまで確かめられる。
 
 ## 7. この仕様で決めていない事項
 
