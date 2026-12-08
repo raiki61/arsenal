@@ -536,7 +536,9 @@ CI は、実装してある（`.github/workflows/check.yml`）。設定の理由
 - CI では AI を呼び出さず、シークレット（API キー）を置かない。漏洩の経路が増え、コストも予測できないためである。AI を使うテストは、ローカルで Archon から実行する。
 - マージ前の検査は、約 10 分に収める。
 
-今後、対象ができた時点で足すもの: ゲートのテスト（何もしない実装が不合格になるかを確認する）、固定した版の Archon による `bun run workflow-test`（答えの例で、AI を呼ばずに配線を確かめる。動かし方と理由は `engine/launch/workflow-test.ts` の頭のコメント。最初のワークフローを足すときに CI に入れる）。
+今後、対象ができた時点で足すもの: ゲートのテスト（何もしない実装が不合格になるかを確認する）。
+
+CI は、固定した版の Archon で `bun run workflow-test` も実行する（答えの例で、AI を呼ばずに配線を確かめる。ジョブ `workflow-test`。動かし方と理由は `engine/launch/workflow-test.ts` の頭のコメント）。
 
 `archon validate workflows` は使わない。`--config` を受け付けず、モデルの別名を知らずに失敗するためである（検証 13）。
 
