@@ -27,15 +27,14 @@ function checkTree(files: Record<string, string>): string[] {
 // 例。file に text を置くと、errors のとおりに報告される。見落としが見つかったら、テストを足さずに、ここに例を足す。
 const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "facets/bad.sh", text: "# コード\n", errors: ["facets/bad.sh: error[content-is-not-code]"] },
-  { file: "core/bad.sh", text: "# TypeScript 以外\n", errors: ["core/bad.sh: error[code-is-typescript]"] },
-  { file: "core/names.ts", text: "const dir = process.env.ARTIFACTS_DIR;\n", errors: ["core/names.ts:1: error[core-no-runtime-names]"] },
-  // 通る例（誤って失敗させたことがある）: Archon と関係のない名前と、区画の名前と同じ語
-  { file: "core/ok.ts", text: 'export const MAX_INPUTS = 3;\nexport const kinds = ["lint", "launch"];\n', errors: [] },
-  { file: "core/upward.ts", text: 'import { run } from "../.archon/workflows/x/scripts/run";\n', errors: ["core/upward.ts:1: error[core-no-upward-import]"] },
-  { file: ".archon/workflows/x/scripts/config.ts", text: "export const env = { CLAUDE_CONFIG_DIR };\n", errors: [".archon/workflows/x/scripts/config.ts:1: error[config-dir-not-set]"] },
-  { file: "launch/arsenal.test.ts", text: "export {};\n", errors: [] },
-  { file: "facets/holes.md", text: "差分は {{diff}} を見ること。\n", errors: ["facets/holes.md:1: error[facet-no-holes]"] },
-  { file: ".archon/workflows/x/prompt.md", text: "範囲は $scope.output.summary のとおり。\n", errors: [".archon/workflows/x/prompt.md:1: error[prompt-no-node-names]"] },
+  { file: "engine/bad.sh", text: "# TypeScript 以外\n", errors: ["engine/bad.sh: error[code-is-typescript]"] },
+  { file: "engine/launch/arsenal.test.ts", text: "export {};\n", errors: [] },
+  { file: "engine/scripts/pkg.ts", text: 'import { z } from "zod";\n', errors: ["engine/scripts/pkg.ts:1: error[scripts-no-packages]"] },
+  // 見落とした書き方（展開すると engine/scripts/ の外は写らない）
+  { file: "engine/scripts/up.ts", text: 'import { b } from "./../b";\n', errors: ["engine/scripts/up.ts:1: error[scripts-no-packages]"] },
+  // 通る例（直し方で使ってよいと約束した書き方）: 標準の機能、同じフォルダのファイル、Archon が渡す物
+  { file: "engine/scripts/ok.ts", text: 'import { join } from "node:path";\nimport { a } from "./a";\nimport { input } from "archon:script";\n', errors: [] },
+  { file: "steps/x.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["steps/x.yaml:1: error[config-dir-not-set]"] },
 ];
 const expected = cases.flatMap((example) => example.errors);
 

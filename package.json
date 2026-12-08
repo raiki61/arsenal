@@ -4,9 +4,10 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "check": "biome check . && tsc && rumdl check --deny-config-warnings . && bun lint/rules.ts",
+    "check": "biome check . && tsc && rumdl check --deny-config-warnings . && bun engine/lint/rules.ts",
     "fix": "biome check --write .",
-    "test": "bun test . ./.archon"
+    "test": "bun test",
+    "workflow-test": "bun engine/launch/workflow-test.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
