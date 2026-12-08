@@ -15,9 +15,9 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-  # 検査の道具の版（package.json と bun.lock）
+  # 検査の道具の版（dev/package.json と dev/bun.lock）
   - package-ecosystem: bun
-    directory: /
+    directory: /dev
     schedule:
       interval: monthly
     cooldown:

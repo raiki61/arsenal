@@ -79,6 +79,7 @@ test("版が違うと、version-mismatch で終了し、起動しない", async 
   const r = await launch(["status"]);
   expect(r.code).toBe(1);
   expect(r.stderr).toStartWith("launch: version-mismatch: ");
+  expect(r.stderr).toContain(`install it with: bun "${join(repo, "engine/launch/install-archon.ts")}"`);
   expect(r.stdout).toBe("");
 });
 

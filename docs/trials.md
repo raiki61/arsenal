@@ -8,9 +8,10 @@
 | --------------------------------------------------------- | ----------------------------------------------- |
 | Archon                                                    | v0.18.0（リリースバイナリ。SHA-256 を照合済み） |
 | Archon が AI を呼ぶのに使うライブラリ（Claude Agent SDK） | 0.3.327                                         |
-| Claude Code                                               | 2.1.337（検証 15 は 2.1.339）                   |
+| Claude Code                                               | 2.1.337（検証 15、検証 17、検証 18 は 2.1.339） |
 | モデル（検証 7 から検証 12、検証 13 の試し）              | claude-haiku-5-5                                |
 | モデル（検証 10 の、モデルの指定の確認だけ）              | claude-sonnet-5-5                               |
+| モデル（検証 17 の会話）                                  | claude-sonnet-5-5                               |
 | bun                                                       | 1.4.5                                           |
 | git                                                       | 2.43.0                                          |
 | OS                                                        | Linux                                           |
@@ -580,7 +581,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 - 一覧（`.claude-plugin/marketplace.json`）が GitHub から読まれ、プラグインが入った。スキルは `arsenal:run-workflow` の 1 つとして読まれた。
 - 写しは、`~/.claude/plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に、リポジトリの根の下の全部が入った。
-- 写しには、`node_modules`（約 137MB）もできた。中身は、`package.json` の開発用の道具（biome、rumdl、typescript、型の定義）だった。
+- 写しには、`node_modules`（約 137MB）もできた。中身は、`package.json` の開発用の道具（biome、rumdl、typescript、型の定義）だった。いまは、開発用の道具を `dev/` に移したので、写しに入らない（入る条件と、移した後の確かめは検証 18）。
 - 読み取り専用の写しから、`provider add claude` は通った。`workflow run` は、展開して Archon に渡り、`Credential preflight failed` で、AI を呼ぶ前に終了コード 1 になった。展開先は `~/.arsenal/packs/` の下にでき、名前は、clone から展開したときと同じだった。
 - 写しにも、対象のリポジトリにも、実行で出来たファイルは無かった（写しの `.in_use` は、Claude Code が入れたときに作った物）。
 - 入れた後にブランチへ commit を足し、`claude plugin update arsenal@arsenal` を打つと、一覧を取り直して、新しい commit の写しが別のフォルダにできた。
@@ -588,7 +589,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 ### 未確認の点
 
-- 会話から頼んで、AI のノードまで動き、結果が会話に返ること。
+- 会話から頼んで、AI のノードまで動き、結果が会話に返ること。検証 17 で、環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証では、認証の確かめ（`Credential preflight failed`）で止まった。
 
 ## 検証 16: 1 本目のワークフロー（review-change）を、起動スクリプトから通しで動かす
 
@@ -611,6 +612,51 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - **差分のファイルに 3 種類の変更が入った**: commit した `sub`、commit していない `mul`、追跡していない `USAGE.md` が、1 つの差分のファイルに入った。ファイルの先頭に collect が書く「何の差分か」の説明文は、分かれた所の commit と `origin/main` を示していた。
 - **対象の作業ツリーは変わらなかった**: 実行の前後で、`HEAD`、`git status --porcelain`、`git diff`、追跡していないファイルの中身のハッシュが同じだった。
 - **変更が無いと失敗する**: 基準のブランチと同じ中身のリポジトリで打つと、collect が「no change to review」で失敗し、AI のノードは動かなかった（約 3 秒）。結果の JSON は、`status` が `failed`、`outcome` が `null`、`result` が `{ "kind": "none", "reason": "it is failed" }` だった。失敗の理由は、結果の JSON には無く、Archon のログ（`~/.arsenal/archon-home/logs/`）にだけあった。
+
+## 検証 17: 会話から頼んで、スキルが起動スクリプトを打つ道
+
+目的: issue #35。Claude Code の会話で「この変更をレビューして」と頼むと、スキル `run-workflow` が選ばれ、手順どおりに起動、待つ、結果を取るのコマンドが打たれ、指摘が会話に返るか。失敗の道で、理由が使う人に伝わるか。2026-12-09 に確かめた。
+
+方法: 使い捨ての HOME に、`claude plugin install arsenal --marketplace raiki61/arsenal` で main（5e11c42）を入れた。使い捨てのリポジトリに、リモート（`HEAD` が `main`）を置き、作業のブランチに、検証 16 と同じ誤り（commit した `sub` の引数の順、commit していない `mul` の足し算）を入れた。会話は `claude -p "この変更をレビューして" --allowedTools Bash Read Glob Grep` で開いた（対話ではない）。認証は、OAuth トークンを環境変数（`CLAUDE_CODE_OAUTH_TOKEN`）で渡した。会話の環境には、HOME、PATH、プロキシ、認証のほかは渡さなかった。変数が届くかを見るときだけ、別の回で、調べる変数を足した。
+
+### 結果（実機で確かめた事実）
+
+- **スキルが選ばれ、手順どおりに動いた**: 会話は、スキル `arsenal:run-workflow` を読み、`workflows/` の `name` と `description` から `review-change` を選び、`workflow run review-change --no-worktree --detach --json` を打った。プロバイダーが無いという出力（`archon provider add claude` を打てという文）に従い、`archon` を起動スクリプトに置き換えて `provider add claude` を打ち、起動し直した。
+- **認証が、会話から打つコマンドに届かず、止まった**: 起動し直した `workflow run` は、`Credential preflight failed for provider 'claude' (vendor 'anthropic'): no usable login` で、AI を呼ぶ前に終了コード 1 になった。会話は、認証を通してから頼み直すよう使う人に伝えて止まった（使う人は認証済みなので、誤解を招く案内だった）。
+- **Claude Code は、会話から打つコマンドの環境から `CLAUDE_CODE_OAUTH_TOKEN` を消す**: 会話の Bash で確かめた。同じ会話の環境に渡した、ほかの名前の変数（`PROBE_OAUTH_TOKEN` のような似た名前も）とプロキシは届いた。HOME の `.bashrc` で `export` しても、`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=0` を渡しても、消えた。Claude Code の公式の文書（環境変数の一覧と、認証の頁）に、この動きの記述は無かった（2026-12-09 に読んだ）。
+- **会話の費用**: 上の 1 回が約 0.07 ドル、約 30 秒だった（AI のノードは動いていない）。
+- **Archon が無いと、理由と入れ方が伝わった**: `PATH` から Archon を外して同じように頼むと、`workflow run` が `launch: version-mismatch: ... Executable not found in $PATH: "archon"` で止まった。会話は、Archon が無いこと、要る版、README の「必要なもの」の場所、出力の全文を使う人に伝え、自分では入れずに止まった（約 0.02 ドル）。
+- **対象のリポジトリは変わらなかった**: どちらの回も、前後で `HEAD`、`git status --porcelain`、`git diff`、ファイルの中身のハッシュが同じだった。
+
+### 未確認の点
+
+- 普通のログイン（設定フォルダに保存された認証）で、会話から AI のノードまで動き、指摘が会話に返ること。`workflow wait` と `workflow result` を会話から打つ所も、確かめていない。
+- `ANTHROPIC_API_KEY` など、OAuth トークンのほかの認証の環境変数が、会話から打つコマンドに届くか。
+- 対話の会話（`claude -p` でない形）でも、同じに動くか。
+- この失敗のときの案内を足した後のスキル（issue #35 の PR）で、会話が使う人に伝える文。
+
+## 検証 18: Archon を 1 行で入れる形と、プラグインの写しに開発用の道具が入る条件
+
+目的: issue #36。Archon を入れるスクリプト（`engine/launch/install-archon.ts`）が、照合してから入れ、合わなければ入れずに止まるか。Claude Code が、どの条件でプラグインの写しに依存を入れるか。開発用の道具を `dev/` に移すと、写しに入らなくなるか。2026-12-09 に、Linux（arm64）で確かめた。どれも、使い捨ての HOME で行った。
+
+方法:
+
+- 入れるスクリプト: そのまま打つ場合、`ARCHON_VERSION` の SHA-256 の値を 1 字変えた写しで打つ場合、この端末の成果物（`archon-linux-arm64`）の行を消した写しで打つ場合（書き方は方式設計書の 1.2）、つながらないプロキシを指定して打つ場合、別の `archon` を `PATH` の先に置いて打つ場合を試した。起動スクリプトを、`archon` の無い `PATH` で打ち、出た 1 行をそのまま打った。
+- 依存の入る条件: Claude Code の文書（plugins/loading の「Node.js package dependencies」）を読んだ。はじめに、bun のキャッシュが空の使い捨ての HOME で、GitHub の main を入れた。次に、arsenal の clone を git の URL（`file://`）で指す一覧を作り、bun のキャッシュを温めた HOME（同じ `bun.lock` で 1 回 `bun install` を打った）で `claude plugin install` を打った。開発用の依存だけの形（main）、実行時の依存を 1 つ足した形、`dev/` に移した形で比べた。
+
+### 結果（実機で確かめた事実）
+
+- **入れるスクリプト**: 約 4 秒で、`~/.local/bin/archon`（実行できる権限付き）に置き、`archon --version` は `v0.18.0` だった。置いた物の SHA-256 は、`ARCHON_VERSION` の値と同じだった。値を変えた写し、行を消した写し、つながらないプロキシの、どの場合も、`install-archon: ...` の 1 行を出して終了コード 1 になり、`~/.local/bin` もできなかった。別の `archon` が先にあるときは、置いた後に、見つかった `archon` のパスと、`~/.local/bin` を先に置くようにという 1 行が出た。
+- **Windows のとき**: bun の `--preload` で、`process.platform` を `win32`、`process.arch` を `x64` に替えて打つと（Windows の実機ではない）、取得せずに `install-archon: ARCHON_VERSION has no SHA-256 for archon-win32-x64` で終了コード 1 になり、HOME には何もできなかった。Archon が配る Windows 向けの名前（`archon-windows-x64.exe`）とは、名前の形も違う。
+- **起動スクリプトの 1 行**: `archon` が無いと、`launch: version-mismatch` の行の末尾に `install it with: bun "<arsenal の場所>/engine/launch/install-archon.ts"` が出た。プラグインの写しから打っても、写しのパスが入った。その 1 行をそのまま打つと入り、`PATH` に足した後は版の確認が通った。
+- **答えの例**: 入れた Archon で、`bun run --cwd dev workflow-test` が通った（2 件）。
+- **依存の入る条件（文書）**: Claude Code は、写しを作るたび（入れる、更新する、写しの無い端末で会話を始める）に、プラグインの根に `package.json` と対応する lockfile（`bun.lock` など）が両方あれば、依存を入れる。止める設定と環境変数は無い（"You can't turn the automatic install off"）。
+- **依存の入る条件（実機）**: bun のキャッシュを温めた HOME では、開発用の依存だけの形でも、写しに `node_modules`（約 137MB。biome、rumdl、typescript、型の定義）ができた。bun のキャッシュが空の HOME では、依存を入れるのが失敗して、`node_modules` ができなかった。このとき、開発用の依存だけの形では、`claude plugin list` に何の表示も出なかった（実行時の依存を足した形では、「The packages it lists are not installed」と出た）。検証 15（できた）と、はじめの試し（できなかった）で結果が違ったのは、これによる。失敗の原因は詰めていない。
+- **`dev/` に移した形**: キャッシュを温めた同じ HOME で入れても、写しの根にも `dev/` にも `node_modules` はできず、写しは約 588KB だった。写しの起動スクリプトと入れるスクリプトは動いた。
+
+### 未確認の点
+
+- Linux の arm64 のほかの環境。`ARCHON_VERSION` に行が無いので、入れるスクリプトは入れずに止まる。Windows では、起動スクリプトと差分を集めるスクリプトが動くかも、確かめていない。
 
 ## 検証 19: 複数行の長い文章を、`output_format` の文字列で返させ、次のノードに渡す
 
