@@ -53,7 +53,7 @@ nodes:
     depends_on: [assemble]
     model: "@review"
     allowed_tools: [Read]
-    skills: simplify
+    skills: some-skill
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
@@ -67,7 +67,7 @@ nodes:
       "steps/step-bad.yaml（nodes.0.with.system.0: facets/personas/none.md が無い）: error[step-has-the-shape]",
       "steps/step-bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
       "steps/step-bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
-      'steps/step-bad.yaml（nodes.1.skills: 並びでない（"simplify"））: error[step-has-the-shape]',
+      'steps/step-bad.yaml（nodes.1.skills: 並びでない（"some-skill"））: error[step-has-the-shape]',
     ],
   },
   { file: "steps/step-broken.yaml", text: "nodes: [\n", errors: ["steps/step-broken.yaml: error[cannot-check]"] },

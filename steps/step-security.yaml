@@ -24,7 +24,7 @@ nodes:
     # 素材を集める役の別名。値と理由は aliases.yaml にある。
     model: "@review"
     # security-review は、呼ばれたときに git を打って差分を集めるので、コマンドを実行するツールが要る（検証 22）。
-    # サンドボックスで、作業フォルダの外への書き込みを止める（既定）。作業フォルダ（対象のリポジトリ）の中への書き込みは、前後の作業ツリーの確かめ（scripts/tree-state.ts）で見つける。
+    # サンドボックスで、作業フォルダの外への書き込みを止める（既定）。作業フォルダ（対象のリポジトリ）の中への書き込みは、このステップでは止めない（絶対パスで止める仕組みは、起動スクリプトの仕様の 9 章の決めていない事項）。
     allowed_tools: [Read, Grep, Glob, Bash]
     sandbox: { enabled: true }
     skills: [security-review]
@@ -34,24 +34,34 @@ nodes:
 
       # 入力
       $INPUTS.input
+    # 目の出力の形。目のステップ（step-review、step-defects、step-simplify、step-security、step-silent-failures、step-type-design）は、全部この同じ形を返す。直すときは、全部を同じに直す。
+    # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、動かして確かめたときにずれたため。
     output_format:
       type: object
       properties:
         status:
           type: string
           enum: [done, not-applicable, tool-not-called]
-          description: "done when the tool ran and its findings are copied; not-applicable when the viewpoint does not fit the change; tool-not-called when the tool could not be called."
+          description: "done when the eye looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the eye has a tool and could not call it."
         reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
         scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line." }
         findings:
           type: array
-          description: "The findings the tool returned, one per problem and place. Empty when there is none or the tool was not called."
+          description: >-
+            One finding per problem; a problem found in several places is one finding per place.
+            An empty array when there is no problem or nothing was looked at.
           items:
             type: object
             properties:
               path: { type: string, description: "Path of the file with the problem, relative to the repository root." }
-              excerpt: { type: string, pattern: "^[^\\n]*$", description: "One line copied as is from the changed file. No line number. Omit for something missing." }
+              excerpt:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "One line copied as is from the changed file, to find the place by search. No line number. Omit for something missing, such as a test."
               problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
-              reason: { type: string, pattern: "^[^\\n]*$", description: "Why it is wrong, in English on one line." }
+              reason:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "Why it is wrong, in English on one line: the rule it breaks with the path of its document, or how it leads to a wrong result."
             required: [path, problem, reason]
       required: [status, reason, scope, findings]

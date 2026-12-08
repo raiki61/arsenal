@@ -2,7 +2,7 @@
 # 外へ出す操作（push、PR の作成、コメントの投稿）はしない（開発ルール 3.5）。
 # 変更を、いくつもの目（ステップ）で並べて見る（開発ルール 3.1 の 4）。目と、移す元との対応は、方式設計書の 5.1 にある。
 # 目の前後で、対象の作業ツリーが変わっていないことを確かめる（tree-before と tree-after）。変わっていたら失敗させる。
-# 結果は、全部の目の指摘（findings。各指摘に、出した目の名前 eye）と、目ごとの状態（eyes）。ほかのワークフローから workflow: で呼んで読める。
+# 結果は、目の名前ごとの、その目の出力（状態 status、訳 reason、見た範囲 scope、指摘 findings）。ほかのワークフローから workflow: で呼んで読める。
 # 目のノードが失敗すると、全体が失敗で止まる。Archon は、失敗したノードの出力を後のノードに渡さないため（方式設計書の 5.1）。
 name: review-change
 description: >-
@@ -10,7 +10,7 @@ description: >-
   uncommitted changes and new untracked files included. Several eyes look at it in parallel
   (the repository's own rules, defects, simplification, security, silent failures, type design).
   Reads only; changes no file. Needs the pr-review-toolkit plugin.
-  Returns the findings and the state of each eye as JSON. Run it with --no-worktree or --from <branch>.
+  Returns, for each eye, its status, the scope it looked at and its findings, as JSON. Run it with --no-worktree or --from <branch>.
 returns: gather
 nodes:
   - id: collect
@@ -63,35 +63,18 @@ nodes:
     script: gather
     runtime: bun
     depends_on: [tree-after]
+    # 目の名前と出力の対応は、ここに字で 1 回だけ書く。スクリプトは、受け取った物を変えずに返す。
     with:
-      eye_review: $review.output
-      eye_defects: $defects.output
-      eye_simplify: $simplify.output
-      eye_security: $security.output
-      eye_silent_failures: $silent-failures.output
-      eye_type_design: $type-design.output
+      eyes: |
+        {"review": $review.output, "defects": $defects.output, "simplify": $simplify.output, "security": $security.output, "silent-failures": $silent-failures.output, "type-design": $type-design.output}
+    # 目ごとの出力の形（status、reason、scope、findings）は、各ステップの output_format が守る。ここでは、目が全部そろっていることだけを確かめる。
     output_format:
       type: object
       properties:
-        findings:
-          type: array
-          items:
-            type: object
-            properties:
-              eye: { type: string }
-              path: { type: string }
-              excerpt: { type: string }
-              problem: { type: string }
-              reason: { type: string }
-            required: [eye, path, problem, reason]
-        eyes:
-          type: array
-          items:
-            type: object
-            properties:
-              eye: { type: string }
-              status: { type: string, enum: [done, not-applicable, tool-not-called] }
-              reason: { type: string }
-              scope: { type: string }
-            required: [eye, status, reason, scope]
-      required: [findings, eyes]
+        review: { type: object }
+        defects: { type: object }
+        simplify: { type: object }
+        security: { type: object }
+        silent-failures: { type: object }
+        type-design: { type: object }
+      required: [review, defects, simplify, security, silent-failures, type-design]

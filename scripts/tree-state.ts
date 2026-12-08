@@ -1,5 +1,5 @@
-// 対象の作業ツリーの状態を、1 つのハッシュにする。review-change が、目を動かす前と後に呼ぶ。
-// 後では、前の値（with: の before。INPUTS_BEFORE）と比べ、違えば失敗させる。目が対象を書き換えたのに、黙って続けないため。
+// 対象の作業ツリーの状態を、1 つのハッシュにして返す（state）。
+// with: の before（INPUTS_BEFORE）を受け取ったときは、今の状態と比べ、違えば失敗させる。書き換えたのに、黙って続けないため。
 // 見る物: HEAD、git status（追跡していないファイルを含む）、HEAD からの差分（index と作業ツリー）、stash の一覧、追跡していないファイルの中身。
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";

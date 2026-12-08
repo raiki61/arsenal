@@ -1,10 +1,11 @@
 # 集めた変更が、どの目のステップの入力にも入り、組み立てた部品と一緒に AI のノードに届き、まとめて完了する。
-# 取り込んだステップのノードは、<ノード id>__<ステップの中のノード id> の名前で差し替える。まとめる形（findings と eyes）は、engine/gather.test.ts が固定する。
+# 取り込んだステップのノードは、<ノード id>__<ステップの中のノード id> の名前で差し替える。まとめるノードの入力は、差し替えたスクリプトの文には出ないので、実機で確かめた（検証 24）。
 collect: { diff_path: /artifacts/collect/change.diff }
 tree-before: { state: s }
 tree-after: { state: s }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-review__run: { findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] }
+review__run:
+  { status: done, reason: "", scope: "stub scope", findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] }
 defects__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 defects__run: { status: done, reason: "", scope: "stub scope", findings: [] }
 simplify__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -15,11 +16,7 @@ silent-failures__assemble: { system: "stub persona", prompt: "stub assembled pro
 silent-failures__run: { status: done, reason: "", scope: "stub scope", findings: [] }
 type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 type-design__run: { status: done, reason: "", scope: "stub scope", findings: [] }
-gather:
-  {
-    findings: [{ eye: review, path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }],
-    eyes: [{ eye: review, status: done, reason: "", scope: "" }],
-  }
+gather: { review: { status: done, reason: "", scope: "stub scope", findings: [] }, defects: {}, simplify: {}, security: {}, silent-failures: {}, type-design: {} }
 fixture:
   expect: completed
   reached:
