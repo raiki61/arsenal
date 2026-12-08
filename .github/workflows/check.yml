@@ -35,12 +35,40 @@ jobs:
       - run: bun run check
       - run: bun run test
 
+  # 答えの例（tests/）で、ワークフローとステップの配線を、AI を呼ばずに確かめる（docs/design.md の 7.1）。
+  # AI を呼ばないので、シークレットもプロバイダーの設定も要らない。
+  workflow-test:
+    # ARCHON_VERSION に SHA-256 を書いてある成果物（linux-arm64）を使うため、arm64 のランナーで動かす。版の付いた名前で固定する。
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      # 固定した版の Archon を、SHA-256 を照合してから入れる。手順は docs/design.md の 1.2 と同じ。
+      - name: Archon を入れる
+        run: |
+          f=archon-linux-arm64
+          d=$(mktemp -d)
+          curl -fL -o "$d/$f" "https://github.com/coleam00/Archon/releases/download/$(head -n 1 ARCHON_VERSION)/$f"
+          grep "  $f\$" ARCHON_VERSION | (cd "$d" && sha256sum -c -)
+          mkdir -p "$HOME/.local/bin"
+          install -m 755 "$d/$f" "$HOME/.local/bin/archon"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: bun run workflow-test
+
   # main の保護ルールの必須チェックは、このジョブ 1 つだけにする。
   # GitHub は、飛ばされたジョブを成功として扱う。そのため、ほかのジョブの結果をここで判定し、
   # 成功以外（失敗、取り消し、飛ばし）をすべて失敗にする。ジョブを足したら、needs に足す。
   ci:
     if: always()
-    needs: [lint]
+    needs: [lint, workflow-test]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
