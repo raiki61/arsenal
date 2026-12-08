@@ -49,10 +49,20 @@ const configDir = (dir: string): Rule => ({
   added,
 });
 
-// ステップやワークフローの script: から呼ぶスクリプトの置き場。つなぐコード（engine/assemble/）と、ワークフローのスクリプト（scripts/）。
+// script: から呼ぶコードの置き場。つなぐコード（engine/assemble/）と、スクリプト（scripts/）。
 // どちらも、展開で同じ所（.shared/scripts/）へ写るので、同じ検査をかける。
-const SCRIPTS = ["engine/assemble", "scripts"];
-const addedForScripts = "2026-12-09"; // ワークフローのスクリプトを engine/ から根の scripts/ へ分けたとき
+const SCRIPT_DIRS = ["engine/assemble", "scripts"];
+
+const codeIsTypescript = (dir: string): Rule => ({
+  id: "code-is-typescript",
+  dir,
+  allow: /\.ts$|^engine\/launch\/archon-config\.yaml$/, // YAML は、Archon に渡す設定の 1 本だけ
+  message: `${dir}/ に、TypeScript 以外のファイル（Archon に渡す設定の YAML を除く）がある。理由: コードの検査（行数、外部のパッケージの読み込み）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。`,
+  note: "直し方: コードは .ts で書く。",
+  fact: "この検査を構文の道具で書いていたとき、道具が見ない書き方が、検査をすり抜けた（検査を入れた PR のレビューで見つかった）。",
+  premise: "コードの検査を、ほかの言語にも広げたら外せる。",
+  added,
+});
 
 const noPackages = (dir: string): Rule => ({
   id: "scripts-no-packages",
@@ -72,10 +82,10 @@ const staysThin = (dir: string): Rule => ({
   files: SOURCE,
   maxLines: 40,
   per: "file",
-  message: `${dir}/ の中のスクリプトが、1 本で 40 行を超えた。理由: ステップから呼ぶスクリプトは、部品を並べる、合否を判定するなど、1 つの役目だけに保つ。AI への文の組み立てに判断や整形が入ると、プロンプトを読んでも AI に渡る物が分からなくなる。`,
+  message: `${dir}/ の中のコードが、1 本で 40 行を超えた。理由: ステップやワークフローから呼ぶコードは、部品を並べる、合否を判定するなど、1 つの役目だけに保つ。AI への文の組み立てに判断や整形が入ると、プロンプトを読んでも AI に渡る物が分からなくなる。`,
   note: "直し方: AI への文に関わる判断は、部品（facets/）か Archon の機能に移す。役目が 2 つあるなら、スクリプトを分ける。",
   fact: "arsenal の前の設計で、部品を並べるだけの組み立てが、値の仕分け、確かめ、字数の上限を持って 137 行に育った（issue #23）。",
-  premise: "ステップから呼ぶスクリプトが要らなくなったら外せる。",
+  premise: "ステップやワークフローから呼ぶコードが要らなくなったら外せる。",
   added: addedForLayout,
 });
 
@@ -115,7 +125,8 @@ const stepForm = (file: string, has: (path: string) => boolean): unknown => {
     return (value as string[]).flatMap((name, i) => (has(`facets/${name}.md`) ? [] : [`${at}.${i}: facets/${name}.md が無い`]));
   };
   return {
-    name: basename(file, ".yaml"),
+    // 名前は、ファイル名と同じにする。step- で始めることは、展開が止める（docs/specs/launch.md の 3 章）。
+    name: (value: unknown, at: string) => (value === basename(file, ".yaml") ? [] : [`${at}: ファイル名と同じ名前（step-<名前>）でない（${show(value)}）`]),
     description: string,
     inputs: { input: { description: string } },
     returns: "run",
@@ -161,34 +172,25 @@ export const rules: Rule[] = [
     dir: "facets",
     allow: /\.md$/,
     message: "facets/ に、Markdown 以外のファイルがある。理由: facets/ には AI に渡す文だけを置き、コードを置かない。",
-    note: "直し方: コードは engine/ に置く。",
+    note: "直し方: ワークフローの処理は scripts/ に、仕組みのコードは engine/ に置く。",
     fact: "旧ファクトリーは、プロンプトやスキーマと同じ場所に、コードを置いていた。",
     premise: "facets/ を Markdown 以外の形式で持つと決めたら見直す。",
     added,
   },
-  {
-    id: "code-is-typescript",
-    dir: "engine",
-    allow: /\.(ts|json)$|^engine\/launch\/archon-config\.yaml$/, // YAML は、Archon に渡す設定の 1 本だけ
-    message:
-      "engine/ に、TypeScript、JSON 以外のファイル（Archon に渡す設定の YAML を除く）がある。理由: コードの検査（行数、外部のパッケージの読み込み）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。",
-    note: "直し方: コードは .ts で書く。",
-    fact: "この検査を構文の道具で書いていたとき、道具が見ない書き方が、検査をすり抜けた（検査を入れた PR のレビューで見つかった）。",
-    premise: "コードの検査を、ほかの言語にも広げたら外せる。",
-    added,
-  },
+  codeIsTypescript("engine"),
   configDir("workflows"),
-  ...SCRIPTS.flatMap((dir) => [configDir(dir), noPackages(dir), staysThin(dir)]),
   {
-    id: "code-is-typescript",
+    id: "scripts-are-sources",
     dir: "scripts",
-    allow: /\.ts$/,
-    message: "scripts/ に、TypeScript 以外のファイルがある。理由: スクリプトの検査（行数、外部のパッケージの読み込み）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。",
-    note: "直し方: スクリプトは .ts で書く。テストは engine/ に置く（scripts/ の中身は、展開でパックへ写るため）。",
-    fact: "この検査を構文の道具で書いていたとき、道具が見ない書き方が、検査をすり抜けた（検査を入れた PR のレビューで見つかった）。",
-    premise: "コードの検査を、ほかの言語にも広げたら外せる。",
-    added: addedForScripts,
+    allow: SOURCE,
+    message:
+      "scripts/ に、テストを除く TypeScript（.ts）以外のファイルがある。理由: scripts/ の中身は、展開でそのままパックへ写る。テストやほかの言語のファイルは、行数と外部のパッケージの検査を受けないまま、ワークフローから呼べる所に入る。",
+    note: "直し方: スクリプトは .ts で書く。テストは engine/ に置く（例: engine/collect.test.ts）。",
+    fact: "スクリプトを engine/scripts/ から根の scripts/ へ分けたとき、scripts/foo.test.ts が検査を受けずにパックへ写ることが、レビューで見つかった（PR #39）。",
+    premise: "展開が、テストを写さなくなったら、許す形を code-is-typescript と同じにできる。",
+    added: "2026-12-09",
   },
+  ...SCRIPT_DIRS.flatMap((dir) => [configDir(dir), noPackages(dir), staysThin(dir)]),
   {
     id: "launch-stays-small",
     dir: "engine/launch",

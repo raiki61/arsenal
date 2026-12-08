@@ -12,7 +12,7 @@
 - `scripts/`: スクリプト（AI を呼ばない処理。例: 差分を集める `collect.ts`）
 - `tests/`: 答えの例（AI を呼ばずに配線を確かめる）
 
-`engine/`（展開、起動、つなぐコード、検査の仕組み）は、モデルの別名（`engine/launch/archon-config.yaml`）を除いて読まなくてよい。
+`engine/`（展開、起動、つなぐコード、検査の仕組み）は、モデルの別名（`engine/launch/archon-config.yaml`）を除いて読まなくてよい（スクリプトを足すときは、そのテストを `engine/` に置く。下の「足し方」）。
 
 ## 必要なもの
 

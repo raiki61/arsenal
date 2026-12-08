@@ -2,7 +2,7 @@
 
 - ステータス: 実装済み（つなぐコードは `engine/assemble/assemble.ts`）。型が固定した版の Archon で通しで動くことは、実機で確かめてある（[検証記録](../trials.md) の検証 13）。
 - 位置づけ: [方式設計書](../design.md) の 2 章で決めた方式を、ステップを書く人のための決まりとして具体化したもの。方式を選んだ理由は方式設計書にある。
-- 読み手: ワークフロー（`workflows/`）、ステップ（`steps/`）、部品（`facets/`）、答えの例（`tests/`）を書く人と、つなぐコードを保守する人。
+- 読み手: ワークフロー（`workflows/`）、ステップ（`steps/`）、部品（`facets/`）、スクリプト（`scripts/`）、答えの例（`tests/`）を書く人と、つなぐコードを保守する人。
 - 用語: 方式設計書の「用語」にある（ステップ、部品、つなぐコードなど）。Archon は、ワークフロー実行ツールである。
 
 ## 1. 目的と境界
@@ -46,7 +46,7 @@ nodes:
 
 この形は、検査が正本である（`engine/lint/rules.ts` の `step-has-the-shape`）。外れると、`bun run check` が、違う場所と直し方を出す。人が書くのは、`name:` の `<名前>`（ファイル名と同じ `step-<名前>`）、`inputs.input.description` の文、`with:` に並べる部品、`run` の `model`、`allowed_tools`、`output_format`、それと `description` の文だけである。型に無いキー（`denied_tools`、`skills`、`sandbox` など。方式設計書の 2.8 の表と、その下の箇条書き）が要るステップを作るときは、検査の型（`engine/lint/rules.ts` の `stepForm`）と、この例を一緒に広げる。
 
-`output_format` の項目は、短い値（数、真偽、ID、1 行の文字列）なら、型を付けてそのまま返させる。1 行に縛る `pattern`（`steps/step-review.yaml` の例）は、この短い値にだけ付ける。複数行の文章も、開発ルール 2.2 のとおり、`output_format` の文字列で返させる（`pattern` を付けない）。ファイルを書かせるために、`allowed_tools` に書くツールを足さない。
+`output_format` の項目は、短い値（数、真偽、ID、1 行の文字列）なら、型を付けてそのまま返させる。1 行に縛る `pattern`（`steps/step-review.yaml` の例）は、この短い値にだけ付ける。複数行の文章は、`output_format` の文字列で返させ（`pattern` を付けない）、すぐ後のスクリプトのノードがファイルに書く（開発ルール 2.2）。AI にファイルを書かせるために、`allowed_tools` に書くツールを足さない。
 
 型にした理由と、検査の外の決まり:
 

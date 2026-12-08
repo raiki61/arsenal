@@ -27,7 +27,7 @@ const yamlIn = (dir: string) => `${dir}/${dir}.yaml`;
 const fixtures = (repo: string, owners: Record<string, string[]>): Entry[] =>
   files(join(repo, "tests")).map((file) => {
     const [kind = "", name = "", ...rest] = file.split("/");
-    if (rest.length === 0 || !owners[kind]?.includes(name)) throw new Error(`tests/${file} is not under tests/workflows/<name>/ or tests/steps/<name>/ of an existing workflow or step`);
+    if (rest.length === 0 || !owners[kind]?.includes(name)) throw new Error(`tests/${file} is not under tests/workflows/<name>/ or tests/steps/step-<name>/ of an existing workflow or step`);
     return [`${name}/fixtures/${rest.join("/")}`, readFileSync(join(repo, "tests", file))];
   });
 

@@ -28,6 +28,7 @@ function checkTree(files: Record<string, string>): string[] {
 const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "facets/bad.sh", text: "# コード\n", errors: ["facets/bad.sh: error[content-is-not-code]"] },
   { file: "engine/bad.sh", text: "# TypeScript 以外\n", errors: ["engine/bad.sh: error[code-is-typescript]"] },
+  { file: "scripts/x.test.ts", text: "export {};\n", errors: ["scripts/x.test.ts: error[scripts-are-sources]"] },
   { file: "engine/launch/arsenal.test.ts", text: "export {};\n", errors: [] },
   { file: "scripts/pkg.ts", text: 'import { z } from "zod";\n', errors: ["scripts/pkg.ts:1: error[scripts-no-packages]"] },
   // 見落とした書き方（展開すると、スクリプトの置き場の外は写らない）
