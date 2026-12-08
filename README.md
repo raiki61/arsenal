@@ -20,7 +20,7 @@ bun と Archon は、自動では入れない。
 
 ## 使い方
 
-arsenal は、Claude Code のプラグインとして入れて、会話から使う。arsenal を clone する必要も、対象のリポジトリに arsenal を入れる必要もない。
+arsenal は、Claude Code のプラグインとして入れて、会話から使う。arsenal を clone する必要も、対象のリポジトリに arsenal を入れる必要もない。先に「必要なもの」の bun と Archon を入れておく（Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まる。入れ方は [方式設計書](docs/design.md) の 1.2）。
 
 1. 入れる。端末で次を打つ。
 
@@ -28,11 +28,11 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
    claude plugin install arsenal --marketplace raiki61/arsenal
    ```
 
-2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「この変更をレビューして」。
+2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「この変更をレビューして」。レビューするのは、いまのブランチが基準のブランチ（リモートの既定のブランチ。ふつうは `main`）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。
 
-会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。
+会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。初めて使うときは、Claude 用のプロバイダーの導入（`provider add claude`）も、スキルが打つ。
 
-新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。
+新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。
 
 arsenal は、プラグインの置き場と、対象のリポジトリには書かない（書き込む場所は、[方式設計書](docs/design.md) の 3.3）。`review-change` は読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。
 
