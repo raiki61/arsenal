@@ -501,7 +501,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 - 使い捨ての `ARCHON_HOME` で AI を呼ぶには、`archon provider add claude` に加えて、Claude の認証を環境変数で渡す必要があった。検証した端末には、ログインの保存が無かったためである（検証 12 と同じ）。無いと、実行の前の確かめで止まった。
 
-## 検証 14: 1 本目のワークフロー（review-change）を、起動スクリプトから通しで動かす
+## 検証 16: 1 本目のワークフロー（review-change）を、起動スクリプトから通しで動かす
 
 目的: issue #6 の完了の条件。arsenal を入れていない別のリポジトリを対象に、起動スクリプトを通して `review-change` を名前 1 つで起動し、結果を JSON で受け取れるか。対象の作業ツリーが変わらないか。
 
@@ -515,7 +515,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 ### 結果（実機で確かめた事実）
 
-- **基準のブランチが決まらないと、collect で止まる**: 対象にリモートが無いと、Archon は基準のブランチ（`BASE_BRANCH`）を渡さず、collect が「`BASE_BRANCH is not set`」で失敗した。`--no-worktree` と `--base` は一緒に使えない（「--base has no effect with --no-worktree」）。リモートを足しても、リモートの `HEAD` が無いブランチを指していると同じだった。リモートの `HEAD` を `main` に向けると、基準のブランチは `origin/main` になった。Archon の文書（`reference/cli.md` の「Base branch precedence」）は、指定も設定も無いとき、リモートが知らせる `HEAD` から決めるとしている。
+- **基準のブランチが決まらないと、collect で止まる**: 対象にリモートが無いと、Archon は基準のブランチ（`BASE_BRANCH`）を渡さず、collect が「`BASE_BRANCH is not set`」で失敗した。`--no-worktree` と `--base` は一緒に使えない（「--base has no effect with --no-worktree」）。リモートを足しても、リモートの `HEAD` が無いブランチを指していると同じだった。リモートの `HEAD` を `main` に向けると、基準のブランチは `origin/main` になった（素のリポジトリのリモートで `git --git-dir <リモート> symbolic-ref HEAD refs/heads/main` を打ち、`git ls-remote --symref origin HEAD` で `main` を指すことを確かめた）。この直し方は、collect の失敗の文に書いた。Archon の文書（`reference/cli.md` の「Base branch precedence」）は、指定も設定も無いとき、リモートが知らせる `HEAD` から決めるとしている。
 - **通しで動いた**: `status` は `completed`、`outcome` は `null`。起動から完了まで約 15 秒、費用は約 0.066 ドル（入力 約 2.2 万トークン、出力 約 1,100 トークン）。AI のノードの会話は新しい物（`fresh`）だった。AI が使ったツールは `Read` と `Glob` だけだった。
 - **誤りをすべて当てた**: 指摘は 3 件。`sub` の引数の順、`mul` が足し算になっていること（どちらも `USAGE.md` との食い違いを根拠にした）、`sub` と `mul` のテストが無いこと（`AGENTS.md` の決まり）。
 - **写した行は、ファイルの行と一致した**: 指摘の `excerpt` 2 件は、どちらも `math.ts` の行と完全に一致した（`grep -Fx`）。テストが無いという指摘には、`excerpt` が無かった（決まりのとおり）。
