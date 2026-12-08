@@ -589,3 +589,25 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 ### 未確認の点
 
 - 会話から頼んで、AI のノードまで動き、結果が会話に返ること。
+
+## 検証 16: 1 本目のワークフロー（review-change）を、起動スクリプトから通しで動かす
+
+目的: issue #6 の完了の条件。arsenal を入れていない別のリポジトリを対象に、起動スクリプトを通して `review-change` を名前 1 つで起動し、結果を JSON で受け取れるか。対象の作業ツリーが変わらないか。
+
+方法: 2026-12-09 に、使い捨てのリポジトリを作った。`AGENTS.md`（公開する関数には `math.test.ts` にテストを書く）と、`add` だけの `math.ts` を基準のブランチ `main` に置き、作業のブランチに次の 3 種類の変更を入れた。
+
+- commit した変更: 引数の順が逆の `sub`（`return b - a;`）。
+- commit していない変更: 足し算になっている `mul`。
+- 追跡していない新しいファイル: `sub` と `mul` を正しく説明した `USAGE.md`。
+
+使い捨ての HOME（`~/.arsenal/` も、その下に出来る）で、起動スクリプトから `provider add claude` を 1 回打ち、`workflow run review-change --no-worktree --detach --json`、`workflow wait`、`workflow result` を打った。認証は、OAuth トークンを環境変数（`CLAUDE_CODE_OAUTH_TOKEN`）で渡した。モデルは、別名 `@review`（opus、effort high）である。
+
+### 結果（実機で確かめた事実）
+
+- **基準のブランチが決まらないと、collect で止まる**: 対象にリモートが無いと、Archon は基準のブランチ（`BASE_BRANCH`）を渡さず、collect が「`BASE_BRANCH is not set`」で失敗した。`--no-worktree` と `--base` は一緒に使えない（「--base has no effect with --no-worktree」）。リモートを足しても、リモートの `HEAD` が無いブランチを指していると同じだった。リモートの `HEAD` を `main` に向けると、基準のブランチは `origin/main` になった。Archon の文書（`reference/cli.md` の「Base branch precedence」）は、指定も設定も無いとき、リモートが知らせる `HEAD` から決めるとしている。
+- **通しで動いた**: `status` は `completed`、`outcome` は `null`。起動から完了まで約 15 秒、費用は約 0.066 ドル（入力 約 2.2 万トークン、出力 約 1,100 トークン）。AI のノードの会話は新しい物（`fresh`）だった。AI が使ったツールは `Read` と `Glob` だけだった。
+- **誤りをすべて当てた**: 指摘は 3 件。`sub` の引数の順、`mul` が足し算になっていること（どちらも `USAGE.md` との食い違いを根拠にした）、`sub` と `mul` のテストが無いこと（`AGENTS.md` の決まり）。
+- **写した行は、ファイルの行と一致した**: 指摘の `excerpt` 2 件は、どちらも `math.ts` の行と完全に一致した（`grep -Fx`）。テストが無いという指摘には、`excerpt` が無かった（決まりのとおり）。
+- **差分のファイルに 3 種類の変更が入った**: commit した `sub`、commit していない `mul`、追跡していない `USAGE.md` が、1 つの差分のファイルに入った。頭の文は、分かれた所の commit と `origin/main` を示していた。
+- **対象の作業ツリーは変わらなかった**: 実行の前後で、`HEAD`、`git status --porcelain`、`git diff`、追跡していないファイルの中身のハッシュが同じだった。
+- **変更が無いと失敗する**: 基準のブランチと同じ中身のリポジトリで打つと、collect が「no change to review」で失敗し、AI のノードは動かなかった（約 3 秒）。結果の JSON は、`status` が `failed`、`outcome` が `null`、`result` が `{ "kind": "none", "reason": "it is failed" }` だった。失敗の理由は、結果の JSON には無く、Archon のログ（`~/.arsenal/archon-home/logs/`）にだけあった。
