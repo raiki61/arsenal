@@ -1,7 +1,7 @@
 ---
 
 name: run-workflow
-description: arsenal のワークフローで済む作業（例: 「この変更をレビューして」）を頼まれたときに使う。ワークフローを動かし、結果を会話に返す。
+description: arsenal のワークフローで済む作業（例: 「arsenal で、この変更をレビューして」）を頼まれたときに使う。ワークフローを動かし、結果を会話に返す。
 ---
 
 # arsenal のワークフローを動かす
@@ -45,7 +45,7 @@ Bash のツールの時間の上限を 10 分（600000 ミリ秒）にして打�
 
 戻ったら、出力の JSON で見分ける。
 
-- 実行が終わった: 4 に進む。
+- 実行が終わった（`result` が `attention`、`attention.kind` が `terminal`）: 4 に進む。
 - 人の回答を待っている（質問）: `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow attention --json` で質問を取り、実行 ID が一致する物だけを使う人に見せて回答を聞く。回答を自分で選ばない。回答を `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow respond <実行 ID> <選択肢の ID> "<コメント>" --detach --json` で返し、3 に戻る。`--detach` を付けないと、続きの処理が終わるまで戻らない。
 - `--timeout` の時間が過ぎた: 同じコマンドをもう一度打つ。
 - それ以外（実行が止まった、見つからない、など）: 出力をそのまま使う人に見せて止まる。
