@@ -55,7 +55,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow result <実行 ID>
 
 - `--project-of` は、実行 ID から、その実行のプロジェクトを引くオプションである。付けないと失敗するので、実行 ID を 2 か所に同じ値で渡す。
 - 成否は、JSON の `status` で判定する。成功なら `completed`、失敗なら `failed` である。終了コードでは判定しない（ワークフローが失敗しても 0 になる）。
-- 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取り、使う人に見せて止まる。理由が `BASE_BRANCH is not set` なら、対象のリポジトリにリモート（`origin`）とその `HEAD` が要ると伝える。
+- 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取り、使う人に見せて止まる。理由が `BASE_BRANCH is not set` で始まるときは、その文に続く直し方（リモートを足し、その `HEAD` を基準のブランチに向けて、`git ls-remote --symref origin HEAD` で確かめる）を、そのまま使う人に伝える。リモートの設定は使う人の環境なので、代わりに直さない。
 - ワークフローの返した値は、`result.value` にある。
 - 結果の JSON の中身を、使う人に分かる形にまとめて返す。指摘の一覧を返すワークフローなら、指摘ごとに、ファイル、箇所、問題、その理由を返す。
 - 結果を外へ出す操作（push、PR の作成、コメントの投稿）は、頼まれない限りしない。

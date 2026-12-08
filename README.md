@@ -44,7 +44,7 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
    claude plugin install arsenal --marketplace raiki61/arsenal
    ```
 
-2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「この変更をレビューして」。レビューするのは、いまのブランチが基準のブランチ（リモートの既定のブランチ。ふつうは `main`）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。対象のリポジトリにリモート（`origin`）があり、その `HEAD` が基準のブランチを指している必要がある。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。
+2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「この変更をレビューして」。レビューするのは、いまのブランチが基準のブランチ（リモートの既定のブランチ。ふつうは `main`）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。対象のリポジトリにリモート（`origin`）があり、その `HEAD` が基準のブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。
 
 会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。初めて使うときは、Claude 用のプロバイダーの導入（`provider add claude`）も、スキルが打つ。
 
@@ -113,7 +113,7 @@ bun run workflow-test  # Archon が要る
   bun <arsenal>/engine/launch/arsenal.ts workflow logs <実行 ID> --format text
   ```
 
-- `review-change` が失敗で終わる: 対象のブランチに変更が無いと、指摘 0 件ではなく失敗になる。リモートの `HEAD` が無いと、基準のブランチが決まらずに失敗する（「使い方」の手順 2）。どちらかは、上の `workflow get --verbose` か `workflow logs` で理由を見ると分かる。
+- `review-change` が失敗で終わる: 対象のブランチに変更が無いと、指摘 0 件ではなく失敗になる。リモートが無いか、その `HEAD` が無いブランチを指していると、基準のブランチが決まらずに失敗する。理由の文に直し方が続く（「使い方」の手順 2）。どちらかは、上の `workflow get --verbose` か `workflow logs` で理由を見ると分かる。
 
 ## 文書
 
