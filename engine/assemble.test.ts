@@ -1,4 +1,4 @@
-// つなぐコード（scripts/assemble.ts）のテスト。scripts/ の中身は、展開のときにパックへ写るので、テストはここに置く。
+// つなぐコード（engine/scripts/assemble.ts）のテスト。engine/scripts/ の中身は、展開のときにパックへ写るので、テストはここに置く。
 // Archon と同じ渡し方（PACK_DIR と INPUTS_<名前> の環境変数）で起動し、標準出力を見る。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

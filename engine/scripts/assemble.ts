@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 const env = (name: string): string => {
   const value = process.env[name];
-  if (value === undefined) throw new Error(`assemble: ${name} is not set`);
+  if (!value) throw new Error(`assemble: ${name} is not set`); // 空の PACK_DIR は、今いるフォルダを指してしまう
   return value;
 };
 const concat = (input: string): string => (JSON.parse(env(`INPUTS_${input}`)) as string[]).map((facet) => readFileSync(join(env("PACK_DIR"), "facets", `${facet}.md`), "utf8")).join("\n");

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const repo = join(import.meta.dir, "../..");
+const source = join(import.meta.dir, "../..");
 const TOKEN = "test-token-0000";
 const FAKE_ARCHON = `#!/bin/sh
 dir=$(dirname "$0")
@@ -20,6 +20,7 @@ exit 0
 `;
 
 let tmp: string;
+let repo: string;
 let home: string;
 let bin: string;
 
@@ -31,7 +32,14 @@ beforeEach(() => {
   mkdirSync(bin);
   writeFileSync(join(bin, "archon"), FAKE_ARCHON);
   chmodSync(join(bin, "archon"), 0o755);
-  writeFileSync(join(bin, "version"), readFileSync(join(repo, "ARCHON_VERSION"), "utf8").split("\n")[0] as string);
+  writeFileSync(join(bin, "version"), readFileSync(join(source, "ARCHON_VERSION"), "utf8").split("\n")[0] as string);
+  // 起動スクリプトは、自分の置かれたリポジトリから展開する。テスト用の小さい置き場を持つ写しから起動する。
+  repo = join(tmp, "repo");
+  for (const path of ["ARCHON_VERSION", "engine"]) cpSync(join(source, path), join(repo, path), { recursive: true });
+  for (const [file, text] of Object.entries({ "workflows/hello.yaml": "name: hello\n", "steps/greet.yaml": "name: step-greet\n", "facets/personas/friend.md": "# 友人\n" })) {
+    mkdirSync(join(repo, file, ".."), { recursive: true });
+    writeFileSync(join(repo, file), text);
+  }
 });
 afterEach(() => rmSync(tmp, { recursive: true }));
 

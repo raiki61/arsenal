@@ -55,7 +55,7 @@ nodes:
 - 入力は `input` の 1 つにする。2 つ以上を渡すときは、つなぐ側（ワークフロー）が見出しを付けて 1 つにまとめる。
 - `run` は、必ず `context: fresh` で、新しい会話で始める。取り込んだステップの `context: fresh` のノードが、呼び出し元の会話を引き継がないことは、実機で確かめた。
 - `systemPrompt` は、Claude Code の既定のシステムプロンプトを丸ごと置き換える。`system` に並べた部品（役など）が、AI への指示のすべてになる（設計書の 2.2）。
-- モデルは、別名（`@review` など）で書く。effort を直接書かない（設計書の 2.9）。
+- モデルは、別名（`@review` など）で書く。effort を直接書かない（設計書の 2.8）。
 - 出力の形と、各フィールドの書き方の文（`description`）は、`run` の `output_format` に書く。
 - ステップの答えの例（Archon の `workflow test` の fixtures）は、`tests/steps/<名前>/` に置く。
 

@@ -67,6 +67,10 @@ test("同じ中身なら同じ展開先を使い、中身を変えると別の�
   const first = expand(repo, parent);
   expect(expand(repo, parent)).toBe(first);
   expect(packs()).toHaveLength(1);
+  // 1 日より前に作った展開先も、使い直せば使った時刻が残り、次の起動の掃除で消えない。
+  const old = new Date(Date.now() - 25 * 60 * 60 * 1000);
+  utimesSync(first, old, old);
+  expect(expand(repo, parent)).toBe(first);
   put(repo, { "facets/instructions/greet.md": "別の挨拶をする。\n" });
   const second = expand(repo, parent);
   expect(second).not.toBe(first);
@@ -79,6 +83,7 @@ test("途中で止まった展開は、展開先として使われない", () =>
   const script = `import { expand } from ${JSON.stringify(join(import.meta.dir, "expand.ts"))}; expand(process.argv[1], process.argv[2]);`;
   const killed = Bun.spawnSync(["sh", "-c", `ulimit -f 1024; exec "$0" -e "$1" "$2" "$3"`, process.execPath, script, repo, parent]);
   expect(killed.exitCode).not.toBe(0);
+  expect(killed.stderr.toString()).toContain("EFBIG"); // 別の理由で落ちたのではない
   expect(packs()).toEqual([]);
   // 次の起動は、出来上がった展開先を作る。
   const out = tree(expand(repo, parent));
@@ -100,10 +105,26 @@ test("使われずに 1 日を過ぎた展開先と、作りかけの残りは�
 
 test("置き場の決まりの外のファイルがあると、展開せずに止める", () => {
   // workflows/ と steps/ には <名前>.yaml だけ。tests/ の答えの例は、あるワークフローかステップの名前のフォルダの下だけ。
-  for (const file of ["workflows/notes.md", "steps/Greet.yaml", "workflows/sub/x.yaml", "tests/workflows/none/a.yaml", "tests/steps/a.yaml"]) {
+  // 2 つの置き場が同じパスに写る物（workflows/step-greet.yaml と steps/greet.yaml）も止める。
+  for (const [file, error] of [
+    ["workflows/notes.md", "workflows/notes.md"],
+    ["steps/Greet.yaml", "steps/Greet.yaml"],
+    ["workflows/sub/x.yaml", "workflows/sub/x.yaml"],
+    ["tests/workflows/none/a.yaml", "tests/workflows/none/a.yaml"],
+    ["tests/steps/a.yaml", "tests/steps/a.yaml"],
+    ["tests/a.yaml", "tests/a.yaml"],
+    ["tests/other/hello/a.yaml", "tests/other/hello/a.yaml"],
+    ["workflows/step-greet.yaml", "step-greet/step-greet.yaml"],
+  ]) {
     const bad = join(tmp, `bad-${file.replaceAll("/", "-")}`);
-    put(bad, { ...SOURCE, [file]: "x\n" });
-    expect(() => expand(bad, parent)).toThrow(file);
+    put(bad, { ...SOURCE, [file as string]: "x\n" });
+    expect(() => expand(bad, parent)).toThrow(error);
+  }
+  // tests/ のほかの置き場が無いと、空のパックを作らずに止める。
+  for (const dir of ["workflows", "steps", "facets", "engine/scripts"]) {
+    const bad = join(tmp, `missing-${dir.replaceAll("/", "-")}`);
+    put(bad, Object.fromEntries(Object.entries(SOURCE).filter(([file]) => !file.startsWith(`${dir}/`))));
+    expect(() => expand(bad, parent)).toThrow(dir);
   }
   expect(existsSync(parent)).toBe(false);
 });
