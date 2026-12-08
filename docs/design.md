@@ -138,8 +138,8 @@ docs/
   - `engine/launch/`: 起動スクリプトと、Archon に渡す設定、答えの例を動かす `workflow-test.ts`、Archon を入れる `install-archon.ts`（1.2）。起動スクリプトのコードが知っているのは、Archon の引数と環境変数、展開の入口と、版が違うときに案内する入れるスクリプトのパスだけである。Claude Code の設定の範囲の指定は、Archon に渡す設定（`archon-config.yaml`）に書く。
   - `engine/expand/`: 展開。置き場と `engine/assemble/` を読み、展開先を書くだけである。
   - `engine/assemble/`: つなぐコード（`assemble.ts`）。ステップの `script: assemble` から呼ぶ。展開で、`scripts/` と同じ所（`.shared/scripts/`）へ写る。外部のパッケージに依存しない（開発ルール 4.6）。
-  - `engine/` の直下: スクリプト（`scripts/`）とつなぐコードのテスト（`<名前>.test.ts`）。仕組みのほかのコードのテストは、そのコードと同じフォルダにある。
-  - `engine/lint/`: ルールを守らせる検査。`tests/` を除く置き場と、`engine/` を読む。参照されるのは、ひな形（`engine/scaffold/`）からだけである。手元では `bun run --cwd dev check` で実行する（7.1）。
+  - `engine/` の直下: 根の `scripts/` のスクリプトのテストと、つなぐコードのテスト（`<名前>.test.ts`）。仕組みのほかのコードのテストは、そのコードと同じフォルダにある。
+  - `engine/lint/`: ルールを守らせる検査。`tests/` を除く置き場と、`engine/` を読む。この検査の型を読むのは、ひな形（`engine/scaffold/`）だけである。手元では `bun run --cwd dev check` で実行する（7.1）。
   - `engine/scaffold/`: ひな形（`new-step.ts`）。ステップの定義と答えの例の 2 つを、検査の型（`engine/lint/rules.ts` の `stepForm`）から作る。作る物は、PR #40 で 2 本目のステップを写して直したときに手で足した物のうち、型だけで決まる物である。部品とモデルの別名は、ステップごとに選ぶ物なので作らない。理由と外す条件は、`new-step.ts` の頭のコメントにある。
 - 参照の向きは、起動スクリプト（と `workflow-test.ts`）→ 展開 → 置き場（と `engine/assemble/`）の 1 方向である。ひな形は、検査の型と、展開の名前の決まりを読む（ひな形 → 検査、展開）。置き場から `engine/` を参照するのは、ステップの `script: assemble` と、ステップの `model` に書くモデルの別名（`engine/launch/archon-config.yaml`）だけである。
 - 決定: **ワークフローのスクリプトは、根の `scripts/` に置く**。つなぐコードは `engine/assemble/` に残す。
