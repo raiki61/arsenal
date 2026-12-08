@@ -1,0 +1,7 @@
+{
+  "name": "arsenal",
+  "description": "Run arsenal workflows (Archon) from a Claude Code conversation and bring the result back",
+  "author": { "name": "raiki61" },
+  "repository": "https://github.com/raiki61/arsenal",
+  "license": "MIT"
+}

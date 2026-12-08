@@ -2,25 +2,59 @@
 
 仕事をワークフローにして AI に回させ、使うほど貯まる武器庫
 
-ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更のレビュー）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文）。
+ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更のレビューをする `review-change`）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。ファセットとも呼ぶ。`facets/` の Markdown）。
 
-使う人が読むのは、次の 3 つである。`engine/`（展開、起動、つなぐコード、検査の仕組み）は読まなくてよい。
+ワークフローを読んだり足したりするときに触るのは、次の 4 つの置き場である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
 
-- `workflows/<名前>.yaml`: ワークフロー。何を、どの順でやるか
-- `steps/<名前>.yaml`: ステップ。どの部品を並べ、何を返すか
-- `facets/`: AI に渡す文（役・知識・方針・手順）の Markdown
+- `workflows/`: ワークフロー
+- `steps/`: ステップ
+- `facets/`: 部品
+- `tests/`: 答えの例（AI を呼ばずに配線を確かめる）
+
+`engine/`（展開、起動、つなぐコード、検査の仕組み）は、次の 2 つを除いて読まなくてよい: AI を呼ばないスクリプト（`engine/scripts/`。例: 差分を集める `collect.ts`）と、モデルの別名（`engine/launch/archon-config.yaml`）。
 
 ## 必要なもの
 
 - [bun](https://bun.sh/): 起動スクリプトと検査を動かす。版は、`.bun-version` が正本である。
-- [Archon](https://github.com/coleam00/Archon): ワークフローを動かす。版は、`ARCHON_VERSION` が正本である。入れ方は、[方式設計書](docs/design.md) の 1.2 の手順に従う（SHA-256 を照合してから入れる）。
-- Claude の認証: ワークフローの中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.8）。認証は、普通のログインか、環境変数で用意する。arsenal は、呼び出し元の物をそのまま使い、方法を決めない（[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。
+- [Archon](https://github.com/coleam00/Archon): ワークフローを動かす。版は、`ARCHON_VERSION` が正本である。入れ方は、下の手順に従う。
+- Claude の認証: ワークフローの中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.8）。認証は、普通のログインか、環境変数で用意する（実機で確かめたのは、環境変数で渡す方法だけである。検証記録の検証 12）。arsenal は、呼び出し元の認証をそのまま使い、方法を決めない（[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。
 
 bun と Archon は、自動では入れない。
 
+Archon は、固定した版の成果物を取得し、SHA-256 を照合してから入れる（`curl | bash` では入れない。訳は [方式設計書](docs/design.md) の 1.2）。arsenal の場所（clone か、プラグインとして入った場所。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に入る。更新するたびに別のフォルダができるので、いちばん新しい物を使う）の最上位で、次を打つ。`sha256sum -c` が照合に失敗すると、そこで止まり、入れない。`~/.local/bin` は、`PATH` に入れておく。
+
+```sh
+f=archon-linux-arm64  # 自分の OS と CPU に合う成果物の名前を、ARCHON_VERSION の 3 行目以降から選ぶ
+d=$(mktemp -d)
+curl -fL -o "$d/$f" "https://github.com/coleam00/Archon/releases/download/$(head -n 1 ARCHON_VERSION)/$f" &&
+  grep "  $f\$" ARCHON_VERSION | (cd "$d" && sha256sum -c -) &&
+  mkdir -p ~/.local/bin &&
+  install -m 755 "$d/$f" ~/.local/bin/archon
+```
+
+`ARCHON_VERSION` に行の無い OS と CPU では、照合の値が無いので入れられない。行を足すのはオーナーである（PR で足す）。
+
 ## 使い方
 
-ワークフローは、起動スクリプト（`engine/launch/arsenal.ts`）を通して動かす。`archon` を直接は打たない。対象のリポジトリに、arsenal を入れる必要はない。以下の `<arsenal>` は、手元にある arsenal の clone のパスである。
+arsenal は、Claude Code のプラグインとして入れて、会話から使う。arsenal を clone する必要も、対象のリポジトリに arsenal を入れる必要もない。bun は先に入れておく。Archon は、手順 1 の後に、プラグインの入った場所で「必要なもの」の手順で入れる（Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まる）。
+
+1. 入れる。端末で次を打つ。
+
+   ```sh
+   claude plugin install arsenal --marketplace raiki61/arsenal
+   ```
+
+2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「この変更をレビューして」。レビューするのは、いまのブランチが基準のブランチ（リモートの既定のブランチ。ふつうは `main`）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。対象のリポジトリにリモート（`origin`）があり、その `HEAD` が基準のブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。
+
+会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。初めて使うときは、Claude 用のプロバイダーの導入（`provider add claude`）も、スキルが打つ。
+
+新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、「必要なもの」の手順で Archon も入れ直す。
+
+起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。`review-change` は読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。
+
+### 会話を使わずに動かす
+
+ワークフローは、起動スクリプト（`engine/launch/arsenal.ts`）を通して動かす。`archon` を直接は打たない。以下の `<arsenal>` は、arsenal の場所のパスである（clone か、プラグインの入った場所。「必要なもの」を参照）。
 
 初めて使う前に 1 回だけ、Claude 用のプロバイダーを入れる。
 
@@ -30,7 +64,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 例として、いまのブランチの変更をレビューする（`review-change`）。レビューする対象のリポジトリの中で、次を順に打つ。
 
-1. 起動する。裏で動かし、実行 ID を受け取る。`--no-worktree` は、いまの作業ツリーをそのまま読む指定である（commit していない変更も入る）。
+1. 起動する。裏で動かし、出力の JSON から実行 ID を取る。`--no-worktree` は、いまの作業ツリーをそのまま読む指定である（「その場」で動かす。commit していない変更も入る）。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow run review-change --no-worktree --detach --json
@@ -42,22 +76,55 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
    bun <arsenal>/engine/launch/arsenal.ts workflow wait <実行 ID> --json
    ```
 
-3. 結果を JSON で取る。まず `status` と `outcome` で成否を見る（終了コードでは分からない。[方式設計書](docs/design.md) の 3.3）。変更が無いときは、指摘 0 件ではなく失敗になる。指摘は `findings` の配列に入る（形は `steps/review.yaml` の `output_format`）。
+   質問で止まるワークフローでは、このコマンドが質問で戻る。`workflow attention --json` で質問を取り、`workflow respond <実行 ID> <選択肢の ID> "<コメント>"` で回答して、もう一度待つ（どちらも起動スクリプトに続けて打つ）。
+
+3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。指摘は `result.value.findings` の配列に入る（形は `steps/review.yaml` の `output_format`）。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
    ```
 
-`review-change` は読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。
+## 足し方
+
+ワークフローを足すときに書くのは、次の 4 つの置き場（答えの例を含む）である。例は、いまある `review-change` を写して直すと早い。足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする（プラグインの写しは書き換えない。merge はオーナーが決める）。先に `bun install` を 1 回打つ（検査の道具が入る）。
+
+1. 部品を足す。AI に渡す文を、`facets/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
+2. ステップを足す。AI に 1 回仕事をさせる単位を、`steps/<名前>.yaml` に書く。形は決まっているので、`steps/review.yaml` を写し、人が選ぶ所だけを直す（組み立ての仕様の 2 章）。新しいモデルの別名が要るときは、`engine/launch/archon-config.yaml` に足す（`bun run workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない）。
+3. ワークフローを足す。`workflows/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。`workflows/review-change.yaml` を写して直す（組み立ての仕様の 5 章）。
+4. 答えの例を足す。AI の答えの代わりの値を、`tests/steps/<名前>/` と `tests/workflows/<名前>/` に置く。`tests/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章）。
+
+書いたら、新しいファイルを `git add` してから、次の 2 つを通す（arsenal の検査 `engine/lint/rules.ts` は、git が管理するファイルだけを見る）。AI は呼ばない。
+
+```sh
+bun run check
+bun run workflow-test  # Archon が要る
+```
+
+## 動かないとき
+
+- `bun run check` が失敗する: 整形の違いだけなら、`bun run fix` で直る。arsenal の検査は、`error[<検査の名前>]` の行と `直し方:` の文を出すので、それに従う（Biome、`tsc`、rumdl は、それぞれの道具の形で出す）。ステップの形が型（組み立ての仕様の 2 章）と違うときは `error[step-has-the-shape]` が出て、ファイル名の後の括弧に、違うキーとその違いが出る（例: `steps/x.yaml（nodes.1.context: 無い）`）。
+- `bun run workflow-test` が失敗する: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` が落ちたら、確かめた字がノードに届いていない。ステップの例なら、ステップの `with:` に部品を並べ忘れていないかを見る（並べていない部品は、検査では見つからない）。ワークフローの例なら、ワークフローの `with:` の入力の配線を見る。`failed to load` は、無いステップ、スクリプト、`returns:` の id を指している（`returns:` は、組み立ての仕様の 5 章）。
+- 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。`archon` を直に打つと、専用フォルダ（`~/.arsenal/archon-home/`）ではなく `~/.archon/` に入る。
+- 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）を見る。版の比べ方は 6 章、置き場の決まりは 3 章にある。版が違うときの入れ方は、「必要なもの」。
+- 起動した後に失敗する（AI のノードの失敗、出力の形が合わない、など）: 失敗の理由は、結果の JSON には出ず、実行の記録にだけある。起動したリポジトリの中で、下のコマンドで、どのノードがなぜ失敗したかを見る。`workflow logs` は、実行の記録をそのまま出す。実行の状態は `~/.arsenal/archon-home/` にある。
+
+  ```sh
+  bun <arsenal>/engine/launch/arsenal.ts workflow get <実行 ID> --verbose
+  bun <arsenal>/engine/launch/arsenal.ts workflow logs <実行 ID> --format text
+  ```
+
+- `review-change` が失敗で終わる: 対象のブランチに変更が無いと、指摘 0 件ではなく失敗になる。リモートが無いか、その `HEAD` が無いブランチを指していると、基準のブランチが決まらずに失敗する。理由の文に直し方が続く（「使い方」の手順 2）。どちらかは、上の `workflow get --verbose` か `workflow logs` で理由を見ると分かる。
 
 ## 文書
 
-- [開発ルール](docs/rules.md): 足したり変えたりする前に読む。複雑にしないためのルールと、守らせる方法。
-- [方式設計書](docs/design.md): 全体の設計と、その理由。
-- [プロンプト組み立ての仕様](docs/specs/prompt-assembly.md): ステップの型と、部品をつなぐコードの決まり。
-- [起動スクリプトの仕様](docs/specs/launch.md): Archon を起動する入口と、起動のときの展開の決まり。
-- [リポジトリの設定](docs/repo-settings.md): GitHub のマージ方式と main の保護ルール、その理由。
-- [検証記録](docs/trials.md): 設計の根拠として試した内容。
+足したり変えたりする前に、[開発ルール](docs/rules.md) を読む。文書ごとの役目は、[方式設計書](docs/design.md) の冒頭の「関連する文書」にある。
+
+- [開発ルール](docs/rules.md)
+- [方式設計書](docs/design.md)
+- [プロンプト組み立ての仕様](docs/specs/prompt-assembly.md)
+- [起動スクリプトの仕様](docs/specs/launch.md)
+- [リポジトリの設定](docs/repo-settings.md)
+- [検証記録](docs/trials.md)
 
 ## ライセンス
 

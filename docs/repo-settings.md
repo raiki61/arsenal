@@ -19,7 +19,7 @@ main を、いつでも動く状態に保つ。人も AI も、main を直接書
 - **マージ後にブランチを自動で削除する**: マージ済みのブランチが残り続けるのを防ぐ。
 - **Wiki を無効にする**: 文書は、リポジトリの `docs/` にだけ置く。使わない置き場を残さない。
 - **依存する道具の脆弱性の通知と、修正の PR の自動作成を有効にする**（Dependabot）: 版を上げる PR は月 1 回にしている（`.github/dependabot.yml`）。脆弱性の修正は、それを待たずに受け取る。
-- **説明文**: README の 1 行目と同じ文にする。
+- **説明文**: README の見出しの次の行と同じ文にする。
 
 ## main の保護ルールの理由
 
@@ -51,10 +51,10 @@ gh api -X PUT repos/{owner}/{repo}/rulesets/<ID> --input .github/rulesets/main.j
 gh api -X PUT repos/{owner}/{repo}/actions/permissions --input .github/actions-permissions.json
 ```
 
-ルールセットがまだない場合は、3 行目の代わりに、新しく作成する。
+ルールセットがまだない場合は、3〜4 行目の代わりに、新しく作成する。
 
 ```sh
 gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/main.json
 ```
 
-適用した後は、GitHub の実際の設定が、ファイルと同じかを確かめる。GitHub は、ファイルに無い項目を既定値で足すことがある。月 1 回の見直しのときにも、突き合わせる。
+適用した後は、GitHub の実際の設定が、ファイルと同じかを確かめる。GitHub は、ファイルに無い項目を既定値で足すことがある。設定を変える PR を出すときにも、突き合わせる。

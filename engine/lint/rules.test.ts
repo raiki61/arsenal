@@ -34,7 +34,41 @@ const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "engine/scripts/up.ts", text: 'import { b } from "./../b";\n', errors: ["engine/scripts/up.ts:1: error[scripts-no-packages]"] },
   // 通る例（直し方で使ってよいと約束した書き方）: 標準の機能、同じフォルダのファイル、Archon が渡す物
   { file: "engine/scripts/ok.ts", text: 'import { join } from "node:path";\nimport { a } from "./a";\nimport { input } from "archon:script";\n', errors: [] },
-  { file: "steps/x.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["steps/x.yaml:1: error[config-dir-not-set]"] },
+  { file: "workflows/x.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["workflows/x.yaml:1: error[config-dir-not-set]"] },
+  // 型から外れたステップ: ノードの名前が違う、無い部品を指す、context: fresh が無い、型に無いキー（JavaScript の組み込みの名前）がある。
+  {
+    file: "steps/bad.yaml",
+    text: `name: step-bad
+description: d
+inputs: { input: { description: d } }
+returns: run
+constructor: x
+nodes:
+  - id: build
+    script: assemble
+    runtime: bun
+    with: { system: [personas/none], prompt: [] }
+    output_format: { type: object, properties: { system: { type: string }, prompt: { type: string } }, required: [system, prompt] }
+  - id: run
+    depends_on: [assemble]
+    model: "@review"
+    allowed_tools: [Read]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format: { type: object }
+`,
+    errors: [
+      'steps/bad.yaml（nodes.0.id: "assemble" でない（"build"））: error[step-has-the-shape]',
+      "steps/bad.yaml（nodes.0.with.system.0: facets/personas/none.md が無い）: error[step-has-the-shape]",
+      "steps/bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
+      "steps/bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
+    ],
+  },
+  { file: "steps/broken.yaml", text: "nodes: [\n", errors: ["steps/broken.yaml: error[cannot-check]"] },
 ];
 const expected = cases.flatMap((example) => example.errors);
 

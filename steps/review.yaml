@@ -22,7 +22,7 @@ nodes:
     context: fresh
     # 値と、その理由は、別名の定義（engine/launch/archon-config.yaml）にある。
     model: "@review"
-    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（開発ルール 3.5）。
+    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の 2.8）。
     allowed_tools: [Read, Grep, Glob]
     # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
@@ -31,7 +31,7 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、ずれたため（PR #20 の検証）。
+    # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、動かして確かめたときにずれたため。
     output_format:
       type: object
       properties:
