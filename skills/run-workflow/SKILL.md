@@ -30,7 +30,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
 
 - 出力が `archon ...` を打てと言うとき（例: `archon provider add claude`）は、`archon` を起動スクリプトに置き換えて打ち、起動し直す。
 - 道具を入れる、ログインする、など使う人の環境を変える直しは、使う人に頼む。代わりにしない。`launch: version-mismatch` は、Archon が無いか版が違うという意味で、入れ方は `${CLAUDE_PLUGIN_ROOT}/README.md` の「必要なもの」にある。
-- 出力が `Credential preflight failed` を含むときは、認証を通してとは頼まず、次の訳を使う人に伝えて止まる。環境変数（`CLAUDE_CODE_OAUTH_TOKEN`）で Claude Code に認証していると、その値は、会話から打つコマンドに届かない（Claude Code が消す）。会話から使うには、普通のログイン（`/login`）が要る見込みである（未確認）。環境変数の認証のままなら、端末から起動スクリプトを打てば動く（`${CLAUDE_PLUGIN_ROOT}/README.md` の「会話を使わずに動かす」）。
+- 出力が `Credential preflight failed` を含むときは、訳が 2 つありうると使う人に伝えて止まる。1 つは、ログインしていないこと。もう 1 つは、環境変数 `CLAUDE_CODE_OAUTH_TOKEN` で認証していること（この値は、会話から打つコマンドに届かない。端末から起動スクリプトを打つ（README の「会話を使わずに動かす」）か、普通のログイン（`/login`）で試す。会話から動くかは未確認）。
 - 直し方が分からないときと、直しても同じ失敗になるときは、出力をそのまま使う人に見せて止まる。
 
 ## 3. 待つ

@@ -588,7 +588,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 ### 未確認の点
 
-- 会話から頼んで、AI のノードまで動き、結果が会話に返ること。検証 17 で、認証の手前で止まった。
+- 会話から頼んで、AI のノードまで動き、結果が会話に返ること。検証 17 で、認証の確かめ（`Credential preflight failed`）で止まった。
 
 ## 検証 16: 1 本目のワークフロー（review-change）を、起動スクリプトから通しで動かす
 
@@ -621,7 +621,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 ### 結果（実機で確かめた事実）
 
 - **スキルが選ばれ、手順どおりに動いた**: 会話は、スキル `arsenal:run-workflow` を読み、`workflows/` の `name` と `description` から `review-change` を選び、`workflow run review-change --no-worktree --detach --json` を打った。プロバイダーが無いという出力（`archon provider add claude` を打てという文）に従い、`archon` を起動スクリプトに置き換えて `provider add claude` を打ち、起動し直した。
-- **認証が、会話から打つコマンドに届かず、止まった**: 起動し直した `workflow run` は、`Credential preflight failed for provider 'claude' (vendor 'anthropic'): no usable login` で、AI を呼ぶ前に終了コード 1 になった。会話は、認証を通してから頼み直すよう使う人に伝えて止まった（使う人は認証済みなので、誤解を招く案内だった。スキルを直した）。
+- **認証が、会話から打つコマンドに届かず、止まった**: 起動し直した `workflow run` は、`Credential preflight failed for provider 'claude' (vendor 'anthropic'): no usable login` で、AI を呼ぶ前に終了コード 1 になった。会話は、認証を通してから頼み直すよう使う人に伝えて止まった（使う人は認証済みなので、誤解を招く案内だった）。
 - **Claude Code は、会話から打つコマンドの環境から `CLAUDE_CODE_OAUTH_TOKEN` だけを消す**: 会話の Bash で確かめた。同じ会話の環境に渡した、ほかの名前の変数（`PROBE_OAUTH_TOKEN` のような似た名前も）とプロキシは届いた。HOME の `.bashrc` で `export` しても、`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=0` を渡しても、消えた。Claude Code の公式の文書（環境変数の一覧と、認証の頁）に、この動きの記述は無い。
 - **会話の費用**: 上の 1 回が約 0.07 ドル、約 30 秒だった（AI のノードは動いていない）。
 - **Archon が無いと、理由と入れ方が伝わった**: `PATH` から Archon を外して同じように頼むと、`workflow run` が `launch: version-mismatch: ... Executable not found in $PATH: "archon"` で止まった。会話は、Archon が無いこと、要る版、README の「必要なもの」の場所、出力の全文を使う人に伝え、自分では入れずに止まった（約 0.02 ドル）。
@@ -629,4 +629,4 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 ### 未確認の点
 
-- 普通のログイン（設定フォルダに保存された認証）で、会話から AI のノードまで動き、指摘が会話に返ること。そのため、`workflow wait` と `workflow result` を会話から打つ所と、その JSON の読み方は、会話からは確かめていない（起動スクリプトを直に打つ形では、検証 16 で確かめた）。
+- 普通のログイン（設定フォルダに保存された認証）で、会話から AI のノードまで動き、指摘が会話に返ること。`workflow wait` と `workflow result` を会話から打つ所も、確かめていない。
