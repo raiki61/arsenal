@@ -1,4 +1,4 @@
-// つなぐコード（engine/assemble/assemble.ts）のテスト。engine/assemble/ の中身は、展開のときにパックへ写るので、テストはここに置く。
+// つなぐコード（assemble.ts）のテスト。テストはコードの隣に置き、展開でコードと一緒に写る（方式設計書の「置き場と依存の向き」）。
 // Archon と同じ渡し方（PACK_DIR と INPUTS_<名前> の環境変数）で起動し、標準出力を見る。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -25,7 +25,7 @@ afterEach(() => rmSync(pack, { recursive: true }));
 
 function assemble(inputs: Record<string, string[]>) {
   const env = { PATH: process.env.PATH ?? "", PACK_DIR: pack, ...Object.fromEntries(Object.entries(inputs).map(([k, v]) => [`INPUTS_${k}`, JSON.stringify(v)])) };
-  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "assemble/assemble.ts")], { env });
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "assemble.ts")], { env });
   return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
 }
 
