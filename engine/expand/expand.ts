@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 
 const KEEP_MS = 24 * 60 * 60 * 1000; // 使われずにこの時間が過ぎた展開先を消す
 type Entry = [path: string, body: Buffer];
+const byPath = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : 1);
 const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名前の決まり（英小文字、数字、ハイフン）
 
 // 無いフォルダは、空として扱う。エディターや OS が作るファイル（. で始まる名前、~ で終わる名前）は、拾わない。
@@ -32,7 +33,7 @@ const fixtures = (repo: string, owners: Record<string, string[]>): Entry[] =>
 
 // 展開した物の、パックの根からのパスと中身を、パスの順に並べる（ハッシュを、読んだ順によらず同じにするため）。
 function layout(repo: string): Entry[] {
-  const workflows = yamls(repo, "workflows").sort(([a], [b]) => (a < b ? -1 : 1)); // 入口の並びを、読んだ順によらず同じにする
+  const workflows = yamls(repo, "workflows").sort(byPath); // 入口の並びを、読んだ順によらず同じにする
   if (workflows.length === 0) throw new Error("workflows/ has no <name>.yaml");
   const steps = yamls(repo, "steps");
   const copy = (from: string, to: string) => files(join(repo, from)).map((file): Entry => [`${to}/${file}`, readFileSync(join(repo, from, file))]);
@@ -46,7 +47,7 @@ function layout(repo: string): Entry[] {
     ...copy("engine/scripts", ".shared/scripts"),
     ["archon-plugin.json", Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)],
   ];
-  all.sort(([a], [b]) => (a < b ? -1 : 1));
+  all.sort(byPath);
   const twice = all.find(([path], i) => i > 0 && all[i - 1]?.[0] === path);
   if (twice !== undefined) throw new Error(`two files expand to ${twice[0]}`);
   return all;
