@@ -1,0 +1,33 @@
+# ワークフロー「指摘を原因ごとにまとめる」。変更をレビューし（review-change を呼ぶ）、指摘を原因ごとにまとめる。読むだけで、対象のリポジトリを書き換えない。
+# 入力は作業ツリーの変更だけで、単独で起動できる（開発ルール 3.4）。外へ出す操作はしない（開発ルール 3.5）。
+# まとめるステップは、差分（collect）と指摘（review）の 2 つを、見出しを付けて 1 つの入力にして受け取る（方式設計書の 2.2 の 2）。
+# 差分は review-change の結果に入らないので、ここでも collect を呼ぶ。指摘は 1 行の値だけの JSON なので、そのまま渡す（開発ルール 2.2）。
+name: group-findings
+description: >-
+  Review the change on the current branch (as review-change does) and group the findings by root cause,
+  dropping the findings shown to be wrong. Reads only; changes no file.
+  Returns the groups as JSON. Run it with --no-worktree or --from <branch>.
+returns: group
+nodes:
+  - id: collect
+    script: collect
+    runtime: bun
+    output_format:
+      type: object
+      properties:
+        diff_path: { type: string, description: "Absolute path of the file holding the change as a unified diff. The file starts with lines that say what it covers." }
+      required: [diff_path]
+
+  - id: review
+    workflow: review-change
+
+  - id: group
+    include: step-group
+    depends_on: [collect, review]
+    with:
+      input: |
+        ## 変更
+        $collect.output
+
+        ## 指摘
+        $review.output

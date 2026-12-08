@@ -1,0 +1,17 @@
+# 集めた変更と、review-change（workflow: で呼ぶ別の実行）の指摘が、まとめるステップの入力に入り、AI のノードに届き、まとまりを返して完了する。
+# 確かめる字は、差分のパスから指摘の頭までで、2 つの値が見出しを付けて 1 つの入力に入り、指摘が JSON のまま届くことを見る。
+# workflow: のノードは、呼んだワークフローの結果（review-change の returns のノードの出力）で差し替える。呼んだ先は動かない。
+collect: { diff_path: /artifacts/collect/change.diff }
+review: { findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] }
+group__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+group__run:
+  groups:
+    - cause: "sub() was written with its operands swapped."
+      direction: "Swap the operands of sub()."
+      findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }]
+  dropped: []
+fixture:
+  expect: completed
+  reached: [collect, review, group__assemble, group__run]
+  resolved-text-contains:
+    group__run: "/artifacts/collect/change.diff\"}\n\n## 指摘\n{\"findings\":[{\"path\":\"src/a.ts\""

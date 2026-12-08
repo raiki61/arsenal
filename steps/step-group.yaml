@@ -1,0 +1,75 @@
+# ステップ「指摘をまとめる」。レビューの指摘を、原因ごとにまとめ、誤りと示せた指摘を落とす。
+# 指摘を見つけたレビューのステップとは別の会話で、先入観なしに確かめさせる（開発ルール 3.1 の 2）。差分はファイルで渡す（開発ルール 2.2）。
+name: step-group
+description: One grouping step. Checks the review findings against the change and groups them by root cause. Reads only; changes no file.
+inputs:
+  input: { description: "The change, as the path of a file holding it as a unified diff, and the review findings on it." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/grouper]
+      prompt: [policies/group, instructions/group]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（開発ルール 1.4）。
+    context: fresh
+    # 値と、その理由は、別名の定義（engine/launch/archon-config.yaml）にある。
+    model: "@judge"
+    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の 2.8）。
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # まとまりごとに指摘を写させる。後で直す段には、まとめた後の項目だけを渡すため（方式設計書の 5.1）。
+    # 落とした指摘は別の配列に理由と一緒に返させ、黙って消えた指摘と見分ける。
+    output_format:
+      type: object
+      properties:
+        groups:
+          type: array
+          description: One group per root cause. An empty array when no finding is left.
+          items:
+            type: object
+            properties:
+              cause:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "The root cause the findings in this group come from, in one English sentence on one line."
+              direction:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "How to fix the cause so that every finding in this group goes away, in one English sentence on one line."
+              findings:
+                type: array
+                description: The findings this cause explains, each copied as is from the input, fields unchanged.
+                items:
+                  type: object
+                  properties:
+                    path: { type: string }
+                    excerpt: { type: string, pattern: "^[^\\n]*$" }
+                    problem: { type: string, pattern: "^[^\\n]*$" }
+                    reason: { type: string, pattern: "^[^\\n]*$" }
+                  required: [path, problem, reason]
+            required: [cause, direction, findings]
+        dropped:
+          type: array
+          description: Findings shown to be wrong by reading the change, the code or the rules. A finding that could not be checked stays in a group.
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Copied as is from the input finding." }
+              problem: { type: string, pattern: "^[^\\n]*$", description: "Copied as is from the input finding." }
+              why: { type: string, pattern: "^[^\\n]*$", description: "What shows the finding is wrong, in English on one line, with the path of what was read." }
+            required: [path, problem, why]
+      required: [groups, dropped]
