@@ -364,7 +364,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - 同じ設定を、`--config <ファイル>` で渡しても、同じ結果になった。`--config` に `worktree:` を含むファイルを渡すと、`Run config key 'worktree' cannot apply: ...` で、実行の前に失敗した。
 - 定義が arsenal のリポジトリにあり、設定だけが `archon-home/` 直下にある形では、`model: '@名前'` の別名が解決された。会話の記録のリクエストに、別名に書いたモデルと effort（高と低の 2 つ）が、指定どおり載った。
 - 定義を `archon-home/` 直下の `workflows/` に置く形では、別名が使えない。`uses custom model alias '@...', which is not portable for global workflows` で、検査が失敗した。small、medium、large か、モデル名そのものを使う必要がある。
-- 対象のリポジトリに、`settingSources: [project, user]` を書いた `.archon/config.yaml` があると、`archon-home/` 直下の `[user]` より、対象の指定が勝った。対象の合言葉とフックが AI のノードに入り、切り離しが崩れた。その場でも、横の作業ツリー（その設定ファイルを、リモートの基準ブランチに載せた場合）でも、同じだった。`--config` で `[user]` を渡すと、対象の指定に勝ち、切り離しが保たれた。
+- 対象のリポジトリに、`settingSources: [project, user]` を書いた `.archon/config.yaml` があると、`archon-home/` 直下の `[user]` より、対象の指定が勝った。対象の合言葉とフックが AI のノードに入り、切り離しが崩れた。その場でも、横の作業ツリー（その設定ファイルを、リモートの基準のブランチに載せた場合）でも、同じだった。`--config` で `[user]` を渡すと、対象の指定に勝ち、切り離しが保たれた。
 
 ### 結果（arsenal のコードと部品の読み込み。実機で確かめた事実）
 
@@ -377,7 +377,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - 最上位の `core/` が外部のパッケージ（`ms`）に依存する場合（`package.json` と `bun.lock` はコミット済み、`node_modules` は無視されている）:
   - 凍結されたコピーに `node_modules` は含まれない。それでも、bun の自動の導入で `ms` が解決された。その場でも、横の作業ツリーでも通った。
   - 導入されたバージョンは、凍結されたコピーの `package.json` に従った（`2.0.0` に書き換えて確かめた。bun のキャッシュに `2.0.0` が増えた）。
-  - 対象のリポジトリの根に、`bunfig.toml`（`[install] auto = "disable"`）を置くと、`Cannot find package 'ms'` で失敗した。bun が読む設定は、実行時のカレントディレクトリ（対象のリポジトリ）のものである。arsenal のリポジトリの `bunfig.toml` は、使われない。横の作業ツリーでは、その `bunfig.toml` をコミットしただけでは入らず、リモートの基準ブランチに載せると効いた。
+  - 対象のリポジトリの根に、`bunfig.toml`（`[install] auto = "disable"`）を置くと、`Cannot find package 'ms'` で失敗した。bun が読む設定は、実行時のカレントディレクトリ（対象のリポジトリ）のものである。arsenal のリポジトリの `bunfig.toml` は、使われない。横の作業ツリーでは、その `bunfig.toml` をコミットしただけでは入らず、リモートの基準のブランチに載せると効いた。
   - 自動の導入を切ったままで通す方法として、arsenal のリポジトリで `node_modules` を git の追跡に入れる形（`git add -f`）を試し、通った。
 
 ### 結果（結果の受け取り。実機で確かめた事実）
@@ -421,7 +421,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - `--workflow-source` は、定義、コマンド、スクリプトを読む場所を指す。`--cwd` は、実行が作用する場所を指す。前者を指定した場合、`.archon/config.yaml` は、起動した場所（対象のリポジトリ）のものを読む（文書）。この記述は、実機の結果と合った。
 - `--config` で渡せる設定は、`assistant`、`assistants`、`tiers`、`aliases`、`workflows`、`docs.path`、`env` である。`worktree`、`container`、`commands`、`defaults` は、渡せない（文書。`worktree` は、実機でも失敗した）。
 - `worktree.*` は、登録されたリポジトリの設定から読む（文書）。
-- 横の作業ツリーは、リモートの基準ブランチを元に作る。コミットしただけでリモートに載せていない変更は、入らない（文書。`bunfig.toml` で、実機でも見た）。
+- 横の作業ツリーは、リモートの基準のブランチを元に作る。コミットしただけでリモートに載せていない変更は、入らない（文書。`bunfig.toml` で、実機でも見た）。
 - pack の形について、文書に「pack の中のスクリプトは、対象のプロジェクトの `package.json` と `node_modules` に依存しない」とある。実機では、凍結されたコピーの中の `package.json` が、bun の自動の導入に使われた。
 - 凍結されたコピーは、実行の前と、ノードごとに、全体の内容が検査される（文書）。
 

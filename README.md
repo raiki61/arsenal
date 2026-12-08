@@ -21,7 +21,7 @@
 
 bun と Archon は、自動では入れない。
 
-Archon は、固定した版の成果物を取得し、SHA-256 を照合してから入れる（`curl | bash` では入れない。訳は [方式設計書](docs/design.md) の 1.2）。arsenal の場所（clone か、プラグインとして入った場所。プラグインは `~/.claude/plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に入る）の最上位で、次を打つ。プラグインで使うときは、「使い方」の手順 1 で入れた後に打つ。`sha256sum -c` が照合に失敗すると、そこで止まり、入れない。`~/.local/bin` は、`PATH` に入れておく。
+Archon は、固定した版の成果物を取得し、SHA-256 を照合してから入れる（`curl | bash` では入れない。訳は [方式設計書](docs/design.md) の 1.2）。arsenal の場所（clone か、プラグインとして入った場所。プラグインは `~/.claude/plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に入る）の最上位で、次を打つ。`sha256sum -c` が照合に失敗すると、そこで止まり、入れない。`~/.local/bin` は、`PATH` に入れておく。
 
 ```sh
 f=archon-linux-arm64  # 自分の OS と CPU に合う成果物の名前を、ARCHON_VERSION の 3 行目以降から選ぶ
@@ -32,7 +32,7 @@ curl -fL -o "$d/$f" "https://github.com/coleam00/Archon/releases/download/$(head
   install -m 755 "$d/$f" ~/.local/bin/archon
 ```
 
-`ARCHON_VERSION` に行の無い OS と CPU では、照合の値が無いので入れられない（行の足し方は、[方式設計書](docs/design.md) の 1.2）。
+`ARCHON_VERSION` に行の無い OS と CPU では、照合の値が無いので入れられない行を足すのはオーナーである（PR で足す）。
 
 ## 使い方
 
@@ -76,7 +76,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
    bun <arsenal>/engine/launch/arsenal.ts workflow wait <実行 ID> --json
    ```
 
-3. 結果を JSON で取る。まず `status` と `outcome` で成否を見る（終了コードでは分からない。[方式設計書](docs/design.md) の 3.3）。指摘は `findings` の配列に入る（形は `steps/review.yaml` の `output_format`）。質問で止まるワークフローの答え方は、スキル（`skills/run-workflow/SKILL.md`）の 3 にある。
+3. 結果を JSON で取る。まず `status` と `outcome` で成否を見る（終了コードでは分からない。失敗でも 0 になる）。指摘は `findings` の配列に入る（形は `steps/review.yaml` の `output_format`）。質問で止まるワークフローの答え方は、スキル（`skills/run-workflow/SKILL.md`）の 3 にある。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
@@ -100,8 +100,9 @@ bun run workflow-test  # Archon が要る
 
 ## 動かないとき
 
-- `bun run check` が失敗する: 出た行の `error[<検査の名前>]` と、`直し方:` の文に従う。ステップの形が型（組み立ての仕様の 2 章）と違うときは `error[step-has-the-shape]` が出て、ファイル名の後の括弧に、違うキーとその違いが出る（例: `steps/x.yaml（nodes.1.context: 無い）`）。
-- `bun run workflow-test` が失敗する: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` が落ちたら、部品の文が AI のノードに届いていない。ステップの `with:` に部品を並べ忘れていないかを見る（並べていない部品は、検査では見つからない）。`failed to load` は、無いステップ、スクリプト、`returns:` の id を指している（`returns:` は、組み立ての仕様の 5 章）。
+- `bun run check` が失敗する: 整形の違いだけなら、`bun run fix` で直る。arsenal の検査は、`error[<検査の名前>]` の行と `直し方:` の文を出すので、それに従う（Biome、`tsc`、rumdl は、それぞれの道具の形で出す）。ステップの形が型（組み立ての仕様の 2 章）と違うときは `error[step-has-the-shape]` が出て、ファイル名の後の括弧に、違うキーとその違いが出る（例: `steps/x.yaml（nodes.1.context: 無い）`）。
+- `bun run workflow-test` が失敗する: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` が落ちたら、確かめた字がノードに届いていない。ステップの例なら、ステップの `with:` に部品を並べ忘れていないかを見る（並べていない部品は、検査では見つからない）。ワークフローの例なら、ワークフローの `with:` の入力の配線を見る。`failed to load` は、無いステップ、スクリプト、`returns:` の id を指している（`returns:` は、組み立ての仕様の 5 章）。
+- 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。`archon` を直に打つと、arsenal の専用の場所ではなく `~/.archon/` に入る。
 - 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）と 3 章（置き場の決まり）を見る。版が違うときの入れ方は、「必要なもの」。
 - 起動した後に失敗する（AI のノードの失敗、出力の形が合わない、など）: 起動したリポジトリの中で、どのノードがなぜ失敗したかを見る。`workflow logs` は、実行の記録をそのまま出す。実行の状態は `~/.arsenal/archon-home/` にある。
 

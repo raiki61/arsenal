@@ -57,4 +57,4 @@ gh api -X PUT repos/{owner}/{repo}/actions/permissions --input .github/actions-p
 gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/main.json
 ```
 
-適用した後は、GitHub の実際の設定が、ファイルと同じかを確かめる。GitHub は、ファイルに無い項目を既定値で足すことがある。Archon の版の月 1 回の見直し（方式設計書の 1.3）のときにも、突き合わせる。
+適用した後は、GitHub の実際の設定が、ファイルと同じかを確かめる。GitHub は、ファイルに無い項目を既定値で足すことがある。設定を変える PR を出すときにも、突き合わせる。
