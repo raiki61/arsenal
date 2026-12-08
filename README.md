@@ -39,7 +39,7 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
    claude plugin install arsenal --marketplace raiki61/arsenal
    ```
 
-2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「この変更をレビューして」。レビューするのは、いまのブランチが基準のブランチ（リモートの既定のブランチ。ふつうは `main`）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。対象のリポジトリにリモート（`origin`）があり、その `HEAD` が基準のブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。
+2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「この変更をレビューして」。レビューするのは、いまのブランチが基準のブランチ（リモートの既定のブランチ。ふつうは `main`）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。対象のリポジトリにリモート（`origin`）があり、その `HEAD` が基準のブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる。
 
 会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。初めて使うときは、Claude 用のプロバイダーの導入（`provider add claude`）も、スキルが打つ。
 

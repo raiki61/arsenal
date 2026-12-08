@@ -21,7 +21,7 @@ arsenal のワークフローは、起動スクリプトを通してだけ動か
 ## 2. 起動する
 
 ```sh
-bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-worktree <description に書いてある、ほかのオプション> --detach --json
+bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-worktree <ワークフローの YAML の description に書いてある、ほかのオプション> --detach --json
 ```
 
 出力の JSON から、実行 ID を取る。
