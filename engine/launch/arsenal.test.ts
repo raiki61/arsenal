@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const repo = join(import.meta.dir, "..");
+const repo = join(import.meta.dir, "../..");
 const TOKEN = "test-token-0000";
 const FAKE_ARCHON = `#!/bin/sh
 dir=$(dirname "$0")
@@ -37,7 +37,7 @@ afterEach(() => rmSync(tmp, { recursive: true }));
 
 async function launch(args: string[], extra: Record<string, string> = {}) {
   const env: Record<string, string> = { PATH: `${bin}:${process.env.PATH}`, HOME: home, CLAUDE_CODE_OAUTH_TOKEN: TOKEN, ...extra };
-  const child = Bun.spawn([process.execPath, join(repo, "launch/arsenal.ts"), ...args], { env, stdout: "pipe", stderr: "pipe" });
+  const child = Bun.spawn([process.execPath, join(repo, "engine/launch/arsenal.ts"), ...args], { env, stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
   const pick = (prefix: string) =>
     stdout
@@ -76,18 +76,27 @@ test("版が違うと、version-mismatch で終了し、起動しない", async 
   expect(r.stdout).toBe("");
 });
 
-test("workflow run のとき、2 つが足され、ほかは変わらない", async () => {
-  const added = ["--workflow-source", repo, "--config", join(repo, "launch/archon-config.yaml")];
-  for (const [args, expected] of [
-    [
-      ["workflow", "run", "foo", "--input", "x"],
-      ["workflow", "run", "foo", "--input", "x", ...added],
-    ],
+test("workflow run のとき、展開先と設定の 2 つが足され、ほかは変わらない", async () => {
+  for (const [args, before, after] of [
+    [["workflow", "run", "foo", "--input", "x"], ["workflow", "run", "foo", "--input", "x"], []],
     [
       ["workflow", "run", "foo", "--", "text"],
-      ["workflow", "run", "foo", ...added, "--", "text"],
+      ["workflow", "run", "foo"],
+      ["--", "text"],
     ],
-  ] as [string[], string[]][]) {
-    expect((await launch(args)).pick("arg=")).toEqual(expected);
+  ] as [string[], string[], string[]][]) {
+    const got = (await launch(args)).pick("arg=");
+    const source = got[before.length + 1] as string;
+    expect(got).toEqual([...before, "--workflow-source", source, "--config", join(repo, "engine/launch/archon-config.yaml"), ...after]);
+    // 展開先は、ホームの ~/.arsenal/packs/ の下の、中身のハッシュの名前のフォルダで、パックの宣言がある。
+    expect(source).toMatch(new RegExp(`^${join(home, ".arsenal/packs")}/[0-9a-f]{16}$`));
+    expect(existsSync(join(source, "archon-plugin.json"))).toBe(true);
   }
+  // 同じ中身で 2 回起動しても、展開先は 1 つである。
+  expect(readdirSync(join(home, ".arsenal/packs"))).toHaveLength(1);
+});
+
+test("workflow run 以外では、展開しない", async () => {
+  await launch(["workflow", "list"]);
+  expect(existsSync(join(home, ".arsenal/packs"))).toBe(false);
 });

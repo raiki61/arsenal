@@ -1,0 +1,50 @@
+// つなぐコード（scripts/assemble.ts）のテスト。scripts/ の中身は、展開のときにパックへ写るので、テストはここに置く。
+// Archon と同じ渡し方（PACK_DIR と INPUTS_<名前> の環境変数）で起動し、標準出力を見る。
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+let pack: string;
+
+// テスト用の小さい部品。Archon の記号に見える字も、そのまま残ることを確かめる。
+const FACETS: Record<string, string> = {
+  "personas/a": "# 役 A\n",
+  "policies/b": "方針 B。$INPUTS.input と $run.output と {{x}} は、ただの字である。\n",
+  "instructions/c": "手順 C\n",
+};
+
+beforeEach(() => {
+  pack = mkdtempSync(join(tmpdir(), "assemble-"));
+  for (const [name, text] of Object.entries(FACETS)) {
+    mkdirSync(dirname(join(pack, "facets", name)), { recursive: true });
+    writeFileSync(join(pack, "facets", `${name}.md`), text);
+  }
+});
+afterEach(() => rmSync(pack, { recursive: true }));
+
+function assemble(inputs: Record<string, string[]>) {
+  const env = { PATH: process.env.PATH ?? "", PACK_DIR: pack, ...Object.fromEntries(Object.entries(inputs).map(([k, v]) => [`INPUTS_${k}`, JSON.stringify(v)])) };
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "scripts/assemble.ts")], { env });
+  return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
+}
+
+test("with: に書いた順に部品を後ろへ足し、本文を変えずに system と prompt の 2 本を返す", () => {
+  const r = assemble({ SYSTEM: ["personas/a"], PROMPT: ["instructions/c", "policies/b"] });
+  expect(r.code).toBe(0);
+  expect(JSON.parse(r.stdout)).toEqual({
+    system: FACETS["personas/a"],
+    prompt: `${FACETS["instructions/c"]}\n${FACETS["policies/b"]}`,
+  });
+});
+
+test("空の並びは、空の文字列になる", () => {
+  expect(JSON.parse(assemble({ SYSTEM: [], PROMPT: ["personas/a"] }).stdout)).toEqual({ system: "", prompt: FACETS["personas/a"] });
+});
+
+test("無い部品を書くと、失敗して、何も返さない", () => {
+  const r = assemble({ SYSTEM: ["personas/none"], PROMPT: [] });
+  expect(r.code).not.toBe(0);
+  expect(r.stdout).toBe("");
+  expect(r.stderr).toContain("personas/none");
+});
