@@ -818,12 +818,12 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - **子の実行は、親と同じ作業ツリーと基準のブランチを使った**: その場（`--no-worktree`）でも、横の作業ツリー（`--from <ブランチ>`）でも、`isolation:` を書かない子は、親の作業ツリーで動いた（Archon の文書の「omitted: the parent's checkout」と合う）。子は、自分の実行ごとのフォルダ（`$ARTIFACTS_DIR`）を持ち、親と子の `collect` は別々のファイルに書いた。
 - **答えの例では、`workflow:` のノードを、そのノードの id に、呼んだワークフローの結果の形の値を書いて差し替える**。呼んだ先は動かない。Archon の文書（`reference/cli.md` の「`workflow test`」の「Reached runtime `workflow:` sub-runs require an authored stub」）と合う。差し替えた値は、次のノードの文に JSON（空白なし）で入った。差し替えたスクリプトのノードの `with:` の値は、確かめる字（`resolved-text-contains`）の対象にならなかった。
 - **目的の入力**: 入力を渡さないと、`$INPUTS.purpose` は既定の空の字になった（答えの例）。存在しないパスを渡すと、判定のステップは `purpose: unreadable` を返し、目的が要る判定を問いに回した。
-- **目のステップは、ほかの人の道具を呼べた**: ステップの `skills:` に書いた同梱のスキル（`simplify`、`security-review`）と、プラグインのスキル（`pr-review-toolkit:review-pr`）を呼べた。`plugins:` だけを書いたステップでは、プラグインの役（`silent-failure-hunter`、`type-design-analyzer`）を、`Agent` のツールで名指しして動かせた。取り込んだステップの中でも、検証 22 と同じに働いた。
+- **目のステップは、ほかの人の道具を呼べた**: ステップの `skills:` に書いた同梱のスキル（`simplify`、`security-review`）と、プラグインのスキル（`pr-review-toolkit:review-pr`）を呼べた。`plugins:` だけを書いたステップでは、AI が、手順の観点に合うプラグインの役（`silent-failure-hunter`、`type-design-analyzer`）を選び、`Agent` のツールで動かした。役の名前は、AI に渡す文には無い。取り込んだステップの中でも、検証 22 と同じに働いた。
 - **道具を呼べないと、目は `tool-not-called` を返した**: 黙った失敗の目から `plugins:` を外すと、ノードは成功し、目は状態 `tool-not-called` と訳を返し、自分で見た指摘を代わりに返さなかった。
 - **プラグインが入っていないと、名指しした目だけが AI を呼ぶ前に止まり、ほかの目は最後まで動いてから、ワークフローが失敗した**。理由は、`workflow get <親の実行 ID> --verbose` に、止まった目のノードと「`Claude plugin not installed: pr-review-toolkit@claude-plugins-official`」まで出た。結果の JSON には出なかった。
 - **既定のプラグインの一覧の名前は、環境で違った**: 使い捨ての HOME の Claude Code 2.1.339 では、既定の一覧が `anthropic-plugin-directory` で、`pr-review-toolkit@claude-plugins-official` は入れられなかった。`claude plugin marketplace add anthropics/claude-plugins-official` で一覧を足すと、この名前で入った。
 - **`review-pr` が動かす役は、目の手順の文で変わった**: 手順が「欠陥の観点」を先に言うと、役を 1 つ（`code-reviewer`）しか動かさなかった。道具の観点の全部で見させる文にすると、6 つの役を動かした。
-- **`security-review` の目（`Bash` とサンドボックス）を含む実行の前後で、対象の作業ツリーは変わらなかった**（`scripts/tree-state.ts` の比べと、手元での `HEAD`、`git status --porcelain`、`git diff`、`git stash list`、全ファイルのハッシュの比べ）。
+- **`security-review` の目（`Bash` とサンドボックス）を含む実行の前後で、対象の作業ツリーは変わらなかった**（`scripts/tree-state.ts` の比べと、手元での `HEAD`、`git status --porcelain`、`git diff`、`git stash list`、全ファイルのハッシュの比べ。この実行のときの `tree-state` は、stash の一覧も見ていた）。
 
 ### 未確認の点
 

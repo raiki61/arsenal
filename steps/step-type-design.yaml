@@ -1,4 +1,4 @@
-# ステップ「type-design の目」。型の設計の目。pr-review-toolkit の役 type-design-analyzer を、名指しで動かす。
+# ステップ「type-design の目」。型の設計の目。pr-review-toolkit を名指しし、観点に合う役（type-design-analyzer）を AI が選んで動かす。
 # 道具の名前は、このファイルにだけ書く（方式設計書の 5.1）。道具を呼べたかは、出力の status で返させる。呼べなくてもノードは失敗しないため（検証 22）。
 name: step-type-design
 description: One eye for type design. Runs the type-design-analyzer agent of pr-review-toolkit on the change and returns its findings. Reads only.

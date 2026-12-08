@@ -45,7 +45,7 @@ test.each([
   ["追跡していないファイルの中身", () => write("new.txt", "new\nagain\n")],
   ["追跡していないファイルを足す", () => write("other.txt", "x\n")],
   ["commit", () => git("commit", "-qam", "c")],
-  ["stash", () => git("stash", "push", "-q")],
+  ["stash に積む（作業ツリーから変更が消える）", () => git("stash", "push", "-q")],
 ])("%s が変わると、前の値と比べて失敗する", (_, change) => {
   const before = state();
   change();
