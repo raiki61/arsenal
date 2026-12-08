@@ -46,7 +46,7 @@ nodes:
 
 この形は、検査が正本である（`engine/lint/rules.ts` の `step-has-the-shape`）。外れると、`bun run check` が、違う場所と直し方を出す。人が書くのは、`name:` の `<名前>`（ファイル名と同じ `step-<名前>`）、`inputs.input.description` の文、`with:` に並べる部品、`run` の `model`、`allowed_tools`、`output_format`、それと `description` の文だけである。型に無いキー（`denied_tools`、`skills`、`sandbox` など。方式設計書の 2.8 の表と、その下の箇条書き）が要るステップを作るときは、検査の型（`engine/lint/rules.ts` の `stepForm`）と、この例を一緒に広げる。
 
-`output_format` の項目は、短い値（数、真偽、ID、1 行の文字列）なら、型を付けてそのまま返させる。1 行に縛る `pattern`（`steps/step-review.yaml` の例）は、この短い値にだけ付ける。複数行の文章は、開発ルール 2.2 のとおり、ファイルに書かせてパスを返させる。ファイルを書かせるには、`allowed_tools` に書くツールが要る。
+`output_format` の項目は、短い値（数、真偽、ID、1 行の文字列）なら、型を付けてそのまま返させる。1 行に縛る `pattern`（`steps/step-review.yaml` の例）は、この短い値にだけ付ける。複数行の文章も、開発ルール 2.2 のとおり、`output_format` の文字列で返させる（`pattern` を付けない）。ファイルを書かせるために、`allowed_tools` に書くツールを足さない。
 
 型にした理由と、検査の外の決まり:
 
