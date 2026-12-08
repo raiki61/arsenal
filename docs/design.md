@@ -33,11 +33,11 @@
 - **ワークフロー**: 呼び出し元が、名前を 1 つ指定して起動できる単位 1 つ。Archon の書式で、ノードとその接続で構成し、YAML で書く（書ける物は開発ルール 4.2）。ワークフローは、ほかのワークフローを呼べる（`workflow:` のノード）。ステップと部品は、ワークフローを組み立てる物で、ワークフローではない。GitHub Actions の物は「GitHub Actions のワークフロー」と呼び分ける（Archon に同梱の物は、下の「同梱ワークフロー」）。
 - **AI のノード**: AI を呼ぶノード。ステップの中の `run` がこれに当たる。ステップ（`steps/` の 1 枚）とは別の物である。
 - **パック（pack）**: Archon がワークフロー定義をまとめて配布する単位。
-- **ステップ**: ワークフローの中の作業 1 つ。arsenal では、部品をつなぐノードと AI のノードの 2 つからなる、Archon の取り込める小さなワークフロー 1 枚として書く（`steps/`。2.1）。
+- **ステップ**: ワークフローの中の作業 1 つ。arsenal では、部品をつなぐノードと AI のノードの 2 つからなる、Archon の書式の YAML 1 枚として書き、ワークフローから取り込む（`include:`）（`steps/`。2.1）。
 - **部品（ファセット、facet）**: AI に渡すプロンプトの部品となる、固定の文。役（persona）、知識（knowledge）、方針（policy）、手順（instruction）の 4 種類のファイルに分ける（`facets/`）。
 - **レビュー観点**: レビューや検証で、何を確かめるかを書いたもの 1 つ。知識の部品の一種として扱う。
 - **つなぐコード**: ステップの `with:` に書いた部品を、書いた順に並べるだけのスクリプト（`engine/scripts/assemble.ts`。2.1）。
-- **展開、展開先**: 動かす直前に、置き場から Archon の読める平らな形を作ること（`engine/expand/`）。作った物を展開先と呼ぶ（全体構成）。
+- **展開、展開先**: 動かす直前に、置き場と `engine/scripts/` から Archon の読める平らな形を作ること（`engine/expand/`）。作った物を展開先と呼ぶ（全体構成）。
 - **ゲート（gate）**: 合否を判定するコード。
 - **AI のアダプター**: Claude Code に依存する部分。一覧は 2.8 にある。AI を替えたときに、作り直すのはここだけにする。
 - **実行環境の注意**: 特定のモデルや実行ツールにだけ必要な、プロンプトに入れる文（`facets/runtime-notes/`。2.6）。
@@ -53,7 +53,7 @@
 - **質問**: ワークフローが人（使う人）の判断を必要とするときに出す、選択肢と推奨案つきの確認事項。
 - **置き場**: ワークフローを読んだり足したりするときに触る 4 つのフォルダ。`workflows/`、`steps/`、`facets/`、`tests/` を指す（全体構成の「置き場と依存の向き」）。
 - **答えの例**: AI を呼ばずにワークフローとステップの配線を確かめるための、各ノードの出力の例（Archon の `workflow test` の fixtures。`tests/`）。`bun run workflow-test` で動かす。`bun run test` が動かすのは `engine/` の下のコードのテストで、答えの例ではない。
-- **資産**: 使うほど貯まる物。一覧は 6.1 にある（ワークフロー、ステップ、部品、答えの例、つなぐコードとゲート、合成したテストケース、目標値、非公開の記録）。
+- **資産**: 使うほど貯まる物。一覧は 6.1 にある。
 - **同梱ワークフロー**: Archon 本体のリポジトリに入っている、開発用のワークフロー一式。Archon の作者側の書き方の実例として参照する。
 - **公開ファクトリー**: Archon の作者が公開しているワークフローのパック（dynamous-community/archon-software-factory）。issue の受付からマージまでを自動で進める。
 - **旧ファクトリー**: arsenal の前にオーナーが作った、修正用のワークフローの仕組み（works-factory。アーカイブ済み）。
@@ -126,11 +126,11 @@ docs/
 - **置き場**（`workflows/`、`steps/`、`facets/`、`tests/`）は、定義と文とデータだけである。コードを含まない。
 - **`engine/`** は、仕組みのコードである。
   - `engine/launch/`: 起動スクリプトと、Archon に渡す設定、答えの例を動かす `workflow-test.ts`。起動スクリプトのコードが知っているのは、Archon の引数と環境変数、展開の入口だけである。Claude Code の設定の範囲の指定は、Archon に渡す設定（`archon-config.yaml`）に書く。
-  - `engine/expand/`: 展開。置き場を読み、展開先を書くだけである。
+  - `engine/expand/`: 展開。置き場と `engine/scripts/` を読み、展開先を書くだけである。
   - `engine/scripts/`: ステップやワークフローの `script:` から呼ぶスクリプト。つなぐコード（`assemble.ts`）と、AI を呼ばない処理（合否判定のコードを含む）を置く。外部のパッケージに依存しない（開発ルール 4.6）。
   - `engine/lint/`: ルールを守らせる検査。`tests/` を除く置き場と、`engine/` を読む。どこからも参照されない。手元では `bun run check` で実行する（7.1）。
-- 参照の向きは、起動スクリプト（と `workflow-test.ts`）→ 展開 → 置き場の 1 方向である。置き場から `engine/` を参照するのは、ワークフローとステップの `script:` の名前だけである。
-- Archon に依存するのは、ワークフローとステップの YAML、`tests/` の答えの例、`engine/launch/`、`engine/expand/`、`engine/scripts/` の受け取り方（環境変数の名前）と、Archon のコマンドを書いた所（スキル、README の手順、CI。1.3）である。部品（`facets/`）は、Archon に依存しない。Archon をやめる場合に書き直すのは、部品以外である。Claude Code に依存する部分（AI のアダプター）は、2.8 にある。
+- 参照の向きは、起動スクリプト（と `workflow-test.ts`）→ 展開 → 置き場（と `engine/scripts/`）の 1 方向である。置き場から `engine/` を参照するのは、ワークフローとステップの `script:` の名前と、ステップの `model` に書くモデルの別名（`engine/launch/archon-config.yaml`）だけである。
+- Archon に依存するのは、ワークフローとステップの YAML、`tests/` の答えの例、`engine/launch/`、`engine/expand/`、`engine/scripts/` の受け取り方（環境変数の名前）と、Archon のコマンドや動きを書いた所である。一覧の正本は、1.3 の手順 3 の 2 である。部品（`facets/`）は、Archon に依存しない。Archon をやめる場合に書き直すのは、部品以外である。Claude Code に依存する部分（AI のアダプター）は、2.8 にある。
 
 仕組み（`engine/`）を薄く保つための決まりは、[開発ルール](rules.md) の 4 章に書いた。Archon の動かし方（起動、動かす場所）は、3.3 にまとめた。
 
@@ -167,14 +167,14 @@ Archon にないため、arsenal が持つ機能:
 Archon は v1 未満で、互換性を保証しない（メンテナーの方針「Before v1, a breaking change that needs a manual step from users is acceptable.」Archon の issue 4438）。リリースの間が数日しか空かないこともある。
 
 1. 開発ブランチには追従しない。更新するのは、必要な機能かセキュリティ修正が出たときと、月 1 回の定期見直しのときだけにする。
-2. 更新は専用の PR 1 本で行う。その PR には、版の更新と、それに合わせた直し（3 の 2）だけを入れ、関係しない変更を混ぜない。
+2. 更新は専用の PR 1 本で行う。その PR には、版の更新と、それに合わせた直しと記録（3 の 2〜5）だけを入れ、関係しない変更を混ぜない。
 3. 更新 PR の手順:
    1. リリースノートの Breaking と Changed を読み、影響する箇所を洗い出す。
-   2. `workflows/`、`steps/`、`tests/`、`engine/` と、Archon のコマンドを書いたスキル（`skills/run-workflow/SKILL.md`）、README の手順、CI の Archon の入れ方（`.github/workflows/check.yml`）を修正する。
+   2. `workflows/`、`steps/`、`tests/`、`engine/` と、Archon のコマンドを書いたスキル（`skills/run-workflow/SKILL.md`）、README の手順、CI の Archon の入れ方（`.github/workflows/check.yml`）、Archon のコマンドや動きを書いた文書（`docs/`。確かめ直した結果は検証記録へ）を修正する。
    3. AI を呼ばない答えの例（`tests/`）を、`bun run workflow-test` で実行する。あわせて、手元でワークフロー 1 本を通しで動かす。CI では AI を呼ばない（7.1）。
    4. 設計が頼っている動きのうち、Archon の文書に無いもの（[検証記録](trials.md) の検証 7 から検証 14。設定の切り離し、書き込みの禁止、定義を読む場所、再開、別のリポジトリからの呼び出し、止まった実行の再開と展開先など）を、新しい版で確かめ直す（開発ルール 4.4）。
    5. バージョン、影響した変更、修正箇所、かかった工数を記録する。記録の置き先は、まだ無い。最初の更新のときに作る。
-4. 部品（`facets/`）には、コードを置けない（検査が正本。`engine/lint/rules.ts` の `content-is-not-code`）。部品は Archon の記法に依存しないので（2.3）、Archon の版に左右されない。互換性が壊れたときに修正が必要になる範囲は、部品の外（`workflows/`、`steps/`、`tests/`、`engine/`、Archon のコマンドを書いたスキルと README）に限られる。
+4. 部品（`facets/`）には、コードを置けない（検査が正本。`engine/lint/rules.ts` の `content-is-not-code`）。部品は Archon の記法に依存しないので（2.3）、Archon の版に左右されない。互換性が壊れたときに修正が必要になる範囲は、部品の外（3 の 2 の一覧）に限られる。
 
 ## 2. プロンプトの構成と、値の受け渡し
 
