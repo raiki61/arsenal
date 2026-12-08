@@ -3,9 +3,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const env = (name: string): string => {
+const env = (name: string, why = ""): string => {
   const value = process.env[name];
-  if (value === undefined || value === "") throw new Error(`collect: ${name} is not set`);
+  if (value === undefined || value === "") throw new Error(`collect: ${name} is not set.${why}`);
   return value;
 };
 // git diff --no-index は、差があると終了コード 1 を返すので、ok で許す。
@@ -16,7 +16,9 @@ const git = (args: string[], ok = [0]): string => {
 };
 process.chdir(git(["rev-parse", "--show-toplevel"]).trim()); // ls-files は今いるフォルダの下しか見ないので、根に移る
 // Archon は作業ツリーをリモートの基準のブランチから作る。手元の基準のブランチが古いとほかの人の変更が混ざるので、リモートを先に使う。
-const name = env("BASE_BRANCH");
+const noBase =
+  " Archon could not find the base branch: the repository has no remote, or the remote's HEAD points to a branch that does not exist. Fix: add a remote and make its HEAD point to the base branch (on a bare repository, git --git-dir <remote> symbolic-ref HEAD refs/heads/<branch>; on GitHub, the default branch), then check it with git ls-remote --symref origin HEAD.";
+const name = env("BASE_BRANCH", noBase);
 const base = git(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${name}`], [0, 1]) === "" ? name : `origin/${name}`;
 const fork = git(["merge-base", base, "HEAD"]).trim();
 const untracked = git(["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean);

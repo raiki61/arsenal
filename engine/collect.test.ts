@@ -25,8 +25,8 @@ afterEach(() => {
   rmSync(work, { recursive: true });
 });
 
-function collect(cwd = repo) {
-  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "scripts/collect.ts")], { cwd, env: { ...env(), BASE_BRANCH: "main", ARTIFACTS_DIR: work } });
+function collect(cwd = repo, base = "main") {
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "scripts/collect.ts")], { cwd, env: { ...env(), BASE_BRANCH: base, ARTIFACTS_DIR: work } });
   return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
 }
 const diff = (cwd = repo) => {
@@ -90,4 +90,13 @@ test("変更が無いと、レビューする変更が無いと言って失敗�
   expect(r.code).not.toBe(0);
   expect(r.stdout).toBe("");
   expect(r.stderr).toContain("collect: no change to review: ");
+});
+
+test("Archon が基準のブランチを渡さないと、訳と直し方を言って失敗し、何も返さない", () => {
+  write("new.md", "new line\n");
+  const r = collect(repo, "");
+  expect(r.code).not.toBe(0);
+  expect(r.stdout).toBe("");
+  expect(r.stderr).toContain("collect: BASE_BRANCH is not set. Archon could not find the base branch");
+  expect(r.stderr).toContain("Fix: ");
 });
