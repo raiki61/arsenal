@@ -49,6 +49,36 @@ const configDir = (dir: string): Rule => ({
   added,
 });
 
+// ステップやワークフローの script: から呼ぶスクリプトの置き場。つなぐコード（engine/assemble/）と、ワークフローのスクリプト（scripts/）。
+// どちらも、展開で同じ所（.shared/scripts/）へ写るので、同じ検査をかける。
+const SCRIPTS = ["engine/assemble", "scripts"];
+const addedForScripts = "2026-12-09"; // ワークフローのスクリプトを engine/ から根の scripts/ へ分けたとき
+
+const noPackages = (dir: string): Rule => ({
+  id: "scripts-no-packages",
+  dir,
+  files: SOURCE,
+  forbid: /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'`](?!node:|archon:|\.\/(?!\.\.))/,
+  message: `${dir}/ が、外部のパッケージを読み込んでいる。理由: 展開先にも、Archon が写すコピーにも node_modules は無く、対象のリポジトリによって実行時に失敗する。`,
+  note: `直し方: 標準の機能（node: で始まる物）と、${dir}/ の中のファイルだけで書く。Archon が渡す archon:script は使ってよい（Archon の文書の guides/script-nodes.md）。`,
+  fact: "外部のパッケージが解決できるかは、bun の自動の導入と、作業の対象のリポジトリの側の bun の設定に左右され、対象によって失敗した（docs/trials.md の検証 11）。",
+  premise: "Archon が、パックの依存のパッケージを入れるようになったら外せる。",
+  added: addedForLayout,
+});
+
+const staysThin = (dir: string): Rule => ({
+  id: "scripts-stay-thin",
+  dir,
+  files: SOURCE,
+  maxLines: 40,
+  per: "file",
+  message: `${dir}/ の中のスクリプトが、1 本で 40 行を超えた。理由: ステップから呼ぶスクリプトは、部品を並べる、合否を判定するなど、1 つの役目だけに保つ。AI への文の組み立てに判断や整形が入ると、プロンプトを読んでも AI に渡る物が分からなくなる。`,
+  note: "直し方: AI への文に関わる判断は、部品（facets/）か Archon の機能に移す。役目が 2 つあるなら、スクリプトを分ける。",
+  fact: "arsenal の前の設計で、部品を並べるだけの組み立てが、値の仕分け、確かめ、字数の上限を持って 137 行に育った（issue #23）。",
+  premise: "ステップから呼ぶスクリプトが要らなくなったら外せる。",
+  added: addedForLayout,
+});
+
 // ---- YAML の構造を見る検査 ----
 // 決まった形は、許す形を書き、それと違う所を 1 つずつ返す。対応表のキーは、過不足を両方とも違いにする。
 // 関数は、その値を調べて違いを返す。並びは、同じ長さで、順に比べる。それ以外の値は、同じ値かを比べる。
@@ -148,17 +178,16 @@ export const rules: Rule[] = [
     added,
   },
   configDir("workflows"),
-  configDir("engine/scripts"),
+  ...SCRIPTS.flatMap((dir) => [configDir(dir), noPackages(dir), staysThin(dir)]),
   {
-    id: "scripts-no-packages",
-    dir: "engine/scripts",
-    files: SOURCE,
-    forbid: /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'`](?!node:|archon:|\.\/(?!\.\.))/,
-    message: "engine/scripts/ が、外部のパッケージを読み込んでいる。理由: 展開先にも、Archon が写すコピーにも node_modules は無く、対象のリポジトリによって実行時に失敗する。",
-    note: "直し方: 標準の機能（node: で始まる物）と、engine/scripts/ の中のファイルだけで書く。Archon が渡す archon:script は使ってよい（Archon の文書の guides/script-nodes.md）。",
-    fact: "外部のパッケージが解決できるかは、bun の自動の導入と、作業の対象のリポジトリの側の bun の設定に左右され、対象によって失敗した（docs/trials.md の検証 11）。",
-    premise: "Archon が、パックの依存のパッケージを入れるようになったら外せる。",
-    added: addedForLayout,
+    id: "code-is-typescript",
+    dir: "scripts",
+    allow: /\.ts$/,
+    message: "scripts/ に、TypeScript 以外のファイルがある。理由: スクリプトの検査（行数、外部のパッケージの読み込み）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。",
+    note: "直し方: スクリプトは .ts で書く。テストは engine/ に置く（scripts/ の中身は、展開でパックへ写るため）。",
+    fact: "この検査を構文の道具で書いていたとき、道具が見ない書き方が、検査をすり抜けた（検査を入れた PR のレビューで見つかった）。",
+    premise: "コードの検査を、ほかの言語にも広げたら外せる。",
+    added: addedForScripts,
   },
   {
     id: "launch-stays-small",
@@ -182,19 +211,6 @@ export const rules: Rule[] = [
     note: `直し方: 足した処理を、置き場の決まりか Archon の機能に移せないかを先に調べる。${notSplit}`,
     fact: "旧ファクトリーは、もっともらしい理由でオプションと構造を 1 つずつ足し続け、減らす力が働かなかった。",
     premise: "Archon が、ワークフロー、ステップ、部品を分けた置き場を、そのまま読めるようになったら外せる（Archon の issue #7302）。",
-    added: addedForLayout,
-  },
-  {
-    id: "scripts-stay-thin",
-    dir: "engine/scripts",
-    files: SOURCE,
-    maxLines: 40,
-    per: "file",
-    message:
-      "engine/scripts/ の中のスクリプトが、1 本で 40 行を超えた。理由: ステップから呼ぶスクリプトは、部品を並べる、合否を判定するなど、1 つの役目だけに保つ。AI への文の組み立てに判断や整形が入ると、プロンプトを読んでも AI に渡る物が分からなくなる。",
-    note: "直し方: AI への文に関わる判断は、部品（facets/）か Archon の機能に移す。役目が 2 つあるなら、スクリプトを分ける。",
-    fact: "arsenal の前の設計で、部品を並べるだけの組み立てが、値の仕分け、確かめ、字数の上限を持って 137 行に育った（issue #23）。",
-    premise: "ステップから呼ぶスクリプトが要らなくなったら外せる。",
     added: addedForLayout,
   },
   ...structural,

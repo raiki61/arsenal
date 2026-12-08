@@ -1,4 +1,4 @@
-// 差分を集めるスクリプト（engine/scripts/collect.ts）のテスト。engine/scripts/ の中身は、展開のときにパックへ写るので、テストはここに置く。
+// 差分を集めるスクリプト（scripts/collect.ts）のテスト。scripts/ の中身は、展開のときにパックへ写るので、テストはここに置く。
 // ワークフローの答えの例（tests/workflows/review-change/）は、このノードを差し替えるので、ここの処理は通らない。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 function collect(cwd = repo, base = "main") {
-  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "scripts/collect.ts")], { cwd, env: { ...env(), BASE_BRANCH: base, ARTIFACTS_DIR: work } });
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "../scripts/collect.ts")], { cwd, env: { ...env(), BASE_BRANCH: base, ARTIFACTS_DIR: work } });
   return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
 }
 const diff = (cwd = repo) => {

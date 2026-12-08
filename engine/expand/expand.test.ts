@@ -14,7 +14,8 @@ const SOURCE: Record<string, string> = {
   "steps/step-greet.yaml": "name: step-greet\n",
   "facets/personas/friend.md": "# 友人\n\n$INPUTS.input は変数ではなく文である。\n",
   "facets/instructions/greet.md": "挨拶する。\n",
-  "engine/scripts/assemble.ts": "export {};\n",
+  "engine/assemble/assemble.ts": "export {};\n",
+  "scripts/hello.ts": "export {};\n",
   "tests/workflows/hello/ok.stubs.yaml": "nodes: {}\n",
   "tests/steps/step-greet/ok.stubs.yaml": "nodes: { run: {} }\n",
   // エディターや OS が作るファイルは、写らず、止めもしない。
@@ -64,7 +65,8 @@ test("対応の表どおりに、中身を変えずに写り、入口は workflo
     "step-greet/fixtures/ok.stubs.yaml": SOURCE["tests/steps/step-greet/ok.stubs.yaml"],
     "facets/personas/friend.md": SOURCE["facets/personas/friend.md"],
     "facets/instructions/greet.md": SOURCE["facets/instructions/greet.md"],
-    ".shared/scripts/assemble.ts": SOURCE["engine/scripts/assemble.ts"],
+    ".shared/scripts/assemble.ts": SOURCE["engine/assemble/assemble.ts"],
+    ".shared/scripts/hello.ts": SOURCE["scripts/hello.ts"],
   });
 });
 
@@ -118,6 +120,7 @@ test("置き場の決まりの外のファイルがあると、展開せずに�
     ["tests/a.yaml"],
     ["tests/other/hello/a.yaml"],
     ["workflows/step-greet.yaml", "step-greet/step-greet.yaml"],
+    ["scripts/assemble.ts", ".shared/scripts/assemble.ts"],
   ];
   for (const [file, error = file] of cases) {
     const bad = join(tmp, `bad-${file.replaceAll("/", "-")}`);

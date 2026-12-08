@@ -44,7 +44,8 @@ function layout(repo: string): Entry[] {
     ...steps.map(([name, body]): Entry => [yamlIn(name), body]),
     ...fixtures(repo, { workflows: workflows.map(([name]) => name), steps: steps.map(([name]) => name) }),
     ...copy("facets", "facets"),
-    ...copy("engine/scripts", ".shared/scripts"),
+    ...copy("engine/assemble", ".shared/scripts"), // つなぐコードと、ワークフローのスクリプトは、同じ所に写る
+    ...copy("scripts", ".shared/scripts"),
     ["archon-plugin.json", Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)],
   ];
   all.sort(byPath);

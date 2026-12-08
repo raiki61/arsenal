@@ -1,6 +1,6 @@
 # プロンプト組み立ての仕様
 
-- ステータス: 実装済み（つなぐコードは `engine/scripts/assemble.ts`）。型が固定した版の Archon で通しで動くことは、実機で確かめてある（[検証記録](../trials.md) の検証 13）。
+- ステータス: 実装済み（つなぐコードは `engine/assemble/assemble.ts`）。型が固定した版の Archon で通しで動くことは、実機で確かめてある（[検証記録](../trials.md) の検証 13）。
 - 位置づけ: [方式設計書](../design.md) の 2 章で決めた方式を、ステップを書く人のための決まりとして具体化したもの。方式を選んだ理由は方式設計書にある。
 - 読み手: ワークフロー（`workflows/`）、ステップ（`steps/`）、部品（`facets/`）、答えの例（`tests/`）を書く人と、つなぐコードを保守する人。
 - 用語: 方式設計書の「用語」にある（ステップ、部品、つなぐコードなど）。Archon は、ワークフロー実行ツールである。
@@ -61,7 +61,7 @@ nodes:
 
 ## 3. つなぐコード
 
-- `engine/scripts/assemble.ts` の 1 本である。ステップの `script: assemble` から呼ばれる。
+- `engine/assemble/assemble.ts` の 1 本である。ステップの `script: assemble` から呼ばれる。
 - `with:` の `system` と `prompt` に書いた部品を、書いた順に後ろへ足し、`{ system, prompt }` の 2 本を JSON で返す。部品の間には改行を 1 つ挟む。部品の本文は変えない。
 - 部品の名前は、`facets/` からの、拡張子を除いたパスで書く（例: `personas/reviewer`）。展開先を Archon が写したコピーの根（`PACK_DIR`）の `facets/<名前>.md` を読む。
 - 無い部品を書くと、失敗して何も返さない。Archon は、そのステップを失敗にし、AI は呼ばれない。
@@ -91,7 +91,7 @@ nodes:
     with: { input: $collect.output }
 ```
 
-- 置き場所は `workflows/<名前>.yaml` とする。AI を呼ばないスクリプト（例の `collect`）は、`engine/scripts/` に置く。取り込むステップとスクリプトが無いと、Archon が読み込みで止める（`bun run workflow-test` が失敗する）。
+- 置き場所は `workflows/<名前>.yaml` とする。AI を呼ばないスクリプト（例の `collect`）は、`scripts/` に置く（`<名前>.ts`。展開で、つなぐコードと同じ所に写るので、`assemble` という名前は使えない）。取り込むステップとスクリプトが無いと、Archon が読み込みで止める（`bun run workflow-test` が失敗する）。
 - `returns:` には、ワークフローの結果として返すノードの id を書く（例では `review`）。無い id を書くと、Archon が読み込みで止める（`bun run workflow-test` が失敗する）。
 - ワークフローの答えの例の置き先は、起動スクリプトの仕様の 3 章にある。書き方は 6 章にある。
 
