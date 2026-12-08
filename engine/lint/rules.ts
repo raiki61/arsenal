@@ -42,7 +42,7 @@ const configDir = (dir: string): Rule => ({
   files: /./,
   forbid: /CLAUDE_CONFIG_DIR/,
   message:
-    "ワークフローと、そこから呼ぶスクリプトに、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダは呼び出し元が決める。arsenal の中で替えると、呼び出し元のログインが AI のステップから見えなくなる。",
+    "ワークフローと、そこから呼ぶスクリプトに、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダは呼び出し元が決める。arsenal の中で替えると、呼び出し元のログインが AI のノードから見えなくなる。",
   note: "直し方: この記述を消す。設定フォルダは呼び出し元が決め、arsenal の中では替えない（docs/specs/launch.md の 3 章）。",
   fact: "起動スクリプトが設定フォルダを専用の場所に向け直していたときは、呼び出し元のログインが使えず、認証を渡す仕組みを arsenal が持つことになった（docs/design.md の「全体構成」の、分ける理由）。",
   premise: "Claude Code が、設定とログインを別の場所に持つようになったら見直す。",
@@ -166,7 +166,7 @@ export const rules: Rule[] = [
     files: SOURCE,
     maxLines: 100,
     per: "dir",
-    message: "engine/launch/ のコードの合計が 100 行を超えた。理由: 起動スクリプトは、環境を整えて Archon に渡すだけの部品に保つ。",
+    message: "engine/launch/ のコードの合計が 100 行を超えた。理由: 起動スクリプトは、環境を整えて Archon に渡すだけに保つ。",
     note: `直し方: 足した処理を、Archon の設定でできないかを先に調べる。${notSplit}`,
     fact: "旧ファクトリーは、起動の処理でホームディレクトリまで向け直し、鍵の保管場所の探索や git の設定の扱いなど、周辺の処理が増えた。",
     premise: "起動スクリプトをやめたら外せる。",

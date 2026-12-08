@@ -1,7 +1,7 @@
 name: check
 
-# マージ前の検査。軽い検査（bun run check）と、テスト（bun run test）を走らせる。
-# テストは、手元では実行せず、ここで実行する（理由は AGENTS.md）。
+# マージ前の検査。ジョブは 3 つ: lint（bun run check と bun run test）、workflow-test（答えの例）、ci（結果のまとめ）。
+# テストは、手元では全部を実行せず、ここで実行する（理由は docs/rules.md の冒頭）。
 # パスでは絞らない。絞ると、走らなかったときに必須チェックが待ちのまま残り、マージが止まる。
 on:
   pull_request:
@@ -51,7 +51,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      # 固定した版の Archon を、SHA-256 を照合してから入れる。手順は docs/design.md の 1.2 と同じ。
+      # 固定した版の Archon を、SHA-256 を照合してから入れる。手順は README の「必要なもの」と同じ（理由は docs/design.md の 1.2）。
       - name: Archon を入れる
         run: |
           f=archon-linux-arm64

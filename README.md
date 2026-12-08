@@ -4,23 +4,38 @@
 
 ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更のレビュー）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。ファセットとも呼ぶ。`facets/` の Markdown）。
 
-使う人が読むのは、次の 3 つである。`engine/`（展開、起動、つなぐコード、検査の仕組み）は、次の 2 つを除いて読まなくてよい: AI を呼ばないスクリプト（`engine/scripts/`。例: 差分を集める `collect.ts`）と、モデルの別名（`engine/launch/archon-config.yaml`）。
+使う人が読んで書くのは、次の 4 つの置き場である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
 
-- `workflows/<名前>.yaml`: ワークフロー。何を、どの順でやるか
-- `steps/<名前>.yaml`: ステップ。どの部品を並べ、何を返すか
-- `facets/`: AI に渡す文（役・知識・方針・手順）の Markdown
+- `workflows/`: ワークフロー
+- `steps/`: ステップ
+- `facets/`: 部品
+- `tests/`: 答えの例（AI を呼ばずに配線を確かめる）
+
+`engine/`（展開、起動、つなぐコード、検査の仕組み）は、次の 2 つを除いて読まなくてよい: AI を呼ばないスクリプト（`engine/scripts/`。例: 差分を集める `collect.ts`）と、モデルの別名（`engine/launch/archon-config.yaml`）。
 
 ## 必要なもの
 
 - [bun](https://bun.sh/): 起動スクリプトと検査を動かす。版は、`.bun-version` が正本である。
-- [Archon](https://github.com/coleam00/Archon): ワークフローを動かす。版は、`ARCHON_VERSION` が正本である。入れ方は、[方式設計書](docs/design.md) の 1.2 の手順に従う（SHA-256 を照合してから入れる）。
+- [Archon](https://github.com/coleam00/Archon): ワークフローを動かす。版は、`ARCHON_VERSION` が正本である。入れ方は、下の手順に従う。
 - Claude の認証: ワークフローの中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.8）。認証は、普通のログインか、環境変数で用意する。arsenal は、呼び出し元の物をそのまま使い、方法を決めない（[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。
 
 bun と Archon は、自動では入れない。
 
+Archon は、固定した版の成果物を取得し、SHA-256 を照合してから入れる（`curl | bash` では入れない。訳は [方式設計書](docs/design.md) の 1.2）。arsenal の置き場（clone か、プラグインとして入った場所）の最上位で、次を打つ。`sha256sum -c` が照合に失敗すると、そこで止まり、入れない。`~/.local/bin` は、`PATH` に入れておく。
+
+```sh
+f=archon-linux-arm64  # ARCHON_VERSION の 3 行目以降にある成果物の名前
+d=$(mktemp -d)
+curl -fL -o "$d/$f" "https://github.com/coleam00/Archon/releases/download/$(head -n 1 ARCHON_VERSION)/$f" &&
+  grep "  $f\$" ARCHON_VERSION | (cd "$d" && sha256sum -c -) &&
+  install -m 755 "$d/$f" ~/.local/bin/archon
+```
+
+`ARCHON_VERSION` に行の無い OS と CPU では、照合の値が無いので入れられない（行の足し方は、[方式設計書](docs/design.md) の 1.2）。
+
 ## 使い方
 
-arsenal は、Claude Code のプラグインとして入れて、会話から使う。arsenal を clone する必要も、対象のリポジトリに arsenal を入れる必要もない。先に「必要なもの」の bun と Archon を入れておく（Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まる。入れ方は [方式設計書](docs/design.md) の 1.2）。
+arsenal は、Claude Code のプラグインとして入れて、会話から使う。arsenal を clone する必要も、対象のリポジトリに arsenal を入れる必要もない。先に「必要なもの」の bun と Archon を入れておく（Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まる。入れ方は「必要なもの」）。
 
 1. 入れる。端末で次を打つ。
 
@@ -86,8 +101,8 @@ bun run workflow-test  # Archon が要る
 
 - `bun run check` が失敗する: 出た行の `error[<検査の名前>]` と、`直し方:` の文に従う。ステップの形の違いは `step-has-the-shape` で、括弧の中に違う場所が出る。
 - `bun run workflow-test` が失敗する: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` が落ちたら、部品の文が AI のノードに届いていない。ステップの `with:` に部品を並べ忘れていないかを見る（並べていない部品は、検査では見つからない）。`failed to load` は、無いステップ、スクリプト、`returns:` の id を指している。
-- 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）と 3 章（置き場の決まり）を見る。版が違うときの入れ方は、[方式設計書](docs/design.md) の 1.2。
-- 起動した後に失敗する（AI のステップの失敗、出力の形が合わない、など）: 起動したリポジトリの中で、どのノードがなぜ失敗したかを見る。`workflow logs` は、実行の記録をそのまま出す。実行の状態は `~/.arsenal/archon-home/` にある。
+- 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）と 3 章（置き場の決まり）を見る。版が違うときの入れ方は、「必要なもの」。
+- 起動した後に失敗する（AI のノードの失敗、出力の形が合わない、など）: 起動したリポジトリの中で、どのノードがなぜ失敗したかを見る。`workflow logs` は、実行の記録をそのまま出す。実行の状態は `~/.arsenal/archon-home/` にある。
 
   ```sh
   bun <arsenal>/engine/launch/arsenal.ts workflow get <実行 ID> --verbose
