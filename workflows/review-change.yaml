@@ -14,10 +14,8 @@ nodes:
     output_format:
       type: object
       properties:
-        base: { type: string, description: "The base branch the change is compared against." }
-        fork: { type: string, description: "The commit where the current branch forked off the base branch." }
         diff_path: { type: string, description: "Absolute path of the file holding the change as a unified diff. The file starts with lines that say what it covers." }
-      required: [base, fork, diff_path]
+      required: [diff_path]
 
   - id: review
     include: step-review

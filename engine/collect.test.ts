@@ -36,8 +36,7 @@ test("commit した変更、commit していない変更、追跡していない
   const r = collect();
   expect(r.code).toBe(0);
   const out = JSON.parse(r.stdout);
-  expect(out.base).toBe("main");
-  expect(out.diff_path).toBe(join(work, "collect", "change.diff"));
+  expect(out).toEqual({ diff_path: join(work, "collect", "change.diff") });
   const diff = readFileSync(out.diff_path, "utf8");
   expect(diff).toStartWith("This file is the change under review, as a unified diff.\n");
   for (const line of ["+committed", "+uncommitted", "+new line"]) expect(diff).toContain(line);

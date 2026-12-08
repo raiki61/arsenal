@@ -33,4 +33,4 @@ mkdirSync(dir, { recursive: true });
 const diff_path = join(dir, "change.diff");
 writeFileSync(diff_path, `${about.join("\n")}\n\n${diff}`);
 // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
-process.stdout.write(JSON.stringify({ base, fork, diff_path }));
+process.stdout.write(JSON.stringify({ diff_path }));
