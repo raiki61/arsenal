@@ -52,7 +52,7 @@ export const rules: Rule[] = [
     id: "content-is-not-code",
     dir: "facets",
     allow: /\.md$/,
-    message: "facets/ に、Markdown 以外のファイルがある。理由: 資産の置き場には AI に渡す文だけを置き、コードを置かない。",
+    message: "facets/ に、Markdown 以外のファイルがある。理由: facets/ には AI に渡す文だけを置き、コードを置かない。",
     note: "直し方: コードは engine/ に置く。",
     fact: "旧ファクトリーは、プロンプトやスキーマと同じ場所に、コードを置いていた。",
     premise: "facets/ を Markdown 以外の形式で持つと決めたら見直す。",
