@@ -21,11 +21,12 @@ import { lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 type Meta = { id: string; message: string; note: string; fact: string; premise: string; added: string };
+type Read = (file: string) => string | undefined; // 読めないファイルは、cannot-check を出して undefined を返す
 // 形は、1 つの定義に 1 つだけ書ける。2 つ書くと、片方が調べられないままになるので、型で止める。
 type Shape =
   | { allow: RegExp; files?: never; forbid?: never; maxLines?: never; yaml?: never }
   // forbid を関数で書くと、検査のたびに、git が管理するファイルの一覧と中身から語を作る。undefined なら調べない。
-  | { files: RegExp; forbid: RegExp | ((files: string[], read: (file: string) => string | undefined) => RegExp | undefined); allow?: never; maxLines?: never; yaml?: never }
+  | { files: RegExp; forbid: RegExp | ((files: string[], read: Read) => RegExp | undefined); allow?: never; maxLines?: never; yaml?: never }
   | { files: RegExp; maxLines: number; per: "dir" | "file"; allow?: never; forbid?: never; yaml?: never }
   // has は、git が管理するファイルが在るか（パスはリポジトリの根から）。返すのは「場所: 違い」の並び。
   | { files: RegExp; yaml: (doc: unknown, file: string, has: (path: string) => boolean) => string[]; allow?: never; forbid?: never; maxLines?: never };
@@ -201,8 +202,8 @@ const NAMED: Record<Exclude<Kind, "alias">, RegExp> = {
   facet: /^facets\/(.+)\.md$/, // 部品は、ステップが書くとおりの「種類/名前」
   script: /^scripts\/([^/]+)\.ts$/,
 };
-function namesOf(kind: Kind, files: string[], read: (file: string) => string | undefined): string[] {
-  if (kind !== "alias") return files.flatMap((file) => file.match(NAMED[kind])?.slice(1, 2) ?? []);
+function namesOf(kind: Kind, files: string[], read: Read): string[] {
+  if (kind !== "alias") return files.flatMap((file) => file.match(NAMED[kind])?.[1] ?? []);
   if (!files.includes("aliases.yaml")) return [];
   const text = read("aliases.yaml");
   if (text === undefined) return [];
@@ -220,7 +221,7 @@ function namesOf(kind: Kind, files: string[], read: (file: string) => string | u
 const PLACE: Partial<Record<Kind, string>> = { workflow: "workflows/", step: "steps/", script: "scripts/" };
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // 語の境目で当てる。前後が英数字、下線、ハイフンなら、別の名前の一部なので当てない。
-const nameIn = (kinds: Kind[]) => (files: string[], read: (file: string) => string | undefined) => {
+const nameIn = (kinds: Kind[]) => (files: string[], read: Read) => {
   const words = kinds
     .flatMap((kind) => namesOf(kind, files, read).map((name) => literal(/[-/@]/.test(name) ? name : `${PLACE[kind] ?? ""}${name}`)))
     .filter((word) => word !== "")
@@ -228,6 +229,7 @@ const nameIn = (kinds: Kind[]) => (files: string[], read: (file: string) => stri
   if (words.length === 0) return undefined;
   return new RegExp(`(?<![\\w-])(?:${words.join("|")})(?![\\w-])`);
 };
+const ROOT_TEST = /^engine\/[^/]+\.test\.ts$/; // engine/ の直下のテスト
 const naming = (dir: string, kinds: Kind[], files: RegExp = /./): Rule => ({
   id: "naming-follows-direction",
   dir,
@@ -281,9 +283,9 @@ export const rules: Rule[] = [
     added: addedForLayout,
   },
   ...structural,
-  naming("engine", ["workflow", "step", "facet", "script", "alias"], /^(?!engine\/[^/]+\.test\.ts$)/),
+  naming("engine", ["workflow", "step", "facet", "script", "alias"], new RegExp(`^(?!${ROOT_TEST.source})`)),
   // engine/ の直下の *.test.ts には、scripts/ のスクリプトのテストを置くので、スクリプトの名前だけを許す（方式設計書の「置き場と依存の向き」）。
-  naming("engine", ["workflow", "step", "facet", "alias"], /^engine\/[^/]+\.test\.ts$/),
+  naming("engine", ["workflow", "step", "facet", "alias"], ROOT_TEST),
   naming("steps", ["workflow", "script"]), // 自分の名前（name:）を持つので、ステップの名前は見ない
   naming("scripts", ["workflow", "step", "facet", "alias"]), // 同じフォルダの部品の取り込み（./a）があるので、スクリプトの名前は見ない
   naming("facets", ["workflow", "step", "script", "alias"]),
@@ -361,9 +363,7 @@ export function check(root: string): string[] {
       if (forbid === undefined) continue;
       for (const { file, text } of texts) {
         const found = forbid.exec(text);
-        // 語を作る検査は、どの名前に当たったかを括弧で添える（語の一覧が定義に書いていないため）。
-        const what = typeof rule.forbid === "function" ? `（${found?.[0]}）` : "";
-        if (found !== null) report(`${file}:${text.slice(0, found.index).split("\n").length}${what}`);
+        if (found !== null) report(`${file}:${text.slice(0, found.index).split("\n").length}（${found[0]}）`); // 当たった語を添える
       }
     } else {
       const sizes = texts.map(({ file, text }) => ({ where: file, lines: countLines(text) }));
