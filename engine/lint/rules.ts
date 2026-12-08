@@ -55,6 +55,8 @@ const configDir = (dir: string): Rule => ({
 // script: から呼ぶコードの置き場。つなぐコード（engine/assemble/）と、スクリプト（scripts/）。
 // どちらも、展開で同じ所（.shared/scripts/）へ写るので、同じ検査をかける。
 // 検査の名前の script-node は、Archon のスクリプトのノード（script:）が動かすコードを指す。つなぐコードとスクリプトの両方である。
+// テスト（*.test.ts）も、コードの隣に置き、展開で一緒に写る。Archon が動かすのは script: に書いた物だけなので、
+// 行数と外部のパッケージの検査は、テストを数えない（SOURCE）。テストは bun:test を読み込む。
 const SCRIPT_DIRS = ["engine/assemble", "scripts"];
 
 const codeIsTypescript = (dir: string): Rule => ({
@@ -202,7 +204,7 @@ const NAMED: Record<Exclude<Kind, "alias">, RegExp> = {
   workflow: /^workflows\/([^/]+)\.yaml$/,
   step: /^steps\/([^/]+)\.yaml$/,
   facet: /^facets\/(.+)\.md$/, // 部品は、ステップが書くとおりの「種類/名前」
-  script: /^scripts\/([^/]+)\.ts$/,
+  script: /^scripts\/([^/]+?)(?<!\.test)\.ts$/, // テストは、script: から呼ぶ物ではないので、名前に数えない
 };
 function namesOf(kind: Kind, files: string[], read: Read): string[] {
   if (kind !== "alias") return files.flatMap((file) => file.match(NAMED[kind])?.[1] ?? []);
