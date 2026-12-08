@@ -138,8 +138,9 @@ docs/
   - `engine/expand/`: 展開。置き場と `engine/assemble/` を読み、展開先を書くだけである。
   - `engine/assemble/`: つなぐコード（`assemble.ts`）。ステップの `script: assemble` から呼ぶ。展開で、`scripts/` と同じ所（`.shared/scripts/`）へ写る。外部のパッケージに依存しない（開発ルール 4.6）。
   - `engine/` の直下: スクリプト（`scripts/`）とつなぐコードのテスト（`<名前>.test.ts`）。仕組みのほかのコードのテストは、そのコードと同じフォルダにある。
-  - `engine/lint/`: ルールを守らせる検査。`tests/` を除く置き場と、`engine/` を読む。どこからも参照されない。手元では `bun run --cwd dev check` で実行する（7.1）。
-- 参照の向きは、起動スクリプト（と `workflow-test.ts`）→ 展開 → 置き場（と `engine/assemble/`）の 1 方向である。置き場から `engine/` を参照するのは、ステップの `script: assemble` と、ステップの `model` に書くモデルの別名（`engine/launch/archon-config.yaml`）だけである。
+  - `engine/lint/`: ルールを守らせる検査。`tests/` を除く置き場と、`engine/` を読む。参照するのは、ひな形（`engine/scaffold/`）だけである。手元では `bun run --cwd dev check` で実行する（7.1）。
+  - `engine/scaffold/`: ステップのひな形を作る `new-step.ts`（`bun run --cwd dev new-step step-<名前>`）。作るのは、ステップの定義と答えの例の 2 つで、2 本目のステップ（`step-group`）を写して直したときに手で足した物のうち、型だけで決まる物である。部品とモデルの別名は、ステップごとに選ぶ物なので作らない。中身は検査の型（`engine/lint/rules.ts` の `stepForm`）から作り、ひな形の写しを別に持たない（型を変えたときに直す所を 1 つにするため）。作るのは 1 回きりで、作った物は人が直す。Archon がステップのひな形を作れるようになったら外せる。
+- 参照の向きは、起動スクリプト（と `workflow-test.ts`）→ 展開 → 置き場（と `engine/assemble/`）の 1 方向である。ひな形は、検査の型と、展開の名前の決まりを読む（ひな形 → 検査、展開）。置き場から `engine/` を参照するのは、ステップの `script: assemble` と、ステップの `model` に書くモデルの別名（`engine/launch/archon-config.yaml`）だけである。
 - 決定: **ワークフローのスクリプトは、根の `scripts/` に置く**。つなぐコードは `engine/assemble/` に残す。
   - 理由: 関心の分離と依存の向き。「どの差分を集めるか」「何を合格とするか」は、ワークフローの中身で、仕組みではない。前は、つなぐコードと同じ `engine/scripts/` に置き、README が「`engine/` は、スクリプトとモデルの別名を除いて読まなくてよい」と断っていた。使う人が触る面が、仕組みに混ざっていた印で、初見の読み手が、ここで実際に詰まった。`engine/scripts/` は、根の `scripts/` と語幹が同じになるので、`engine/assemble/` に付け直した（開発ルール 1.6）。`scripts/` のテストは、`engine/` に置く（`scripts/` の中身は、展開でパックへ写るため）。
   - モデルの別名（`engine/launch/archon-config.yaml`）は、`engine/` に残す。AI を替えたときに直す所を 1 つにまとめてあり（2.8）、Archon の `--config` が受け取るのは 1 つのファイルである（固定した版の Archon の文書 `reference/cli.md` の `--config`: 「Load one sparse YAML config layer」）。別名だけを置き場へ分けると、起動スクリプトに 2 つの YAML を合わせる処理が要る。そのため、使う人が `engine/` で読む所は、この 1 つだけになる。使う人が `engine/` に書く物は、`scripts/` のスクリプトのテスト（`engine/<名前>.test.ts`）だけである。

@@ -85,9 +85,9 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 ワークフローを足すときに書くのは、次の置き場（答えの例を含む）である。例は、いまある `review-change` を写して直すと早い。足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする（プラグインの写しは書き換えない。merge はオーナーが決める）。先に `bun install --cwd dev` を 1 回打つ（検査の道具が `dev/` に入る）。
 
 1. 部品を足す。AI に渡す文を、`facets/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
-2. ステップを足す。AI に 1 回仕事をさせる単位を、`steps/step-<名前>.yaml` に書く（`name:` も、ファイル名と同じ `step-<名前>` にする）。形は決まっているので、`steps/step-review.yaml` を写し、人が書く所（`name:`、並べる部品、`model`、`output_format` など。組み立ての仕様の 2 章が挙げる項目）だけを直す。新しいモデルの別名が要るときは、`engine/launch/archon-config.yaml` に足す（`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない）。
+2. ステップを足す。AI に 1 回仕事をさせる単位（`steps/step-<名前>.yaml`）と、その答えの例（`tests/steps/step-<名前>/assembled.stubs.yaml`）を、`bun run --cwd dev new-step step-<名前>` で作る。形は決まっているので、人が書く所（説明の文、並べる部品、`model`、`allowed_tools`、`output_format`）だけが `TODO` や空の値になっていて、場所は各ファイルの 1 行目に並ぶ。そこを埋める（書き方は組み立ての仕様の 2 章。埋めた例は `steps/step-review.yaml`）。`output_format` を埋めたら、答えの例の `run` も、その形の値に直す（直さないと `workflow-test` が失敗する）。新しいモデルの別名が要るときは、`engine/launch/archon-config.yaml` に足す（`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない）。
 3. ワークフローを足す。`workflows/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。`workflows/review-change.yaml` を写して直す（組み立ての仕様の 5 章）。AI を呼ばない処理（差分を集める、合否を判定する）は、`scripts/<名前>.ts` に書き、`script: <名前>` で呼ぶ。そのテストは `engine/` に置く（例: `engine/collect.test.ts`）。
-4. 答えの例を足す。AI の答えの代わりの値を、`tests/steps/step-<名前>/` と `tests/workflows/<名前>/` に置く。`tests/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章）。
+4. ワークフローの答えの例を足す。AI の答えの代わりの値を、`tests/workflows/<名前>/` に置く。`tests/workflows/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章。ステップの答えの例は、手順 2 で作ってある）。
 
 書いたら、新しいファイルを `git add` してから、次の 2 つを通す（arsenal の検査 `engine/lint/rules.ts` は、git が管理するファイルだけを見る）。AI は呼ばない。
 

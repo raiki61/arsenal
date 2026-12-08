@@ -93,7 +93,10 @@ const staysThin = (dir: string): Rule => ({
 // ---- YAML の構造を見る検査 ----
 // 決まった形は、許す形を書き、それと違う所を 1 つずつ返す。対応表のキーは、過不足を両方とも違いにする。
 // 関数は、その値を調べて違いを返す。並びは、同じ長さで、順に比べる。それ以外の値は、同じ値かを比べる。
-type Check = (value: unknown, at: string) => string[];
+// 関数の所は、人が書く所である。ひな形（engine/scaffold/new-step.ts）が置く値（blank）を、関数に持たせる。
+// 型とひな形を 1 つの定義から出し、型を変えたときに直す所を 1 つにするため。
+type Check = ((value: unknown, at: string) => string[]) & { blank: unknown };
+const byHand = (blank: unknown, of: (value: unknown, at: string) => string[]): Check => Object.assign(of, { blank });
 const isMap = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const show = (value: unknown) => JSON.stringify(value);
 function differ(form: unknown, value: unknown, at: string): string[] {
@@ -112,22 +115,33 @@ function differ(form: unknown, value: unknown, at: string): string[] {
   }
   return Bun.deepEquals(value, form) ? [] : [`${at}: ${show(form)} でない（${show(value)}）`];
 }
-const string: Check = (value, at) => (typeof value === "string" ? [] : [`${at}: 文字列でない（${show(value)}）`]);
-const strings: Check = (value, at) => (Array.isArray(value) ? value.flatMap((item, i) => string(item, `${at}.${i}`)) : [`${at}: 並びでない（${show(value)}）`]);
-const map: Check = (value, at) => (isMap(value) ? [] : [`${at}: キーと値の対応表でない（${show(value)}）`]);
-const alias: Check = (value, at) => (typeof value === "string" && value.startsWith("@") ? [] : [`${at}: モデルの別名（@ で始まる）でない（${show(value)}）`]);
+const string = byHand("TODO", (value, at) => (typeof value === "string" ? [] : [`${at}: 文字列でない（${show(value)}）`]));
+const strings = byHand([], (value, at) => (Array.isArray(value) ? value.flatMap((item, i) => string(item, `${at}.${i}`)) : [`${at}: 並びでない（${show(value)}）`]));
+// ひな形の output_format は、項目の無い object にする。答えの例の AI の答えは、空の対応表（{}）で合う。
+const map = byHand({ type: "object", properties: {} }, (value, at) => (isMap(value) ? [] : [`${at}: キーと値の対応表でない（${show(value)}）`]));
+const alias = byHand("@TODO", (value, at) => (typeof value === "string" && value.startsWith("@") ? [] : [`${at}: モデルの別名（@ で始まる）でない（${show(value)}）`]));
 
-// ステップの型。この形が正本である。docs/specs/prompt-assembly.md の 2 章は、写して書くための例と、型にした理由を持つ。
-const stepForm = (file: string, has: (path: string) => boolean): unknown => {
+// ひな形。型の、決まった値の所はその値を、関数の所は blank を置く。fill は、関数の所（人が書く所）の場所の並びで、違いと同じ書き方にする。
+export function blank(form: unknown, at = ""): { value: unknown; fill: string[] } {
+  if (typeof form === "function") return { value: structuredClone((form as Check).blank), fill: [at] }; // 写す。同じ物を 2 か所に置くと、YAML の参照（&）になる
+  const parts = Array.isArray(form) ? form.map((item, i) => [String(i), item] as const) : isMap(form) ? Object.entries(form) : undefined;
+  if (parts === undefined) return { value: form, fill: [] };
+  const done = parts.map(([name, item]) => [name, blank(item, at === "" ? name : `${at}.${name}`)] as const);
+  const value = Array.isArray(form) ? done.map(([, item]) => item.value) : Object.fromEntries(done.map(([name, item]) => [name, item.value]));
+  return { value, fill: done.flatMap(([, item]) => item.fill) };
+}
+
+// ステップの型。この形が正本である。docs/specs/prompt-assembly.md の 2 章は、型の例と、型にした理由を持つ。
+export const stepForm = (file: string, has: (path: string) => boolean): unknown => {
   // 部品が在るかも見る。無い部品は、つなぐコードを実際に動かす答えの例（exec-code）が無いステップでは、AI を呼ぶまで分からないため。
-  const facets: Check = (value, at) => {
+  const facets = byHand([], (value, at) => {
     const wrong = strings(value, at);
     if (wrong.length > 0) return wrong;
     return (value as string[]).flatMap((name, i) => (has(`facets/${name}.md`) ? [] : [`${at}.${i}: facets/${name}.md が無い`]));
-  };
+  });
   return {
-    // 名前は、ファイル名と同じにする。step- で始めることは、展開が止める（docs/specs/launch.md の 3 章）。
-    name: (value: unknown, at: string) => (value === basename(file, ".yaml") ? [] : [`${at}: ファイル名と同じ名前（step-<名前>）でない（${show(value)}）`]),
+    // 名前は、ファイル名と同じにする（決まった値なので、ひな形はファイル名から置く）。step- で始めることは、展開が止める（docs/specs/launch.md の 3 章）。
+    name: basename(file, ".yaml"),
     description: string,
     inputs: { input: { description: string } },
     returns: "run",
