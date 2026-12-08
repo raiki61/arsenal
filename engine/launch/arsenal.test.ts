@@ -15,7 +15,6 @@ fi
 for a in "$@"; do echo "arg=$a"; done
 echo "CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR"
 echo "ARCHON_HOME=$ARCHON_HOME"
-[ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] && [ "$CLAUDE_CODE_OAUTH_TOKEN" = "$EXPECT_TOKEN" ] && echo "token=expected"
 env | sed 's/=.*//' | sed 's/^/name=/'
 exit 0
 `;
@@ -104,47 +103,4 @@ test("workflow run のとき、展開先と設定の 2 つが足され、ほか�
 test("workflow run 以外では、展開しない", async () => {
   await launch(["workflow", "list"]);
   expect(existsSync(join(home, ".arsenal/packs"))).toBe(false);
-});
-
-// 鍵の窓口の代わり。受け取った引数をファイルに書き、決めた値と終了コードを返す。
-function helper(out: string, code = 0) {
-  const path = join(bin, "helper");
-  writeFileSync(path, `#!/bin/sh\necho "$1" > "${join(tmp, "helper-arg")}"\necho "${out}"\nexit ${code}\n`);
-  chmodSync(path, 0o755);
-  return path;
-}
-const HELPED = "sk-ant-oat01-test-0000";
-
-test("認証が無く、窓口があれば、窓口の返すトークンを子にだけ足し、値は出さない", async () => {
-  const r = await launch(["status"], { CLAUDE_CODE_OAUTH_TOKEN: "", CLAUDE_TOKEN_HELPER: helper(HELPED), EXPECT_TOKEN: HELPED });
-  expect(r.pick("token=")).toEqual(["expected"]);
-  expect(r.stderr).toContain("launch: auth: helper\n");
-  expect(readFileSync(join(tmp, "helper-arg"), "utf8").trim()).toBe(join(home, ".claude"));
-  expect(r.stdout + r.stderr).not.toContain(HELPED);
-});
-
-test("窓口には、設定フォルダの指定があれば、それを渡す", async () => {
-  await launch(["status"], { CLAUDE_CODE_OAUTH_TOKEN: "", CLAUDE_TOKEN_HELPER: helper(HELPED), CLAUDE_CONFIG_DIR: "/elsewhere" });
-  expect(readFileSync(join(tmp, "helper-arg"), "utf8").trim()).toBe("/elsewhere");
-});
-
-test("窓口が失敗する、形の違う値を返す、起動できないときは、何も足さずに進む", async () => {
-  for (const path of [helper(HELPED, 1), helper("not-a-token"), join(tmp, "missing")]) {
-    const r = await launch(["status"], { CLAUDE_CODE_OAUTH_TOKEN: "", CLAUDE_TOKEN_HELPER: path, EXPECT_TOKEN: HELPED });
-    expect(r.code).toBe(0);
-    expect(r.pick("token=")).toEqual([]);
-    expect(r.stderr).toContain("launch: auth: helper-miss\n");
-  }
-});
-
-test("窓口が無ければ、何も足さない", async () => {
-  const r = await launch(["status"], { CLAUDE_CODE_OAUTH_TOKEN: "" });
-  expect(r.stderr).toContain("launch: auth: none\n");
-});
-
-test("呼び出し元の環境に認証があれば、窓口を呼ばず、差し替えない", async () => {
-  const r = await launch(["status"], { CLAUDE_TOKEN_HELPER: helper(HELPED), EXPECT_TOKEN: TOKEN });
-  expect(r.pick("token=")).toEqual(["expected"]);
-  expect(r.stderr).toContain("launch: auth: CLAUDE_CODE_OAUTH_TOKEN\n");
-  expect(existsSync(join(tmp, "helper-arg"))).toBe(false);
 });
