@@ -104,7 +104,7 @@ bun run workflow-test  # Archon が要る
 
 - `bun run check` が失敗する: 整形の違いだけなら、`bun run fix` で直る。arsenal の検査は、`error[<検査の名前>]` の行と `直し方:` の文を出すので、それに従う（Biome、`tsc`、rumdl は、それぞれの道具の形で出す）。ステップの形が型（組み立ての仕様の 2 章）と違うときは `error[step-has-the-shape]` が出て、ファイル名の後の括弧に、違うキーとその違いが出る（例: `steps/x.yaml（nodes.1.context: 無い）`）。
 - `bun run workflow-test` が失敗する: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` が落ちたら、確かめた字がノードに届いていない。ステップの例なら、ステップの `with:` に部品を並べ忘れていないかを見る（並べていない部品は、検査では見つからない）。ワークフローの例なら、ワークフローの `with:` の入力の配線を見る。`failed to load` は、無いステップ、スクリプト、`returns:` の id を指している（`returns:` は、組み立ての仕様の 5 章）。
-- 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。`archon` を直に打つと、arsenal の専用の場所ではなく `~/.archon/` に入る。
+- 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。`archon` を直に打つと、専用フォルダ（`~/.arsenal/archon-home/`）ではなく `~/.archon/` に入る。
 - 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）を見る。版の比べ方は 6 章、置き場の決まりは 3 章にある。版が違うときの入れ方は、「必要なもの」。
 - 起動した後に失敗する（AI のノードの失敗、出力の形が合わない、など）: 起動したリポジトリの中で、どのノードがなぜ失敗したかを見る。`workflow logs` は、実行の記録をそのまま出す。実行の状態は `~/.arsenal/archon-home/` にある。
 
@@ -117,12 +117,14 @@ bun run workflow-test  # Archon が要る
 
 ## 文書
 
-- [開発ルール](docs/rules.md): 足したり変えたりする前に読む。複雑にしないためのルールと、守らせる方法。
-- [方式設計書](docs/design.md): 全体の設計と、その理由。
-- [プロンプト組み立ての仕様](docs/specs/prompt-assembly.md): ステップの型と、部品をつなぐコードの決まり。
-- [起動スクリプトの仕様](docs/specs/launch.md): Archon を起動する入口と、起動のときの展開の決まり。
-- [リポジトリの設定](docs/repo-settings.md): GitHub のマージ方式と main の保護ルール、その理由。
-- [検証記録](docs/trials.md): 設計の根拠として試した内容。
+足したり変えたりする前に、[開発ルール](docs/rules.md) を読む。文書ごとの役目は、[方式設計書](docs/design.md) の冒頭の「関連する文書」にある。
+
+- [開発ルール](docs/rules.md)
+- [方式設計書](docs/design.md)
+- [プロンプト組み立ての仕様](docs/specs/prompt-assembly.md)
+- [起動スクリプトの仕様](docs/specs/launch.md)
+- [リポジトリの設定](docs/repo-settings.md)
+- [検証記録](docs/trials.md)
 
 ## ライセンス
 
