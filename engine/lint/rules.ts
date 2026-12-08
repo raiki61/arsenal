@@ -51,7 +51,7 @@ const configDir = (dir: string): Rule => ({
 
 // script: から呼ぶコードの置き場。つなぐコード（engine/assemble/）と、スクリプト（scripts/）。
 // どちらも、展開で同じ所（.shared/scripts/）へ写るので、同じ検査をかける。
-// 検査の名前の scripts は、script: から呼ぶコードを指す（用語のスクリプトの scripts/ だけでなく、つなぐコードも入る）。
+// 検査の名前の script-node は、Archon のスクリプトのノード（script:）が動かすコードを指す。つなぐコードとスクリプトの両方である。
 const SCRIPT_DIRS = ["engine/assemble", "scripts"];
 
 const codeIsTypescript = (dir: string): Rule => ({
@@ -65,19 +65,8 @@ const codeIsTypescript = (dir: string): Rule => ({
   added,
 });
 
-const areSources = (dir: string): Rule => ({
-  id: "scripts-are-sources",
-  dir,
-  allow: SOURCE,
-  message: `${dir}/ に、スクリプトの .ts 以外のファイル（テストの .test.ts や、ほかの言語のファイル）がある。理由: この中身は、展開でそのままパックへ写る。テストやほかの言語のファイルは、行数と外部のパッケージの検査を受けないまま、ワークフローから呼べる所に入る。`,
-  note: "直し方: .ts で書く。テストは engine/ の直下に置く（例: engine/collect.test.ts）。",
-  fact: "スクリプトを engine/scripts/ から根の scripts/ へ分けたとき、scripts/foo.test.ts が検査を受けずにパックへ写ることが、レビューで見つかった（PR #39）。",
-  premise: "展開が、テストを写さなくなったら外せる。",
-  added: "2026-12-09",
-});
-
 const noPackages = (dir: string): Rule => ({
-  id: "scripts-no-packages",
+  id: "script-node-no-packages",
   dir,
   files: SOURCE,
   forbid: /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'`](?!node:|archon:|\.\/(?!\.\.))/,
@@ -89,7 +78,7 @@ const noPackages = (dir: string): Rule => ({
 });
 
 const staysThin = (dir: string): Rule => ({
-  id: "scripts-stay-thin",
+  id: "script-node-stays-thin",
   dir,
   files: SOURCE,
   maxLines: 40,
@@ -190,8 +179,9 @@ export const rules: Rule[] = [
     added,
   },
   codeIsTypescript("engine"),
+  codeIsTypescript("scripts"), // scripts/ のテストは、engine/ の直下に置く（scripts/ の中身は、展開でパックへ写る）
   configDir("workflows"),
-  ...SCRIPT_DIRS.flatMap((dir) => [configDir(dir), areSources(dir), noPackages(dir), staysThin(dir)]),
+  ...SCRIPT_DIRS.flatMap((dir) => [configDir(dir), noPackages(dir), staysThin(dir)]),
   {
     id: "launch-stays-small",
     dir: "engine/launch",

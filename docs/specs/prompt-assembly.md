@@ -65,7 +65,7 @@ nodes:
 - `with:` の `system` と `prompt` に書いた部品を、書いた順に後ろへ足し、`{ system, prompt }` の 2 本を JSON で返す。部品の間には改行を 1 つ挟む。部品の本文は変えない。
 - 部品の名前は、`facets/` からの、拡張子を除いたパスで書く（例: `personas/reviewer`）。展開先を Archon が写したコピーの根（`PACK_DIR`）の `facets/<名前>.md` を読む。
 - 無い部品を書くと、失敗して何も返さない。Archon は、そのステップを失敗にし、AI は呼ばれない。
-- 行数に上限を置く。検査が正本である（`engine/lint/rules.ts` の `scripts-stay-thin`）。
+- 行数に上限を置く。検査が正本である（`engine/lint/rules.ts` の `script-node-stays-thin`）。
 
 ## 4. 部品
 

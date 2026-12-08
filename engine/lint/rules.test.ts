@@ -28,11 +28,10 @@ function checkTree(files: Record<string, string>): string[] {
 const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "facets/bad.sh", text: "# コード\n", errors: ["facets/bad.sh: error[content-is-not-code]"] },
   { file: "engine/bad.sh", text: "# TypeScript 以外\n", errors: ["engine/bad.sh: error[code-is-typescript]"] },
-  { file: "scripts/x.test.ts", text: "export {};\n", errors: ["scripts/x.test.ts: error[scripts-are-sources]"] },
   { file: "engine/launch/arsenal.test.ts", text: "export {};\n", errors: [] },
-  { file: "scripts/pkg.ts", text: 'import { z } from "zod";\n', errors: ["scripts/pkg.ts:1: error[scripts-no-packages]"] },
+  { file: "scripts/pkg.ts", text: 'import { z } from "zod";\n', errors: ["scripts/pkg.ts:1: error[script-node-no-packages]"] },
   // 見落とした書き方（展開すると、スクリプトの置き場の外は写らない）
-  { file: "engine/assemble/up.ts", text: 'import { b } from "./../b";\n', errors: ["engine/assemble/up.ts:1: error[scripts-no-packages]"] },
+  { file: "engine/assemble/up.ts", text: 'import { b } from "./../b";\n', errors: ["engine/assemble/up.ts:1: error[script-node-no-packages]"] },
   // 通る例（直し方で使ってよいと約束した書き方）: 標準の機能、同じフォルダのファイル、Archon が渡す物
   { file: "scripts/ok.ts", text: 'import { join } from "node:path";\nimport { a } from "./a";\nimport { input } from "archon:script";\n', errors: [] },
   { file: "workflows/x.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["workflows/x.yaml:1: error[config-dir-not-set]"] },

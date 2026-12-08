@@ -161,7 +161,7 @@ arsenal の前に作ったワークフローの仕組み（以下、旧ファク
   - つなぐコードは、部品を書いた順に並べるだけにする。
   - 起動スクリプトは、環境を整えて、展開して、Archon に渡すだけにする（引数の扱いは、起動スクリプトの仕様の 2 章）。展開は、写すだけにする。
 - **理由**: ここは、Archon の版が上がるたびに直す場所である。ここに中身があると、版を上げるたびに中身まで壊れる。
-- **守らせ方**: 行数に上限を置いてある。検査が正本である（`engine/lint/rules.ts` の `launch-stays-small`、`expand-stays-small`、`scripts-stay-thin`）。
+- **守らせ方**: 行数に上限を置いてある。検査が正本である（`engine/lint/rules.ts` の `launch-stays-small`、`expand-stays-small`、`script-node-stays-thin`）。
 
 ### 4.3 Archon に無い機能を、自作で補わない
 
@@ -188,7 +188,7 @@ arsenal の前に作ったワークフローの仕組み（以下、旧ファク
 
 ### 4.6 スクリプト（`scripts/`）とつなぐコード（`engine/assemble/`）は、外部のパッケージに依存させない
 
-検査が正本である（`engine/lint/rules.ts` の `scripts-no-packages`）。
+検査が正本である（`engine/lint/rules.ts` の `script-node-no-packages`）。
 
 ## 5. 人と AI の分担のルール
 
