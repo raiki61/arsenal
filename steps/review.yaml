@@ -2,7 +2,7 @@
 name: step-review
 description: One review step. Reads the change the input points to and returns the findings. Reads only; changes no file.
 inputs:
-  input: { description: The change to review, such as the path of a file holding it as a unified diff. }
+  input: { description: "The change to review, such as the path of a file holding it as a unified diff." }
 returns: run
 nodes:
   - id: assemble
