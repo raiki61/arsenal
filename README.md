@@ -50,6 +50,22 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 `review-change` は読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。
 
+## 足し方
+
+ワークフローを足すときに書くのは、次の 3 つの置き場と、答えの例だけである。`engine/` は読まなくてよい。例は、いまある `review-change` を写して直すと早い。
+
+1. 部品を足す。AI に渡す文を、`facets/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
+2. ステップを足す。AI に 1 回仕事をさせる単位を、`steps/<名前>.yaml` に書く。形は決まっているので、`steps/review.yaml` を写し、人が選ぶ所だけを直す（組み立ての仕様の 2 章）。
+3. ワークフローを足す。`workflows/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。`workflows/review-change.yaml` を写して直す（組み立ての仕様の 5 章）。
+4. 答えの例を足す。AI の答えの代わりの値を、`tests/steps/<名前>/` と `tests/workflows/<名前>/` に置く。`tests/` の下の今の例を写して直す（書き方は、組み立ての仕様の 5 章と 6 章）。
+
+書いたら、新しいファイルを `git add` してから、次の 2 つを通す（検査は、git が管理するファイルだけを見る）。AI は呼ばない。
+
+```sh
+bun run check
+bun run workflow-test  # Archon が要る
+```
+
 ## 文書
 
 - [開発ルール](docs/rules.md): 足したり変えたりする前に読む。複雑にしないためのルールと、守らせる方法。

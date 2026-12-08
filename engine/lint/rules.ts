@@ -10,21 +10,24 @@
 //   premise  前提。何が起きたら、この検査を外せるか
 //   added    入れた日
 //
-// 検査の形は 3 つだけにする。足す前に、この 3 つで書けないかを調べる。
+// 検査の形は 4 つだけにする。足す前に、この 4 つで書けないかを調べる。
 //   allow    そのディレクトリに置いてよいファイルの形を決め、それ以外を失敗させる
 //   forbid   ファイルの全文に、その語が出たら失敗させる
 //   maxLines 行数の上限（per: "dir" は合計、"file" は 1 本ごと）
+//   yaml     YAML を Bun.YAML で解釈した後の構造を調べ、違いを 1 つずつ返す（docs/rules.md の「検査の書き方」）
 // forbid が全文を見るのは、構文の種類（識別子、文字列、コメントなど）を並べて見る形だと、
 // 並べ忘れた種類の書き方がすり抜けるためである。構文を見る道具を使っていたときに、実際に起きた。
 import { lstatSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 type Meta = { id: string; message: string; note: string; fact: string; premise: string; added: string };
 // 形は、1 つの定義に 1 つだけ書ける。2 つ書くと、片方が調べられないままになるので、型で止める。
 type Shape =
-  | { allow: RegExp; files?: never; forbid?: never; maxLines?: never }
-  | { files: RegExp; forbid: RegExp; allow?: never; maxLines?: never }
-  | { files: RegExp; maxLines: number; per: "dir" | "file"; allow?: never; forbid?: never };
+  | { allow: RegExp; files?: never; forbid?: never; maxLines?: never; yaml?: never }
+  | { files: RegExp; forbid: RegExp; allow?: never; maxLines?: never; yaml?: never }
+  | { files: RegExp; maxLines: number; per: "dir" | "file"; allow?: never; forbid?: never; yaml?: never }
+  // has は、git が管理するファイルが在るか（パスはリポジトリの根から）。返すのは「場所: 違い」の並び。
+  | { files: RegExp; yaml: (doc: unknown, file: string, has: (path: string) => boolean) => string[]; allow?: never; forbid?: never; maxLines?: never };
 export type Rule = Meta & { dir: string } & Shape;
 
 const added = "2026-12-06";
@@ -39,12 +42,88 @@ const configDir = (dir: string): Rule => ({
   files: /./,
   forbid: /CLAUDE_CONFIG_DIR/,
   message:
-    "ワークフロー、ステップ、そこから呼ぶスクリプトに、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダは呼び出し元が決める。arsenal の中で替えると、呼び出し元のログインが AI のステップから見えなくなる。",
+    "ワークフローと、そこから呼ぶスクリプトに、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダは呼び出し元が決める。arsenal の中で替えると、呼び出し元のログインが AI のステップから見えなくなる。",
   note: "直し方: この記述を消す。設定フォルダは呼び出し元が決め、arsenal の中では替えない（docs/specs/launch.md の 3 章）。",
   fact: "起動スクリプトが設定フォルダを専用の場所に向け直していたときは、呼び出し元のログインが使えず、認証を渡す仕組みを arsenal が持つことになった（docs/design.md の「全体構成」の、分ける理由）。",
   premise: "Claude Code が、設定とログインを別の場所に持つようになったら見直す。",
   added,
 });
+
+// ---- YAML の構造を見る検査 ----
+// 決まった形は、許す形を書き、それと違う所を 1 つずつ返す。対応表のキーは、過不足を両方とも違いにする。
+// 関数は、その値を調べて違いを返す。並びは、同じ長さで、順に比べる。それ以外の値は、同じ値かを比べる。
+type Check = (value: unknown, at: string) => string[];
+const isMap = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const show = (value: unknown) => JSON.stringify(value);
+function differ(form: unknown, value: unknown, at: string): string[] {
+  if (typeof form === "function") return (form as Check)(value, at);
+  if (Array.isArray(form)) {
+    if (!Array.isArray(value) || value.length !== form.length) return [`${at}: ${form.length} 個の並びでない（${show(value)}）`];
+    return form.flatMap((item, i) => differ(item, value[i], `${at}.${i}`));
+  }
+  if (isMap(form)) {
+    if (!isMap(value)) return [`${at || "全体"}: キーと値の対応表でない（${show(value)}）`];
+    const key = (name: string) => (at === "" ? name : `${at}.${name}`);
+    const extra = Object.keys(value)
+      .filter((name) => !Object.hasOwn(form, name))
+      .map((name) => `${key(name)}: 型に無いキー`);
+    return [...extra, ...Object.entries(form).flatMap(([name, item]) => (Object.hasOwn(value, name) ? differ(item, value[name], key(name)) : [`${key(name)}: 無い`]))];
+  }
+  return Bun.deepEquals(value, form) ? [] : [`${at}: ${show(form)} でない（${show(value)}）`];
+}
+const string: Check = (value, at) => (typeof value === "string" ? [] : [`${at}: 文字列でない（${show(value)}）`]);
+const strings: Check = (value, at) => (Array.isArray(value) ? value.flatMap((item, i) => string(item, `${at}.${i}`)) : [`${at}: 並びでない（${show(value)}）`]);
+const map: Check = (value, at) => (isMap(value) ? [] : [`${at}: キーと値の対応表でない（${show(value)}）`]);
+const alias: Check = (value, at) => (typeof value === "string" && value.startsWith("@") ? [] : [`${at}: モデルの別名（@ で始まる）でない（${show(value)}）`]);
+
+// ステップの型。この形が正本である。docs/specs/prompt-assembly.md の 2 章は、写して書くための例と、型にした理由を持つ。
+const stepForm = (file: string, has: (path: string) => boolean): unknown => {
+  // 部品が在るかも見る。無い部品は、つなぐコードを実際に動かす答えの例（exec-code）が無いステップでは、AI を呼ぶまで分からないため。
+  const facets: Check = (value, at) => {
+    const wrong = strings(value, at);
+    if (wrong.length > 0) return wrong;
+    return (value as string[]).flatMap((name, i) => (has(`facets/${name}.md`) ? [] : [`${at}.${i}: facets/${name}.md が無い`]));
+  };
+  return {
+    name: `step-${basename(file, ".yaml")}`,
+    description: string,
+    inputs: { input: { description: string } },
+    returns: "run",
+    nodes: [
+      {
+        id: "assemble",
+        script: "assemble",
+        runtime: "bun",
+        with: { system: facets, prompt: facets },
+        output_format: { type: "object", properties: { system: { type: "string" }, prompt: { type: "string" } }, required: ["system", "prompt"] },
+      },
+      {
+        id: "run",
+        depends_on: ["assemble"],
+        context: "fresh",
+        model: alias,
+        allowed_tools: strings,
+        systemPrompt: "$assemble.output.system",
+        prompt: "$assemble.output.prompt\n\n# 入力\n$INPUTS.input\n",
+        output_format: map,
+      },
+    ],
+  };
+};
+
+const structural: Rule[] = [
+  {
+    id: "step-has-the-shape",
+    dir: "steps",
+    files: /./,
+    yaml: (doc, file, has) => differ(stepForm(file, has), doc, ""),
+    message: "ステップが、決めた型（このファイルの stepForm）と違う。理由: 型から外れたステップは、ステップごとに読み方が変わり、誤りの一部は動かすまで分からない。",
+    note: "直し方: 括弧の中の場所を、組み立ての仕様の 2 章の例（steps/review.yaml も同じ形）に合わせる。部品が無いときは、facets/ に足すか、名前を直す。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。",
+    fact: "型が文書にだけあったとき、steps/review.yaml の入力の説明が引用符なしのカンマで切れ、残りが別のキーになっていた。bun run workflow-test は通り、この検査を入れて初めて見つかった（issue #26）。",
+    premise: "ステップの YAML を、人が書かずに仕組みが作るようになったら外せる。",
+    added: "2026-12-08",
+  },
+];
 
 export const rules: Rule[] = [
   {
@@ -69,7 +148,6 @@ export const rules: Rule[] = [
     added,
   },
   configDir("workflows"),
-  configDir("steps"),
   configDir("engine/scripts"),
   {
     id: "scripts-no-packages",
@@ -119,6 +197,7 @@ export const rules: Rule[] = [
     premise: "ステップから呼ぶスクリプトが要らなくなったら外せる。",
     added: addedForLayout,
   },
+  ...structural,
 ];
 
 const countLines = (text: string) => (text === "" ? 0 : text.replace(/\n$/, "").split("\n").length);
@@ -147,6 +226,7 @@ export function check(root: string): string[] {
   const listed = tracked(root);
   if ("error" in listed) return [unchecked(root, `git で、ファイルの一覧を取れない（${listed.error}）`, "git のエラーの文に従って直す。")];
   const { files } = listed;
+  const present = new Set(files);
   const errors = new Set<string>();
   // 読めないファイル（切れたリンク、ディレクトリへのリンク）は、例外で止めずに報告する。
   const read = (file: string): string | undefined => {
@@ -169,7 +249,18 @@ export function check(root: string): string[] {
         const text = read(file);
         return text === undefined ? [] : [{ file, text }];
       });
-    if (rule.forbid !== undefined) {
+    if (rule.yaml !== undefined) {
+      for (const { file, text } of texts) {
+        let doc: unknown;
+        try {
+          doc = Bun.YAML.parse(text);
+        } catch (error) {
+          errors.add(unchecked(file, `YAML として読めない（${error instanceof Error ? error.message : String(error)}）`, "YAML の書き方を直す。"));
+          continue;
+        }
+        for (const difference of rule.yaml(doc, file, (path) => present.has(path))) report(`${file}（${difference}）`);
+      }
+    } else if (rule.forbid !== undefined) {
       for (const { file, text } of texts) {
         const at = text.search(rule.forbid);
         if (at >= 0) report(`${file}:${text.slice(0, at).split("\n").length}`);

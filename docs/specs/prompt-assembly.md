@@ -44,14 +44,17 @@ nodes:
     output_format: { ... }
 ```
 
-- 置き場所は `steps/<名前>.yaml`、`name:` は `step-<名前>` とする（展開先は [起動スクリプトの仕様](launch.md) の 3 章）。
-- ノードは `assemble` と `run` の 2 つで、名前は固定する。
-- `assemble` には、`runtime: bun` と、`system` と `prompt` の `output_format` を書く。`run` が `$assemble.output.system` を読むためである。
-- 入力は `input` の 1 つにする（設計書の 2.2 の 2）。
-- `run` は、必ず `context: fresh` で、新しい会話で始める。取り込んだステップの `context: fresh` のノードが、呼び出し元の会話を引き継がないことは、実機で確かめた（検証 13）。
+この形は、検査が正本である（`engine/lint/rules.ts` の `step-has-the-shape`）。外れると、`bun run check` が、違う場所と直し方を出す。人が書くのは、`name:` の `<名前>`、`with:` に並べる部品、`run` の `model`、`allowed_tools`、`output_format`、それと `description` の文だけである。
+
+型にした理由と、検査の外の決まり:
+
+- `name:` を `step-<名前>` にするのは、ワークフローがこの名前で取り込むためである（展開先は [起動スクリプトの仕様](launch.md) の 3 章）。
+- `assemble` に `system` と `prompt` の `output_format` を書くのは、`run` が `$assemble.output.system` を読むためである。
+- 入力を `input` の 1 つにする理由は、設計書の 2.2 の 2 にある。
+- `run` を `context: fresh` にするのは、新しい会話で始めるためである。取り込んだステップの `context: fresh` のノードが、呼び出し元の会話を引き継がないことは、実機で確かめた（検証 13）。
 - `systemPrompt` には、`system` に並べた部品だけが入る（設計書の 2.2 の 7）。
-- モデルは、別名（`@review` など）で書く。effort を直接書かない（設計書の 2.8）。
-- 出力の形と、各フィールドの書き方の文（`description`）は、`run` の `output_format` に書く（設計書の 2.2 の 4）。
+- モデルを別名（`@review` など）で書き、effort を書かない理由は、設計書の 2.8 にある。
+- 出力の各フィールドの書き方の文を `output_format` に書く理由は、設計書の 2.2 の 4 にある。
 - ステップの答えの例（Archon の `workflow test` の fixtures）の置き場は、起動スクリプトの仕様の 3 章にある。
 
 ## 3. つなぐコード
@@ -86,7 +89,7 @@ nodes:
     with: { input: $collect.output }
 ```
 
-- 置き場所は `workflows/<名前>.yaml` とする。AI を呼ばないスクリプト（例の `collect`）は、`engine/scripts/` に置く。
+- 置き場所は `workflows/<名前>.yaml` とする。AI を呼ばないスクリプト（例の `collect`）は、`engine/scripts/` に置く。取り込むステップとスクリプトが無いと、Archon が読み込みで止める（`bun run workflow-test` が失敗する）。
 - ワークフローの答えの例の置き場は、起動スクリプトの仕様の 3 章にある。答えの例のファイルでは、取り込んだステップのノードの出力を、`<取り込むノードの id>__assemble`、`<取り込むノードの id>__run` のキーで書く（例: `review__run`）。
 
 ## 6. テスト項目
