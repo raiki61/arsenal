@@ -14,8 +14,10 @@ const git = (args: string[], ok = [0]): string => {
   if (!ok.includes(run.exitCode)) throw new Error(`collect: git ${args.join(" ")}: ${run.stderr.toString().trim()}`);
   return run.stdout.toString();
 };
-
-const base = env("BASE_BRANCH");
+process.chdir(git(["rev-parse", "--show-toplevel"]).trim()); // ls-files は今いるフォルダの下しか見ないので、根に移る
+// Archon は作業ツリーをリモートの基準のブランチから作る。手元の基準のブランチが古いとほかの人の変更が混ざるので、リモートを先に使う。
+const name = env("BASE_BRANCH");
+const base = git(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${name}`], [0, 1]) === "" ? name : `origin/${name}`;
 const fork = git(["merge-base", base, "HEAD"]).trim();
 const untracked = git(["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean);
 const diff = [git(["diff", "--no-ext-diff", fork]), ...untracked.map((file) => git(["diff", "--no-ext-diff", "--no-index", "--", "/dev/null", file], [0, 1]))].join("");

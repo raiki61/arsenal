@@ -1,45 +1,88 @@
 // 差分を集めるスクリプト（scripts/collect.ts）のテスト。scripts/ の中身は、展開のときにパックへ写るので、テストはここに置く。
 // ワークフローの答えの例（tests/workflows/review-change/）は、このノードを差し替えるので、ここの処理は通らない。
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 let repo: string;
 let work: string;
-const git = (...args: string[]) => Bun.spawnSync(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args]);
+// git も collect も、使い捨ての HOME で動かす。手元の git の設定（署名など）で、テストの commit が止まらないようにするため。
+const env = () => ({ PATH: process.env.PATH ?? "", HOME: work, GIT_CONFIG_NOSYSTEM: "1" });
+const git = (...args: string[]) => Bun.spawnSync(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { env: env() });
+const write = (file: string, text: string) => writeFileSync(join(repo, file), text);
 beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), "collect-"));
   work = mkdtempSync(join(tmpdir(), "collect-work-"));
   git("init", "-q", "-b", "main");
-  writeFileSync(join(repo, "a.txt"), "a\n");
+  write("a.txt", "a\n");
   git("add", "-A");
   git("commit", "-qm", "init");
+  git("checkout", "-qb", "work");
 });
 afterEach(() => {
   rmSync(repo, { recursive: true });
   rmSync(work, { recursive: true });
 });
 
-function collect() {
-  const env = { PATH: process.env.PATH ?? "", HOME: work, BASE_BRANCH: "main", ARTIFACTS_DIR: work };
-  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "scripts/collect.ts")], { cwd: repo, env });
+function collect(cwd = repo) {
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "scripts/collect.ts")], { cwd, env: { ...env(), BASE_BRANCH: "main", ARTIFACTS_DIR: work } });
   return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
 }
+const diff = (cwd = repo) => {
+  const r = collect(cwd);
+  expect(r.code).toBe(0);
+  expect(JSON.parse(r.stdout)).toEqual({ diff_path: join(work, "collect", "change.diff") });
+  return readFileSync(join(work, "collect", "change.diff"), "utf8");
+};
 
 test("commit した変更、commit していない変更、追跡していない新しいファイルが、1 つの差分のファイルに入る。頭に、何の差分かが書いてある", () => {
-  git("checkout", "-qb", "work");
-  writeFileSync(join(repo, "a.txt"), "a\ncommitted\n");
+  write("a.txt", "a\ncommitted\n");
   git("commit", "-qam", "change");
-  writeFileSync(join(repo, "a.txt"), "a\ncommitted\nuncommitted\n");
-  writeFileSync(join(repo, "new.md"), "new line\n");
-  const r = collect();
-  expect(r.code).toBe(0);
-  const out = JSON.parse(r.stdout);
-  expect(out).toEqual({ diff_path: join(work, "collect", "change.diff") });
-  const diff = readFileSync(out.diff_path, "utf8");
-  expect(diff).toStartWith("This file is the change under review, as a unified diff.\n");
-  for (const line of ["+committed", "+uncommitted", "+new line"]) expect(diff).toContain(line);
+  write("a.txt", "a\ncommitted\nuncommitted\n");
+  write("new.md", "new line\n");
+  const text = diff();
+  expect(text).toStartWith("This file is the change under review, as a unified diff.\n");
+  for (const line of ["+committed", "+uncommitted", "+new line"]) expect(text).toContain(line);
+});
+
+test("差分は、分かれた所からの物で、分かれた後に基準のブランチへ入った変更は入らない", () => {
+  write("branch.txt", "on branch\n");
+  git("add", "-A");
+  git("commit", "-qm", "branch");
+  git("checkout", "-q", "main");
+  write("main.txt", "on main\n");
+  git("add", "-A");
+  git("commit", "-qm", "main moves");
+  git("checkout", "-q", "work");
+  const text = diff();
+  expect(text).toContain("+on branch");
+  expect(text).not.toContain("on main");
+});
+
+test("リモートの基準のブランチがあれば、手元の古い基準のブランチより先に使う", () => {
+  // リモートが先に進み、作業のブランチはそれに載せ直してあるが、手元の main は古いまま。
+  git("checkout", "-q", "main");
+  write("upstream.txt", "from others\n");
+  git("add", "-A");
+  git("commit", "-qm", "upstream");
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  git("reset", "-q", "--hard", "HEAD~1");
+  git("checkout", "-q", "work");
+  git("reset", "-q", "--hard", "origin/main");
+  write("mine.txt", "mine\n");
+  const text = diff();
+  expect(text).toContain("+mine");
+  expect(text).not.toContain("from others");
+});
+
+test("下のフォルダから呼んでも、ほかのフォルダの追跡していないファイルが入る", () => {
+  mkdirSync(join(repo, "sub"));
+  write("sub/x.txt", "x\n");
+  write("top.txt", "top\n");
+  const text = diff(join(repo, "sub"));
+  expect(text).toContain("+x");
+  expect(text).toContain("+top");
 });
 
 test("変更が無いと、レビューする変更が無いと言って失敗し、何も返さない", () => {

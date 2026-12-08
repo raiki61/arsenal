@@ -42,7 +42,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
    bun <arsenal>/engine/launch/arsenal.ts workflow wait <実行 ID> --json
    ```
 
-3. 結果を JSON で取る。指摘は `findings` の配列に入る（形は `steps/review.yaml` の `output_format`）。
+3. 結果を JSON で取る。まず `status` と `outcome` で成否を見る（終了コードでは分からない。[方式設計書](docs/design.md) の 3.3）。変更が無いときは、指摘 0 件ではなく失敗になる。指摘は `findings` の配列に入る（形は `steps/review.yaml` の `output_format`）。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
