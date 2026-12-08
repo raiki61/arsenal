@@ -734,34 +734,34 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 方法:
 
-- 使い捨ての HOME（設定フォルダは、その下の既定の場所）に、`claude plugin install` で `pr-review-toolkit`（1.0.1）と、フックを持つ別のプラグイン `security-guidance` を入れた。手元のフォルダの一覧に、試し用のプラグインを 2 つ置いて入れた。どちらも、スキル、役、コマンド、フック 2 種（セッションの開始と、ツールを使う前に、目印のファイルを作る。開始のフックは合言葉も出力する）を持つ。片方だけが、`plugin.json` の `dependencies` に `pr-review-toolkit` を書いた。
+- 使い捨ての HOME（設定フォルダは、その下の既定の場所）に、`claude plugin install` で `pr-review-toolkit`（1.0.1）と、フックを持つ別のプラグイン `security-guidance` を入れた。手元のフォルダに置いた一覧（marketplace。名前は `probe-mkt`）から、試し用のプラグイン `probe` と `probe2` を入れた。どちらも、スキル、役、コマンド、フック 2 種（セッションの開始と、ツールを使う前に、目印のファイルを作る。開始のフックは、プラグイン用の別の合言葉も出力する）を持つ。`probe` だけが、`plugin.json` の `dependencies` に `pr-review-toolkit` を書いた。
 - 設定フォルダには、検証 12 と同じく、指示ファイル（合言葉）、フック 2 種（目印のファイル）、設定ファイルの環境変数を置いた。
-- 使い捨てのリポジトリ（リモートの `HEAD` は `main`）に、誤りを入れたブランチを作った。設定を読む関数 2 つが例外を握りつぶして既定値を返し、同じ処理を 2 回書き、`execSync` に文字列をつないでシェルの注入を許す、という差分である。
+- 使い捨てのリポジトリ（リモートの `HEAD` は `main`。手元の `origin/HEAD` は、はじめは無く、`security-review` の確かめの途中で `git remote set-head` で作った）に、誤りを入れたブランチを作った。設定を読む関数 2 つが例外を握りつぶして既定値を返し、同じ処理を 2 回書き、`execSync` に文字列をつないでシェルの注入を許す、という差分である。
 - arsenal の作業ツリーの写しに、試し用のワークフローを置いた（ステップの型には合わせず、AI のノードをワークフローに直に書いた）。どのノードも、`context: fresh`、`systemPrompt` あり、別名で sonnet と effort low にした。起動スクリプトから `workflow run <名前> --no-worktree` で打った。認証は、OAuth トークンを環境変数（`CLAUDE_CODE_OAUTH_TOKEN`）で渡した。Claude Code は 2.1.340。
 - 渡ったかは、AI の回答（使えるスキルと役の名前、合言葉、環境変数の値）、目印のファイル、会話の記録（ツールの呼び出しと、その結果のエラー）で確かめた。書き込みは、実行の前後で、対象のリポジトリの `HEAD`、`git status --porcelain`、全ファイルの SHA-256 を比べた。
 - 比べのために、同じ HOME と同じ差分で、普通の会話（`claude -p`。読み込む範囲は既定）から `/pr-review-toolkit:review-pr`、`/simplify`、`/security-review` を 1 回ずつ打った（モデルと effort は同じ。書くツールは許さない）。
 
 ### 結果（呼べるか。実機で確かめた事実）
 
-- **同梱のスキルは、範囲が空でも、`skills:` に名前を書くと渡り、呼べた**（`simplify`、`security-review`）。Archon は、ノードの始めに「`Claude skill not found on disk: simplify. This is expected for Claude's built-in skills ...`」と警告を出し、そのまま進んだ。`systemPrompt` で既定のシステムプロンプトを置き換えても、呼べた。
+- **同梱のスキルは、範囲が空でも、`skills:` に名前を書くと渡り、呼べた**（`simplify`、`security-review`。`security-review` が最後まで動いたのは、`Bash` を渡した形だけ。下の「読むだけに保てるか」）。Archon は、ノードの始めに「`Claude skill not found on disk: simplify. This is expected for Claude's built-in skills ...`」と警告を出し、そのまま進んだ。`systemPrompt` で既定のシステムプロンプトを置き換えても、呼べた。
 - **プラグインは、`plugins:` に `pr-review-toolkit@claude-plugins-official`（`claude plugin list` の出す id）を書くと読まれた**。`skills:` に `pr-review-toolkit:review-pr` を書くと、コマンド `review-pr` をスキルとして呼べた。役のサブエージェント 6 つ（`pr-review-toolkit:silent-failure-hunter` など）は、`skills:` に書かなくても使え、`silent-failure-hunter` が動いた。
-- **範囲を開ける必要は無かった**。プラグインは、呼び出し元の設定フォルダに入っていれば、範囲が空でも読まれた。
-- **名指ししないと呼べない**: `plugins:` を書かずに `skills:` にだけ `pr-review-toolkit:review-pr` を書くと、Archon は同じ警告を出して進み、AI の呼び出しが「`Unknown skill: pr-review-toolkit:review-pr`」で失敗した。プラグインのコマンドも、`skills:` に書かなければ「`Skill probe:probe-cmd is not in this session's skills allowlist`」で呼べなかった。
+- **範囲を開ける必要は無かった**。プラグインは、呼び出し元の設定フォルダに `claude plugin install` で入っていれば、範囲が空でも読まれた（ほかの置き方は、未確認の点）。
+- **名指ししないと呼べない**: `plugins:` を書かずに `skills:` にだけ `pr-review-toolkit:review-pr` を書くと、Archon は同じ警告を出して進み、AI がスキルを呼んだ 1 回（`Skill` のツール）が「`Unknown skill: pr-review-toolkit:review-pr`」で失敗した。プラグインのコマンドも、`skills:` に書かなければ「`Skill probe:probe-cmd is not in this session's skills allowlist`」で呼べなかった。
 - **呼べなくても、ノードは失敗しない**: どちらの場合も、AI は差分を自分で読んで指摘を返し、ノードは完了した。スキルを呼べたかは、回答にその旨を書かせるか、会話の記録を見ないと分からない（`security-review` が中で止まった場合も同じ。下の「読むだけに保てるか」）。
 - **設定フォルダに置いたスキルは、範囲が空だと渡せない**: 設定フォルダの `skills/` に置いたスキルを `skills:` に書くと、AI を呼ぶ前に「`Claude skill not found in an enabled Claude-native skill directory: user-probe. Install it under an enabled Claude setting source (effective settingSources currently enables none).`」で止まった。
 
 ### 結果（一緒に入る物。実機で確かめた事実）
 
-- 呼び出し元の指示ファイル（合言葉）、設定ファイルの環境変数、設定フォルダのフックは、どのノードにも入らなかった（目印のファイルは、できなかった）。
+- 呼び出し元の設定フォルダの指示ファイル（合言葉）、設定ファイルの環境変数、フックは、どのノードにも入らなかった（合言葉と値を答えたノードは無く、フックの目印のファイルは、できなかった）。
 - 名指ししなかったプラグイン（`security-guidance`、試し用のプラグイン）の役、スキル、フックは、入らなかった。使える役の一覧は、Claude Code の組み込みの役と、名指ししたプラグインの役だけだった。
-- **名指ししたプラグインのフックは動いた**: 試し用のプラグインを名指ししたノードで、セッションの開始とツールを使う前のフックが動いて目印のファイルを作り、開始のフックの出力（合言葉）は、AI の文脈に入った。`pr-review-toolkit` は、フックを持たない。
+- **名指ししたプラグインのフックは動いた**: 試し用のプラグインを名指ししたノードで、セッションの開始とツールを使う前のフックが動いて目印のファイルを作り、開始のフックの出力（プラグイン用の合言葉）は、AI の文脈に入った。`pr-review-toolkit` は、フックを持たない。
 - **依存を宣言したプラグインは、依存も名指ししないと読まれない**: `dependencies` に `pr-review-toolkit` を書いた試し用のプラグインだけを名指しすると、AI を呼ぶ前に「`Claude Code's plugin set does not match the node's plugins: named plugins did not load: probe@probe-mkt.`」で止まった。`pr-review-toolkit` も並べて名指しすると、読まれた。
 
 ### 結果（読むだけに保てるか。実機で確かめた事実）
 
 - **ツールの制限は、スキルの中にも、サブエージェントにも効いた**: `allowed_tools` を `[Read, Grep, Glob, Agent]` にしたノードで、`simplify` に直すように頼むと、AI は `Edit` を呼び、「`No such tool available: Edit. Edit is disabled for this session, in subagents as well as here.`」で断られた。`simplify` が起動した 4 つのサブエージェントも、`pr-review-toolkit:code-simplifier` も、使えるツールは読むツールと `Agent`（`simplify` の 4 つは `Skill` も）だけだと答え、書けなかった。どの実行でも、対象のリポジトリは前後で同じだった。
-- **`security-review` は、`Bash` が無いと中で止まる**: このスキルは、呼ばれたときに `git status`、`git diff` などを打って差分を集める。`Bash` を外すと「``Shell command permission check failed for pattern "!`git status`": Permission to use Bash has been denied.``」で止まり、AI は差分のファイルを自分で読んで答えた。`allowed_tools` に `Bash(git status:*)` の形で書いても、`Bash` は渡らなかった。
-- **`Bash` を渡し、サンドボックスで書き込みを止めると、`security-review` は最後まで動いた**: `sandbox` に `enabled: true` と、対象のリポジトリの絶対パスの `filesystem.denyWrite` を書いた。スキルの前処理の `git` は通り、`touch` は、対象のリポジトリの中でも外でも「`Read-only file system`」で止まった。前処理は、対象のリポジトリの `origin/HEAD` を使う。手元に `origin/HEAD` が無いリポジトリでは「`fatal: ambiguous argument 'origin/HEAD...'`」で止まった（普通の会話でも同じ前処理である）。
+- **`security-review` は、`Bash` が無いと中で止まる**: このスキルは、呼ばれたときに `git status`、`git diff` などを打って差分を集める。`Bash` を外すと「``Shell command permission check failed for pattern "!`git status`": Permission to use Bash has been denied.``」で止まり、AI は差分のファイルを自分で読んで答えた。`allowed_tools` に `Bash(git status:*)` の形で書いても、前処理は同じ文で止まり、AI も `Bash` が無いと答えた。
+- **`Bash` を渡し、サンドボックスで書き込みを止めると、`security-review` は最後まで動いた**: `sandbox` に `enabled: true` と、対象のリポジトリの絶対パスの `filesystem.denyWrite` を書いた。スキルの前処理の `git` は通り、`touch` は、対象のリポジトリの中（`denyWrite` による）でも、作業フォルダの外（サンドボックスの既定。検証 10）でも「`Read-only file system`」で止まった。前処理は、手元の `origin/HEAD` を使う。`origin/HEAD` を作る前は「`fatal: ambiguous argument 'origin/HEAD...'`」で止まった。
 - `simplify` と `review-pr` は、差分が小さいと、サブエージェントを起動せずに自分で読んだ。起動させたのは、起動するよう頼んだときだけである。
 
 ### 結果（入っていないとき。実機で確かめた事実）
@@ -772,11 +772,10 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 - プラグインの `plugin.json` の `dependencies` に、別の一覧のプラグインを書いても、一覧（`marketplace.json`）に `allowCrossMarketplaceDependenciesOn` が無いと、依存は入らなかった。足すと、入れたときに依存も入った（Claude Code の文書の「Plugin dependencies」のとおり）。
 - 依存の一覧（`claude-plugins-official`）を足していない HOME で入れると、「`dependency "pr-review-toolkit@claude-plugins-official" was not installed (no marketplace you have added lists it). "probe" will not load without it`」と出て、入れたプラグインそのものが「`failed to load`」になった。
-- 版: `claude-plugins-official` には `pr-review-toolkit--v` で始まるタグが無かった（GitHub の API で確かめた）。Claude Code の文書によると、このとき版の範囲（`version`）はタグに解けず、一覧の今の写しを入れ、読み込むときに範囲を確かめて、外れていれば宣言した側のプラグインを止める。
 
 ### 結果（時間と費用。実機で確かめた事実）
 
-1 つのノードの値である（Archon の実行記録。sonnet、effort low、差分は 1 ファイル 約 25 行）。
+ノードの行は、1 つのノードの値（Archon の実行記録）で、普通の会話の行は、`claude -p` が返した値である。どれも sonnet、effort low、差分は 1 ファイル 約 25 行。
 
 | 呼んだ物                               | 時間    | 費用（ドル） |
 | -------------------------------------- | ------- | ------------ |
@@ -792,10 +791,16 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 - 指摘の出方は、普通の会話とほぼ同じだった。どちらも、シェルの注入、例外の握りつぶし、処理の重複を挙げ、`review-pr` はテストが無いことも挙げた。違いは、普通の会話は `git` で差分を取って行の番号を付け、ノードは差分のファイルを読んだ所だった。比べたのは 1 回ずつで、差分も小さい。
 
+### 読んで分かったこと
+
+- 依存の版: `claude-plugins-official` には、2026-12-09 の時点で、`pr-review-toolkit--v` で始まるタグが無かった（GitHub の API で確かめた）。Claude Code の文書（「Plugin dependencies」）によると、依存が一覧の中に相対パスで置かれたプラグイン（`pr-review-toolkit` はこれ）のときは、依存に版の範囲（`version`）を書いても、合うタグが無いので、一覧の今の写しが入る（自分のリポジトリを持つプラグインなら、入れるのが失敗する）。範囲は読み込むときに確かめ、外れていれば、宣言した側のプラグインが止まる。
+
 ### 未確認の点
 
 - macOS と Windows。
 - 横の作業ツリーで動かした場合（確かめたのは、その場だけ）。
+- 名指ししたプラグインの MCP サーバー（確かめたのは、フックと役）。名指ししたプラグインのフックのコマンドに、サンドボックスが効くか。
+- `denied_tools` だけで絞った形で、スキルとサブエージェントの書き込みが止まるか。
 - プラグインを、使う人の設定フォルダではなく別の場所（`--plugin-dir` など）から渡す形。Archon の文書は、`claude plugin list` の id で名指しする形だけを書いている。
 - 大きな差分で、`simplify` と `review-pr` がサブエージェントを起動したときの費用と、指摘の差。
 - `pr-review-toolkit` の中身が、版の字（1.0.1）を変えずに変わることがあるか。
