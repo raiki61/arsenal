@@ -20,7 +20,25 @@ bun と Archon は、自動では入れない。
 
 ## 使い方
 
-ワークフローは、起動スクリプト（`engine/launch/arsenal.ts`）を通して動かす。`archon` を直接は打たない。対象のリポジトリに、arsenal を入れる必要はない。以下の `<arsenal>` は、手元にある arsenal の clone のパスである。
+arsenal は、Claude Code のプラグインとして入れて、会話から使う。arsenal を clone する必要も、対象のリポジトリに arsenal を入れる必要もない。
+
+1. 入れる。端末で次を打つ。
+
+   ```sh
+   claude plugin install arsenal --marketplace raiki61/arsenal
+   ```
+
+2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「この変更をレビューして」。
+
+会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。
+
+新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。
+
+arsenal は、プラグインの置き場と、対象のリポジトリには書かない（書き込む場所は、[方式設計書](docs/design.md) の 3.3）。`review-change` は読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。
+
+### 会話を使わずに動かす
+
+ワークフローは、起動スクリプト（`engine/launch/arsenal.ts`）を通して動かす。`archon` を直接は打たない。以下の `<arsenal>` は、arsenal の置き場のパスである（clone か、プラグインの入った場所）。
 
 初めて使う前に 1 回だけ、Claude 用のプロバイダーを入れる。
 
@@ -47,8 +65,6 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
    ```
-
-`review-change` は読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。
 
 ## 文書
 
