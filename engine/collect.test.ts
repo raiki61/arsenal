@@ -1,5 +1,4 @@
 // 差分を集めるスクリプト（scripts/collect.ts）のテスト。scripts/ の中身は、展開のときにパックへ写るので、テストはここに置く。
-// 一時の git リポジトリで、Archon と同じ渡し方（BASE_BRANCH と ARTIFACTS_DIR の環境変数、対象のリポジトリで起動）で動かす。
 // ワークフローの答えの例（tests/workflows/review-change/）は、このノードを差し替えるので、ここの処理は通らない。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

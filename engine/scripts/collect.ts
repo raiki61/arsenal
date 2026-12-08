@@ -1,7 +1,5 @@
-// 差分を集める。review-change の collect のノードが呼ぶ。対象のリポジトリ（Archon が動かす場所）で動く。
-// 基準のブランチ（Archon が渡す BASE_BRANCH）から分かれた所から、いまの作業ツリーまでの差分を、追跡していない新しいファイルも含めて
-// 1 つのファイルにし、Archon が実行ごとに用意する ARTIFACTS_DIR の collect/ に書いて、{ base, fork, diff_path } を返す。
-// 長い差分を JSON に入れず、ファイルで渡す（開発ルール 2.2）。
+// 差分を集める。review-change の collect のノードが、対象のリポジトリで呼ぶ。差分の範囲は、下の about に書いた。
+// 差分は ARTIFACTS_DIR/collect/change.diff に書き、JSON にはパスだけを入れる（開発ルール 2.2）。
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 

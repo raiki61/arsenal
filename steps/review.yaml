@@ -1,5 +1,4 @@
-# ステップ「レビュー」。変更を読み、指摘を JSON で返す。読むだけで、ファイルを書き換えない。
-# 受け取る物（input）は、レビューする変更の場所を書いた文である。差分そのものはファイルで渡す（開発ルール 2.2）。
+# ステップ「レビュー」。input が指す変更を読み、指摘を JSON で返す。差分そのものはファイルで渡す（開発ルール 2.2）。
 name: step-review
 description: One review step. Reads the change the input points to and returns the findings. Reads only; changes no file.
 inputs:
@@ -32,7 +31,6 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 指摘の形と書き方の決まりは、ここの 1 か所に書く。
     # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、ずれたため（PR #20 の検証）。
     output_format:
       type: object
