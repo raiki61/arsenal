@@ -29,7 +29,7 @@ try {
 if (installed !== pinned) fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but the installed archon is ${installed ?? "unknown"}${why}${install}`);
 
 // 呼び出し元の引数の後ろ（`--` があれば、その前）に足す。Archon は、重なったオプションの後ろの値を使い、`--` の後ろはオプションとして読まない。
-// 渡す場所は、リポジトリではなく、動かす直前に作った展開先である（docs/specs/launch.md の 3 章）。
+// 渡すのは、リポジトリではなく、動かす直前に作った展開先と、展開がその中に作った設定である（docs/specs/launch.md の 3 章）。
 const args = process.argv.slice(2);
 if (args[0] === "workflow" && args[1] === "run") {
   let source: string;
@@ -39,7 +39,7 @@ if (args[0] === "workflow" && args[1] === "run") {
     fail("expand-failed", error instanceof Error ? error.message : String(error));
   }
   const end = args.indexOf("--");
-  args.splice(end < 0 ? args.length : end, 0, "--workflow-source", source, "--config", join(import.meta.dir, "archon-config.yaml"));
+  args.splice(end < 0 ? args.length : end, 0, "--workflow-source", source, "--config", join(source, ".config/run-config.yaml"));
 }
 const child = Bun.spawn(["archon", ...args], { env, stdio: ["inherit", "inherit", "inherit"] });
 process.exit(await child.exited);

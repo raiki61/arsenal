@@ -41,7 +41,7 @@ beforeEach(() => {
   writeFileSync(join(bin, "version"), readFileSync(join(source, "ARCHON_VERSION"), "utf8").split("\n")[0] as string);
   // 起動スクリプトは、自分の置かれたリポジトリから展開する。テスト用の小さい置き場を持つ写しから起動する。
   repo = join(tmp, "repo");
-  for (const path of ["ARCHON_VERSION", "engine"]) cpSync(join(source, path), join(repo, path), { recursive: true });
+  for (const path of ["ARCHON_VERSION", "aliases.yaml", "engine"]) cpSync(join(source, path), join(repo, path), { recursive: true });
   mkdirSync(join(repo, "workflows"));
   writeFileSync(join(repo, "workflows/hello.yaml"), "name: hello\n");
 });
@@ -101,10 +101,10 @@ test("workflow run のとき、展開先と設定の 2 つが足され、ほか�
   ] as [string[], string[], string[]][]) {
     const got = (await launch(args)).pick("arg=");
     const source = got[before.length + 1] as string;
-    expect(got).toEqual([...before, "--workflow-source", source, "--config", join(repo, "engine/launch/archon-config.yaml"), ...after]);
+    expect(got).toEqual([...before, "--workflow-source", source, "--config", join(source, ".config/run-config.yaml"), ...after]);
     // 展開先は、ホームの ~/.arsenal/packs/ の下にあり、パックの宣言がある。名前と数は、展開のテストが見る。
     expect(dirname(source)).toBe(join(home, ".arsenal/packs"));
-    expect(existsSync(join(source, "archon-plugin.json"))).toBe(true);
+    for (const file of ["archon-plugin.json", ".config/run-config.yaml"]) expect(existsSync(join(source, file))).toBe(true);
   }
 });
 
