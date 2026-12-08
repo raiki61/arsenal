@@ -209,9 +209,7 @@ AI に渡す文は、部品（ファセット）に分けてためる。部品�
                    AI（出力の形は output_format の 1 か所に書く）
 ```
 
-- ステップは、Archon の取り込める小さなワークフロー 1 枚で、ノードは `assemble`（部品をつなぐ）と `run`（AI）の 2 つだけである。
-- ワークフローは、ステップを `include:` で取り込み、`with:` でつなぐだけである。繰り返し、分岐、並列は、ワークフローに Archon の書き方で書く。
-- この形が Archon v0.18.0 で通しで動き、部品の中の `$` が字のまま AI に届くことは、実機で確かめた（issue #23 の確かめ）。
+ステップの型と、ワークフローからの使い方は、組み立ての仕様の 2 章と 5 章にある。
 
 ### 2.2 決めたこと
 
@@ -510,31 +508,7 @@ arsenal のワークフローは、起動スクリプト（`engine/launch/arsena
 
 非公開の記録は、実行記録、実際の PR から作ったテストケース、回答済みの決定、オーナーが判定を覆した記録、対象リポジトリごとのポリシーである。非公開の保存先をどこにするかと、その中の構成は、非公開のリポジトリを対象にする 2 本目のワークフローに着手するときに決める。候補は、非公開リポジトリを新しく 1 つ作る案と、オーナーの既存の非公開ノート用リポジトリの下に置く案である。前者は、公開の arsenal と同じ運用で記録を扱え、ノートと混ざらない。後者は、作るものが減る。どちらの場合も、公開リポジトリの中には記録を書き込まない。
 
-公開リポジトリのディレクトリ構成:
-
-```
-arsenal/
-├── ARCHON_VERSION              固定する Archon のバージョンと、成果物の SHA-256
-├── workflows/<名前>.yaml       ワークフロー
-├── steps/<名前>.yaml           ステップ
-├── facets/
-│   └── personas/  knowledge/  policies/  instructions/  runtime-notes/
-├── tests/
-│   ├── workflows/<名前>/       ワークフローの答えの例（workflow test の fixtures）
-│   └── steps/<名前>/           ステップの答えの例
-├── engine/
-│   ├── launch/                 起動スクリプト（arsenal.ts）と、Archon に渡す設定（archon-config.yaml）
-│   ├── expand/                 展開
-│   ├── scripts/                ステップとワークフローから呼ぶスクリプト（つなぐコード、ゲートなど）
-│   └── lint/                   ルールを守らせる検査の定義と、そのテスト
-├── evals/cases/                合成したテストケースだけ
-├── targets.md
-└── docs/
-    ├── design.md  rules.md  repo-settings.md  trials.md  archon-upgrades.md
-    └── specs/                  細かい仕様（プロンプトの組み立て、起動スクリプト）
-```
-
-`.archon/config.yaml`（対象が arsenal 自身のときだけ効く、横の作業ツリーの設定。3.3）は、要るときに置く。
+ディレクトリの構成は、全体構成の「置き場と依存の向き」にある。
 
 ### 6.2 公開しないものと、保護の方法
 
@@ -575,7 +549,7 @@ CI は、実装してある（`.github/workflows/check.yml`）。設定の理由
 
 今後、対象ができた時点で足すもの: ゲートのテスト（何もしない実装が不合格になるかを確認する）、固定した版の Archon による `bun run workflow-test`（答えの例で、AI を呼ばずに配線を確かめる。最初のワークフローを足すときに CI に入れる）。`archon validate workflows` は、`--config` を受け付けず、モデルの別名を知らずに失敗するので使わない。
 
-`bun run workflow-test`（`engine/launch/workflow-test.ts`）は、展開した形を使い捨てのプロジェクトの `.archon/workflows/arsenal/` に写して commit し、起動スクリプトを通して `workflow test` を動かす。Archon の `workflow test` は、答えの例をプロジェクトの `.archon/workflows/` の下でしか探さず、展開先をそのまま渡すと見つけないためである。commit するのは、スクリプトを実際に動かす例（`exec-code: true`）が HEAD の作業ツリーで動くためである。プロバイダーの設定と認証は要らない。
+`bun run workflow-test` の動かし方と理由は、`engine/launch/workflow-test.ts` の頭のコメントにある。
 
 ### 7.2 検証してから main にマージする
 

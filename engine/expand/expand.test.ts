@@ -32,6 +32,7 @@ const tree = (root: string) =>
       .sort()
       .map((file) => [file, readFileSync(join(root, file), "utf8")]),
   );
+const OLD = new Date(Date.now() - 25 * 60 * 60 * 1000); // 掃除の対象になる、1 日より前の時刻
 const packs = () => readdirSync(parent).filter((entry) => /^[0-9a-f]{16}$/.test(entry));
 
 beforeEach(() => {
@@ -68,8 +69,7 @@ test("同じ中身なら同じ展開先を使い、中身を変えると別の�
   expect(expand(repo, parent)).toBe(first);
   expect(packs()).toHaveLength(1);
   // 1 日より前に作った展開先も、使い直せば使った時刻が残り、次の起動の掃除で消えない。
-  const old = new Date(Date.now() - 25 * 60 * 60 * 1000);
-  utimesSync(first, old, old);
+  utimesSync(first, OLD, OLD);
   expect(expand(repo, parent)).toBe(first);
   put(repo, { "facets/instructions/greet.md": "別の挨拶をする。\n" });
   const second = expand(repo, parent);
@@ -96,35 +96,32 @@ test("使われずに 1 日を過ぎた展開先と、作りかけの残りは�
   const leftover = join(parent, ".tmp-0000000000000000");
   const recent = join(parent, "1111111111111111");
   for (const dir of [stale, leftover, recent]) mkdirSync(dir, { recursive: true });
-  const old = new Date(Date.now() - 25 * 60 * 60 * 1000);
-  for (const dir of [stale, leftover]) utimesSync(dir, old, old);
+  for (const dir of [stale, leftover]) utimesSync(dir, OLD, OLD);
   const current = expand(repo, parent);
   expect([stale, leftover].filter(existsSync)).toEqual([]);
   expect([recent, current].every(existsSync)).toBe(true);
 });
 
 test("置き場の決まりの外のファイルがあると、展開せずに止める", () => {
-  // workflows/ と steps/ には <名前>.yaml だけ。tests/ の答えの例は、あるワークフローかステップの名前のフォルダの下だけ。
-  // 2 つの置き場が同じパスに写る物（workflows/step-greet.yaml と steps/greet.yaml）も止める。
-  for (const [file, error] of [
-    ["workflows/notes.md", "workflows/notes.md"],
-    ["steps/Greet.yaml", "steps/Greet.yaml"],
-    ["workflows/sub/x.yaml", "workflows/sub/x.yaml"],
-    ["tests/workflows/none/a.yaml", "tests/workflows/none/a.yaml"],
-    ["tests/steps/a.yaml", "tests/steps/a.yaml"],
-    ["tests/a.yaml", "tests/a.yaml"],
-    ["tests/other/hello/a.yaml", "tests/other/hello/a.yaml"],
+  // エラーの文には、ファイルの名前が出る。同じパスに写る 2 つのときは、写す先のパスが出る。
+  const cases: [file: string, error?: string][] = [
+    ["workflows/notes.md"],
+    ["steps/Greet.yaml"],
+    ["workflows/sub/x.yaml"],
+    ["tests/workflows/none/a.yaml"],
+    ["tests/steps/a.yaml"],
+    ["tests/a.yaml"],
+    ["tests/other/hello/a.yaml"],
     ["workflows/step-greet.yaml", "step-greet/step-greet.yaml"],
-  ]) {
+  ];
+  for (const [file, error = file] of cases) {
     const bad = join(tmp, `bad-${file.replaceAll("/", "-")}`);
-    put(bad, { ...SOURCE, [file as string]: "x\n" });
+    put(bad, { ...SOURCE, [file]: "x\n" });
     expect(() => expand(bad, parent)).toThrow(error);
   }
-  // tests/ のほかの置き場が無いと、空のパックを作らずに止める。
-  for (const dir of ["workflows", "steps", "facets", "engine/scripts"]) {
-    const bad = join(tmp, `missing-${dir.replaceAll("/", "-")}`);
-    put(bad, Object.fromEntries(Object.entries(SOURCE).filter(([file]) => !file.startsWith(`${dir}/`))));
-    expect(() => expand(bad, parent)).toThrow(dir);
-  }
+  // ワークフローが 1 本も無いと、空のパックを作らずに止める。
+  const empty = join(tmp, "empty");
+  put(empty, Object.fromEntries(Object.entries(SOURCE).filter(([file]) => !file.startsWith("workflows/") && !file.startsWith("tests/"))));
+  expect(() => expand(empty, parent)).toThrow("workflows/");
   expect(existsSync(parent)).toBe(false);
 });

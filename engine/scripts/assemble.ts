@@ -1,7 +1,5 @@
-// つなぐコード。ステップの assemble のノードが呼ぶ（docs/specs/prompt-assembly.md）。
-// with: の system と prompt に書いた部品（facets/ からの、拡張子を除いたパス）を、書いた順に後ろへ足し、
-// { system, prompt } の 2 本を返す。部品の間には改行を 1 つ挟む（部品が改行で終わっていれば、空行になる）。値の仕分け、確かめ、字数の上限は持たない。部品の本文は変えない。
-// 部品は、展開先の根（Archon が渡す PACK_DIR）の facets/ から読む。with: の値は、Archon が JSON にして INPUTS_<名前> に入れる。
+// つなぐコード。ステップの assemble のノードが呼ぶ。決まりは docs/specs/prompt-assembly.md の 3 章が正本。
+// with: の値は、Archon が JSON にして INPUTS_<名前> に入れる。
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

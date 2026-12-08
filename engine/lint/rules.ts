@@ -28,6 +28,10 @@ type Shape =
 export type Rule = Meta & { dir: string } & Shape;
 
 const added = "2026-12-06";
+const addedForLayout = "2026-12-08"; // 置き場を分けたとき（issue #23）
+// 複数の定義が、同じ事実と直し方を使う。
+const grew = "arsenal の前の設計で、部品を並べるだけの組み立てが、値の仕分け、確かめ、字数の上限を持って 137 行に育った（issue #23）。";
+const notSplit = "ファイルを分けても、合計で数える。行を詰めて通さない。";
 const SOURCE = /(?<!\.test)\.ts$/; // 行数は、テストを除いて数える
 
 const configDir = (dir: string): Rule => ({
@@ -57,8 +61,8 @@ export const rules: Rule[] = [
   {
     id: "code-is-typescript",
     dir: "engine",
-    allow: /\.(ts|json|ya?ml)$/, // YAML は、Archon に渡す設定（launch/archon-config.yaml）
-    message: "engine/ に、TypeScript、JSON、YAML 以外のファイルがある。理由: コードの検査（行数）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。",
+    allow: /\.(ts|json)$|^engine\/launch\/archon-config\.yaml$/, // YAML は、Archon に渡す設定の 1 本だけ
+    message: "engine/ に、TypeScript、JSON 以外のファイル（Archon に渡す設定の YAML を除く）がある。理由: コードの検査（行数）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。",
     note: "直し方: コードは .ts で書く。",
     fact: "この検査を構文の道具で書いていたとき、道具が見ない書き方が、検査をすり抜けた（検査を入れた PR のレビューで見つかった）。",
     premise: "コードの検査を、ほかの言語にも広げたら外せる。",
@@ -73,7 +77,7 @@ export const rules: Rule[] = [
     maxLines: 100,
     per: "dir",
     message: "engine/launch/ のコードの合計が 100 行を超えた。理由: 起動スクリプトは、環境を整えて Archon に渡すだけの部品に保つ。",
-    note: "直し方: 足した処理を、Archon の設定でできないかを先に調べる。ファイルを分けても、合計で数える。行を詰めて通さない。",
+    note: `直し方: 足した処理を、Archon の設定でできないかを先に調べる。${notSplit}`,
     fact: "旧ファクトリーは、起動の処理でホームディレクトリまで向け直し、鍵の保管場所の探索や git の設定の扱いなど、周辺の処理が増えた。",
     premise: "起動スクリプトをやめたら外せる。",
     added,
@@ -85,10 +89,10 @@ export const rules: Rule[] = [
     maxLines: 100,
     per: "dir",
     message: "engine/expand/ のコードの合計が 100 行を超えた。理由: 展開は、置き場から Archon の読める形へ写すだけの処理に保つ。育つと、中身の書き換えや条件による出し分けが入り込む。",
-    note: "直し方: 足した処理を、置き場の決まりか Archon の機能に移せないかを先に調べる。ファイルを分けても、合計で数える。行を詰めて通さない。",
-    fact: "旧ファクトリーは、もっともらしい理由でオプションと構造を 1 つずつ足し続け、減らす力が働かなかった。arsenal の前の設計でも、部品を並べるだけの組み立てが、値の仕分けや字数の上限を持って 137 行に育った（issue #23）。",
+    note: `直し方: 足した処理を、置き場の決まりか Archon の機能に移せないかを先に調べる。${notSplit}`,
+    fact: `旧ファクトリーは、もっともらしい理由でオプションと構造を 1 つずつ足し続け、減らす力が働かなかった。${grew}`,
     premise: "Archon が、ワークフロー、ステップ、部品を分けた置き場を、そのまま読めるようになったら外せる（Archon の issue #7302）。",
-    added: "2026-12-08",
+    added: addedForLayout,
   },
   {
     id: "scripts-stay-thin",
@@ -99,9 +103,9 @@ export const rules: Rule[] = [
     message:
       "engine/scripts/ の中のスクリプトが、1 本で 40 行を超えた。理由: ステップから呼ぶスクリプトは、部品を並べるなどのつなぐ処理だけに保つ。判断や整形が入ると、プロンプトを読んでも AI に渡る物が分からなくなる。",
     note: "直し方: 判断は AI のステップの部品（facets/）か、Archon の機能に移す。",
-    fact: "arsenal の前の設計で、部品を並べるだけの組み立てが、値の仕分け、確かめ、字数の上限を持って 137 行に育った（issue #23）。",
+    fact: grew,
     premise: "ステップから呼ぶスクリプトが要らなくなったら外せる。",
-    added: "2026-12-08",
+    added: addedForLayout,
   },
 ];
 

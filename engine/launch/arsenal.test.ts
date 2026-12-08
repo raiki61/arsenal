@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const source = join(import.meta.dir, "../..");
 const TOKEN = "test-token-0000";
@@ -36,10 +36,8 @@ beforeEach(() => {
   // 起動スクリプトは、自分の置かれたリポジトリから展開する。テスト用の小さい置き場を持つ写しから起動する。
   repo = join(tmp, "repo");
   for (const path of ["ARCHON_VERSION", "engine"]) cpSync(join(source, path), join(repo, path), { recursive: true });
-  for (const [file, text] of Object.entries({ "workflows/hello.yaml": "name: hello\n", "steps/greet.yaml": "name: step-greet\n", "facets/personas/friend.md": "# 友人\n" })) {
-    mkdirSync(join(repo, file, ".."), { recursive: true });
-    writeFileSync(join(repo, file), text);
-  }
+  mkdirSync(join(repo, "workflows"));
+  writeFileSync(join(repo, "workflows/hello.yaml"), "name: hello\n");
 });
 afterEach(() => rmSync(tmp, { recursive: true }));
 
@@ -96,12 +94,10 @@ test("workflow run のとき、展開先と設定の 2 つが足され、ほか�
     const got = (await launch(args)).pick("arg=");
     const source = got[before.length + 1] as string;
     expect(got).toEqual([...before, "--workflow-source", source, "--config", join(repo, "engine/launch/archon-config.yaml"), ...after]);
-    // 展開先は、ホームの ~/.arsenal/packs/ の下の、中身のハッシュの名前のフォルダで、パックの宣言がある。
-    expect(source).toMatch(new RegExp(`^${join(home, ".arsenal/packs")}/[0-9a-f]{16}$`));
+    // 展開先は、ホームの ~/.arsenal/packs/ の下にあり、パックの宣言がある。名前と数は、展開のテストが見る。
+    expect(dirname(source)).toBe(join(home, ".arsenal/packs"));
     expect(existsSync(join(source, "archon-plugin.json"))).toBe(true);
   }
-  // 同じ中身で 2 回起動しても、展開先は 1 つである。
-  expect(readdirSync(join(home, ".arsenal/packs"))).toHaveLength(1);
 });
 
 test("workflow run 以外では、展開しない", async () => {
