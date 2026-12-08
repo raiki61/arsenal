@@ -10,14 +10,14 @@ try {
   if (!want) throw new Error(`ARCHON_VERSION has no SHA-256 for ${name}`);
   const res = await fetch(`https://github.com/coleam00/Archon/releases/download/${tag}/${name}`, { signal: AbortSignal.timeout(300_000) });
   if (!res.ok) throw new Error(`download of ${name} ${tag} failed: HTTP ${res.status}`);
-  const body = new Uint8Array(await res.arrayBuffer());
+  const body = await res.bytes();
   const got = new Bun.CryptoHasher("sha256").update(body).digest("hex");
   if (got !== want) throw new Error(`SHA-256 of ${name} is ${got}, but ARCHON_VERSION pins ${want}; nothing installed`);
   // 実行ごとに別の一時の名前で書いてから付け替える。途中で止まっても、同時に打っても、照合していない物を archon にしない。
-  const dir = join(homedir(), ".local/bin");
+  const [dir, tmp] = [join(homedir(), ".local/bin"), join(homedir(), `.local/bin/.archon.${process.pid}.tmp`)];
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, `.archon.${process.pid}.tmp`), body, { mode: 0o755 });
-  renameSync(join(dir, `.archon.${process.pid}.tmp`), join(dir, "archon"));
+  writeFileSync(tmp, body, { mode: 0o755 });
+  renameSync(tmp, join(dir, "archon"));
   console.log(`installed archon ${tag} to ${join(dir, "archon")}`);
   if (Bun.which("archon") !== join(dir, "archon")) console.log(`archon on PATH is ${Bun.which("archon") ?? "missing"}; put ${dir} first in PATH`);
 } catch (error) {
