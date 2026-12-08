@@ -189,10 +189,11 @@ const structural: Rule[] = [
 
 // ---- 名指しの向き ----
 // 置き場の物どうしが、どちらを名指ししてよいかの正本は、ここである（方式設計書の「参照の向き」は、読む向きで、別の話）。
-// 矢印の元は、先の物を名指ししてよい。それ以外の名指しは、隣どうしでも許さない。
-//   tests/ → workflows/ と steps/。workflows/ → steps/ と scripts/。steps/ → facets/ と aliases.yaml。置き場の全部 → engine/assemble/（script: assemble だけ）
-// 名指しを許さない所の全文（コメントを含む）に、その物の名前が出たら止める。どこで何を許さないかは、下の rules の naming の並びにある。
-// 名前は、置き場に今あるファイルから作るので、足すたびに検査を直さない。workflows/ と tests/ は、許さない名指しが無いので見ない。
+// 名指しは、ほかの物の名前を、コメントを含めて字で書くこと。矢印の元は、先の物を名指ししてよい。矢印で結ばれていない物どうし（steps/ と scripts/ など）も、名指ししない。
+//   workflows/ → steps/ と scripts/。steps/ → facets/ と aliases.yaml。置き場の全部 → engine/assemble/（script: assemble だけ）。tests/ は、配線を確かめるので、全部を名指ししてよい。
+// 名指しを許さない所のファイルの全文に、その物の名前が出たら止める。どこで何を許さないかは、下の rules の naming(...) の並びにある。
+// 名前は、置き場に今あるファイルの名前（拡張子を除く。部品は「種類/名前」、別名は aliases.yaml のキー）から作るので、足すたびに検査を直さない。tests/ は見ない。
+// 同じ置き場の中どうし（ステップが別のステップを、など）は見ない。ファイルは自分の名前（name: など）を持つので、自分だけを除く書き方が要り、それで困った事実がまだ無い。
 // 呼び出し元（arsenal の外）の名前は見ない。名前の一覧を arsenal に置くと、それ自体が呼び出し元を名指しすることになるため（方式設計書の「全体構成」の境界の文で守る）。
 type Kind = "workflow" | "step" | "facet" | "script" | "alias";
 const KIND_JA: Record<Kind, string> = { workflow: "ワークフロー", step: "ステップ", facet: "部品", script: "スクリプト", alias: "モデルの別名" };
@@ -214,17 +215,23 @@ function namesOf(kind: Kind, files: string[], read: Read): string[] {
     throw new Error(`aliases.yaml を YAML として読めない: ${error instanceof Error ? error.message : String(error)}`);
   }
   // 形が違うときに空の一覧を返すと、黙って別名を見なくなる。
-  if (!isMap(doc) || !isMap(doc.aliases)) throw new Error("aliases.yaml に、aliases: の対応表が無い");
-  return Object.keys(doc.aliases);
+  if (!isMap(doc) || !(isMap(doc.aliases) || doc.aliases === null)) throw new Error("aliases.yaml に、aliases: の対応表が無い");
+  return Object.keys(doc.aliases ?? {}); // 中身が全部コメントなら null で、別名は 0 個
 }
 // 1 語の名前（ハイフンも / も @ も無い。run、ok など）は、ふつうの語やコードの識別子と区別できないので、置き場のパスの形（scripts/ok）でだけ当てる。
-const PLACE: Partial<Record<Kind, string>> = { workflow: "workflows/", step: "steps/", script: "scripts/" };
+// 別名は、パスの形が無いので、1 語の物（@ で始まらないキー）は見ない。ステップの model: は @ で始まる別名しか書けない（stepForm）。
+const PLACE: Record<Kind, string | undefined> = { workflow: "workflows/", step: "steps/", facet: "facets/", script: "scripts/", alias: undefined };
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // 語の境目で当てる。前後が英数字、下線、ハイフンなら、別の名前の一部なので当てない。
 const nameIn = (kinds: Kind[]) => (files: string[], read: Read) => {
   const words = kinds
-    .flatMap((kind) => namesOf(kind, files, read).map((name) => literal(/[-/@]/.test(name) ? name : `${PLACE[kind] ?? ""}${name}`)))
-    .filter((word) => word !== "")
+    .flatMap((kind) =>
+      namesOf(kind, files, read).flatMap((name) => {
+        const place = PLACE[kind];
+        if (/[-/@]/.test(name)) return [literal(name)];
+        return place === undefined || name === "" ? [] : [literal(`${place}${name}`)];
+      }),
+    )
     .sort((a, b) => b.length - a.length);
   if (words.length === 0) return undefined;
   return new RegExp(`(?<![\\w-])(?:${words.join("|")})(?![\\w-])`);
@@ -286,6 +293,7 @@ export const rules: Rule[] = [
   naming("engine", ["workflow", "step", "facet", "script", "alias"], new RegExp(`^(?!${ROOT_TEST.source})`)),
   // engine/ の直下の *.test.ts には、scripts/ のスクリプトのテストを置くので、スクリプトの名前だけを許す（方式設計書の「置き場と依存の向き」）。
   naming("engine", ["workflow", "step", "facet", "alias"], ROOT_TEST),
+  naming("workflows", ["facet", "alias"]),
   naming("steps", ["workflow", "script"]), // 自分の名前（name:）を持つので、ステップの名前は見ない
   naming("scripts", ["workflow", "step", "facet", "alias"]), // 同じフォルダの部品の取り込み（./a）があるので、スクリプトの名前は見ない
   naming("facets", ["workflow", "step", "script", "alias"]),
@@ -362,8 +370,8 @@ export function check(root: string): string[] {
       }
       if (forbid === undefined) continue;
       for (const { file, text } of texts) {
-        const found = forbid.exec(text);
-        if (found !== null) report(`${file}:${text.slice(0, found.index).split("\n").length}（${found[0]}）`); // 当たった語を添える
+        const at = text.search(forbid); // search は、g の付いた正規表現でも、前の検索の位置を引き継がない
+        if (at >= 0) report(`${file}:${text.slice(0, at).split("\n").length}（${text.slice(at).match(forbid)?.[0]}）`); // 当たった語を添える
       }
     } else {
       const sizes = texts.map(({ file, text }) => ({ where: file, lines: countLines(text) }));
