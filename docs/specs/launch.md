@@ -59,15 +59,15 @@ arsenal のワークフローは、人の端末からも、他のツールが立
 
 起動スクリプトは、ワークフローを起動する直前に、置き場から Archon の読める平らな形（展開先）を作る。中身は変えず、写すだけである。展開を置く理由は、方式設計書の「置き場と依存の向き」にある。
 
-| 写す元                    | 展開先                                                 |
-| ------------------------- | ------------------------------------------------------ |
-| `workflows/<名前>.yaml`   | `<名前>/<名前>.yaml`                                   |
-| `steps/<名前>.yaml`       | `step-<名前>/step-<名前>.yaml`                         |
-| `tests/workflows/<名前>/` | `<名前>/fixtures/`                                     |
-| `tests/steps/<名前>/`     | `step-<名前>/fixtures/`                                |
-| `facets/`                 | `facets/`                                              |
-| `engine/scripts/`         | `.shared/scripts/`                                     |
-| （作る）                  | `archon-plugin.json`（入口は `workflows/` の一覧から） |
+| 写す元                    | 展開先                                                                      |
+| ------------------------- | --------------------------------------------------------------------------- |
+| `workflows/<名前>.yaml`   | `<名前>/<名前>.yaml`                                                        |
+| `steps/<名前>.yaml`       | `step-<名前>/step-<名前>.yaml`                                              |
+| `tests/workflows/<名前>/` | `<名前>/fixtures/`                                                          |
+| `tests/steps/<名前>/`     | `step-<名前>/fixtures/`                                                     |
+| `facets/`                 | `facets/`                                                                   |
+| `engine/scripts/`         | `.shared/scripts/`                                                          |
+| （作る）                  | `archon-plugin.json`（パックの入口。`workflows/` の全ワークフローを並べる） |
 
 - `workflows/` と `steps/` には、`<名前>.yaml`（名前は英小文字、数字、ハイフン）だけを 1 段で置く。`tests/` の答えの例（Archon の `workflow test` の fixtures）は、あるワークフローかステップの名前のフォルダの下にだけ置く。ほかのファイルがあるとき、2 つの置き場が同じパスに写るとき（例: `workflows/step-a.yaml` と `steps/a.yaml`）、ワークフローが 1 本も無いときは、`expand-failed` で止める。無いフォルダは、空として扱う。エディターや OS が作るファイル（`.` で始まる名前、`~` で終わる名前）は、写さない。
 - ステップのファイル名にも `step-` を付ける。パックの中では、フォルダが違ってもファイル名が重なると、Archon が読み込みを止める（ワークフローとステップが同じ名前のとき。検証 13）。
