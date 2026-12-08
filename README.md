@@ -32,7 +32,7 @@ curl -fL -o "$d/$f" "https://github.com/coleam00/Archon/releases/download/$(head
   install -m 755 "$d/$f" ~/.local/bin/archon
 ```
 
-`ARCHON_VERSION` に行の無い OS と CPU では、照合の値が無いので入れられない行を足すのはオーナーである（PR で足す）。
+`ARCHON_VERSION` に行の無い OS と CPU では、照合の値が無いので入れられない。行を足すのはオーナーである（PR で足す）。
 
 ## 使い方
 
@@ -76,7 +76,9 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
    bun <arsenal>/engine/launch/arsenal.ts workflow wait <実行 ID> --json
    ```
 
-3. 結果を JSON で取る。まず `status` と `outcome` で成否を見る（終了コードでは分からない。失敗でも 0 になる）。成功なら、`status` が `completed` で、`outcome` が `null` である。指摘は `result.value.findings` の配列に入る（形は `steps/review.yaml` の `output_format`）。質問で止まるワークフローの答え方は、スキル（`skills/run-workflow/SKILL.md`）の 3 にある。
+3. 結果を JSON で取る。まず `status` と `outcome` で成否を見る（終了コードでは分からない。失敗でも 0 になる）。成功なら、`status` が `completed` で、`outcome` が `null` である。指摘は `result.value.findings` の配列に入る（形は `steps/review.yaml` の `output_format`）。
+
+   質問で止まるワークフローでは、2 の待つコマンドが質問で戻る。`workflow attention --json` で質問を取り、`workflow respond <実行 ID> <選択肢の ID> "<コメント>"` で答えて、2 に戻る（どちらも起動スクリプトに続けて打つ）。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
@@ -89,7 +91,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 1. 部品を足す。AI に渡す文を、`facets/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
 2. ステップを足す。AI に 1 回仕事をさせる単位を、`steps/<名前>.yaml` に書く。形は決まっているので、`steps/review.yaml` を写し、人が選ぶ所だけを直す（組み立ての仕様の 2 章）。新しいモデルの別名が要るときは、`engine/launch/archon-config.yaml` に足す（`bun run workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない）。
 3. ワークフローを足す。`workflows/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。`workflows/review-change.yaml` を写して直す（組み立ての仕様の 5 章）。
-4. 答えの例を足す。AI の答えの代わりの値を、`tests/steps/<名前>/` と `tests/workflows/<名前>/` に置く。`tests/` の下の今の例を写して直す（書き方は、組み立ての仕様の 5 章と 6 章）。
+4. 答えの例を足す。AI の答えの代わりの値を、`tests/steps/<名前>/` と `tests/workflows/<名前>/` に置く。`tests/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章）。
 
 書いたら、新しいファイルを `git add` してから、次の 2 つを通す（検査は、git が管理するファイルだけを見る）。AI は呼ばない。
 
