@@ -1,22 +1,22 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 
 const source = join(import.meta.dir, "../..");
 const TOKEN = "test-token-0000";
-const FAKE_ARCHON = `#!/bin/sh
-dir=$(dirname "$0")
-if [ "$1" = "--version" ]; then
-  echo "Archon CLI $(cat "$dir/version")"
-  echo "Platform: test"
-  exit 0
-fi
-for a in "$@"; do echo "arg=$a"; done
-echo "CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR"
-echo "ARCHON_HOME=$ARCHON_HOME"
-env | sed 's/=.*//' | sed 's/^/name=/'
-exit 0
+// Archon の代わり。受け取った引数と環境変数の名前を出す。どの OS でも実行できる形にするため、bun で 1 つの実行ファイルにする。
+const FAKE_ARCHON = `import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+const args = process.argv.slice(2);
+if (args[0] === "--version") {
+  console.log("Archon CLI " + readFileSync(join(dirname(process.execPath), "version"), "utf8"));
+} else {
+  for (const a of args) console.log("arg=" + a);
+  console.log("CLAUDE_CONFIG_DIR=" + (process.env.CLAUDE_CONFIG_DIR ?? ""));
+  console.log("ARCHON_HOME=" + (process.env.ARCHON_HOME ?? ""));
+  for (const name of Object.keys(process.env)) console.log("name=" + name);
+}
 `;
 
 let tmp: string;
@@ -24,25 +24,32 @@ let repo: string;
 let home: string;
 let bin: string;
 
+// 実行ファイルを作るのは 1 回だけにする（大きいため）。版は、テストごとに書き直す。
+// 一時フォルダは、本当のパスに直す。macOS の /var は /private/var を指し、Windows の一時フォルダは短い名前（RUNNER~1 など）で返り、起動スクリプトが出すパスと字が合わないため。
+beforeAll(() => {
+  bin = realpathSync.native(mkdtempSync(join(tmpdir(), "launch-bin-")));
+  writeFileSync(join(bin, "fake.ts"), FAKE_ARCHON);
+  const build = Bun.spawnSync([process.execPath, "build", "--compile", join(bin, "fake.ts"), "--outfile", join(bin, "archon")]);
+  if (build.exitCode !== 0) throw new Error(build.stderr.toString());
+});
+afterAll(() => rmSync(bin, { recursive: true }));
+
 beforeEach(() => {
-  tmp = mkdtempSync(join(tmpdir(), "launch-"));
+  tmp = realpathSync.native(mkdtempSync(join(tmpdir(), "launch-")));
   home = join(tmp, "home");
-  bin = join(tmp, "bin");
   mkdirSync(home);
-  mkdirSync(bin);
-  writeFileSync(join(bin, "archon"), FAKE_ARCHON);
-  chmodSync(join(bin, "archon"), 0o755);
   writeFileSync(join(bin, "version"), readFileSync(join(source, "ARCHON_VERSION"), "utf8").split("\n")[0] as string);
   // 起動スクリプトは、自分の置かれたリポジトリから展開する。テスト用の小さい置き場を持つ写しから起動する。
   repo = join(tmp, "repo");
-  for (const path of ["ARCHON_VERSION", "engine"]) cpSync(join(source, path), join(repo, path), { recursive: true });
+  for (const path of ["ARCHON_VERSION", "aliases.yaml", "engine"]) cpSync(join(source, path), join(repo, path), { recursive: true });
   mkdirSync(join(repo, "workflows"));
   writeFileSync(join(repo, "workflows/hello.yaml"), "name: hello\n");
 });
 afterEach(() => rmSync(tmp, { recursive: true }));
 
 async function launch(args: string[], extra: Record<string, string> = {}) {
-  const env: Record<string, string> = { PATH: `${bin}:${process.env.PATH}`, HOME: home, CLAUDE_CODE_OAUTH_TOKEN: TOKEN, ...extra };
+  // Windows は、ホームを HOME ではなく USERPROFILE から取る。
+  const env: Record<string, string> = { PATH: `${bin}${delimiter}${process.env.PATH}`, HOME: home, USERPROFILE: home, CLAUDE_CODE_OAUTH_TOKEN: TOKEN, ...extra };
   const child = Bun.spawn([process.execPath, join(repo, "engine/launch/arsenal.ts"), ...args], { env, stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
   const pick = (prefix: string) =>
@@ -94,10 +101,10 @@ test("workflow run のとき、展開先と設定の 2 つが足され、ほか�
   ] as [string[], string[], string[]][]) {
     const got = (await launch(args)).pick("arg=");
     const source = got[before.length + 1] as string;
-    expect(got).toEqual([...before, "--workflow-source", source, "--config", join(repo, "engine/launch/archon-config.yaml"), ...after]);
+    expect(got).toEqual([...before, "--workflow-source", source, "--config", join(source, ".config/run-config.yaml"), ...after]);
     // 展開先は、ホームの ~/.arsenal/packs/ の下にあり、パックの宣言がある。名前と数は、展開のテストが見る。
     expect(dirname(source)).toBe(join(home, ".arsenal/packs"));
-    expect(existsSync(join(source, "archon-plugin.json"))).toBe(true);
+    for (const file of ["archon-plugin.json", ".config/run-config.yaml"]) expect(existsSync(join(source, file))).toBe(true);
   }
 });
 

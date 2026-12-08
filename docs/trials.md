@@ -1,21 +1,21 @@
 # arsenal 検証記録
 
-[方式設計書](design.md) の根拠として、2026-12-06 からローカルで検証した内容の記録である。実機で確かめた事実と数値は、この文書が正本である。方式設計書と仕様からは「検証 1」のように番号で参照し、結果は写さない。設計を読むだけなら、この文書を読む必要はない。用語は、方式設計書の「用語」にある。
+[方式設計書](design.md) の根拠として、2026-12-06 からローカルで検証した内容の記録である（検証 20 は、GitHub の CI で動かした）。実機で確かめた事実と数値は、この文書が正本である。方式設計書と仕様からは「検証 1」のように番号で参照し、結果は写さない。設計を読むだけなら、この文書を読む必要はない。用語は、方式設計書の「用語」にある。
 
 検証には、検証用の使い捨てリポジトリを使った。使った道具の版は、次のとおりである。結果は、この版での動きである。版が変わると、結果も変わりうる。Archon の版を上げるときに確かめ直すものは、方式設計書の 1.3 の手順にある。
 
-| 道具                                                      | 版                                                 |
-| --------------------------------------------------------- | -------------------------------------------------- |
-| Archon                                                    | v0.18.0（リリースバイナリ。SHA-256 を照合済み）    |
-| Archon が AI を呼ぶのに使うライブラリ（Claude Agent SDK） | 0.3.327                                            |
-| Claude Code                                               | 2.1.337（検証 15、検証 17 から検証 20 は 2.1.339） |
-| モデル（検証 7 から検証 12、検証 13 の試し）              | claude-haiku-5-5                                   |
-| モデル（検証 10 の、モデルの指定の確認だけ）              | claude-sonnet-5-5                                  |
-| モデル（検証 17 の会話）                                  | claude-sonnet-5-5                                  |
-| モデル（検証 16、検証 19、検証 20 の、別名 opus）         | claude-opus-5-5                                    |
-| bun                                                       | 1.4.5                                              |
-| git                                                       | 2.43.0                                             |
-| OS                                                        | Linux                                              |
+| 道具                                                      | 版                                                                |
+| --------------------------------------------------------- | ----------------------------------------------------------------- |
+| Archon                                                    | v0.18.0（リリースバイナリ。SHA-256 を照合済み）                   |
+| Archon が AI を呼ぶのに使うライブラリ（Claude Agent SDK） | 0.3.327                                                           |
+| Claude Code                                               | 2.1.337（検証 15、検証 17、検証 18、検証 19、検証 22 は 2.1.339） |
+| モデル（検証 7 から検証 12、検証 13 の試し）              | claude-haiku-5-5                                                  |
+| モデル（検証 10 の、モデルの指定の確認だけ）              | claude-sonnet-5-5                                                 |
+| モデル（検証 17 の会話）                                  | claude-sonnet-5-5                                                 |
+| モデル（検証 16、検証 19、検証 22 の、別名 opus）         | claude-opus-5-5                                                   |
+| bun                                                       | 1.4.5                                                             |
+| git                                                       | 2.43.0（検証 20 は、GitHub の機械の物）                           |
+| OS                                                        | Linux（検証 20 は macOS と Windows）                              |
 
 ## 検証 1: 値をファイルで渡し、AI に読ませる
 
@@ -545,7 +545,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 方法:
 
 - 認証は、プロセスの環境変数 `CLAUDE_CODE_OAUTH_TOKEN` で渡した（検証 12 と同じ）。設定フォルダは、使い捨ての HOME の `.claude/` である。
-- 試し用の設定で、別名 `@review` を `{ provider: claude, model: haiku, effort: low }` に向けた（ほかは `engine/launch/archon-config.yaml` と同じ）。使い捨ての `ARCHON_HOME` の `config.yaml` には、別名も範囲も書いていない。
+- 試し用の設定で、別名 `@review` を `{ provider: claude, model: haiku, effort: low }` に向けた（ほかは当時の `engine/launch/archon-config.yaml` と同じ）。使い捨ての `ARCHON_HOME` の `config.yaml` には、別名も範囲も書いていない。
 - 合言葉を 2 つ置いた。設定フォルダの指示ファイル（`<HOME>/.claude/CLAUDE.md`）と、対象のリポジトリにコミットした `CLAUDE.md` である。
 - `workflows/resume-ai.yaml`: `ask`（`wait:` の `form: approval`）→ `ai`（`model: "@review"`、`allowed_tools: []`。文脈の指示ファイルに合言葉があれば答え、無ければ `NONE` と答える）。
 - `workflows/resume-ai-slow.yaml`: `slow`（`bash: sleep 25`）→ `ai`（同じ）。
@@ -657,7 +657,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 ### 未確認の点
 
-- Linux の arm64 のほかの環境。`ARCHON_VERSION` に行が無いので、入れるスクリプトは入れずに止まる。Windows では、起動スクリプトと差分を集めるスクリプトが動くかも、確かめていない。
+- Linux の arm64 のほかの環境。`ARCHON_VERSION` に行が無いので、入れるスクリプトは入れずに止まる。Windows では、起動スクリプトと差分を集めるスクリプトが動くかも、確かめていない（起動スクリプトは、検証 20 で、答えの例まで確かめた）。
 
 ## 検証 19: 複数行の長い文章を、`output_format` の文字列で返させ、次のノードに渡す
 
@@ -677,7 +677,59 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - 数万字を超える長さ。出力のトークンの上限に当たる長さは、確かめていない。
 - 別のモデル（haiku、sonnet）で、1 字も変えずに返すか。
 
-## 検証 20: ワークフロー group-findings と、`workflow:` のノード
+## 検証 20: macOS と Windows で、入れるスクリプトから答えの例までを CI で通す
+
+目的: 入れるスクリプト（`engine/launch/install-archon.ts`）、起動スクリプト、展開と、コードのテストが、macOS と Windows で動くか。使う人に配る前に、自分の CI（`.github/workflows/check.yml` のジョブ `other-os`）で確かめる。2026-12-09 に、GitHub が貸す機械で動かした。AI は呼んでいない。
+
+方法:
+
+- 照合の値: 固定した版のリリースから、`archon-darwin-arm64` と `archon-windows-x64.exe` を取得し（`curl -fsSL -o <名前> https://github.com/coleam00/Archon/releases/download/<タグ>/<名前>`）、`sha256sum` で計算した。同じリリースの `checksums.txt` の値とも一致した。足したのは、CI が使う 2 つだけである（`macos-15` は arm64、`windows-2025` は x64）。
+- 先に、直しを入れずにジョブを動かし（`gh workflow run check.yml --ref <ブランチ>`）、落ちた所だけを直して、もう一度動かした。
+
+### 結果（実機で確かめた事実）
+
+- **通った形**: macOS（機械 `macos-15`、イメージ `macos-15-arm64` 20261130.0572.1）と Windows（機械 `windows-2025`、イメージ `windows-2025-vs2026` 20261129.326.1）の両方で、入れるスクリプトが Archon v0.18.0 を照合して置き（Windows は `archon.exe`）、`bun run --cwd dev workflow-test` が通った（2 件）。コードのテストは、macOS で 31 件すべて通り、Windows で 30 件が通って 1 件を飛ばした（下の「途中で止まった展開」）。
+- **直した所と、直す前の落ち方**（1 回目の実行は、どちらの OS もテストの段で落ち、入れる段と答えの例の段は飛ばされた。落ちたのを見たのは、名前の件を除いて、1 回目か、直しを入れた 2 回目のテストの段である）:
+  - Windows の成果物の名前: bun の OS の名前は `win32` で、入れるスクリプトは `archon-win32-x64` の行を探す（検証 18 で、Windows を装って確かめた。CI では、1 回目に入れる段まで進まず、落ちるのは見ていない）。Archon が配る名前は `archon-windows-x64.exe` で、Windows は `.exe` の無いファイルを実行できない。名前と置く名前を、Windows では替えるようにし、2 回目から入れる段が通った。
+  - 展開のパスの区切り: Windows では、フォルダを読んだ結果が `\` で区切られて返り、展開が `tests/steps\step-greet\ok.stubs.yaml is not under ...` で止まった。展開は、区切りを `/` にそろえてから扱うようにした。
+  - 改行: Windows の機械の git は、取り出すときに改行を CRLF に替える。`ARCHON_VERSION` の 1 行目が `v0.18.0\r` と読まれ、版の確認が合わなくなった。`.gitattributes` で、どの OS でも LF で取り出すようにした。
+  - テストの作り: Archon の代わりの偽物が `sh` のスクリプトで、Windows では起動できなかった。bun で 1 つの実行ファイルにする形に替えた。ほかに、Windows はホームを `HOME` ではなく `USERPROFILE` から取る、`PATH` の区切りが `;` である、一時フォルダが短い名前（`RUNNER~1`）で返る、実行の権限のビットが無い、パスが `\` で出る、の違いと、macOS の一時フォルダ（`/var` が `/private/var` を指す）と、大文字と小文字を区別しないファイルシステムで、例のフォルダが重なった所を、テストの側で直した。
+  - 途中で止まった展開のテスト: 書けるファイルの大きさの上限（`ulimit`）で止める作りで、Windows には `ulimit` が無い。Windows では飛ばす。
+- **落ちなかった所**: `workflow-test.ts` が git に渡す `/dev/null`（`GIT_CONFIG_GLOBAL`）は、Windows でも通った。起動スクリプト（`arsenal.ts`）は、直さずに通った。
+
+### 未確認の点
+
+- AI を呼ぶ所。Windows と macOS で、Claude Code の認証が届き、AI のノードまで通るか（CI では AI を呼ばない。方式設計書 7.1）。
+- 差分を集めるスクリプト（`scripts/collect.ts`）の、`git diff --no-index` に渡す `/dev/null`。答えの例は、このスクリプトを動かさない。
+- Intel の macOS、arm64 の Windows、x64 の Linux（`ARCHON_VERSION` に行が無いので、入れずに止まる）。
+- プラグインとして入れた形（検証 15）を、Windows と macOS でたどること。
+
+## 検証 21: 別名を根の `aliases.yaml` に移した後も、別名が解け、モデルまで届くか
+
+目的: モデルの別名を `engine/launch/archon-config.yaml` から根の `aliases.yaml` へ移し、展開が 2 つのファイルの字をつなげて Archon に渡す 1 つの設定（展開先の `.config/run-config.yaml`）を作る形にした（方式設計書の「置き場と依存の向き」）。この形で、別名が解けるか、書き間違えた別名が前と同じ所で止まるか、パックの中に置いた設定のファイルがワークフローとして読まれないか、同じキーが 2 度あるとどちらが効くかを確かめる。
+
+方法: 2026-12-09 に、使い捨ての HOME で、起動スクリプトから次を打った。モデルは、別名 `@review`（opus、effort high）。Claude Code は 2.1.339。AI を呼んだのは 1 回である。
+
+- 模擬実行（`workflow run review-change --dry-run --stubs <ファイル>`）。移す前（main）と移した後の作業ツリーの写しで、ステップの別名を `@reviw` に書き間違えた物も打った。
+- 写しの `aliases.yaml` に、`assistants.claude.settingSources: [user]` を足して、模擬実行を打った。Archon が設定を読むコード（固定した版の `packages/core/src/config/config-loader.ts`）が `Bun.YAML.parse` を使うことを確かめ、同じ版の bun で、同じキーが 2 度ある YAML を読んだ。
+- 通しの実行: リモート（素のリポジトリ。`HEAD` は `main`）を持つ使い捨てのリポジトリに、引数の順が逆の `sub` を commit したブランチを作り、`workflow run review-change --no-worktree --detach --json`、`workflow wait`、`workflow result`、`workflow get --json` を打った（検証 16 と同じ形）。認証は、OAuth トークンを環境変数（`CLAUDE_CODE_OAUTH_TOKEN`）で渡した。
+
+### 結果（実機で確かめた事実）
+
+- **模擬実行で、別名が解けた**: AI のノードの行に、`runs on: claude (model ref) / opus (model ref)` と `effort: high (model ref)` が出た。
+- **書き間違えた別名は、移す前と同じ所で、同じ文で止まった**: 移す前も後も、模擬実行が `Unknown alias '@reviw'. Defined aliases: small, medium, large, @review` で止まった。`workflow-test` は、前と同じく別名を確かめない（検証 13）。
+- **パックの中の `.config/` は、ワークフローとして読まれなかった**: 読み込みの行は `project=2`（`review-change` と `step-review`）で、移す前と同じだった。
+- **同じキーが 2 度あると、後ろが効く**: `Bun.YAML.parse` は、同じキーの 2 度目の値を返した（`{"a":{"x":[]},"b":1}`）。`aliases.yaml` に `assistants:` を足した設定でも、Archon は断らずに模擬実行を終えた。そのため、つなぐ順を、別名が先、仕組みの設定が後にした。
+- **`aliases.yaml` に YAML の文書の区切りを書くと、起動の前に止まる**: 末尾に `...` を足すと、つないだ設定が 2 つの文書の並びになり、Archon が `Invalid run config at 'document': expected an object` で断った。切り離しの指定が黙って外れることは無かった。
+- **`aliases.yaml` が無いと、展開で止まる**: `launch: expand-failed: ENOENT: …aliases.yaml` で止まった。
+- **通しで動き、別名のモデルに届いた**: `status` は `completed`。実行の記録（`metadata.run_config`）の出どころは `run-config.yaml` で、項目は `aliases.@review`、`assistant`、`assistants.claude.settingSources` の 3 つだった。AI のノードの会話の記録には、モデル `claude-opus-5-5` と effort `high` が載った。AI が使ったツールは `Read`、`Grep`、`Glob` だけで、指摘は `sub` の引数の順の 1 件だった。起動から完了まで約 10 秒、費用は約 0.026 ドル。対象の作業ツリーは変わらなかった（`git status --porcelain` が空）。
+
+### 未確認の点
+
+- `aliases.yaml` に `aliases:` 以外のキー（`tiers:`、`env:` など）を書いたとき。字をつなげるだけなので、そのまま Archon に渡り、効くと見られる。止める検査は置いていない。
+- 再開（`workflow resume` と、質問への答え）の後の AI のノード。設定は起動のときに記録され、再開では使われないので（検証 14）、変わらないと見られる。
+
+## 検証 22: ワークフロー group-findings と、`workflow:` のノード
 
 目的: issue #6 の、指摘を判定するワークフロー `group-findings`。判定の段は、移す元（オーナーのスキル review-loop）の質に合わせる。ワークフローの中から別のワークフローを呼ぶノード（`workflow:`）を、arsenal で初めて使う。起動スクリプトと展開を通して、呼んだ先（`review-change`）が同じ展開先から見つかり、結果が呼んだ側に返るか。答えの例で、`workflow:` のノードをどう差し替えるか。指摘が原因ごとにまとまるか。2026-12-09 に確かめた。
 
