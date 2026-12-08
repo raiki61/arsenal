@@ -174,7 +174,7 @@ Archon は v1 未満で、互換性を保証しない（メンテナーの方針
 3. 更新 PR の手順:
    1. リリースノートの Breaking と Changed を読み、影響する箇所を洗い出す。
    2. `workflows/`、`steps/`、`engine/` を修正する。
-   3. `archon validate workflows` と、AI を呼ばないテストケースを実行する。あわせて、手元でワークフロー 1 本を通しで動かす。CI では AI を呼ばない（7.1）。
+   3. AI を呼ばない答えの例（`tests/`）を、`bun run workflow-test` で実行する。あわせて、手元でワークフロー 1 本を通しで動かす。CI では AI を呼ばない（7.1）。
    4. 設計が頼っている動きのうち、Archon の文書に無いもの（[検証記録](trials.md) の検証 7 から検証 11。設定の切り離し、書き込みの禁止、定義を読む場所、再開、別のリポジトリからの呼び出しなど）を、新しい版で確かめ直す（開発ルール 4.4）。
    5. `docs/archon-upgrades.md` に、バージョン、影響した変更、修正箇所、かかった工数を記録する。
 4. 部品（`facets/`）には、コードと、値を入れる記号を置けない（検査あり）。互換性が壊れたときに修正が必要になる範囲は、部品の外（`workflows/`、`steps/`、`engine/`）に限られる。
@@ -573,7 +573,9 @@ CI は、実装してある（`.github/workflows/check.yml`）。設定の理由
 - CI では AI を呼び出さず、シークレット（API キー）を置かない。漏洩の経路が増え、コストも予測できないためである。AI を使うテストは、ローカルで Archon から実行する。
 - マージ前の検査は、約 10 分に収める。
 
-今後、対象ができた時点で足すもの: ゲートのテスト（何もしない実装が不合格になるかを確認する）、固定した版の Archon による `archon workflow test`（答えの例による配線の確かめ。`archon validate workflows` は `--config` を受け付けず、モデルの別名を知らずに失敗するので使わない）。
+今後、対象ができた時点で足すもの: ゲートのテスト（何もしない実装が不合格になるかを確認する）、固定した版の Archon による `bun run workflow-test`（答えの例で、AI を呼ばずに配線を確かめる。最初のワークフローを足すときに CI に入れる）。`archon validate workflows` は、`--config` を受け付けず、モデルの別名を知らずに失敗するので使わない。
+
+`bun run workflow-test`（`engine/launch/workflow-test.ts`）は、展開した形を使い捨てのプロジェクトの `.archon/workflows/arsenal/` に写して commit し、起動スクリプトを通して `workflow test` を動かす。Archon の `workflow test` は、答えの例をプロジェクトの `.archon/workflows/` の下でしか探さず、展開先をそのまま渡すと見つけないためである。commit するのは、スクリプトを実際に動かす例（`exec-code: true`）が HEAD の作業ツリーで動くためである。プロバイダーの設定と認証は要らない。
 
 ### 7.2 検証してから main にマージする
 
