@@ -26,6 +26,11 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
 
 出力の JSON から、実行 ID を取る。
 
+`description` が、文書のパスを `--input <名前>=<パス>` で渡すように書いているとき（例: `group-findings` の、変更の目的の文書）:
+
+- 会話で中身が分かっていれば（使う人の言葉、PR の説明、計画）、それを一時のファイルに書き、絶対パスを渡す。ファイルは `mktemp` で作る。対象のリポジトリと、`${CLAUDE_PLUGIN_ROOT}` の下には書かない。
+- 分からなければ、使う人に聞く。推測で書かない。無いと言われたら、`--input` を付けずに起動する。
+
 起動が失敗したときは、出力の文が示す直し方に従う。
 
 - 出力が `archon ...` を打てと言うとき（例: `archon provider add claude`）は、`archon` を起動スクリプトに置き換えて打ち、起動し直す。

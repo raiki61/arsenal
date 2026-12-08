@@ -1,9 +1,9 @@
-# つなぐコードを実際に動かし、部品（手順）の文が AI のノードのプロンプトに届く。AI のノードだけを差し替える。入力が届くことは、ワークフローの答えの例で確かめる。
-run: { groups: [], dropped: [] }
+# つなぐコードを実際に動かし、部品（知識と手順）の文が AI のノードのプロンプトに届く。AI のノードだけを差し替える。入力が届くことは、ワークフローの答えの例で確かめる。
+run: { purpose: missing, not_covered: [], units: [], leverage: "", questions: [], dropped: [] }
 fixture:
   expect: completed
   reached: [assemble, run]
   inputs: { input: "stub input: /artifacts/collect/change.diff" }
   resolved-text-contains:
-    run: "# まとめる手順"
+    run: "# 判定に使う言葉"
 exec-code: true

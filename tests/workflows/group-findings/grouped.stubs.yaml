@@ -1,17 +1,29 @@
-# 集めた変更と、review-change（workflow: で呼ぶ別の実行）の指摘が、まとめるステップの入力に入り、AI のノードに届き、まとまりを返して完了する。
-# 確かめる字は、差分のパスの後ろに、見出し「## 指摘」と、指摘の JSON が続くこと。
+# 目的の文書のパス、集めた変更、review-change（workflow: で呼ぶ別の実行）の指摘が、判定のステップの入力に入り、AI のノードに届き、判定を返して完了する。
+# 確かめる字は、目的のパスから指摘の頭までで、3 つの値が見出しを付けて 1 つの入力に入り、指摘が JSON のまま届くことを見る。
 # workflow: のノードの差し替え方は、組み立ての仕様の 6 章にある。
 collect: { diff_path: /artifacts/collect/change.diff }
 review: { findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] }
 group__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 group__run:
-  groups:
-    - cause: "sub() was written with its operands swapped."
-      direction: "Swap the operands of sub()."
+  purpose: read
+  not_covered: ["Whether a standard library already provides sub()."]
+  units:
+    - key: "src/a.ts sub() returns the wrong sign"
+      label: block
+      disposition: not-applicable
+      defer_reason: ""
+      origin: wrong-logic
+      cause: "sub() was written with its operands swapped."
+      why_chain: ["No test calls sub()."]
+      fixes: [{ kind: zero, how: "Swap the operands of sub().", why_not_smaller: "" }]
+      chosen: 0
       findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }]
+  leverage: "src/a.ts sub() returns the wrong sign"
+  questions: []
   dropped: []
 fixture:
   expect: completed
+  inputs: { purpose: /work/purpose.md }
   reached: [collect, review, group__assemble, group__run]
   resolved-text-contains:
-    group__run: "/artifacts/collect/change.diff\"}\n\n## 指摘\n{\"findings\":[{\"path\":\"src/a.ts\""
+    group__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## 指摘\n{\"findings\":[{\"path\":\"src/a.ts\""
