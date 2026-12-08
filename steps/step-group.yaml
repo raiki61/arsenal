@@ -37,7 +37,7 @@ nodes:
     # ユニットごとに指摘を写させる。後で直す段には、判定した後の項目だけを渡すため（方式設計書の 5.1）。
     # 落とした指摘も、入力から写させ、理由と一緒に別の配列で返させる。AI が落とすと申告した指摘を、写し忘れと見分けるため。漏れを数える仕組みは、まだ無い。
     # 文の欄は 1 行に縛る。次の AI のノードに直に渡せる値にするため（開発ルール 2.2）。
-    # key と questions は、回をまたいで突き合わせる 4 本目のために、今の形で返させる（方式設計書の 5.1）。
+    # key と questions は、回をまたいで突き合わせる、収束を判定する役のために、今の形で返させる（方式設計書の 5.1）。
     output_format:
       type: object
       properties:
@@ -90,7 +90,7 @@ nodes:
                 description: "Index in fixes of the way to take; -1 when none is taken, such as when the choice is a question (fork) or the unit is nit or defer."
               findings:
                 type: array
-                description: The findings this cause explains, each copied as is from the input, fields unchanged.
+                description: The findings this cause explains, each copied as is from the input, fields unchanged. Empty for a cause above other units that no finding names.
                 items:
                   type: object
                   properties:
@@ -103,14 +103,14 @@ nodes:
         leverage:
           type: string
           pattern: "^[^\\n]*$"
-          description: "The key of the one unit whose fix makes the most findings go away, or empty when there is no unit."
+          description: "The key of the one unit whose fix, in the long run, makes the most defects go away, even outside this change; empty when there is no unit."
         questions:
           type: array
           description: Questions only a person can decide. They are listed, not asked.
           items:
             type: object
             properties:
-              kind: { type: string, enum: [fork, purpose, field] }
+              kind: { type: string, enum: [fork, split, purpose, field] }
               status: { type: string, enum: [held], description: "held: listed and not asked in this run." }
               origin: { type: string, pattern: "^[^\\n]*$", description: "The key of the unit the question comes from." }
               depends:
