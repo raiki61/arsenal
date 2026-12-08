@@ -4,17 +4,17 @@
 
 検証には、検証用の使い捨てリポジトリを使った。使った道具の版は、次のとおりである。結果は、この版での動きである。版が変わると、結果も変わりうる。Archon の版を上げるときに確かめ直すものは、方式設計書の 1.3 の手順にある。
 
-| 道具                                                      | 版                                              |
-| --------------------------------------------------------- | ----------------------------------------------- |
-| Archon                                                    | v0.18.0（リリースバイナリ。SHA-256 を照合済み） |
-| Archon が AI を呼ぶのに使うライブラリ（Claude Agent SDK） | 0.3.327                                         |
-| Claude Code                                               | 2.1.337（検証 15、検証 17、検証 18 は 2.1.339） |
-| モデル（検証 7 から検証 12、検証 13 の試し）              | claude-haiku-5-5                                |
-| モデル（検証 10 の、モデルの指定の確認だけ）              | claude-sonnet-5-5                               |
-| モデル（検証 17 の会話）                                  | claude-sonnet-5-5                               |
-| bun                                                       | 1.4.5                                           |
-| git                                                       | 2.43.0（検証 20 は、GitHub の機械の物）         |
-| OS                                                        | Linux（検証 20 は macOS と Windows）            |
+| 道具                                                      | 版                                                                  |
+| --------------------------------------------------------- | ------------------------------------------------------------------- |
+| Archon                                                    | v0.18.0（リリースバイナリ。SHA-256 を照合済み）                     |
+| Archon が AI を呼ぶのに使うライブラリ（Claude Agent SDK） | 0.3.327                                                             |
+| Claude Code                                               | 2.1.337（検証 15、検証 17、検証 18 は 2.1.339。検証 22 は 2.1.340） |
+| モデル（検証 7 から検証 12、検証 13 の試し）              | claude-haiku-5-5                                                    |
+| モデル（検証 10 の、モデルの指定の確認だけ）              | claude-sonnet-5-5                                                   |
+| モデル（検証 17 の会話、検証 22）                         | claude-sonnet-5-5                                                   |
+| bun                                                       | 1.4.5                                                               |
+| git                                                       | 2.43.0（検証 20 は、GitHub の機械の物）                             |
+| OS                                                        | Linux（検証 20 は macOS と Windows）                                |
 
 ## 検証 1: 値をファイルで渡し、AI に読ませる
 
@@ -479,7 +479,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 - 普通のログイン（設定フォルダへの保存）での認証。検証した端末には、ログインの保存が無かった。
 - API キー、ゲートウェイ、Bedrock、Vertex、Foundry での認証。
-- 範囲が空のときに、ステップの `skills:` に書いた、設定フォルダのスキルが渡るか。
+- 範囲が空のときに、ステップの `skills:` に書いた、設定フォルダのスキルが渡るか（検証 22 で確かめた。渡らず、AI を呼ぶ前に止まる）。
 
 ## 検証 13: 置き場を分け、起動のときに展開する設計（ステップの型）
 
@@ -727,3 +727,76 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 - `aliases.yaml` に `aliases:` 以外のキー（`tiers:`、`env:` など）を書いたとき。字をつなげるだけなので、そのまま Archon に渡り、効くと見られる。止める検査は置いていない。
 - 再開（`workflow resume` と、質問への答え）の後の AI のノード。設定は起動のときに記録され、再開では使われないので（検証 14）、変わらないと見られる。
+
+## 検証 22: AI のノードから、Claude Code に同梱のスキルと、ほかの人のプラグインを呼ぶ
+
+目的: オーナーがいま使う仕組み（スキルで書いた review-loop）は、指摘の素材を集めるときに、Claude Code に同梱のスキル（`simplify`、`security-review`）と、ほかの人のプラグイン `pr-review-toolkit`（Anthropic の公式の一覧 `claude-plugins-official` にある。コマンド `review-pr` と、役のサブエージェント 6 つ）を呼んでいる。arsenal のワークフローの AI のノードが、読み込む設定の範囲を空にしたまま（起動スクリプトの仕様の 4 章）、同じ物を呼べるか。呼ぶときに、呼び出し元の設定が一緒に入らないか。書き込みを止められるか。2026-12-09 に確かめた。
+
+方法:
+
+- 使い捨ての HOME（設定フォルダは、その下の既定の場所）に、`claude plugin install` で `pr-review-toolkit`（1.0.1）と、フックを持つ別のプラグイン `security-guidance` を入れた。手元のフォルダの一覧に、試し用のプラグインを 2 つ置いて入れた。どちらも、スキル、役、コマンド、フック 2 種（セッションの開始と、ツールを使う前に、目印のファイルを作る。開始のフックは合言葉も出力する）を持つ。片方だけが、`plugin.json` の `dependencies` に `pr-review-toolkit` を書いた。
+- 設定フォルダには、検証 12 と同じく、指示ファイル（合言葉）、フック 2 種（目印のファイル）、設定ファイルの環境変数を置いた。
+- 使い捨てのリポジトリ（リモートの `HEAD` は `main`）に、誤りを入れたブランチを作った。設定を読む関数 2 つが例外を握りつぶして既定値を返し、同じ処理を 2 回書き、`execSync` に文字列をつないでシェルの注入を許す、という差分である。
+- arsenal の作業ツリーの写しに、試し用のワークフローを置いた（ステップの型には合わせず、AI のノードをワークフローに直に書いた）。どのノードも、`context: fresh`、`systemPrompt` あり、別名で sonnet と effort low にした。起動スクリプトから `workflow run <名前> --no-worktree` で打った。認証は、OAuth トークンを環境変数（`CLAUDE_CODE_OAUTH_TOKEN`）で渡した。Claude Code は 2.1.340。
+- 渡ったかは、AI の回答（使えるスキルと役の名前、合言葉、環境変数の値）、目印のファイル、会話の記録（ツールの呼び出しと、その結果のエラー）で確かめた。書き込みは、実行の前後で、対象のリポジトリの `HEAD`、`git status --porcelain`、全ファイルの SHA-256 を比べた。
+- 比べのために、同じ HOME と同じ差分で、普通の会話（`claude -p`。読み込む範囲は既定）から `/pr-review-toolkit:review-pr`、`/simplify`、`/security-review` を 1 回ずつ打った（モデルと effort は同じ。書くツールは許さない）。
+
+### 結果（呼べるか。実機で確かめた事実）
+
+- **同梱のスキルは、範囲が空でも、`skills:` に名前を書くと渡り、呼べた**（`simplify`、`security-review`）。Archon は、ノードの始めに「`Claude skill not found on disk: simplify. This is expected for Claude's built-in skills ...`」と警告を出し、そのまま進んだ。`systemPrompt` で既定のシステムプロンプトを置き換えても、呼べた。
+- **プラグインは、`plugins:` に `pr-review-toolkit@claude-plugins-official`（`claude plugin list` の出す id）を書くと読まれた**。`skills:` に `pr-review-toolkit:review-pr` を書くと、コマンド `review-pr` をスキルとして呼べた。役のサブエージェント 6 つ（`pr-review-toolkit:silent-failure-hunter` など）は、`skills:` に書かなくても使え、`silent-failure-hunter` が動いた。
+- **範囲を開ける必要は無かった**。プラグインは、呼び出し元の設定フォルダに入っていれば、範囲が空でも読まれた。
+- **名指ししないと呼べない**: `plugins:` を書かずに `skills:` にだけ `pr-review-toolkit:review-pr` を書くと、Archon は同じ警告を出して進み、AI の呼び出しが「`Unknown skill: pr-review-toolkit:review-pr`」で失敗した。プラグインのコマンドも、`skills:` に書かなければ「`Skill probe:probe-cmd is not in this session's skills allowlist`」で呼べなかった。
+- **呼べなくても、ノードは失敗しない**: どちらの場合も、AI は差分を自分で読んで指摘を返し、ノードは完了した。スキルを呼べたかは、回答にその旨を書かせるか、会話の記録を見ないと分からない（`security-review` が中で止まった場合も同じ。下の「読むだけに保てるか」）。
+- **設定フォルダに置いたスキルは、範囲が空だと渡せない**: 設定フォルダの `skills/` に置いたスキルを `skills:` に書くと、AI を呼ぶ前に「`Claude skill not found in an enabled Claude-native skill directory: user-probe. Install it under an enabled Claude setting source (effective settingSources currently enables none).`」で止まった。
+
+### 結果（一緒に入る物。実機で確かめた事実）
+
+- 呼び出し元の指示ファイル（合言葉）、設定ファイルの環境変数、設定フォルダのフックは、どのノードにも入らなかった（目印のファイルは、できなかった）。
+- 名指ししなかったプラグイン（`security-guidance`、試し用のプラグイン）の役、スキル、フックは、入らなかった。使える役の一覧は、Claude Code の組み込みの役と、名指ししたプラグインの役だけだった。
+- **名指ししたプラグインのフックは動いた**: 試し用のプラグインを名指ししたノードで、セッションの開始とツールを使う前のフックが動いて目印のファイルを作り、開始のフックの出力（合言葉）は、AI の文脈に入った。`pr-review-toolkit` は、フックを持たない。
+- **依存を宣言したプラグインは、依存も名指ししないと読まれない**: `dependencies` に `pr-review-toolkit` を書いた試し用のプラグインだけを名指しすると、AI を呼ぶ前に「`Claude Code's plugin set does not match the node's plugins: named plugins did not load: probe@probe-mkt.`」で止まった。`pr-review-toolkit` も並べて名指しすると、読まれた。
+
+### 結果（読むだけに保てるか。実機で確かめた事実）
+
+- **ツールの制限は、スキルの中にも、サブエージェントにも効いた**: `allowed_tools` を `[Read, Grep, Glob, Agent]` にしたノードで、`simplify` に直すように頼むと、AI は `Edit` を呼び、「`No such tool available: Edit. Edit is disabled for this session, in subagents as well as here.`」で断られた。`simplify` が起動した 4 つのサブエージェントも、`pr-review-toolkit:code-simplifier` も、使えるツールは読むツールと `Agent`（`simplify` の 4 つは `Skill` も）だけだと答え、書けなかった。どの実行でも、対象のリポジトリは前後で同じだった。
+- **`security-review` は、`Bash` が無いと中で止まる**: このスキルは、呼ばれたときに `git status`、`git diff` などを打って差分を集める。`Bash` を外すと「``Shell command permission check failed for pattern "!`git status`": Permission to use Bash has been denied.``」で止まり、AI は差分のファイルを自分で読んで答えた。`allowed_tools` に `Bash(git status:*)` の形で書いても、`Bash` は渡らなかった。
+- **`Bash` を渡し、サンドボックスで書き込みを止めると、`security-review` は最後まで動いた**: `sandbox` に `enabled: true` と、対象のリポジトリの絶対パスの `filesystem.denyWrite` を書いた。スキルの前処理の `git` は通り、`touch` は、対象のリポジトリの中でも外でも「`Read-only file system`」で止まった。前処理は、対象のリポジトリの `origin/HEAD` を使う。手元に `origin/HEAD` が無いリポジトリでは「`fatal: ambiguous argument 'origin/HEAD...'`」で止まった（普通の会話でも同じ前処理である）。
+- `simplify` と `review-pr` は、差分が小さいと、サブエージェントを起動せずに自分で読んだ。起動させたのは、起動するよう頼んだときだけである。
+
+### 結果（入っていないとき。実機で確かめた事実）
+
+- 入っていないプラグインを `plugins:` に書くと、AI を呼ぶ前に、約 4 秒、終了コード 1 で止まった。文は「``Claude plugin not installed: not-installed-plugin@claude-plugins-official. Installed: pr-review-toolkit@claude-plugins-official, ... Name plugins by their exact `name@marketplace` id from `claude plugin list`.``」で、入っている物の一覧が付く。入れ方（`claude plugin install`）は書かれない。
+
+### 結果（依存の宣言。実機で確かめた事実）
+
+- プラグインの `plugin.json` の `dependencies` に、別の一覧のプラグインを書いても、一覧（`marketplace.json`）に `allowCrossMarketplaceDependenciesOn` が無いと、依存は入らなかった。足すと、入れたときに依存も入った（Claude Code の文書の「Plugin dependencies」のとおり）。
+- 依存の一覧（`claude-plugins-official`）を足していない HOME で入れると、「`dependency "pr-review-toolkit@claude-plugins-official" was not installed (no marketplace you have added lists it). "probe" will not load without it`」と出て、入れたプラグインそのものが「`failed to load`」になった。
+- 版: `claude-plugins-official` には `pr-review-toolkit--v` で始まるタグが無かった（GitHub の API で確かめた）。Claude Code の文書によると、このとき版の範囲（`version`）はタグに解けず、一覧の今の写しを入れ、読み込むときに範囲を確かめて、外れていれば宣言した側のプラグインを止める。
+
+### 結果（時間と費用。実機で確かめた事実）
+
+1 つのノードの値である（Archon の実行記録。sonnet、effort low、差分は 1 ファイル 約 25 行）。
+
+| 呼んだ物                               | 時間    | 費用（ドル） |
+| -------------------------------------- | ------- | ------------ |
+| `simplify`（指摘だけ）                 | 17.4 秒 | 0.032        |
+| `simplify`（4 つの役を起動させた）     | 31.5 秒 | 0.206        |
+| `security-review`（`Bash` なし）       | 11.0 秒 | 0.039        |
+| `security-review`（サンドボックス）    | 9.2 秒  | 0.052        |
+| `review-pr`                            | 14.2 秒 | 0.038        |
+| `silent-failure-hunter`（役を 1 つ）   | 29.6 秒 | 0.106        |
+| 普通の会話の `review-pr`（比べ）       | 10.1 秒 | 0.063        |
+| 普通の会話の `simplify`（比べ）        | 10.7 秒 | 0.059        |
+| 普通の会話の `security-review`（比べ） | 10.6 秒 | 0.062        |
+
+- 指摘の出方は、普通の会話とほぼ同じだった。どちらも、シェルの注入、例外の握りつぶし、処理の重複を挙げ、`review-pr` はテストが無いことも挙げた。違いは、普通の会話は `git` で差分を取って行の番号を付け、ノードは差分のファイルを読んだ所だった。比べたのは 1 回ずつで、差分も小さい。
+
+### 未確認の点
+
+- macOS と Windows。
+- 横の作業ツリーで動かした場合（確かめたのは、その場だけ）。
+- プラグインを、使う人の設定フォルダではなく別の場所（`--plugin-dir` など）から渡す形。Archon の文書は、`claude plugin list` の id で名指しする形だけを書いている。
+- 大きな差分で、`simplify` と `review-pr` がサブエージェントを起動したときの費用と、指摘の差。
+- `pr-review-toolkit` の中身が、版の字（1.0.1）を変えずに変わることがあるか。
+- 同梱のスキルは Claude Code の版とともに変わる。arsenal は Claude Code の版を固定していない。
