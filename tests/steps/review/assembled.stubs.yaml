@@ -1,0 +1,9 @@
+# 組み立てのスクリプトを実際に動かし、部品の文と入力が、AI のノードのプロンプトに届く。AI のノードだけを差し替える。
+run: { findings: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input: /artifacts/collect/change.diff" }
+  resolved-text-contains:
+    run: "# レビューの手順"
+exec-code: true

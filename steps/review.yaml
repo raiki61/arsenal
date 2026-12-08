@@ -1,0 +1,59 @@
+# ステップ「レビュー」。変更を読み、指摘を JSON で返す。読むだけで、ファイルを書き換えない。
+# 受け取る物（input）は、レビューする変更の場所を書いた文である。差分そのものはファイルで渡す（開発ルール 2.2）。
+name: step-review
+description: One review step. Reads the change the input points to and returns the findings. Reads only; changes no file.
+inputs:
+  input: { description: The change to review, such as the path of a file holding it as a unified diff. }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/reviewer]
+      prompt: [policies/review, instructions/review]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（開発ルール 1.4）。
+    context: fresh
+    # 見落としが後の修正の質を決めるので、上位のモデルで深く考えさせる。値は、別名の定義（engine/launch/archon-config.yaml）にある。
+    model: "@review"
+    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（開発ルール 3.5）。
+    allowed_tools: [Read, Grep, Glob]
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # 指摘の形と書き方の決まりは、ここの 1 か所に書く。
+    # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、ずれたため（PR #20 の検証）。
+    output_format:
+      type: object
+      properties:
+        findings:
+          type: array
+          description: >-
+            One finding per problem; a problem found in several places is one finding per place.
+            An empty array when there is no problem.
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Path of the file with the problem, relative to the repository root." }
+              excerpt:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "One line copied as is from the changed file, to find the place by search. No line number. Omit for something missing, such as a test."
+              problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
+              reason:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "Why it is wrong, in English on one line: the rule it breaks with the path of its document, or how it leads to a wrong result."
+            required: [path, problem, reason]
+      required: [findings]

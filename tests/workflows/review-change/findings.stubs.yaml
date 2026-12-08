@@ -1,0 +1,10 @@
+# 集めた変更がレビューのステップの入力に入り、組み立てた部品と一緒に AI のノードに届き、指摘を返して完了する。
+# 取り込んだステップのノードは、<ノード id>__<ステップの中のノード id> の名前で差し替える。
+collect: { base: main, fork: "0000000", diff_path: /artifacts/collect/change.diff }
+review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+review__run: { findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] }
+fixture:
+  expect: completed
+  reached: [collect, review__assemble, review__run]
+  resolved-text-contains:
+    review__run: /artifacts/collect/change.diff

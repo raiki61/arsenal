@@ -18,6 +18,38 @@
 
 bun と Archon は、自動では入れない。
 
+## 使い方
+
+ワークフローは、起動スクリプト（`engine/launch/arsenal.ts`）を通して動かす。`archon` を直接は打たない。対象のリポジトリに、arsenal を入れる必要はない。以下の `<arsenal>` は、手元にある arsenal の clone のパスである。
+
+初めて使う前に 1 回だけ、Claude 用のプロバイダーを入れる。
+
+```sh
+bun <arsenal>/engine/launch/arsenal.ts provider add claude
+```
+
+例として、いまのブランチの変更をレビューする（`review-change`）。レビューする対象のリポジトリの中で、次を順に打つ。
+
+1. 起動する。裏で動かし、実行 ID を受け取る。`--no-worktree` は、いまの作業ツリーをそのまま読む指定である（commit していない変更も入る）。
+
+   ```sh
+   bun <arsenal>/engine/launch/arsenal.ts workflow run review-change --no-worktree --detach --json
+   ```
+
+2. 終わるまで待つ。
+
+   ```sh
+   bun <arsenal>/engine/launch/arsenal.ts workflow wait <実行 ID> --json
+   ```
+
+3. 結果を JSON で取る。指摘は `findings` の配列に入る（形は `steps/review.yaml` の `output_format`）。
+
+   ```sh
+   bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
+   ```
+
+`review-change` は読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。
+
 ## 文書
 
 - [開発ルール](docs/rules.md): 足したり変えたりする前に読む。複雑にしないためのルールと、守らせる方法。
