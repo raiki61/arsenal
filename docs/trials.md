@@ -8,7 +8,7 @@
 | --------------------------------------------------------- | ----------------------------------------------- |
 | Archon                                                    | v0.18.0（リリースバイナリ。SHA-256 を照合済み） |
 | Archon が AI を呼ぶのに使うライブラリ（Claude Agent SDK） | 0.3.327                                         |
-| Claude Code                                               | 2.1.337（検証 15 は 2.1.339）                   |
+| Claude Code                                               | 2.1.337（検証 15、18 は 2.1.339）               |
 | モデル（検証 7 から検証 12、検証 13 の試し）              | claude-haiku-5-5                                |
 | モデル（検証 10 の、モデルの指定の確認だけ）              | claude-sonnet-5-5                               |
 | bun                                                       | 1.4.5                                           |
@@ -580,7 +580,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 - 一覧（`.claude-plugin/marketplace.json`）が GitHub から読まれ、プラグインが入った。スキルは `arsenal:run-workflow` の 1 つとして読まれた。
 - 写しは、`~/.claude/plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に、リポジトリの根の下の全部が入った。
-- 写しには、`node_modules`（約 137MB）もできた。中身は、`package.json` の開発用の道具（biome、rumdl、typescript、型の定義）だった。
+- 写しには、`node_modules`（約 137MB）もできた。中身は、`package.json` の開発用の道具（biome、rumdl、typescript、型の定義）だった。いまは、開発用の道具を `dev/` に移したので、写しに入らない（入る条件と、移した後の確かめは検証 18）。
 - 読み取り専用の写しから、`provider add claude` は通った。`workflow run` は、展開して Archon に渡り、`Credential preflight failed` で、AI を呼ぶ前に終了コード 1 になった。展開先は `~/.arsenal/packs/` の下にでき、名前は、clone から展開したときと同じだった。
 - 写しにも、対象のリポジトリにも、実行で出来たファイルは無かった（写しの `.in_use` は、Claude Code が入れたときに作った物）。
 - 入れた後にブランチへ commit を足し、`claude plugin update arsenal@arsenal` を打つと、一覧を取り直して、新しい commit の写しが別のフォルダにできた。
@@ -611,3 +611,28 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - **差分のファイルに 3 種類の変更が入った**: commit した `sub`、commit していない `mul`、追跡していない `USAGE.md` が、1 つの差分のファイルに入った。ファイルの先頭に collect が書く「何の差分か」の説明文は、分かれた所の commit と `origin/main` を示していた。
 - **対象の作業ツリーは変わらなかった**: 実行の前後で、`HEAD`、`git status --porcelain`、`git diff`、追跡していないファイルの中身のハッシュが同じだった。
 - **変更が無いと失敗する**: 基準のブランチと同じ中身のリポジトリで打つと、collect が「no change to review」で失敗し、AI のノードは動かなかった（約 3 秒）。結果の JSON は、`status` が `failed`、`outcome` が `null`、`result` が `{ "kind": "none", "reason": "it is failed" }` だった。失敗の理由は、結果の JSON には無く、Archon のログ（`~/.arsenal/archon-home/logs/`）にだけあった。
+
+## 検証 18: Archon を 1 行で入れる形と、プラグインの写しに開発用の道具が入る条件
+
+目的: issue #36。Archon を入れるスクリプト（`engine/launch/install-archon.ts`）が、照合してから入れ、合わなければ入れずに止まるか。`ARCHON_VERSION` に足した照合の値が正しいか。Claude Code が、どの条件でプラグインの写しに依存を入れるか。開発用の道具を `dev/` に移すと、写しに入らなくなるか。2026-12-09 に、Linux（arm64）で確かめた。どれも、使い捨ての HOME で行った。
+
+方法:
+
+- 照合の値: 固定した版（v0.18.0）のリリースから、`archon-darwin-arm64`、`archon-darwin-x64`、`archon-linux-arm64`、`archon-linux-x64` を取得し、`sha256sum` で計算した。同じリリースの `checksums.txt` の行と、GitHub の API が成果物ごとに返す `digest`（`gh release view v0.18.0 -R coleam00/Archon --json assets`）とも比べた。版を上げるときも、この 3 つを比べて取る。
+- 入れるスクリプト: そのまま打つ場合、`ARCHON_VERSION` の値を 1 字変えた写しで打つ場合、自分の成果物の行を消した写しで打つ場合、つながらないプロキシを指定して打つ場合を試した。起動スクリプトを、`archon` の無い `PATH` で打ち、出た 1 行をそのまま打った。
+- 依存の入る条件: Claude Code の文書（plugins/loading の「Node.js package dependencies」）を読んだ。arsenal の clone を git の URL（`file://`）で指す一覧を作り、`claude plugin install` で入れた。開発用の依存だけの形（いまの main）、実行時の依存を 1 つ足した形、`dev/` に移した形で比べた。
+
+### 結果（実機で確かめた事実）
+
+- **照合の値**: 4 つとも、計算した値、`checksums.txt`、API の `digest` が一致した。`archon-linux-arm64` の値は、前から `ARCHON_VERSION` にあった値と同じだった。
+- **入れるスクリプト**: 約 4 秒で、`~/.local/bin/archon`（実行できる権限付き）に置き、`archon --version` は `v0.18.0` だった。置いた物の SHA-256 は、`ARCHON_VERSION` の値と同じだった。値を変えた写しと、行を消した写しと、つながらないときは、`install-archon: ...` の 1 行を出して終了コード 1 になり、`~/.local/bin` もできなかった。
+- **起動スクリプトの 1 行**: `archon` が無いと、`launch: version-mismatch` の行の末尾に `install it with: bun "<arsenal の場所>/engine/launch/install-archon.ts"` が出た。プラグインの写しから打っても、写しのパスが入った。その 1 行をそのまま打つと入り、`PATH` に足した後は版の確認が通った。
+- **答えの例**: 入れた Archon で、`bun run --cwd dev workflow-test` が通った（2 件）。
+- **依存の入る条件（文書）**: Claude Code は、写しを作るたび（入れる、更新する、写しの無い端末で会話を始める）に、プラグインの根に `package.json` と対応する lockfile（`bun.lock` など）が両方あれば、依存を入れる。止める設定と環境変数は無い（"You can't turn the automatic install off"）。
+- **依存の入る条件（実機）**: 開発用の依存だけの形でも、写しに `node_modules`（約 137MB。biome、rumdl、typescript、型の定義）ができた。bun のキャッシュが空の HOME では、入れが失敗して `node_modules` ができなかった。このとき、開発用の依存だけの形では、`claude plugin list` に何の表示も出なかった（実行時の依存を足した形では、「The packages it lists are not installed」と出た）。検証 15 と、この検証の初めの試しで結果が違ったのは、これによる。失敗の原因は詰めていない。
+- **`dev/` に移した形**: キャッシュの温まった同じ HOME で入れても、写しの根にも `dev/` にも `node_modules` はできず、写しは約 588KB だった。写しの起動スクリプトと入れるスクリプトは動いた。
+
+### 未確認の点
+
+- macOS（arm64、x64）と Linux の x64 で、入れるスクリプトと Archon が動くこと。照合の値を足しただけで、動かしてはいない。Linux の x64 は、CI の `workflow-test` のジョブ（`ubuntu-24.04`）が、同じスクリプトで入れて動かす。
+- Windows。Archon は `archon-windows-x64.exe` を配っているが、`ARCHON_VERSION` に行を足していない（入れる先の `~/.local/bin` と、起動スクリプトが呼ぶ `archon` の名前が、Windows に合わない）。
