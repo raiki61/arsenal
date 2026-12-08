@@ -614,25 +614,22 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 ## 検証 18: Archon を 1 行で入れる形と、プラグインの写しに開発用の道具が入る条件
 
-目的: issue #36。Archon を入れるスクリプト（`engine/launch/install-archon.ts`）が、照合してから入れ、合わなければ入れずに止まるか。`ARCHON_VERSION` に足した照合の値が正しいか。Claude Code が、どの条件でプラグインの写しに依存を入れるか。開発用の道具を `dev/` に移すと、写しに入らなくなるか。2026-12-09 に、Linux（arm64）で確かめた。どれも、使い捨ての HOME で行った。
+目的: issue #36。Archon を入れるスクリプト（`engine/launch/install-archon.ts`）が、照合してから入れ、合わなければ入れずに止まるか。Claude Code が、どの条件でプラグインの写しに依存を入れるか。開発用の道具を `dev/` に移すと、写しに入らなくなるか。2026-12-09 に、Linux（arm64）で確かめた。どれも、使い捨ての HOME で行った。
 
 方法:
 
-- 照合の値: 固定した版（v0.18.0）のリリースから、`archon-darwin-arm64`、`archon-darwin-x64`、`archon-linux-arm64`、`archon-linux-x64` を取得し、`sha256sum` で計算した。同じリリースの `checksums.txt` の行と、GitHub の API が成果物ごとに返す `digest`（`gh release view v0.18.0 -R coleam00/Archon --json assets`）とも比べた。版を上げるときも、この 3 つを比べて取る。
-- 入れるスクリプト: そのまま打つ場合、`ARCHON_VERSION` の値を 1 字変えた写しで打つ場合、自分の成果物の行を消した写しで打つ場合、つながらないプロキシを指定して打つ場合を試した。起動スクリプトを、`archon` の無い `PATH` で打ち、出た 1 行をそのまま打った。
-- 依存の入る条件: Claude Code の文書（plugins/loading の「Node.js package dependencies」）を読んだ。arsenal の clone を git の URL（`file://`）で指す一覧を作り、`claude plugin install` で入れた。開発用の依存だけの形（いまの main）、実行時の依存を 1 つ足した形、`dev/` に移した形で比べた。
+- 入れるスクリプト: そのまま打つ場合、`ARCHON_VERSION` の値を 1 字変えた写しで打つ場合、自分の成果物の行を消した写しで打つ場合、つながらないプロキシを指定して打つ場合、別の `archon` を `PATH` の先に置いて打つ場合を試した。起動スクリプトを、`archon` の無い `PATH` で打ち、出た 1 行をそのまま打った。
+- 依存の入る条件: Claude Code の文書（plugins/loading の「Node.js package dependencies」）を読んだ。はじめに、bun のキャッシュが空の使い捨ての HOME で、GitHub の main を入れた。次に、arsenal の clone を git の URL（`file://`）で指す一覧を作り、bun のキャッシュを温めた HOME（同じ `bun.lock` で 1 回 `bun install` を打った）で `claude plugin install` を打った。開発用の依存だけの形（main）、実行時の依存を 1 つ足した形、`dev/` に移した形で比べた。
 
 ### 結果（実機で確かめた事実）
 
-- **照合の値**: 4 つとも、計算した値、`checksums.txt`、API の `digest` が一致した。`archon-linux-arm64` の値は、前から `ARCHON_VERSION` にあった値と同じだった。
-- **入れるスクリプト**: 約 4 秒で、`~/.local/bin/archon`（実行できる権限付き）に置き、`archon --version` は `v0.18.0` だった。置いた物の SHA-256 は、`ARCHON_VERSION` の値と同じだった。値を変えた写しと、行を消した写しと、つながらないときは、`install-archon: ...` の 1 行を出して終了コード 1 になり、`~/.local/bin` もできなかった。
+- **入れるスクリプト**: 約 4 秒で、`~/.local/bin/archon`（実行できる権限付き）に置き、`archon --version` は `v0.18.0` だった。置いた物の SHA-256 は、`ARCHON_VERSION` の値と同じだった。値を変えた写しと、行を消した写しと、つながらないときは、`install-archon: ...` の 1 行を出して終了コード 1 になり、`~/.local/bin` もできなかった。別の `archon` が先にあるときは、置いた後に、見つかった `archon` のパスと、`~/.local/bin` を先に置くようにという 1 行が出た。
 - **起動スクリプトの 1 行**: `archon` が無いと、`launch: version-mismatch` の行の末尾に `install it with: bun "<arsenal の場所>/engine/launch/install-archon.ts"` が出た。プラグインの写しから打っても、写しのパスが入った。その 1 行をそのまま打つと入り、`PATH` に足した後は版の確認が通った。
 - **答えの例**: 入れた Archon で、`bun run --cwd dev workflow-test` が通った（2 件）。
 - **依存の入る条件（文書）**: Claude Code は、写しを作るたび（入れる、更新する、写しの無い端末で会話を始める）に、プラグインの根に `package.json` と対応する lockfile（`bun.lock` など）が両方あれば、依存を入れる。止める設定と環境変数は無い（"You can't turn the automatic install off"）。
-- **依存の入る条件（実機）**: 開発用の依存だけの形でも、写しに `node_modules`（約 137MB。biome、rumdl、typescript、型の定義）ができた。bun のキャッシュが空の HOME では、入れが失敗して `node_modules` ができなかった。このとき、開発用の依存だけの形では、`claude plugin list` に何の表示も出なかった（実行時の依存を足した形では、「The packages it lists are not installed」と出た）。検証 15 と、この検証の初めの試しで結果が違ったのは、これによる。失敗の原因は詰めていない。
-- **`dev/` に移した形**: キャッシュの温まった同じ HOME で入れても、写しの根にも `dev/` にも `node_modules` はできず、写しは約 588KB だった。写しの起動スクリプトと入れるスクリプトは動いた。
+- **依存の入る条件（実機）**: キャッシュを温めた HOME では、開発用の依存だけの形でも、写しに `node_modules`（約 137MB。biome、rumdl、typescript、型の定義）ができた。キャッシュが空の HOME では、依存を入れるのが失敗して、`node_modules` ができなかった。このとき、開発用の依存だけの形では、`claude plugin list` に何の表示も出なかった（実行時の依存を足した形では、「The packages it lists are not installed」と出た）。検証 15（できた）と、はじめの試し（できなかった）で結果が違ったのは、これによる。失敗の原因は詰めていない。
+- **`dev/` に移した形**: キャッシュを温めた同じ HOME で入れても、写しの根にも `dev/` にも `node_modules` はできず、写しは約 588KB だった。写しの起動スクリプトと入れるスクリプトは動いた。
 
 ### 未確認の点
 
-- macOS（arm64、x64）と Linux の x64 で、入れるスクリプトと Archon が動くこと。照合の値を足しただけで、動かしてはいない。Linux の x64 は、CI の `workflow-test` のジョブ（`ubuntu-24.04`）が、同じスクリプトで入れて動かす。
-- Windows。Archon は `archon-windows-x64.exe` を配っているが、`ARCHON_VERSION` に行を足していない（入れる先の `~/.local/bin` と、起動スクリプトが呼ぶ `archon` の名前が、Windows に合わない）。
+- Linux の arm64 のほかの環境。`ARCHON_VERSION` に行が無いので、入れるスクリプトは入れずに止まる。

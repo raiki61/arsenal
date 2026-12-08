@@ -24,10 +24,10 @@ bun と Archon は、自動では入れない。
 Archon は、次の 1 行で入れる。`<arsenal>` は arsenal の場所である（clone か、プラグインの入った場所。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に入る）。パスを探さなくても、Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まり、パスを埋めたこの 1 行を出す。
 
 ```sh
-bun <arsenal>/engine/launch/install-archon.ts
+bun "<arsenal>/engine/launch/install-archon.ts"
 ```
 
-自分の OS と CPU の成果物を、固定した版で取得し、`ARCHON_VERSION` の SHA-256 と照合してから、`~/.local/bin/archon` に置く。照合に失敗すると、置かずに止まる（訳は [方式設計書](docs/design.md) の 1.2）。`~/.local/bin` は、`PATH` に入れておく。入れられるのは、`ARCHON_VERSION` に行のある OS と CPU（macOS と Linux の、arm64 と x64）である。実機で動かしたのは Linux だけで、macOS は照合の値を足しただけである（検証記録の検証 18）。
+固定した版を取得し、SHA-256 を照合してから `~/.local/bin/archon` に置く。照合に失敗すると、置かずに止まる。`~/.local/bin` は、`PATH` に入れておく。入れられるのは、`ARCHON_VERSION` に行のある OS と CPU だけである。
 
 ## 使い方
 

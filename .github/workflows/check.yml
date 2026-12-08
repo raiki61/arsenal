@@ -38,8 +38,8 @@ jobs:
   # 答えの例（tests/）で、ワークフローとステップの配線を、AI を呼ばずに確かめる（docs/design.md の 7.1）。
   # AI を呼ばないので、シークレットもプロバイダーの設定も要らない。
   workflow-test:
-    # 版の付いた名前で固定する。Archon の成果物は、ランナーの OS と CPU に合う物を入れる（linux-x64）。
-    runs-on: ubuntu-24.04
+    # ARCHON_VERSION に SHA-256 を書いてある成果物（linux-arm64）を使うため、arm64 のランナーで動かす。版の付いた名前で固定する。
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     permissions:
       contents: read
