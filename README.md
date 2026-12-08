@@ -27,7 +27,7 @@ Archon は、次の 1 行で入れる。`<arsenal>` は arsenal の場所であ�
 bun "<arsenal>/engine/launch/install-archon.ts"
 ```
 
-固定した版を取得し、SHA-256 を照合してから `~/.local/bin/archon` に置く。照合に失敗すると、置かずに止まる。`~/.local/bin` は、`PATH` に入れておく。入れられるのは、`ARCHON_VERSION` に行のある OS と CPU だけである。
+固定した版を取得し、SHA-256 を照合してから `~/.local/bin/archon` に置く。照合に失敗すると、置かずに止まる。`~/.local/bin` は、`PATH` に入れておく。入れられるのは、`ARCHON_VERSION` に行のある OS と CPU だけである。確かめたのは Linux の arm64 だけで、Windows では動かない（行が無いので、入れずに止まる）。
 
 ## 使い方
 

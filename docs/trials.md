@@ -624,6 +624,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 ### 結果（実機で確かめた事実）
 
 - **入れるスクリプト**: 約 4 秒で、`~/.local/bin/archon`（実行できる権限付き）に置き、`archon --version` は `v0.18.0` だった。置いた物の SHA-256 は、`ARCHON_VERSION` の値と同じだった。値を変えた写しと、行を消した写しと、つながらないときは、`install-archon: ...` の 1 行を出して終了コード 1 になり、`~/.local/bin` もできなかった。別の `archon` が先にあるときは、置いた後に、見つかった `archon` のパスと、`~/.local/bin` を先に置くようにという 1 行が出た。
+- **Windows のとき**: bun の `--preload` で、`process.platform` を `win32`、`process.arch` を `x64` に替えて打つと（Windows の実機ではない）、取得せずに `install-archon: ARCHON_VERSION has no SHA-256 for archon-win32-x64` で終了コード 1 になり、HOME には何もできなかった。Archon が配る Windows 向けの名前（`archon-windows-x64.exe`）とは、名前の形も違う。
 - **起動スクリプトの 1 行**: `archon` が無いと、`launch: version-mismatch` の行の末尾に `install it with: bun "<arsenal の場所>/engine/launch/install-archon.ts"` が出た。プラグインの写しから打っても、写しのパスが入った。その 1 行をそのまま打つと入り、`PATH` に足した後は版の確認が通った。
 - **答えの例**: 入れた Archon で、`bun run --cwd dev workflow-test` が通った（2 件）。
 - **依存の入る条件（文書）**: Claude Code は、写しを作るたび（入れる、更新する、写しの無い端末で会話を始める）に、プラグインの根に `package.json` と対応する lockfile（`bun.lock` など）が両方あれば、依存を入れる。止める設定と環境変数は無い（"You can't turn the automatic install off"）。
@@ -632,4 +633,4 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 ### 未確認の点
 
-- Linux の arm64 のほかの環境。`ARCHON_VERSION` に行が無いので、入れるスクリプトは入れずに止まる。
+- Linux の arm64 のほかの環境。`ARCHON_VERSION` に行が無いので、入れるスクリプトは入れずに止まる。Windows では、起動スクリプトと差分を集めるスクリプトが動くかも、確かめていない。
