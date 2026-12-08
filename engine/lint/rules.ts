@@ -215,11 +215,11 @@ function namesOf(kind: Kind, files: string[], read: Read): string[] {
     throw new Error(`aliases.yaml を YAML として読めない: ${error instanceof Error ? error.message : String(error)}`);
   }
   // 形が違うときに空の一覧を返すと、黙って別名を見なくなる。
-  if (!isMap(doc) || !(isMap(doc.aliases) || doc.aliases === null)) throw new Error("aliases.yaml に、aliases: の対応表が無い");
-  return Object.keys(doc.aliases ?? {}); // 中身が全部コメントなら null で、別名は 0 個
+  if (!isMap(doc) || !isMap(doc.aliases)) throw new Error("aliases.yaml に、aliases: の対応表が無い（別名が無いときは aliases: {}）");
+  return Object.keys(doc.aliases);
 }
 // 1 語の名前（ハイフンも / も @ も無い。run、ok など）は、ふつうの語やコードの識別子と区別できないので、置き場のパスの形（scripts/ok）でだけ当てる。
-// 別名は、パスの形が無いので、1 語の物（@ で始まらないキー）は見ない。ステップの model: は @ で始まる別名しか書けない（stepForm）。
+// 別名は、パスの形が無いので、1 語の物（@ もハイフンも無いキー）は見ない。ステップの model: は @ で始まる別名しか書けない（stepForm）。
 const PLACE: Record<Kind, string | undefined> = { workflow: "workflows/", step: "steps/", facet: "facets/", script: "scripts/", alias: undefined };
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // 語の境目で当てる。前後が英数字、下線、ハイフンなら、別の名前の一部なので当てない。

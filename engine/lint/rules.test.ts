@@ -36,9 +36,9 @@ const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "scripts/ok.ts", text: 'import { join } from "node:path";\nimport { a } from "./a";\nimport { input } from "archon:script";\n', errors: [] },
   { file: "workflows/w-env.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["workflows/w-env.yaml:1（CLAUDE_CONFIG_DIR）: error[config-dir-not-set]"] },
   // 名指ししてはいけない物（上の例のワークフロー w-env）の名前を持つ。2 行目は、名前を含む別の語なので当たらない。
-  { file: "aliases.yaml", text: "aliases: {}\n# w-envelope、xw-env\n# w-env から呼ぶ\n", errors: ["aliases.yaml:3（w-env）: error[naming-follows-direction]"] },
-  // 誤って失敗した書き方を直した例: 1 語のスクリプトの名前（上の例の scripts/ok.ts）が、コードのふつうの語に当たっていた
-  { file: "engine/ok-word.ts", text: "if (res.ok) {}\n", errors: [] },
+  { file: "aliases.yaml", text: "aliases: { fast: {} }\n# w-envelope、xw-env\n# w-env から呼ぶ\n", errors: ["aliases.yaml:3（w-env）: error[naming-follows-direction]"] },
+  // 誤って失敗した書き方を直した例: 1 語のスクリプトの名前（上の例の scripts/ok.ts）と 1 語の別名（上の例の fast）が、コードのふつうの語に当たっていた
+  { file: "engine/ok-word.ts", text: "const fast = res.ok;\n", errors: [] },
   // 型から外れたステップ: ノードの名前が違う、無い部品を指す、context: fresh が無い、型に無いキー（JavaScript の組み込みの名前）がある。
   {
     file: "steps/step-bad.yaml",
