@@ -7,7 +7,7 @@ import { join } from "node:path";
 const BODY = "fake archon";
 const SHA = new Bun.CryptoHasher("sha256").update(BODY).digest("hex");
 const EXE = process.platform === "win32" ? ".exe" : "";
-const NAME = `archon-${process.platform === "win32" ? "windows" : process.platform}-${process.arch}${EXE}`;
+const NAME = `archon-${process.platform.replace("win32", "windows")}-${process.arch}${EXE}`;
 
 let tmp: string;
 let repo: string;
