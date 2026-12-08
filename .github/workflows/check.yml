@@ -62,7 +62,7 @@ jobs:
 
   # macOS と Windows で、入れるスクリプトから答えの例までと、コードのテストを動かす。
   # OS ごとの確かめの分け方は、Archon の CI にならう。Archon は、PR では Linux のジョブを動かし、Windows と macOS のジョブは
-  # main（と dev）への push で動かす（PR が、そのジョブの確かめる所か、全部のジョブを壊しうる所を触ったときを除く）:
+  # Archon の main と dev のブランチへの push で動かす（PR が、そのジョブの確かめる所か、全部のジョブを壊しうる所を触ったときを除く）:
   # https://github.com/coleam00/Archon/blob/v0.18.0/.github/workflows/test.yml
   # 確かめる対象は、arsenal の自前のスクリプト（入れる、起動する、展開する）である。Archon が各 OS で動く事は、Archon の CI が見ている。
   # PR では動かさない（気づいたときの扱いは docs/design.md の 7.1）。ci の needs には足さない。
