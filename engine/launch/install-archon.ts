@@ -3,7 +3,8 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const name = `archon-${process.platform}-${process.arch}`;
+const exe = process.platform === "win32" ? ".exe" : ""; // Archon は Windows 向けを archon-windows-<CPU>.exe の名前で配る。Windows は、.exe が無いと実行できない。
+const name = `archon-${process.platform === "win32" ? "windows" : process.platform}-${process.arch}${exe}`;
 try {
   const [tag, , ...sums] = readFileSync(join(import.meta.dir, "../../ARCHON_VERSION"), "utf8").split("\n");
   const want = sums.find((line) => line.endsWith(`  ${name}`))?.split(" ")[0];
@@ -17,9 +18,9 @@ try {
   const [dir, tmp] = [join(homedir(), ".local/bin"), join(homedir(), `.local/bin/.archon.${process.pid}.tmp`)];
   mkdirSync(dir, { recursive: true });
   writeFileSync(tmp, body, { mode: 0o755 });
-  renameSync(tmp, join(dir, "archon"));
-  console.log(`installed archon ${tag} to ${join(dir, "archon")}`);
-  if (Bun.which("archon") !== join(dir, "archon")) console.log(`archon on PATH is ${Bun.which("archon") ?? "missing"}; put ${dir} first in PATH`);
+  renameSync(tmp, join(dir, `archon${exe}`));
+  console.log(`installed archon ${tag} to ${join(dir, `archon${exe}`)}`);
+  if (Bun.which("archon") !== join(dir, `archon${exe}`)) console.log(`archon on PATH is ${Bun.which("archon") ?? "missing"}; put ${dir} first in PATH`);
 } catch (error) {
   console.error(`install-archon: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);

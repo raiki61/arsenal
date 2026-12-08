@@ -83,7 +83,8 @@ test("同じ中身なら同じ展開先を使い、中身を変えると別の�
   expect(packs()).toHaveLength(2);
 });
 
-test("途中で止まった展開は、展開先として使われない", () => {
+// Windows には、書けるファイルの大きさの上限（ulimit）が無く、写している途中で止められないので、確かめない。
+test.skipIf(process.platform === "win32")("途中で止まった展開は、展開先として使われない", () => {
   // 大きい部品を写している途中で、書けるファイルの大きさの上限に当てて止める。
   put(repo, { "facets/knowledge/large.md": "x".repeat(4 * 1024 * 1024) });
   const script = `import { expand } from ${JSON.stringify(join(import.meta.dir, "expand.ts"))}; expand(process.argv[1], process.argv[2]);`;
@@ -122,8 +123,9 @@ test("置き場の決まりの外のファイルがあると、展開せずに�
     ["workflows/step-greet.yaml", "step-greet/step-greet.yaml"],
     ["scripts/assemble.ts", ".shared/scripts/assemble.ts"],
   ];
-  for (const [file, error = file] of cases) {
-    const bad = join(tmp, `bad-${file.replaceAll("/", "-")}`);
+  // 例ごとのフォルダは、番号で分ける。名前で分けると、大文字と小文字を区別しない macOS と Windows で、Greet と greet が同じフォルダになる。
+  for (const [i, [file, error = file]] of cases.entries()) {
+    const bad = join(tmp, `bad-${i}`);
     put(bad, { ...SOURCE, [file]: "x\n" });
     expect(() => expand(bad, parent)).toThrow(error);
   }

@@ -46,5 +46,5 @@ test("無い部品を書くと、失敗して、何も返さない", () => {
   const r = assemble({ SYSTEM: ["personas/none"], PROMPT: [] });
   expect(r.code).not.toBe(0);
   expect(r.stdout).toBe("");
-  expect(r.stderr).toContain("personas/none");
+  expect(r.stderr).toContain(join("personas", "none")); // Windows では、パスの区切りが \\ で出る
 });

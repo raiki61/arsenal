@@ -6,7 +6,8 @@ import { join } from "node:path";
 // ネットには出ない。取得（fetch）を、決まったバイト列を返す偽物に替えてから、入れるスクリプトを動かす。
 const BODY = "fake archon";
 const SHA = new Bun.CryptoHasher("sha256").update(BODY).digest("hex");
-const NAME = `archon-${process.platform}-${process.arch}`;
+const EXE = process.platform === "win32" ? ".exe" : "";
+const NAME = `archon-${process.platform === "win32" ? "windows" : process.platform}-${process.arch}${EXE}`;
 
 let tmp: string;
 let repo: string;
@@ -25,7 +26,7 @@ afterEach(() => rmSync(tmp, { recursive: true }));
 async function install(sha: string) {
   writeFileSync(join(repo, "ARCHON_VERSION"), `v0.0.1\n0000\n${sha}  ${NAME}\n`);
   const child = Bun.spawn([process.execPath, "--preload", join(tmp, "fake-fetch.ts"), join(repo, "engine/launch/install-archon.ts")], {
-    env: { PATH: process.env.PATH ?? "", HOME: home },
+    env: { PATH: process.env.PATH ?? "", HOME: home, USERPROFILE: home }, // Windows は、ホームを USERPROFILE から取る
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -36,7 +37,7 @@ async function install(sha: string) {
 test("SHA-256 が合えば、~/.local/bin/archon に、実行できる形で置く", async () => {
   const r = await install(SHA);
   expect(r.code).toBe(0);
-  const archon = join(home, ".local/bin/archon");
+  const archon = join(home, `.local/bin/archon${EXE}`);
   expect(readFileSync(archon, "utf8")).toBe(BODY);
   expect(statSync(archon).mode & 0o111).not.toBe(0);
 });
