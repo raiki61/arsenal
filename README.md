@@ -76,7 +76,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
    bun <arsenal>/engine/launch/arsenal.ts workflow wait <実行 ID> --json
    ```
 
-3. 結果を JSON で取る。まず `status` と `outcome` で成否を見る（終了コードでは分からない。失敗でも 0 になる）。指摘は `findings` の配列に入る（形は `steps/review.yaml` の `output_format`）。質問で止まるワークフローの答え方は、スキル（`skills/run-workflow/SKILL.md`）の 3 にある。
+3. 結果を JSON で取る。まず `status` と `outcome` で成否を見る（終了コードでは分からない。失敗でも 0 になる）。成功なら、`status` が `completed` で、`outcome` が `null` である。指摘は `result.value.findings` の配列に入る（形は `steps/review.yaml` の `output_format`）。質問で止まるワークフローの答え方は、スキル（`skills/run-workflow/SKILL.md`）の 3 にある。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
