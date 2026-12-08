@@ -21,13 +21,14 @@
 
 bun と Archon は、自動では入れない。
 
-Archon は、固定した版の成果物を取得し、SHA-256 を照合してから入れる（`curl | bash` では入れない。訳は [方式設計書](docs/design.md) の 1.2）。arsenal の置き場（clone か、プラグインとして入った場所。プラグインは `~/.claude/plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に入る）の最上位で、次を打つ。`sha256sum -c` が照合に失敗すると、そこで止まり、入れない。`~/.local/bin` は、`PATH` に入れておく。
+Archon は、固定した版の成果物を取得し、SHA-256 を照合してから入れる（`curl | bash` では入れない。訳は [方式設計書](docs/design.md) の 1.2）。arsenal の場所（clone か、プラグインとして入った場所。プラグインは `~/.claude/plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に入る）の最上位で、次を打つ。プラグインで使うときは、「使い方」の手順 1 で入れた後に打つ。`sha256sum -c` が照合に失敗すると、そこで止まり、入れない。`~/.local/bin` は、`PATH` に入れておく。
 
 ```sh
 f=archon-linux-arm64  # 自分の OS と CPU に合う成果物の名前を、ARCHON_VERSION の 3 行目以降から選ぶ
 d=$(mktemp -d)
 curl -fL -o "$d/$f" "https://github.com/coleam00/Archon/releases/download/$(head -n 1 ARCHON_VERSION)/$f" &&
   grep "  $f\$" ARCHON_VERSION | (cd "$d" && sha256sum -c -) &&
+  mkdir -p ~/.local/bin &&
   install -m 755 "$d/$f" ~/.local/bin/archon
 ```
 
@@ -35,7 +36,7 @@ curl -fL -o "$d/$f" "https://github.com/coleam00/Archon/releases/download/$(head
 
 ## 使い方
 
-arsenal は、Claude Code のプラグインとして入れて、会話から使う。arsenal を clone する必要も、対象のリポジトリに arsenal を入れる必要もない。先に「必要なもの」の bun と Archon を入れておく（Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まる。入れ方は「必要なもの」）。
+arsenal は、Claude Code のプラグインとして入れて、会話から使う。arsenal を clone する必要も、対象のリポジトリに arsenal を入れる必要もない。bun は先に入れておく。Archon は、手順 1 の後に、プラグインの入った場所で「必要なもの」の手順で入れる（Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まる）。
 
 1. 入れる。端末で次を打つ。
 
@@ -49,11 +50,11 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
 
 新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、「必要なもの」の手順で Archon も入れ直す。
 
-arsenal は、プラグインの置き場と、対象のリポジトリには書かない（書き込む場所は、[方式設計書](docs/design.md) の 3.3）。`review-change` は読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。
+起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。`review-change` は読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。
 
 ### 会話を使わずに動かす
 
-ワークフローは、起動スクリプト（`engine/launch/arsenal.ts`）を通して動かす。`archon` を直接は打たない。以下の `<arsenal>` は、arsenal の置き場のパスである（clone か、プラグインの入った場所。「必要なもの」を参照）。
+ワークフローは、起動スクリプト（`engine/launch/arsenal.ts`）を通して動かす。`archon` を直接は打たない。以下の `<arsenal>` は、arsenal の場所のパスである（clone か、プラグインの入った場所。「必要なもの」を参照）。
 
 初めて使う前に 1 回だけ、Claude 用のプロバイダーを入れる。
 
@@ -75,7 +76,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
    bun <arsenal>/engine/launch/arsenal.ts workflow wait <実行 ID> --json
    ```
 
-3. 結果を JSON で取る。まず `status` と `outcome` で成否を見る（終了コードでは分からない。[方式設計書](docs/design.md) の 3.3）。変更が無いときは、指摘 0 件ではなく失敗になる。指摘は `findings` の配列に入る（形は `steps/review.yaml` の `output_format`）。
+3. 結果を JSON で取る。まず `status` と `outcome` で成否を見る（終了コードでは分からない。[方式設計書](docs/design.md) の 3.3）。指摘は `findings` の配列に入る（形は `steps/review.yaml` の `output_format`）。質問で止まるワークフローの答え方は、スキル（`skills/run-workflow/SKILL.md`）の 3 にある。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
