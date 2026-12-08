@@ -1,5 +1,5 @@
 // 差分を集めるスクリプト（scripts/collect.ts）のテスト。scripts/ の中身は、展開のときにパックへ写るので、テストはここに置く。
-// 答えの例（tests/）は、このスクリプトのノードを差し替えるので、ここの処理を通らない。
+// ワークフローの答えの例は、このスクリプトのノードを差し替えるので、ここの処理を通らない。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

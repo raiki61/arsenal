@@ -29,7 +29,7 @@ type Shape =
   | { files: RegExp; maxLines: number; per: "dir" | "file"; allow?: never; forbid?: never; yaml?: never }
   // has は、git が管理するファイルが在るか（パスはリポジトリの根から）。返すのは「場所: 違い」の並び。
   | { files: RegExp; yaml: (doc: unknown, file: string, has: (path: string) => boolean) => string[]; allow?: never; forbid?: never; maxLines?: never };
-// dir は、ディレクトリか、ファイル 1 本（aliases.yaml）。
+// dir は、ディレクトリか、ファイル 1 本（そのパスと同じファイルだけを調べる）。
 export type Rule = Meta & { dir: string } & Shape;
 
 const added = "2026-12-06";
@@ -186,11 +186,13 @@ const structural: Rule[] = [
   },
 ];
 
-// ---- 層の向き ----
-// 層と、許す向きの正本は、ここである。上の層は下の層の物を名指ししてよい。下の層は、上の層の物の名前を持たない。
-//   tests/ → workflows/ → steps/ → facets/、aliases.yaml。workflows/ → scripts/。置き場の全部 → engine/（script: assemble だけ）
-// 下の層のファイルの全文（コメントを含む）に、上の層の物の名前が出たら止める。名前は、置き場に今あるファイルから作るので、足すたびに検査を直さない。
-// 呼び出し元の層（arsenal の外）の名前は見ない。名前の一覧を arsenal に置くと、それ自体が呼び出し元を名指しすることになるため（方式設計書の「全体構成」の境界の文で守る）。
+// ---- 名指しの向き ----
+// 置き場の物どうしが、どちらを名指ししてよいかの正本は、ここである（方式設計書の「参照の向き」は、読む向きで、別の話）。
+// 矢印の元は、先の物を名指ししてよい。それ以外の名指しは、隣どうしでも許さない。
+//   tests/ → workflows/ と steps/。workflows/ → steps/ と scripts/。steps/ → facets/ と aliases.yaml。置き場の全部 → engine/assemble/（script: assemble だけ）
+// 名指しを許さない所の全文（コメントを含む）に、その物の名前が出たら止める。どこで何を許さないかは、下の rules の naming の並びにある。
+// 名前は、置き場に今あるファイルから作るので、足すたびに検査を直さない。workflows/ と tests/ は、許さない名指しが無いので見ない。
+// 呼び出し元（arsenal の外）の名前は見ない。名前の一覧を arsenal に置くと、それ自体が呼び出し元を名指しすることになるため（方式設計書の「全体構成」の境界の文で守る）。
 type Kind = "workflow" | "step" | "facet" | "script" | "alias";
 const KIND_JA: Record<Kind, string> = { workflow: "ワークフロー", step: "ステップ", facet: "部品", script: "スクリプト", alias: "モデルの別名" };
 const NAMED: Record<Exclude<Kind, "alias">, RegExp> = {
@@ -210,25 +212,31 @@ function namesOf(kind: Kind, files: string[], read: (file: string) => string | u
   } catch (error) {
     throw new Error(`aliases.yaml を YAML として読めない: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const aliases = isMap(doc) ? doc.aliases : undefined;
-  return isMap(aliases) ? Object.keys(aliases) : [];
+  // 形が違うときに空の一覧を返すと、黙って別名を見なくなる。
+  if (!isMap(doc) || !isMap(doc.aliases)) throw new Error("aliases.yaml に、aliases: の対応表が無い");
+  return Object.keys(doc.aliases);
 }
-// 語の境目で当てる。前後が英数字かハイフン（別名は @ も）なら、別の名前の一部なので当てない。
+// 1 語の名前（ハイフンも / も @ も無い。run、ok など）は、ふつうの語やコードの識別子と区別できないので、置き場のパスの形（scripts/ok）でだけ当てる。
+const PLACE: Partial<Record<Kind, string>> = { workflow: "workflows/", step: "steps/", script: "scripts/" };
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// 語の境目で当てる。前後が英数字、下線、ハイフンなら、別の名前の一部なので当てない。
 const nameIn = (kinds: Kind[]) => (files: string[], read: (file: string) => string | undefined) => {
-  const names = kinds.flatMap((kind) => namesOf(kind, files, read));
-  if (names.length === 0) return undefined;
-  const words = names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).sort((a, b) => b.length - a.length);
-  return new RegExp(`(?<![\\w@-])(?:${words.join("|")})(?![\\w-])`);
+  const words = kinds
+    .flatMap((kind) => namesOf(kind, files, read).map((name) => literal(/[-/@]/.test(name) ? name : `${PLACE[kind] ?? ""}${name}`)))
+    .filter((word) => word !== "")
+    .sort((a, b) => b.length - a.length);
+  if (words.length === 0) return undefined;
+  return new RegExp(`(?<![\\w-])(?:${words.join("|")})(?![\\w-])`);
 };
-const layer = (dir: string, kinds: Kind[], files: RegExp = /./): Rule => ({
-  id: "layer-names-no-upper",
+const naming = (dir: string, kinds: Kind[], files: RegExp = /./): Rule => ({
+  id: "naming-follows-direction",
   dir,
   files,
   forbid: nameIn(kinds),
-  message: `${dir} に、上の層の物の名前（${kinds.map((kind) => KIND_JA[kind]).join("、")}）がある（括弧の中）。理由: 下の層が上の層を名指しすると、上の層に物を足すたびに、下の層を直すことになる。`,
-  note: "直し方は、名前の出方で違う。コメントや訳なら、使う側の名前ではなく、自分の役と、受け取る物・返す物で書く。受け取る側が、出す側の違いを名前で見分けて埋めているなら、出す側をそろえる。上の層の値を下の層が持っているなら、方式設計書の「置き場と依存の向き」の置き場へ移す（置き場が無ければ、近い所に置かずに、置き場を先に決める）。例が要るなら、置き場に無い名前を使うか、文書の章を指す。層と向きは、このファイルの「層の向き」にある。",
-  fact: "engine/launch/archon-config.yaml がステップの名前と役の訳を持ち、ステップを足すたびに engine/ を直していた（PR #42）。差分を集めるスクリプトの頭のコメントが、呼ぶワークフローの名前を並べ、呼ぶ側を足すたびに直す形になっていた（PR #25）。2 本目のワークフローの、結果をまとめるスクリプトが、特定のステップの名前と癖（状態を返さない）を中で埋めていた（PR #40）。",
-  premise: "置き場の物が互いを名前で引かなくなったら（Archon が依存を宣言で解くなど）見直す。",
+  message: `${dir} が、名指ししてはいけない物（${kinds.map((kind) => KIND_JA[kind]).join("、")}）の名前を持っている（括弧の中）。理由: 名指しされる側が、名指しする側を知ると、名指しする側に物を足すたびに、名指しされる側を直すことになる。`,
+  note: "直し方は、名前の出方で違う。コメントや訳なら、使う側の名前ではなく、自分の役と、受け取る物・返す物で書く。受け取る側が、出す側の違いを名前で見分けて埋めているなら、出す側をそろえる。ほかの物の値を持っているなら、方式設計書の「置き場と依存の向き」の置き場へ移す（置き場が無ければ、近い所に置かずに、置き場を先に決める）。例が要るなら、置き場に無い名前を使うか、文書の章を指す。許す向きは、このファイルの「名指しの向き」にある。",
+  fact: "engine/launch/archon-config.yaml がステップの名前と役の訳を持ち、ステップを足すたびに engine/ を直していた（PR #42）。別名を aliases.yaml へ移した後も、そのコメントがステップを名指ししていた。差分を集めるスクリプトの頭のコメントが、呼ぶワークフローを名指しし、呼ぶ側を足すたびに直す形になっていた（PR #25）。2 本目のワークフローの、結果をまとめるスクリプトが、特定のステップの名前と癖（状態を返さない）を中で埋めていた（PR #40）。どれも、向きを決めた文書があっても、人のレビューと道具のレビューで見落とされた。",
+  premise: "置き場の物が、名前の字ではなく、Archon が解く宣言（include: など）だけで互いを指すようになったら外せる。",
   added: "2026-12-09",
 });
 
@@ -273,12 +281,13 @@ export const rules: Rule[] = [
     added: addedForLayout,
   },
   ...structural,
-  // engine/ の直下の *.test.ts は、scripts/ のスクリプトのテストの置き場なので、スクリプトを名指しする（方式設計書の「置き場と依存の向き」）。
-  layer("engine", ["workflow", "step", "facet", "script", "alias"], /^(?!engine\/[^/]+\.test\.ts$)/),
-  layer("scripts", ["workflow", "step"]),
-  layer("facets", ["workflow", "step", "script", "alias"]),
-  layer("steps", ["workflow"]),
-  layer("aliases.yaml", ["workflow", "step"]),
+  naming("engine", ["workflow", "step", "facet", "script", "alias"], /^(?!engine\/[^/]+\.test\.ts$)/),
+  // engine/ の直下の *.test.ts には、scripts/ のスクリプトのテストを置くので、スクリプトの名前だけを許す（方式設計書の「置き場と依存の向き」）。
+  naming("engine", ["workflow", "step", "facet", "alias"], /^engine\/[^/]+\.test\.ts$/),
+  naming("steps", ["workflow", "script"]), // 自分の名前（name:）を持つので、ステップの名前は見ない
+  naming("scripts", ["workflow", "step", "facet", "alias"]), // 同じフォルダの部品の取り込み（./a）があるので、スクリプトの名前は見ない
+  naming("facets", ["workflow", "step", "script", "alias"]),
+  naming("aliases.yaml", ["workflow", "step", "facet", "script"]),
 ];
 
 const countLines = (text: string) => (text === "" ? 0 : text.replace(/\n$/, "").split("\n").length);
