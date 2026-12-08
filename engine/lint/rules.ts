@@ -236,14 +236,13 @@ const nameIn = (kinds: Kind[]) => (files: string[], read: Read) => {
   if (words.length === 0) return undefined;
   return new RegExp(`(?<![\\w-])(?:${words.join("|")})(?![\\w-])`);
 };
-const ROOT_TEST = /^engine\/[^/]+\.test\.ts$/; // engine/ の直下のテスト
-const naming = (dir: string, kinds: Kind[], files: RegExp = /./): Rule => ({
+const naming = (dir: string, kinds: Kind[]): Rule => ({
   id: "naming-follows-direction",
   dir,
-  files,
+  files: /./,
   forbid: nameIn(kinds),
   message: `${dir} が、名指ししてはいけない物（${kinds.map((kind) => KIND_JA[kind]).join("、")}）の名前を持っている（括弧の中）。理由: 名指しされる側が、名指しする側を知ると、名指しする側に物を足すたびに、名指しされる側を直すことになる。`,
-  note: "直し方は、名前の出方で違う。コメントや訳なら、使う側の名前ではなく、自分の役と、受け取る物・返す物で書く。受け取る側が、出す側の違いを名前で見分けて埋めているなら、出す側をそろえる。ほかの物の値を持っているなら、方式設計書の「置き場と依存の向き」の置き場へ移す（置き場が無ければ、近い所に置かずに、置き場を先に決める）。例が要るなら、置き場に無い名前を使うか、文書の章を指す。許す向きは、このファイルの「名指しの向き」にある。",
+  note: "直し方は、名前の出方で違う。コメントや理由なら、使う側の名前ではなく、自分の役と、受け取る物・返す物で書く（開発ルール 1.2）。受け取る側が、出す側の違いを名前で見分けて埋めているなら、出す側をそろえる。ほかの物の値を持っているなら、それを変える人の側の置き場へ移し、置き場が無ければ、近い所に置かずに置き場を先に決める（開発ルール 4.7）。例が要るなら、置き場に無い名前を使うか、仕様の章を指す。許す向きは、このファイルの「名指しの向き」にある。",
   fact: "engine/launch/archon-config.yaml がステップの名前と役の訳を持ち、ステップを足すたびに engine/ を直していた（PR #42）。別名を aliases.yaml へ移した後も、そのコメントがステップを名指ししていた。差分を集めるスクリプトの頭のコメントが、呼ぶワークフローを名指しし、呼ぶ側を足すたびに直す形になっていた（PR #25）。2 本目のワークフローの、結果をまとめるスクリプトが、特定のステップの名前と癖（状態を返さない）を中で埋めていた（PR #40）。どれも、向きを決めた文書があっても、人のレビューと道具のレビューで見落とされた。",
   premise: "置き場の物が、名前の字ではなく、Archon が解く宣言（include: など）だけで互いを指すようになったら外せる。",
   added: "2026-12-09",
@@ -261,7 +260,7 @@ export const rules: Rule[] = [
     added,
   },
   codeIsTypescript("engine"),
-  codeIsTypescript("scripts"), // scripts/ のテストは、engine/ の直下に置く（scripts/ の中身は、展開でパックへ写る）
+  codeIsTypescript("scripts"),
   configDir("workflows"),
   ...SCRIPT_DIRS.flatMap((dir) => [configDir(dir), noPackages(dir), staysThin(dir)]),
   {
@@ -290,9 +289,7 @@ export const rules: Rule[] = [
     added: addedForLayout,
   },
   ...structural,
-  naming("engine", ["workflow", "step", "facet", "script", "alias"], new RegExp(`^(?!${ROOT_TEST.source})`)),
-  // engine/ の直下の *.test.ts には、scripts/ のスクリプトのテストを置くので、スクリプトの名前だけを許す（方式設計書の「置き場と依存の向き」）。
-  naming("engine", ["workflow", "step", "facet", "alias"], ROOT_TEST),
+  naming("engine", ["workflow", "step", "facet", "script", "alias"]),
   naming("workflows", ["facet", "alias"]),
   naming("steps", ["workflow", "script"]), // 自分の名前（name:）を持つので、ステップの名前は見ない
   naming("scripts", ["workflow", "step", "facet", "alias"]), // 同じフォルダの部品の取り込み（./a）があるので、スクリプトの名前は見ない

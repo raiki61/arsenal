@@ -1,4 +1,4 @@
-// 差分を集めるスクリプト（scripts/collect.ts）のテスト。scripts/ の中身は、展開のときにパックへ写るので、テストはここに置く。
+// 差分を集めるスクリプト（collect.ts）のテスト。テストはスクリプトの隣に置き、展開でスクリプトと一緒に写る（方式設計書の「置き場と依存の向き」）。
 // ワークフローの答えの例は、このスクリプトのノードを差し替えるので、ここの処理を通らない。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 function collect(cwd = repo, base = "main") {
-  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "../scripts/collect.ts")], { cwd, env: { ...env(), BASE_BRANCH: base, ARTIFACTS_DIR: work } });
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "collect.ts")], { cwd, env: { ...env(), BASE_BRANCH: base, ARTIFACTS_DIR: work } });
   return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
 }
 const diff = (cwd = repo) => {
