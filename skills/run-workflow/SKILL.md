@@ -67,5 +67,5 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow result <実行 ID>
 - 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取り、使う人に見せて止まる。理由が `BASE_BRANCH is not set` で始まるときは、その文に続く直し方（リモートを足し、その `HEAD` を基準のブランチに向けて、`git ls-remote --symref origin HEAD` で確かめる）を、そのまま使う人に伝える。リモートの設定は使う人の環境なので、代わりに直さない。理由が `Claude plugin not installed` を含むときは、どの目（ノード）が、どのプラグインが無くて止まったかを伝え、`${CLAUDE_PLUGIN_ROOT}/README.md` の「必要なもの」の入れ方を使う人に案内する。代わりに入れない。
 - ワークフローの返した値は、`result.value` にある。
 - 結果の JSON の中身を、使う人に分かる形にまとめて返す。指摘の一覧を返すワークフローなら、指摘ごとに、ファイル、箇所、問題、その理由を返す。
-- 結果に、見ていない物、人が決めること、目的の有無（例: `review-change` の目ごとの `status` が `done` でない目、`group-findings` の `not_covered`、`questions`、`purpose`）があれば、省かずに返す。省くと、見ていないことが問題の無いことに読まれる。
+- 結果に、見ていない物、人が決めること、目的の有無（例: `review-change` の目ごとの `status` が `done` でない目と、目ごとの見た範囲 `scope`、`group-findings` の `not_covered`、`questions`、`purpose`）があれば、省かずに返す。省くと、見ていないことが問題の無いことに読まれる。
 - 結果を外へ出す操作（push、PR の作成、コメントの投稿）は、頼まれない限りしない。
