@@ -46,7 +46,7 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
 
 2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「この変更をレビューして」。レビューするのは、いまのブランチが基準のブランチ（リモートの既定のブランチ。ふつうは `main`）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。対象のリポジトリにリモート（`origin`）があり、その `HEAD` が基準のブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。
 
-会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。会話から使うには、会話から打つコマンドに認証が届く必要がある。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、届かない。届く形は、普通のログインか、使う人の側で足す認証である（[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。どちらも無ければ、下の「会話を使わずに動かす」で動かす。初めて使うときは、Claude 用のプロバイダーの導入（`provider add claude`）も、スキルが打つ。
+会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。会話から使うには、会話から打つコマンドに認証が届く必要がある。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、届かない。届く形として見込むのは、普通のログインか、使う人の側で足す認証だが、確かめていない（[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。どちらも無ければ、下の「会話を使わずに動かす」で動かす。初めて使うときは、Claude 用のプロバイダーの導入（`provider add claude`）も、スキルが打つ。
 
 新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、「必要なもの」の手順で Archon も入れ直す。
 
@@ -106,6 +106,7 @@ bun run workflow-test  # Archon が要る
 - `bun run workflow-test` が失敗する: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` が落ちたら、確かめた字がノードに届いていない。ステップの例なら、ステップの `with:` に部品を並べ忘れていないかを見る（並べていない部品は、検査では見つからない）。ワークフローの例なら、ワークフローの `with:` の入力の配線を見る。`failed to load` は、無いステップ、スクリプト、`returns:` の id を指している（`returns:` は、組み立ての仕様の 5 章）。
 - 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。`archon` を直に打つと、専用フォルダ（`~/.arsenal/archon-home/`）ではなく `~/.archon/` に入る。
 - 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）を見る。版の比べ方は 6 章、置き場の決まりは 3 章にある。版が違うときの入れ方は、「必要なもの」。
+- 起動が `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない。会話から打ったときは、「使い方」の、会話から使うときの認証の段落を見る（訳は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。
 - 起動した後に失敗する（AI のノードの失敗、出力の形が合わない、など）: 失敗の理由は、結果の JSON には出ず、実行の記録にだけある。起動したリポジトリの中で、下のコマンドで、どのノードがなぜ失敗したかを見る。`workflow logs` は、実行の記録をそのまま出す。実行の状態は `~/.arsenal/archon-home/` にある。
 
   ```sh
