@@ -1,4 +1,4 @@
-// 起動のときの展開。人が見る置き場から、Archon が読める平らなパックを写して作る。
+// 起動のときの展開。人が見る置き場から、Archon が読める平らなパックを作る。置き場は写し、Archon に渡す設定は 2 つのファイルの字をつなげる。
 // 対応、止める場合、展開先の名前、作り方と消し方の理由は、docs/specs/launch.md の 3 章が正本。
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";

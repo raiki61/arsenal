@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { expand } from "./expand";
 
 let tmp: string;
@@ -135,5 +135,11 @@ test("置き場の決まりの外のファイルがあると、展開せずに�
   const empty = join(tmp, "empty");
   put(empty, Object.fromEntries(Object.entries(SOURCE).filter(([file]) => !file.startsWith("workflows/") && !file.startsWith("tests/"))));
   expect(() => expand(empty, parent)).toThrow("workflows/");
+  // Archon に渡す設定の元が無いと、別名の無い設定を作らずに止める。
+  for (const file of ["aliases.yaml", "engine/launch/archon-config.yaml"]) {
+    const missing = join(tmp, `missing-${basename(file)}`);
+    put(missing, Object.fromEntries(Object.entries(SOURCE).filter(([path]) => path !== file)));
+    expect(() => expand(missing, parent)).toThrow(file);
+  }
   expect(existsSync(parent)).toBe(false);
 });

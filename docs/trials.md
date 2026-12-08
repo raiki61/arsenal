@@ -544,7 +544,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 方法:
 
 - 認証は、プロセスの環境変数 `CLAUDE_CODE_OAUTH_TOKEN` で渡した（検証 12 と同じ）。設定フォルダは、使い捨ての HOME の `.claude/` である。
-- 試し用の設定で、別名 `@review` を `{ provider: claude, model: haiku, effort: low }` に向けた（ほかは `engine/launch/archon-config.yaml` と同じ）。使い捨ての `ARCHON_HOME` の `config.yaml` には、別名も範囲も書いていない。
+- 試し用の設定で、別名 `@review` を `{ provider: claude, model: haiku, effort: low }` に向けた（ほかは当時の `engine/launch/archon-config.yaml` と同じ）。使い捨ての `ARCHON_HOME` の `config.yaml` には、別名も範囲も書いていない。
 - 合言葉を 2 つ置いた。設定フォルダの指示ファイル（`<HOME>/.claude/CLAUDE.md`）と、対象のリポジトリにコミットした `CLAUDE.md` である。
 - `workflows/resume-ai.yaml`: `ask`（`wait:` の `form: approval`）→ `ai`（`model: "@review"`、`allowed_tools: []`。文脈の指示ファイルに合言葉があれば答え、無ければ `NONE` と答える）。
 - `workflows/resume-ai-slow.yaml`: `slow`（`bash: sleep 25`）→ `ai`（同じ）。
@@ -692,6 +692,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - **書き間違えた別名は、移す前と同じ所で、同じ文で止まった**: 移す前も後も、模擬実行が `Unknown alias '@reviw'. Defined aliases: small, medium, large, @review` で止まった。`workflow-test` は、前と同じく別名を確かめない（検証 13）。
 - **パックの中の `.config/` は、ワークフローとして読まれなかった**: 読み込みの行は `project=2`（`review-change` と `step-review`）で、移す前と同じだった。
 - **同じキーが 2 度あると、後ろが効く**: `Bun.YAML.parse` は、同じキーの 2 度目の値を返した（`{"a":{"x":[]},"b":1}`）。`aliases.yaml` に `assistants:` を足した設定でも、Archon は断らずに模擬実行を終えた。そのため、つなぐ順を、別名が先、仕組みの設定が後にした。
+- **`aliases.yaml` に YAML の文書の区切りを書くと、起動の前に止まる**: 末尾に `...` を足すと、つないだ設定が 2 つの文書の並びになり、Archon が `Invalid run config at 'document': expected an object` で断った。切り離しの指定が黙って外れることは無かった。
 - **`aliases.yaml` が無いと、展開で止まる**: `launch: expand-failed: ENOENT: …aliases.yaml` で止まった。
 - **通しで動き、別名のモデルに届いた**: `status` は `completed`。実行の記録（`metadata.run_config`）の出どころは `run-config.yaml` で、項目は `aliases.@review`、`assistant`、`assistants.claude.settingSources` の 3 つだった。AI のノードの会話の記録には、モデル `claude-opus-5-5` と effort `high` が載った。AI が使ったツールは `Read`、`Grep`、`Glob` だけで、指摘は `sub` の引数の順の 1 件だった。起動から完了まで約 10 秒、費用は約 0.026 ドル。対象の作業ツリーは変わらなかった（`git status --porcelain` が空）。
 

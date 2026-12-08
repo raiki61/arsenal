@@ -1,5 +1,5 @@
 # モデルと effort の別名。ステップの model: には別名だけを書き、値はここで替える（方式設計書の 2.8）。
-# このファイルには aliases: だけを書く。展開が、仕組みの設定（engine/launch/archon-config.yaml）とつなげて、Archon に渡す 1 つの設定を作る（起動スクリプトの仕様の 3 章）。
+# このファイルには aliases: だけを書く。展開が、後ろに仕組みの設定をつなげて、Archon に渡す 1 つの設定を作る。同じキーは後ろが丸ごと勝つので、ほかのキーは書いても効かない（起動スクリプトの仕様の 3 章）。
 aliases:
   # 変更を読んで指摘を集める役（steps/step-review.yaml）。見落としが後の修正の質を決めるので、上位のモデルで深く考えさせる。費用か時間で困ったら下げる。
   "@review": { provider: claude, model: opus, effort: high }

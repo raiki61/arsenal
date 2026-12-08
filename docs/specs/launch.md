@@ -73,7 +73,7 @@ arsenal のワークフローは、人の端末からも、他のツールが立
 
 - `workflows/` と `steps/` には、`<名前>.yaml`（名前は英小文字、数字、ハイフン。`steps/` の物は `step-` で始める）だけを 1 段で置く。`tests/` の答えの例（Archon の `workflow test` の fixtures）は、あるワークフローかステップの名前のフォルダの下にだけ置く。ほかのファイルがあるとき、`steps/` の名前が `step-` で始まらないとき、2 つの置き場が同じパスに写るとき（例: `workflows/step-a.yaml` と `steps/step-a.yaml`、`scripts/assemble.ts` と `engine/assemble/assemble.ts`）、ワークフローが 1 本も無いときは、`expand-failed` で止める。無いフォルダは、空として扱う。エディターや OS が作るファイル（`.` で始まる名前、`~` で終わる名前）は、写さない。
 - ステップの名前に `step-` を付ける訳と、捨てた案は、方式設計書の「置き場と依存の向き」にある。
-- Archon に渡す設定（`.config/run-config.yaml`）は、`aliases.yaml` と `engine/launch/archon-config.yaml` の字を、この順に、改行を 1 つ挟んでつなげた物である。YAML として読まず、書き換えない。`--config` が受け取るのは 1 つのファイルだからである（分けた訳と、つなぐ順の訳は、方式設計書の「置き場と依存の向き」）。置くのは `.` で始まるフォルダの中で、Archon は、`.` で始まるフォルダをワークフローとして読まない（固定した版の Archon の文書 `guides/global-workflows.md` の、パックの形）。`aliases.yaml` が無いときも、`expand-failed` で止める。
+- Archon に渡す設定（`.config/run-config.yaml`）は、`aliases.yaml` と `engine/launch/archon-config.yaml` の字を、この順に、改行を 1 つ挟んでつなげた物である。YAML として読まず、書き換えない。`--config` が受け取るのは 1 つのファイルだからである（分けた訳と、つなぐ順の訳は、方式設計書の「置き場と依存の向き」）。置くのは `.` で始まるフォルダの中で、Archon は、`.` で始まるフォルダをワークフローとして読まない（固定した版の Archon の文書 `guides/global-workflows.md` の、パックの形。検証 20）。2 つのファイルのどちらかが無いときも、`expand-failed` で止める。
 - 展開先は、`~/.arsenal/packs/<ハッシュ>/` に作る。リポジトリの中には作らない。実行の状態と同じく、起動のたびに書き込むためである。Archon は、渡されたフォルダを、自分でも写して固定する。
 - 名前のハッシュは、展開先のすべてのファイルの、パスと中身を、パスの順に並べ、最後に展開のコード自身（`engine/expand/expand.ts`）を足した SHA-256 の先頭 16 桁（64 ビット）である。パスを入れるのは、中身が同じで置き場だけが違うときに、別の物として扱うためである。展開のコードを入れるのは、展開の仕方を変えたときに、古い展開先を使わないためである。
 - 作るときも消すときも、別の名前（`.tmp-<乱数>`、`.del-<乱数>`）で行ってから付け替える。途中で止まっても、ハッシュの名前のフォルダは、出来上がった物だけになる。同じ名前の展開先が既にあれば、作り直さずに使う。
@@ -141,7 +141,7 @@ arsenal のワークフローは、人の端末からも、他のツールが立
 
 - 終了コード 1 で終了する。
 - 標準エラーに、`launch: <エラーの種類>: <詳細>` の形式で 1 行を出す。
-- エラーの種類: `version-mismatch`（版が違う）、`expand-failed`（展開できない。置き場に決まりの外のファイルがある、ワークフローが無い、など）。`version-mismatch` で版が読めなかったときは、`archon --version` の終了コードと標準エラーの頭も出す。`version-mismatch` には、Archon を入れる 1 行（`bun "<arsenal>/engine/launch/install-archon.ts"`。`<arsenal>` は、起動スクリプトのある arsenal の場所を埋める）を足す。起動スクリプト自身は、入れない（理由は、方式設計書の 1.2）。
+- エラーの種類: `version-mismatch`（版が違う）、`expand-failed`（展開できない。置き場に決まりの外のファイルがある、ワークフローが無い、設定のファイルが無い、など）。`version-mismatch` で版が読めなかったときは、`archon --version` の終了コードと標準エラーの頭も出す。`version-mismatch` には、Archon を入れる 1 行（`bun "<arsenal>/engine/launch/install-archon.ts"`。`<arsenal>` は、起動スクリプトのある arsenal の場所を埋める）を足す。起動スクリプト自身は、入れない（理由は、方式設計書の 1.2）。
 - Archon を起動した後は、Archon の終了コードと出力を、そのまま返す。
 
 ## 8. テスト項目
