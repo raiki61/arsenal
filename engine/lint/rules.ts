@@ -49,6 +49,47 @@ const configDir = (dir: string): Rule => ({
   added,
 });
 
+// script: から呼ぶコードの置き場。つなぐコード（engine/assemble/）と、スクリプト（scripts/）。
+// どちらも、展開で同じ所（.shared/scripts/）へ写るので、同じ検査をかける。
+// 検査の名前の script-node は、Archon のスクリプトのノード（script:）が動かすコードを指す。つなぐコードとスクリプトの両方である。
+const SCRIPT_DIRS = ["engine/assemble", "scripts"];
+
+const codeIsTypescript = (dir: string): Rule => ({
+  id: "code-is-typescript",
+  dir,
+  allow: /\.ts$|^engine\/launch\/archon-config\.yaml$/, // YAML は、Archon に渡す設定の 1 本だけ
+  message: `${dir}/ に、TypeScript 以外のファイル（Archon に渡す設定の YAML を除く）がある。理由: コードの検査（行数、外部のパッケージの読み込み）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。`,
+  note: "直し方: コードは .ts で書く。",
+  fact: "この検査を構文の道具で書いていたとき、道具が見ない書き方が、検査をすり抜けた（検査を入れた PR のレビューで見つかった）。",
+  premise: "コードの検査を、ほかの言語にも広げたら外せる。",
+  added,
+});
+
+const noPackages = (dir: string): Rule => ({
+  id: "script-node-no-packages",
+  dir,
+  files: SOURCE,
+  forbid: /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'`](?!node:|archon:|\.\/(?!\.\.))/,
+  message: `${dir}/ が、外部のパッケージを読み込んでいる。理由: 展開先にも、Archon が写すコピーにも node_modules は無く、対象のリポジトリによって実行時に失敗する。`,
+  note: `直し方: 標準の機能（node: で始まる物）と、${dir}/ の中のファイルだけで書く。Archon が渡す archon:script は使ってよい（Archon の文書の guides/script-nodes.md）。`,
+  fact: "外部のパッケージが解決できるかは、bun の自動の導入と、作業の対象のリポジトリの側の bun の設定に左右され、対象によって失敗した（docs/trials.md の検証 11）。",
+  premise: "Archon が、パックの依存のパッケージを入れるようになったら外せる。",
+  added: addedForLayout,
+});
+
+const staysThin = (dir: string): Rule => ({
+  id: "script-node-stays-thin",
+  dir,
+  files: SOURCE,
+  maxLines: 40,
+  per: "file",
+  message: `${dir}/ の中のコードが、1 本で 40 行を超えた。理由: ステップやワークフローから呼ぶコードは、部品を並べる、合否を判定するなど、1 つの役目だけに保つ。AI への文の組み立てに判断や整形が入ると、プロンプトを読んでも AI に渡る物が分からなくなる。`,
+  note: "直し方: AI への文に関わる判断は、部品（facets/）か Archon の機能に移す。役目が 2 つあるなら、スクリプトを分ける。",
+  fact: "arsenal の前の設計で、部品を並べるだけの組み立てが、値の仕分け、確かめ、字数の上限を持って 137 行に育った（issue #23）。",
+  premise: "ステップやワークフローから呼ぶコードが要らなくなったら外せる。",
+  added: addedForLayout,
+});
+
 // ---- YAML の構造を見る検査 ----
 // 決まった形は、許す形を書き、それと違う所を 1 つずつ返す。対応表のキーは、過不足を両方とも違いにする。
 // 関数は、その値を調べて違いを返す。並びは、同じ長さで、順に比べる。それ以外の値は、同じ値かを比べる。
@@ -85,7 +126,8 @@ const stepForm = (file: string, has: (path: string) => boolean): unknown => {
     return (value as string[]).flatMap((name, i) => (has(`facets/${name}.md`) ? [] : [`${at}.${i}: facets/${name}.md が無い`]));
   };
   return {
-    name: `step-${basename(file, ".yaml")}`,
+    // 名前は、ファイル名と同じにする。step- で始めることは、展開が止める（docs/specs/launch.md の 3 章）。
+    name: (value: unknown, at: string) => (value === basename(file, ".yaml") ? [] : [`${at}: ファイル名と同じ名前（step-<名前>）でない（${show(value)}）`]),
     description: string,
     inputs: { input: { description: string } },
     returns: "run",
@@ -118,7 +160,7 @@ const structural: Rule[] = [
     files: /./,
     yaml: (doc, file, has) => differ(stepForm(file, has), doc, ""),
     message: "ステップが、決めた型（このファイルの stepForm）と違う。理由: 型から外れたステップは、ステップごとに読み方が変わり、誤りの一部は動かすまで分からない。",
-    note: "直し方: 括弧の中の場所を、組み立ての仕様の 2 章の例（steps/review.yaml も同じ形）に合わせる。部品が無いときは、facets/ に足すか、名前を直す。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。",
+    note: "直し方: 括弧の中の場所を、組み立ての仕様の 2 章の例（steps/step-review.yaml も同じ形）に合わせる。部品が無いときは、facets/ に足すか、名前を直す。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。",
     fact: "型が文書にだけあったとき、steps/review.yaml の入力の説明が引用符なしのカンマで切れ、残りが別のキーになっていた。bun run workflow-test は通り、この検査を入れて初めて見つかった（issue #26）。",
     premise: "ステップの YAML を、人が書かずに仕組みが作るようになったら外せる。",
     added: "2026-12-08",
@@ -131,35 +173,15 @@ export const rules: Rule[] = [
     dir: "facets",
     allow: /\.md$/,
     message: "facets/ に、Markdown 以外のファイルがある。理由: facets/ には AI に渡す文だけを置き、コードを置かない。",
-    note: "直し方: コードは engine/ に置く。",
+    note: "直し方: ワークフローの処理は scripts/ に、仕組みのコードは engine/ に置く。",
     fact: "旧ファクトリーは、プロンプトやスキーマと同じ場所に、コードを置いていた。",
     premise: "facets/ を Markdown 以外の形式で持つと決めたら見直す。",
     added,
   },
-  {
-    id: "code-is-typescript",
-    dir: "engine",
-    allow: /\.(ts|json)$|^engine\/launch\/archon-config\.yaml$/, // YAML は、Archon に渡す設定の 1 本だけ
-    message:
-      "engine/ に、TypeScript、JSON 以外のファイル（Archon に渡す設定の YAML を除く）がある。理由: コードの検査（行数、外部のパッケージの読み込み）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。",
-    note: "直し方: コードは .ts で書く。",
-    fact: "この検査を構文の道具で書いていたとき、道具が見ない書き方が、検査をすり抜けた（検査を入れた PR のレビューで見つかった）。",
-    premise: "コードの検査を、ほかの言語にも広げたら外せる。",
-    added,
-  },
+  codeIsTypescript("engine"),
+  codeIsTypescript("scripts"), // scripts/ のテストは、engine/ の直下に置く（scripts/ の中身は、展開でパックへ写る）
   configDir("workflows"),
-  configDir("engine/scripts"),
-  {
-    id: "scripts-no-packages",
-    dir: "engine/scripts",
-    files: SOURCE,
-    forbid: /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'`](?!node:|archon:|\.\/(?!\.\.))/,
-    message: "engine/scripts/ が、外部のパッケージを読み込んでいる。理由: 展開先にも、Archon が写すコピーにも node_modules は無く、対象のリポジトリによって実行時に失敗する。",
-    note: "直し方: 標準の機能（node: で始まる物）と、engine/scripts/ の中のファイルだけで書く。Archon が渡す archon:script は使ってよい（Archon の文書の guides/script-nodes.md）。",
-    fact: "外部のパッケージが解決できるかは、bun の自動の導入と、作業の対象のリポジトリの側の bun の設定に左右され、対象によって失敗した（docs/trials.md の検証 11）。",
-    premise: "Archon が、パックの依存のパッケージを入れるようになったら外せる。",
-    added: addedForLayout,
-  },
+  ...SCRIPT_DIRS.flatMap((dir) => [configDir(dir), noPackages(dir), staysThin(dir)]),
   {
     id: "launch-stays-small",
     dir: "engine/launch",
@@ -182,19 +204,6 @@ export const rules: Rule[] = [
     note: `直し方: 足した処理を、置き場の決まりか Archon の機能に移せないかを先に調べる。${notSplit}`,
     fact: "旧ファクトリーは、もっともらしい理由でオプションと構造を 1 つずつ足し続け、減らす力が働かなかった。",
     premise: "Archon が、ワークフロー、ステップ、部品を分けた置き場を、そのまま読めるようになったら外せる（Archon の issue #7302）。",
-    added: addedForLayout,
-  },
-  {
-    id: "scripts-stay-thin",
-    dir: "engine/scripts",
-    files: SOURCE,
-    maxLines: 40,
-    per: "file",
-    message:
-      "engine/scripts/ の中のスクリプトが、1 本で 40 行を超えた。理由: ステップから呼ぶスクリプトは、部品を並べる、合否を判定するなど、1 つの役目だけに保つ。AI への文の組み立てに判断や整形が入ると、プロンプトを読んでも AI に渡る物が分からなくなる。",
-    note: "直し方: AI への文に関わる判断は、部品（facets/）か Archon の機能に移す。役目が 2 つあるなら、スクリプトを分ける。",
-    fact: "arsenal の前の設計で、部品を並べるだけの組み立てが、値の仕分け、確かめ、字数の上限を持って 137 行に育った（issue #23）。",
-    premise: "ステップから呼ぶスクリプトが要らなくなったら外せる。",
     added: addedForLayout,
   },
   ...structural,

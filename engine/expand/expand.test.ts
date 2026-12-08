@@ -11,12 +11,13 @@ let parent: string;
 // テスト用の小さい置き場。本物のワークフローは使わない。
 const SOURCE: Record<string, string> = {
   "workflows/hello.yaml": "name: hello\n",
-  "steps/greet.yaml": "name: step-greet\n",
+  "steps/step-greet.yaml": "name: step-greet\n",
   "facets/personas/friend.md": "# 友人\n\n$INPUTS.input は変数ではなく文である。\n",
   "facets/instructions/greet.md": "挨拶する。\n",
-  "engine/scripts/assemble.ts": "export {};\n",
+  "engine/assemble/assemble.ts": "export {};\n",
+  "scripts/hello.ts": "export {};\n",
   "tests/workflows/hello/ok.stubs.yaml": "nodes: {}\n",
-  "tests/steps/greet/ok.stubs.yaml": "nodes: { run: {} }\n",
+  "tests/steps/step-greet/ok.stubs.yaml": "nodes: { run: {} }\n",
   // エディターや OS が作るファイルは、写らず、止めもしない。
   "workflows/.hello.yaml.swp": "x",
   "facets/.DS_Store": "x",
@@ -59,12 +60,13 @@ test("対応の表どおりに、中身を変えずに写り、入口は workflo
   delete out["archon-plugin.json"];
   expect(out).toEqual({
     "hello/hello.yaml": SOURCE["workflows/hello.yaml"],
-    "step-greet/step-greet.yaml": SOURCE["steps/greet.yaml"],
+    "step-greet/step-greet.yaml": SOURCE["steps/step-greet.yaml"],
     "hello/fixtures/ok.stubs.yaml": SOURCE["tests/workflows/hello/ok.stubs.yaml"],
-    "step-greet/fixtures/ok.stubs.yaml": SOURCE["tests/steps/greet/ok.stubs.yaml"],
+    "step-greet/fixtures/ok.stubs.yaml": SOURCE["tests/steps/step-greet/ok.stubs.yaml"],
     "facets/personas/friend.md": SOURCE["facets/personas/friend.md"],
     "facets/instructions/greet.md": SOURCE["facets/instructions/greet.md"],
-    ".shared/scripts/assemble.ts": SOURCE["engine/scripts/assemble.ts"],
+    ".shared/scripts/assemble.ts": SOURCE["engine/assemble/assemble.ts"],
+    ".shared/scripts/hello.ts": SOURCE["scripts/hello.ts"],
   });
 });
 
@@ -111,12 +113,14 @@ test("置き場の決まりの外のファイルがあると、展開せずに�
   const cases: [file: string, error?: string][] = [
     ["workflows/notes.md"],
     ["steps/Greet.yaml"],
+    ["steps/greet.yaml"],
     ["workflows/sub/x.yaml"],
     ["tests/workflows/none/a.yaml"],
     ["tests/steps/a.yaml"],
     ["tests/a.yaml"],
     ["tests/other/hello/a.yaml"],
     ["workflows/step-greet.yaml", "step-greet/step-greet.yaml"],
+    ["scripts/assemble.ts", ".shared/scripts/assemble.ts"],
   ];
   for (const [file, error = file] of cases) {
     const bad = join(tmp, `bad-${file.replaceAll("/", "-")}`);

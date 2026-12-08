@@ -8,5 +8,5 @@ assistants:
     settingSources: []
 # モデルと effort の別名。ステップには別名だけを書き、値はここで替える（方式設計書の 2.8）。
 aliases:
-  # 変更を読んで指摘を集める役（steps/review.yaml）。見落としが後の修正の質を決めるので、上位のモデルで深く考えさせる。費用か時間で困ったら下げる。
+  # 変更を読んで指摘を集める役（steps/step-review.yaml）。見落としが後の修正の質を決めるので、上位のモデルで深く考えさせる。費用か時間で困ったら下げる。
   "@review": { provider: claude, model: opus, effort: high }

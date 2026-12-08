@@ -29,15 +29,15 @@ const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "facets/bad.sh", text: "# コード\n", errors: ["facets/bad.sh: error[content-is-not-code]"] },
   { file: "engine/bad.sh", text: "# TypeScript 以外\n", errors: ["engine/bad.sh: error[code-is-typescript]"] },
   { file: "engine/launch/arsenal.test.ts", text: "export {};\n", errors: [] },
-  { file: "engine/scripts/pkg.ts", text: 'import { z } from "zod";\n', errors: ["engine/scripts/pkg.ts:1: error[scripts-no-packages]"] },
-  // 見落とした書き方（展開すると engine/scripts/ の外は写らない）
-  { file: "engine/scripts/up.ts", text: 'import { b } from "./../b";\n', errors: ["engine/scripts/up.ts:1: error[scripts-no-packages]"] },
+  { file: "scripts/pkg.ts", text: 'import { z } from "zod";\n', errors: ["scripts/pkg.ts:1: error[script-node-no-packages]"] },
+  // 見落とした書き方（展開すると、スクリプトの置き場の外は写らない）
+  { file: "engine/assemble/up.ts", text: 'import { b } from "./../b";\n', errors: ["engine/assemble/up.ts:1: error[script-node-no-packages]"] },
   // 通る例（直し方で使ってよいと約束した書き方）: 標準の機能、同じフォルダのファイル、Archon が渡す物
-  { file: "engine/scripts/ok.ts", text: 'import { join } from "node:path";\nimport { a } from "./a";\nimport { input } from "archon:script";\n', errors: [] },
+  { file: "scripts/ok.ts", text: 'import { join } from "node:path";\nimport { a } from "./a";\nimport { input } from "archon:script";\n', errors: [] },
   { file: "workflows/x.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["workflows/x.yaml:1: error[config-dir-not-set]"] },
   // 型から外れたステップ: ノードの名前が違う、無い部品を指す、context: fresh が無い、型に無いキー（JavaScript の組み込みの名前）がある。
   {
-    file: "steps/bad.yaml",
+    file: "steps/step-bad.yaml",
     text: `name: step-bad
 description: d
 inputs: { input: { description: d } }
@@ -62,13 +62,13 @@ nodes:
     output_format: { type: object }
 `,
     errors: [
-      'steps/bad.yaml（nodes.0.id: "assemble" でない（"build"））: error[step-has-the-shape]',
-      "steps/bad.yaml（nodes.0.with.system.0: facets/personas/none.md が無い）: error[step-has-the-shape]",
-      "steps/bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
-      "steps/bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
+      'steps/step-bad.yaml（nodes.0.id: "assemble" でない（"build"））: error[step-has-the-shape]',
+      "steps/step-bad.yaml（nodes.0.with.system.0: facets/personas/none.md が無い）: error[step-has-the-shape]",
+      "steps/step-bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
+      "steps/step-bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
     ],
   },
-  { file: "steps/broken.yaml", text: "nodes: [\n", errors: ["steps/broken.yaml: error[cannot-check]"] },
+  { file: "steps/step-broken.yaml", text: "nodes: [\n", errors: ["steps/step-broken.yaml: error[cannot-check]"] },
 ];
 const expected = cases.flatMap((example) => example.errors);
 
@@ -77,7 +77,8 @@ test("例を調べた結果の全部が、期待と一致する", () => {
   expect(actual.sort()).toEqual([...expected].sort());
 });
 
-const sized = rules.filter((rule) => rule.maxLines !== undefined);
+// 対象のディレクトリだけが違う同じ名前の定義は、1 つだけ確かめる（docs/rules.md の「検査そのものを確かめる範囲」）。
+const sized = [...new Map(rules.filter((rule) => rule.maxLines !== undefined).map((rule) => [rule.id, rule])).values()];
 
 for (const id of new Set(rules.filter((rule) => rule.maxLines === undefined).map((rule) => rule.id))) {
   test(`${id}: 違反する例がある`, () => {
