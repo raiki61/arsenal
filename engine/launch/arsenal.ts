@@ -15,6 +15,7 @@ function fail(kind: string, detail: string): never {
 }
 
 const pinned = readFileSync(join(repo, "ARCHON_VERSION"), "utf8").split("\n")[0];
+const install = `; install it with: bun "${join(import.meta.dir, "install-archon.ts")}"`;
 let installed: string | undefined;
 let why = "";
 try {
@@ -23,9 +24,9 @@ try {
   // 版が読めなかったときは、Archon が失敗した理由（終了コードと標準エラーの頭）も出す。
   if (installed === undefined) why = ` (exit ${version.exitCode}: ${version.stderr.toString().split("\n")[0]})`;
 } catch (error) {
-  fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but archon cannot run: ${error instanceof Error ? error.message : String(error)}`);
+  fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but archon cannot run: ${error instanceof Error ? error.message : String(error)}${install}`);
 }
-if (installed !== pinned) fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but the installed archon is ${installed ?? "unknown"}${why}`);
+if (installed !== pinned) fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but the installed archon is ${installed ?? "unknown"}${why}${install}`);
 
 // 呼び出し元の引数の後ろ（`--` があれば、その前）に足す。Archon は、重なったオプションの後ろの値を使い、`--` の後ろはオプションとして読まない。
 // 渡す場所は、リポジトリではなく、動かす直前に作った展開先である（docs/specs/launch.md の 3 章）。
