@@ -37,6 +37,7 @@
 - **部品（ファセット、facet）**: AI に渡すプロンプトの部品となる、固定の文。役（persona）、知識（knowledge）、方針（policy）、手順（instruction）の 4 種類のファイルに分ける（`facets/`）。ほかに、実行環境の注意（`facets/runtime-notes/`）も部品として置く。
 - **レビュー観点**: レビューや検証で、何を確かめるかを書いたもの 1 つ。知識の部品の一種として扱う。
 - **つなぐコード**: ステップの `with:` に書いた部品を、書いた順に並べるだけのコード（`engine/assemble/assemble.ts`。2.1）。
+- **ひな形**: 新しいステップの定義と答えの例を、型どおりに作るコマンド（`engine/scaffold/`。`bun run --cwd dev new-step step-<名前>`）。作るのは 1 回きりで、作った物は人が直す。
 - **展開、展開先**: 動かす直前に、置き場とつなぐコードから Archon の読める平らな形を作ること（`engine/expand/`）。作った物を展開先と呼ぶ（全体構成）。
 - **ゲート（gate）**: 合否を判定するコード。
 - **AI のアダプター**: Claude Code に依存する部分。一覧は 2.8 にある。AI を替えたときに、作り直すのはここだけにする。
@@ -121,7 +122,7 @@ steps/step-<名前>.yaml   ステップ: どの部品を並べ、何を返すか
 facets/                  部品: AI に渡す文（役・知識・方針・手順）の Markdown
 scripts/                 スクリプト: AI を呼ばない処理（差分を集める、合否を判定する）
 tests/                   答えの例: AI を呼ばずに配線を確かめるための、ワークフローとステップごとの例
-engine/                  仕組み: 展開、起動、つなぐコード、検査
+engine/                  仕組み: 展開、起動、つなぐコード、検査、ひな形
 skills/                  会話からの入口: 起動スクリプトを呼ぶ Claude Code のスキル（3.3）
 dev/                     開発用の道具の版（package.json と bun.lock）と、検査のコマンド（3.3）
 .claude-plugin/           Claude Code のプラグインの宣言と、リポジトリを直に指して入れるための一覧（3.3）
@@ -138,8 +139,8 @@ docs/
   - `engine/expand/`: 展開。置き場と `engine/assemble/` を読み、展開先を書くだけである。
   - `engine/assemble/`: つなぐコード（`assemble.ts`）。ステップの `script: assemble` から呼ぶ。展開で、`scripts/` と同じ所（`.shared/scripts/`）へ写る。外部のパッケージに依存しない（開発ルール 4.6）。
   - `engine/` の直下: スクリプト（`scripts/`）とつなぐコードのテスト（`<名前>.test.ts`）。仕組みのほかのコードのテストは、そのコードと同じフォルダにある。
-  - `engine/lint/`: ルールを守らせる検査。`tests/` を除く置き場と、`engine/` を読む。参照するのは、ひな形（`engine/scaffold/`）だけである。手元では `bun run --cwd dev check` で実行する（7.1）。
-  - `engine/scaffold/`: ステップのひな形を作る `new-step.ts`（`bun run --cwd dev new-step step-<名前>`）。作るのは、ステップの定義と答えの例の 2 つで、2 本目のステップ（`step-group`）を写して直したときに手で足した物のうち、型だけで決まる物である。部品とモデルの別名は、ステップごとに選ぶ物なので作らない。中身は検査の型（`engine/lint/rules.ts` の `stepForm`）から作り、ひな形の写しを別に持たない（型を変えたときに直す所を 1 つにするため）。作るのは 1 回きりで、作った物は人が直す。Archon がステップのひな形を作れるようになったら外せる。
+  - `engine/lint/`: ルールを守らせる検査。`tests/` を除く置き場と、`engine/` を読む。参照されるのは、ひな形（`engine/scaffold/`）からだけである。手元では `bun run --cwd dev check` で実行する（7.1）。
+  - `engine/scaffold/`: ひな形（`new-step.ts`）。ステップの定義と答えの例の 2 つを、検査の型（`engine/lint/rules.ts` の `stepForm`）から作る。作る物は、PR #40 で 2 本目のステップを写して直したときに手で足した物のうち、型だけで決まる物である。部品とモデルの別名は、ステップごとに選ぶ物なので作らない。理由と外す条件は、`new-step.ts` の頭のコメントにある。
 - 参照の向きは、起動スクリプト（と `workflow-test.ts`）→ 展開 → 置き場（と `engine/assemble/`）の 1 方向である。ひな形は、検査の型と、展開の名前の決まりを読む（ひな形 → 検査、展開）。置き場から `engine/` を参照するのは、ステップの `script: assemble` と、ステップの `model` に書くモデルの別名（`engine/launch/archon-config.yaml`）だけである。
 - 決定: **ワークフローのスクリプトは、根の `scripts/` に置く**。つなぐコードは `engine/assemble/` に残す。
   - 理由: 関心の分離と依存の向き。「どの差分を集めるか」「何を合格とするか」は、ワークフローの中身で、仕組みではない。前は、つなぐコードと同じ `engine/scripts/` に置き、README が「`engine/` は、スクリプトとモデルの別名を除いて読まなくてよい」と断っていた。使う人が触る面が、仕組みに混ざっていた印で、初見の読み手が、ここで実際に詰まった。`engine/scripts/` は、根の `scripts/` と語幹が同じになるので、`engine/assemble/` に付け直した（開発ルール 1.6）。`scripts/` のテストは、`engine/` に置く（`scripts/` の中身は、展開でパックへ写るため）。

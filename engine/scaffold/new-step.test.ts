@@ -1,5 +1,5 @@
 // ひな形（new-step.ts）を確かめる。作った直後のファイルが、そのまま検査を通ることと、在るファイルを上書きしないこと。
-// 答えの例の模擬実行（workflow-test）は Archon が要るので、ここでは確かめない（PR で 1 回、手で確かめた）。
+// 答えの例の模擬実行（workflow-test）は Archon が要るので、ここでは確かめない（2026-12-09 に手で確かめた。組み立ての仕様の 2 章）。
 import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,6 +22,7 @@ test("作った直後のファイルが、検査を通る", () => {
     expect(newStep(root, "step-x")).toEqual(["steps/step-x.yaml", "tests/steps/step-x/assembled.stubs.yaml"]);
     Bun.spawnSync(["git", "-C", root, "add", "-A"]);
     expect(check(root)).toEqual([]);
+    expect(readFileSync(join(root, "steps/step-x.yaml"), "utf8")).not.toMatch(/[&*]\w/); // YAML の参照（& と *）にしない
   });
 });
 

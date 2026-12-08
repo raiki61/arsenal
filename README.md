@@ -12,7 +12,7 @@
 - `scripts/`: スクリプト（AI を呼ばない処理。例: 差分を集める `collect.ts`）
 - `tests/`: 答えの例（AI を呼ばずに配線を確かめる）
 
-`engine/`（展開、起動、つなぐコード、検査の仕組み）は、モデルの別名（`engine/launch/archon-config.yaml`）を除いて読まなくてよい（スクリプトを足すときは、そのテストを `engine/` に置く。下の「足し方」）。
+`engine/`（展開、起動、つなぐコード、検査、ひな形の仕組み）は、モデルの別名（`engine/launch/archon-config.yaml`）を除いて読まなくてよい（スクリプトを足すときは、そのテストを `engine/` に置く。下の「足し方」）。
 
 ## 必要なもの
 
@@ -82,10 +82,10 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 ## 足し方
 
-ワークフローを足すときに書くのは、次の置き場（答えの例を含む）である。例は、いまある `review-change` を写して直すと早い。足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする（プラグインの写しは書き換えない。merge はオーナーが決める）。先に `bun install --cwd dev` を 1 回打つ（検査の道具が `dev/` に入る）。
+ワークフローを足すときに書くのは、次の置き場（答えの例を含む）である。例は、いまある `review-change` を写して直すと早い。足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする（会話から使うプラグインとして入った写しは、書き換えない。merge は arsenal のオーナーが決める）。先に `bun install --cwd dev` を 1 回打つ（検査の道具が `dev/` に入る）。
 
 1. 部品を足す。AI に渡す文を、`facets/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
-2. ステップを足す。AI に 1 回仕事をさせる単位（`steps/step-<名前>.yaml`）と、その答えの例（`tests/steps/step-<名前>/assembled.stubs.yaml`）を、`bun run --cwd dev new-step step-<名前>` で作る。形は決まっているので、人が書く所（説明の文、並べる部品、`model`、`allowed_tools`、`output_format`）だけが `TODO` や空の値になっていて、場所は各ファイルの 1 行目に並ぶ。そこを埋める（書き方は組み立ての仕様の 2 章。埋めた例は `steps/step-review.yaml`）。`output_format` を埋めたら、答えの例の `run` も、その形の値に直す（直さないと `workflow-test` が失敗する）。新しいモデルの別名が要るときは、`engine/launch/archon-config.yaml` に足す（`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない）。
+2. ステップを足す。AI に 1 回仕事をさせる単位（`steps/step-<名前>.yaml`）と、その答えの例（`tests/steps/step-<名前>/assembled.stubs.yaml`）を、`bun run --cwd dev new-step step-<名前>` で作る。形は決まっているので、人が書く所（説明の文、並べる部品、`model`、`allowed_tools`、`output_format`）だけが `TODO` や空の値になっていて、その場所の一覧は、作られた各ファイルの 1 行目のコメントにある。そこを埋める（書き方は組み立ての仕様の 2 章。埋めた例は `steps/step-review.yaml`）。`output_format` を埋めたら、答えの例（`assembled.stubs.yaml`）の `run:` の行（AI の答えの代わりの値）も、`output_format` に書いた項目の形の値に直す（例: 項目が `findings` の並びなら `run: { findings: [] }`。直さないと `workflow-test` が失敗する）。新しいモデルの別名が要るときは、`engine/launch/archon-config.yaml` に、今ある別名の行を写して足す（`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない）。
 3. ワークフローを足す。`workflows/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。`workflows/review-change.yaml` を写して直す（組み立ての仕様の 5 章）。AI を呼ばない処理（差分を集める、合否を判定する）は、`scripts/<名前>.ts` に書き、`script: <名前>` で呼ぶ。そのテストは `engine/` に置く（例: `engine/collect.test.ts`）。
 4. ワークフローの答えの例を足す。AI の答えの代わりの値を、`tests/workflows/<名前>/` に置く。`tests/workflows/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章。ステップの答えの例は、手順 2 で作ってある）。
 
@@ -93,7 +93,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 ```sh
 bun run --cwd dev check
-bun run --cwd dev workflow-test  # Archon が要る
+bun run --cwd dev workflow-test  # Archon（上の「必要なもの」で入れる）が要る
 ```
 
 ## 動かないとき

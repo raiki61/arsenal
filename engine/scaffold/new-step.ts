@@ -1,7 +1,9 @@
 // ステップのひな形を作る。使い方: bun run --cwd dev new-step step-<名前>
 // 作るのは、ステップの定義（steps/）と、その答えの例（tests/steps/）の 2 つだけである。作った後は、普通のファイルとして人が直す。
-// 中身は、検査の型（engine/lint/rules.ts の stepForm）から作る。型を変えても、ここは直さない。
-// 部品は作らない。並べる部品は、ステップごとに選ぶ物で、同じ部品を複数のステップが使うため。
+// 中身は、検査の型（engine/lint/rules.ts の stepForm）から作り、ひな形の写しを別に持たない（型を変えたときに直す所を 1 つにするため）。
+// ここが型について知っているのは、returns と inputs のキーと、ノードの id の並びだけである。
+// 部品のファイルは作らない（with: の並びは空にする）。どの部品を並べるかはステップごとに選ぶ物で、在る部品を使うこともあるため。
+// Archon がステップのひな形を作れるようになったら、このファイルは外せる（開発ルール 4.3）。
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { NAME } from "../expand/expand";
@@ -13,28 +15,36 @@ export function newStep(root: string, name: string): string[] {
   const step = `steps/${name}.yaml`;
   const { value, fill } = blank(stepForm(step, () => true));
   const form = value as { inputs: Record<string, unknown>; returns: string; nodes: { id: string }[] };
-  // 答えの例の形は、Archon の workflow test の fixtures（組み立ての仕様の 6 章）。AI のノード（returns）の答えは、空の output_format に合う {} にする。
+  // 答えの例の形は、Archon の workflow test の fixtures（組み立ての仕様の 6 章）。AI のノード（returns）の答えは、型の output_format の仮の値（rules.ts の map）に合う {} にする。
   const example = {
     [form.returns]: {},
     fixture: { expect: "completed", reached: form.nodes.map((node) => node.id), inputs: Object.fromEntries(Object.keys(form.inputs).map((key) => [key, "stub input"])) },
     "exec-code": true,
   };
+  // 1 行目に埋める所を書き、その下に YAML を置く。
+  const file = (fill: string, rewrite: string, body: unknown) => `# 埋める所: ${fill}。埋めたら、この行を、${rewrite}の 1 行に書き換える。\n${Bun.YAML.stringify(body, null, 2)}\n`;
   const files: Record<string, string> = {
-    [step]: `# 埋める所: ${fill.join(", ")}（組み立ての仕様の 2 章）。埋めたら、この行を、ステップが何をするかの 1 行に書き換える。\n${Bun.YAML.stringify(value, null, 2)}\n`,
-    [`tests/${step.replace(/\.yaml$/, "")}/assembled.stubs.yaml`]: `# 埋める所: ${form.returns}（output_format に合う値）。部品を並べたら、fixture.resolved-text-contains に部品の見出しを足す（組み立ての仕様の 6 章）。\n${Bun.YAML.stringify(example, null, 2)}\n`,
+    [step]: file(`${fill.join(", ")}（組み立ての仕様の 2 章）`, "ステップが何をするか", value),
+    [`tests/steps/${name}/assembled.stubs.yaml`]: file(
+      `${form.returns}:（AI のノード ${form.returns} の答えの代わり。output_format に合う値）。部品を並べたら、fixture.resolved-text-contains に部品の見出しを足す（組み立ての仕様の 6 章）`,
+      "この例が何を確かめるか",
+      example,
+    ),
   };
   const taken = Object.keys(files).filter((file) => existsSync(join(root, file)));
   if (taken.length > 0) throw new Error(`${taken.join(", ")}: もう在る。ひな形は、新しいステップにだけ作る`);
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
-    writeFileSync(join(root, file), text);
+    writeFileSync(join(root, file), text, { flag: "wx" }); // 確かめた後に別の物ができていても、上書きしない
   }
   return Object.keys(files);
 }
 
 if (import.meta.main) {
   try {
-    const files = newStep(join(import.meta.dir, "../.."), process.argv[2] ?? "");
+    const names = process.argv.slice(2);
+    if (names.length !== 1) throw new Error("使い方: bun run --cwd dev new-step step-<名前>（名前は 1 つ）");
+    const files = newStep(join(import.meta.dir, "../.."), names[0] ?? "");
     console.log(`作った: ${files.join(", ")}\n次に: 埋める所を埋め、git add してから、bun run --cwd dev check と bun run --cwd dev workflow-test を通す。`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
