@@ -51,6 +51,7 @@ const configDir = (dir: string): Rule => ({
 
 // script: から呼ぶコードの置き場。つなぐコード（engine/assemble/）と、スクリプト（scripts/）。
 // どちらも、展開で同じ所（.shared/scripts/）へ写るので、同じ検査をかける。
+// 検査の名前の scripts は、script: から呼ぶコードを指す（用語のスクリプトの scripts/ だけでなく、つなぐコードも入る）。
 const SCRIPT_DIRS = ["engine/assemble", "scripts"];
 
 const codeIsTypescript = (dir: string): Rule => ({
@@ -62,6 +63,17 @@ const codeIsTypescript = (dir: string): Rule => ({
   fact: "この検査を構文の道具で書いていたとき、道具が見ない書き方が、検査をすり抜けた（検査を入れた PR のレビューで見つかった）。",
   premise: "コードの検査を、ほかの言語にも広げたら外せる。",
   added,
+});
+
+const areSources = (dir: string): Rule => ({
+  id: "scripts-are-sources",
+  dir,
+  allow: SOURCE,
+  message: `${dir}/ に、スクリプトの .ts 以外のファイル（テストの .test.ts や、ほかの言語のファイル）がある。理由: この中身は、展開でそのままパックへ写る。テストやほかの言語のファイルは、行数と外部のパッケージの検査を受けないまま、ワークフローから呼べる所に入る。`,
+  note: "直し方: .ts で書く。テストは engine/ の直下に置く（例: engine/collect.test.ts）。",
+  fact: "スクリプトを engine/scripts/ から根の scripts/ へ分けたとき、scripts/foo.test.ts が検査を受けずにパックへ写ることが、レビューで見つかった（PR #39）。",
+  premise: "展開が、テストを写さなくなったら外せる。",
+  added: "2026-12-09",
 });
 
 const noPackages = (dir: string): Rule => ({
@@ -179,18 +191,7 @@ export const rules: Rule[] = [
   },
   codeIsTypescript("engine"),
   configDir("workflows"),
-  {
-    id: "scripts-are-sources",
-    dir: "scripts",
-    allow: SOURCE,
-    message:
-      "scripts/ に、テストを除く TypeScript（.ts）以外のファイルがある。理由: scripts/ の中身は、展開でそのままパックへ写る。テストやほかの言語のファイルは、行数と外部のパッケージの検査を受けないまま、ワークフローから呼べる所に入る。",
-    note: "直し方: スクリプトは .ts で書く。テストは engine/ に置く（例: engine/collect.test.ts）。",
-    fact: "スクリプトを engine/scripts/ から根の scripts/ へ分けたとき、scripts/foo.test.ts が検査を受けずにパックへ写ることが、レビューで見つかった（PR #39）。",
-    premise: "展開が、テストを写さなくなったら、許す形を code-is-typescript と同じにできる。",
-    added: "2026-12-09",
-  },
-  ...SCRIPT_DIRS.flatMap((dir) => [configDir(dir), noPackages(dir), staysThin(dir)]),
+  ...SCRIPT_DIRS.flatMap((dir) => [configDir(dir), areSources(dir), noPackages(dir), staysThin(dir)]),
   {
     id: "launch-stays-small",
     dir: "engine/launch",

@@ -78,7 +78,8 @@ test("例を調べた結果の全部が、期待と一致する", () => {
   expect(actual.sort()).toEqual([...expected].sort());
 });
 
-const sized = rules.filter((rule) => rule.maxLines !== undefined);
+// 対象のディレクトリだけが違う同じ名前の定義は、1 つだけ確かめる（docs/rules.md の「検査そのものを確かめる範囲」）。
+const sized = [...new Map(rules.filter((rule) => rule.maxLines !== undefined).map((rule) => [rule.id, rule])).values()];
 
 for (const id of new Set(rules.filter((rule) => rule.maxLines === undefined).map((rule) => rule.id))) {
   test(`${id}: 違反する例がある`, () => {

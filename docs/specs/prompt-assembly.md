@@ -91,7 +91,7 @@ nodes:
     with: { input: $collect.output }
 ```
 
-- 置き場所は `workflows/<名前>.yaml` とする。AI を呼ばないスクリプト（例の `collect`）は、`scripts/` に置く（`<名前>.ts`。展開で、つなぐコードと同じ所に写るので、`assemble` という名前は使えない）。取り込むステップとスクリプトが無いと、Archon が読み込みで止める（`bun run workflow-test` が失敗する）。
+- 置き場所は `workflows/<名前>.yaml` とする。AI を呼ばないスクリプト（例の `collect`）は、`scripts/` に置く（`<名前>.ts`。展開で、つなぐコードと同じ所に写るので、`assemble` という名前は使えない）。スクリプトは、ノードの `with:` の値を、環境変数 `INPUTS_<名前>` で受け取る（Archon の文書の `guides/script-nodes.md`）。取り込むステップとスクリプトが無いと、Archon が読み込みで止める（`bun run workflow-test` が失敗する）。
 - `returns:` には、ワークフローの結果として返すノードの id を書く（例では `review`）。無い id を書くと、Archon が読み込みで止める（`bun run workflow-test` が失敗する）。
 - ワークフローの答えの例の置き先は、起動スクリプトの仕様の 3 章にある。書き方は 6 章にある。
 
