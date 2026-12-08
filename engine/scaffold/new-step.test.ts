@@ -1,0 +1,42 @@
+// ひな形（new-step.ts）を確かめる。作った直後のファイルが、そのまま検査を通ることと、在るファイルを上書きしないこと。
+// 答えの例の模擬実行（workflow-test）は Archon が要るので、ここでは確かめない（2026-12-09 に手で確かめた。組み立ての仕様の 2 章）。
+import { expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { check } from "../lint/rules";
+import { newStep } from "./new-step";
+
+function inRepo(run: (root: string) => void) {
+  const root = mkdtempSync(join(tmpdir(), "new-step-"));
+  try {
+    Bun.spawnSync(["git", "init", "-q", root]);
+    run(root);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+}
+
+test("作った直後のファイルが、検査を通る", () => {
+  inRepo((root) => {
+    expect(newStep(root, "step-x")).toEqual(["steps/step-x.yaml", "tests/steps/step-x/assembled.stubs.yaml"]);
+    Bun.spawnSync(["git", "-C", root, "add", "-A"]);
+    expect(check(root)).toEqual([]);
+    expect(readFileSync(join(root, "steps/step-x.yaml"), "utf8")).not.toMatch(/[&*]\w/); // YAML の参照（& と *）にしない
+  });
+});
+
+test("在るファイルは上書きせず、何も作らない", () => {
+  inRepo((root) => {
+    newStep(root, "step-x");
+    writeFileSync(join(root, "steps/step-x.yaml"), "kept\n");
+    expect(() => newStep(root, "step-x")).toThrow("もう在る");
+    expect(readFileSync(join(root, "steps/step-x.yaml"), "utf8")).toBe("kept\n");
+  });
+});
+
+test("名前が step-<名前> でなければ、作らない", () => {
+  inRepo((root) => {
+    for (const name of ["x", "step-X", ""]) expect(() => newStep(root, name)).toThrow("step-<名前>");
+  });
+});

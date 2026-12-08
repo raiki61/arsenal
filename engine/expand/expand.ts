@@ -7,13 +7,14 @@ import { dirname, join, sep } from "node:path";
 const KEEP_MS = 24 * 60 * 60 * 1000; // 使われずにこの時間が過ぎた展開先を消す
 type Entry = [path: string, body: Buffer];
 const byPath = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : 1);
-const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名前の決まり（英小文字、数字、ハイフン）
+export const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名前の決まり（英小文字、数字、ハイフン）。ひな形（engine/scaffold/）も使う
 
 // 無いフォルダは、空として扱う。エディターや OS が作るファイル（. で始まる名前、~ で終わる名前）は、拾わない。
 const ignored = (file: string) => file.split("/").some((part) => part.startsWith(".") || part.endsWith("~"));
 const walk = (dir: string) => readdirSync(dir, { recursive: true, encoding: "utf8" }).map((file) => file.replaceAll(sep, "/")); // 区切りは、OS によらず / にそろえる（Windows では \ で返る）
 const files = (dir: string): string[] => (existsSync(dir) ? walk(dir).filter((file) => !ignored(file) && statSync(join(dir, file)).isFile()) : []);
 
+export const STEP = "step-"; // ステップの名前の頭に要る字。ひな形（engine/scaffold/）も使う
 // prefix は、名前の頭に要る字（ステップは step-。ファイル名、name:、include:、展開先を 1 つの名前にするため）。
 const yamls = (repo: string, dir: string, prefix = "") =>
   files(join(repo, dir)).map((file): [name: string, body: Buffer] => {
@@ -36,7 +37,7 @@ const fixtures = (repo: string, owners: Record<string, string[]>): Entry[] =>
 function layout(repo: string): Entry[] {
   const workflows = yamls(repo, "workflows").sort(byPath); // 入口の並びを、読んだ順によらず同じにする
   if (workflows.length === 0) throw new Error("workflows/ has no <name>.yaml");
-  const steps = yamls(repo, "steps", "step-");
+  const steps = yamls(repo, "steps", STEP);
   const copy = (from: string, to: string) => files(join(repo, from)).map((file): Entry => [`${to}/${file}`, readFileSync(join(repo, from, file))]);
   const entrypoints = Object.fromEntries(workflows.map(([name]) => [name, yamlIn(name)]));
   const manifest = { schemaVersion: 1, kind: "workflow-pack", name: "arsenal", description: "arsenal workflows", entrypoints };

@@ -6,6 +6,7 @@
   "scripts": {
     "check": "cd .. && biome check . && tsc && rumdl check --deny-config-warnings . && bun engine/lint/rules.ts",
     "fix": "cd .. && biome check --write .",
+    "new-step": "cd .. && bun engine/scaffold/new-step.ts",
     "test": "cd .. && bun test",
     "workflow-test": "cd .. && bun engine/launch/workflow-test.ts"
   },

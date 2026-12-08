@@ -93,7 +93,9 @@ const staysThin = (dir: string): Rule => ({
 // ---- YAML の構造を見る検査 ----
 // 決まった形は、許す形を書き、それと違う所を 1 つずつ返す。対応表のキーは、過不足を両方とも違いにする。
 // 関数は、その値を調べて違いを返す。並びは、同じ長さで、順に比べる。それ以外の値は、同じ値かを比べる。
-type Check = (value: unknown, at: string) => string[];
+// 関数の所は、人が書く所である。ひな形（engine/scaffold/new-step.ts）が置く仮の値を、関数の .blank に持たせる（byHand で作る）。
+type Check = ((value: unknown, at: string) => string[]) & { blank: unknown };
+const byHand = (placeholder: unknown, of: (value: unknown, at: string) => string[]): Check => Object.assign(of, { blank: placeholder });
 const isMap = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const show = (value: unknown) => JSON.stringify(value);
 function differ(form: unknown, value: unknown, at: string): string[] {
@@ -112,22 +114,37 @@ function differ(form: unknown, value: unknown, at: string): string[] {
   }
   return Bun.deepEquals(value, form) ? [] : [`${at}: ${show(form)} でない（${show(value)}）`];
 }
-const string: Check = (value, at) => (typeof value === "string" ? [] : [`${at}: 文字列でない（${show(value)}）`]);
-const strings: Check = (value, at) => (Array.isArray(value) ? value.flatMap((item, i) => string(item, `${at}.${i}`)) : [`${at}: 並びでない（${show(value)}）`]);
-const map: Check = (value, at) => (isMap(value) ? [] : [`${at}: キーと値の対応表でない（${show(value)}）`]);
-const alias: Check = (value, at) => (typeof value === "string" && value.startsWith("@") ? [] : [`${at}: モデルの別名（@ で始まる）でない（${show(value)}）`]);
+const string = byHand("TODO", (value, at) => (typeof value === "string" ? [] : [`${at}: 文字列でない（${show(value)}）`]));
+const strings = byHand([], (value, at) => (Array.isArray(value) ? value.flatMap((item, i) => string(item, `${at}.${i}`)) : [`${at}: 並びでない（${show(value)}）`]));
+// ひな形の output_format は、項目の無い object にする。答えの例の AI の答えは、空の対応表（{}）で合う。
+const map = byHand({ type: "object", properties: {} }, (value, at) => (isMap(value) ? [] : [`${at}: キーと値の対応表でない（${show(value)}）`]));
+const alias = byHand("@TODO", (value, at) => (typeof value === "string" && value.startsWith("@") ? [] : [`${at}: モデルの別名（@ で始まる）でない（${show(value)}）`]));
 
-// ステップの型。この形が正本である。docs/specs/prompt-assembly.md の 2 章は、写して書くための例と、型にした理由を持つ。
-const stepForm = (file: string, has: (path: string) => boolean): unknown => {
+// ひな形。型の、決まった値の所はその値を、関数の所は blank を置く。fill は、関数の所（人が書く所）の場所の並びで、違いと同じ書き方にする。
+export function blank(form: unknown, at = "", fill: string[] = []): { value: unknown; fill: string[] } {
+  const place = (name: string) => (at === "" ? name : `${at}.${name}`);
+  if (typeof form === "function") {
+    // 仮の値の無い関数を黙って飛ばすと、キーの欠けたひな形を作る。
+    if (!Object.hasOwn(form, "blank")) throw new Error(`${at || "全体"}: 型の関数に仮の値が無い（byHand で作る）`);
+    fill.push(at);
+    return { value: structuredClone((form as Check).blank), fill }; // 写す。同じ物を 2 か所に置くと、YAML の参照（&）になる
+  }
+  if (Array.isArray(form)) return { value: form.map((item, i) => blank(item, place(String(i)), fill).value), fill };
+  if (isMap(form)) return { value: Object.fromEntries(Object.entries(form).map(([name, item]) => [name, blank(item, place(name), fill).value])), fill };
+  return { value: form, fill };
+}
+
+// ステップの型。この形が正本である。docs/specs/prompt-assembly.md の 2 章は、型の例と、型にした理由を持つ。
+export const stepForm = (file: string, has: (path: string) => boolean): unknown => {
   // 部品が在るかも見る。無い部品は、つなぐコードを実際に動かす答えの例（exec-code）が無いステップでは、AI を呼ぶまで分からないため。
-  const facets: Check = (value, at) => {
+  const facets = byHand([], (value, at) => {
     const wrong = strings(value, at);
     if (wrong.length > 0) return wrong;
     return (value as string[]).flatMap((name, i) => (has(`facets/${name}.md`) ? [] : [`${at}.${i}: facets/${name}.md が無い`]));
-  };
+  });
   return {
-    // 名前は、ファイル名と同じにする。step- で始めることは、展開が止める（docs/specs/launch.md の 3 章）。
-    name: (value: unknown, at: string) => (value === basename(file, ".yaml") ? [] : [`${at}: ファイル名と同じ名前（step-<名前>）でない（${show(value)}）`]),
+    // 名前は、ファイル名と同じにする（決まった値なので、ひな形はファイル名から置く）。step- で始めることは、展開が止める（docs/specs/launch.md の 3 章）。
+    name: basename(file, ".yaml"),
     description: string,
     inputs: { input: { description: string } },
     returns: "run",
@@ -162,7 +179,7 @@ const structural: Rule[] = [
     message: "ステップが、決めた型（このファイルの stepForm）と違う。理由: 型から外れたステップは、ステップごとに読み方が変わり、誤りの一部は動かすまで分からない。",
     note: "直し方: 括弧の中の場所を、組み立ての仕様の 2 章の例（steps/step-review.yaml も同じ形）に合わせる。部品が無いときは、facets/ に足すか、名前を直す。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。",
     fact: "型が文書にだけあったとき、steps/review.yaml の入力の説明が引用符なしのカンマで切れ、残りが別のキーになっていた。bun run workflow-test は通り、この検査を入れて初めて見つかった（issue #26）。",
-    premise: "ステップの YAML を、人が書かずに仕組みが作るようになったら外せる。",
+    premise: "ステップの YAML の全部を、人が書かずに仕組みが作るようになったら外せる（ひな形は、人が書く所を仮の値で残すので、当たらない）。",
     added: "2026-12-08",
   },
 ];
