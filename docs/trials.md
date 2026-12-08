@@ -8,7 +8,7 @@
 | --------------------------------------------------------- | ----------------------------------------------- |
 | Archon                                                    | v0.18.0（リリースバイナリ。SHA-256 を照合済み） |
 | Archon が AI を呼ぶのに使うライブラリ（Claude Agent SDK） | 0.3.327                                         |
-| Claude Code                                               | 2.1.337（検証 15、検証 17 は 2.1.339）          |
+| Claude Code                                               | 2.1.337（検証 15 と検証 17 は 2.1.339）         |
 | モデル（検証 7 から検証 12、検証 13 の試し）              | claude-haiku-5-5                                |
 | モデル（検証 10 の、モデルの指定の確認だけ）              | claude-sonnet-5-5                               |
 | bun                                                       | 1.4.5                                           |
@@ -622,7 +622,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 - **スキルが選ばれ、手順どおりに動いた**: 会話は、スキル `arsenal:run-workflow` を読み、`workflows/` の `name` と `description` から `review-change` を選び、`workflow run review-change --no-worktree --detach --json` を打った。プロバイダーが無いという出力（`archon provider add claude` を打てという文）に従い、`archon` を起動スクリプトに置き換えて `provider add claude` を打ち、起動し直した。
 - **認証が、会話から打つコマンドに届かず、止まった**: 起動し直した `workflow run` は、`Credential preflight failed for provider 'claude' (vendor 'anthropic'): no usable login` で、AI を呼ぶ前に終了コード 1 になった。会話は、認証を通してから頼み直すよう使う人に伝えて止まった（使う人は認証済みなので、誤解を招く案内だった）。
-- **Claude Code は、会話から打つコマンドの環境から `CLAUDE_CODE_OAUTH_TOKEN` だけを消す**: 会話の Bash で確かめた。同じ会話の環境に渡した、ほかの名前の変数（`PROBE_OAUTH_TOKEN` のような似た名前も）とプロキシは届いた。HOME の `.bashrc` で `export` しても、`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=0` を渡しても、消えた。Claude Code の公式の文書（環境変数の一覧と、認証の頁）に、この動きの記述は無い。
+- **Claude Code は、会話から打つコマンドの環境から `CLAUDE_CODE_OAUTH_TOKEN` を消す**: 会話の Bash で確かめた。同じ会話の環境に渡した、ほかの名前の変数（`PROBE_OAUTH_TOKEN` のような似た名前も）とプロキシは届いた。HOME の `.bashrc` で `export` しても、`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=0` を渡しても、消えた。Claude Code の公式の文書（環境変数の一覧と、認証の頁）に、この動きの記述は無かった（2026-12-09 に読んだ）。
 - **会話の費用**: 上の 1 回が約 0.07 ドル、約 30 秒だった（AI のノードは動いていない）。
 - **Archon が無いと、理由と入れ方が伝わった**: `PATH` から Archon を外して同じように頼むと、`workflow run` が `launch: version-mismatch: ... Executable not found in $PATH: "archon"` で止まった。会話は、Archon が無いこと、要る版、README の「必要なもの」の場所、出力の全文を使う人に伝え、自分では入れずに止まった（約 0.02 ドル）。
 - **対象のリポジトリは変わらなかった**: どちらの回も、前後で `HEAD`、`git status --porcelain`、`git diff`、ファイルの中身のハッシュが同じだった。
@@ -630,3 +630,5 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 ### 未確認の点
 
 - 普通のログイン（設定フォルダに保存された認証）で、会話から AI のノードまで動き、指摘が会話に返ること。`workflow wait` と `workflow result` を会話から打つ所も、確かめていない。
+- `ANTHROPIC_API_KEY` など、OAuth トークンのほかの認証の環境変数が、会話から打つコマンドに届くか。
+- 対話の会話（`claude -p` でない形）でも、同じに動くか。
