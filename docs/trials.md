@@ -76,7 +76,7 @@ AI のモデルは、検証 7 から検証 13 は claude-haiku-5-5 である（�
 
 ## 検証 4: takt のプロンプト構成部分の規模
 
-方法: takt 0.79.0 のソースを、コメントと空行を除いて数えた。
+方法: takt（別のワークフロー実行ツール。方式設計書の参考資料にある）の 0.79.0 のソースを、コメントと空行を除いて数えた。
 
 ### 読んで分かったこと
 
@@ -97,7 +97,6 @@ AI のモデルは、検証 7 から検証 13 は claude-haiku-5-5 である（�
 ### 結果（実機で確かめた事実）
 
 - `prompt: $assemble.output.prompt` の形で、全文が渡った。中間と末尾の指示による指摘が両方返り、AI はファイルを読まなかった。
-- 入力は約 11 万トークン、キャッシュへの書き込みは約 6.6 万トークンだった（検証 10 が指す）。
 - もっと長い約 10 万文字と約 20 万文字は検証 10。
 
 ## 検証 6: 質問で一時停止し、回答で再開する
@@ -435,7 +434,7 @@ AI のモデルは、検証 7 から検証 13 は claude-haiku-5-5 である（�
 - **通しで動く**: `--config` を付けた `workflow run`、`workflow wait`、`workflow result` で完了し、作業ツリーは変わらなかった。
 - **部品の中の `$` は字のまま届く**: `$INPUTS.input`、`$<ノード>.output`、`$ARTIFACTS_DIR`、`{{x}}` は、`systemPrompt` の側でも `prompt` の側でも置き換わらずに届いた（Archon の文書 `reference/workflow-language.md` の「置き換えた値は読み直さない」と合う）。`systemPrompt: $assemble.output.system` は解決された。
 - **取り込んだステップの `context: fresh` のノードは、取り込んだ側の会話を引き継がない**（会話の ID が別）。`context: shared` なら引き継いだ。
-- **パックの中では、フォルダが違ってもファイル名が重なれない**（例: `probe/probe.yaml` と `step-probe/probe.yaml`）: 「Workflow filename collision across packaged folders」で止まった。
+- **パックの中では、フォルダが違ってもファイル名が重なれない**（例: `probe/probe.yaml` と `step-probe/probe.yaml`）: 「Workflow filename collision across packaged folders」で止まった。ステップを `step-<名前>/step-<名前>.yaml` にすると通った。
 - **`workflow test` は、展開先をそのまま渡すと答えの例を見つけない**（「No fixtures found」）。使い捨てのプロジェクトの `.archon/workflows/arsenal/` に写して commit すると通り、参照を壊すと終了コード 1 になった。取り込んだノードの答えは `<ノードの id>__assemble`、`<ノードの id>__run` の名前で読まれた。ステップの例に `exec-code: true` を書くと、つなぐコードが動き（`PACK_DIR` も渡る）、部品の文が AI のノードの文に入った。
 - **`loop_group:` の中でステップを `include:` できる**: 周ごとにステップが動き、`until_bash` が `$<取り込むノードの id>.output` を読んで止まり、後のノードは繰り返しの出力を読めた（Archon の文書 `guides/loop-nodes.md` にもある）。
 - **`workflow test` は、モデルの別名を解決しない**: 無い別名でも通るので、`--config` が無くても動く。
@@ -667,8 +666,8 @@ AI のモデルは、検証 7 から検証 13 は claude-haiku-5-5 である（�
 
 - **同梱のスキルは、範囲が空でも、`skills:` に書くと渡り、呼べた**（`simplify`、`security-review`）。Archon は「`Claude skill not found on disk: simplify. This is expected for Claude's built-in skills ...`」と警告して進んだ。`systemPrompt` で置き換えても呼べた。
 - **プラグインは、`plugins:` に `pr-review-toolkit@claude-plugins-official`（`claude plugin list` の id）を書くと読まれた**。`skills:` に `pr-review-toolkit:review-pr` を書くとコマンドを呼べ、役のサブエージェント 6 つは `skills:` に書かなくても使えた。設定フォルダに入っていれば、範囲を開ける必要は無かった。
-- **名指ししないと呼べない**: `plugins:` が無いと、`Skill` のツールが「`Unknown skill: pr-review-toolkit:review-pr`」で失敗した。コマンドも、`skills:` に無いと「`Skill probe:probe-cmd is not in this session's skills allowlist`」で呼べなかった。
-- **呼べなくても、ノードは失敗しない**: AI は差分を自分で読んで指摘を返し、ノードは完了した。呼べたかは、回答に書かせるか、会話の記録を見ないと分からない。
+- **名指ししないと呼べない**: `plugins:` が無いと、Archon は警告を出して進み、`Skill` のツールが「`Unknown skill: pr-review-toolkit:review-pr`」で失敗した。コマンドも、`skills:` に無いと「`Skill probe:probe-cmd is not in this session's skills allowlist`」で呼べなかった。
+- **呼べなくても、ノードは失敗しない**: AI は差分を自分で読んで指摘を返し、ノードは完了した（`security-review` が中で止まった場合も同じ）。呼べたかは、回答に書かせるか、会話の記録を見ないと分からない。
 - **設定フォルダの `skills/` のスキルは、範囲が空だと渡せない**: AI を呼ぶ前に「`Claude skill not found in an enabled Claude-native skill directory: user-probe. Install it under an enabled Claude setting source (effective settingSources currently enables none).`」で止まった。
 
 ### 結果（一緒に入る物。実機で確かめた事実）
@@ -680,7 +679,7 @@ AI のモデルは、検証 7 から検証 13 は claude-haiku-5-5 である（�
 ### 結果（読むだけに保てるか。実機で確かめた事実）
 
 - **ツールの制限は、スキルの中にもサブエージェントにも効いた**: `allowed_tools` が `[Read, Grep, Glob, Agent]` のノードで、`simplify` の `Edit` は「`No such tool available: Edit. Edit is disabled for this session, in subagents as well as here.`」で断られた。`simplify` の 4 つのサブエージェントと `pr-review-toolkit:code-simplifier` も、使えるのは読むツールと `Agent`（`simplify` の 4 つは `Skill` も）だけで書けず、対象のリポジトリは前後で同じだった。
-- **`security-review` は、`Bash` が無いと中で止まる**: 前処理の `git status` などが「``Shell command permission check failed for pattern "!`git status`": Permission to use Bash has been denied.``」で止まった。`Bash(git status:*)` の形で許しても同じだった。
+- **`security-review` は、`Bash` が無いと中で止まる**: 前処理の `git status` などが「``Shell command permission check failed for pattern "!`git status`": Permission to use Bash has been denied.``」で止まり、AI は差分のファイルを自分で読んで答えた。`Bash(git status:*)` の形で許しても同じだった。
 - **`Bash` とサンドボックスなら、最後まで動いた**: `sandbox` に `enabled: true` と、対象のリポジトリの絶対パスの `filesystem.denyWrite` を書くと、前処理の `git` は通り、`touch` は対象の中でも作業フォルダの外（検証 10）でも「`Read-only file system`」で止まった。前処理は手元の `origin/HEAD` を使い、無いと「`fatal: ambiguous argument 'origin/HEAD...'`」で止まった。
 - `simplify` と `review-pr` は、差分が小さいと、頼まない限りサブエージェントを起動しなかった。
 
@@ -716,7 +715,7 @@ AI のモデルは、検証 7 から検証 13 は claude-haiku-5-5 である（�
 
 - Claude Code は 2.1.340。会話は `claude -p "<頼み>"` で開いた（対話ではない）。会話のモデルは claude-sonnet-5-5、AI のノードは別名 `@review`（opus、effort high）。
 - 使い捨ての HOME に、arsenal を `claude plugin install arsenal --marketplace raiki61/arsenal` で入れた（そのときの main、045b3f0）。
-- 呼び出し元の層には、使う人が自分で用意した、公開していない Claude Code のプラグインを `--plugin-dir` で読ませた。このプラグインのスキルは、会話の AI に `run-workflow` の SKILL.md を読ませ、起動スクリプトを打つ部分だけを、目的に書いた形のスクリプトに置き換えさせる。
+- 呼び出し元の層には、使う人が自分で用意した、公開していない Claude Code のプラグインを `--plugin-dir` で読ませた。このプラグインのスキルは、会話の AI に `run-workflow` の SKILL.md を読ませ、起動スクリプトを打つ部分だけを、認証を自分の子プロセスの環境変数に入れて起動スクリプトを起動するスクリプトに置き換えさせる。
 - 会話そのものの認証は、OAuth トークンの環境変数で渡した。この変数は、会話から打つコマンドには届かない（検証 17）。
 - 対象は、検証 16 と同じ変更を持つリポジトリ（リモートがあり、その `HEAD` は `main`）と、同じ変更を持ちリモートの無いリポジトリの 2 つ。
 
