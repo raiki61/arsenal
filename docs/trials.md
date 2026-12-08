@@ -8,7 +8,7 @@
 | --------------------------------------------------- | ----------------------------------------------- |
 | Archon                                              | v0.18.0（リリースバイナリ。SHA-256 を照合済み） |
 | Archon が AI を呼ぶのに使う部品（Claude Agent SDK） | 0.3.327                                         |
-| Claude Code                                         | 2.1.337                                         |
+| Claude Code                                         | 2.1.337（検証 15 は 2.1.339）                   |
 | モデル（検証 7 から検証 12、検証 13 の試し）        | claude-haiku-5-5                                |
 | モデル（検証 10 の、モデルの指定の確認だけ）        | claude-sonnet-5-5                               |
 | bun                                                 | 1.4.5                                           |
@@ -500,3 +500,23 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 ### 分かった制約
 
 - 使い捨ての `ARCHON_HOME` で AI を呼ぶには、`archon provider add claude` に加えて、Claude の認証を環境変数で渡す必要があった。検証した端末には、ログインの保存が無かったためである（検証 12 と同じ）。無いと、実行の前の確かめで止まった。
+
+## 検証 15: プラグインとして入れた形から、起動スクリプトまでの道
+
+目的: arsenal を clone せず、Claude Code のプラグインとして入れた形で、スキルの指す起動スクリプトが動くか。プラグインの写しが読み取り専用でも動き、写しと対象のリポジトリに何も書かないか。AI は呼ばない。2026-12-08 に確かめた。
+
+方法: 使い捨ての HOME で、`claude plugin install arsenal --marketplace 'raiki61/arsenal#<ブランチ>'` を打って入れた。入った写しを `chmod -R a-w` で読み取り専用にし、空の commit だけを持つ使い捨てのリポジトリの中で、写しの起動スクリプトから `provider add claude` と `workflow run review-change --no-worktree --detach --json` を打った。認証は渡さなかった。
+
+### 結果（実機で確かめた事実）
+
+- 一覧（`.claude-plugin/marketplace.json`）が GitHub から読まれ、プラグインが入った。スキルは `arsenal:run-workflow` の 1 つとして読まれた。
+- 写しは、`~/.claude/plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に、リポジトリの根の下の全部が入った。
+- 写しには、`node_modules`（約 137MB）もできた。中身は、`package.json` の開発用の道具（biome、rumdl、typescript、型の定義）だった。
+- 読み取り専用の写しから、`provider add claude` は通った。`workflow run` は、展開して Archon に渡り、`Credential preflight failed` で、AI を呼ぶ前に終了コード 1 になった。展開先は `~/.arsenal/packs/` の下にでき、名前は、clone から展開したときと同じだった。
+- 写しにも、対象のリポジトリにも、実行で出来たファイルは無かった（写しの `.in_use` は、Claude Code が入れたときに作った物）。
+- 入れた後にブランチへ commit を足し、`claude plugin update arsenal@arsenal` を打つと、一覧を取り直して、新しい commit の写しが別のフォルダにできた。
+- プロバイダーを入れる前に `workflow run` を打つと、`Provider 'claude' is not installed. Add it with: archon provider add claude` で、終了コード 1 になった。
+
+### 未確認の点
+
+- 会話から頼んで、AI のステップまで動き、結果が会話に返ること。
