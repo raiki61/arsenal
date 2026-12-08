@@ -437,7 +437,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - `node_modules` を追跡に入れる形の、大きさと更新の手間。ネットワークに出られず、bun のキャッシュが空の環境での、外部のパッケージの解決。
 - 対象のリポジトリの `.archon/config.yaml` が、`settingSources` 以外の項目（`aliases:` など）で、`archon-home/` 直下の設定と食い違う場合の、項目ごとの優先順位。
 - 上位のモデルでの、所要時間と費用。AI のステップが多いワークフローでの、凍結にかかる時間の影響。
-- 動いている最中に、arsenal のリポジトリを書き換えた場合の、実機での確認（文書に「動いている実行は、凍結されたコピーを使い続ける」とある）。
+- 動いている最中に、arsenal のリポジトリを書き換えた場合の、実機での確認（文書に「動いている実行は、凍結されたコピーを使い続ける」とある）。止まった実行と、プロセスが落ちた実行の再開は、検証 14 で確かめた。
 - `isolation cleanup` による、残った作業ツリーの片付け（検証では、git で消した）。
 
 ## 検証 12: 呼び出し元の設定フォルダのまま、読み込む範囲を空にする
@@ -500,3 +500,72 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 ### 分かった制約
 
 - 使い捨ての `ARCHON_HOME` で AI を呼ぶには、`archon provider add claude` に加えて、Claude の認証を環境変数で渡す必要があった。検証した端末には、ログインの保存が無かったためである（検証 12 と同じ）。無いと、実行の前の確かめで止まった。
+
+## 検証 14: 止まった実行を再開したとき、展開先を書き換えたり消したりしても影響しないか
+
+目的: 起動スクリプトは、ワークフローを起動する直前に、`~/.arsenal/packs/<ハッシュ>/` に展開先を作り、使われずに 1 日を過ぎた展開先を消す（[起動の仕様](specs/launch.md) の 3 章）。実行が途中で止まり、後で再開する場合に、次の 2 点を確かめる。
+
+- 再開した実行は、始めたときの中身で続くか。間に部品やステップを書き換えていたら、どちらの中身で動くか。
+- 待っている間に、展開先が消されても、再開できるか。
+- 再開の後に動く AI のステップで、起動のときに `--config` で渡した設定（モデルの別名と、読み込む設定の範囲 `settingSources: []`）が効くか。起動スクリプトは、`--config` を `workflow run` のときだけ足し、答え（`approve`）と `resume` には足さない。
+
+方法: 2026-12-08 と 2026-12-09 に確かめた。初めの 2 点は、AI を呼ばずに確かめた。
+
+- 使い捨ての HOME（`HOME=<一時フォルダ>/home`）を使い、持ち主の `~/.arsenal/` と `~/.archon/` には書いていない。起動スクリプトは HOME の下に展開先を作るので、展開先は `<一時フォルダ>/home/.arsenal/packs/` にできる。
+- arsenal のリポジトリで git が追跡しているファイルを一時フォルダに写し、そこに、試し用の次のファイルを足した。対象は、空に近い使い捨てのリポジトリで、どの実行も、その場（`--no-worktree`）で動かした。
+  - `workflows/resume-probe.yaml`: `before`（スクリプト）→ `ask`（`wait:` の `form: approval`）→ 次の 4 つ。答えの後に、どの版の中身を使ったかを出力する。
+    - `after`: `engine/scripts/probe.ts`（`script-v1` のような版の文字を出すだけ）を、名前で呼ぶ。
+    - `assembled`: つなぐコード（`assemble`）で、部品 `facets/probe/marker.md` を読む。
+    - `inline`: ワークフローの YAML に直に書いた `bash:`（`echo "workflow-v1"`）。
+    - `step`: `include:` で取り込んだステップ `steps/probe.yaml`（`bash: echo "step-v1"`）。
+  - `workflows/resume-slow.yaml`: `before`（同じスクリプト）→ `slow`（`bash: sleep 25`）→ `after`（同じスクリプト）。実行の途中でプロセスを落とすために使った。
+- 起動と答えは、すべて起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts workflow ...`）を通した。どの版で動いたかは、実行の記録（`archon-home/workspaces/<プロジェクト>/logs/<実行 ID>.jsonl`）の `exec_output` の行の `stdout_tail` で見た。
+- 下の場面ごとに、新しい実行を 1 つ始めた。「`-vN` で始めた」は、置き場の 4 つが `-vN` のときに `workflow run` を打ち、`ask` で止まったことを指す。
+
+### 結果（実機で確かめた事実）
+
+答え: 再開した実行は、始めたときの中身で続く。待っている間に展開先が消されても、再開できる。
+
+- 置き場を書き換えた: `-v1` で始めた実行が止まった後、置き場の 4 つを `-v2` に書き換え、`workflow approve <実行 ID>` で答えた。4 つとも `-v1` で動き、完了した。
+- 展開先の中のファイルを、直に書き換えた: `-v2` で始めた実行が止まった後、展開先の中の 4 つの写しを `-v9` に書き換えてから答えた。4 つとも `-v2` で動き、完了した。
+- 古い展開先として消された: `-v2` で始めた実行が止まった後、その展開先の更新時刻を 2 日前にし、置き場を `-v3` に書き換えて、別の `workflow run` を打った。その起動の展開で、止まっている実行の展開先が消えた（ほかの、古くした展開先も消えた）。答えると、`-v2` で動き、完了した。
+  - その別の起動は、同じ作業ツリーで止まっている実行があるので、`Workflow already active on this path (paused)` で断られた（Archon の決まり）。展開と、古い展開先の削除は、Archon が断る前に済んでいた。
+- 展開先の親フォルダ（`packs/`）を丸ごと消した: `-v3` で始めた実行が止まった後、`packs/` を消してから答えた。`-v3` で動き、完了した。
+- 実行の途中でプロセスが落ちた: `-v3` で `workflow run resume-slow --detach` を始め、`slow` の最中に、Archon のプロセスと `sleep` を強制終了した。状態は「実行中」のまま残った（検証 8 と同じ）。`packs/` を消し、スクリプトを `-v4` に書き換えてから、`workflow resume <実行 ID>` を打った。続きの動き（完了済みのノードを飛ばし、途中のノードをやり直す）は検証 8 と同じで、`after` は `-v3` で動いて、完了した。
+- どの再開でも、新しい展開先はできなかった。展開は、`workflow run` のときだけである。
+- 終わった実行を、記録から始め直す（`workflow run --supersedes <実行 ID>`）: ワークフローの名前を書かない形は、起動スクリプトを通すと、`--supersedes without a workflow name takes --workflow-source from the run it supersedes.` で断られた（起動スクリプトが `--workflow-source` を足すため）。名前を書いた形（`workflow run resume-probe --supersedes <実行 ID>`）は、そのときの置き場から新しく展開して始まった。
+- 実行の記録（`workflow get <実行 ID> --json` の `metadata.run_config`）には、起動のときに `--config` で渡した設定の項目（`assistant`、`assistants.claude.settingSources`、`aliases.@review`）が残っていた。
+
+### 結果（再開の後の AI のステップと設定。実機で確かめた事実）
+
+答え: 再開の後に動く AI のステップでも、起動のときに渡した設定が効く。別名は解け、読み込む範囲を空にする指定も効く。待っている間に設定のファイルを書き換えても、再開には効かない。
+
+方法:
+
+- 認証は、プロセスの環境変数 `CLAUDE_CODE_OAUTH_TOKEN` で渡した（検証 12 と同じ）。設定フォルダは、使い捨ての HOME の `.claude/` である。
+- 試し用の設定で、別名 `@review` を `{ provider: claude, model: haiku, effort: low }` に向けた（ほかは `engine/launch/archon-config.yaml` と同じ）。使い捨ての `ARCHON_HOME` の `config.yaml` には、別名も範囲も書いていない。
+- 合言葉を 2 つ置いた。設定フォルダの指示ファイル（`<HOME>/.claude/CLAUDE.md`）と、対象のリポジトリにコミットした `CLAUDE.md` である。
+- `workflows/resume-ai.yaml`: `ask`（`wait:` の `form: approval`）→ `ai`（`model: "@review"`、`allowed_tools: []`。文脈の指示ファイルに合言葉があれば答え、無ければ `NONE` と答える）。
+- `workflows/resume-ai-slow.yaml`: `slow`（`bash: sleep 25`）→ `ai`（同じ）。
+- AI を呼んだのは 5 回で、どれも 1 回の応答で終わった（1 回の費用は約 0.001 ドル）。
+
+結果:
+
+- 答えの後: `resume-ai` を始め、止まった後に `workflow approve` で答えた。`ai` は `claude/haiku` で動き、`NONE` と答えた。
+- 対照: 試し用の設定の範囲を `[project, user]` にして始め、答えた。`ai` は、2 つの合言葉を両方答えた。
+- 待っている間に設定のファイルを書き換えた: 範囲が空の設定で始め、止まった後に、設定のファイルを、範囲 `[project, user]`、別名 `model: sonnet` に書き換えてから答えた。`ai` は `claude/haiku` で動き、`NONE` と答えた。
+- プロセスが落ちた後の `resume`: `resume-ai-slow` を始め、`slow` の最中に Archon のプロセスと `sleep` を強制終了した。設定のファイルを上と同じに書き換えてから、`workflow resume <実行 ID>` を打った。`slow` をやり直した後、`ai` は `claude/haiku` で動き、`NONE` と答えた。
+- どの再開でも、`Unknown alias` のような、別名が解けない失敗は出なかった。
+
+### 読んで分かったこと
+
+- 再開は、起動のときに凍結した写し（検証 11）を読む。`--workflow-source` は「Fresh runs only: a resumed run executes the source it already captured.」とある（Archon v0.18.0 の CLI の文書）。実機の結果は、この記述と合った。
+- 写しが無くなったり、書き換わったりした実行は、`source_unavailable` で失敗する（文書）。写しの残る期間は検証 11 に、待機中の実行の扱いは方式設計書の 1.2 にある。
+- `--config` で渡した設定は、起動のときに封じて実行に記録し、再開（continuation）では、その記録を戻す（文書の「A continuation restores the sealed layer recorded when the run started」）。実機の結果は、この記述と合った。
+
+### 未確認の点
+
+- 横の作業ツリー（`--no-worktree` を付けない形）での再開。凍結は、動かす場所によらず起動のときに行われる（文書）ので、同じと見られる。
+- 部品をつなぐステップ（`assemble` の後に AI を呼ぶ形）の再開。部品は、つなぐコードが凍結された写しの中から読む（上の結果）ので、同じと見られる。
+- `workflow respond`（`select` などの形の答え）の後の再開。`approve` と同じ答えの道を通る（Archon の文書）ので、同じと見られる。
+- 実行の終了から 14 日を過ぎた後の、`--supersedes` での始め直し。
