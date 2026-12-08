@@ -1,6 +1,6 @@
 # 目的を渡さずに起動すると、目的の見出しの下が空（既定の空の字）のまま、判定のステップの入力に入る。
 collect: { diff_path: /artifacts/collect/change.diff }
-review: { findings: [] }
+review: { eyes: [{ eye: review, status: done, reason: "", scope: "" }], findings: [] }
 group__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 group__run: { purpose: missing, not_covered: [], units: [], leverage: "", questions: [], dropped: [] }
 fixture:

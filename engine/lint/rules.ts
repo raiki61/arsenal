@@ -94,8 +94,11 @@ const staysThin = (dir: string): Rule => ({
 // 決まった形は、許す形を書き、それと違う所を 1 つずつ返す。対応表のキーは、過不足を両方とも違いにする。
 // 関数は、その値を調べて違いを返す。並びは、同じ長さで、順に比べる。それ以外の値は、同じ値かを比べる。
 // 関数の所は、人が書く所である。ひな形（engine/scaffold/new-step.ts）が置く仮の値を、関数の .blank に持たせる（byHand で作る）。
-type Check = ((value: unknown, at: string) => string[]) & { blank: unknown };
+// 書かなくてよいキーは、関数を optional で包む。無くても違いにせず、ひな形にも置かない。
+type Check = ((value: unknown, at: string) => string[]) & { blank: unknown; optional?: true };
 const byHand = (placeholder: unknown, of: (value: unknown, at: string) => string[]): Check => Object.assign(of, { blank: placeholder });
+const optional = (check: Check): Check => Object.assign((value: unknown, at: string) => check(value, at), { blank: check.blank, optional: true as const });
+const isOptional = (form: unknown) => typeof form === "function" && (form as Check).optional === true;
 const isMap = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const show = (value: unknown) => JSON.stringify(value);
 function differ(form: unknown, value: unknown, at: string): string[] {
@@ -110,7 +113,7 @@ function differ(form: unknown, value: unknown, at: string): string[] {
     const extra = Object.keys(value)
       .filter((name) => !Object.hasOwn(form, name))
       .map((name) => `${key(name)}: 型に無いキー`);
-    return [...extra, ...Object.entries(form).flatMap(([name, item]) => (Object.hasOwn(value, name) ? differ(item, value[name], key(name)) : [`${key(name)}: 無い`]))];
+    return [...extra, ...Object.entries(form).flatMap(([name, item]) => (Object.hasOwn(value, name) ? differ(item, value[name], key(name)) : isOptional(item) ? [] : [`${key(name)}: 無い`]))];
   }
   return Bun.deepEquals(value, form) ? [] : [`${at}: ${show(form)} でない（${show(value)}）`];
 }
@@ -130,7 +133,15 @@ export function blank(form: unknown, at = "", fill: string[] = []): { value: unk
     return { value: structuredClone((form as Check).blank), fill }; // 写す。同じ物を 2 か所に置くと、YAML の参照（&）になる
   }
   if (Array.isArray(form)) return { value: form.map((item, i) => blank(item, place(String(i)), fill).value), fill };
-  if (isMap(form)) return { value: Object.fromEntries(Object.entries(form).map(([name, item]) => [name, blank(item, place(name), fill).value])), fill };
+  if (isMap(form))
+    return {
+      value: Object.fromEntries(
+        Object.entries(form)
+          .filter(([, item]) => !isOptional(item))
+          .map(([name, item]) => [name, blank(item, place(name), fill).value]),
+      ),
+      fill,
+    };
   return { value: form, fill };
 }
 
@@ -162,6 +173,11 @@ export const stepForm = (file: string, has: (path: string) => boolean): unknown 
         context: "fresh",
         model: alias,
         allowed_tools: strings,
+        // スキルとプラグインは、ほかの人の道具に乗る目だけが書く（名前は、ステップの YAML にだけ書く。方式設計書の 5.1）。
+        // サンドボックスは、コマンドを実行するツールを渡すステップだけが書く（起動スクリプトの仕様の 4 章）。
+        skills: optional(strings),
+        plugins: optional(strings),
+        sandbox: optional(map),
         systemPrompt: "$assemble.output.system",
         prompt: "$assemble.output.prompt\n\n# 入力\n$INPUTS.input\n",
         output_format: map,

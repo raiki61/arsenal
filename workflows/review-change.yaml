@@ -1,12 +1,17 @@
-# ワークフロー「変更をレビューする」。読むだけで、対象のリポジトリを書き換えない。
+# ワークフロー「変更をレビューする」（素材を集める段）。読むだけで、対象のリポジトリを書き換えない。
 # 外へ出す操作（push、PR の作成、コメントの投稿）はしない（開発ルール 3.5）。
-# 結果は、レビューのステップの出力（指摘の配列）を返す。ほかのワークフローから workflow: で呼んで読める。
+# 変更を、いくつもの目（ステップ）で並べて見る（開発ルール 3.1 の 4）。目と、移す元との対応は、方式設計書の 5.1 にある。
+# 目の前後で、対象の作業ツリーが変わっていないことを確かめる（tree-before と tree-after）。変わっていたら失敗させる。
+# 結果は、全部の目の指摘（findings。各指摘に、出した目の名前 eye）と、目ごとの状態（eyes）。ほかのワークフローから workflow: で呼んで読める。
+# 目のノードが失敗すると、全体が失敗で止まる。Archon は、失敗したノードの出力を後のノードに渡さないため（方式設計書の 5.1）。
 name: review-change
 description: >-
   Review the change on the current branch: the diff from where it forked off the base branch,
-  uncommitted changes and new untracked files included. Reads only; changes no file.
-  Returns the findings as JSON. Run it with --no-worktree or --from <branch>.
-returns: review
+  uncommitted changes and new untracked files included. Several eyes look at it in parallel
+  (the repository's own rules, defects, simplification, security, silent failures, type design).
+  Reads only; changes no file. Needs the pr-review-toolkit plugin.
+  Returns the findings and the state of each eye as JSON. Run it with --no-worktree or --from <branch>.
+returns: gather
 nodes:
   - id: collect
     script: collect
@@ -17,7 +22,76 @@ nodes:
         diff_path: { type: string, description: "Absolute path of the file holding the change as a unified diff. The file starts with lines that say what it covers." }
       required: [diff_path]
 
+  - id: tree-before
+    script: tree-state
+    runtime: bun
+    output_format: { type: object, properties: { state: { type: string } }, required: [state] }
+
   - id: review
     include: step-review
-    depends_on: [collect]
+    depends_on: [collect, tree-before]
     with: { input: $collect.output }
+  - id: defects
+    include: step-defects
+    depends_on: [collect, tree-before]
+    with: { input: $collect.output }
+  - id: simplify
+    include: step-simplify
+    depends_on: [collect, tree-before]
+    with: { input: $collect.output }
+  - id: security
+    include: step-security
+    depends_on: [collect, tree-before]
+    with: { input: $collect.output }
+  - id: silent-failures
+    include: step-silent-failures
+    depends_on: [collect, tree-before]
+    with: { input: $collect.output }
+  - id: type-design
+    include: step-type-design
+    depends_on: [collect, tree-before]
+    with: { input: $collect.output }
+
+  - id: tree-after
+    script: tree-state
+    runtime: bun
+    depends_on: [review, defects, simplify, security, silent-failures, type-design]
+    with: { before: $tree-before.output.state }
+    output_format: { type: object, properties: { state: { type: string } }, required: [state] }
+
+  - id: gather
+    script: gather
+    runtime: bun
+    depends_on: [tree-after]
+    with:
+      eye_review: $review.output
+      eye_defects: $defects.output
+      eye_simplify: $simplify.output
+      eye_security: $security.output
+      eye_silent_failures: $silent-failures.output
+      eye_type_design: $type-design.output
+    output_format:
+      type: object
+      properties:
+        findings:
+          type: array
+          items:
+            type: object
+            properties:
+              eye: { type: string }
+              path: { type: string }
+              excerpt: { type: string }
+              problem: { type: string }
+              reason: { type: string }
+            required: [eye, path, problem, reason]
+        eyes:
+          type: array
+          items:
+            type: object
+            properties:
+              eye: { type: string }
+              status: { type: string, enum: [done, not-applicable, tool-not-called] }
+              reason: { type: string }
+              scope: { type: string }
+            required: [eye, status, reason, scope]
+      required: [findings, eyes]

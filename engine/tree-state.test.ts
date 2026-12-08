@@ -1,0 +1,56 @@
+// 作業ツリーの状態を取るスクリプト（scripts/tree-state.ts）のテスト。scripts/ の中身は、展開でパックへ写るので、テストはここに置く。
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+let repo: string;
+let home: string;
+const env = () => ({ PATH: process.env.PATH ?? "", HOME: home, GIT_CONFIG_NOSYSTEM: "1" });
+const git = (...args: string[]) => Bun.spawnSync(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { env: env() });
+const write = (file: string, text: string) => writeFileSync(join(repo, file), text);
+beforeEach(() => {
+  repo = mkdtempSync(join(tmpdir(), "tree-state-"));
+  home = mkdtempSync(join(tmpdir(), "tree-state-home-"));
+  git("init", "-q", "-b", "main");
+  write("a.txt", "a\n");
+  git("add", "-A");
+  git("commit", "-qm", "init");
+  write("a.txt", "a\nchanged\n");
+  write("new.txt", "new\n");
+});
+afterEach(() => {
+  rmSync(repo, { recursive: true });
+  rmSync(home, { recursive: true });
+});
+
+function run(before?: string) {
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "../scripts/tree-state.ts")], { cwd: repo, env: { ...env(), ...(before === undefined ? {} : { INPUTS_BEFORE: before }) } });
+  return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
+}
+const state = () => {
+  const r = run();
+  expect(r.code).toBe(0);
+  return (JSON.parse(r.stdout) as { state: string }).state;
+};
+
+test("変わっていなければ、同じ状態を返し、前の値と比べても通る", () => {
+  const before = state();
+  expect(state()).toBe(before);
+  expect(run(before).code).toBe(0);
+});
+
+test.each([
+  ["追跡しているファイルの中身", () => write("a.txt", "a\nchanged\nagain\n")],
+  ["追跡していないファイルの中身", () => write("new.txt", "new\nagain\n")],
+  ["追跡していないファイルを足す", () => write("other.txt", "x\n")],
+  ["commit", () => git("commit", "-qam", "c")],
+  ["stash", () => git("stash", "push", "-q")],
+])("%s が変わると、前の値と比べて失敗する", (_, change) => {
+  const before = state();
+  change();
+  const r = run(before);
+  expect(r.code).not.toBe(0);
+  expect(r.stderr).toContain("tree-state: the working tree of the target repository changed");
+  expect(r.stdout).toBe("");
+});

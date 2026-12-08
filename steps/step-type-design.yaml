@@ -1,0 +1,56 @@
+# ステップ「type-design の目」。型の設計の目。pr-review-toolkit の役 type-design-analyzer を、名指しで動かす。
+# 道具の名前は、このファイルにだけ書く（方式設計書の 5.1）。道具を呼べたかは、出力の status で返させる。呼べなくてもノードは失敗しないため（検証 22）。
+name: step-type-design
+description: One eye for type design. Runs the type-design-analyzer agent of pr-review-toolkit on the change and returns its findings. Reads only.
+inputs:
+  input: { description: "The change to look at, as the path of a file holding it as a unified diff." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/reviewer]
+      prompt: [policies/eye, runtime-notes/call-tool, instructions/eye-type-design]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（開発ルール 1.4）。
+    context: fresh
+    # 素材を集める役の別名。値と理由は aliases.yaml にある。
+    model: "@review"
+    # 役（サブエージェント）は、プラグインを名指しすると、Agent のツールで動かせる（検証 22）。どの役を動かすかは、手順の観点から AI が選ぶ（役の一覧と説明は、Agent のツールが見せる）。役の名前を部品に書かないため。
+    # 読むツールと、役を動かすツールだけにする。書くツールが無いので、ファイルを書き換えられない。ツールの制限は、スキルとサブエージェントにも効く（検証 22）。
+    allowed_tools: [Read, Grep, Glob, Agent]
+    plugins: [pr-review-toolkit@claude-plugins-official]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [done, not-applicable, tool-not-called]
+          description: "done when the tool ran and its findings are copied; not-applicable when the viewpoint does not fit the change; tool-not-called when the tool could not be called."
+        reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
+        scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line." }
+        findings:
+          type: array
+          description: "The findings the tool returned, one per problem and place. Empty when there is none or the tool was not called."
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Path of the file with the problem, relative to the repository root." }
+              excerpt: { type: string, pattern: "^[^\\n]*$", description: "One line copied as is from the changed file. No line number. Omit for something missing." }
+              problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
+              reason: { type: string, pattern: "^[^\\n]*$", description: "Why it is wrong, in English on one line." }
+            required: [path, problem, reason]
+      required: [status, reason, scope, findings]
