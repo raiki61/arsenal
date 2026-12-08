@@ -1,4 +1,5 @@
-# 起動スクリプトが、ワークフローの起動（workflow run）のときに --config で渡す。理由は docs/specs/launch.md の 4 章。
+# 仕組みの側の Archon の設定。展開が、このファイルを、モデルの別名（根の aliases.yaml）の後ろにつなげ、起動スクリプトが --config で渡す。
+# 同じキーは、後ろのこのファイルが勝つ。aliases: は、ここに書かない。理由は docs/specs/launch.md の 3 章と 4 章。
 # 既定のアシスタント。専用フォルダの初回の準備を、プロバイダーの導入 1 つにするため。Archon が既定で claude を選ぶようになったら外せる。
 assistant: claude
 assistants:
@@ -6,7 +7,3 @@ assistants:
     # AI のノードが読む設定の範囲を、空にする。呼び出し元の設定フォルダと対象のリポジトリの、指示ファイル、フック、設定を入れないため（検証 7、検証 11、検証 12）。
     # Archon が、呼び出し元と対象のリポジトリの設定を読まない既定を持ったら外せる。
     settingSources: []
-# モデルと effort の別名。ステップには別名だけを書き、値はここで替える（方式設計書の 2.8）。
-aliases:
-  # 変更を読んで指摘を集める役（steps/step-review.yaml）。見落としが後の修正の質を決めるので、上位のモデルで深く考えさせる。費用か時間で困ったら下げる。
-  "@review": { provider: claude, model: opus, effort: high }

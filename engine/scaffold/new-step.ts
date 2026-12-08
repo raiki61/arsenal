@@ -6,12 +6,12 @@
 // Archon がステップのひな形を作れるようになったら、このファイルは外せる（開発ルール 4.3）。
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { NAME } from "../expand/expand";
+import { NAME, STEP } from "../expand/expand";
 import { blank, stepForm } from "../lint/rules";
 
 // root は、リポジトリの根。作ったファイルの、根からのパスを返す。
 export function newStep(root: string, name: string): string[] {
-  if (!name.startsWith("step-") || !NAME.test(`${name}.yaml`)) throw new Error(`${name}: ステップの名前は step-<名前>（英小文字、数字、ハイフン）にする`);
+  if (!name.startsWith(STEP) || !NAME.test(`${name}.yaml`)) throw new Error(`${name}: ステップの名前は step-<名前>（英小文字、数字、ハイフン）にする`);
   const step = `steps/${name}.yaml`;
   const { value, fill } = blank(stepForm(step, () => true));
   const form = value as { inputs: Record<string, unknown>; returns: string; nodes: { id: string }[] };
