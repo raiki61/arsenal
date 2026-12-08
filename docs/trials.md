@@ -490,7 +490,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 - **通しで動く**: 起動スクリプトの設定（`--config`）を付けた `workflow run`、`workflow wait`、`workflow result` で完了した。指摘は、古い設計の組み立てで出した物と同じ 2 件だった（約 13 秒、0.063 ドル）。作業ツリーは前後で変わらなかった。
 - **部品の中の `$` は字のまま届く**: 部品に `$INPUTS.input`、`$<ノード>.output`、`$ARTIFACTS_DIR`、`{{x}}` を書き、AI に写させた。`systemPrompt` の側も `prompt` の側も、1 字も変わらずに返った。実在するノードの出力を指す字も、置き換わらなかった。Archon の文書（`reference/workflow-language.md`）の「置き換えた値は読み直さない」と合う。`systemPrompt: $assemble.output.system` は、実行時に解決されて AI に届いた。
-- **取り込んだステップは、呼び出し元の会話を引き継がない**: 呼び出し元の AI のノードに合言葉を渡した後、ステップの `context: fresh` の AI のノードに尋ねると、答えは「無し」だった。会話の ID は別だった。対照として `context: shared` にすると、合言葉を答え、会話の ID が同じになった。
+- **取り込んだステップは、取り込んだ側のワークフローの会話を引き継がない**: 取り込んだ側の AI のノードに合言葉を渡した後、ステップの `context: fresh` の AI のノードに尋ねると、答えは「無し」だった。会話の ID は別だった。対照として `context: shared` にすると、合言葉を答え、会話の ID が同じになった。
 - **パックの中では、フォルダが違ってもファイル名が重なれない**: ワークフローとステップが同じ名前のファイル（例: `probe/probe.yaml` と `step-probe/probe.yaml`）だと、Archon は「Workflow filename collision across packaged folders」で読み込みを止めた。ステップを `step-<名前>/step-<名前>.yaml` にすると通った。
 - **`workflow test` は、展開先をそのまま渡すと答えの例を見つけない**（「No fixtures found」）。使い捨てのプロジェクトの `.archon/workflows/arsenal/` に写して commit すると通った（2 件とも成功。AI のノードの参照をわざと壊すと、終了コード 1）。取り込んだノードの答えは、`<ノードの id>__assemble`、`<ノードの id>__run` の名前で読まれた。ステップの例に `exec-code: true` を書くと、つなぐコードが実際に動き（`PACK_DIR` も渡る）、部品の文が AI のノードの文に入った。
 - **繰り返し（`loop_group:`）の中で、ステップを取り込める**: AI を呼ばないステップ（周を数えて `{ n }` を返す）を `loop_group:` の中で `include:` し、終わりの条件（`until_bash`）を `$<取り込むノードの id>.output.n` が 3 以上、上限を 5 周にした。起動スクリプトを通した `workflow run` で、ステップは 3 周動き、3 周目で止まった。後のノードは、繰り返しの出力（`{n:3}`）を読めた。Archon の文書（`guides/loop-nodes.md`）にも、`loop_group:` の中で `include:` を使えると書いてある。

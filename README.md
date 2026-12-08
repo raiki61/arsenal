@@ -93,7 +93,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 3. ワークフローを足す。`workflows/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。`workflows/review-change.yaml` を写して直す（組み立ての仕様の 5 章）。
 4. 答えの例を足す。AI の答えの代わりの値を、`tests/steps/<名前>/` と `tests/workflows/<名前>/` に置く。`tests/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章）。
 
-書いたら、新しいファイルを `git add` してから、次の 2 つを通す（検査は、git が管理するファイルだけを見る）。AI は呼ばない。
+書いたら、新しいファイルを `git add` してから、次の 2 つを通す（arsenal の検査 `engine/lint/rules.ts` は、git が管理するファイルだけを見る）。AI は呼ばない。
 
 ```sh
 bun run check
