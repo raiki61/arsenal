@@ -44,7 +44,7 @@ nodes:
     output_format: { ... }
 ```
 
-- 置き場所は `steps/<名前>.yaml`、`name:` は `step-<名前>` とする。展開すると `step-<名前>/step-<名前>.yaml` になる（[起動スクリプトの仕様](launch.md) の 3 章）。
+- 置き場所は `steps/<名前>.yaml`、`name:` は `step-<名前>` とする（展開先は [起動スクリプトの仕様](launch.md) の 3 章）。
 - ノードは `assemble` と `run` の 2 つで、名前は固定する。
 - `assemble` には、`runtime: bun` と、`system` と `prompt` の `output_format` を書く。`run` が `$assemble.output.system` を読むためである。
 - 入力は `input` の 1 つにする（設計書の 2.2 の 2）。
@@ -56,7 +56,7 @@ nodes:
 
 ## 3. つなぐコード
 
-- `engine/scripts/assemble.ts` の 1 本である。展開で `.shared/scripts/` に写り、ステップの `script: assemble` から呼ばれる。
+- `engine/scripts/assemble.ts` の 1 本である。ステップの `script: assemble` から呼ばれる。
 - `with:` の `system` と `prompt` に書いた部品を、書いた順に後ろへ足し、`{ system, prompt }` の 2 本を JSON で返す。部品の間には改行を 1 つ挟む。部品の本文は変えない。
 - 部品の名前は、`facets/` からの、拡張子を除いたパスで書く（例: `personas/reviewer`）。展開先の根（`PACK_DIR`）の `facets/<名前>.md` を読む。
 - 無い部品を書くと、失敗して何も返さない。Archon は、そのステップを失敗にし、AI は呼ばれない。
@@ -97,7 +97,7 @@ nodes:
 2. 空の並びは、空の文字列になる。
 3. 無い部品を書くと、失敗して、何も返さない。
 
-ステップとワークフローの配線は、答えの例（`tests/`）を使い、`bun run workflow-test` で確かめる（AI を呼ばない。動かし方は設計書の 7.1）。ステップの例に `exec-code: true` を書くと、つなぐコードが実際に動き、部品の文が AI のノードの文に入るかまで確かめられる。
+ステップとワークフローの配線は、答えの例（`tests/`）を使い、`bun run workflow-test` で確かめる（AI を呼ばない。動かし方は `engine/launch/workflow-test.ts` の頭のコメント）。ステップの例に `exec-code: true` を書くと、つなぐコードが実際に動き、部品の文が AI のノードの文に入るかまで確かめられる。
 
 ## 7. この仕様で決めていない事項
 

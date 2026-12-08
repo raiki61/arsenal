@@ -62,7 +62,8 @@ export const rules: Rule[] = [
     id: "code-is-typescript",
     dir: "engine",
     allow: /\.(ts|json)$|^engine\/launch\/archon-config\.yaml$/, // YAML は、Archon に渡す設定の 1 本だけ
-    message: "engine/ に、TypeScript、JSON 以外のファイル（Archon に渡す設定の YAML を除く）がある。理由: コードの検査（行数）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。",
+    message:
+      "engine/ に、TypeScript、JSON 以外のファイル（Archon に渡す設定の YAML を除く）がある。理由: コードの検査（行数、外部のパッケージの読み込み）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。",
     note: "直し方: コードは .ts で書く。",
     fact: "この検査を構文の道具で書いていたとき、道具が見ない書き方が、検査をすり抜けた（検査を入れた PR のレビューで見つかった）。",
     premise: "コードの検査を、ほかの言語にも広げたら外せる。",
@@ -113,8 +114,8 @@ export const rules: Rule[] = [
     maxLines: 40,
     per: "file",
     message:
-      "engine/scripts/ の中のスクリプトが、1 本で 40 行を超えた。理由: ステップから呼ぶスクリプトは、部品を並べるなどのつなぐ処理だけに保つ。判断や整形が入ると、プロンプトを読んでも AI に渡る物が分からなくなる。",
-    note: "直し方: 判断は AI のステップの部品（facets/）か、Archon の機能に移す。",
+      "engine/scripts/ の中のスクリプトが、1 本で 40 行を超えた。理由: ステップから呼ぶスクリプトは、部品を並べる、合否を判定するなど、1 つの役目だけに保つ。AI への文の組み立てに判断や整形が入ると、プロンプトを読んでも AI に渡る物が分からなくなる。",
+    note: "直し方: AI への文に関わる判断は、部品（facets/）か Archon の機能に移す。役目が 2 つあるなら、スクリプトを分ける。",
     fact: grew,
     premise: "ステップから呼ぶスクリプトが要らなくなったら外せる。",
     added: addedForLayout,
