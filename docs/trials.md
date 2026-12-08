@@ -617,7 +617,7 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 
 目的: issue #35。Claude Code の会話で「この変更をレビューして」と頼むと、スキル `run-workflow` が選ばれ、手順どおりに起動、待つ、結果を取るのコマンドが打たれ、指摘が会話に返るか。失敗の道で、理由が使う人に伝わるか。2026-12-09 に確かめた。
 
-方法: 使い捨ての HOME に、`claude plugin install arsenal --marketplace raiki61/arsenal` で main（5e11c42）を入れた。使い捨てのリポジトリに、リモート（`HEAD` が `main`）を置き、作業のブランチに、検証 16 と同じ誤り（commit した `sub` の引数の順、commit していない `mul` の足し算）を入れた。会話は `claude -p "この変更をレビューして" --allowedTools Bash Read Glob Grep` で開いた（対話ではない）。認証は、OAuth トークンを環境変数（`CLAUDE_CODE_OAUTH_TOKEN`）で渡した。会話の環境には、HOME、PATH、プロキシ、認証のほかは渡さなかった。
+方法: 使い捨ての HOME に、`claude plugin install arsenal --marketplace raiki61/arsenal` で main（5e11c42）を入れた。使い捨てのリポジトリに、リモート（`HEAD` が `main`）を置き、作業のブランチに、検証 16 と同じ誤り（commit した `sub` の引数の順、commit していない `mul` の足し算）を入れた。会話は `claude -p "この変更をレビューして" --allowedTools Bash Read Glob Grep` で開いた（対話ではない）。認証は、OAuth トークンを環境変数（`CLAUDE_CODE_OAUTH_TOKEN`）で渡した。会話の環境には、HOME、PATH、プロキシ、認証のほかは渡さなかった。変数が届くかを見るときだけ、別の回で、調べる変数を足した。
 
 ### 結果（実機で確かめた事実）
 
