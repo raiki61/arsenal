@@ -24,7 +24,7 @@ arsenal のワークフローは、人の端末からも、他のツールが立
 |                                                        | ワークフローの中身に関わる処理       |
 |                                                        | 質問、再開、記録（Archon が行う）    |
 
-入口のファイルは `engine/launch/arsenal.ts` の 1 つである。展開の処理は `engine/expand/expand.ts` に分けてある（3 章）。Claude Code に依存する指定（読み込む設定の範囲）は、コードではなく、Archon に渡す設定（`engine/launch/archon-config.yaml`。4 章）に書く。
+入口のファイルは `engine/launch/arsenal.ts` の 1 つである。答えの例を動かす `engine/launch/workflow-test.ts` も、これを通して Archon を動かす。展開の処理は `engine/expand/expand.ts` に分けてある（3 章）。Claude Code に依存する指定（読み込む設定の範囲）は、コードではなく、Archon に渡す設定（`engine/launch/archon-config.yaml`。4 章）に書く。
 
 守ること:
 
@@ -32,7 +32,7 @@ arsenal のワークフローは、人の端末からも、他のツールが立
 2. **引数は、ワークフローを起動するときを除いて、そのまま渡す**。ワークフローを起動するとき（`workflow run`）に限り、起動スクリプトが、展開先（`--workflow-source <展開先>`。3 章）と、設定（`--config <engine/launch/archon-config.yaml>`）を足す。この 2 つを呼び出し元に毎回書かせると、書き忘れたときに、設定の切り離しが黙って崩れるためである（`--config` が無いと、対象のリポジトリの側の設定が勝つ。検証 11）。呼び出し元が同じオプションを渡しても、起動スクリプトの値が勝つように足す（足す位置と理由は、`engine/launch/arsenal.ts` のコメントが正本）。それ以外のサブコマンドとオプションは、知らない。Archon の版が上がって引数が変わっても、直すのは、`workflow run` を扱う部分だけである。
 3. **オプションを持たない**。起動スクリプト自身の切り替えの引数や、動作を変える環境変数を作らない。
 4. **呼び出し元の設定も認証も読まない**。受け取った環境を、そのまま Archon に渡す（3 章、5 章）。
-5. **小さく保つ**。行数に上限を置く。検査が正本である（`engine/lint/rules.ts` の `launch-stays-small` と `expand-stays-small`）。超えそうになったら、足す前に、Archon の設定でできないかを調べる。
+5. **小さく保つ**。行数に上限を置く。検査が正本である（`engine/lint/rules.ts` の `launch-stays-small` と `expand-stays-small`）。
 
 ## 3. 環境変数、向け直す場所、展開
 

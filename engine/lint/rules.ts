@@ -29,8 +29,7 @@ export type Rule = Meta & { dir: string } & Shape;
 
 const added = "2026-12-06";
 const addedForLayout = "2026-12-08"; // 置き場を分けたとき（issue #23）
-// 複数の定義が、同じ事実と直し方を使う。
-const grew = "arsenal の前の設計で、部品を並べるだけの組み立てが、値の仕分け、確かめ、字数の上限を持って 137 行に育った（issue #23）。";
+// 複数の定義が、同じ直し方を使う。
 const notSplit = "ファイルを分けても、合計で数える。行を詰めて通さない。";
 const SOURCE = /(?<!\.test)\.ts$/; // 行数は、テストを除いて数える
 
@@ -116,7 +115,7 @@ export const rules: Rule[] = [
     message:
       "engine/scripts/ の中のスクリプトが、1 本で 40 行を超えた。理由: ステップから呼ぶスクリプトは、部品を並べる、合否を判定するなど、1 つの役目だけに保つ。AI への文の組み立てに判断や整形が入ると、プロンプトを読んでも AI に渡る物が分からなくなる。",
     note: "直し方: AI への文に関わる判断は、部品（facets/）か Archon の機能に移す。役目が 2 つあるなら、スクリプトを分ける。",
-    fact: grew,
+    fact: "arsenal の前の設計で、部品を並べるだけの組み立てが、値の仕分け、確かめ、字数の上限を持って 137 行に育った（issue #23）。",
     premise: "ステップから呼ぶスクリプトが要らなくなったら外せる。",
     added: addedForLayout,
   },
