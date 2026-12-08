@@ -34,7 +34,11 @@ const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "engine/assemble/up.ts", text: 'import { b } from "./../b";\n', errors: ["engine/assemble/up.ts:1: error[script-node-no-packages]"] },
   // 通る例（直し方で使ってよいと約束した書き方）: 標準の機能、同じフォルダのファイル、Archon が渡す物
   { file: "scripts/ok.ts", text: 'import { join } from "node:path";\nimport { a } from "./a";\nimport { input } from "archon:script";\n', errors: [] },
-  { file: "workflows/x.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["workflows/x.yaml:1: error[config-dir-not-set]"] },
+  { file: "workflows/w-env.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["workflows/w-env.yaml:1: error[config-dir-not-set]"] },
+  // 下の層が、上の層の名前（ここでは、上の例のワークフロー w-env）を持つ。1 行目は、名前を含む別の語なので当たらない。
+  { file: "scripts/s-note.ts", text: "// w-envelope、xw-env\n// w-env から呼ぶ\n", errors: ["scripts/s-note.ts:2（w-env）: error[layer-names-no-upper]"] },
+  // 通る例（定義が範囲から外すと約束した所）: engine/ の直下の、スクリプトのテスト
+  { file: "engine/s-note.test.ts", text: "// s-note のテスト\n", errors: [] },
   // 型から外れたステップ: ノードの名前が違う、無い部品を指す、context: fresh が無い、型に無いキー（JavaScript の組み込みの名前）がある。
   {
     file: "steps/step-bad.yaml",
@@ -51,7 +55,7 @@ nodes:
     output_format: { type: object, properties: { system: { type: string }, prompt: { type: string } }, required: [system, prompt] }
   - id: run
     depends_on: [assemble]
-    model: "@review"
+    model: "@x"
     allowed_tools: [Read]
     systemPrompt: $assemble.output.system
     prompt: |

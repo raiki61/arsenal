@@ -1,4 +1,4 @@
-// 差分を集める。review-change の collect のノードが、対象のリポジトリで呼ぶ。差分の範囲は、下の about に書いた。
+// 差分を集める。対象のリポジトリの作業ツリーで動く。受け取るのは BASE_BRANCH と ARTIFACTS_DIR で、差分の範囲は、下の about に書いた。
 // 差分は ARTIFACTS_DIR/collect/change.diff に書き、JSON にはパスだけを入れる（開発ルール 2.2）。
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
