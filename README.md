@@ -74,7 +74,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
    質問で止まるワークフローでは、このコマンドが質問で戻る。`workflow attention --json` で質問を取り、`workflow respond <実行 ID> <選択肢の ID> "<コメント>"` で回答して、もう一度待つ（どちらも起動スクリプトに続けて打つ）。
 
-3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。指摘は `result.value.findings` の配列に入る（形は `steps/step-review.yaml` の `output_format`）。`--project-of` は、実行 ID からその実行のプロジェクトを引く指定で、付けないと失敗する。そのため、同じ実行 ID を 2 か所に渡す。
+3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。指摘は `result.value.findings` の配列に入る（形は `steps/step-review.yaml` の `output_format`）。指摘を原因ごとにまとめる `group-findings` を同じ手順で動かすと、`result.value.groups`（まとまり）と `result.value.dropped`（誤りと示せて落とした指摘）が入る（形は `steps/step-group.yaml` の `output_format`）。`--project-of` は、実行 ID からその実行のプロジェクトを引く指定で、付けないと失敗する。そのため、同じ実行 ID を 2 か所に渡す。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json

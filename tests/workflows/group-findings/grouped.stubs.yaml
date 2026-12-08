@@ -1,6 +1,6 @@
 # 集めた変更と、review-change（workflow: で呼ぶ別の実行）の指摘が、まとめるステップの入力に入り、AI のノードに届き、まとまりを返して完了する。
-# 確かめる字は、差分のパスから指摘の頭までで、2 つの値が見出しを付けて 1 つの入力に入り、指摘が JSON のまま届くことを見る。
-# workflow: のノードは、呼んだワークフローの結果（review-change の returns のノードの出力）で差し替える。呼んだ先は動かない。
+# 確かめる字は、差分のパスの後ろに、見出し「## 指摘」と、指摘の JSON が続くこと。
+# workflow: のノードの差し替え方は、組み立ての仕様の 6 章にある。
 collect: { diff_path: /artifacts/collect/change.diff }
 review: { findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] }
 group__assemble: { system: "stub persona", prompt: "stub assembled prompt" }

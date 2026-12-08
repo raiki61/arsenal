@@ -1,5 +1,6 @@
 # ステップ「指摘をまとめる」。レビューの指摘を、原因ごとにまとめ、誤りと示せた指摘を落とす。
 # 指摘を見つけたレビューのステップとは別の会話で、先入観なしに確かめさせる（開発ルール 3.1 の 2）。差分はファイルで渡す（開発ルール 2.2）。
+# 指摘は、確かめる対象として渡す。指摘の当否は、実物（差分とコード）で確かめさせる。レビューの会話や経緯は渡さない（開発ルール 3.2）。
 name: step-group
 description: One grouping step. Checks the review findings against the change and groups them by root cause. Reads only; changes no file.
 inputs:
@@ -32,7 +33,8 @@ nodes:
       # 入力
       $INPUTS.input
     # まとまりごとに指摘を写させる。後で直す段には、まとめた後の項目だけを渡すため（方式設計書の 5.1）。
-    # 落とした指摘は別の配列に理由と一緒に返させ、黙って消えた指摘と見分ける。
+    # 落とした指摘も、入力から写させ、理由と一緒に別の配列で返させる。AI が落とすと申告した指摘を、写し忘れと見分けるため。漏れを数える仕組みは、まだ無い。
+    # 文の欄は 1 行に縛る。次の AI のノードに直に渡せる値にするため（開発ルール 2.2）。
     output_format:
       type: object
       properties:
@@ -64,12 +66,14 @@ nodes:
             required: [cause, direction, findings]
         dropped:
           type: array
-          description: Findings shown to be wrong by reading the change, the code or the rules. A finding that could not be checked stays in a group.
+          description: Findings shown to be wrong by reading the change, the code or the rules, each copied as is from the input, with why. A finding that could not be checked stays in a group.
           items:
             type: object
             properties:
-              path: { type: string, description: "Copied as is from the input finding." }
-              problem: { type: string, pattern: "^[^\\n]*$", description: "Copied as is from the input finding." }
+              path: { type: string }
+              excerpt: { type: string, pattern: "^[^\\n]*$" }
+              problem: { type: string, pattern: "^[^\\n]*$" }
+              reason: { type: string, pattern: "^[^\\n]*$" }
               why: { type: string, pattern: "^[^\\n]*$", description: "What shows the finding is wrong, in English on one line, with the path of what was read." }
-            required: [path, problem, why]
+            required: [path, problem, reason, why]
       required: [groups, dropped]
