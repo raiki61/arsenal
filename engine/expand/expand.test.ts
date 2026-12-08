@@ -16,6 +16,8 @@ const SOURCE: Record<string, string> = {
   "facets/instructions/greet.md": "挨拶する。\n",
   "engine/assemble/assemble.ts": "export {};\n",
   "scripts/hello.ts": "export {};\n",
+  "aliases.yaml": 'aliases:\n  "@greet": { provider: claude, model: haiku }\n',
+  "engine/launch/archon-config.yaml": "assistant: claude\n",
   "tests/workflows/hello/ok.stubs.yaml": "nodes: {}\n",
   "tests/steps/step-greet/ok.stubs.yaml": "nodes: { run: {} }\n",
   // エディターや OS が作るファイルは、写らず、止めもしない。
@@ -67,6 +69,8 @@ test("対応の表どおりに、中身を変えずに写り、入口は workflo
     "facets/instructions/greet.md": SOURCE["facets/instructions/greet.md"],
     ".shared/scripts/assemble.ts": SOURCE["engine/assemble/assemble.ts"],
     ".shared/scripts/hello.ts": SOURCE["scripts/hello.ts"],
+    // Archon に渡す設定は、別名の後ろに仕組みの設定をつなげて作る（同じキーがあると、後ろが勝つ）。
+    ".config/run-config.yaml": `${SOURCE["aliases.yaml"]}\n${SOURCE["engine/launch/archon-config.yaml"]}`,
   });
 });
 

@@ -47,6 +47,7 @@ function layout(repo: string): Entry[] {
     ...copy("engine/assemble", ".shared/scripts"), // つなぐコードと、ワークフローのスクリプトは、同じ所に写る
     ...copy("scripts", ".shared/scripts"),
     ["archon-plugin.json", Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)],
+    [".config/run-config.yaml", Buffer.from(["aliases.yaml", "engine/launch/archon-config.yaml"].map((file) => readFileSync(join(repo, file), "utf8")).join("\n"))],
   ];
   all.sort(byPath);
   const twice = all.find(([path], i) => i > 0 && all[i - 1]?.[0] === path);

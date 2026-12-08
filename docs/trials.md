@@ -675,3 +675,27 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - 渡った文字列を、次の AI のノードの `prompt` に入れた場合（確かめたのは、スクリプトのノードの `with:` まで）。
 - 数万字を超える長さ。出力のトークンの上限に当たる長さは、確かめていない。
 - 別のモデル（haiku、sonnet）で、1 字も変えずに返すか。
+
+## 検証 20: 別名を根の `aliases.yaml` に移した後も、別名が解け、モデルまで届くか
+
+目的: モデルの別名を `engine/launch/archon-config.yaml` から根の `aliases.yaml` へ移し、展開が 2 つのファイルの字をつなげて Archon に渡す 1 つの設定（展開先の `.config/run-config.yaml`）を作る形にした（方式設計書の「置き場と依存の向き」）。この形で、別名が解けるか、書き間違えた別名が前と同じ所で止まるか、パックの中に置いた設定のファイルがワークフローとして読まれないか、同じキーが 2 度あるとどちらが効くかを確かめる。
+
+方法: 2026-12-09 に、使い捨ての HOME で、起動スクリプトから次を打った。モデルは、別名 `@review`（opus、effort high）。Claude Code は 2.1.339。AI を呼んだのは 1 回である。
+
+- 模擬実行（`workflow run review-change --dry-run --stubs <ファイル>`）。移す前（main）と移した後の作業ツリーの写しで、ステップの別名を `@reviw` に書き間違えた物も打った。
+- 写しの `aliases.yaml` に、`assistants.claude.settingSources: [user]` を足して、模擬実行を打った。Archon が設定を読むコード（固定した版の `packages/core/src/config/config-loader.ts`）が `Bun.YAML.parse` を使うことを確かめ、同じ版の bun で、同じキーが 2 度ある YAML を読んだ。
+- 通しの実行: リモート（素のリポジトリ。`HEAD` は `main`）を持つ使い捨てのリポジトリに、引数の順が逆の `sub` を commit したブランチを作り、`workflow run review-change --no-worktree --detach --json`、`workflow wait`、`workflow result`、`workflow get --json` を打った（検証 16 と同じ形）。認証は、OAuth トークンを環境変数（`CLAUDE_CODE_OAUTH_TOKEN`）で渡した。
+
+### 結果（実機で確かめた事実）
+
+- **模擬実行で、別名が解けた**: AI のノードの行に、`runs on: claude (model ref) / opus (model ref)` と `effort: high (model ref)` が出た。
+- **書き間違えた別名は、移す前と同じ所で、同じ文で止まった**: 移す前も後も、模擬実行が `Unknown alias '@reviw'. Defined aliases: small, medium, large, @review` で止まった。`workflow-test` は、前と同じく別名を確かめない（検証 13）。
+- **パックの中の `.config/` は、ワークフローとして読まれなかった**: 読み込みの行は `project=2`（`review-change` と `step-review`）で、移す前と同じだった。
+- **同じキーが 2 度あると、後ろが効く**: `Bun.YAML.parse` は、同じキーの 2 度目の値を返した（`{"a":{"x":[]},"b":1}`）。`aliases.yaml` に `assistants:` を足した設定でも、Archon は断らずに模擬実行を終えた。そのため、つなぐ順を、別名が先、仕組みの設定が後にした。
+- **`aliases.yaml` が無いと、展開で止まる**: `launch: expand-failed: ENOENT: …aliases.yaml` で止まった。
+- **通しで動き、別名のモデルに届いた**: `status` は `completed`。実行の記録（`metadata.run_config`）の出どころは `run-config.yaml` で、項目は `aliases.@review`、`assistant`、`assistants.claude.settingSources` の 3 つだった。AI のノードの会話の記録には、モデル `claude-opus-5-5` と effort `high` が載った。AI が使ったツールは `Read`、`Grep`、`Glob` だけで、指摘は `sub` の引数の順の 1 件だった。起動から完了まで約 10 秒、費用は約 0.026 ドル。対象の作業ツリーは変わらなかった（`git status --porcelain` が空）。
+
+### 未確認の点
+
+- `aliases.yaml` に `aliases:` 以外のキー（`tiers:`、`env:` など）を書いたとき。字をつなげるだけなので、そのまま Archon に渡り、効くと見られる。止める検査は置いていない。
+- 再開（`workflow resume` と、質問への答え）の後の AI のノード。設定は起動のときに記録され、再開では使われないので（検証 14）、変わらないと見られる。

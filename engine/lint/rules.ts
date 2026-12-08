@@ -57,8 +57,8 @@ const SCRIPT_DIRS = ["engine/assemble", "scripts"];
 const codeIsTypescript = (dir: string): Rule => ({
   id: "code-is-typescript",
   dir,
-  allow: /\.ts$|^engine\/launch\/archon-config\.yaml$/, // YAML は、Archon に渡す設定の 1 本だけ
-  message: `${dir}/ に、TypeScript 以外のファイル（Archon に渡す設定の YAML を除く）がある。理由: コードの検査（行数、外部のパッケージの読み込み）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。`,
+  allow: /\.ts$|^engine\/launch\/archon-config\.yaml$/, // YAML は、Archon に渡す設定のうち、仕組みの側の 1 本だけ（別名は、根の aliases.yaml）
+  message: `${dir}/ に、TypeScript 以外のファイル（Archon に渡す設定のうち、仕組みの側の YAML を除く）がある。理由: コードの検査（行数、外部のパッケージの読み込み）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。`,
   note: "直し方: コードは .ts で書く。",
   fact: "この検査を構文の道具で書いていたとき、道具が見ない書き方が、検査をすり抜けた（検査を入れた PR のレビューで見つかった）。",
   premise: "コードの検査を、ほかの言語にも広げたら外せる。",
