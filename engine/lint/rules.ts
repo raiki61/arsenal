@@ -40,7 +40,7 @@ const configDir = (dir: string): Rule => ({
   files: /./,
   forbid: /CLAUDE_CONFIG_DIR/,
   message:
-    "ワークフローかステップに、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダは呼び出し元が決める。arsenal の中で替えると、呼び出し元のログインが AI のステップから見えなくなる。",
+    "ワークフロー、ステップ、そこから呼ぶスクリプトに、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダは呼び出し元が決める。arsenal の中で替えると、呼び出し元のログインが AI のステップから見えなくなる。",
   note: "直し方: この記述を消す。設定フォルダは呼び出し元が決め、arsenal の中では替えない（docs/specs/launch.md の 3 章）。",
   fact: "起動スクリプトが設定フォルダを専用の場所に向け直していたときは、呼び出し元のログインが使えず、認証を渡す仕組みを arsenal が持つことになった（docs/design.md の「全体構成」の、分ける理由）。",
   premise: "Claude Code が、設定とログインを別の場所に持つようになったら見直す。",
@@ -70,6 +70,18 @@ export const rules: Rule[] = [
   },
   configDir("workflows"),
   configDir("steps"),
+  configDir("engine/scripts"),
+  {
+    id: "scripts-no-packages",
+    dir: "engine/scripts",
+    files: SOURCE,
+    forbid: /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'`](?!node:|archon:|\.{1,2}\/)/,
+    message: "engine/scripts/ が、外部のパッケージを読み込んでいる。理由: 展開先にも、Archon が写すコピーにも node_modules は無く、対象のリポジトリによって実行時に失敗する。",
+    note: "直し方: 標準の機能（node: で始まる物）と、engine/scripts/ の中のファイルだけで書く。Archon が渡す archon: の物は使ってよい。",
+    fact: "外部のパッケージが解決できるかは、bun の自動の導入と、作業の対象のリポジトリの側の bun の設定に左右され、対象によって失敗した（docs/trials.md の検証 11）。",
+    premise: "Archon が、パックの依存のパッケージを入れるようになったら外せる。",
+    added: addedForLayout,
+  },
   {
     id: "launch-stays-small",
     dir: "engine/launch",

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { expand, files } from "./expand";
+import { expand } from "./expand";
 
 let tmp: string;
 let repo: string;
@@ -17,6 +17,10 @@ const SOURCE: Record<string, string> = {
   "engine/scripts/assemble.ts": "export {};\n",
   "tests/workflows/hello/ok.stubs.yaml": "nodes: {}\n",
   "tests/steps/greet/ok.stubs.yaml": "nodes: { run: {} }\n",
+  // エディターや OS が作るファイルは、写らず、止めもしない。
+  "workflows/.hello.yaml.swp": "x",
+  "facets/.DS_Store": "x",
+  "facets/personas/friend.md~": "x",
 };
 
 const put = (root: string, files: Record<string, string>) => {
@@ -25,7 +29,13 @@ const put = (root: string, files: Record<string, string>) => {
     writeFileSync(join(root, file), text);
   }
 };
-const tree = (root: string) => Object.fromEntries(files(root).map((file) => [file, readFileSync(join(root, file), "utf8")]));
+// 展開先の全ファイル（. で始まる .shared/ も含む）。
+const tree = (root: string) =>
+  Object.fromEntries(
+    readdirSync(root, { recursive: true, encoding: "utf8" })
+      .filter((file) => statSync(join(root, file)).isFile())
+      .map((file) => [file, readFileSync(join(root, file), "utf8")]),
+  );
 const OLD = new Date(Date.now() - 25 * 60 * 60 * 1000); // 掃除の対象になる、1 日より前の時刻
 const packs = () => readdirSync(parent).filter((entry) => /^[0-9a-f]{16}$/.test(entry));
 

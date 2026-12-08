@@ -10,8 +10,6 @@
 - `steps/<名前>.yaml`: ステップ。どの部品を並べ、何を返すか
 - `facets/`: AI に渡す文（役・知識・方針・手順）の Markdown
 
-起動は `bun engine/launch/arsenal.ts workflow run <名前>` で行う。起動スクリプトが、動かす直前に、この 3 つを Archon の読める形へ写す（[起動スクリプトの仕様](docs/specs/launch.md)）。
-
 ## 必要なもの
 
 - [bun](https://bun.sh/): 起動スクリプトと検査を動かす。版は、`.bun-version` が正本である。

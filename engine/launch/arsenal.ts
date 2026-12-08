@@ -15,15 +15,16 @@ function fail(kind: string, detail: string): never {
 }
 
 const pinned = readFileSync(join(repo, "ARCHON_VERSION"), "utf8").split("\n")[0];
-let version: ReturnType<typeof Bun.spawnSync>;
+let installed: string | undefined;
+let why = "";
 try {
-  version = Bun.spawnSync(["archon", "--version"], { env });
+  const version = Bun.spawnSync(["archon", "--version"], { env, stdout: "pipe", stderr: "pipe" });
+  installed = version.stdout.toString().match(/^Archon CLI (v\S+)/m)?.[1];
+  // 版が読めなかったときは、Archon が失敗した理由（終了コードと標準エラーの頭）も出す。
+  if (installed === undefined) why = ` (exit ${version.exitCode}: ${version.stderr.toString().split("\n")[0]})`;
 } catch (error) {
   fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but archon cannot run: ${error instanceof Error ? error.message : String(error)}`);
 }
-const installed = version.stdout?.toString().match(/^Archon CLI (v\S+)/m)?.[1];
-// 版が読めなかったときは、Archon が失敗した理由（終了コードと標準エラーの頭）も出す。
-const why = installed === undefined ? ` (exit ${version.exitCode}: ${version.stderr?.toString().split("\n")[0] ?? ""})` : "";
 if (installed !== pinned) fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but the installed archon is ${installed ?? "unknown"}${why}`);
 
 // 呼び出し元の引数の後ろ（`--` があれば、その前）に足す。Archon は、重なったオプションの後ろの値を使い、`--` の後ろはオプションとして読まない。
@@ -37,7 +38,7 @@ if (args[0] === "workflow" && args[1] === "run") {
     fail("expand-failed", error instanceof Error ? error.message : String(error));
   }
   const end = args.indexOf("--");
-  args.splice(end < 0 ? args.length : end, 0, "--workflow-source", source, "--config", join(repo, "engine/launch/archon-config.yaml"));
+  args.splice(end < 0 ? args.length : end, 0, "--workflow-source", source, "--config", join(import.meta.dir, "archon-config.yaml"));
 }
 const child = Bun.spawn(["archon", ...args], { env, stdio: ["inherit", "inherit", "inherit"] });
 process.exit(await child.exited);

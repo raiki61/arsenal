@@ -384,10 +384,7 @@ Claude Code への依存（AI のアダプター）は、ワークフローと�
 
 arsenal のワークフローは、起動スクリプト（`engine/launch/arsenal.ts`）を通した Archon の CLI だけで使える。呼び出し元は、作業の対象のリポジトリの中で、起動スクリプトを実行する。以下、`arsenal` は、起動スクリプト `bun <arsenal の場所>/engine/launch/arsenal.ts` を指す。`<arsenal の場所>` は、呼び出し元の手元にある arsenal のリポジトリ（clone）のパスである。対象のリポジトリに、arsenal を入れる必要はない。Archon に渡すオプション（`--workflow-source` と `--config`）は、起動スクリプトが足すので、呼び出し元は書かない（2.8）。呼び出し元が人でも、他のツールでも、手順は同じである。
 
-1. 起動する。裏で動かし、実行 ID を受け取る: `arsenal workflow run <ワークフローの名前> --detach --json --item <依頼の ID> --input …`
-2. 待つ: `arsenal workflow wait <実行 ID> --json`。完了するか、質問で一時停止すると戻る（検証 8）。
-3. 一時停止したら、質問を取得し（`arsenal workflow attention --json`）、回答する（`arsenal workflow respond <実行 ID> <選択肢の ID> "<コメント>"`）。回答すると続きが動くので、2 に戻る。
-4. 完了したら、結果を取得する: `arsenal workflow result <実行 ID> --project-of <実行 ID> --json`
+起動、待つ、結果を取るコマンドの打ち方は、README の「使い方」にある。待っている間に質問で一時停止したら、質問を取得し（`arsenal workflow attention --json`）、回答する（`arsenal workflow respond <実行 ID> <選択肢の ID> "<コメント>"`。3.1）。回答すると続きが動くので、また待つ。待つコマンドは、完了するか、質問で一時停止すると戻る（検証 8）。
 
 - 結果を返すワークフローは、`returns:` を宣言する。宣言が無いと、結果の値は空になる（検証 11）。
 - 起動から最初の AI のステップが始まるまでは、約 1.3 秒だった（その場。横の作業ツリーは、1.5〜2.0 秒。検証 11）。

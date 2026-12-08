@@ -18,10 +18,11 @@ try {
     ["add", "-A"],
     ["-c", "user.name=workflow-test", "-c", "user.email=workflow-test@example.invalid", "commit", "-q", "-m", "fixtures"],
   ]) {
-    const git = Bun.spawnSync(["git", "-C", project, ...args]);
+    // 動かす人の git の設定（署名の強制、共通のフックなど）を読まない。
+    const git = Bun.spawnSync(["git", "-C", project, ...args], { env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
     if (git.exitCode !== 0) throw new Error(`git ${args.join(" ")}: ${git.stderr.toString()}`);
   }
-  const child = Bun.spawn([process.execPath, join(repo, "engine/launch/arsenal.ts"), "workflow", "test", ...process.argv.slice(2)], { cwd: project, stdio: ["inherit", "inherit", "inherit"] });
+  const child = Bun.spawn([process.execPath, join(import.meta.dir, "arsenal.ts"), "workflow", "test", ...process.argv.slice(2)], { cwd: project, stdio: ["inherit", "inherit", "inherit"] });
   process.exitCode = await child.exited;
 } finally {
   rmSync(tmp, { recursive: true, force: true });

@@ -8,8 +8,9 @@ const KEEP_MS = 24 * 60 * 60 * 1000; // 使われずにこの時間が過ぎた�
 type Entry = [path: string, body: Buffer];
 const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名前の決まり（英小文字、数字、ハイフン）
 
-// 無いフォルダは、空として扱う。
-export const files = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((file) => statSync(join(dir, file)).isFile()) : []);
+// 無いフォルダは、空として扱う。エディターや OS が作るファイル（. で始まる名前、~ で終わる名前）は、拾わない。
+const ignored = (file: string) => file.split("/").some((part) => part.startsWith(".") || part.endsWith("~"));
+const files = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((file) => !ignored(file) && statSync(join(dir, file)).isFile()) : []);
 
 const yamls = (repo: string, dir: string) =>
   files(join(repo, dir)).map((file): [name: string, body: Buffer] => {
@@ -31,7 +32,7 @@ const fixtures = (repo: string, owners: Record<string, string[]>): Entry[] =>
 
 // 展開した物の、パックの根からのパスと中身を、パスの順に並べる（ハッシュを、読んだ順によらず同じにするため）。
 function layout(repo: string): Entry[] {
-  const workflows = yamls(repo, "workflows");
+  const workflows = yamls(repo, "workflows").sort(([a], [b]) => (a < b ? -1 : 1)); // 入口の並びを、読んだ順によらず同じにする
   if (workflows.length === 0) throw new Error("workflows/ has no <name>.yaml");
   const steps = yamls(repo, "steps");
   const copy = (from: string, to: string) => files(join(repo, from)).map((file): Entry => [`${to}/${file}`, readFileSync(join(repo, from, file))]);
