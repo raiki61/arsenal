@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { expand } from "./expand";
+import { expand, files } from "./expand";
 
 let tmp: string;
 let repo: string;
@@ -25,13 +25,7 @@ const put = (root: string, files: Record<string, string>) => {
     writeFileSync(join(root, file), text);
   }
 };
-const tree = (root: string) =>
-  Object.fromEntries(
-    readdirSync(root, { recursive: true, encoding: "utf8" })
-      .filter((file) => statSync(join(root, file)).isFile())
-      .sort()
-      .map((file) => [file, readFileSync(join(root, file), "utf8")]),
-  );
+const tree = (root: string) => Object.fromEntries(files(root).map((file) => [file, readFileSync(join(root, file), "utf8")]));
 const OLD = new Date(Date.now() - 25 * 60 * 60 * 1000); // 掃除の対象になる、1 日より前の時刻
 const packs = () => readdirSync(parent).filter((entry) => /^[0-9a-f]{16}$/.test(entry));
 

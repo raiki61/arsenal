@@ -9,7 +9,7 @@ type Entry = [path: string, body: Buffer];
 const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名前の決まり（英小文字、数字、ハイフン）
 
 // 無いフォルダは、空として扱う。
-const files = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((file) => statSync(join(dir, file)).isFile()) : []);
+export const files = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((file) => statSync(join(dir, file)).isFile()) : []);
 
 const yamls = (repo: string, dir: string) =>
   files(join(repo, dir)).map((file): [name: string, body: Buffer] => {
@@ -18,8 +18,9 @@ const yamls = (repo: string, dir: string) =>
     return [name, readFileSync(join(repo, dir, file))];
   });
 
-// ワークフローとステップの、展開先のフォルダの名前。
+// ワークフローとステップの、展開先のフォルダの名前と、その中の YAML のパス。
 const folder = (kind: string, name: string) => (kind === "steps" ? `step-${name}` : name);
+const yamlIn = (dir: string) => `${dir}/${dir}.yaml`;
 
 const fixtures = (repo: string, owners: Record<string, string[]>): Entry[] =>
   files(join(repo, "tests")).map((file) => {
@@ -34,11 +35,11 @@ function layout(repo: string): Entry[] {
   if (workflows.length === 0) throw new Error("workflows/ has no <name>.yaml");
   const steps = yamls(repo, "steps");
   const copy = (from: string, to: string) => files(join(repo, from)).map((file): Entry => [`${to}/${file}`, readFileSync(join(repo, from, file))]);
-  const entrypoints = Object.fromEntries(workflows.map(([name]) => [name, `${name}/${name}.yaml`]));
+  const entrypoints = Object.fromEntries(workflows.map(([name]) => [name, yamlIn(name)]));
   const manifest = { schemaVersion: 1, kind: "workflow-pack", name: "arsenal", description: "arsenal workflows", entrypoints };
   const all: Entry[] = [
-    ...workflows.map(([name, body]): Entry => [`${name}/${name}.yaml`, body]),
-    ...steps.map(([name, body]): Entry => [`${folder("steps", name)}/${folder("steps", name)}.yaml`, body]),
+    ...workflows.map(([name, body]): Entry => [yamlIn(name), body]),
+    ...steps.map(([name, body]): Entry => [yamlIn(folder("steps", name)), body]),
     ...fixtures(repo, { workflows: workflows.map(([name]) => name), steps: steps.map(([name]) => name) }),
     ...copy("facets", "facets"),
     ...copy("engine/scripts", ".shared/scripts"),

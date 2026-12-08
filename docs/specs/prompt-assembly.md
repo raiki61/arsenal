@@ -47,12 +47,12 @@ nodes:
 - 置き場所は `steps/<名前>.yaml`、`name:` は `step-<名前>` とする。展開すると `step-<名前>/step-<名前>.yaml` になる（[起動スクリプトの仕様](launch.md) の 3 章）。
 - ノードは `assemble` と `run` の 2 つで、名前は固定する。
 - `assemble` には、`runtime: bun` と、`system` と `prompt` の `output_format` を書く。`run` が `$assemble.output.system` を読むためである。
-- 入力は `input` の 1 つにする。2 つ以上を渡すときは、つなぐ側（ワークフロー）が見出しを付けて 1 つにまとめる。
+- 入力は `input` の 1 つにする（設計書の 2.2 の 2）。
 - `run` は、必ず `context: fresh` で、新しい会話で始める。取り込んだステップの `context: fresh` のノードが、呼び出し元の会話を引き継がないことは、実機で確かめた。
-- `systemPrompt` は、Claude Code の既定のシステムプロンプトを丸ごと置き換える。`system` に並べた部品（役など）が、AI への指示のすべてになる（設計書の 2.2）。
+- `systemPrompt` には、`system` に並べた部品だけが入る（設計書の 2.2 の 7）。
 - モデルは、別名（`@review` など）で書く。effort を直接書かない（設計書の 2.8）。
-- 出力の形と、各フィールドの書き方の文（`description`）は、`run` の `output_format` に書く。出力の形を書く部品や、スキーマの別ファイルは持たない。
-- ステップの答えの例（Archon の `workflow test` の fixtures）は、`tests/steps/<名前>/` に置く。
+- 出力の形と、各フィールドの書き方の文（`description`）は、`run` の `output_format` に書く（設計書の 2.2 の 4）。
+- ステップの答えの例（Archon の `workflow test` の fixtures）の置き場は、起動スクリプトの仕様の 3 章にある。
 
 ## 3. つなぐコード
 
@@ -87,7 +87,7 @@ nodes:
 ```
 
 - 置き場所は `workflows/<名前>.yaml` とする。AI を呼ばないスクリプト（例の `collect`）は、`engine/scripts/` に置く。
-- ワークフローの答えの例は、`tests/workflows/<名前>/` に置く。取り込んだノードの答えは、`<ノードの id>__assemble`、`<ノードの id>__run` の名前で書く（例: `review__run`）。
+- ワークフローの答えの例の置き場は、起動スクリプトの仕様の 3 章にある。取り込んだノードの答えは、`<ノードの id>__assemble`、`<ノードの id>__run` の名前で書く（例: `review__run`）。
 
 ## 6. テスト項目
 
