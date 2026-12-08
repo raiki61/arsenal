@@ -37,7 +37,7 @@ const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "workflows/x.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["workflows/x.yaml:1: error[config-dir-not-set]"] },
   // 型から外れたステップ: ノードの名前が違う、無い部品を指す、context: fresh が無い、型に無いキー（JavaScript の組み込みの名前）がある。
   {
-    file: "steps/bad.yaml",
+    file: "steps/step-bad.yaml",
     text: `name: step-bad
 description: d
 inputs: { input: { description: d } }
@@ -62,13 +62,13 @@ nodes:
     output_format: { type: object }
 `,
     errors: [
-      'steps/bad.yaml（nodes.0.id: "assemble" でない（"build"））: error[step-has-the-shape]',
-      "steps/bad.yaml（nodes.0.with.system.0: facets/personas/none.md が無い）: error[step-has-the-shape]",
-      "steps/bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
-      "steps/bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
+      'steps/step-bad.yaml（nodes.0.id: "assemble" でない（"build"））: error[step-has-the-shape]',
+      "steps/step-bad.yaml（nodes.0.with.system.0: facets/personas/none.md が無い）: error[step-has-the-shape]",
+      "steps/step-bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
+      "steps/step-bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
     ],
   },
-  { file: "steps/broken.yaml", text: "nodes: [\n", errors: ["steps/broken.yaml: error[cannot-check]"] },
+  { file: "steps/step-broken.yaml", text: "nodes: [\n", errors: ["steps/step-broken.yaml: error[cannot-check]"] },
 ];
 const expected = cases.flatMap((example) => example.errors);
 

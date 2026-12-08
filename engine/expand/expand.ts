@@ -13,35 +13,35 @@ const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名�
 const ignored = (file: string) => file.split("/").some((part) => part.startsWith(".") || part.endsWith("~"));
 const files = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((file) => !ignored(file) && statSync(join(dir, file)).isFile()) : []);
 
-const yamls = (repo: string, dir: string) =>
+// prefix は、名前の頭に要る字（ステップは step-。ファイル名、name:、include:、展開先を 1 つの名前にするため）。
+const yamls = (repo: string, dir: string, prefix = "") =>
   files(join(repo, dir)).map((file): [name: string, body: Buffer] => {
     const name = file.match(NAME)?.[1];
-    if (name === undefined) throw new Error(`${dir}/${file} is not <name>.yaml (lowercase letters, digits, hyphens)`);
+    if (!name?.startsWith(prefix)) throw new Error(`${dir}/${file} is not ${prefix}<name>.yaml (lowercase letters, digits, hyphens)`);
     return [name, readFileSync(join(repo, dir, file))];
   });
 
-// ワークフローとステップの、展開先のフォルダの名前と、その中の YAML のパス。
-const folder = (kind: string, name: string) => (kind === "steps" ? `step-${name}` : name);
+// ワークフローとステップの、展開先の YAML のパス。
 const yamlIn = (dir: string) => `${dir}/${dir}.yaml`;
 
 const fixtures = (repo: string, owners: Record<string, string[]>): Entry[] =>
   files(join(repo, "tests")).map((file) => {
     const [kind = "", name = "", ...rest] = file.split("/");
     if (rest.length === 0 || !owners[kind]?.includes(name)) throw new Error(`tests/${file} is not under tests/workflows/<name>/ or tests/steps/<name>/ of an existing workflow or step`);
-    return [`${folder(kind, name)}/fixtures/${rest.join("/")}`, readFileSync(join(repo, "tests", file))];
+    return [`${name}/fixtures/${rest.join("/")}`, readFileSync(join(repo, "tests", file))];
   });
 
 // 展開した物の、パックの根からのパスと中身を、パスの順に並べる（ハッシュを、読んだ順によらず同じにするため）。
 function layout(repo: string): Entry[] {
   const workflows = yamls(repo, "workflows").sort(byPath); // 入口の並びを、読んだ順によらず同じにする
   if (workflows.length === 0) throw new Error("workflows/ has no <name>.yaml");
-  const steps = yamls(repo, "steps");
+  const steps = yamls(repo, "steps", "step-");
   const copy = (from: string, to: string) => files(join(repo, from)).map((file): Entry => [`${to}/${file}`, readFileSync(join(repo, from, file))]);
   const entrypoints = Object.fromEntries(workflows.map(([name]) => [name, yamlIn(name)]));
   const manifest = { schemaVersion: 1, kind: "workflow-pack", name: "arsenal", description: "arsenal workflows", entrypoints };
   const all: Entry[] = [
     ...workflows.map(([name, body]): Entry => [yamlIn(name), body]),
-    ...steps.map(([name, body]): Entry => [yamlIn(folder("steps", name)), body]),
+    ...steps.map(([name, body]): Entry => [yamlIn(name), body]),
     ...fixtures(repo, { workflows: workflows.map(([name]) => name), steps: steps.map(([name]) => name) }),
     ...copy("facets", "facets"),
     ...copy("engine/scripts", ".shared/scripts"),

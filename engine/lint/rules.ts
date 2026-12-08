@@ -85,7 +85,7 @@ const stepForm = (file: string, has: (path: string) => boolean): unknown => {
     return (value as string[]).flatMap((name, i) => (has(`facets/${name}.md`) ? [] : [`${at}.${i}: facets/${name}.md が無い`]));
   };
   return {
-    name: `step-${basename(file, ".yaml")}`,
+    name: basename(file, ".yaml"),
     description: string,
     inputs: { input: { description: string } },
     returns: "run",
@@ -118,7 +118,7 @@ const structural: Rule[] = [
     files: /./,
     yaml: (doc, file, has) => differ(stepForm(file, has), doc, ""),
     message: "ステップが、決めた型（このファイルの stepForm）と違う。理由: 型から外れたステップは、ステップごとに読み方が変わり、誤りの一部は動かすまで分からない。",
-    note: "直し方: 括弧の中の場所を、組み立ての仕様の 2 章の例（steps/review.yaml も同じ形）に合わせる。部品が無いときは、facets/ に足すか、名前を直す。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。",
+    note: "直し方: 括弧の中の場所を、組み立ての仕様の 2 章の例（steps/step-review.yaml も同じ形）に合わせる。部品が無いときは、facets/ に足すか、名前を直す。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。",
     fact: "型が文書にだけあったとき、steps/review.yaml の入力の説明が引用符なしのカンマで切れ、残りが別のキーになっていた。bun run workflow-test は通り、この検査を入れて初めて見つかった（issue #26）。",
     premise: "ステップの YAML を、人が書かずに仕組みが作るようになったら外せる。",
     added: "2026-12-08",
