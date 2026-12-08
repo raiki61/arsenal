@@ -29,7 +29,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
 起動が失敗したときは、出力の文が示す直し方に従う。
 
 - 出力が `archon ...` を打てと言うとき（例: `archon provider add claude`）は、`archon` を起動スクリプトに置き換えて打ち、起動し直す。
-- 道具を入れる、ログインする、など使う人の環境を変える直しは、使う人に頼む。代わりにしない。`launch: version-mismatch` は、Archon が無いか版が違うという意味で、入れ方は `${CLAUDE_PLUGIN_ROOT}/README.md` の「必要なもの」にある。
+- 道具を入れる、ログインする、など使う人の環境を変える直しは、使う人に頼む。代わりにしない。`launch: version-mismatch` は、Archon が無いか版が違うという意味で、入れる 1 行（`bun "…/install-archon.ts"`）が出力の末尾に出る。その 1 行を、使う人に打ってもらう。
 - 直し方が分からないときと、直しても同じ失敗になるときは、出力をそのまま使う人に見せて止まる。
 
 ## 3. 待つ

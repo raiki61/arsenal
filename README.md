@@ -21,22 +21,17 @@
 
 bun と Archon は、自動では入れない。
 
-Archon は、固定した版の成果物を取得し、SHA-256 を照合してから入れる（`curl | bash` では入れない。訳は [方式設計書](docs/design.md) の 1.2）。arsenal の場所（clone か、プラグインとして入った場所。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に入る。更新するたびに別のフォルダができるので、いちばん新しい物を使う）の最上位で、次を打つ。`sha256sum -c` が照合に失敗すると、そこで止まり、入れない。`~/.local/bin` は、`PATH` に入れておく。
+Archon は、次の 1 行で入れる。`<arsenal>` は arsenal の場所である（clone か、プラグインの入った場所。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に入る）。パスを探さなくても、Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まり、パスを埋めたこの 1 行を出す。
 
 ```sh
-f=archon-linux-arm64  # 自分の OS と CPU に合う成果物の名前を、ARCHON_VERSION の 3 行目以降から選ぶ
-d=$(mktemp -d)
-curl -fL -o "$d/$f" "https://github.com/coleam00/Archon/releases/download/$(head -n 1 ARCHON_VERSION)/$f" &&
-  grep "  $f\$" ARCHON_VERSION | (cd "$d" && sha256sum -c -) &&
-  mkdir -p ~/.local/bin &&
-  install -m 755 "$d/$f" ~/.local/bin/archon
+bun <arsenal>/engine/launch/install-archon.ts
 ```
 
-`ARCHON_VERSION` に行の無い OS と CPU では、照合の値が無いので入れられない。行を足すのはオーナーである（PR で足す）。
+自分の OS と CPU の成果物を、固定した版で取得し、`ARCHON_VERSION` の SHA-256 と照合してから、`~/.local/bin/archon` に置く。照合に失敗すると、置かずに止まる（訳は [方式設計書](docs/design.md) の 1.2）。`~/.local/bin` は、`PATH` に入れておく。入れられるのは、`ARCHON_VERSION` に行のある OS と CPU（macOS と Linux の、arm64 と x64）である。実機で動かしたのは Linux だけで、macOS は照合の値を足しただけである（検証記録の検証 18）。
 
 ## 使い方
 
-arsenal は、Claude Code のプラグインとして入れて、会話から使う。arsenal を clone する必要も、対象のリポジトリに arsenal を入れる必要もない。bun は先に入れておく。Archon は、手順 1 の後に、プラグインの入った場所で「必要なもの」の手順で入れる（Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まる）。
+arsenal は、Claude Code のプラグインとして入れて、会話から使う。arsenal を clone する必要も、対象のリポジトリに arsenal を入れる必要もない。bun は先に入れておく。Archon は、手順 1 の後に、「必要なもの」の 1 行で入れる。
 
 1. 入れる。端末で次を打つ。
 
@@ -48,7 +43,7 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
 
 会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。初めて使うときは、Claude 用のプロバイダーの導入（`provider add claude`）も、スキルが打つ。
 
-新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、「必要なもの」の手順で Archon も入れ直す。
+新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で Archon も入れ直す。
 
 起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。`review-change` は読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。
 
@@ -86,26 +81,26 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 ## 足し方
 
-ワークフローを足すときに書くのは、次の 4 つの置き場（答えの例を含む）である。例は、いまある `review-change` を写して直すと早い。足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする（プラグインの写しは書き換えない。merge はオーナーが決める）。先に `bun install` を 1 回打つ（検査の道具が入る）。
+ワークフローを足すときに書くのは、次の 4 つの置き場（答えの例を含む）である。例は、いまある `review-change` を写して直すと早い。足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする（プラグインの写しは書き換えない。merge はオーナーが決める）。先に `bun install --cwd dev` を 1 回打つ（検査の道具が `dev/` に入る）。
 
 1. 部品を足す。AI に渡す文を、`facets/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
-2. ステップを足す。AI に 1 回仕事をさせる単位を、`steps/<名前>.yaml` に書く。形は決まっているので、`steps/review.yaml` を写し、人が選ぶ所だけを直す（組み立ての仕様の 2 章）。新しいモデルの別名が要るときは、`engine/launch/archon-config.yaml` に足す（`bun run workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない）。
+2. ステップを足す。AI に 1 回仕事をさせる単位を、`steps/<名前>.yaml` に書く。形は決まっているので、`steps/review.yaml` を写し、人が選ぶ所だけを直す（組み立ての仕様の 2 章）。新しいモデルの別名が要るときは、`engine/launch/archon-config.yaml` に足す（`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない）。
 3. ワークフローを足す。`workflows/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。`workflows/review-change.yaml` を写して直す（組み立ての仕様の 5 章）。
 4. 答えの例を足す。AI の答えの代わりの値を、`tests/steps/<名前>/` と `tests/workflows/<名前>/` に置く。`tests/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章）。
 
 書いたら、新しいファイルを `git add` してから、次の 2 つを通す（arsenal の検査 `engine/lint/rules.ts` は、git が管理するファイルだけを見る）。AI は呼ばない。
 
 ```sh
-bun run check
-bun run workflow-test  # Archon が要る
+bun run --cwd dev check
+bun run --cwd dev workflow-test  # Archon が要る
 ```
 
 ## 動かないとき
 
-- `bun run check` が失敗する: 整形の違いだけなら、`bun run fix` で直る。arsenal の検査は、`error[<検査の名前>]` の行と `直し方:` の文を出すので、それに従う（Biome、`tsc`、rumdl は、それぞれの道具の形で出す）。ステップの形が型（組み立ての仕様の 2 章）と違うときは `error[step-has-the-shape]` が出て、ファイル名の後の括弧に、違うキーとその違いが出る（例: `steps/x.yaml（nodes.1.context: 無い）`）。
-- `bun run workflow-test` が失敗する: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` が落ちたら、確かめた字がノードに届いていない。ステップの例なら、ステップの `with:` に部品を並べ忘れていないかを見る（並べていない部品は、検査では見つからない）。ワークフローの例なら、ワークフローの `with:` の入力の配線を見る。`failed to load` は、無いステップ、スクリプト、`returns:` の id を指している（`returns:` は、組み立ての仕様の 5 章）。
+- `check` が失敗する: 整形の違いだけなら、`bun run --cwd dev fix` で直る。arsenal の検査は、`error[<検査の名前>]` の行と `直し方:` の文を出すので、それに従う（Biome、`tsc`、rumdl は、それぞれの道具の形で出す）。ステップの形が型（組み立ての仕様の 2 章）と違うときは `error[step-has-the-shape]` が出て、ファイル名の後の括弧に、違うキーとその違いが出る（例: `steps/x.yaml（nodes.1.context: 無い）`）。
+- `workflow-test` が失敗する: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` が落ちたら、確かめた字がノードに届いていない。ステップの例なら、ステップの `with:` に部品を並べ忘れていないかを見る（並べていない部品は、検査では見つからない）。ワークフローの例なら、ワークフローの `with:` の入力の配線を見る。`failed to load` は、無いステップ、スクリプト、`returns:` の id を指している（`returns:` は、組み立ての仕様の 5 章）。
 - 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。`archon` を直に打つと、専用フォルダ（`~/.arsenal/archon-home/`）ではなく `~/.archon/` に入る。
-- 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）を見る。版の比べ方は 6 章、置き場の決まりは 3 章にある。版が違うときの入れ方は、「必要なもの」。
+- 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）を見る。版の比べ方は 6 章、置き場の決まりは 3 章にある。版が違うときは、出た 1 行で入れ直す（「必要なもの」）。
 - 起動した後に失敗する（AI のノードの失敗、出力の形が合わない、など）: 失敗の理由は、結果の JSON には出ず、実行の記録にだけある。起動したリポジトリの中で、下のコマンドで、どのノードがなぜ失敗したかを見る。`workflow logs` は、実行の記録をそのまま出す。実行の状態は `~/.arsenal/archon-home/` にある。
 
   ```sh

@@ -124,11 +124,19 @@ arsenal のワークフローは、人の端末からも、他のツールが立
 
 起動スクリプトは、インストールされている Archon の版が、リポジトリの `ARCHON_VERSION` と一致することを確認する。一致しない場合は、起動せずにエラーで終了する。読むのは、`ARCHON_VERSION` の 1 行目だけである（`v<版>` のように `v` を付けた形）。`archon --version` の出力（`Archon CLI v<版>` の形）の版と、文字列で比べる。
 
+### Archon を入れるスクリプト
+
+`engine/launch/install-archon.ts` は、起動スクリプトとは別のコマンドで、使う人が打ったときだけ動く（何をするかと理由は、方式設計書の 1.2）。引数とオプションを持たない。
+
+- 成果物の名前は、`archon-<OS>-<CPU>` である。OS と CPU は、bun の `process.platform` と `process.arch` の値をそのまま使う（`linux`・`darwin`、`arm64`・`x64`）。
+- 失敗したときは、終了コード 1 で、標準エラーに `install-archon: <詳細>` の 1 行を出し、何も置かない。失敗するのは、`ARCHON_VERSION` にその成果物の行が無いとき、取得に失敗したとき（つながらない、HTTP の失敗）、SHA-256 が合わないときである。
+- 置く先が `PATH` に無いときは、成功の後に、`PATH` に足すよう 1 行出す。
+
 ## 7. エラー
 
 - 終了コード 1 で終了する。
 - 標準エラーに、`launch: <エラーの種類>: <詳細>` の形式で 1 行を出す。
-- エラーの種類: `version-mismatch`（版が違う）、`expand-failed`（展開できない。置き場に決まりの外のファイルがある、ワークフローが無い、など）。`version-mismatch` で版が読めなかったときは、`archon --version` の終了コードと標準エラーの頭も出す。
+- エラーの種類: `version-mismatch`（版が違う）、`expand-failed`（展開できない。置き場に決まりの外のファイルがある、ワークフローが無い、など）。`version-mismatch` で版が読めなかったときは、`archon --version` の終了コードと標準エラーの頭も出す。`version-mismatch` には、Archon を入れる 1 行（`bun "<arsenal>/engine/launch/install-archon.ts"`。`<arsenal>` は、起動スクリプトのある arsenal の場所を埋める）を足す。起動スクリプト自身は、入れない（理由は、方式設計書の 1.2）。
 - Archon を起動した後は、Archon の終了コードと出力を、そのまま返す。
 
 ## 8. テスト項目
@@ -139,7 +147,7 @@ arsenal のワークフローは、人の端末からも、他のツールが立
 2. 呼び出し元の環境変数は、`CLAUDE_CONFIG_DIR`、認証、プロキシを含めて、そのまま子プロセスに渡る。
 3. `workflow run` 以外では、引数が、順序も内容も変わらずに渡る。
 4. 認証の値が、標準出力、標準エラー、引数のどこにも現れない。
-5. Archon の版がリポジトリの `ARCHON_VERSION` と違うとき、`version-mismatch` で終了する。
+5. Archon の版がリポジトリの `ARCHON_VERSION` と違うとき、`version-mismatch` で終了し、Archon を入れる 1 行を出す。
 6. `workflow run` のとき、`--workflow-source`（展開先）と `--config`（`engine/launch/archon-config.yaml`）が足され、ほかの引数は、順序も内容も変わらずに渡る。展開先は `~/.arsenal/packs/` の下にできる。`workflow run` 以外では、展開しない。
 
 展開の処理（`engine/expand/expand.ts`）は、展開先の親フォルダを引数で受け取るので、一時フォルダを渡してテストする。テストを動かす人の `~/.arsenal/` には書かない。
