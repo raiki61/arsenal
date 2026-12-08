@@ -20,8 +20,14 @@
 - [bun](https://bun.sh/): 起動スクリプトと検査を動かす。版は、`.bun-version` が正本である。
 - [Archon](https://github.com/coleam00/Archon): ワークフローを動かす。版は、`ARCHON_VERSION` が正本である。入れ方は、下の手順に従う。
 - Claude の認証: ワークフローの中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.8）。認証は、arsenal が決めずに呼び出し元の物をそのまま使い、どの形なら起動スクリプトまで届くか（会話から打つときを含む）は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。
+- pr-review-toolkit（Anthropic の公式の一覧にある、ほかの人の Claude Code のプラグイン）: `review-change` と `group-findings` の目のうち、欠陥、黙った失敗、型の設計を見る目が使う。次の 2 行で入れる。ステップは `pr-review-toolkit@claude-plugins-official` の名前で名指しするので、一覧はこの名前で足す（環境によって、既定の一覧の名前が違う）。入っていないと、その目が AI を呼ぶ前に止まり、ワークフローが失敗する。
 
-bun と Archon は、自動では入れない。
+  ```sh
+  claude plugin marketplace add anthropics/claude-plugins-official
+  claude plugin install pr-review-toolkit@claude-plugins-official
+  ```
+
+bun、Archon、pr-review-toolkit は、自動では入れない。
 
 Archon は、次の 1 行で入れる。`<arsenal>` は arsenal の場所である（clone か、プラグインの入った場所。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に入る）。パスを探さなくても、Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まり、パスを埋めたこの 1 行を出す。
 
@@ -75,7 +81,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
    質問で止まるワークフローでは、このコマンドが質問で戻る。`workflow attention --json` で質問を取り、`workflow respond <実行 ID> <選択肢の ID> "<コメント>"` で回答して、もう一度待つ（どちらも起動スクリプトに続けて打つ）。
 
-3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。指摘は `result.value.findings` の配列に入る（形は `steps/step-review.yaml` の `output_format`）。指摘を原因ごとにまとめる `group-findings` を同じ手順で動かすと（変更の目的を書いた文書があれば、手順 1 に `--input purpose=<その文書の絶対パス>` を足す）、`result.value.units`（根本の原因ごとのユニット。ラベルと直し方つき）、`result.value.dropped`（誤りと示せて落とした指摘）、`result.value.questions`（人が決めること）などが入る（形は `steps/step-group.yaml` の `output_format`）。`--project-of` は、実行 ID からその実行のプロジェクトを引く指定で、付けないと失敗する。そのため、同じ実行 ID を 2 か所に渡す。
+3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。`review-change` は、変更をいくつもの目（対象のリポジトリの決まり、欠陥、簡素化、セキュリティ、黙った失敗、型の設計）で見る。`result.value` には、目の名前ごとに、その目の状態（`status`。`done` でなければ、その目は見ていない）、訳（`reason`）、見た範囲（`scope`）、指摘の配列（`findings`）が入る（目の名前は `workflows/review-change.yaml` の `gather`、形は目のステップの `output_format`）。指摘を原因ごとにまとめる `group-findings` を同じ手順で動かすと（変更の目的を書いた文書があれば、手順 1 に `--input purpose=<その文書の絶対パス>` を足す）、`result.value.units`（根本の原因ごとのユニット。ラベルと直し方つき）、`result.value.dropped`（誤りと示せて落とした指摘）、`result.value.questions`（人が決めること）などが入る（形は `steps/step-group.yaml` の `output_format`）。`--project-of` は、実行 ID からその実行のプロジェクトを引く指定で、付けないと失敗する。そのため、同じ実行 ID を 2 か所に渡す。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
