@@ -600,14 +600,14 @@ takt 0.79.0 のソースコードを、コメントと空行を除いて数え�
 - commit していない変更: 足し算になっている `mul`。
 - 追跡していない新しいファイル: `sub` と `mul` を正しく説明した `USAGE.md`。
 
-使い捨ての HOME（`~/.arsenal/` も、その下に出来る）で、起動スクリプトから `provider add claude` を 1 回打ち、`workflow run review-change --no-worktree --detach --json`、`workflow wait`、`workflow result` を打った。認証は、OAuth トークンを環境変数（`CLAUDE_CODE_OAUTH_TOKEN`）で渡した。モデルは、別名 `@review`（opus、effort high）である。
+使い捨ての HOME（`~/.arsenal/` も、その下に出来る）で、起動スクリプトから `provider add claude` を 1 回打ち、`workflow run review-change --no-worktree --detach --json`、`workflow wait`、`workflow result` を打った。認証は、OAuth トークンを環境変数（`CLAUDE_CODE_OAUTH_TOKEN`）で渡した。モデルは、別名 `@review`（モデル opus、思考の度合い effort high）である。
 
 ### 結果（実機で確かめた事実）
 
-- **基準のブランチが決まらないと、collect で止まる**: 対象にリモートが無いと、Archon は基準のブランチ（`BASE_BRANCH`）を渡さず、collect が「`BASE_BRANCH is not set`」で失敗した。`--no-worktree` と `--base` は一緒に使えない（「--base has no effect with --no-worktree」）。リモートを足しても、リモートの `HEAD` が無いブランチを指していると同じだった。リモートの `HEAD` を `main` に向けると、基準のブランチは `origin/main` になった（素のリポジトリのリモートで `git --git-dir <リモート> symbolic-ref HEAD refs/heads/main` を打ち、`git ls-remote --symref origin HEAD` で `main` を指すことを確かめた）。この直し方は、collect の失敗の文に書いた。Archon の文書（`reference/cli.md` の「Base branch precedence」）は、指定も設定も無いとき、リモートが知らせる `HEAD` から決めるとしている。
-- **通しで動いた**: `status` は `completed`、`outcome` は `null`。起動から完了まで約 15 秒、費用は約 0.066 ドル（入力 約 2.2 万トークン、出力 約 1,100 トークン）。AI のノードの会話は新しい物（`fresh`）だった。AI が使ったツールは `Read` と `Glob` だけだった。
+- **基準のブランチが決まらないと、collect で止まる**: 対象にリモートが無いと、Archon は基準のブランチ（`BASE_BRANCH`）を渡さず、ワークフローの最初の段階 collect（レビューする変更を集める）が「`BASE_BRANCH is not set`」で失敗した。`--no-worktree` と `--base` を一緒に使うと、Archon は起動を断った（「--base has no effect with --no-worktree」）。リモートを足しても、リモートの `HEAD` が無いブランチを指していると同じだった。リモートの `HEAD` を `main` に向けると、基準のブランチは `origin/main` になった（素のリポジトリのリモートで `git --git-dir <リモート> symbolic-ref HEAD refs/heads/main` を打ち、`git ls-remote --symref origin HEAD` で `main` を指すことを確かめた）。この直し方は、collect の失敗の文に書いた。Archon の文書（`reference/cli.md` の「Base branch precedence」）は、指定も設定も無いとき、リモートが知らせる `HEAD` から決めるとしている。
+- **通しで動いた**: `status` は `completed`、`outcome` は `null`（成功のときも `null` だった）。起動から完了まで約 15 秒、費用は約 0.066 ドル（入力 約 2.2 万トークン、出力 約 1,100 トークン）。AI を呼ぶ段階（ノード）の会話は、前の会話を引き継がない新しい物（`fresh`）だった。AI が使ったツールは `Read` と `Glob` だけだった。
 - **誤りをすべて当てた**: 指摘は 3 件。`sub` の引数の順、`mul` が足し算になっていること（どちらも `USAGE.md` との食い違いを根拠にした）、`sub` と `mul` のテストが無いこと（`AGENTS.md` の決まり）。
 - **写した行は、ファイルの行と一致した**: 指摘の `excerpt` 2 件は、どちらも `math.ts` の行と完全に一致した（`grep -Fx`）。テストが無いという指摘には、`excerpt` が無かった（決まりのとおり）。
-- **差分のファイルに 3 種類の変更が入った**: commit した `sub`、commit していない `mul`、追跡していない `USAGE.md` が、1 つの差分のファイルに入った。頭の文は、分かれた所の commit と `origin/main` を示していた。
+- **差分のファイルに 3 種類の変更が入った**: commit した `sub`、commit していない `mul`、追跡していない `USAGE.md` が、1 つの差分のファイルに入った。ファイルの先頭に collect が書く「何の差分か」の説明文は、分かれた所の commit と `origin/main` を示していた。
 - **対象の作業ツリーは変わらなかった**: 実行の前後で、`HEAD`、`git status --porcelain`、`git diff`、追跡していないファイルの中身のハッシュが同じだった。
 - **変更が無いと失敗する**: 基準のブランチと同じ中身のリポジトリで打つと、collect が「no change to review」で失敗し、AI のノードは動かなかった（約 3 秒）。結果の JSON は、`status` が `failed`、`outcome` が `null`、`result` が `{ "kind": "none", "reason": "it is failed" }` だった。失敗の理由は、結果の JSON には無く、Archon のログ（`~/.arsenal/archon-home/logs/`）にだけあった。
