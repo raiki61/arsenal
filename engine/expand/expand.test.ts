@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { expand } from "./expand";
 
 let tmp: string;
@@ -30,12 +30,12 @@ const put = (root: string, files: Record<string, string>) => {
     writeFileSync(join(root, file), text);
   }
 };
-// 展開先の全ファイル（. で始まる .shared/ も含む）。
+// 展開先の全ファイル（. で始まる .shared/ も含む）。区切りは、OS によらず / にそろえる。
 const tree = (root: string) =>
   Object.fromEntries(
     readdirSync(root, { recursive: true, encoding: "utf8" })
       .filter((file) => statSync(join(root, file)).isFile())
-      .map((file) => [file, readFileSync(join(root, file), "utf8")]),
+      .map((file) => [file.replaceAll(sep, "/"), readFileSync(join(root, file), "utf8")]),
   );
 const OLD = new Date(Date.now() - 25 * 60 * 60 * 1000); // 掃除の対象になる、1 日より前の時刻
 const packs = () => readdirSync(parent).filter((entry) => /^[0-9a-f]{16}$/.test(entry));
@@ -83,7 +83,8 @@ test("同じ中身なら同じ展開先を使い、中身を変えると別の�
   expect(packs()).toHaveLength(2);
 });
 
-test("途中で止まった展開は、展開先として使われない", () => {
+// Windows には、書けるファイルの大きさの上限（ulimit）が無く、写している途中で止められないので、確かめない。
+test.skipIf(process.platform === "win32")("途中で止まった展開は、展開先として使われない", () => {
   // 大きい部品を写している途中で、書けるファイルの大きさの上限に当てて止める。
   put(repo, { "facets/knowledge/large.md": "x".repeat(4 * 1024 * 1024) });
   const script = `import { expand } from ${JSON.stringify(join(import.meta.dir, "expand.ts"))}; expand(process.argv[1], process.argv[2]);`;
@@ -122,8 +123,9 @@ test("置き場の決まりの外のファイルがあると、展開せずに�
     ["workflows/step-greet.yaml", "step-greet/step-greet.yaml"],
     ["scripts/assemble.ts", ".shared/scripts/assemble.ts"],
   ];
-  for (const [file, error = file] of cases) {
-    const bad = join(tmp, `bad-${file.replaceAll("/", "-")}`);
+  // 例ごとのフォルダは、番号で分ける。名前で分けると、大文字と小文字を区別しない macOS と Windows で、Greet と greet が同じフォルダになる。
+  for (const [i, [file, error = file]] of cases.entries()) {
+    const bad = join(tmp, `bad-${i}`);
     put(bad, { ...SOURCE, [file]: "x\n" });
     expect(() => expand(bad, parent)).toThrow(error);
   }

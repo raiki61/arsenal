@@ -2,7 +2,7 @@
 // 対応、止める場合、展開先の名前、作り方と消し方の理由は、docs/specs/launch.md の 3 章が正本。
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 
 const KEEP_MS = 24 * 60 * 60 * 1000; // 使われずにこの時間が過ぎた展開先を消す
 type Entry = [path: string, body: Buffer];
@@ -11,7 +11,8 @@ const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名�
 
 // 無いフォルダは、空として扱う。エディターや OS が作るファイル（. で始まる名前、~ で終わる名前）は、拾わない。
 const ignored = (file: string) => file.split("/").some((part) => part.startsWith(".") || part.endsWith("~"));
-const files = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((file) => !ignored(file) && statSync(join(dir, file)).isFile()) : []);
+const walk = (dir: string) => readdirSync(dir, { recursive: true, encoding: "utf8" }).map((file) => file.replaceAll(sep, "/")); // 区切りは、OS によらず / にそろえる（Windows では \ で返る）
+const files = (dir: string): string[] => (existsSync(dir) ? walk(dir).filter((file) => !ignored(file) && statSync(join(dir, file)).isFile()) : []);
 
 // prefix は、名前の頭に要る字（ステップは step-。ファイル名、name:、include:、展開先を 1 つの名前にするため）。
 const yamls = (repo: string, dir: string, prefix = "") =>
