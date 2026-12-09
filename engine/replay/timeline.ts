@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PLACE } from "../expand/expand";
 
-// 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は文書に無い欄で、版を上げたら確かめ直す（検証記録の検証 25）。
+// 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は文書に無い欄で、版を上げたら確かめ直す（検証記録の検証 26）。
 export type Run = { workflow_name: string; status: string; started_at?: string; metadata?: { inputs?: Record<string, unknown> }; nodes: RunNode[] };
 type RunNode = { nodeId: string; state: string; output?: string; outputTruncated?: boolean };
 // 実行の記録の 1 行のうち、読む所。event は、AI のツール（プロバイダー）の出来事を、そのまま入れた物（Archon の文書 reference/cli.md の workflow logs）。

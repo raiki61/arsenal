@@ -100,7 +100,7 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.html
 
 実行 ID を省くと、いまの場所のプロジェクトの直近の実行になる。会話からは、「さっきの実行の再生を見せて」と頼めば、`~/.arsenal/replays/` に書き出して場所を返す。実行のたびに自動では作らない。Archon の記録は、実行が終わってから既定で 14 日で消える（Archon の設定 `retention.days`）ので、その後は作れない。
 
-HTML は、ほかのファイルを読まずに開ける（VS Code の Remote-SSH のビューアでも見られる）。AI に渡した文は、Archon の記録に残らないので、今の定義に実行の値を入れて組み直した物である。実行の後に定義が変わり、記録のノードが今の定義に無いと、止まる。繰り返し（`loop_group:`）と、ほかのワークフローを呼ぶノード（`workflow:`）を持つ実行は、まだ再生できない（訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」と、[検証記録](docs/trials.md) の検証 25）。
+HTML は、ほかのファイルを読まずに開ける（VS Code の Remote-SSH のビューアでも見られる）。AI に渡した文は、Archon の記録に残らないので、今の定義に実行の値を入れて組み直した物である。実行の後に定義が変わり、記録のノードが今の定義に無いと、止まる。繰り返し（`loop_group:`）と、ほかのワークフローを呼ぶノード（`workflow:`）を持つ実行は、まだ再生できない（訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」と、[検証記録](docs/trials.md) の検証 26）。
 
 ## 足し方
 
@@ -129,6 +129,12 @@ bun run --cwd dev workflow-test  # Archon（上の「必要なもの」で入れ
 - 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。`archon` を直に打つと、専用フォルダ（`~/.arsenal/archon-home/`）ではなく `~/.archon/` に入る。
 
 - 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）を見る。版の比べ方は 6 章、置き場の決まりは 3 章にある。版が違うときは、出た 1 行で入れ直す（「必要なもの」）。
+
+- 起動が `Project "<名前>" is already registered at <パス>, a different clone of the same remote` で止まる: Archon は、リポジトリごとに作業場所を 1 つ登録し、作業ツリー（git worktree）は、その本体（作業ツリーを作った元の clone。`git worktree list` の 1 行目のパス）が登録されているときだけ通す（[検証記録](docs/trials.md) の検証 25）。出力が勧める `/update-project` は、いまの作業ツリーへの付け替えなので使わず、下のコマンドで本体へ付け替える。ただし、`<パス>` が残っていて `git worktree list` に出ないときは別の clone なので、打たない（打つと、そちらから動かせなくなる）。
+
+  ```sh
+  bun <arsenal>/engine/launch/arsenal.ts chat '/update-project "<名前>" <本体のパス>'
+  ```
 
 - 起動が `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない。会話から打ったときは、「使い方」の、会話から使うときの認証の段落を見る（訳は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。
 
