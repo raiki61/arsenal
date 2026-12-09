@@ -101,7 +101,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     materials: names.map((name) => {
       const [kind = "", ...rest] = name.split("/");
       if (!Object.hasOwn(KINDS, kind)) throw new Error(`${step}: 部品 ${name} の種類（${kind}）が engine/expand/expand.ts の KINDS に無い`);
-      return { label: KINDS[kind as keyof typeof KINDS], color: COLOR[kind as keyof typeof KINDS], name: rest.join("/") };
+      return { label: KINDS[kind as keyof typeof KINDS], color: COLOR[kind as keyof typeof KINDS], name: rest.join("/"), path: name };
     }),
   }));
   const alias = aliases[ai.model];
@@ -148,26 +148,69 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     });
     return out.join("");
   };
-  // AI に渡る文。スクリプトの出力（$<id>.output.<欄>）は、動かした結果で埋める。ほかの $ の記号は、動かすときに入る値なので、置き札にする。
+  // AI に渡る文。スクリプトの出力（$<id>.output.<欄>）は、動かした結果で埋め、部品ごとの範囲に分けて出す。ほかの $ の記号は、動かすときに入る値なので、置き札にする。
+  // 範囲は、つなぎ方を写さずに、つなぐコードを部品を 1 つずつ増やして動かした出力の差で取る（with: の欄と、同じ名前の出力の欄を見る）。差の頭の、部品だけで動かした出力に無い字は、部品の間のつなぎの字。
   const output = execute(assemble.script, assemble.with);
-  const fill = (template: string) =>
-    template
-      .split(/(\$[A-Za-z_][\w-]*(?:\.[\w-]+)*)/)
-      .map((part, i) => {
-        if (i % 2 === 0) return esc(part);
-        const from = `$${assemble.id}.output.`;
-        if (!part.startsWith(from)) return `<mark title="動かすときに入る値">${esc(part)}</mark>`;
-        const field = part.slice(from.length);
-        const value = output[field];
-        if (value === undefined) throw new Error(`${step}: ${part} の欄 ${field} を、${assemble.script} が返さない`); // 壊れた配線を、置き札で正しそうに見せない
-        return esc(value);
-      })
-      .join("");
+  const parts = (field: string) => {
+    const group = groups.find((g) => g.key === field);
+    if (group === undefined) throw new Error(`${step}: 出力の欄 ${field} と同じ名前の with: の欄が無い`);
+    let done = "";
+    const out = group.materials.map((m, i) => {
+      const upto = execute(assemble.script, { ...assemble.with, [field]: group.materials.slice(0, i + 1).map((x) => x.path) })[field] ?? "";
+      const alone = execute(assemble.script, { ...assemble.with, [field]: [m.path] })[field] ?? "";
+      const added = upto.slice(done.length);
+      if (!upto.startsWith(done) || !added.endsWith(alone)) throw new Error(`${step}: ${assemble.script} の ${field} が、部品を後ろへ足す形でない`);
+      done = upto;
+      return { ...m, join: added.slice(0, added.length - alone.length), body: alone };
+    });
+    if (done !== output[field]) throw new Error(`${step}: ${assemble.script} の ${field} が、部品を足した物と合わない`); // 壊れた配線を、区切りで正しそうに見せない
+    return out;
+  };
+  // 範囲 1 つを、左の線と札の付いた箱にする。頭と末尾の改行は、箱の外の隙間にする（字は消さず、見せない span に残す）。字は esc した後の物を受ける（esc は改行を変えない）。
+  const gap = (body: string) => (body === "" ? "" : `<span class="gap">${body}</span>`);
+  const block = (label: string, color: string, html: string, own = false) => {
+    const [, head = "", inner = "", tail = ""] = html.match(/^(\n*)([\s\S]*?)(\n*)$/) ?? [];
+    if (inner === "") return gap(html);
+    return `${gap(head)}<div class="part${own ? " own" : ""}" style="--c:${color}"><div class="tag">${esc(label)}</div>${inner}</div>${gap(tail)}`;
+  };
+  const fill = (template: string) => {
+    const out: string[] = [];
+    let own = ""; // ステップの YAML が直に書いた字と、入力の置き札。次の部品の前か終わりで、1 つの箱にする
+    const flush = () => {
+      out.push(block("ステップの YAML が書いた字", INK.faint, own, true));
+      own = "";
+    };
+    for (const [i, part] of template.split(/(\$[A-Za-z_][\w-]*(?:\.[\w-]+)*)/).entries()) {
+      const from = `$${assemble.id}.output.`;
+      if (i % 2 === 0) {
+        own += esc(part);
+        continue;
+      }
+      if (!part.startsWith(from)) {
+        own += `<mark title="動かすときに入る値">${esc(part)}</mark>`;
+        continue;
+      }
+      const field = part.slice(from.length);
+      if (output[field] === undefined) throw new Error(`${step}: ${part} の欄 ${field} を、${assemble.script} が返さない`); // 壊れた配線を、置き札で正しそうに見せない
+      flush();
+      for (const p of parts(field)) out.push(gap(esc(p.join)), block(`${p.label}  ${p.path}`, p.color, esc(p.body)));
+    }
+    flush();
+    return out.join("");
+  };
   const shown = [...(ai.systemPrompt === undefined ? [] : [["systemPrompt", ai.systemPrompt]]), ["prompt", ai.prompt]] as [string, string][];
-  const body = shown.map(([key, template]) => `<h3>${key}</h3>\n<pre>${fill(template)}</pre>`).join("\n");
+  const body = shown.map(([key, template]) => `<div class="field"><h3>${key}</h3>\n<div class="text">${fill(template)}</div></div>`).join("\n");
   const head = `<header><h2>${esc(id)}<small>${esc(step)}</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>`;
   const name = esc(`step-${id}`); // id の字をそのまま使う（/ を替えると、別の id と重なりうる）
-  return { w, h, draw, dialog: { id: name, html: `<dialog id="${name}">\n${head}\n<section>\n<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>\n${body}\n</section>\n</dialog>` } };
+  return {
+    w,
+    h,
+    draw,
+    dialog: {
+      id: name,
+      html: `<dialog id="${name}">\n${head}\n<section>\n<p class="legend">色の線と札の箱は部品（札は部品の種類と名前）、灰色の点線の箱はステップの YAML が直に書いた字、<mark>$…</mark> の印は動かすときに入る値</p>\n${body}\n</section>\n</dialog>`,
+    },
+  };
 }
 
 // HTML 版の、ページの中のスクリプト。題名と下の帯は画面に固定で、動くのは図だけ。図をつかむかホイールで動かす、Ctrl 付きのホイールと下のボタンで拡大と縮小をする、
@@ -234,8 +277,11 @@ const STYLE =
   "dialog header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}" +
   "dialog header h2{margin:0;font-size:17px;font-weight:700}dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}" +
   ".close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}.z:hover{background:var(--soft)}.close:hover{background:var(--line);color:var(--strong)}" +
-  "dialog section{padding:6px 22px 22px}dialog h3{font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--faint);margin:20px 0 8px}" +
-  "pre{margin:0;white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:var(--body);background:#f8fafc;padding:16px 18px;border-radius:12px;border:1px solid var(--line)}" +
+  "dialog section{padding:6px 22px 22px}" +
+  ".field{margin-top:18px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#f8fafc}.field h3{display:inline-block;margin:0 0 4px;padding:3px 10px;border-radius:6px;background:var(--strong);color:#fff;font-size:12px;letter-spacing:.5px}" +
+  ".text{white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:var(--body)}.gap{display:none}" +
+  ".part{margin-top:8px;padding:8px 14px 10px;border-left:3px solid var(--c);border-radius:0 10px 10px 0;background:color-mix(in srgb,var(--c) 7%,#fff)}.part.own{border-left-style:dashed;background:#fff}" +
+  `.tag{display:block;width:fit-content;margin-bottom:4px;padding:1px 8px;border-radius:5px;background:color-mix(in srgb,var(--c) 16%,#fff);color:color-mix(in srgb,var(--c) 70%,#0f172a);font:600 11px/1.6 ${FONT};white-space:normal}` +
   "mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}";
 // 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。
 const DEFS =

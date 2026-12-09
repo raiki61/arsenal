@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja">
 <head><meta charset="utf-8"><title>group-findings の流れの図</title>
-<style>:root{--strong:#0f172a;--body:#334155;--muted:#64748b;--faint:#94a3b8;--line:#e2e8f0;--soft:#f1f5f9;--accent:#4f46e5}html,body{height:100%;overflow:hidden}body{font-family:Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif;margin:0;color:var(--strong)}#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(var(--line) 1px,transparent 1.5px) 0 0/20px 20px #f8fafc}#stage.drag{cursor:grabbing}#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}.top{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;align-items:flex-end;padding:18px 28px 14px;background:#f8fafcd9;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}.top p{margin:0;font-size:10.5px;font-weight:700;letter-spacing:2.5px;color:var(--accent)}.top h1{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.5px}.zoom{position:fixed;z-index:1;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;white-space:nowrap;background:#ffffffeb;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px #0f172a1f}.zoom span{padding:0 14px 0 12px;margin-left:4px;border-left:1px solid var(--line);color:var(--muted);font-size:12px}.legend{margin:14px 0 0;color:var(--muted);font-size:12px}.z{border:none;background:none;color:var(--body);font:inherit;font-weight:600;font-size:13px;min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}svg a{cursor:pointer}.card{transition:stroke .15s}svg a:hover .card{stroke:var(--accent);stroke-width:1.5}dialog{width:min(920px,92vw);max-height:86vh;padding:0;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}dialog header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}dialog header h2{margin:0;font-size:17px;font-weight:700}dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}.close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}.z:hover{background:var(--soft)}.close:hover{background:var(--line);color:var(--strong)}dialog section{padding:6px 22px 22px}dialog h3{font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--faint);margin:20px 0 8px}pre{margin:0;white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:var(--body);background:#f8fafc;padding:16px 18px;border-radius:12px;border:1px solid var(--line)}mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}</style></head>
+<style>:root{--strong:#0f172a;--body:#334155;--muted:#64748b;--faint:#94a3b8;--line:#e2e8f0;--soft:#f1f5f9;--accent:#4f46e5}html,body{height:100%;overflow:hidden}body{font-family:Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif;margin:0;color:var(--strong)}#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(var(--line) 1px,transparent 1.5px) 0 0/20px 20px #f8fafc}#stage.drag{cursor:grabbing}#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}.top{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;align-items:flex-end;padding:18px 28px 14px;background:#f8fafcd9;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}.top p{margin:0;font-size:10.5px;font-weight:700;letter-spacing:2.5px;color:var(--accent)}.top h1{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.5px}.zoom{position:fixed;z-index:1;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;white-space:nowrap;background:#ffffffeb;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px #0f172a1f}.zoom span{padding:0 14px 0 12px;margin-left:4px;border-left:1px solid var(--line);color:var(--muted);font-size:12px}.legend{margin:14px 0 0;color:var(--muted);font-size:12px}.z{border:none;background:none;color:var(--body);font:inherit;font-weight:600;font-size:13px;min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}svg a{cursor:pointer}.card{transition:stroke .15s}svg a:hover .card{stroke:var(--accent);stroke-width:1.5}dialog{width:min(920px,92vw);max-height:86vh;padding:0;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}dialog header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}dialog header h2{margin:0;font-size:17px;font-weight:700}dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}.close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}.z:hover{background:var(--soft)}.close:hover{background:var(--line);color:var(--strong)}dialog section{padding:6px 22px 22px}.field{margin-top:18px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#f8fafc}.field h3{display:inline-block;margin:0 0 4px;padding:3px 10px;border-radius:6px;background:var(--strong);color:#fff;font-size:12px;letter-spacing:.5px}.text{white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:var(--body)}.gap{display:none}.part{margin-top:8px;padding:8px 14px 10px;border-left:3px solid var(--c);border-radius:0 10px 10px 0;background:color-mix(in srgb,var(--c) 7%,#fff)}.part.own{border-left-style:dashed;background:#fff}.tag{display:block;width:fit-content;margin-bottom:4px;padding:1px 8px;border-radius:5px;background:color-mix(in srgb,var(--c) 16%,#fff);color:color-mix(in srgb,var(--c) 70%,#0f172a);font:600 11px/1.6 Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif;white-space:normal}mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}</style></head>
 <body>
 <!-- docs/flows/group-findings.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->
 <header class="top"><div><p>WORKFLOW</p><h1>group-findings</h1></div></header>
@@ -56,14 +56,14 @@
 <dialog id="step-review">
 <header><h2>review<small>step-review</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
 <section>
-<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
-<h3>systemPrompt</h3>
-<pre># 役
+<p class="legend">色の線と札の箱は部品（札は部品の種類と名前）、灰色の点線の箱はステップの YAML が直に書いた字、<mark>$…</mark> の印は動かすときに入る値</p>
+<div class="field"><h3>systemPrompt</h3>
+<div class="text"><div class="part" style="--c:#8b5cf6"><div class="tag">役  personas/reviewer</div># 役
 
-あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。
-</pre>
-<h3>prompt</h3>
-<pre># レビューの方針
+あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。</div><span class="gap">
+</span></div></div>
+<div class="field"><h3>prompt</h3>
+<div class="text"><div class="part" style="--c:#10b981"><div class="tag">方針  policies/review</div># レビューの方針
 
 ## 挙げる問題
 
@@ -76,36 +76,36 @@
 
 - 整形の道具や検査が直す、書き方の好み。
 - 変更が触っていない所に、もともとある問題。
-- 根拠を示せないもの。
+- 根拠を示せないもの。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#f59e0b"><div class="tag">手順  instructions/read-rules</div># 対象のリポジトリの決まりを読む
 
-# 対象のリポジトリの決まりを読む
-
-作業の前に、リポジトリの根にある `AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md` と、そこから読むように案内されている文書（開発ルールなど）を、自分で探して読む。無ければ、読まずに進む。
-
-# レビューの手順
+作業の前に、リポジトリの根にある `AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md` と、そこから読むように案内されている文書（開発ルールなど）を、自分で探して読む。無ければ、読まずに進む。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#f59e0b"><div class="tag">手順  instructions/review</div># レビューの手順
 
 1. 入力が示す変更を読む。
 2. 読んだ対象のリポジトリの決まりを、レビューの観点として使う。
 3. 変更が触っている所の周り（それを使っている所、それが使っている所、同じことを書いた文書）を、判断に要るだけ読む。
-4. 問題を挙げる。
+4. 問題を挙げる。</div><span class="gap">
+</span><span class="gap">
 
-
-# 入力
-<mark title="動かすときに入る値">$INPUTS.input</mark>
-</pre>
+</span><div class="part own" style="--c:#94a3b8"><div class="tag">ステップの YAML が書いた字</div># 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark></div><span class="gap">
+</span></div></div>
 </section>
 </dialog>
 <dialog id="step-defects">
 <header><h2>defects<small>step-defects</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
 <section>
-<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
-<h3>systemPrompt</h3>
-<pre># 役
+<p class="legend">色の線と札の箱は部品（札は部品の種類と名前）、灰色の点線の箱はステップの YAML が直に書いた字、<mark>$…</mark> の印は動かすときに入る値</p>
+<div class="field"><h3>systemPrompt</h3>
+<div class="text"><div class="part" style="--c:#8b5cf6"><div class="tag">役  personas/reviewer</div># 役
 
-あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。
-</pre>
-<h3>prompt</h3>
-<pre># 見るときの方針
+あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。</div><span class="gap">
+</span></div></div>
+<div class="field"><h3>prompt</h3>
+<div class="text"><div class="part" style="--c:#10b981"><div class="tag">方針  policies/lens</div># 見るときの方針
 
 - 入力が示す変更は、見始める所である。見る範囲の線ではない。指摘の判断に要るだけ、変更の外（使っている所、使われている所、同じことを書いた文書）も読む。
 - 見ていない所（時間か量で打ち切った先も含む）を、問題が無い所と扱わない。
@@ -114,9 +114,9 @@
   - 実測: 動かせる物は動かして確かめる。動かせないなら、確かめていないと書く。
   - 反証: 引いている決まりの条件の文と、周りの実態まで読んで、自分の指摘を一度崩しにいく。
   - 誤りになる場合: どんな場合に、この指摘は誤りになるかを、指摘の訳に添える。
-- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。
-
-# 道具の呼び方
+- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#64748b"><div class="tag">実行環境の注意  runtime-notes/call-tool</div># 道具の呼び方
 
 あなたには、見るための道具（スキルか、役のサブエージェント）が渡されている。
 
@@ -127,29 +127,29 @@
 - 見るのは、道具に任せる。道具が挙げた指摘は、自分で選ばずに、全部を挙げる。道具が挙げなかった指摘を、自分で足さない。自分の見方が混ざると、道具の見方で見た結果と見分けられなくなるため。
 - 道具を呼べなかったとき（名前が見つからない、呼び出しが断られた、など）は、自分で見て代わりにしない。呼べなかったとして終える。
 - 観点が、この変更に当てはまらないと見えても、道具は呼ぶ。当てはまらないと決めるのは、呼んだ後にする。
-- 道具が、自分の呼ばれる条件（その種の物が変更に有るとき、など）で見る範囲を絞るときも、観点の全部で見させる。変更に無い物（エラーの処理、型の定義など）から生まれる問題も、観点に入るため。
+- 道具が、自分の呼ばれる条件（その種の物が変更に有るとき、など）で見る範囲を絞るときも、観点の全部で見させる。変更に無い物（エラーの処理、型の定義など）から生まれる問題も、観点に入るため。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#f59e0b"><div class="tag">手順  instructions/defects</div># 欠陥の観点で見る手順
 
-# 欠陥の観点で見る手順
+変更を、欠陥、コメント、テストの 3 つの観点で見る。探すのは、動かない所、誤った結果になる所、このリポジトリの決まりに反する所、変更に合わせて直すべきなのに直していない所（使っている所、説明している文書、テスト）である。</div><span class="gap">
+</span><span class="gap">
 
-変更を、欠陥、コメント、テストの 3 つの観点で見る。探すのは、動かない所、誤った結果になる所、このリポジトリの決まりに反する所、変更に合わせて直すべきなのに直していない所（使っている所、説明している文書、テスト）である。
-
-
-# 入力
-<mark title="動かすときに入る値">$INPUTS.input</mark>
-</pre>
+</span><div class="part own" style="--c:#94a3b8"><div class="tag">ステップの YAML が書いた字</div># 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark></div><span class="gap">
+</span></div></div>
 </section>
 </dialog>
 <dialog id="step-simplify">
 <header><h2>simplify<small>step-simplify</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
 <section>
-<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
-<h3>systemPrompt</h3>
-<pre># 役
+<p class="legend">色の線と札の箱は部品（札は部品の種類と名前）、灰色の点線の箱はステップの YAML が直に書いた字、<mark>$…</mark> の印は動かすときに入る値</p>
+<div class="field"><h3>systemPrompt</h3>
+<div class="text"><div class="part" style="--c:#8b5cf6"><div class="tag">役  personas/reviewer</div># 役
 
-あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。
-</pre>
-<h3>prompt</h3>
-<pre># 見るときの方針
+あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。</div><span class="gap">
+</span></div></div>
+<div class="field"><h3>prompt</h3>
+<div class="text"><div class="part" style="--c:#10b981"><div class="tag">方針  policies/lens</div># 見るときの方針
 
 - 入力が示す変更は、見始める所である。見る範囲の線ではない。指摘の判断に要るだけ、変更の外（使っている所、使われている所、同じことを書いた文書）も読む。
 - 見ていない所（時間か量で打ち切った先も含む）を、問題が無い所と扱わない。
@@ -158,9 +158,9 @@
   - 実測: 動かせる物は動かして確かめる。動かせないなら、確かめていないと書く。
   - 反証: 引いている決まりの条件の文と、周りの実態まで読んで、自分の指摘を一度崩しにいく。
   - 誤りになる場合: どんな場合に、この指摘は誤りになるかを、指摘の訳に添える。
-- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。
-
-# 道具の呼び方
+- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#64748b"><div class="tag">実行環境の注意  runtime-notes/call-tool</div># 道具の呼び方
 
 あなたには、見るための道具（スキルか、役のサブエージェント）が渡されている。
 
@@ -171,34 +171,34 @@
 - 見るのは、道具に任せる。道具が挙げた指摘は、自分で選ばずに、全部を挙げる。道具が挙げなかった指摘を、自分で足さない。自分の見方が混ざると、道具の見方で見た結果と見分けられなくなるため。
 - 道具を呼べなかったとき（名前が見つからない、呼び出しが断られた、など）は、自分で見て代わりにしない。呼べなかったとして終える。
 - 観点が、この変更に当てはまらないと見えても、道具は呼ぶ。当てはまらないと決めるのは、呼んだ後にする。
-- 道具が、自分の呼ばれる条件（その種の物が変更に有るとき、など）で見る範囲を絞るときも、観点の全部で見させる。変更に無い物（エラーの処理、型の定義など）から生まれる問題も、観点に入るため。
-
-# 簡素化の観点で見る手順
+- 道具が、自分の呼ばれる条件（その種の物が変更に有るとき、など）で見る範囲を絞るときも、観点の全部で見させる。変更に無い物（エラーの処理、型の定義など）から生まれる問題も、観点に入るため。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#f59e0b"><div class="tag">手順  instructions/simplify</div># 簡素化の観点で見る手順
 
 変更を、次の 4 つの観点で見る。欠陥は探さない。
 
 1. 再利用: このリポジトリにすでにある物を、作り直していないか。
 2. 簡素化: 要らない複雑さ（導ける値を別に持つ、少しずつ違う写し、深い入れ子、使われなくなった物）を足していないか。
 3. 効率: 無駄な処理（同じ計算や読み書きの繰り返し、並べて動かせる物を順に動かす）を足していないか。
-4. 処理を置く層: 症状を、その場しのぎで塞いでいないか。共有の仕組みの上に、特例を重ねていないか。
+4. 処理を置く層: 症状を、その場しのぎで塞いでいないか。共有の仕組みの上に、特例を重ねていないか。</div><span class="gap">
+</span><span class="gap">
 
-
-# 入力
-<mark title="動かすときに入る値">$INPUTS.input</mark>
-</pre>
+</span><div class="part own" style="--c:#94a3b8"><div class="tag">ステップの YAML が書いた字</div># 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark></div><span class="gap">
+</span></div></div>
 </section>
 </dialog>
 <dialog id="step-security">
 <header><h2>security<small>step-security</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
 <section>
-<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
-<h3>systemPrompt</h3>
-<pre># 役
+<p class="legend">色の線と札の箱は部品（札は部品の種類と名前）、灰色の点線の箱はステップの YAML が直に書いた字、<mark>$…</mark> の印は動かすときに入る値</p>
+<div class="field"><h3>systemPrompt</h3>
+<div class="text"><div class="part" style="--c:#8b5cf6"><div class="tag">役  personas/reviewer</div># 役
 
-あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。
-</pre>
-<h3>prompt</h3>
-<pre># 見るときの方針
+あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。</div><span class="gap">
+</span></div></div>
+<div class="field"><h3>prompt</h3>
+<div class="text"><div class="part" style="--c:#10b981"><div class="tag">方針  policies/lens</div># 見るときの方針
 
 - 入力が示す変更は、見始める所である。見る範囲の線ではない。指摘の判断に要るだけ、変更の外（使っている所、使われている所、同じことを書いた文書）も読む。
 - 見ていない所（時間か量で打ち切った先も含む）を、問題が無い所と扱わない。
@@ -207,9 +207,9 @@
   - 実測: 動かせる物は動かして確かめる。動かせないなら、確かめていないと書く。
   - 反証: 引いている決まりの条件の文と、周りの実態まで読んで、自分の指摘を一度崩しにいく。
   - 誤りになる場合: どんな場合に、この指摘は誤りになるかを、指摘の訳に添える。
-- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。
-
-# 道具の呼び方
+- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#64748b"><div class="tag">実行環境の注意  runtime-notes/call-tool</div># 道具の呼び方
 
 あなたには、見るための道具（スキルか、役のサブエージェント）が渡されている。
 
@@ -220,29 +220,29 @@
 - 見るのは、道具に任せる。道具が挙げた指摘は、自分で選ばずに、全部を挙げる。道具が挙げなかった指摘を、自分で足さない。自分の見方が混ざると、道具の見方で見た結果と見分けられなくなるため。
 - 道具を呼べなかったとき（名前が見つからない、呼び出しが断られた、など）は、自分で見て代わりにしない。呼べなかったとして終える。
 - 観点が、この変更に当てはまらないと見えても、道具は呼ぶ。当てはまらないと決めるのは、呼んだ後にする。
-- 道具が、自分の呼ばれる条件（その種の物が変更に有るとき、など）で見る範囲を絞るときも、観点の全部で見させる。変更に無い物（エラーの処理、型の定義など）から生まれる問題も、観点に入るため。
+- 道具が、自分の呼ばれる条件（その種の物が変更に有るとき、など）で見る範囲を絞るときも、観点の全部で見させる。変更に無い物（エラーの処理、型の定義など）から生まれる問題も、観点に入るため。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#f59e0b"><div class="tag">手順  instructions/security</div># セキュリティの観点で見る手順
 
-# セキュリティの観点で見る手順
+変更を、セキュリティの観点で見る。入力の検証の漏れ、注入、認証と認可、秘密の値の漏れ、外との入出力の無防備を探す。認証、データの扱い、外との入出力に触れない変更には、この観点は当てはまらない。</div><span class="gap">
+</span><span class="gap">
 
-変更を、セキュリティの観点で見る。入力の検証の漏れ、注入、認証と認可、秘密の値の漏れ、外との入出力の無防備を探す。認証、データの扱い、外との入出力に触れない変更には、この観点は当てはまらない。
-
-
-# 入力
-<mark title="動かすときに入る値">$INPUTS.input</mark>
-</pre>
+</span><div class="part own" style="--c:#94a3b8"><div class="tag">ステップの YAML が書いた字</div># 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark></div><span class="gap">
+</span></div></div>
 </section>
 </dialog>
 <dialog id="step-silent-failures">
 <header><h2>silent-failures<small>step-silent-failures</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
 <section>
-<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
-<h3>systemPrompt</h3>
-<pre># 役
+<p class="legend">色の線と札の箱は部品（札は部品の種類と名前）、灰色の点線の箱はステップの YAML が直に書いた字、<mark>$…</mark> の印は動かすときに入る値</p>
+<div class="field"><h3>systemPrompt</h3>
+<div class="text"><div class="part" style="--c:#8b5cf6"><div class="tag">役  personas/reviewer</div># 役
 
-あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。
-</pre>
-<h3>prompt</h3>
-<pre># 見るときの方針
+あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。</div><span class="gap">
+</span></div></div>
+<div class="field"><h3>prompt</h3>
+<div class="text"><div class="part" style="--c:#10b981"><div class="tag">方針  policies/lens</div># 見るときの方針
 
 - 入力が示す変更は、見始める所である。見る範囲の線ではない。指摘の判断に要るだけ、変更の外（使っている所、使われている所、同じことを書いた文書）も読む。
 - 見ていない所（時間か量で打ち切った先も含む）を、問題が無い所と扱わない。
@@ -251,9 +251,9 @@
   - 実測: 動かせる物は動かして確かめる。動かせないなら、確かめていないと書く。
   - 反証: 引いている決まりの条件の文と、周りの実態まで読んで、自分の指摘を一度崩しにいく。
   - 誤りになる場合: どんな場合に、この指摘は誤りになるかを、指摘の訳に添える。
-- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。
-
-# 道具の呼び方
+- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#64748b"><div class="tag">実行環境の注意  runtime-notes/call-tool</div># 道具の呼び方
 
 あなたには、見るための道具（スキルか、役のサブエージェント）が渡されている。
 
@@ -264,29 +264,29 @@
 - 見るのは、道具に任せる。道具が挙げた指摘は、自分で選ばずに、全部を挙げる。道具が挙げなかった指摘を、自分で足さない。自分の見方が混ざると、道具の見方で見た結果と見分けられなくなるため。
 - 道具を呼べなかったとき（名前が見つからない、呼び出しが断られた、など）は、自分で見て代わりにしない。呼べなかったとして終える。
 - 観点が、この変更に当てはまらないと見えても、道具は呼ぶ。当てはまらないと決めるのは、呼んだ後にする。
-- 道具が、自分の呼ばれる条件（その種の物が変更に有るとき、など）で見る範囲を絞るときも、観点の全部で見させる。変更に無い物（エラーの処理、型の定義など）から生まれる問題も、観点に入るため。
+- 道具が、自分の呼ばれる条件（その種の物が変更に有るとき、など）で見る範囲を絞るときも、観点の全部で見させる。変更に無い物（エラーの処理、型の定義など）から生まれる問題も、観点に入るため。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#f59e0b"><div class="tag">手順  instructions/silent-failures</div># 黙った失敗の観点で見る手順
 
-# 黙った失敗の観点で見る手順
+変更を、黙った失敗の観点で見る。握りつぶした例外、失敗を成功に見せる既定の値、検査が成り立たなくても合格になる作り、恒に真になった確かめ、空や縮んだ対象を合格と見分けられない作りを探す。</div><span class="gap">
+</span><span class="gap">
 
-変更を、黙った失敗の観点で見る。握りつぶした例外、失敗を成功に見せる既定の値、検査が成り立たなくても合格になる作り、恒に真になった確かめ、空や縮んだ対象を合格と見分けられない作りを探す。
-
-
-# 入力
-<mark title="動かすときに入る値">$INPUTS.input</mark>
-</pre>
+</span><div class="part own" style="--c:#94a3b8"><div class="tag">ステップの YAML が書いた字</div># 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark></div><span class="gap">
+</span></div></div>
 </section>
 </dialog>
 <dialog id="step-type-design">
 <header><h2>type-design<small>step-type-design</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
 <section>
-<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
-<h3>systemPrompt</h3>
-<pre># 役
+<p class="legend">色の線と札の箱は部品（札は部品の種類と名前）、灰色の点線の箱はステップの YAML が直に書いた字、<mark>$…</mark> の印は動かすときに入る値</p>
+<div class="field"><h3>systemPrompt</h3>
+<div class="text"><div class="part" style="--c:#8b5cf6"><div class="tag">役  personas/reviewer</div># 役
 
-あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。
-</pre>
-<h3>prompt</h3>
-<pre># 見るときの方針
+あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。</div><span class="gap">
+</span></div></div>
+<div class="field"><h3>prompt</h3>
+<div class="text"><div class="part" style="--c:#10b981"><div class="tag">方針  policies/lens</div># 見るときの方針
 
 - 入力が示す変更は、見始める所である。見る範囲の線ではない。指摘の判断に要るだけ、変更の外（使っている所、使われている所、同じことを書いた文書）も読む。
 - 見ていない所（時間か量で打ち切った先も含む）を、問題が無い所と扱わない。
@@ -295,9 +295,9 @@
   - 実測: 動かせる物は動かして確かめる。動かせないなら、確かめていないと書く。
   - 反証: 引いている決まりの条件の文と、周りの実態まで読んで、自分の指摘を一度崩しにいく。
   - 誤りになる場合: どんな場合に、この指摘は誤りになるかを、指摘の訳に添える。
-- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。
-
-# 道具の呼び方
+- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#64748b"><div class="tag">実行環境の注意  runtime-notes/call-tool</div># 道具の呼び方
 
 あなたには、見るための道具（スキルか、役のサブエージェント）が渡されている。
 
@@ -308,29 +308,29 @@
 - 見るのは、道具に任せる。道具が挙げた指摘は、自分で選ばずに、全部を挙げる。道具が挙げなかった指摘を、自分で足さない。自分の見方が混ざると、道具の見方で見た結果と見分けられなくなるため。
 - 道具を呼べなかったとき（名前が見つからない、呼び出しが断られた、など）は、自分で見て代わりにしない。呼べなかったとして終える。
 - 観点が、この変更に当てはまらないと見えても、道具は呼ぶ。当てはまらないと決めるのは、呼んだ後にする。
-- 道具が、自分の呼ばれる条件（その種の物が変更に有るとき、など）で見る範囲を絞るときも、観点の全部で見させる。変更に無い物（エラーの処理、型の定義など）から生まれる問題も、観点に入るため。
+- 道具が、自分の呼ばれる条件（その種の物が変更に有るとき、など）で見る範囲を絞るときも、観点の全部で見させる。変更に無い物（エラーの処理、型の定義など）から生まれる問題も、観点に入るため。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#f59e0b"><div class="tag">手順  instructions/type-design</div># 型の設計の観点で見る手順
 
-# 型の設計の観点で見る手順
+変更を、型の設計の観点で見る。守るべき決まり（不変条件）を、平らな値（文字列、数、真偽）のまま持っていないか、型で表せば不正な状態を作れなくできる所はないか、型が縛っていない所（何でも返す、形を決めていない）はないかを探す。引数と戻り値の型と、変更が使う既存の型も見る。</div><span class="gap">
+</span><span class="gap">
 
-変更を、型の設計の観点で見る。守るべき決まり（不変条件）を、平らな値（文字列、数、真偽）のまま持っていないか、型で表せば不正な状態を作れなくできる所はないか、型が縛っていない所（何でも返す、形を決めていない）はないかを探す。引数と戻り値の型と、変更が使う既存の型も見る。
-
-
-# 入力
-<mark title="動かすときに入る値">$INPUTS.input</mark>
-</pre>
+</span><div class="part own" style="--c:#94a3b8"><div class="tag">ステップの YAML が書いた字</div># 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark></div><span class="gap">
+</span></div></div>
 </section>
 </dialog>
 <dialog id="step-judge">
 <header><h2>judge<small>step-judge</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
 <section>
-<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
-<h3>systemPrompt</h3>
-<pre># 役
+<p class="legend">色の線と札の箱は部品（札は部品の種類と名前）、灰色の点線の箱はステップの YAML が直に書いた字、<mark>$…</mark> の印は動かすときに入る値</p>
+<div class="field"><h3>systemPrompt</h3>
+<div class="text"><div class="part" style="--c:#8b5cf6"><div class="tag">役  personas/judge</div># 役
 
-あなたは、レビューの指摘を判定する。指摘を実物に当てて確かめ、根本の原因ごとに束ね、どれを直すかと、どう直すかを決める。判定は、確かめた事実で言い切る。
-</pre>
-<h3>prompt</h3>
-<pre># 判定に使う言葉
+あなたは、レビューの指摘を判定する。指摘を実物に当てて確かめ、根本の原因ごとに束ね、どれを直すかと、どう直すかを決める。判定は、確かめた事実で言い切る。</div><span class="gap">
+</span></div></div>
+<div class="field"><h3>prompt</h3>
+<div class="text"><div class="part" style="--c:#0ea5e9"><div class="tag">知識  knowledge/judging</div># 判定に使う言葉
 
 ## ラベル
 
@@ -400,9 +400,9 @@
 - 設計の岐路: 必須か、今直す提案のユニットの直し方が、新しい機構か共有の部分の拡大に及ぶ。候補が 1 つなら、それを作るか作らないかを選ぶ岐路にする。零処方が落ちる訳を 1 文で言えないなら、岐路ではない。零処方で直す。世界の解で決まるなら、岐路ではない。直し方として採る。
 - 目的が無くて決まらない: 判定（直し方が目的とぶつかるか、指摘が目的の外か、など）に目的が要るのに、目的が無いか、読めない。目的を読めたときは使わない。選んだ直し方を変えない、作者の意図の確かめは、問いにしない。
 - この変更の外に回すかの申請: この変更が表に出した前からの欠陥を直すことが、目的の外まで広がる。この判定で選んだ直し方が表に出す欠陥は、申請にしない（同じ変更で直す）。回すかを決めるのは人である。
-- 実地で確かめるまで決まらない: 実機、外の環境、権限の要る操作で確かめないと決まらない。
-
-# 判定の方針
+- 実地で確かめるまで決まらない: 実機、外の環境、権限の要る操作で確かめないと決まらない。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#10b981"><div class="tag">方針  policies/judge</div># 判定の方針
 
 ## まとめる
 
@@ -425,13 +425,13 @@
 
 ## 素材
 
-- 指摘は、レビューの素材である。素材が何を見て、何を見ていないかを確かめる。見ていないと言っている観点と、どの素材も見ていない観点は、見ていない観点として扱い、その訳も残す。見たうえで観点が当てはまらないと言っている物は、見ていない物ではない。見ていないことを、問題が無いことと読まない。
+- 指摘は、レビューの素材である。素材が何を見て、何を見ていないかを確かめる。見ていないと言っている観点と、どの素材も見ていない観点は、見ていない観点として扱い、その訳も残す。見たうえで観点が当てはまらないと言っている物は、見ていない物ではない。見ていないことを、問題が無いことと読まない。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#f59e0b"><div class="tag">手順  instructions/read-rules</div># 対象のリポジトリの決まりを読む
 
-# 対象のリポジトリの決まりを読む
-
-作業の前に、リポジトリの根にある `AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md` と、そこから読むように案内されている文書（開発ルールなど）を、自分で探して読む。無ければ、読まずに進む。
-
-# 判定の手順
+作業の前に、リポジトリの根にある `AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md` と、そこから読むように案内されている文書（開発ルールなど）を、自分で探して読む。無ければ、読まずに進む。</div><span class="gap">
+</span><span class="gap">
+</span><div class="part" style="--c:#f59e0b"><div class="tag">手順  instructions/judge</div># 判定の手順
 
 1. 変更の目的を読む。
 2. 入力が示す変更を読む。
@@ -442,12 +442,12 @@
    - 処方: 直し方を、小さい順に並べる。
 4. すべての木を作ってから、木を並べて見る。同じ原因から出た木を束ねる。ある木で確かめた事実が、別の木の指摘を反証しないかを見る。複数の木の上で交わる原因を、一撃の候補にする。
 5. ユニットごとに、ラベル、今直すか先送りか、採る直し方を決め、当てはまる指摘を束ねる。
-6. 人が決めないと決まらないことを、問いにする。
+6. 人が決めないと決まらないことを、問いにする。</div><span class="gap">
+</span><span class="gap">
 
-
-# 入力
-<mark title="動かすときに入る値">$INPUTS.input</mark>
-</pre>
+</span><div class="part own" style="--c:#94a3b8"><div class="tag">ステップの YAML が書いた字</div># 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark></div><span class="gap">
+</span></div></div>
 </section>
 </dialog>
 <script>
