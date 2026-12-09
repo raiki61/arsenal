@@ -128,8 +128,6 @@ const string = byHand("TODO", (value, at) => (typeof value === "string" ? [] : [
 const strings = byHand([], (value, at) => (Array.isArray(value) ? value.flatMap((item, i) => string(item, `${at}.${i}`)) : [`${at}: 並びでない（${show(value)}）`]));
 // ひな形の output_format は、項目の無い object にする。答えの例の AI の答えは、空の対応表（{}）で合う。
 const map = byHand({ type: "object", properties: {} }, (value, at) => (isMap(value) ? [] : [`${at}: キーと値の対応表でない（${show(value)}）`]));
-// 作業ツリーを変えないという宣言（Archon の mutates_checkout）。書くなら false だけで、Archon が、ノードの前後で作業ツリーが変わったら失敗させる。
-const readOnly = optional(byHand(false, (value, at) => (value === false ? [] : [`${at}: false でない（${show(value)}）`])));
 const alias = byHand("@TODO", (value, at) => (typeof value === "string" && value.startsWith("@") ? [] : [`${at}: モデルの別名（@ で始まる）でない（${show(value)}）`]));
 
 // ひな形。型の、決まった値の所はその値を、関数の所は blank を置く。fill は、関数の所（人が書く所）の場所の並びで、違いと同じ書き方にする。
@@ -185,7 +183,6 @@ export const stepForm = (file: string, has: (path: string) => boolean): unknown 
         id: "assemble",
         script: "assemble",
         runtime: "bun",
-        mutates_checkout: readOnly,
         with: { system: materials, prompt: materials },
         output_format: { type: "object", properties: { system: { type: "string" }, prompt: { type: "string" } }, required: ["system", "prompt"] },
       },
@@ -195,7 +192,6 @@ export const stepForm = (file: string, has: (path: string) => boolean): unknown 
         context: "fresh",
         model: alias,
         allowed_tools: strings,
-        mutates_checkout: readOnly,
         // 出力の種類の札（Archon の output_type）。書いたステップは、output_format を、根の出力の形の正本の、その札の形と同じにする（上の sameOutput）。
         output_type: optional(string),
         // スキルとプラグインは、ほかの人の道具に乗るステップだけが書く。

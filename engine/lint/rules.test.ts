@@ -38,7 +38,7 @@ const cases: Example[] = [
   // 誤って失敗した書き方を直した例: 1 語のスクリプトの名前（上の例の scripts/ok.ts）と 1 語の別名（上の例の fast）が、コードのふつうの語に当たっていた
   { file: "engine/ok-word.ts", text: "const fast = res.ok;\n", errors: [] },
   // 型から外れたステップ: ノードの名前が違う、無い部品を指す、context: fresh が無い、型に無いキー（JavaScript の組み込みの名前）がある、
-  // 任意の欄の値が違う（作業ツリーを変えない宣言が false でない、スキルが並びでない）、札の形が出力の形の正本と違う。
+  // 任意の欄の値が違う（スキルが並びでない）、札の形が出力の形の正本と違う。
   {
     file: "components/step-bad.yaml",
     text: `name: step-bad
@@ -56,7 +56,6 @@ nodes:
     depends_on: [assemble]
     model: "@x"
     allowed_tools: [Read]
-    mutates_checkout: true
     skills: some-skill
     output_type: other
     systemPrompt: $assemble.output.system
@@ -72,7 +71,6 @@ nodes:
       "components/step-bad.yaml（nodes.0.with.system.0: materials/personas/none.md が無い）: error[step-has-the-shape]",
       "components/step-bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
       "components/step-bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
-      "components/step-bad.yaml（nodes.1.mutates_checkout: false でない（true））: error[step-has-the-shape]",
       'components/step-bad.yaml（nodes.1.skills: 並びでない（"some-skill"））: error[step-has-the-shape]',
       'components/step-bad.yaml（nodes.1.output_format: output-types.yaml の "other" の形と同じでない）: error[step-has-the-shape]',
     ],

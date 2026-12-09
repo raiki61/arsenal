@@ -11,8 +11,6 @@ nodes:
   - id: assemble
     script: assemble
     runtime: bun
-    # 作業ツリーを変えないと宣言する。変えたら、Archon がノードを失敗させる（方式設計書の 2.8）。
-    mutates_checkout: false
     with:
       system: [personas/judge]
       prompt: [knowledge/judging, policies/judge, instructions/read-rules, instructions/judge]
@@ -30,7 +28,6 @@ nodes:
     # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の 2.8）。
     # 移す元は、世界の解を引くために web のツールを持つ。ここでは持たせない。信用できない差分を読む AI が外へ通信でき、対象の中身が検索語や URL に乗って外へ出うるのに、止める仕組みが無いため（決めていない事項は、方式設計書の末尾）。
     allowed_tools: [Read, Grep, Glob]
-    mutates_checkout: false
     # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |

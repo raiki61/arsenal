@@ -18,10 +18,19 @@
 ## 必要なもの
 
 - [bun](https://bun.sh/): 起動スクリプトと検査を動かす。版は、`.bun-version` が正本である。
+
 - [Archon](https://github.com/coleam00/Archon): ワークフローを動かす。版は、`ARCHON_VERSION` が正本である。入れ方は、下の手順に従う。
+
 - Claude の認証: ワークフローの中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.8）。認証は、arsenal が決めずに呼び出し元の物をそのまま使い、どの形なら起動スクリプトまで届くか（会話から打つときを含む）は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。
 
-bun と Archon は、自動では入れない。
+- pr-review-toolkit（Anthropic の公式の一覧にある、ほかの人の Claude Code のプラグイン）: `group-findings` の目の一部が使う。次の 2 行で入れる。ステップは `pr-review-toolkit@claude-plugins-official` の名前で名指しするので、一覧はこの名前で足す（環境によって、既定の一覧の名前が違う）。入っていないと、ワークフローが失敗する（下の「動かないとき」）。
+
+  ```sh
+  claude plugin marketplace add anthropics/claude-plugins-official
+  claude plugin install pr-review-toolkit@claude-plugins-official
+  ```
+
+bun、Archon、pr-review-toolkit は、自動では入れない。
 
 Archon は、次の 1 行で入れる。`<arsenal>` は arsenal の場所である（clone か、プラグインの入った場所。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に入る）。パスを探さなくても、Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まり、パスを埋めたこの 1 行を出す。
 
@@ -47,7 +56,7 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
 
 新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で Archon も入れ直す。
 
-起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。いまあるワークフロー（`weapons/`）は、どれも読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。
+起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。いまあるワークフロー（`weapons/`）は、どれも読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。ただし、`group-findings` のセキュリティの目は、道具が差分を集めるために、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく形である（守られない物と訳は、[方式設計書](docs/design.md) の 2.8）。
 
 ### 会話を使わずに動かす
 
@@ -117,6 +126,10 @@ bun run --cwd dev workflow-test  # Archon（上の「必要なもの」で入れ
   bun <arsenal>/engine/launch/arsenal.ts workflow get <実行 ID> --verbose
   bun <arsenal>/engine/launch/arsenal.ts workflow logs <実行 ID> --format text
   ```
+
+- 失敗の理由に `Claude plugin not installed` が出る: 「必要なもの」の pr-review-toolkit を入れる。
+
+- 失敗の理由に `tree-state: the working tree of the target repository changed` が出る: 目が見ている間に、対象の作業ツリー（HEAD を含む）が変わった。理由の文の直し方に従う。
 
 - `review-change` が失敗で終わる: 対象のブランチに変更が無いと、指摘 0 件ではなく失敗になる。リモートが無いか、その `HEAD` が無いブランチを指していると、基準のブランチが決まらずに失敗する。理由の文に直し方が続く（「使い方」の手順 2）。どちらかは、上の `workflow get --verbose` か `workflow logs` で理由を見ると分かる。
 

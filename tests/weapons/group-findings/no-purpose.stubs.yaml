@@ -1,5 +1,7 @@
 # 目的を渡さずに起動すると、目的の見出しの下が空（既定の空の字）のまま、判定のステップの入力に入る。
 collect: { diff_path: /artifacts/collect/change.diff }
+tree-before: { state: s }
+tree-after: { state: s }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 review__run: { status: done, reason: "", scope: "stub scope", findings: [] }
 defects__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -19,6 +21,7 @@ fixture:
   reached:
     [
       collect,
+      tree-before,
       review__assemble,
       review__run,
       defects__assemble,
@@ -31,6 +34,7 @@ fixture:
       silent-failures__run,
       type-design__assemble,
       type-design__run,
+      tree-after,
       judge__assemble,
       judge__run,
     ]

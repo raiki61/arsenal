@@ -8,8 +8,6 @@ nodes:
   - id: assemble
     script: assemble
     runtime: bun
-    # 作業ツリーを変えないと宣言する。変えたら、Archon がノードを失敗させる（方式設計書の 2.8）。
-    mutates_checkout: false
     with:
       system: [personas/reviewer]
       prompt: [policies/lens, runtime-notes/call-tool, instructions/security]
@@ -26,9 +24,8 @@ nodes:
     model: "@review"
     # security-review は、呼ばれたときに git を打って差分を集めるので、コマンドを実行するツールが要る（検証 22）。
     # Agent は、security-review が誤検知を外す下請けを別の会話で動かすために要る（検証 24）。
-    # コマンドを実行するツールでは書き込めるが、止める仕組みは付けていない。書き込んだら、下の宣言で失敗する（守りが止めるから気づくに下がる訳と、守られない物は、方式設計書の 2.8）。
+    # コマンドを実行するツールでは書き込めるが、止める仕組みは付けていない。書き込んだら、呼ぶ側のワークフローが前後の作業ツリーを比べて気づく（守りが止めるから気づくに下がる訳と、守られない物は、方式設計書の 2.8）。
     allowed_tools: [Read, Grep, Glob, Bash, Agent]
-    mutates_checkout: false
     skills: [security-review]
     systemPrompt: $assemble.output.system
     prompt: |

@@ -1,6 +1,8 @@
 # 目的の文書のパス、集めた変更、目の出力が、判定のステップの入力に入り、AI のノードに届き、判定を返して完了する。
 # 確かめる字は、目的のパスから目の出力の頭までで、3 つの値が見出しを付けて 1 つの入力に入り、目の名前が見出しに付き、目の出力が JSON のまま届くことを見る。
 collect: { diff_path: /artifacts/collect/change.diff }
+tree-before: { state: s }
+tree-after: { state: s }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 review__run:
   { status: done, reason: "", scope: "stub scope", findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] }
@@ -22,6 +24,7 @@ fixture:
   reached:
     [
       collect,
+      tree-before,
       review__assemble,
       review__run,
       defects__assemble,
@@ -34,6 +37,7 @@ fixture:
       silent-failures__run,
       type-design__assemble,
       type-design__run,
+      tree-after,
       judge__assemble,
       judge__run,
     ]

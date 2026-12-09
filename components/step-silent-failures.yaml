@@ -8,8 +8,6 @@ nodes:
   - id: assemble
     script: assemble
     runtime: bun
-    # 作業ツリーを変えないと宣言する。変えたら、Archon がノードを失敗させる（方式設計書の 2.8）。
-    mutates_checkout: false
     with:
       system: [personas/reviewer]
       prompt: [policies/lens, runtime-notes/call-tool, instructions/silent-failures]
@@ -27,7 +25,6 @@ nodes:
     # 役（サブエージェント）は、プラグインを名指しすると、Agent のツールで動かせる（検証 22）。どの役を動かすかは、手順の観点から AI が選ぶ（役の一覧と説明は、Agent のツールが見せる）。役の名前を部品に書かないため。
     # 読むツールと、役を動かすツールだけにする。書くツールが無いので、ファイルを書き換えられない。ツールの制限は、スキルとサブエージェントにも効く（検証 22）。
     allowed_tools: [Read, Grep, Glob, Agent]
-    mutates_checkout: false
     plugins: [pr-review-toolkit@claude-plugins-official]
     systemPrompt: $assemble.output.system
     prompt: |
