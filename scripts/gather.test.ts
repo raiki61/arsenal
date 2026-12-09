@@ -7,15 +7,15 @@ function gather(env: Record<string, string>) {
   return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
 }
 
-test("with: の eyes を、字を変えずに返す", () => {
-  const eyes = '{"review": {"status": "done", "reason": "", "scope": "s", "findings": []}, "security": {"status": "tool-not-called", "reason": "r", "scope": "", "findings": []}}\n';
-  const r = gather({ INPUTS_EYES: eyes });
+test("with: の lenses を、字を変えずに返す", () => {
+  const lenses = '{"review": {"status": "done", "reason": "", "scope": "s", "findings": []}, "security": {"status": "tool-not-called", "reason": "r", "scope": "", "findings": []}}\n';
+  const r = gather({ INPUTS_LENSES: lenses });
   expect(r.code).toBe(0);
-  expect(r.stdout).toBe(eyes);
+  expect(r.stdout).toBe(lenses);
 });
 
-test("eyes が渡されないと、失敗する", () => {
+test("lenses が渡されないと、失敗する", () => {
   const r = gather({});
   expect(r.code).not.toBe(0);
-  expect(r.stderr).toContain("gather: with: eyes was not passed.");
+  expect(r.stderr).toContain("gather: with: lenses was not passed.");
 });

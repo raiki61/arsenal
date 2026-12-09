@@ -1,6 +1,6 @@
 # ステップ「黙った失敗の目」。pr-review-toolkit を名指しし、観点に合う役（silent-failure-hunter）を AI が選んで動かす。
 name: step-silent-failures
-description: One eye for silent failures. Runs the silent-failure-hunter agent of pr-review-toolkit on the change and returns its findings. Reads only.
+description: One lens for silent failures. Runs the silent-failure-hunter agent of pr-review-toolkit on the change and returns its findings. Reads only.
 inputs:
   input: { description: "The change to look at, as the path of a file holding it as a unified diff." }
 returns: run
@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/reviewer]
-      prompt: [policies/eye, runtime-notes/call-tool, instructions/silent-failures]
+      prompt: [policies/lens, runtime-notes/call-tool, instructions/silent-failures]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -32,15 +32,15 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 出力の形の正本は、根の output-types.yaml の札 eye-output である（形の訳もそこ。検査が、同じかを見る）。
-    output_type: eye-output
+    # 出力の形の正本は、根の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
+    output_type: lens
     output_format:
       type: object
       properties:
         status:
           type: string
           enum: [done, not-applicable, tool-not-called]
-          description: "done when the eye looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the eye has a tool and could not call it."
+          description: "done when the lens looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the lens has a tool and could not call it."
         reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
         scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line." }
         findings:

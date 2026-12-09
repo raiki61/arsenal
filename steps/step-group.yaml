@@ -95,12 +95,12 @@ nodes:
                 items:
                   type: object
                   properties:
-                    eye: { type: string }
+                    lens: { type: string }
                     path: { type: string }
                     excerpt: { type: string, pattern: "^[^\\n]*$" }
                     problem: { type: string, pattern: "^[^\\n]*$" }
                     reason: { type: string, pattern: "^[^\\n]*$" }
-                  required: [eye, path, problem, reason]
+                  required: [lens, path, problem, reason]
             required: [key, label, disposition, defer_reason, origin, cause, why_chain, fixes, chosen, findings]
         leverage:
           type: string
@@ -137,11 +137,11 @@ nodes:
           items:
             type: object
             properties:
-              eye: { type: string }
+              lens: { type: string }
               path: { type: string }
               excerpt: { type: string, pattern: "^[^\\n]*$" }
               problem: { type: string, pattern: "^[^\\n]*$" }
               reason: { type: string, pattern: "^[^\\n]*$" }
               why: { type: string, pattern: "^[^\\n]*$", description: "What shows the finding is wrong, in English on one line, with the path of what was read." }
-            required: [eye, path, problem, reason, why]
+            required: [lens, path, problem, reason, why]
       required: [purpose, not_covered, units, leverage, questions, dropped]

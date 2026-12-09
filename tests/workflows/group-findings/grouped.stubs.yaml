@@ -21,7 +21,7 @@ group__run:
       why_chain: ["No test calls sub()."]
       fixes: [{ kind: zero, how: "Swap the operands of sub().", why_not_smaller: "" }]
       chosen: 0
-      findings: [{ eye: review, path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }]
+      findings: [{ lens: review, path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }]
   leverage: "src/a.ts sub() returns the wrong sign"
   questions: []
   dropped: []

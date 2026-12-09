@@ -1,14 +1,14 @@
 # 出力の形の正本。札（Archon の output_type）ごとに、その札を書いたステップの AI のノードが返す形（output_format）を書く。
 # 札を書いたステップは、output_format を、ここの形と同じにする（YAML として読んだ後の形で比べる。検査 step-has-the-shape が見る）。値の意味と書き方の文は、形の description に書く（方式設計書の 2.2 の 4）。
 # Archon は、このファイルを読まない（展開は写さない）。ステップの output_format が、実行の形である。
-eye-output:
+lens:
   type: object
   properties:
     # 道具（スキルか役）を呼べなくても、ノードは失敗しない（検証 22）。そのため、呼べたかを目に返させる。
     status:
       type: string
       enum: [done, not-applicable, tool-not-called]
-      description: "done when the eye looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the eye has a tool and could not call it."
+      description: "done when the lens looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the lens has a tool and could not call it."
     reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
     scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line." }
     findings:

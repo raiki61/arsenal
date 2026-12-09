@@ -33,7 +33,7 @@ const state = hash.digest("hex");
 const before = process.env.INPUTS_BEFORE;
 if (before !== undefined && before !== state)
   throw new Error(
-    "tree-state: the working tree of the target repository changed while the eyes looked at the change (HEAD, status, diff or untracked files). Check what changed with git status and git stash list, put it back, and run again.",
+    "tree-state: the working tree of the target repository changed while the lenses looked at the change (HEAD, status, diff or untracked files). Check what changed with git status and git stash list, put it back, and run again.",
   );
 // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
 process.stdout.write(JSON.stringify({ state }));

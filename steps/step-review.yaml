@@ -31,8 +31,8 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 出力の形の正本は、根の output-types.yaml の札 eye-output である（形の訳もそこ。検査が、同じかを見る）。
-    output_type: eye-output
+    # 出力の形の正本は、根の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
+    output_type: lens
     # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、動かして確かめたときにずれたため。
     output_format:
       type: object
@@ -40,7 +40,7 @@ nodes:
         status:
           type: string
           enum: [done, not-applicable, tool-not-called]
-          description: "done when the eye looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the eye has a tool and could not call it."
+          description: "done when the lens looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the lens has a tool and could not call it."
         reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
         scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line." }
         findings:
