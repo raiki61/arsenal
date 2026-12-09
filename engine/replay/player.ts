@@ -248,11 +248,13 @@ export function player(): void {
       const m = make("div", `msg ${cls}`);
       const b = make("div", "bub");
       const w = make("div", "who");
+      const wf = cls.includes("wf"); // ワークフローが送った物。右に寄せ、札を後ろに付ける
       if (s !== undefined) {
         m.style.setProperty("--c", s.c);
         w.append(make("span", "num", `${s.num} `));
-      }
+      } else if (!wf) w.append(make("span", "role", "AI"));
       w.append(who);
+      if (wf) w.append(make("span", "role", "WORKFLOW"));
       b.append(body);
       m.append(w, b);
       add(m);
@@ -294,9 +296,9 @@ export function player(): void {
       case "fail":
         return add(make("div", "fail", `tool failed: ${it.text}`));
       case "system":
-        return msg("quiet", `workflow → ${n.id} · systemPrompt (rebuilt)`, parts(it.parts), "systemPrompt");
+        return msg("quiet wf", "systemPrompt (rebuilt)", parts(it.parts), "systemPrompt");
       case "prompt": {
-        const m = msg("input", `workflow → ${n.id} · prompt (rebuilt)`, make("div"), "prompt");
+        const m = msg("input wf", "prompt (rebuilt)", make("div"), "prompt");
         m.querySelector(".bub")?.replaceChildren(parts(it.parts, (t, d) => jump(t, d)));
         return m;
       }
@@ -378,12 +380,10 @@ export function player(): void {
       if (fresh && playing) fly(n);
     }
     if (shown === n) {
-      const stick = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 160;
-      const node = bubble(n, it, fresh);
-      if (stick) {
-        if (node instanceof HTMLElement && node.offsetHeight > thread.clientHeight * 0.7) reveal(node);
-        else thread.scrollTop = thread.scrollHeight;
-      }
+      // Follow が入っていれば、いつも一番下へ送る。入っていなければ、一番下の近くに居る人だけを送る（長い文の頭に合わせると、以後は付いていかなくなった）
+      const near = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 160;
+      bubble(n, it, fresh);
+      if (follow || near) thread.scrollTop = thread.scrollHeight;
     }
   };
   // 出力が、図の線の上を、受け取るステップへ渡る。線の折れ目は、データから引く。
