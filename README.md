@@ -2,13 +2,13 @@
 
 仕事をワークフローにして AI に回させ、使うほど貯まる武器庫
 
-ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更のレビューをする `review-change`）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。ファセットとも呼ぶ。`facets/` の Markdown）。
+ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更のレビューをする `review-change`）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。`materials/` の Markdown）。
 
 ワークフローを読んだり足したりするときに触るのは、次の置き場である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
 
-- `workflows/`: ワークフロー
-- `steps/`: ステップ
-- `facets/`: 部品
+- `weapons/`: ワークフロー
+- `components/`: ステップ（AI に 1 回仕事をさせる単位。Claude Code のプラグインの中身ではない）
+- `materials/`: 部品
 - `scripts/`: スクリプト（AI を呼ばない処理。例: 差分を集める `collect.ts`）
 - `tests/`: 答えの例（AI を呼ばずに配線を確かめる）
 - `aliases.yaml`: モデルの別名（ステップの `model` が指す、モデルと effort の組）
@@ -75,7 +75,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
    質問で止まるワークフローでは、このコマンドが質問で戻る。`workflow attention --json` で質問を取り、`workflow respond <実行 ID> <選択肢の ID> "<コメント>"` で回答して、もう一度待つ（どちらも起動スクリプトに続けて打つ）。
 
-3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。指摘は `result.value.findings` の配列に入る（形は `steps/step-review.yaml` の `output_format`）。`--project-of` は、実行 ID からその実行のプロジェクトを引く指定で、付けないと失敗する。そのため、同じ実行 ID を 2 か所に渡す。
+3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。指摘は `result.value.findings` の配列に入る（形は `components/step-review.yaml` の `output_format`）。`--project-of` は、実行 ID からその実行のプロジェクトを引く指定で、付けないと失敗する。そのため、同じ実行 ID を 2 か所に渡す。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
@@ -85,10 +85,10 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 ワークフローを足すときに書くのは、次の置き場（答えの例を含む）である。例は、いまある `review-change` を写して直すと早い。足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする（会話から使うプラグインとして入った写しは、書き換えない。merge は arsenal のオーナーが決める）。先に `bun install --cwd dev` を 1 回打つ（検査の道具が `dev/` に入る）。
 
-1. 部品を足す。AI に渡す文を、`facets/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
-2. ステップを足す。AI に 1 回仕事をさせる単位（`steps/step-<名前>.yaml`）と、その答えの例（`tests/steps/step-<名前>/assembled.stubs.yaml`）を、`bun run --cwd dev new-step step-<名前>` で作る。形は決まっているので、人が書く所（説明の文、並べる部品、`model`、`allowed_tools`、`output_format`）だけが `TODO` や空の値になっていて、その場所の一覧は、作られた各ファイルの 1 行目のコメントにある。そこを埋める（書き方は組み立ての仕様の 2 章。埋めた例は `steps/step-review.yaml`）。`output_format` を埋めたら、答えの例（`assembled.stubs.yaml`）の `run:` の行（AI の答えの代わりの値）も、`output_format` に書いた項目の形の値に直す（例: 項目が `findings` の並びなら `run: { findings: [] }`。直さないと `workflow-test` が失敗する）。新しいモデルの別名が要るときは、`aliases.yaml` に、今ある別名の行を写して足す（`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない）。
-3. ワークフローを足す。`workflows/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。`workflows/review-change.yaml` を写して直す（組み立ての仕様の 5 章）。AI を呼ばない処理（差分を集める、合否を判定する）は、`scripts/<名前>.ts` に書き、`script: <名前>` で呼ぶ。そのテストは、スクリプトの隣に置く（例: `scripts/collect.test.ts`）。
-4. ワークフローの答えの例を足す。AI の答えの代わりの値を、`tests/workflows/<名前>/` に置く。`tests/workflows/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章。ステップの答えの例は、手順 2 で作ってある）。
+1. 部品を足す。AI に渡す文を、`materials/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
+2. ステップを足す。AI に 1 回仕事をさせる単位（`components/step-<名前>.yaml`）と、その答えの例（`tests/components/step-<名前>/assembled.stubs.yaml`）を、`bun run --cwd dev new-step step-<名前>` で作る。形は決まっているので、人が書く所（説明の文、並べる部品、`model`、`allowed_tools`、`output_format`）だけが `TODO` や空の値になっていて、その場所の一覧は、作られた各ファイルの 1 行目のコメントにある。そこを埋める（書き方は組み立ての仕様の 2 章。埋めた例は `components/step-review.yaml`）。`output_format` を埋めたら、答えの例（`assembled.stubs.yaml`）の `run:` の行（AI の答えの代わりの値）も、`output_format` に書いた項目の形の値に直す（例: 項目が `findings` の並びなら `run: { findings: [] }`。直さないと `workflow-test` が失敗する）。新しいモデルの別名が要るときは、`aliases.yaml` に、今ある別名の行を写して足す（`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない）。
+3. ワークフローを足す。`weapons/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。`weapons/review-change.yaml` を写して直す（組み立ての仕様の 5 章）。AI を呼ばない処理（差分を集める、合否を判定する）は、`scripts/<名前>.ts` に書き、`script: <名前>` で呼ぶ。そのテストは、スクリプトの隣に置く（例: `scripts/collect.test.ts`）。
+4. ワークフローの答えの例を足す。AI の答えの代わりの値を、`tests/weapons/<名前>/` に置く。`tests/weapons/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章。ステップの答えの例は、手順 2 で作ってある）。
 
 書く場所と書き方が、上の手順と仕様に無いときは、[方式設計書](docs/design.md) の「設計の考え方」で決める。決められないときは、近い所に置かずに止める。
 
@@ -101,7 +101,7 @@ bun run --cwd dev workflow-test  # Archon（上の「必要なもの」で入れ
 
 ## 動かないとき
 
-- `check` が失敗する: 整形の違いだけなら、`bun run --cwd dev fix` で直る。arsenal の検査は、`error[<検査の名前>]` の行と `直し方:` の文を出すので、それに従う（Biome、`tsc`、rumdl は、それぞれの道具の形で出す）。ステップの形が型（組み立ての仕様の 2 章）と違うときは `error[step-has-the-shape]` が出て、ファイル名の後の括弧に、違うキーとその違いが出る（例: `steps/step-x.yaml（nodes.1.context: 無い）`）。
+- `check` が失敗する: 整形の違いだけなら、`bun run --cwd dev fix` で直る。arsenal の検査は、`error[<検査の名前>]` の行と `直し方:` の文を出すので、それに従う（Biome、`tsc`、rumdl は、それぞれの道具の形で出す）。ステップの形が型（組み立ての仕様の 2 章）と違うときは `error[step-has-the-shape]` が出て、ファイル名の後の括弧に、違うキーとその違いが出る（例: `components/step-x.yaml（nodes.1.context: 無い）`）。
 - `workflow-test` が失敗する: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` が落ちたら、確かめた字がノードに届いていない。ステップの例なら、ステップの `with:` に部品を並べ忘れていないかを見る（並べていない部品は、検査では見つからない）。ワークフローの例なら、ワークフローの `with:` の入力の配線を見る。`failed to load` は、無いステップ、スクリプト、`returns:` の id を指している（`returns:` は、組み立ての仕様の 5 章）。
 - 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。`archon` を直に打つと、専用フォルダ（`~/.arsenal/archon-home/`）ではなく `~/.archon/` に入る。
 - 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）を見る。版の比べ方は 6 章、置き場の決まりは 3 章にある。版が違うときは、出た 1 行で入れ直す（「必要なもの」）。
