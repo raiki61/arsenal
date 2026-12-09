@@ -118,7 +118,9 @@ export function player(): void {
             .join("\n")}</pre>`;
         return esc(part)
           .replace(/((?:^\|.*\|[ \t]*\n?){2,})/gm, (t) => `<span class="tbl">${t.replace(/\n$/, "")}</span>\n`)
-          .replace(/^(#{1,6}) +(.*)$/gm, '<span class="h">$2</span>')
+          .replace(/\n*^(#{1,6}) +(.*)$\n*/gm, '<span class="h">$2</span>')
+          .replace(/^( *)([-*] .*)$\n?/gm, (_, sp: string, t: string) => `<span class="li" style="margin-left:${sp.length * 0.55}em">${t}</span>`)
+          .replace(/\n{2,}/g, '<span class="gap"></span>')
           .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
           .replace(/`([^`\n]+)`/g, "<code>$1</code>");
       })
@@ -162,7 +164,7 @@ export function player(): void {
         chips.append(chip(k, x === null || x === undefined || x === "" ? "—" : String(x)));
         continue;
       }
-      const f = make("div", "f");
+      const f = make("div", `f${typeof x === "object" ? " nest" : ""}`);
       f.append(make("div", `k${typeof x === "object" ? " sec" : ""}`, k + (Array.isArray(x) ? ` (${x.length})` : "")), value(x));
       o.append(f);
     }
@@ -179,7 +181,7 @@ export function player(): void {
       : "";
 
   // ---- 下請け: 頼んだ順に番号を付け、頼みの id で引く ----
-  const NUM = "①②③④⑤⑥⑦⑧⑨";
+  const NUM = "123456789";
   const HUES = ["#4f46e5", "#0891b2", "#c026d3", "#ca8a04", "#059669", "#e11d48"];
   const sub = (n: View, id: string) => {
     const i = n.asks.findIndex((it) => it.id === id);
@@ -244,17 +246,20 @@ export function player(): void {
       b.onclick = () => reveal(node);
       jumps.append(b);
     };
-    const msg = (cls: string, who: string, body: Element, tag?: string, s?: { num: string; c: string }) => {
+    // 通の頭: 送り手の札、誰か、始まりからの時刻。role は、AI の札の代わりに付ける札（色の名前と字）
+    const msg = (cls: string, who: string, body: Element, tag?: string, s?: { num: string; c: string }, role?: [string, string]) => {
       const m = make("div", `msg ${cls}`);
       const b = make("div", "bub");
       const w = make("div", "who");
       const wf = cls.includes("wf"); // ワークフローが送った物。右に寄せ、札を後ろに付ける
+      const out = cls.includes("out");
       if (s !== undefined) {
         m.style.setProperty("--c", s.c);
-        w.append(make("span", "num", `${s.num} `));
-      } else if (!wf) w.append(make("span", "role", "AI"));
-      w.append(who);
+        w.append(make("span", `role sa${out ? " to" : ""}`, out ? "TO SUB-AGENT" : "FROM SUB-AGENT"), make("span", "disc", s.num));
+      } else if (!wf) w.append(make("span", `role${role === undefined ? "" : ` ${role[0]}`}`, role?.[1] ?? "AI"));
+      w.append(make("span", "", who));
       if (wf) w.append(make("span", "role", "WORKFLOW"));
+      w.append(make("span", "when", `+${clock(it.t)}`));
       b.append(body);
       m.append(w, b);
       add(m);
@@ -269,19 +274,26 @@ export function player(): void {
       case "tool": {
         let g = thread.lastElementChild;
         if (g === null || !g.classList.contains("tools")) g = add(make("div", "tools"));
+        // 表の 1 行: 時刻、呼んだ下請け、道具、引数。引数がパスなら、フォルダを薄く、ファイル名を濃く
         const row = make("div");
+        row.append(make("span", "at", `+${clock(it.t)}`));
         if (it.by !== undefined) {
           const s = sub(n, it.by);
-          const by = make("span", "by", `${s.num} `);
+          const by = make("span", "disc", s.num);
           by.style.setProperty("--c", s.c);
           by.title = s.name;
           row.append(by);
         } else if (it.unsure) {
-          const by = make("span", "by", "? ");
+          const by = make("span", "disc", "?");
+          by.style.setProperty("--c", "#94a3b8");
           by.title = "A sub-agent was running. The log does not say whose call this is.";
           row.append(by);
-        }
-        row.append(make("span", "tn", `${it.name}  `), document.createTextNode(it.line));
+        } else row.append(make("span"));
+        const arg = make("span", "arg");
+        const cut = /^[~/.][^\s]*\/[^\s/]+$/.test(it.line) ? it.line.lastIndexOf("/") + 1 : 0;
+        if (cut > 0) arg.append(make("span", "dir", it.line.slice(0, cut)), make("span", "base", it.line.slice(cut)));
+        else arg.append(it.line);
+        row.append(make("span", "tn", it.name), arg);
         g.append(row);
         return undefined;
       }
@@ -308,18 +320,20 @@ export function player(): void {
         return msg("out", `${n.id} → skill ${it.name}`, md(it.text === "" ? "(no arguments)" : it.text), "skill");
       case "ask": {
         const s = sub(n, it.id);
-        return msg("out sub", `${n.id} → sub-agent: ${s.name}`, md(it.text), `ask ${s.num}`, s);
+        return msg("out sub", `${n.id} asked ${s.name}`, md(it.text), `ask ${s.num} ${s.name}`, s);
       }
       case "reply": {
         const s = sub(n, it.id);
-        return msg("in sub", `sub-agent: ${s.name} → ${n.id}`, md(it.text), `reply ${s.num}`, s);
+        return msg("in sub", `${s.name} replied`, md(it.text), `reply ${s.num} ${s.name}`, s);
       }
       case "out":
         return msg(
           "answer",
-          `${n.id} — output${handed()}${it.truncated ? " (cut short in the run's records)" : ""}`,
+          `${n.id}${handed()}${it.truncated ? " (cut short in the run's records)" : ""}`,
           it.value !== undefined ? value(it.value) : md(`\`\`\`\n${it.text}\n\`\`\``),
           "output",
+          undefined,
+          ["ans", "OUTPUT"],
         );
       case "wait": {
         const w = add(make("div", "lull"));
@@ -329,7 +343,14 @@ export function player(): void {
       case "answer": {
         const all = n.items.filter((x) => x.k === "answer");
         const nth = all.length > 1 ? ` ${all.indexOf(it) + 1} of ${all.length}${it.used ? " (the one the workflow used)" : " (not the one the workflow used)"}` : "";
-        return msg("answer", `${n.id} — answer${nth}${count(it.value) === "" ? "" : ` · ${count(it.value)}`}${handed()}`, value(it.value), `answer${all.length > 1 ? ` ${all.indexOf(it) + 1}` : ""}`);
+        return msg(
+          "answer",
+          `${n.id}${nth}${count(it.value) === "" ? "" : ` · ${count(it.value)}`}${handed()}`,
+          value(it.value),
+          `answer${all.length > 1 ? ` ${all.indexOf(it) + 1}` : ""}`,
+          undefined,
+          [all.length > 1 && !it.used ? "old" : "ans", "ANSWER"],
+        );
       }
     }
   };
