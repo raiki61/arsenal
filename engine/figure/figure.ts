@@ -18,41 +18,56 @@ export const FLOWS = "docs/flows"; // 図の置き場。中身は全部ここで
 
 type Node = Record<string, unknown> & { id: string; depends_on?: string[] };
 type Doc = { description?: string; inputs?: Record<string, unknown>; returns: string; nodes: Node[] };
-type Card = { w: number; h: number; draw: (x: number, y: number) => string; dialog?: string }; // dialog は、HTML 版でカードを押すと開く中身
+type Card = { w: number; h: number; draw: (x: number, y: number) => string; dialog?: string; kind?: "step" | "script" }; // dialog は、HTML 版でカードを押すと開く中身
 type Point = { x: number; y: number };
 type Aliases = Record<string, Record<string, string>>;
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when:、loop_group: など）が来たら、黙って落とさずに止め、ここを広げる。
 const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "runtime", "with", "output_format"]);
 
 // ---- 描き方 ----
-const COLOR: Record<keyof typeof KINDS, string> = { personas: "#7c4dff", knowledge: "#0091ea", policies: "#00a86b", instructions: "#ff6d00", "runtime-notes": "#8d6e63" };
+const COLOR: Record<keyof typeof KINDS, string> = { personas: "#8b5cf6", knowledge: "#0ea5e9", policies: "#10b981", instructions: "#f59e0b", "runtime-notes": "#64748b" };
+// 色の決まり。図と HTML で同じ物を使う。
+const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5" };
+const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
 const esc = (body: string) => body.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
 const anchor = (id: string) => `step-${id.replaceAll("/", "-")}`;
-const FRAME = { top: 44, side: 16 }; // 呼んだワークフローの枠の、見出しと余白
-
-const pill = (label: string): Card => {
-  const w = Math.max(90, width(label, 13) + 32);
+const HEAD = 104; // 図の頭の見出しの高さ
+const FRAME = { top: 48, side: 18 }; // 呼んだワークフローの枠の、見出しと余白
+const card = (x: number, y: number, w: number, h: number) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#fff" stroke="${INK.line}" filter="url(#lift)"/>`;
+const chip = (x: number, y: number, label: string, fill: string, color: string, px = 10) => {
+  const w = width(label, px) + 14;
   return {
     w,
-    h: 34,
-    draw: (x, y) => `<rect x="${x}" y="${y}" width="${w}" height="34" rx="17" fill="#3949ab"/>${text(x + w / 2, y + 22, label, 'text-anchor="middle" fill="#fff" font-size="13" font-weight="600"')}`,
+    svg: `<rect x="${x}" y="${y}" width="${w}" height="18" rx="6" fill="${fill}"/>${text(x + w / 2, y + 12.5, label, `text-anchor="middle" font-size="${px}" font-weight="600" fill="${color}"`)}`,
+  };
+};
+
+const pill = (label: string): Card => {
+  const w = Math.max(96, width(label, 12.5) + 36);
+  return {
+    w,
+    h: 32,
+    draw: (x, y) =>
+      `<rect x="${x}" y="${y}" width="${w}" height="32" rx="16" fill="${INK.accent}"/>${text(x + w / 2, y + 20.5, label, 'text-anchor="middle" fill="#fff" font-size="12.5" font-weight="600"')}`,
   };
 };
 const scriptCard = (id: string, script: string): Card => {
   const sub = `スクリプト ${script}`;
-  const w = Math.max(170, width(id, 13) + 60, width(sub, 11) + 40);
+  const w = Math.max(180, width(id, 13) + 76, width(sub, 11) + 76);
   const draw = (x: number, y: number) =>
-    `<rect x="${x}" y="${y}" width="${w}" height="52" rx="10" fill="#fff" stroke="#c9d3dd"/><rect x="${x}" y="${y}" width="6" height="52" rx="3" fill="#90a4ae"/>` +
-    text(x + 18, y + 22, id, 'font-size="13" font-weight="700" fill="#263238"') +
-    text(x + 18, y + 40, sub, 'font-size="11" fill="#78909c"');
-  return { w, h: 52, draw };
+    card(x, y, w, 54) +
+    `<rect x="${x + 14}" y="${y + 13}" width="28" height="28" rx="8" fill="${INK.soft}"/>` +
+    text(x + 28, y + 31, "{ }", `text-anchor="middle" font-size="11" font-weight="700" fill="${INK.muted}"`) +
+    text(x + 54, y + 24, id, `font-size="13" font-weight="700" fill="${INK.strong}"`) +
+    text(x + 54, y + 41, sub, `font-size="11" fill="${INK.muted}"`);
+  return { w, h: 54, draw, kind: "script" };
 };
 const frame = (x: number, y: number, w: number, h: number, id: string, workflow: string) =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#eef1f8" stroke="#7986cb" stroke-dasharray="6 4"/>` +
-  text(x + FRAME.side, y + 20, `ワークフロー ${workflow} を呼ぶ`, 'font-size="12" font-weight="700" fill="#3949ab"') +
-  text(x + FRAME.side, y + 35, id, 'font-size="10.5" fill="#7986cb"');
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="#eef2ff" fill-opacity="0.6" stroke="#c7d2fe" stroke-dasharray="5 5"/>` +
+  text(x + FRAME.side, y + 22, `ワークフロー ${workflow} を呼ぶ`, 'font-size="12" font-weight="700" fill="#4338ca"') +
+  text(x + FRAME.side, y + 38, id, 'font-size="10.5" fill="#818cf8"');
 
 // ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚に描く。
 // AI に渡る文は、展開した形（pack）で、そのスクリプトを Archon と同じ渡し方（PACK_DIR と、with: の値を JSON にした INPUTS_<名前>）で動かして作る。
@@ -70,41 +85,41 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, pack: st
   }));
   const alias = aliases[run.model];
   if (alias === undefined) throw new Error(`${step}: モデルの別名 ${run.model} が aliases.yaml に無い`);
-  const model = `AI  ${alias.model} · effort ${alias.effort ?? "-"}`;
+  const model = `${alias.model} · effort ${alias.effort ?? "-"}`;
   const detail = [run.model, (run.allowed_tools ?? []).join(" / "), ...(run.context === "fresh" ? ["新しい会話"] : [])].join("  ·  ");
   const rows = groups.reduce((sum, group) => sum + 1 + group.materials.length, 0);
   const w = Math.max(
     280,
-    width(id, 15) + width(step, 11) + 50,
-    width(model, 12) + 50,
+    width(id, 15) + width(step, 10) + 70,
+    width(model, 12) + 80,
     width(detail, 10.5) + 50,
     ...groups.flatMap((group) => group.materials.map((m) => width(m.name, 11.5) + width(m.label, 10) + 60)),
   );
-  const h = 48 + rows * 22 + 58;
+  const h = 52 + rows * 24 + 64;
   const draw = (x: number, y: number) => {
+    const tag = chip(0, 0, step, INK.soft, INK.muted, 10);
     const out = [
       `<a href="#${anchor(id)}">`,
-      `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#fff" stroke="#d0d7e2"/>`,
-      `<path d="M${x} ${y + 12} a12 12 0 0 1 12 -12 h${w - 24} a12 12 0 0 1 12 12 v24 h-${w} z" fill="#263238"/>`,
-      text(x + 14, y + 24, id, 'font-size="15" font-weight="700" fill="#fff"'),
-      text(x + w - 12, y + 24, step, 'text-anchor="end" font-size="11" fill="#b0bec5"'),
+      card(x, y, w, h),
+      text(x + 16, y + 28, id, `font-size="15" font-weight="700" fill="${INK.strong}"`),
+      chip(x + w - 14 - tag.w, y + 14, step, INK.soft, INK.muted, 10).svg,
+      `<line x1="${x + 16}" y1="${y + 44}" x2="${x + w - 16}" y2="${y + 44}" stroke="${INK.soft}"/>`,
     ];
-    let top = y + 48;
+    let top = y + 52;
     for (const group of groups) {
-      out.push(text(x + 14, top + 12, `部品を並べる順（${group.key}）`, 'font-size="10" fill="#90a4ae"'));
-      top += 22;
+      out.push(text(x + 16, top + 13, `${group.key.toUpperCase()}  ·  並べる順`, `font-size="9.5" font-weight="600" letter-spacing="1" fill="${INK.faint}"`));
+      top += 24;
       for (const m of group.materials) {
-        const lw = width(m.label, 10) + 12;
-        out.push(`<rect x="${x + 14}" y="${top}" width="${lw}" height="18" rx="9" fill="${m.color}"/>`);
-        out.push(text(x + 14 + lw / 2, top + 13, m.label, 'text-anchor="middle" font-size="10" fill="#fff" font-weight="700"'));
-        out.push(text(x + 22 + lw, top + 13, m.name, 'font-size="11.5" fill="#37474f"'));
-        top += 22;
+        const badge = chip(x + 16, top, m.label, `${m.color}1f`, m.color, 10);
+        out.push(badge.svg, text(x + 24 + badge.w, top + 13, m.name, `font-size="11.5" fill="${INK.body}"`));
+        top += 24;
       }
     }
-    top += 8;
-    out.push(`<rect x="${x + 10}" y="${top}" width="${w - 20}" height="40" rx="8" fill="#fff3f0" stroke="#ffccbc"/>`);
-    out.push(text(x + 22, top + 17, model, 'font-size="12" font-weight="700" fill="#d84315"'));
-    out.push(text(x + 22, top + 32, detail, 'font-size="10.5" fill="#8d6e63"'), "</a>");
+    top += 6;
+    out.push(`<rect x="${x + 12}" y="${top}" width="${w - 24}" height="44" rx="10" fill="#f5f3ff" stroke="#ede9fe"/>`);
+    out.push(chip(x + 22, top + 8, "AI", "#7c3aed", "#fff", 9.5).svg);
+    out.push(text(x + 52, top + 20.5, model, 'font-size="12" font-weight="700" fill="#4c1d95"'));
+    out.push(text(x + 22, top + 37, detail, 'font-size="10.5" fill="#7c3aed"'), "</a>");
     return out.join("");
   };
   // AI に渡る文。スクリプトの出力（$<id>.output.<欄>）は、動かした結果で埋める。ほかの $ の記号は、動かすときに入る値なので、置き札にする。
@@ -126,8 +141,8 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, pack: st
       .join("");
   const shown = [...(run.systemPrompt === undefined ? [] : [["systemPrompt", run.systemPrompt]]), ["prompt", run.prompt]] as [string, string][];
   const body = shown.map(([key, template]) => `<h3>${key}</h3>\n<pre>${fill(template)}</pre>`).join("\n");
-  const close = '<form method="dialog"><button type="submit">閉じる</button></form>';
-  return { w, h, draw, dialog: `<dialog id="${anchor(id)}">\n${close}\n<h2>${esc(id)}（${esc(step)}）</h2>\n${body}\n</dialog>` };
+  const head = `<header><h2>${esc(id)}<small>${esc(step)}</small></h2><form method="dialog"><button type="submit" aria-label="閉じる">×</button></form></header>`;
+  return { w, h, draw, kind: "step", dialog: `<dialog id="${anchor(id)}">\n${head}\n<section>\n${body}\n</section>\n</dialog>` };
 }
 
 // 線の折れ目を丸める。
@@ -212,7 +227,12 @@ export async function render(repo: string, workflow: string, pack: string): Prom
   };
   const graph = await new ELK().layout(input);
   // 位置は、親の箱からの相対で返る。根からの位置に直して描く。線の位置は、線を置いた箱（container）からの相対で返る。
-  const [dx, dy] = [20, 70]; // 見出しの分だけ下げる
+  const summary = String(doc.description ?? "").split(". ")[0] ?? "";
+  const count = (kind: Card["kind"]) => [...cards.values()].filter((card) => card.kind === kind).length;
+  const stats = [`ステップ ${count("step")}`, `スクリプト ${count("script")}`, ...(frames.size > 0 ? [`呼ぶワークフロー ${frames.size}`] : [])];
+  const statsWidth = stats.reduce((sum, label) => sum + width(label, 11) + 22, 0);
+  const w = Math.max((graph.width ?? 0) + 56, width(summary, 12.5) + 64, width(workflow, 26) + statsWidth + 96);
+  const [dx, dy] = [(w - (graph.width ?? 0)) / 2, HEAD]; // 図は横の真ん中に置き、見出しの分だけ下げる
   const origin = new Map<string, Point>([["root", { x: dx, y: dy }]]);
   const shapes: string[] = [];
   const boxes: string[] = [];
@@ -237,18 +257,32 @@ export async function render(repo: string, workflow: string, pack: string): Prom
     if (at === undefined) throw new Error(`${workflow}: 線 ${edge.id} を置いた箱 ${container} の位置が無い`);
     const shift = (p: Point) => ({ x: p.x + at.x, y: p.y + at.y });
     return (edge.sections ?? []).map(
-      (s) => `<path d="${path([s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map(shift))}" fill="none" stroke="#90a4ae" stroke-width="1.6" marker-end="url(#ar)"/>`,
+      (s) => `<path d="${path([s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map(shift))}" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>`,
     );
   });
-  const summary = String(doc.description ?? "").split(". ")[0] ?? "";
-  const [w, h] = [Math.max((graph.width ?? 0) + 40, width(summary, 11) + 40, width(workflow, 18) + 40), (graph.height ?? 0) + 90];
+  const h = (graph.height ?? 0) + HEAD + 40;
+  let right = w - 28;
+  const badges = [...stats].reverse().map((label) => {
+    const bw = width(label, 11) + 16;
+    right -= bw;
+    const out = `<rect x="${right}" y="34" width="${bw}" height="24" rx="12" fill="#fff" stroke="${INK.line}"/>${text(right + bw / 2, 50, label, `text-anchor="middle" font-size="11" font-weight="500" fill="${INK.body}"`)}`;
+    right -= 6;
+    return out;
+  });
   const svg = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="'Noto Sans JP','Hiragino Sans',sans-serif">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${FONT}">`,
     `<title>${esc(`${workflow} の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）`)}</title>`,
-    `<defs><marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#90a4ae"/></marker></defs>`,
-    `<rect width="100%" height="100%" fill="#f5f7fa"/>`,
-    text(20, 32, workflow, 'font-size="18" font-weight="800" fill="#1a237e"'),
-    text(20, 52, summary, 'font-size="11" fill="#78909c"'),
+    "<defs>",
+    `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="${INK.faint}"/></marker>`,
+    `<pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="${INK.line}"/></pattern>`,
+    '<filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter>',
+    "</defs>",
+    '<rect width="100%" height="100%" fill="#f8fafc"/>',
+    '<rect width="100%" height="100%" fill="url(#dots)"/>',
+    text(28, 34, "WORKFLOW", `font-size="10.5" font-weight="700" letter-spacing="2.5" fill="${INK.accent}"`),
+    text(28, 64, workflow, `font-size="26" font-weight="800" letter-spacing="-0.5" fill="${INK.strong}"`),
+    ...badges,
+    text(28, 86, summary, `font-size="12.5" fill="${INK.muted}"`),
     ...shapes,
     ...lines,
     ...boxes,
@@ -260,9 +294,20 @@ export async function render(repo: string, workflow: string, pack: string): Prom
     "<!doctype html>",
     '<html lang="ja">',
     `<head><meta charset="utf-8"><title>${esc(workflow)} の流れの図</title>`,
-    "<style>body{font-family:'Noto Sans JP','Hiragino Sans',sans-serif;margin:16px;color:#263238}pre{white-space:pre-wrap;background:#f5f7fa;padding:12px;border-radius:8px}mark{background:#ffe0b2}dialog{width:min(900px,90vw);max-height:85vh;border:none;border-radius:12px;box-shadow:0 8px 32px #0004}dialog::backdrop{background:#0006}dialog form{position:sticky;top:0;text-align:right}svg a{cursor:pointer}</style></head>",
+    `<style>body{font-family:${FONT};margin:0;background:#f8fafc;color:${INK.strong}}body>svg{display:block;margin:0 auto;max-width:100%;height:auto}` +
+      `.hint{position:fixed;right:20px;bottom:20px;background:${INK.strong};color:#e2e8f0;font-size:12px;padding:9px 16px;border-radius:999px;box-shadow:0 8px 24px #0f172a33}` +
+      `svg a{cursor:pointer}svg a rect:first-of-type{transition:stroke .15s}svg a:hover rect:first-of-type{stroke:${INK.accent};stroke-width:1.5}` +
+      `dialog{width:min(920px,92vw);max-height:86vh;padding:0;border:1px solid ${INK.line};border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:${INK.strong}}` +
+      `dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}` +
+      `dialog header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid ${INK.line}}` +
+      `dialog header h2{margin:0;font-size:17px;font-weight:700}dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:${INK.soft};color:${INK.muted};font-size:12px;font-weight:600}` +
+      `dialog header button{border:none;background:${INK.soft};color:${INK.muted};font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}dialog header button:hover{background:${INK.line};color:${INK.strong}}` +
+      `dialog section{padding:6px 22px 22px}dialog h3{font-size:11px;font-weight:700;letter-spacing:.5px;color:${INK.faint};margin:20px 0 8px}` +
+      `pre{margin:0;white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:${INK.body};background:#f8fafc;padding:16px 18px;border-radius:12px;border:1px solid ${INK.line}}` +
+      `mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}</style></head>`,
     "<body>",
-    `<p>${esc(`${FLOWS}/${workflow}.html`)}: engine/figure/figure.ts が YAML から作る。手で直さない。ステップのカードを押すと、そのステップの AI に渡る文が、図の上に重なって開く（閉じるボタンか Esc で閉じる）。<mark>色の付いた記号</mark>は、動かすときに入る値である。</p>`,
+    `<!-- ${FLOWS}/${workflow}.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
+    '<div class="hint">ステップのカードを押すと、AI に渡る文が開く　<mark>印</mark> は動かすときに入る値</div>',
     svg,
     ...dialogs,
     "<script>for(const a of document.querySelectorAll('svg a')){a.addEventListener('click',(e)=>{const d=document.getElementById(a.getAttribute('href').slice(1));if(d instanceof HTMLDialogElement){e.preventDefault();d.showModal();}});}</script>",
