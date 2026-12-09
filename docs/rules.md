@@ -228,11 +228,11 @@ arsenal の前に作ったワークフローの仕組み（以下、旧ファク
 - JSON: 整形と静的検査は `biome.jsonc`
 - YAML: 整形と、重複したキーは `biome.jsonc`。ワークフロー、ステップ、答えの例の形は、起動のときの展開が止める（[起動スクリプトの仕様](specs/launch.md) の 3 章）
 - Markdown: 整形は `biome.jsonc`、書式とリンク切れは `.rumdl.toml`（rumdl）。部品（`materials/`）も対象である
-- SVG（文書の図）と HTML（流れの図）: 静的検査は `biome.jsonc`（HTML の規則が当たる）。整形は、Biome が対象にしない。流れの図（`docs/flows/`）が YAML から作り直した図と同じかは、`engine/figure/figure.ts` が見る（`check` の最後。直すのは `fix`）
+- SVG（文書の図）と HTML（流れの図）: 静的検査は `biome.jsonc`（HTML の規則が当たる）。整形は、Biome が対象にしない
 - TOML（`.rumdl.toml`）: 整形と書式の検査はしない。書き間違いは rumdl が止める（訳は設定）
 - GitHub Actions の定義（`.github/workflows/`）: 整形と、YAML として読めない書き間違いは `biome.jsonc`。キーの名前や、シェルの行の書き間違いの検査はしていない（下の「まだ検査にしていないもの」）
 
-自作の検査（置けるファイルの形、書いてはいけない語、名指しの向き、行数の上限、ステップの YAML の構造）は、`engine/lint/rules.ts` の `rules` の配列が正本である。
+自作の検査（置けるファイルの形、書いてはいけない語、名指しの向き、行数の上限、ステップの YAML の構造）は、`engine/lint/rules.ts` の `rules` の配列が正本である。ほかに 1 つ、流れの図（`docs/flows/`）が YAML から作り直した図と同じかを、`engine/figure/figure.ts` が `check` の最後で見る（直すのは `fix`）。`rules` の 4 つの形（置ける形、語、行数、YAML の構造）のどれでもなく、図を作るコードそのものと比べるので、足した訳、根拠の事実、外す条件は、`figure.ts` の頭のコメントに書いた。
 
 action をコミットの SHA で固定することは、検査ではなく、GitHub のリポジトリの設定で強制している（[リポジトリの設定](repo-settings.md)）。固定していない action を使う GitHub Actions のワークフローは、実行時に失敗する。
 
