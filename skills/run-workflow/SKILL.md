@@ -80,6 +80,6 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow result <実行 ID>
 mkdir -p ~/.arsenal/replays && bun "${CLAUDE_PLUGIN_ROOT}/engine/replay/replay.ts" <実行 ID> > ~/.arsenal/replays/<実行 ID>.html
 ```
 
-- 実行 ID は、会話の中で動かした実行の物を使う。分からなければ省く。省くと、いまの場所のプロジェクトの直近の実行になり、選んだ実行 ID が標準エラーに出る（ファイルの名前は、その ID にする）。
+- 実行 ID は、会話の中で動かした実行の物を使う。分からなければ、先に `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow runs --json --limit 1` を打ち、出力の `runs[0].id`（いまの場所のプロジェクトの直近の実行）を使う。
 - 書き出した HTML の絶対パスを返す。1 枚で完結していて、ほかのファイルを読まずに開ける。
 - 失敗したら、出力の文をそのまま使う人に見せて止まる。実行が終わってから日が経った物（既定で 14 日）は、Archon が記録を消しているので作れない。
