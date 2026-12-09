@@ -29,7 +29,7 @@ Archon は、次の 1 行で入れる。`<arsenal>` は arsenal の場所であ�
 bun "<arsenal>/engine/launch/install-archon.ts"
 ```
 
-固定した版を取得し、SHA-256 を照合してから `~/.local/bin/archon`（Windows は `archon.exe`）に置く。照合に失敗すると、置かずに止まる。`~/.local/bin` は、`PATH` に入れておく。入れられるのは、`ARCHON_VERSION` に行のある OS と CPU だけである。ほかでは、入れずに止まる。Linux の arm64 では、AI を呼ぶ所まで確かめた。macOS と Windows で CI が確かめているのは、入れる所から答えの例（AI を呼ばない）までで、AI を呼ぶ所は確かめていない（[検証記録](docs/trials.md) の検証 20）。
+固定した版を取得し、SHA-256 を照合してから `~/.local/bin/archon`（Windows は `archon.exe`）に置く。照合に失敗すると、置かずに止まる。`~/.local/bin` は、`PATH` に入れておく。入れられるのは、`ARCHON_VERSION` に行のある OS と CPU だけである。ほかでは、入れずに止まる。Linux の arm64 では、AI を呼ぶ所まで確かめた。macOS と Windows で CI が確かめているのは、入れる所から答えの例（AI を呼ばない）までで、AI を呼ぶ所は確かめていない（[方式設計書](docs/design.md) の 7.1、[起動スクリプトの仕様](docs/specs/launch.md) の 9 章）。
 
 ## 使い方
 
