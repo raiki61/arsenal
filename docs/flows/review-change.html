@@ -1,35 +1,80 @@
 <!doctype html>
 <html lang="ja">
 <head><meta charset="utf-8"><title>review-change の流れの図</title>
-<style>:root{--strong:#0f172a;--body:#334155;--muted:#64748b;--faint:#94a3b8;--line:#e2e8f0;--soft:#f1f5f9;--accent:#4f46e5}html,body{height:100%;overflow:hidden}body{font-family:Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif;margin:0;color:var(--strong)}#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(var(--line) 1px,transparent 1.5px) 0 0/20px 20px #f8fafc}#stage.drag{cursor:grabbing}#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}.top{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;align-items:flex-end;padding:18px 28px 14px;background:#f8fafcd9;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}.top p{margin:0;font-size:10.5px;font-weight:700;letter-spacing:2.5px;color:var(--accent)}.top h1{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.5px}.zoom{position:fixed;z-index:1;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;white-space:nowrap;background:#ffffffeb;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px #0f172a1f}.zoom span{padding:0 14px 0 12px;margin-left:4px;border-left:1px solid var(--line);color:var(--muted);font-size:12px}.legend{margin:14px 0 0;color:var(--muted);font-size:12px}.z{border:none;background:none;color:var(--body);font:inherit;font-weight:600;font-size:13px;min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}svg a{cursor:pointer}.card{transition:stroke .15s}svg a:hover .card{stroke:var(--accent);stroke-width:1.5}dialog{width:min(920px,92vw);max-height:86vh;padding:0;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}dialog header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}dialog header h2{margin:0;font-size:17px;font-weight:700}dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}.close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}.z:hover{background:var(--soft)}.close:hover{background:var(--line);color:var(--strong)}dialog section{padding:6px 22px 22px}dialog h3{font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--faint);margin:20px 0 8px}pre{margin:0;white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:var(--body);background:#f8fafc;padding:16px 18px;border-radius:12px;border:1px solid var(--line)}mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}</style></head>
+<style>:root{--strong:#0f172a;--body:#334155;--muted:#64748b;--faint:#94a3b8;--line:#e2e8f0;--soft:#f1f5f9;--accent:#4f46e5;--font:Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--font);margin:0;color:var(--strong)}
+#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(#eceff3 1px,transparent 1.5px) 0 0/24px 24px #f8fafc}
+#stage.drag,#stage.drag *{cursor:grabbing}
+#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}
+.top{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;align-items:flex-end;padding:18px 28px 14px;background:#f8fafcd9;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top p{margin:0;font-size:10.5px;font-weight:700;letter-spacing:2.5px;color:var(--accent)}
+.top h1{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.5px}
+.zoom{position:fixed;z-index:1;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;white-space:nowrap;background:#ffffffeb;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px #0f172a1f}
+.zoom span{padding:0 14px 0 12px;margin-left:4px;border-left:1px solid var(--line);color:var(--muted);font-size:12px}
+.legend{margin:14px 0 0;color:var(--muted);font-size:12px}
+@media (max-width:560px){.zoom span{display:none}}
+.z{border:none;background:none;color:var(--body);font:inherit;font-weight:600;font-size:13px;min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}
+.z[data-zoom=one]{min-width:56px;font-variant-numeric:tabular-nums}
+.edge{transition:opacity .12s}
+svg.lit .edge{opacity:.22}
+svg.lit .edge.on{opacity:1;stroke:var(--accent);stroke-width:1.75;marker-end:url(#ar-on)}
+svg a{cursor:pointer;outline:none}
+.card{transition:stroke .15s}
+svg a:hover .card{stroke:var(--accent);stroke-width:1.5}
+svg a:focus-visible .card{stroke:var(--accent);stroke-width:2.5}
+dialog{width:min(740px,92vw);max-height:86vh;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}
+dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}
+dialog[open]{display:flex;flex-direction:column}
+dialog header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+dialog header h2{margin:0;font-size:17px;font-weight:700}
+dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}
+dialog header form{display:flex;gap:6px}
+.close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}
+.z:hover{background:var(--soft)}
+.close:hover{background:var(--line);color:var(--strong)}
+.close:focus{outline:none}
+.close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+dialog section{overflow:auto;padding:6px 24px 24px}
+dialog h3{font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--muted);margin:22px 0 10px}
+dialog section:focus{outline:none}
+.text+h3{padding-top:20px;border-top:1px solid var(--line)}
+.text{white-space:pre-wrap;font:14px/1.85 var(--font);color:var(--body)}
+.part{margin:0 -12px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--c) 4%,transparent)}
+.part.own{background:none}
+.part:hover{background:color-mix(in srgb,var(--c) 7%,transparent)}
+.tag{float:right;margin-left:12px;color:var(--d);opacity:.55;transition:opacity .15s;font:500 11.5px/2 var(--font);white-space:normal;user-select:none}
+.part:hover .tag{opacity:1}
+mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px;font:12.5px ui-monospace,'SF Mono',Menlo,monospace}
+</style></head>
 <body>
 <!-- docs/flows/review-change.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->
 <header class="top"><div><p>WORKFLOW</p><h1>review-change</h1></div></header>
 <main id="stage">
-<svg xmlns="http://www.w3.org/2000/svg" width="403.0000000000001" height="602" viewBox="-28 -28 403.0000000000001 602" font-family="Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="628" viewBox="-28 -28 360 628" font-family="Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif">
 <title>review-change の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）</title>
-<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#94a3b8"/></marker><filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter></defs>
-<path d="M173.50000000000006 146 L173.50000000000006 194" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
-<path d="M173.50000000000006 44 L173.50000000000006 92" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
-<path d="M173.50000000000006 454 L173.50000000000006 502" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
-<rect class="card" x="81.60000000000008" y="92" width="183.79999999999995" height="54" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><rect x="95.60000000000008" y="105" width="28" height="28" rx="8" fill="#f1f5f9"/><text x="109.60000000000008" y="123" text-anchor="middle" font-size="11" font-weight="700" fill="#64748b">{ }</text><text x="135.60000000000008" y="116" font-size="13" font-weight="700" fill="#0f172a">collect</text><text x="135.60000000000008" y="133" font-size="11" fill="#64748b">スクリプト collect</text>
-<a href="#step-review"><rect class="card" x="12" y="194" width="323.0000000000001" height="260" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="28" y="222" font-size="15" font-weight="700" fill="#0f172a">review</text><rect x="241.0000000000001" y="208" width="80" height="18" rx="6" fill="#f1f5f9"/><text x="281.0000000000001" y="220.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-review</text><line x1="28" y1="238" x2="319.0000000000001" y2="238" stroke="#f1f5f9"/><text x="28" y="259" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">SYSTEM  ·  並べる順</text><rect x="28" y="270" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="40" y="282.5" text-anchor="middle" font-size="10" font-weight="600" fill="#8b5cf6">役</text><text x="60" y="283" font-size="11.5" fill="#334155">reviewer</text><text x="28" y="307" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">PROMPT  ·  並べる順</text><rect x="28" y="318" width="34" height="18" rx="6" fill="#10b9811f"/><text x="45" y="330.5" text-anchor="middle" font-size="10" font-weight="600" fill="#10b981">方針</text><text x="70" y="331" font-size="11.5" fill="#334155">review</text><rect x="28" y="342" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="45" y="354.5" text-anchor="middle" font-size="10" font-weight="600" fill="#f59e0b">手順</text><text x="70" y="355" font-size="11.5" fill="#334155">read-rules</text><rect x="28" y="366" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="45" y="378.5" text-anchor="middle" font-size="10" font-weight="600" fill="#f59e0b">手順</text><text x="70" y="379" font-size="11.5" fill="#334155">review</text><rect x="24" y="396" width="299.0000000000001" height="44" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="34" y="404" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="46.7" y="416.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="64" y="416.5" font-size="12" font-weight="700" fill="#4c1d95">opus · effort high</text><text x="34" y="433" font-size="10.5" fill="#7c3aed">@review  ·  Read / Grep / Glob  ·  新しい会話</text></a>
-<rect x="125.50000000000006" y="12" width="96" height="32" rx="16" fill="#4f46e5"/><text x="173.50000000000006" y="32.5" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="600">入力</text>
-<rect x="113.00000000000006" y="502" width="121" height="32" rx="16" fill="#4f46e5"/><text x="173.50000000000006" y="522.5" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="600">返す  review</text>
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#cbd5e1"/></marker><filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter><marker id="ar-on" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#4f46e5"/></marker></defs>
+<path d="M152 146 L152 194" class="edge" data-from="collect" data-to="review" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<path d="M152 44 L152 92" class="edge" data-from="(入力)" data-to="collect" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<path d="M152 480 L152 528" class="edge" data-from="review" data-to="(返す)" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<g data-node="(入力)"><rect x="104" y="12" width="96" height="32" rx="16" fill="#4f46e5"/><text x="152" y="32.5" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="600">開始</text></g>
+<g data-node="collect"><rect class="card" x="60.10000000000002" y="92" width="183.79999999999995" height="54" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><rect x="74.10000000000002" y="105" width="28" height="28" rx="8" fill="#f1f5f9"/><text x="88.10000000000002" y="123" text-anchor="middle" font-size="11" font-weight="700" fill="#64748b">{ }</text><text x="114.10000000000002" y="116" font-size="13" font-weight="700" fill="#0f172a">collect</text><text x="114.10000000000002" y="133" font-size="11" fill="#64748b">スクリプト collect</text></g>
+<a href="#step-review"><g data-node="review"><rect class="card" x="12" y="194" width="280" height="286" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="28" y="222" font-size="15" font-weight="700" fill="#0f172a">review</text><rect x="198" y="208" width="80" height="18" rx="6" fill="#f1f5f9"/><text x="238" y="220.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-review</text><line x1="28" y1="238" x2="276" y2="238" stroke="#f1f5f9"/><text x="28" y="259" font-size="10.5" font-weight="600" letter-spacing="0.3" fill="#64748b">systemPrompt</text><rect x="28" y="270" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="40" y="282.5" text-anchor="middle" font-size="10" font-weight="600" fill="#6d28d9">役</text><text x="70" y="283" font-size="11.5" fill="#334155">reviewer</text><text x="28" y="307" font-size="10.5" font-weight="600" letter-spacing="0.3" fill="#64748b">prompt</text><rect x="28" y="318" width="34" height="18" rx="6" fill="#10b9811f"/><text x="45" y="330.5" text-anchor="middle" font-size="10" font-weight="600" fill="#047857">方針</text><text x="70" y="331" font-size="11.5" fill="#334155">review</text><rect x="28" y="342" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="45" y="354.5" text-anchor="middle" font-size="10" font-weight="600" fill="#b45309">手順</text><text x="70" y="355" font-size="11.5" fill="#334155">read-rules</text><rect x="28" y="366" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="45" y="378.5" text-anchor="middle" font-size="10" font-weight="600" fill="#b45309">手順</text><text x="70" y="379" font-size="11.5" fill="#334155">review</text><rect x="24" y="396" width="256" height="70" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="34" y="404" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="46.7" y="416.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="64" y="416.5" font-size="12" font-weight="600" fill="#4c1d95">opus · effort high</text><text x="34" y="433" font-size="10.5" fill="#64748b">@review  ·  新しい会話</text><rect x="34" y="440" width="42.5" height="18" rx="6" fill="#fff" stroke="#ddd6fe"/><text x="55.25" y="452.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#5b21b6">ツール</text><text x="84.5" y="453" font-size="11" font-weight="500" fill="#334155">Read / Grep / Glob</text></g></a>
+<g data-node="(返す)"><rect x="91.5" y="528" width="121" height="32" rx="16" fill="#4f46e5"/><text x="152" y="548.5" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="600">返す  review</text></g>
 </svg>
 </main>
-<div class="zoom"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>
+<div class="zoom" title="つかむかホイールで動かす · Ctrl か ⌘ とホイールで拡大と縮小"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one" title="100% に戻す">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>
 <dialog id="step-review">
-<header><h2>review<small>step-review</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
-<section>
-<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
+<header><h2>review<small>step-review</small></h2><form method="dialog"><button type="button" class="close" data-go="-1" title="前のステップ（←）" aria-label="前のステップ">‹</button><button type="button" class="close" data-go="1" title="次のステップ（→）" aria-label="次のステップ">›</button><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
+<section tabindex="-1">
+<p class="legend">右の札は、その範囲の字の出どころ（部品、ステップの YAML、ワークフローの YAML）。<mark>$…</mark> は動かすときに入る値</p>
 <h3>systemPrompt</h3>
-<pre># 役
+<div class="text"><div class="part" style="--c:#8b5cf6;--d:#6d28d9"><div class="tag">役  personas/reviewer</div># 役
 
 あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。
-</pre>
+</div></div>
 <h3>prompt</h3>
-<pre># レビューの方針
+<div class="text"><div class="part" style="--c:#10b981;--d:#047857"><div class="tag">方針  policies/review</div># レビューの方針
 
 ## 挙げる問題
 
@@ -43,42 +88,168 @@
 - 整形の道具や検査が直す、書き方の好み。
 - 変更が触っていない所に、もともとある問題。
 - 根拠を示せないもの。
-
-# 対象のリポジトリの決まりを読む
+</div>
+<div class="part" style="--c:#f59e0b;--d:#b45309"><div class="tag">手順  instructions/read-rules</div># 対象のリポジトリの決まりを読む
 
 作業の前に、リポジトリの根にある `AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md` と、そこから読むように案内されている文書（開発ルールなど）を、自分で探して読む。無ければ、読まずに進む。
-
-# レビューの手順
+</div>
+<div class="part" style="--c:#f59e0b;--d:#b45309"><div class="tag">手順  instructions/review</div># レビューの手順
 
 1. 入力が示す変更を読む。
 2. 読んだ対象のリポジトリの決まりを、レビューの観点として使う。
 3. 変更が触っている所の周り（それを使っている所、それが使っている所、同じことを書いた文書）を、判断に要るだけ読む。
 4. 問題を挙げる。
+</div>
 
-
-# 入力
-<mark title="動かすときに入る値">$INPUTS.input</mark>
-</pre>
+<div class="part own" style="--c:#94a3b8;--d:#64748b"><div class="tag">ステップの YAML が書いた字</div># 入力
+</div><div class="part flow" style="--c:#64748b;--d:#64748b"><div class="tag">ワークフローの YAML が渡す値</div><mark title="動かすときに入る値">$collect.output</mark></div>
+</div>
 </section>
 </dialog>
-<script>
-const stage = document.getElementById("stage"), svg = stage.querySelector("svg");
-const W = svg.width.baseVal.value, H = svg.height.baseVal.value;
-let k = 1, x = 0, y = 0, moved = false, from = null, touched = false; // touched は、見る人が図を動かしたか
-const put = () => { svg.style.transform = `translate(${x}px,${y}px) scale(${k})`; };
-const zoom = (to, cx, cy) => { touched = true; const n = Math.min(4, Math.max(0.1, to)); x = cx - (cx - x) * n / k; y = cy - (cy - y) * n / k; k = n; put(); };
-const fit = (max) => { const top = document.querySelector(".top").getBoundingClientRect().bottom, room = document.querySelector(".zoom").getBoundingClientRect().top - top; k = Math.max(0.1, Math.min(max, stage.clientWidth / W, room / H)); touched = false; x = (stage.clientWidth - W * k) / 2; y = top + Math.max(0, (room - H * k) / 2); put(); };
-// ホイールとトラックパッドの 2 本指は、図を動かす。Ctrl か Cmd を押しながら（トラックパッドのつまむ動きも、Ctrl 付きで届く）は、カーソルの所を中心に拡大と縮小をする。図を描く道具の定番の割り当て。
-stage.addEventListener("wheel", (e) => { e.preventDefault(); if (e.ctrlKey || e.metaKey) zoom(k * Math.exp(Math.max(-0.2, Math.min(0.2, -e.deltaY * 0.01))), e.clientX, e.clientY); else { touched = true; x -= e.deltaX; y -= e.deltaY; put(); } }, { passive: false });
-stage.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; from = { x: e.clientX - x, y: e.clientY - y, sx: e.clientX, sy: e.clientY }; moved = false; });
-addEventListener("pointermove", (e) => { if (!from) return; if (Math.abs(e.clientX - from.sx) + Math.abs(e.clientY - from.sy) > 4) { moved = true; stage.classList.add("drag"); } if (moved) { touched = true; x = e.clientX - from.x; y = e.clientY - from.y; put(); } });
-for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => { from = null; stage.classList.remove("drag"); });
-const center = () => [stage.clientWidth / 2, stage.clientHeight / 2];
-const act = { in: () => zoom(k * 1.25, ...center()), out: () => zoom(k / 1.25, ...center()), fit: () => fit(4), one: () => zoom(1, ...center()) };
-for (const b of document.querySelectorAll("[data-zoom]")) b.addEventListener("click", () => act[b.dataset.zoom]());
-for (const a of svg.querySelectorAll("a")) a.addEventListener("click", (e) => { e.preventDefault(); if (moved) { moved = false; return; } const d = document.getElementById(a.getAttribute("href").slice(1)); if (d instanceof HTMLDialogElement) d.showModal(); });
-addEventListener("resize", () => { if (!touched) fit(1); });
-fit(1);
-</script>
+<script>(function viewer() {
+  const need = (root, selector) => {
+    const found = root.querySelector(selector);
+    if (found === null)
+      throw Error(`\u6D41\u308C\u306E\u56F3: ${selector} \u304C\u7121\u3044`);
+    return found;
+  }, stage = need(document, "#stage"), svg = need(stage, "svg"), W = svg.width.baseVal.value, H = svg.height.baseVal.value;
+  let k = 1, x = 0, y = 0, moved = !1, from = null, touched = !1;
+  const rate = need(document, '[data-zoom="one"]'), put = () => {
+    svg.style.transform = `translate(${x}px,${y}px) scale(${k})`;
+    rate.textContent = `${Math.round(k * 100)}%`;
+  }, zoom = (to, cx, cy) => {
+    touched = !0;
+    const n = Math.min(4, Math.max(0.1, to));
+    x = cx - (cx - x) * n / k;
+    y = cy - (cy - y) * n / k;
+    k = n;
+    put();
+  }, fit = () => {
+    const top = need(document, ".top").getBoundingClientRect().bottom, room = need(document, ".zoom").getBoundingClientRect().top - top;
+    k = Math.max(0.1, Math.min(1, stage.clientWidth / W, room / H));
+    touched = !1;
+    x = (stage.clientWidth - W * k) / 2;
+    y = top + Math.max(0, (room - H * k) / 2);
+    put();
+  };
+  stage.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey)
+      zoom(k * Math.exp(Math.max(-0.2, Math.min(0.2, -e.deltaY * 0.01))), e.clientX, e.clientY);
+    else {
+      touched = !0;
+      x -= e.deltaX;
+      y -= e.deltaY;
+      put();
+    }
+  }, { passive: !1 });
+  stage.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0)
+      return;
+    from = { x: e.clientX - x, y: e.clientY - y, sx: e.clientX, sy: e.clientY };
+    moved = !1;
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (from === null)
+      return;
+    if (Math.abs(e.clientX - from.sx) + Math.abs(e.clientY - from.sy) > 4) {
+      moved = !0;
+      stage.classList.add("drag");
+    }
+    if (moved) {
+      touched = !0;
+      x = e.clientX - from.x;
+      y = e.clientY - from.y;
+      put();
+    }
+  });
+  for (const end of ["pointerup", "pointercancel"])
+    document.addEventListener(end, () => {
+      from = null;
+      stage.classList.remove("drag");
+    });
+  const act = {
+    in: () => zoom(k * 1.25, stage.clientWidth / 2, stage.clientHeight / 2),
+    out: () => zoom(k / 1.25, stage.clientWidth / 2, stage.clientHeight / 2),
+    fit,
+    one: () => zoom(1, stage.clientWidth / 2, stage.clientHeight / 2)
+  };
+  for (const b of document.querySelectorAll("[data-zoom]"))
+    b.addEventListener("click", () => act[b.dataset.zoom ?? ""]?.());
+  const show = (d) => {
+    d.showModal();
+    need(d, "section").focus({ preventScroll: !0 });
+  }, dialog = (id) => {
+    const d = document.getElementById(id);
+    if (!(d instanceof HTMLDialogElement))
+      throw Error(`\u6D41\u308C\u306E\u56F3: \u958B\u304F\u6587 ${id} \u304C\u7121\u3044`);
+    return d;
+  }, order = [...svg.querySelectorAll("a")].map((a) => (a.getAttribute("href") ?? "").slice(1));
+  for (const [i, a] of [...svg.querySelectorAll("a")].entries())
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (moved) {
+        moved = !1;
+        return;
+      }
+      show(dialog(order[i] ?? ""));
+    });
+  const go = (d, by) => {
+    const n = dialog(order[(order.indexOf(d.id) + by + order.length) % order.length] ?? "");
+    if (n === d)
+      return;
+    d.close();
+    show(n);
+  };
+  document.addEventListener("keydown", (e) => {
+    const d = document.querySelector("dialog[open]");
+    if (d === null || e.key !== "ArrowLeft" && e.key !== "ArrowRight")
+      return;
+    e.preventDefault();
+    go(d, e.key === "ArrowRight" ? 1 : -1);
+  });
+  for (const b of document.querySelectorAll("[data-go]")) {
+    b.hidden = order.length < 2;
+    b.addEventListener("click", () => {
+      const d = b.closest("dialog");
+      if (d !== null)
+        go(d, Number(b.dataset.go));
+    });
+  }
+  new ResizeObserver(() => {
+    if (!touched)
+      fit();
+  }).observe(stage);
+  const edges = [...svg.querySelectorAll(".edge")];
+  for (const g of svg.querySelectorAll("[data-node]")) {
+    const mine = edges.filter((e) => e.dataset.from === g.dataset.node || e.dataset.to === g.dataset.node);
+    g.addEventListener("pointerenter", () => {
+      svg.classList.add("lit");
+      for (const e of mine)
+        e.classList.add("on");
+    });
+    g.addEventListener("pointerleave", () => {
+      svg.classList.remove("lit");
+      for (const e of mine)
+        e.classList.remove("on");
+    });
+  }
+  const outside = (d, e) => {
+    const r = d.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  for (const d of document.querySelectorAll("dialog")) {
+    let down = !1;
+    d.addEventListener("pointerdown", (e) => {
+      down = e.target === d && outside(d, e);
+    });
+    d.addEventListener("click", (e) => {
+      if (down && e.target === d && outside(d, e))
+        d.close();
+      down = !1;
+    });
+  }
+  fit();
+})();</script>
 </body>
 </html>
