@@ -9,7 +9,7 @@ const MATERIALS = "materials";
 export const FIELDS = ["system", "prompt"] as const;
 // つないだ文の中の範囲。text を順につなぐと、返す文になる。path のある範囲は部品の本文、無い範囲は、部品の間に挟む字。
 export type Part = { path?: string; text: string };
-// names の部品を、書いた順に、改行を 1 つ挟んで並べる。つなぎ方はここだけが持ち、流れの図（engine/figure/）も、範囲を見せるのにこれを呼ぶ。
+// names の部品を、書いた順に、改行を 1 つ挟んで並べる。つなぎ方は、ここだけが持つ。
 export const parts = (pack: string, names: string[]): Part[] =>
   names.flatMap((path, i) => [...(i === 0 ? [] : [{ text: "\n" }]), { path, text: readFileSync(join(pack, MATERIALS, `${path}.md`), "utf8") }]);
 
