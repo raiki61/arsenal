@@ -266,7 +266,6 @@ const LAYOUT = {
   "elk.spacing.nodeNode": "28",
   "elk.layered.spacing.nodeNodeBetweenLayers": "48",
   "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
-  "elk.layered.mergeEdges": "true", // 同じ箱から出る線と入る線を、1 本の幹にまとめる。線ごとの出どころは追えなくなるが、流れが一目で分かるほうを取る（オーナーが前後を見て選んだ）
 };
 
 // HTML 版の CSS。色は、INK を変数にして 1 度だけ渡す。
