@@ -120,7 +120,7 @@ export function player(): void {
           .replace(/((?:^\|.*\|[ \t]*\n?){2,})/gm, (t) => `<span class="tbl">${t.replace(/\n$/, "")}</span>\n`)
           .replace(/\n*^(#{1,6}) +(.*)$\n*/gm, '<span class="h">$2</span>')
           .replace(/^( *)([-*] .*)$\n?/gm, (_, sp: string, t: string) => `<span class="li" style="margin-left:${sp.length * 0.55}em">${t}</span>`)
-          .replace(/\n{2,}/g, '<span class="gap"></span>')
+          .replace(/\n{2,}/g, '<span class="blank"></span>')
           .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
           .replace(/`([^`\n]+)`/g, "<code>$1</code>");
       })
@@ -149,7 +149,7 @@ export function player(): void {
       }
       const box = make("div", "cards");
       v.forEach((x, i) => {
-        const c = make("div", "card");
+        const c = make("div", "entry");
         c.append(make("div", "n", `#${i + 1}`), value(x));
         box.append(c);
       });
@@ -302,11 +302,11 @@ export function player(): void {
       case "error":
         return add(make("div", "err", `node failed\n${it.text}`));
       case "skipped":
-        return add(make("div", "fail", `skipped: ${it.text}`));
+        return add(make("div", "notice", `skipped: ${it.text}`));
       case "warning":
-        return add(make("div", "fail", `warning from the provider: ${it.text}`));
+        return add(make("div", "notice", `warning from the provider: ${it.text}`));
       case "fail":
-        return add(make("div", "fail", `tool failed: ${it.text}`));
+        return add(make("div", "notice", `tool failed: ${it.text}`));
       case "system":
         return msg("quiet wf", "systemPrompt (rebuilt)", parts(it.parts), "systemPrompt");
       case "prompt": {
