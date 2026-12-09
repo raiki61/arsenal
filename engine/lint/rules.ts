@@ -19,6 +19,7 @@
 // 並べ忘れた種類の書き方がすり抜けるためである。構文を見る道具を使っていたときに、実際に起きた。
 import { lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { PLACE } from "../expand/expand"; // 置き場のフォルダの名前
 
 type Meta = { id: string; message: string; note: string; fact: string; premise: string; added: string };
 type Read = (file: string) => string | undefined; // 読めないファイルは、cannot-check を出して undefined を返す
@@ -89,7 +90,7 @@ const staysThin = (dir: string): Rule => ({
   maxLines: 40,
   per: "file",
   message: `${dir}/ の中のコードが、1 本で 40 行を超えた。理由: ステップやワークフローから呼ぶコードは、部品を並べる、合否を判定するなど、1 つの役目だけに保つ。AI への文の組み立てに判断や整形が入ると、プロンプトを読んでも AI に渡る物が分からなくなる。`,
-  note: "直し方: AI への文に関わる判断は、部品（facets/）か Archon の機能に移す。役目が 2 つあるなら、スクリプトを分ける。",
+  note: `直し方: AI への文に関わる判断は、部品（${PLACE.material}/）か Archon の機能に移す。役目が 2 つあるなら、スクリプトを分ける。`,
   fact: "arsenal の前の設計で、部品を並べるだけの組み立てが、値の仕分け、確かめ、字数の上限を持って 137 行に育った（issue #23）。",
   premise: "ステップやワークフローから呼ぶコードが要らなくなったら外せる。",
   added: addedForLayout,
@@ -142,10 +143,10 @@ export function blank(form: unknown, at = "", fill: string[] = []): { value: unk
 // ステップの型。この形が正本である。docs/specs/prompt-assembly.md の 2 章は、型の例と、型にした理由を持つ。
 export const stepForm = (file: string, has: (path: string) => boolean): unknown => {
   // 部品が在るかも見る。無い部品は、つなぐコードを実際に動かす答えの例（exec-code）が無いステップでは、AI を呼ぶまで分からないため。
-  const facets = byHand([], (value, at) => {
+  const materials = byHand([], (value, at) => {
     const wrong = strings(value, at);
     if (wrong.length > 0) return wrong;
-    return (value as string[]).flatMap((name, i) => (has(`facets/${name}.md`) ? [] : [`${at}.${i}: facets/${name}.md が無い`]));
+    return (value as string[]).flatMap((name, i) => (has(`${PLACE.material}/${name}.md`) ? [] : [`${at}.${i}: ${PLACE.material}/${name}.md が無い`]));
   });
   return {
     // 名前は、ファイル名と同じにする（決まった値なので、ひな形はファイル名から置く）。step- で始めることは、展開が止める（docs/specs/launch.md の 3 章）。
@@ -158,7 +159,7 @@ export const stepForm = (file: string, has: (path: string) => boolean): unknown 
         id: "assemble",
         script: "assemble",
         runtime: "bun",
-        with: { system: facets, prompt: facets },
+        with: { system: materials, prompt: materials },
         output_format: { type: "object", properties: { system: { type: "string" }, prompt: { type: "string" } }, required: ["system", "prompt"] },
       },
       {
@@ -178,12 +179,12 @@ export const stepForm = (file: string, has: (path: string) => boolean): unknown 
 const structural: Rule[] = [
   {
     id: "step-has-the-shape",
-    dir: "steps",
+    dir: PLACE.step,
     files: /./,
     yaml: (doc, file, has) => differ(stepForm(file, has), doc, ""),
     message: "ステップが、決めた型（このファイルの stepForm）と違う。理由: 型から外れたステップは、ステップごとに読み方が変わり、誤りの一部は動かすまで分からない。",
-    note: "直し方: 括弧の中の場所を、組み立ての仕様の 2 章の例に合わせる。部品が無いときは、facets/ に足すか、名前を直す。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。",
-    fact: "型が文書にだけあったとき、steps/review.yaml の入力の説明が引用符なしのカンマで切れ、残りが別のキーになっていた。bun run workflow-test は通り、この検査を入れて初めて見つかった（issue #26）。",
+    note: `直し方: 括弧の中の場所を、組み立ての仕様の 2 章の例に合わせる。部品が無いときは、${PLACE.material}/ に足すか、名前を直す。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。`,
+    fact: "型が文書にだけあったとき、ステップ（当時の steps/review.yaml）の入力の説明が引用符なしのカンマで切れ、残りが別のキーになっていた。bun run workflow-test は通り、この検査を入れて初めて見つかった（issue #26）。",
     premise: "ステップの YAML の全部を、人が書かずに仕組みが作るようになったら外せる（ひな形は、人が書く所を仮の値で残すので、当たらない）。",
     added: "2026-12-08",
   },
@@ -192,19 +193,20 @@ const structural: Rule[] = [
 // ---- 名指しの向き ----
 // 置き場の物どうしが、どちらを名指ししてよいかの正本は、ここである（方式設計書の「参照の向き」は、読む向きで、別の話）。
 // この検査は、方式設計書の「設計の考え方」の 1（依存は、変わりにくい側へ向ける）が破られたときの見張りで、考え方そのものではない。
-// 名指しは、ほかの物の名前を、コメントを含めて字で書くこと。矢印の元は、先の物を名指ししてよい。矢印で結ばれていない物どうし（steps/ と scripts/ など）も、名指ししない。
-//   workflows/ → steps/ と scripts/。steps/ → facets/ と aliases.yaml。置き場の全部 → engine/assemble/（script: assemble だけ）。tests/ は、配線を確かめるので、全部を名指ししてよい。
+// 名指しは、ほかの物の名前を、コメントを含めて字で書くこと。矢印の元は、先の物を名指ししてよい。矢印で結ばれていない物どうし（ステップとスクリプトなど）も、名指ししない。
+//   ワークフロー → ステップとスクリプト。ステップ → 部品と aliases.yaml。置き場の全部 → engine/assemble/（script: assemble だけ）。tests/ は、配線を確かめるので、全部を名指ししてよい。
 // 名指しを許さない所のファイルの全文に、その物の名前が出たら止める。どこで何を許さないかは、下の rules の naming(...) の並びにある。
 // 名前は、置き場に今あるファイルの名前（拡張子を除く。部品は「種類/名前」、別名は aliases.yaml のキー）から作るので、足すたびに検査を直さない。tests/ は見ない。
 // 同じ置き場の中どうし（ステップが別のステップを、など）は見ない。ファイルは自分の名前（name: など）を持つので、自分だけを除く書き方が要り、それで困った事実がまだ無い。
 // 呼び出し元（arsenal の外）の名前は見ない。名前の一覧を arsenal に置くと、それ自体が呼び出し元を名指しすることになるため（方式設計書の「全体構成」の境界の文で守る）。
-type Kind = "workflow" | "step" | "facet" | "script" | "alias";
-const KIND_JA: Record<Kind, string> = { workflow: "ワークフロー", step: "ステップ", facet: "部品", script: "スクリプト", alias: "モデルの別名" };
+type Kind = "workflow" | "step" | "material" | "script" | "alias";
+const KIND_JA: Record<Kind, string> = { workflow: "ワークフロー", step: "ステップ", material: "部品", script: "スクリプト", alias: "モデルの別名" };
+const DIR: Record<Exclude<Kind, "alias">, string> = { ...PLACE, script: "scripts" }; // 物の種類ごとの置き場のフォルダ
 const NAMED: Record<Exclude<Kind, "alias">, RegExp> = {
-  workflow: /^workflows\/([^/]+)\.yaml$/,
-  step: /^steps\/([^/]+)\.yaml$/,
-  facet: /^facets\/(.+)\.md$/, // 部品は、ステップが書くとおりの「種類/名前」
-  script: /^scripts\/([^/]+?)(?<!\.test)\.ts$/, // テストは、script: から呼ぶ物ではないので、名前に数えない
+  workflow: new RegExp(`^${DIR.workflow}/([^/]+)\\.yaml$`),
+  step: new RegExp(`^${DIR.step}/([^/]+)\\.yaml$`),
+  material: new RegExp(`^${DIR.material}/(.+)\\.md$`), // 部品は、ステップが書くとおりの「種類/名前」
+  script: new RegExp(`^${DIR.script}/([^/]+?)(?<!\\.test)\\.ts$`), // テストは、script: から呼ぶ物ではないので、名前に数えない
 };
 function namesOf(kind: Kind, files: string[], read: Read): string[] {
   if (kind !== "alias") return files.flatMap((file) => file.match(NAMED[kind])?.[1] ?? []);
@@ -223,16 +225,14 @@ function namesOf(kind: Kind, files: string[], read: Read): string[] {
 }
 // 1 語の名前（ハイフンも / も @ も無い。run、ok など）は、ふつうの語やコードの識別子と区別できないので、置き場のパスの形（scripts/ok）でだけ当てる。
 // 別名は、パスの形が無いので、1 語の物（@ もハイフンも無いキー）は見ない。ステップの model: は @ で始まる別名しか書けない（stepForm）。
-const PLACE: Record<Kind, string | undefined> = { workflow: "workflows/", step: "steps/", facet: "facets/", script: "scripts/", alias: undefined };
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // 語の境目で当てる。前後が英数字、下線、ハイフンなら、別の名前の一部なので当てない。
 const nameIn = (kinds: Kind[]) => (files: string[], read: Read) => {
   const words = kinds
     .flatMap((kind) =>
       namesOf(kind, files, read).flatMap((name) => {
-        const place = PLACE[kind];
         if (/[-/@]/.test(name)) return [literal(name)];
-        return place === undefined || name === "" ? [] : [literal(`${place}${name}`)];
+        return kind === "alias" || name === "" ? [] : [literal(`${DIR[kind]}/${name}`)];
       }),
     )
     .sort((a, b) => b.length - a.length);
@@ -254,17 +254,17 @@ const naming = (dir: string, kinds: Kind[]): Rule => ({
 export const rules: Rule[] = [
   {
     id: "content-is-not-code",
-    dir: "facets",
+    dir: PLACE.material,
     allow: /\.md$/,
-    message: "facets/ に、Markdown 以外のファイルがある。理由: facets/ には AI に渡す文だけを置き、コードを置かない。",
+    message: `${PLACE.material}/ に、Markdown 以外のファイルがある。理由: 部品の置き場には AI に渡す文だけを置き、コードを置かない。`,
     note: "直し方: ワークフローの処理は scripts/ に、仕組みのコードは engine/ に置く。",
     fact: "旧ファクトリーは、プロンプトやスキーマと同じ場所に、コードを置いていた。",
-    premise: "facets/ を Markdown 以外の形式で持つと決めたら見直す。",
+    premise: "部品を Markdown 以外の形式で持つと決めたら見直す。",
     added,
   },
   codeIsTypescript("engine"),
   codeIsTypescript("scripts"),
-  configDir("workflows"),
+  configDir(PLACE.workflow),
   ...SCRIPT_DIRS.flatMap((dir) => [configDir(dir), noPackages(dir), staysThin(dir)]),
   {
     id: "launch-stays-small",
@@ -292,12 +292,12 @@ export const rules: Rule[] = [
     added: addedForLayout,
   },
   ...structural,
-  naming("engine", ["workflow", "step", "facet", "script", "alias"]),
-  naming("workflows", ["facet", "alias"]),
-  naming("steps", ["workflow", "script"]), // 自分の名前（name:）を持つので、ステップの名前は見ない
-  naming("scripts", ["workflow", "step", "facet", "alias"]), // 同じフォルダの部品の取り込み（./a）があるので、スクリプトの名前は見ない
-  naming("facets", ["workflow", "step", "script", "alias"]),
-  naming("aliases.yaml", ["workflow", "step", "facet", "script"]),
+  naming("engine", ["workflow", "step", "material", "script", "alias"]),
+  naming(PLACE.workflow, ["material", "alias"]),
+  naming(PLACE.step, ["workflow", "script"]), // 自分の名前（name:）を持つので、ステップの名前は見ない
+  naming("scripts", ["workflow", "step", "material", "alias"]), // 同じフォルダの部品の取り込み（./a）があるので、スクリプトの名前は見ない
+  naming(PLACE.material, ["workflow", "step", "script", "alias"]),
+  naming("aliases.yaml", ["workflow", "step", "material", "script"]),
 ];
 
 const countLines = (text: string) => (text === "" ? 0 : text.replace(/\n$/, "").split("\n").length);

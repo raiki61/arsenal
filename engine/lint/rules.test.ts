@@ -26,7 +26,7 @@ function checkTree(files: Record<string, string>): string[] {
 
 // 例。file に text を置くと、errors のとおりに報告される。見落としが見つかったら、テストを足さずに、ここに例を足す。
 const cases: { file: string; text: string; errors: string[] }[] = [
-  { file: "facets/bad.sh", text: "# コード\n", errors: ["facets/bad.sh: error[content-is-not-code]"] },
+  { file: "materials/bad.sh", text: "# コード\n", errors: ["materials/bad.sh: error[content-is-not-code]"] },
   { file: "engine/bad.sh", text: "# TypeScript 以外\n", errors: ["engine/bad.sh: error[code-is-typescript]"] },
   { file: "engine/launch/arsenal.test.ts", text: "export {};\n", errors: [] },
   { file: "scripts/pkg.ts", text: 'import { z } from "zod";\n', errors: ['scripts/pkg.ts:1（from "）: error[script-node-no-packages]'] },
@@ -34,14 +34,14 @@ const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "engine/assemble/up.ts", text: 'import { b } from "./../b";\n', errors: ['engine/assemble/up.ts:1（from "）: error[script-node-no-packages]'] },
   // 通る例（直し方で使ってよいと約束した書き方）: 標準の機能、同じフォルダのファイル、Archon が渡す物
   { file: "scripts/ok.ts", text: 'import { join } from "node:path";\nimport { a } from "./a";\nimport { input } from "archon:script";\n', errors: [] },
-  { file: "workflows/w-env.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["workflows/w-env.yaml:1（CLAUDE_CONFIG_DIR）: error[config-dir-not-set]"] },
+  { file: "weapons/w-env.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["weapons/w-env.yaml:1（CLAUDE_CONFIG_DIR）: error[config-dir-not-set]"] },
   // 名指ししてはいけない物（上の例のワークフロー w-env）の名前を持つ。2 行目は、名前を含む別の語なので当たらない。
   { file: "aliases.yaml", text: "aliases: { fast: {} }\n# w-envelope、xw-env\n# w-env から呼ぶ\n", errors: ["aliases.yaml:3（w-env）: error[naming-follows-direction]"] },
   // 誤って失敗した書き方を直した例: 1 語のスクリプトの名前（上の例の scripts/ok.ts）と 1 語の別名（上の例の fast）が、コードのふつうの語に当たっていた
   { file: "engine/ok-word.ts", text: "const fast = res.ok;\n", errors: [] },
   // 型から外れたステップ: ノードの名前が違う、無い部品を指す、context: fresh が無い、型に無いキー（JavaScript の組み込みの名前）がある。
   {
-    file: "steps/step-bad.yaml",
+    file: "components/step-bad.yaml",
     text: `name: step-bad
 description: d
 inputs: { input: { description: d } }
@@ -66,13 +66,13 @@ nodes:
     output_format: { type: object }
 `,
     errors: [
-      'steps/step-bad.yaml（nodes.0.id: "assemble" でない（"build"））: error[step-has-the-shape]',
-      "steps/step-bad.yaml（nodes.0.with.system.0: facets/personas/none.md が無い）: error[step-has-the-shape]",
-      "steps/step-bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
-      "steps/step-bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
+      'components/step-bad.yaml（nodes.0.id: "assemble" でない（"build"））: error[step-has-the-shape]',
+      "components/step-bad.yaml（nodes.0.with.system.0: materials/personas/none.md が無い）: error[step-has-the-shape]",
+      "components/step-bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
+      "components/step-bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
     ],
   },
-  { file: "steps/step-broken.yaml", text: "nodes: [\n", errors: ["steps/step-broken.yaml: error[cannot-check]"] },
+  { file: "components/step-broken.yaml", text: "nodes: [\n", errors: ["components/step-broken.yaml: error[cannot-check]"] },
 ];
 const expected = cases.flatMap((example) => example.errors);
 
