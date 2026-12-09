@@ -256,13 +256,12 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 
 変わる決定: スキル `run-workflow` と README の「動かないとき」の、登録で断られたときに、付け替える先を作業ツリーの本体（git の primary checkout）にする直し方。作業ツリーが、本体の登録で通らないなら、この直し方では済まず、Archon に無い物を足す話になる（方式設計書の 1.1）。
 
-目的: 同じリポジトリの 2 つ目の作業ツリー（git worktree）からワークフローを動かすと、断られる件の、断る条件と直し方。2026-12-10。
+目的: 同じリポジトリの作業ツリーを替えて動かすときに、Archon が登録で断る条件と、断られなくなる登録の形。2026-12-10。
 
 方法（結果を変えうる条件）:
 
 - 使い捨てのリポジトリ（本体 1 つと、そこから作った作業ツリー。リモートはローカルの bare リポジトリ）と、使い捨ての Archon の実行状態（`ARCHON_HOME`）か HOME。
 - AI を呼ばないスクリプトのノード 1 つのワークフローを `archon workflow run --no-worktree` で、`review-change` を起動スクリプトから `--no-worktree` で（認証を渡さず、AI を呼ぶ前の `Credential preflight failed` まで進むかで）見た。
-- 断る所は、固定した版の Archon のソース（`packages/core/src/handlers/clone.ts` の `registerRepository`、`packages/core/src/services/codebase-checkout-resolver.ts` の `findCodebaseForCheckoutPath`）で読んだ。
 
 ### 結果（実機で確かめた事実）
 
@@ -275,10 +274,6 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
   Error: Project "repro/origin" is already registered at <tmp>/repro/wt1, a different clone of the same remote than <tmp>/repro/wt2. Two clones of one remote cannot be separate projects: use worktrees for parallel checkouts (`git worktree add` from <tmp>/repro/wt1, or run workflows with --branch). If this checkout replaces the registered one, run /update-project "repro/origin" "<tmp>/repro/wt2"
   ```
 
-  ソースでは、作業ツリーは、場所が一致する登録か、`git worktree list` の本体の場所の登録に当てる。本体が登録されていなければ、git の共通のフォルダで当てる段に進まず、新しい登録になり、同じリモートの登録があるので断る。
-
 - **登録の場所の作業ツリーを消しても、Archon は登録を片付けず、同じ文面で断る**。
 
 - **`/update-project` で本体へ付け替えると、ほかの作業ツリーも、付け替えた後に作った作業ツリーも通った**。本体を先に `project add <本体のパス>` で登録しても、同じく通った。`/update-project` は、起動スクリプトの `chat` で打て、AI を呼ばずに済んだ（Claude 用のプロバイダーを入れていないと、`chat` が断る）。
-
-- 断られた作業ツリーでも、`--project <名前> --no-worktree` を足すと、その作業ツリーで動いた（登録の場所が消えていても）。スキルでは使わない。毎回の起動に、登録の名前を引く手順が要るためである。
