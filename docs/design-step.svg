@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 420" width="780" height="420" role="img" aria-labelledby="t">
-  <title id="t">ステップの形。ステップが部品を名指して順に並べ、入力はプロンプトの最後にだけ入り、出力の形はステップにだけ在る。部品は自分の外を知らない。</title>
+  <title id="t">ステップの形。ステップが部品を名指して順に並べ、入力はプロンプトの最後にだけ入り、出力の形はステップにだけ在る。部品は自分の外を知らず、知ってよいのは、何をし、何を受け取り、何を返すかだけ。</title>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b949e"/></marker>
   </defs>
@@ -29,11 +29,14 @@
   <text class="place-t" x="48" y="210">手順</text>
   <rect class="place" x="36" y="230" width="168" height="34" rx="5"/>
   <text class="place-t" x="48" y="252">実行環境の注意</text>
-  <rect class="tag" x="36" y="290" width="168" height="96" rx="4"/>
-  <text class="tag-t" x="46" y="310">自分の外を知らない。</text>
-  <text class="tag-t" x="46" y="330">値も、値を入れる記号も、</text>
-  <text class="tag-t" x="46" y="350">ステップやワークフローの</text>
-  <text class="tag-t" x="46" y="370">名前も書かない</text>
+  <rect class="tag" x="36" y="274" width="168" height="120" rx="4"/>
+  <text class="tag-t" x="46" y="291">自分の外を知らない。</text>
+  <text class="tag-t" x="46" y="307">知ってよいのは、</text>
+  <text class="tag-t" x="46" y="323">何をし、何を受け取り、</text>
+  <text class="tag-t" x="46" y="339">何を返すかだけ。</text>
+  <text class="tag-t" x="46" y="355">並べ方、出力の欄、</text>
+  <text class="tag-t" x="46" y="371">前後の工程は、</text>
+  <text class="tag-t" x="46" y="387">引く側が決める</text>
 
   <rect x="268" y="20" width="492" height="380" rx="10" fill="none" stroke="#2563eb" stroke-width="2"/>
   <rect class="place" x="274" y="30" width="472" height="26" rx="4"/>
