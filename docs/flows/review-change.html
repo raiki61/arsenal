@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="ja">
 <head><meta charset="utf-8"><title>review-change の流れの図</title>
-<style>body{font-family:'Noto Sans JP','Hiragino Sans',sans-serif;margin:16px;color:#263238}pre{white-space:pre-wrap;background:#f5f7fa;padding:12px;border-radius:8px}mark{background:#ffe0b2}details{margin:8px 0}summary{cursor:pointer;font-weight:700}</style></head>
+<style>body{font-family:'Noto Sans JP','Hiragino Sans',sans-serif;margin:16px;color:#263238}pre{white-space:pre-wrap;background:#f5f7fa;padding:12px;border-radius:8px}mark{background:#ffe0b2}dialog{width:min(900px,90vw);max-height:85vh;border:none;border-radius:12px;box-shadow:0 8px 32px #0004}dialog::backdrop{background:#0006}dialog form{position:sticky;top:0;text-align:right}svg a{cursor:pointer}</style></head>
 <body>
-<p>docs/flows/review-change.html: engine/figure/figure.ts が YAML から作る。手で直さない。ステップのカードを押すと、下で、そのステップの AI に渡る文が開く。<mark>色の付いた記号</mark>は、動かすときに入る値である。</p>
+<p>docs/flows/review-change.html: engine/figure/figure.ts が YAML から作る。手で直さない。ステップのカードを押すと、そのステップの AI に渡る文が、図の上に重なって開く（閉じるボタンか Esc で閉じる）。<mark>色の付いた記号</mark>は、動かすときに入る値である。</p>
 <svg xmlns="http://www.w3.org/2000/svg" width="990.4000000000023" height="594" viewBox="0 0 990.4000000000023 594" font-family="'Noto Sans JP','Hiragino Sans',sans-serif">
 <title>review-change の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）</title>
 <defs><marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#90a4ae"/></marker></defs>
@@ -19,8 +19,9 @@
 <rect x="133.30000000000007" y="528" width="120.39999999999998" height="34" rx="17" fill="#3949ab"/><text x="193.50000000000006" y="550" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">返す  review</text>
 </svg>
 
-<details id="step-review">
-<summary>review（step-review）</summary>
+<dialog id="step-review">
+<form method="dialog"><button type="submit">閉じる</button></form>
+<h2>review（step-review）</h2>
 <h3>systemPrompt</h3>
 <pre># 役
 
@@ -53,7 +54,7 @@
 # 入力
 <mark title="動かすときに入る値">$INPUTS.input</mark>
 </pre>
-</details>
-<script>const open=()=>{const d=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(d instanceof HTMLDetailsElement){d.open=true;d.scrollIntoView();}};addEventListener('hashchange',open);open();</script>
+</dialog>
+<script>for(const a of document.querySelectorAll('svg a')){a.addEventListener('click',(e)=>{const d=document.getElementById(a.getAttribute('href').slice(1));if(d instanceof HTMLDialogElement){e.preventDefault();d.showModal();}});}</script>
 </body>
 </html>

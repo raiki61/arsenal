@@ -1,5 +1,5 @@
 // 流れの図。ワークフローごとに、段をカード、depends_on を線にした図を、YAML から作る（docs/flows/<名前>.svg と <名前>.html）。
-// SVG は PR の画面で見る物。HTML は同じ図に、ステップごとの、AI に渡る文（組み立てた結果）を折り畳んで足した 1 枚で、カードを押すと開く。
+// SVG は PR の画面で見る物。HTML は同じ SVG に、ステップごとの、AI に渡る文（組み立てた結果）を足した 1 枚で、カードを押すと図の上に重なって開く（HTML の dialog。閉じるボタンか Esc で閉じる）。
 // 使い方: bun run --cwd dev fix が、作り直して書く。bun run --cwd dev check は --check を付けて呼び、書かずに比べて、違えば失敗する（Biome の check と --write の分け方と同じ）。
 // 足した訳: ワークフローの YAML は、ステップを include: で取り込むので、1 枚だけ読んでも流れが分からず、オーナーが PR #48 の流れを追えなかった（issue #54）。
 // 手で書いた流れの説明は、YAML が変わるたびに直す写しになるので、図は YAML から作り、写しを持たない（開発ルール 1.5）。
@@ -19,7 +19,7 @@ export const FLOWS = "docs/flows"; // 図の置き場。中身は全部ここで
 
 type Node = Record<string, unknown> & { id: string; depends_on?: string[] };
 type Doc = { description?: string; inputs?: Record<string, unknown>; returns: string; nodes: Node[] };
-type Card = { w: number; h: number; draw: (x: number, y: number) => string; detail?: string };
+type Card = { w: number; h: number; draw: (x: number, y: number) => string; dialog?: string }; // dialog は、HTML 版でカードを押すと開く中身
 type Point = { x: number; y: number };
 type Aliases = Record<string, Record<string, string>>;
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when:、loop_group: など）が来たら、黙って落とさずに止め、ここを広げる。
@@ -124,7 +124,8 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, pack: st
       .join("");
   const shown = [...(run.systemPrompt === undefined ? [] : [["systemPrompt", run.systemPrompt]]), ["prompt", run.prompt]] as [string, string][];
   const body = shown.map(([key, template]) => `<h3>${key}</h3>\n<pre>${fill(template)}</pre>`).join("\n");
-  return { w, h, draw, detail: `<details id="${anchor(id)}">\n<summary>${esc(id)}（${esc(step)}）</summary>\n${body}\n</details>` };
+  const close = '<form method="dialog"><button type="submit">閉じる</button></form>';
+  return { w, h, draw, dialog: `<dialog id="${anchor(id)}">\n${close}\n<h2>${esc(id)}（${esc(step)}）</h2>\n${body}\n</dialog>` };
 }
 
 // 線の折れ目を丸める。
@@ -246,17 +247,17 @@ export async function render(repo: string, workflow: string, pack: string): Prom
     "</svg>",
     "",
   ].join("\n");
-  const details = [...cards.values()].flatMap((card) => (card.detail === undefined ? [] : [card.detail]));
+  const dialogs = [...cards.values()].flatMap((card) => (card.dialog === undefined ? [] : [card.dialog]));
   const html = [
     "<!doctype html>",
     '<html lang="ja">',
     `<head><meta charset="utf-8"><title>${esc(workflow)} の流れの図</title>`,
-    "<style>body{font-family:'Noto Sans JP','Hiragino Sans',sans-serif;margin:16px;color:#263238}pre{white-space:pre-wrap;background:#f5f7fa;padding:12px;border-radius:8px}mark{background:#ffe0b2}details{margin:8px 0}summary{cursor:pointer;font-weight:700}</style></head>",
+    "<style>body{font-family:'Noto Sans JP','Hiragino Sans',sans-serif;margin:16px;color:#263238}pre{white-space:pre-wrap;background:#f5f7fa;padding:12px;border-radius:8px}mark{background:#ffe0b2}dialog{width:min(900px,90vw);max-height:85vh;border:none;border-radius:12px;box-shadow:0 8px 32px #0004}dialog::backdrop{background:#0006}dialog form{position:sticky;top:0;text-align:right}svg a{cursor:pointer}</style></head>",
     "<body>",
-    `<p>${esc(`${FLOWS}/${workflow}.html`)}: engine/figure/figure.ts が YAML から作る。手で直さない。ステップのカードを押すと、下で、そのステップの AI に渡る文が開く。<mark>色の付いた記号</mark>は、動かすときに入る値である。</p>`,
+    `<p>${esc(`${FLOWS}/${workflow}.html`)}: engine/figure/figure.ts が YAML から作る。手で直さない。ステップのカードを押すと、そのステップの AI に渡る文が、図の上に重なって開く（閉じるボタンか Esc で閉じる）。<mark>色の付いた記号</mark>は、動かすときに入る値である。</p>`,
     svg,
-    ...details,
-    "<script>const open=()=>{const d=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(d instanceof HTMLDetailsElement){d.open=true;d.scrollIntoView();}};addEventListener('hashchange',open);open();</script>",
+    ...dialogs,
+    "<script>for(const a of document.querySelectorAll('svg a')){a.addEventListener('click',(e)=>{const d=document.getElementById(a.getAttribute('href').slice(1));if(d instanceof HTMLDialogElement){e.preventDefault();d.showModal();}});}</script>",
     "</body>",
     "</html>",
     "",
