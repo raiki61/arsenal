@@ -13,7 +13,7 @@
 - `tests/`: 答えの例（AI を呼ばずに配線を確かめる）
 - `aliases.yaml`: モデルの別名（ステップの `model` が指す、モデルと effort の組）
 
-`engine/`（展開、起動、つなぐコード、検査、ひな形の仕組み）は、読まなくてよい（スクリプトを足すときは、そのテストを `engine/` に置く。下の「足し方」）。
+`engine/`（展開、起動、つなぐコード、検査、ひな形の仕組み）は、読まなくてよい。
 
 ## 必要なもの
 
@@ -29,7 +29,7 @@ Archon は、次の 1 行で入れる。`<arsenal>` は arsenal の場所であ�
 bun "<arsenal>/engine/launch/install-archon.ts"
 ```
 
-固定した版を取得し、SHA-256 を照合してから `~/.local/bin/archon`（Windows は `archon.exe`）に置く。照合に失敗すると、置かずに止まる。`~/.local/bin` は、`PATH` に入れておく。入れられるのは、`ARCHON_VERSION` に行のある OS と CPU だけである。ほかでは、入れずに止まる。Linux の arm64 では、AI を呼ぶ所まで確かめた。macOS と Windows で CI が確かめているのは、入れる所から答えの例（AI を呼ばない）までで、AI を呼ぶ所は確かめていない（[検証記録](docs/trials.md) の検証 20）。
+固定した版を取得し、SHA-256 を照合してから `~/.local/bin/archon`（Windows は `archon.exe`）に置く。照合に失敗すると、置かずに止まる。`~/.local/bin` は、`PATH` に入れておく。入れられるのは、`ARCHON_VERSION` に行のある OS と CPU だけである。ほかでは、入れずに止まる。Linux の arm64 では、AI を呼ぶ所まで確かめた。macOS と Windows で CI が確かめているのは、入れる所から答えの例（AI を呼ばない）までで、AI を呼ぶ所は確かめていない（[方式設計書](docs/design.md) の 7.1、[起動スクリプトの仕様](docs/specs/launch.md) の 9 章）。
 
 ## 使い方
 
@@ -43,7 +43,7 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
 
 2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「arsenal で、この変更をレビューして」。「arsenal で」を付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](docs/trials.md) の検証 23）。レビューするのは、いまのブランチが基準のブランチ（リモートの既定のブランチ。ふつうは `main`）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。対象のリポジトリにリモート（`origin`）があり、その `HEAD` が基準のブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。
 
-会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。会話から使うには、会話から打つコマンドに認証が届く必要がある。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、届かない。届く形は、会話から打つスクリプト（使う人が用意する物。arsenal には含まれない）が、認証を取り出して自分の子プロセスの環境変数に入れ、起動スクリプトをその子プロセスとして起動する形である。この形で、会話から頼んで指摘が会話に返った（[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。そのような仕組みが無ければ、下の「会話を使わずに動かす」で動かす。初めて使うときは、Claude 用のプロバイダーの導入（`provider add claude`）も、スキルが打つ。
+会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。会話から使うには、会話から打つコマンドに認証が届く必要がある。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、届かない。届く形は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。届く仕組みが無ければ、下の「会話を使わずに動かす」で動かす。初めて使うときは、Claude 用のプロバイダーの導入（`provider add claude`）も、スキルが打つ。
 
 新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で Archon も入れ直す。
 
@@ -86,7 +86,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 ワークフローを足すときに書くのは、次の置き場（答えの例を含む）である。例は、いまある `review-change` を写して直すと早い。足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする（会話から使うプラグインとして入った写しは、書き換えない。merge は arsenal のオーナーが決める）。先に `bun install --cwd dev` を 1 回打つ（検査の道具が `dev/` に入る）。
 
 1. 部品を足す。AI に渡す文を、`materials/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
-2. ステップを足す。AI に 1 回仕事をさせる単位（`components/step-<名前>.yaml`）と、その答えの例（`tests/components/step-<名前>/assembled.stubs.yaml`）を、`bun run --cwd dev new-step step-<名前>` で作る。形は決まっているので、人が書く所（説明の文、並べる部品、`model`、`allowed_tools`、`output_format`）だけが `TODO` や空の値になっていて、その場所の一覧は、作られた各ファイルの 1 行目のコメントにある。そこを埋める（書き方は組み立ての仕様の 2 章。埋めた例は `components/step-review.yaml`）。`output_format` を埋めたら、答えの例（`assembled.stubs.yaml`）の `run:` の行（AI の答えの代わりの値）も、`output_format` に書いた項目の形の値に直す（例: 項目が `findings` の並びなら `run: { findings: [] }`。直さないと `workflow-test` が失敗する）。新しいモデルの別名が要るときは、`aliases.yaml` に、今ある別名の行を写して足す（`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない）。
+2. ステップを足す。AI に 1 回仕事をさせる単位（`components/step-<名前>.yaml`）と、その答えの例（`tests/components/step-<名前>/assembled.stubs.yaml`）を、`bun run --cwd dev new-step step-<名前>` で作る。形は決まっているので、人が書く所（説明の文、並べる部品、`model`、`allowed_tools`、`output_format`）だけが `TODO` や空の値になっていて、その場所の一覧は、作られた各ファイルの 1 行目のコメントにある。そこを埋める（書き方は組み立ての仕様の 2 章。埋めた例は `components/step-review.yaml`）。`output_format` を埋めたら、答えの例（`assembled.stubs.yaml`）の `run:` の行（AI の答えの代わりの値）も、`output_format` に書いた項目の形の値に直す（例: 項目が `findings` の並びなら `run: { findings: [] }`。直さないと `workflow-test` が失敗する）。新しいモデルの別名が要るときは、`aliases.yaml` に、今ある別名の行を写して足す（`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない。[検証記録](docs/trials.md) の検証 13）。
 3. ワークフローを足す。`weapons/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。`weapons/review-change.yaml` を写して直す（組み立ての仕様の 5 章）。AI を呼ばない処理（差分を集める、合否を判定する）は、`scripts/<名前>.ts` に書き、`script: <名前>` で呼ぶ。そのテストは、スクリプトの隣に置く（例: `scripts/collect.test.ts`）。
 4. ワークフローの答えの例を足す。AI の答えの代わりの値を、`tests/weapons/<名前>/` に置く。`tests/weapons/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章。ステップの答えの例は、手順 2 で作ってある）。
 
