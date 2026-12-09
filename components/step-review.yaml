@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/reviewer]
-      prompt: [policies/review, instructions/review]
+      prompt: [policies/review, instructions/read-rules, instructions/review]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

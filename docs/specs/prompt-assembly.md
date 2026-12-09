@@ -25,7 +25,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/reviewer]
-      prompt: [policies/review, instructions/review]
+      prompt: [policies/review, instructions/read-rules, instructions/review]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -52,7 +52,7 @@ nodes:
 
 - `name:` は、ファイル名と同じ `step-<名前>` にする。ワークフローは、この名前で取り込み（`include:`）、展開先のフォルダも同じ名前になる（[起動スクリプトの仕様](launch.md) の 3 章）。`step-` で始める訳は、方式設計書の「置き場と依存の向き」にある。
 - `assemble` に `system` と `prompt` の `output_format` を書くのは、`run` が `$assemble.output.system` を読むためである。
-- 入力は `input` の 1 つである。2 つ以上を渡すときは、ワークフローの `with:` の `input` に、見出しを付けて 1 つの文にまとめ、見出しの直下に、中身が何で、どの形か（例: 変更の目的を書いた文書のパス。無ければ空）を 1 行書く。AI に届くのは `# 入力` の下の文だけで、`inputs.input.description` は届かないため、入力の説明はここに置く。決めたことは、方式設計書の 2.2 の 2 にある。
+- 入力は `input` の 1 つである。2 つ以上を渡すときは、ワークフローの `with:` の `input` に、見出しを付けて 1 つの文にまとめる。書くのは見出しと値だけで、AI にさせる事は書かない（させる事は部品が持つ）。決めたことは、方式設計書の 2.2 の 2 にある。
 - `run` を `context: fresh` にするのは、新しい会話で始めるためである。取り込んだステップの `context: fresh` のノードが、取り込んだ側のワークフローの前のノードの会話を引き継がないことは、実機で確かめた（検証 13）。
 - `systemPrompt` に入る物、モデルを別名で書いて effort を書かない訳、出力の書き方の文の置き場は、方式設計書の 2.2 の 4 と 7、2.8 にある。
 - ステップの答えの例（Archon の `workflow test` の fixtures）の置き先は、起動スクリプトの仕様の 3 章にある。
