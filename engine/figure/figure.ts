@@ -1,5 +1,5 @@
 // 流れの図。ワークフローごとに、段をカード、depends_on を線にした図を、YAML から作る（docs/flows/<名前>.svg と <名前>.html）。
-// SVG は PR の画面で見る物。HTML は同じ SVG に、ステップごとの、AI に渡る文（組み立てた結果）を足した 1 枚で、カードを押すと図の上に重なって開く（HTML の dialog。閉じるボタンか Esc で閉じる）。
+// SVG は PR の画面で見る物。HTML は同じ SVG に、ステップごとの、AI に渡る文（組み立てた結果）を足した 1 枚で、カードを押すと図の上に重なって開く（HTML の dialog。閉じるボタン、Esc、ダイアログの外を押すかで閉じる）。
 // 使い方: bun run --cwd dev fix が、作り直して書く。bun run --cwd dev check は --check を付けて呼び、書かずに比べて、違えば失敗する（Biome の check と --write の分け方と同じ）。
 // 足した訳: ワークフローの YAML は、ステップを include: で取り込むので、1 枚だけ読んでも流れが分からず、オーナーが PR #48 の流れを追えなかった（issue #54）。
 // 手で書いた流れの説明は、YAML が変わるたびに直す写しになるので、図は YAML から作り、写しを持たない（開発ルール 1.5）。
@@ -215,6 +215,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
 
 // HTML 版の、ページの中のスクリプト。題名と下の帯は画面に固定で、動くのは図だけ。図をつかむかホイールで動かす、Ctrl 付きのホイールと下のボタンで拡大と縮小をする、
 // 開いたときは、題名の下から下の帯の上までに全体が入る大きさにする、カードを押すと文を開く。つかんで動かした直後の押しは、カードを開かない。
+// 開いた文は、ダイアログの外（暗い所）で押して離すと閉じる。中で押し始めた押し（字をなぞって選び、外で離した物を含む）では閉じない。
 const VIEWER = `
 const stage = document.getElementById("stage"), svg = stage.querySelector("svg");
 const W = svg.width.baseVal.value, H = svg.height.baseVal.value;
@@ -232,6 +233,9 @@ const act = { in: () => zoom(k * 1.25, ...center()), out: () => zoom(k / 1.25, .
 for (const b of document.querySelectorAll("[data-zoom]")) b.addEventListener("click", () => act[b.dataset.zoom]());
 for (const a of svg.querySelectorAll("a")) a.addEventListener("click", (e) => { e.preventDefault(); if (moved) { moved = false; return; } const d = document.getElementById(a.getAttribute("href").slice(1)); if (d instanceof HTMLDialogElement) d.showModal(); });
 addEventListener("resize", () => { if (!touched) fit(1); });
+// ダイアログの余白は 0 なので、ダイアログ自身に届く押しは、暗い所か、ダイアログのスクロールバーの物。枠の外かを位置で見て、スクロールバーでは閉じない。
+const outside = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+for (const d of document.querySelectorAll("dialog")) { let down = false; d.addEventListener("pointerdown", (e) => { down = e.target === d && outside(d, e); }); d.addEventListener("click", (e) => { if (down && e.target === d && outside(d, e)) d.close(); down = false; }); }
 fit(1);
 `;
 

@@ -78,6 +78,9 @@ const act = { in: () => zoom(k * 1.25, ...center()), out: () => zoom(k / 1.25, .
 for (const b of document.querySelectorAll("[data-zoom]")) b.addEventListener("click", () => act[b.dataset.zoom]());
 for (const a of svg.querySelectorAll("a")) a.addEventListener("click", (e) => { e.preventDefault(); if (moved) { moved = false; return; } const d = document.getElementById(a.getAttribute("href").slice(1)); if (d instanceof HTMLDialogElement) d.showModal(); });
 addEventListener("resize", () => { if (!touched) fit(1); });
+// ダイアログの余白は 0 なので、ダイアログ自身に届く押しは、暗い所か、ダイアログのスクロールバーの物。枠の外かを位置で見て、スクロールバーでは閉じない。
+const outside = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+for (const d of document.querySelectorAll("dialog")) { let down = false; d.addEventListener("pointerdown", (e) => { down = e.target === d && outside(d, e); }); d.addEventListener("click", (e) => { if (down && e.target === d && outside(d, e)) d.close(); down = false; }); }
 fit(1);
 </script>
 </body>
