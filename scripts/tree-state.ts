@@ -4,7 +4,7 @@
 // （シンボリックリンクは指す先の字、フォルダ（入れ子のリポジトリ）は名前だけ）。
 // 見ない物: .gitignore などで無視されるファイル、.git/ の中、タグ、ブランチ、stash の一覧（作業ツリーをまたいで共有されるので、ほかの作業ツリーでの操作で変わる）、git の設定、ファイルの権限の変化。
 // stash に積まれた変更は、作業ツリーから消えるので、status と差分の変化として見つかる。
-// Archon のノードの欄 mutates_checkout: false で足りない分を補う（開発ルール 4.3 の 4）。外す条件: その欄が、HEAD の移動（commit、ブランチの切り替え）も見つけるようになったら（検証 24。Archon への要望 https://github.com/coleam00/Archon/issues/7381）。
+// Archon のノードの欄 mutates_checkout: false は HEAD の移動（commit、ブランチの切り替え）を見ないので、自前で持つ（検証 24。開発ルール 4.3 の 4）。https://github.com/coleam00/Archon/issues/7381 が直ったら、外してその欄に替える。
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 
