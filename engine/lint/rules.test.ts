@@ -74,10 +74,22 @@ nodes:
   },
   { file: "components/step-broken.yaml", text: "nodes: [\n", errors: ["components/step-broken.yaml: error[cannot-check]"] },
 ];
-const expected = cases.flatMap((example) => example.errors);
+// 上の例と同じリポジトリに置けない例は、別の一時のリポジトリで調べる。
+// 読めない aliases.yaml: 別名を見る名指しの検査が、黙って通さずに、置き場ごとに止まる。上の例は、読める aliases.yaml を使う。
+const alone: (typeof cases)[] = [
+  [
+    {
+      file: "aliases.yaml",
+      text: "aliases: [\n",
+      errors: ["engine: error[cannot-check]", "weapons: error[cannot-check]", "scripts: error[cannot-check]", "materials: error[cannot-check]"],
+    },
+  ],
+];
+const trees = [cases, ...alone];
+const expected = trees.flat().flatMap((example) => example.errors);
 
 test("例を調べた結果の全部が、期待と一致する", () => {
-  const actual = checkTree(Object.fromEntries(cases.map((example) => [example.file, example.text])));
+  const actual = trees.flatMap((tree) => checkTree(Object.fromEntries(tree.map((example) => [example.file, example.text]))));
   expect(actual.sort()).toEqual([...expected].sort());
 });
 
