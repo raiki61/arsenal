@@ -2,8 +2,8 @@
 # 外へ出す操作（push、PR の作成、コメントの投稿）はしない（開発ルール 3.5）。
 # 変更を、いくつもの目（ステップ）で並べて見る（開発ルール 3.1 の 4）。目と、移す元との対応は、方式設計書の 5.1 にある。
 # 目の前後で、対象の作業ツリーが変わっていないことを確かめる（tree-before と tree-after）。変わっていたら失敗させる。
-# 結果は、目の名前ごとの、その目の出力（状態 status、訳 reason、見た範囲 scope、指摘 findings）。ほかのワークフローから workflow: で呼んで読める。
-# 目のノードが失敗すると、全体が失敗で止まる。Archon は、失敗したノードの出力を後のノードに渡さないため（方式設計書の 5.1）。
+# 結果は、目の名前ごとの、その目の出力（形は output-types.yaml の eye-output）。ほかのワークフローから workflow: で呼んで読める。
+# 目のノードが失敗すると、全体が失敗で止まる（訳は方式設計書の 5.1 の「元との対応」）。
 name: review-change
 description: >-
   Review the change on the current branch: the diff from where it forked off the base branch,
@@ -67,7 +67,7 @@ nodes:
     with:
       eyes: |
         {"review": $review.output, "defects": $defects.output, "simplify": $simplify.output, "security": $security.output, "silent-failures": $silent-failures.output, "type-design": $type-design.output}
-    # 目ごとの出力の形（status、reason、scope、findings）は、各ステップの output_format が守る。ここでは、目が全部そろっていることだけを確かめる。
+    # 目ごとの出力の形は、各ステップの output_format が守る。ここでは、目が全部そろっていることだけを確かめる。
     output_format:
       type: object
       properties:

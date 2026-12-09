@@ -1,5 +1,4 @@
-# ステップ「security の目」。セキュリティの目。Claude Code に同梱のスキル security-review を呼ぶ。
-# 道具の名前は、このファイルにだけ書く（方式設計書の 5.1）。道具を呼べたかは、出力の status で返させる。呼べなくてもノードは失敗しないため（検証 22）。
+# ステップ「セキュリティの目」。Claude Code に同梱のスキル security-review を呼ぶ。
 name: step-security
 description: One eye for security. Calls the bundled security-review skill on the change and returns its findings. Does not change the target repository.
 inputs:
@@ -24,8 +23,8 @@ nodes:
     # 素材を集める役の別名。値と理由は aliases.yaml にある。
     model: "@review"
     # security-review は、呼ばれたときに git を打って差分を集めるので、コマンドを実行するツールが要る（検証 22）。
-    # サンドボックスで、作業フォルダの外への書き込みを止める（既定）。作業フォルダ（対象のリポジトリ）の中への書き込みは、このステップでは止めない（絶対パスで止める仕組みは、起動スクリプトの仕様の 9 章の決めていない事項）。
-    # Agent は、security-review が誤検知を外す下請けを別の会話で動かすために要る（無いと、目の会話の中で済まされた。検証 24）。
+    # サンドボックスで、作業フォルダの外への書き込みを止める（既定）。作業フォルダ（対象のリポジトリ）の中への書き込みの扱いは、起動スクリプトの仕様の 9 章にある。
+    # Agent は、security-review が誤検知を外す下請けを別の会話で動かすために要る（検証 24）。
     allowed_tools: [Read, Grep, Glob, Bash, Agent]
     sandbox: { enabled: true }
     skills: [security-review]
@@ -35,9 +34,8 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 出力の形は、根の output-types.yaml の札 eye-output の形に従う（検査が、同じかを見る）。形を変えるときは、正本と、札を書いた全部のステップを一緒に直す。
+    # 出力の形の正本は、根の output-types.yaml の札 eye-output である（形の訳もそこ。検査が、同じかを見る）。
     output_type: eye-output
-    # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、動かして確かめたときにずれたため。
     output_format:
       type: object
       properties:

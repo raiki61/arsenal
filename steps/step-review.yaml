@@ -31,7 +31,7 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 出力の形は、根の output-types.yaml の札 eye-output の形に従う（検査が、同じかを見る）。形を変えるときは、正本と、札を書いた全部のステップを一緒に直す。
+    # 出力の形の正本は、根の output-types.yaml の札 eye-output である（形の訳もそこ。検査が、同じかを見る）。
     output_type: eye-output
     # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、動かして確かめたときにずれたため。
     output_format:

@@ -4,6 +4,7 @@
 eye-output:
   type: object
   properties:
+    # 道具（スキルか役）を呼べなくても、ノードは失敗しない（検証 22）。そのため、呼べたかを目に返させる。
     status:
       type: string
       enum: [done, not-applicable, tool-not-called]
@@ -19,6 +20,7 @@ eye-output:
         type: object
         properties:
           path: { type: string, description: "Path of the file with the problem, relative to the repository root." }
+          # 行の番号は書かせず、箇所の 1 行を写させる。AI が差分から数えた番号は、動かして確かめたときにずれたため。
           excerpt:
             type: string
             pattern: "^[^\\n]*$"
