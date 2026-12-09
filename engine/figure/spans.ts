@@ -9,7 +9,8 @@ export type Span =
   | { from: "material"; path: string; text: string } // 部品。path は、with: に書いた名前（種類/名前）
   | { from: "join"; text: string } // 部品の間の、つなぐコードが挟んだ字
   | { from: "step"; text: string } // ステップの YAML が直に書いた字
-  | { from: "input"; text: string }; // 動かすときに入る値の記号（$INPUTS.input など）
+  | { from: "workflow"; text: string } // ワークフローの YAML が、ステップの入力に渡す値として書いた字
+  | { from: "input"; text: string; within: "step" | "workflow" }; // 動かすときに入る値の記号（$collect.output など）。within は、その記号を書いた YAML
 
 export const esc = (body: string) => body.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
@@ -19,13 +20,17 @@ const tokens = (template: string) => template.split(/(\$[A-Za-z_][\w-]*(?:\.[\w-
 export const fields = (template: string, output: string): string[] => tokens(template).flatMap((part, i) => (i % 2 === 1 && part.startsWith(output) ? [part.slice(output.length)] : []));
 
 // template は、AI のノードの文。parts は、つなぐコードの出力の欄の、部品ごとの範囲（path の無い範囲は、部品の間の字。欄が無ければ undefined）。
+// passed は、ワークフローの YAML が、ステップの入力（$INPUTS.<名前>）に渡す値。渡していれば、記号の代わりにその値を出す（値の中の記号は、動かすときに入る値なので、記号のまま）。
 // 壊れた配線を、範囲でそれらしく見せないように、つなぐコードが返さない欄を指す記号では止める。
-export function spans(template: string, output: string, parts: (field: string) => { path?: string; text: string }[] | undefined): Span[] {
+export function spans(template: string, output: string, parts: (field: string) => { path?: string; text: string }[] | undefined, passed: (name: string) => string | undefined): Span[] {
   const out: Span[] = [];
   for (const [i, part] of tokens(template).entries()) {
     if (part === "") continue;
+    const value = i % 2 === 1 ? passed(part.match(/^\$INPUTS\.([\w-]+)$/)?.[1] ?? "") : undefined;
     if (i % 2 === 0) out.push({ from: "step", text: part });
-    else if (!part.startsWith(output)) out.push({ from: "input", text: part });
+    else if (value !== undefined) {
+      for (const [k, piece] of tokens(value).entries()) if (piece !== "") out.push(k % 2 === 0 ? { from: "workflow", text: piece } : { from: "input", text: piece, within: "workflow" });
+    } else if (!part.startsWith(output)) out.push({ from: "input", text: part, within: "step" });
     else {
       const field = part.slice(output.length);
       const found = parts(field);
@@ -36,28 +41,32 @@ export function spans(template: string, output: string, parts: (field: string) =
   return out;
 }
 
-// 範囲の並びを HTML にする。部品は、種類の色の薄い地と札の付いた入れ物、ステップの字と入力の記号は、続けて 1 つの入れ物（地は無い）にする。
+// 範囲の並びを HTML にする。部品は、種類の色の薄い地と札の付いた入れ物にする。ステップの字と、ワークフローが渡す値は、それぞれ続く分を 1 つの入れ物にする（中の記号は印にする）。
 // 字は 1 字も落とさない。入れ物の頭の改行と、部品の間のつなぎの字は、入れ物の外にそのまま出す（空きの行として見える）。
-// tag は、部品の名前から、札を引く。own は、ステップの字の入れ物の札。
+// tag は、部品の名前から、札を引く。own は、ステップの字の入れ物の札。flow は、ワークフローが渡す値の入れ物の札。
 export type Tag = { label: string; color: string; deep: string }; // 札の字、地の元の色、字の色（地の上で読める濃い色）
-export function render(list: Span[], tag: (path: string) => Tag, own: Tag): string {
+export function render(list: Span[], tag: (path: string) => Tag, own: Tag, flow: Tag): string {
   const box = (html: string, { label, color, deep }: Tag, kind: string) => {
     const [, head = "", rest = ""] = html.match(/^(\n*)([\s\S]*)$/) ?? []; // esc は改行を変えないので、esc の後で頭の改行を切れる
     return rest === "" ? head : `${head}<div class="part${kind}" style="--c:${esc(color)};--d:${esc(deep)}"><div class="tag">${esc(label)}</div>${rest}</div>`;
   };
   const out: string[] = [];
-  let pending = ""; // ステップの字と入力の記号。次の部品の前か終わりで、1 つの入れ物にする
+  let pending = ""; // ステップの字か、ワークフローが渡す値の、続いている分。書いた YAML が替わる所と、部品の前と、終わりで、1 つの入れ物にする
+  let within: "step" | "workflow" = "step";
   const flush = () => {
-    out.push(box(pending, own, " own"));
+    out.push(within === "step" ? box(pending, own, " own") : box(pending, flow, " flow"));
     pending = "";
   };
   for (const span of list) {
-    if (span.from === "step") pending += esc(span.text);
-    else if (span.from === "input") pending += `<mark title="動かすときに入る値">${esc(span.text)}</mark>`;
-    else {
+    if (span.from === "join" || span.from === "material") {
       flush();
       out.push(span.from === "join" ? esc(span.text) : box(esc(span.text), tag(span.path), ""));
+      continue;
     }
+    const next = span.from === "input" ? span.within : span.from;
+    if (next !== within) flush();
+    within = next;
+    pending += span.from === "input" ? `<mark title="動かすときに入る値">${esc(span.text)}</mark>` : esc(span.text);
   }
   flush();
   return out.join("");

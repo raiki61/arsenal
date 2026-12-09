@@ -77,8 +77,8 @@ const frame = (x: number, y: number, w: number, h: number, id: string, workflow:
   text(x + FRAME.side, y + 38, id, 'font-size="10.5" fill="#818cf8"');
 
 // ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚に描く。
-// AI に渡る文は、つなぐコードを呼んで作る。repo は、部品を読む根。
-function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: string): Card {
+// AI に渡る文は、つなぐコードを呼んで作る。repo は、部品を読む根。passed は、ワークフローの YAML が、このステップの入力に渡す値（取り込むノードの with:）。
+function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: string, passed: Record<string, unknown>): Card {
   const ai = doc.nodes.find((node) => typeof node.prompt === "string") as
     | (Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: string; skills?: string[]; plugins?: string[] })
     | undefined;
@@ -156,20 +156,25 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   const fill = (template: string) => {
     try {
       // つなぐコードが返す欄（FIELDS）のうち、with: に並びのある欄だけが、範囲を持つ
-      const list = spans(template, output, (field) => ((FIELDS as readonly string[]).includes(field) && assemble.with[field] !== undefined ? parts(repo, assemble.with[field]) : undefined));
+      const list = spans(
+        template,
+        output,
+        (field) => ((FIELDS as readonly string[]).includes(field) && assemble.with[field] !== undefined ? parts(repo, assemble.with[field]) : undefined),
+        (name) => (typeof passed[name] === "string" ? passed[name] : undefined), // 字でない値（並びなど）を渡すワークフローは、まだ無い。来たら、記号のまま出る
+      );
       const tag = (path: string) => {
         const found = tags.get(path);
         if (found === undefined) throw new Error(`部品 ${path} の札が無い`); // 範囲の部品は with: の物なので、起きない
         return found;
       };
-      return renderSpans(list, tag, { label: "ステップの YAML が書いた字", color: INK.faint, deep: INK.muted });
+      return renderSpans(list, tag, { label: "ステップの YAML が書いた字", color: INK.faint, deep: INK.muted }, { label: "ワークフローの YAML が渡す値", color: INK.muted, deep: INK.muted });
     } catch (error) {
       throw new Error(`${step}: ${error instanceof Error ? error.message : error}`);
     }
   };
   const shown = [...(ai.systemPrompt === undefined ? [] : [["systemPrompt", ai.systemPrompt]]), ["prompt", ai.prompt]] as [string, string][];
   const body = shown.map(([key, template]) => `<h3>${key}</h3>\n<div class="text">${fill(template)}</div>`).join("\n");
-  const head = `<header><h2>${esc(id)}<small>${esc(step)}</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>`;
+  const head = `<header><h2>${esc(id)}<small>${esc(step)}</small></h2><form method="dialog"><button type="button" class="close" data-go="-1" title="前のステップ（←）" aria-label="前のステップ">‹</button><button type="button" class="close" data-go="1" title="次のステップ（→）" aria-label="次のステップ">›</button><button type="submit" class="close" aria-label="閉じる">×</button></form></header>`;
   const name = esc(`step-${id}`); // id の字をそのまま使う（/ を替えると、別の id と重なりうる）
   return {
     w,
@@ -177,7 +182,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
     draw,
     dialog: {
       id: name,
-      html: `<dialog id="${name}">\n${head}\n<section tabindex="-1">\n<p class="legend">薄い地は部品、地の無い所はステップの YAML の字（右の札は字の出どころ）、<mark>$…</mark> は動かすときに入る値</p>\n${body}\n</section>\n</dialog>`,
+      html: `<dialog id="${name}">\n${head}\n<section tabindex="-1">\n<p class="legend">右の札は、その範囲の字の出どころ（部品、ステップの YAML、ワークフローの YAML）。<mark>$…</mark> は動かすときに入る値</p>\n${body}\n</section>\n</dialog>`,
     },
   };
 }
@@ -202,7 +207,13 @@ for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => { 
 const center = () => [stage.clientWidth / 2, stage.clientHeight / 2];
 const act = { in: () => zoom(k * 1.25, ...center()), out: () => zoom(k / 1.25, ...center()), fit, one: () => zoom(1, ...center()) };
 for (const b of document.querySelectorAll("[data-zoom]")) b.addEventListener("click", () => act[b.dataset.zoom]());
-for (const a of svg.querySelectorAll("a")) a.addEventListener("click", (e) => { e.preventDefault(); if (moved) { moved = false; return; } const d = document.getElementById(a.getAttribute("href").slice(1)); if (d instanceof HTMLDialogElement) { d.showModal(); d.querySelector("section").focus({ preventScroll: true }); } });
+const show = (d) => { d.showModal(); d.querySelector("section").focus({ preventScroll: true }); };
+for (const a of svg.querySelectorAll("a")) a.addEventListener("click", (e) => { e.preventDefault(); if (moved) { moved = false; return; } const d = document.getElementById(a.getAttribute("href").slice(1)); if (d instanceof HTMLDialogElement) show(d); });
+// 開いた文から、隣のステップの文へ移る（← と →、見出しの ‹ と ›）。順は、図の見た目の順（カードの並び）。ステップが 1 つなら、ボタンは出さない。
+const order = [...svg.querySelectorAll("a")].map((a) => a.getAttribute("href").slice(1));
+const go = (d, by) => { const n = document.getElementById(order[(order.indexOf(d.id) + by + order.length) % order.length]); if (n === d) return; d.close(); show(n); };
+addEventListener("keydown", (e) => { const d = document.querySelector("dialog[open]"); if (!d || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return; e.preventDefault(); go(d, e.key === "ArrowRight" ? 1 : -1); });
+for (const b of document.querySelectorAll("[data-go]")) { b.hidden = order.length < 2; b.addEventListener("click", () => go(b.closest("dialog"), Number(b.dataset.go))); }
 addEventListener("resize", () => { if (!touched) fit(); });
 // 箱に載せている間、その箱に出入りする線だけを濃くし、ほかを薄くする（線が多い図で、つながりを 1 本ずつ追える）。
 for (const g of svg.querySelectorAll("[data-node]")) { const mine = [...svg.querySelectorAll(".edge")].filter((e) => e.dataset.from === g.dataset.node || e.dataset.to === g.dataset.node); g.addEventListener("pointerenter", () => { svg.classList.add("lit"); for (const e of mine) e.classList.add("on"); }); g.addEventListener("pointerleave", () => { svg.classList.remove("lit"); for (const e of mine) e.classList.remove("on"); }); }
@@ -254,7 +265,7 @@ const STYLE =
   "dialog{width:min(740px,92vw);max-height:86vh;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}" +
   "dialog[open]{display:flex;flex-direction:column}dialog header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}" +
   "dialog header h2{margin:0;font-size:17px;font-weight:700}dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}" +
-  ".close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}.z:hover{background:var(--soft)}.close:hover{background:var(--line);color:var(--strong)}.close:focus{outline:none}.close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}" +
+  "dialog header form{display:flex;gap:6px}.close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}.z:hover{background:var(--soft)}.close:hover{background:var(--line);color:var(--strong)}.close:focus{outline:none}.close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}" +
   "dialog section{overflow:auto;padding:6px 24px 24px}" +
   "dialog h3{font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--muted);margin:22px 0 10px}dialog section:focus{outline:none}.text+h3{padding-top:20px;border-top:1px solid var(--line)}" +
   `.text{white-space:pre-wrap;font:14px/1.85 ${FONT};color:var(--body)}` +
@@ -299,7 +310,7 @@ export async function render(repo: string, workflow: string): Promise<{ svg: str
       }
       let card: Card;
       if (typeof node.include === "string") {
-        card = stepCard(id, node.include, read(`${PLACE.step}/${node.include}.yaml`), aliases, repo);
+        card = stepCard(id, node.include, read(`${PLACE.step}/${node.include}.yaml`), aliases, repo, (node.with ?? {}) as Record<string, unknown>);
       } else if (typeof node.script === "string") {
         card = scriptCard(id, node.script);
       } else throw new Error(`${name} の ${node.id}: 図にしていない種類のノード。engine/figure/figure.ts を広げる`);
@@ -323,7 +334,9 @@ export async function render(repo: string, workflow: string): Promise<{ svg: str
   const doc = read(`${PLACE.workflow}/${workflow}.yaml`);
   const top = add(workflow, "", []);
   // 入力と、返す物のラベル。返す物は、returns を書いたワークフローにだけ出す。
-  const ends: [string, Card][] = [["(入力)", pill(["入力", ...Object.keys(doc.inputs ?? {})].join("  "))]];
+  // 頭の札は「開始」。線は、前を待たずに動き出す段へ引く（入力の値の行き先ではない。値をどの段が使うかは、段の開いた文に $INPUTS.<名前> で出る）。入力の名前は、札に添える。
+  const inputs = Object.keys(doc.inputs ?? {});
+  const ends: [string, Card][] = [["(入力)", pill(["開始", ...(inputs.length === 0 ? [] : [`入力 ${inputs.join(" ")}`])].join("  ·  "))]];
   for (const entry of top.entries) edges.push(["(入力)", entry]);
   if (top.exit !== undefined) {
     ends.push(["(返す)", pill(`返す  ${doc.returns}`)]);
@@ -342,7 +355,7 @@ export async function render(repo: string, workflow: string): Promise<{ svg: str
   const origin = new Map<string, Point>([["root", root]]);
   // id は、箱の目印（HTML 版で data-node に出す。載せた箱の線を探すのと、図の外のスクリプトが箱を探すのに使う）。link は、HTML 版で、押すと開く文の名前
   const shapes: { svg: string; id: string }[] = [];
-  const boxes: { svg: string; id: string; link?: string }[] = [];
+  const boxes: { svg: string; id: string; link?: string; at: Point }[] = [];
   const walk = (node: ElkNode, at: Point) => {
     for (const child of node.children ?? []) {
       const p = { x: at.x + (child.x ?? 0), y: at.y + (child.y ?? 0) };
@@ -352,12 +365,14 @@ export async function render(repo: string, workflow: string): Promise<{ svg: str
       else {
         const card = cards.get(child.id);
         if (card === undefined) throw new Error(`${workflow}: ${child.id} のカードが無い`);
-        boxes.push({ svg: card.draw(p.x, p.y, child.height ?? card.h), id: child.id, link: card.dialog?.id });
+        boxes.push({ svg: card.draw(p.x, p.y, child.height ?? card.h), id: child.id, link: card.dialog?.id, at: p });
       }
       walk(child, p);
     }
   };
   walk(graph, root);
+  // カードを、見た目の順（上の段から、段の中は左から）に並べる。Tab で選ぶ順と、開いた文から隣へ移る順になる。上端が 40 より近い物は、同じ段と見る。
+  boxes.sort((a, b) => (Math.abs(a.at.y - b.at.y) > 40 ? a.at.y - b.at.y : a.at.x - b.at.x));
   const lines = (graph.edges ?? []).flatMap((edge) => {
     const container = edge.container ?? "root"; // container が無い線は、根に置いた線
     const at = origin.get(container);
