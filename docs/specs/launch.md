@@ -59,19 +59,19 @@ arsenal のワークフローは、人の端末からも、他のツールが立
 
 起動スクリプトは、ワークフローを起動する直前に、置き場から Archon の読める平らな形（展開先）を作る。置き場の中身は変えず、写すだけである。写さずに作るのは、表の「（作る）」の 2 つだけで、どちらも中身を解釈しない。展開を置く理由は、方式設計書の「置き場と依存の向き」にある。
 
-| 写す元                     | 展開先                                                                      |
-| -------------------------- | --------------------------------------------------------------------------- |
-| `workflows/<名前>.yaml`    | `<名前>/<名前>.yaml`                                                        |
-| `steps/step-<名前>.yaml`   | `step-<名前>/step-<名前>.yaml`                                              |
-| `tests/workflows/<名前>/`  | `<名前>/fixtures/`                                                          |
-| `tests/steps/step-<名前>/` | `step-<名前>/fixtures/`                                                     |
-| `facets/`                  | `facets/`                                                                   |
-| `engine/assemble/`         | `.shared/scripts/`                                                          |
-| `scripts/`                 | `.shared/scripts/`                                                          |
-| （作る）                   | `archon-plugin.json`（パックの入口。`workflows/` の全ワークフローを並べる） |
-| （作る）                   | `.config/run-config.yaml`（Archon に渡す設定。下の項）                      |
+| 写す元                          | 展開先                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------- |
+| `weapons/<名前>.yaml`           | `<名前>/<名前>.yaml`                                                      |
+| `components/step-<名前>.yaml`   | `step-<名前>/step-<名前>.yaml`                                            |
+| `tests/weapons/<名前>/`         | `<名前>/fixtures/`                                                        |
+| `tests/components/step-<名前>/` | `step-<名前>/fixtures/`                                                   |
+| `materials/`                    | `materials/`                                                              |
+| `engine/assemble/`              | `.shared/scripts/`                                                        |
+| `scripts/`                      | `.shared/scripts/`                                                        |
+| （作る）                        | `archon-plugin.json`（パックの入口。`weapons/` の全ワークフローを並べる） |
+| （作る）                        | `.config/run-config.yaml`（Archon に渡す設定。下の項）                    |
 
-- `workflows/` と `steps/` には、`<名前>.yaml`（名前は英小文字、数字、ハイフン。`steps/` の物は `step-` で始める）だけを 1 段で置く。`tests/` の答えの例（Archon の `workflow test` の fixtures）は、あるワークフローかステップの名前のフォルダの下にだけ置く。ほかのファイルがあるとき、`steps/` の名前が `step-` で始まらないとき、2 つの置き場が同じパスに写るとき（例: `workflows/step-a.yaml` と `steps/step-a.yaml`、`scripts/assemble.ts` と `engine/assemble/assemble.ts`）、ワークフローが 1 本も無いときは、`expand-failed` で止める。無いフォルダは、空として扱う。エディターや OS が作るファイル（`.` で始まる名前、`~` で終わる名前）は、写さない。
+- `weapons/` と `components/` には、`<名前>.yaml`（名前は英小文字、数字、ハイフン。`components/` の物は `step-` で始める）だけを 1 段で置く。`tests/` の答えの例（Archon の `workflow test` の fixtures）は、あるワークフローかステップの名前のフォルダの下にだけ置く。ほかのファイルがあるとき、`components/` の名前が `step-` で始まらないとき、2 つの置き場が同じパスに写るとき（例: `weapons/step-a.yaml` と `components/step-a.yaml`、`scripts/assemble.ts` と `engine/assemble/assemble.ts`）、ワークフローが 1 本も無いときは、`expand-failed` で止める。無いフォルダは、空として扱う。エディターや OS が作るファイル（`.` で始まる名前、`~` で終わる名前）は、写さない。
 - ステップの名前に `step-` を付ける訳と、捨てた案は、方式設計書の「置き場と依存の向き」にある。
 - Archon に渡す設定（`.config/run-config.yaml`）は、`aliases.yaml` と `engine/launch/archon-config.yaml` の字を、この順に、改行を 1 つ挟んでつなげた物である。YAML として読まず、書き換えない。`--config` が受け取るのは 1 つのファイルだからである（分けた訳と、つなぐ順の訳は、方式設計書の「置き場と依存の向き」）。置くのは `.` で始まるフォルダの中で、Archon は、`.` で始まるフォルダをワークフローとして読まない（固定した版の Archon の文書 `guides/global-workflows.md` の、パックの形。検証 21）。2 つのファイルのどちらかが無いときも、`expand-failed` で止める。
 - 展開先は、`~/.arsenal/packs/<ハッシュ>/` に作る。リポジトリの中には作らない。実行の状態と同じく、起動のたびに書き込むためである。Archon は、渡されたフォルダを、自分でも写して固定する。
@@ -164,7 +164,7 @@ Archon を入れるスクリプトは、取得（`fetch`）を決まったバイ
 
 展開の処理（`engine/expand/expand.ts`）は、展開先の親フォルダを引数で受け取るので、一時フォルダを渡してテストする。テストを動かす人の `~/.arsenal/` には書かない。
 
-1. 対応の表（3 章）どおりに、中身を変えずに写り、パックの入口が `workflows/` の一覧から、Archon に渡す設定が 2 つのファイルをつなげて作られる。
+1. 対応の表（3 章）どおりに、中身を変えずに写り、パックの入口が `weapons/` の一覧から、Archon に渡す設定が 2 つのファイルをつなげて作られる。
 2. 同じ中身なら同じ展開先を使い、中身を変えると別の名前の展開先ができる。1 日より前に作った展開先も、使い直せば消えない。
 3. 途中で止まった展開は、展開先として使われない。
 4. 使われずに 1 日を過ぎた展開先と、作りかけの残りは消え、新しい物は残る。

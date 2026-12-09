@@ -42,8 +42,8 @@ beforeEach(() => {
   // 起動スクリプトは、自分の置かれたリポジトリから展開する。テスト用の小さい置き場を持つ写しから起動する。
   repo = join(tmp, "repo");
   for (const path of ["ARCHON_VERSION", "aliases.yaml", "engine"]) cpSync(join(source, path), join(repo, path), { recursive: true });
-  mkdirSync(join(repo, "workflows"));
-  writeFileSync(join(repo, "workflows/hello.yaml"), "name: hello\n");
+  mkdirSync(join(repo, "weapons"));
+  writeFileSync(join(repo, "weapons/hello.yaml"), "name: hello\n");
 });
 afterEach(() => rmSync(tmp, { recursive: true }));
 

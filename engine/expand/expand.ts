@@ -7,6 +7,8 @@ import { dirname, join, sep } from "node:path";
 const KEEP_MS = 24 * 60 * 60 * 1000; // 使われずにこの時間が過ぎた展開先を消す
 type Entry = [path: string, body: Buffer];
 const byPath = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : 1);
+// 置き場のフォルダの名前（tests/ の下の答えの例のフォルダも同じ名前）。名前の字は、ここにだけ書き、検査とひな形もここから引く。部品は、展開先でも同じ名前。
+export const PLACE = { workflow: "weapons", step: "components", material: "materials" } as const;
 export const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名前の決まり（英小文字、数字、ハイフン）。ひな形（engine/scaffold/）も使う
 
 // 無いフォルダは、空として扱う。エディターや OS が作るファイル（. で始まる名前、~ で終わる名前）は、拾わない。
@@ -29,23 +31,24 @@ const yamlIn = (dir: string) => `${dir}/${dir}.yaml`;
 const fixtures = (repo: string, owners: Record<string, string[]>): Entry[] =>
   files(join(repo, "tests")).map((file) => {
     const [kind = "", name = "", ...rest] = file.split("/");
-    if (rest.length === 0 || !owners[kind]?.includes(name)) throw new Error(`tests/${file} is not under tests/workflows/<name>/ or tests/steps/step-<name>/ of an existing workflow or step`);
+    if (rest.length === 0 || !owners[kind]?.includes(name))
+      throw new Error(`tests/${file} is not under tests/${PLACE.workflow}/<name>/ or tests/${PLACE.step}/<name>/ of an existing workflow or step`);
     return [`${name}/fixtures/${rest.join("/")}`, readFileSync(join(repo, "tests", file))];
   });
 
 // 展開した物の、パックの根からのパスと中身を、パスの順に並べる（ハッシュを、読んだ順によらず同じにするため）。
 function layout(repo: string): Entry[] {
-  const workflows = yamls(repo, "workflows").sort(byPath); // 入口の並びを、読んだ順によらず同じにする
-  if (workflows.length === 0) throw new Error("workflows/ has no <name>.yaml");
-  const steps = yamls(repo, "steps", STEP);
+  const workflows = yamls(repo, PLACE.workflow).sort(byPath); // 入口の並びを、読んだ順によらず同じにする
+  if (workflows.length === 0) throw new Error(`${PLACE.workflow}/ has no <name>.yaml`);
+  const steps = yamls(repo, PLACE.step, STEP);
   const copy = (from: string, to: string) => files(join(repo, from)).map((file): Entry => [`${to}/${file}`, readFileSync(join(repo, from, file))]);
   const entrypoints = Object.fromEntries(workflows.map(([name]) => [name, yamlIn(name)]));
   const manifest = { schemaVersion: 1, kind: "workflow-pack", name: "arsenal", description: "arsenal workflows", entrypoints };
   const all: Entry[] = [
     ...workflows.map(([name, body]): Entry => [yamlIn(name), body]),
     ...steps.map(([name, body]): Entry => [yamlIn(name), body]),
-    ...fixtures(repo, { workflows: workflows.map(([name]) => name), steps: steps.map(([name]) => name) }),
-    ...copy("facets", "facets"),
+    ...fixtures(repo, { [PLACE.workflow]: workflows.map(([name]) => name), [PLACE.step]: steps.map(([name]) => name) }),
+    ...copy(PLACE.material, PLACE.material),
     ...copy("engine/assemble", ".shared/scripts"), // つなぐコードと、ワークフローのスクリプトは、同じ所に写る
     ...copy("scripts", ".shared/scripts"),
     ["archon-plugin.json", Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)],

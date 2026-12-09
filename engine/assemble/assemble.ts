@@ -8,7 +8,9 @@ const env = (name: string): string => {
   if (!value) throw new Error(`assemble: ${name} is not set`); // 空の PACK_DIR は、今いるフォルダを指してしまう
   return value;
 };
-const concat = (input: string): string => (JSON.parse(env(`INPUTS_${input}`)) as string[]).map((facet) => readFileSync(join(env("PACK_DIR"), "facets", `${facet}.md`), "utf8")).join("\n");
+// 部品のフォルダの名前は、展開（engine/expand/expand.ts の PLACE.material）が写す先と同じ。展開先では単独で動くので、読み込まずに字で持つ（合っていることは、テストが確かめる）。
+const MATERIALS = "materials";
+const concat = (input: string): string => (JSON.parse(env(`INPUTS_${input}`)) as string[]).map((material) => readFileSync(join(env("PACK_DIR"), MATERIALS, `${material}.md`), "utf8")).join("\n");
 
 // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
 process.stdout.write(JSON.stringify({ system: concat("SYSTEM"), prompt: concat("PROMPT") }));

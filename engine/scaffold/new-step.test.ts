@@ -19,19 +19,19 @@ function inRepo(run: (root: string) => void) {
 
 test("作った直後のファイルが、検査を通る", () => {
   inRepo((root) => {
-    expect(newStep(root, "step-x")).toEqual(["steps/step-x.yaml", "tests/steps/step-x/assembled.stubs.yaml"]);
+    expect(newStep(root, "step-x")).toEqual(["components/step-x.yaml", "tests/components/step-x/assembled.stubs.yaml"]);
     Bun.spawnSync(["git", "-C", root, "add", "-A"]);
     expect(check(root)).toEqual([]);
-    expect(readFileSync(join(root, "steps/step-x.yaml"), "utf8")).not.toMatch(/[&*]\w/); // YAML の参照（& と *）にしない
+    expect(readFileSync(join(root, "components/step-x.yaml"), "utf8")).not.toMatch(/[&*]\w/); // YAML の参照（& と *）にしない
   });
 });
 
 test("在るファイルは上書きせず、何も作らない", () => {
   inRepo((root) => {
     newStep(root, "step-x");
-    writeFileSync(join(root, "steps/step-x.yaml"), "kept\n");
+    writeFileSync(join(root, "components/step-x.yaml"), "kept\n");
     expect(() => newStep(root, "step-x")).toThrow("もう在る");
-    expect(readFileSync(join(root, "steps/step-x.yaml"), "utf8")).toBe("kept\n");
+    expect(readFileSync(join(root, "components/step-x.yaml"), "utf8")).toBe("kept\n");
   });
 });
 
