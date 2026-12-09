@@ -7,7 +7,7 @@
       "devDependencies": {
         "@biomejs/biome": "2.6.10",
         "@types/bun": "1.4.5",
-        "@viz-js/viz": "3.31.0",
+        "elkjs": "0.12.2",
         "rumdl": "0.3.11",
         "typescript": "7.0.2",
       },
@@ -94,9 +94,9 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
-    "@viz-js/viz": ["@viz-js/viz@3.31.0", "", {}, "sha512-r7zlQdRvcwvIpjHGgs+KNWHeE/P5/Dq7k8ZAKaMCbZqomxCBJV78gVuQYaHzFVca+kB0mX0fMW9UFevCOBG50A=="],
-
     "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
+
+    "elkjs": ["elkjs@0.12.2", "", {}, "sha512-YC42gyUwsOeKWB/EVTr1abEnNhDEoz+qeLshCBufNW0qrJPcxk+/s1lih4Sbke4BOgjficJGvJ2D9jL/QTC/ew=="],
 
     "rumdl": ["rumdl@0.3.11", "", { "optionalDependencies": { "@rumdl/cli-darwin-arm64": "0.3.11", "@rumdl/cli-darwin-x64": "0.3.11", "@rumdl/cli-linux-arm64": "0.3.11", "@rumdl/cli-linux-arm64-musl": "0.3.11", "@rumdl/cli-linux-x64": "0.3.11", "@rumdl/cli-linux-x64-musl": "0.3.11", "@rumdl/cli-win32-x64": "0.3.11" }, "bin": { "rumdl": "bin/rumdl" } }, "sha512-oNk9mTaHZagORtQeNv4vaHZ7jPEcWbIy3IaQnsQIh5+GNvSe/eXy5BNYbGqfkVDn14rJxRzCr7+62CmTYq7bzA=="],
 

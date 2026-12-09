@@ -1,6 +1,6 @@
 # プロンプト組み立ての仕様
 
-- ステータス: 実装済み（つなぐコードは `engine/assemble/assemble.ts`）。型が固定した版の Archon で通しで動くことは、実機で確かめてある（[検証記録](../trials.md) の検証 13）。
+- ステータス: 実装済み（つなぐコードは `engine/assemble/assemble.ts`）。ステップとワークフローの配線は、固定した版（`ARCHON_VERSION`）の Archon で、答えの例（`bun run --cwd dev workflow-test`）が確かめる。
 - 位置づけ: [方式設計書](../design.md) の 2 章で決めた方式を、ステップを書く人のための決まりとして具体化したもの。方式を選んだ理由は方式設計書にある。
 - 読み手: ワークフロー（`weapons/`）、ステップ（`components/`）、部品（`materials/`）、スクリプト（`scripts/`）、答えの例（`tests/`）を書く人と、つなぐコードを保守する人。
 - 用語: 方式設計書の「用語」にある（ステップ、部品、つなぐコードなど）。Archon は、ワークフロー実行ツールである。
@@ -44,7 +44,7 @@ nodes:
     output_format: { ... }
 ```
 
-この形は、検査が正本である（`engine/lint/rules.ts` の `step-has-the-shape`）。外れると、`bun run --cwd dev check` が、違う場所と直し方を出す。人が書くのは、`name:` の `<名前>`（ファイル名と同じ `step-<名前>`）、`inputs.input.description` の文、`with:` に並べる部品、`run` の `model`、`allowed_tools`、`output_format`、それと `description` の文だけである。新しいステップは、`bun run --cwd dev new-step step-<名前>` で、この型のひな形から作る。人が書く所は、仮の値（`TODO`、`@TODO`、空の並び、項目の無い `output_format`）で埋まっていて、ファイルの 1 行目に場所が並ぶ。作った直後のファイルは、検査をそのまま通る（`engine/scaffold/new-step.test.ts` が確かめる）。答えの例の模擬実行も通ることは、2026-12-09 に固定した版の Archon で手で確かめた。型に無いキー（`denied_tools`、`skills`、`sandbox` など。方式設計書の 2.8 の表と、その下の箇条書き）が要るステップを作るときは、検査の型（`engine/lint/rules.ts` の `stepForm`。人が書く所には、ひな形に置く仮の値も書く）と、この例を一緒に広げる。
+この形は、検査が正本である（`engine/lint/rules.ts` の `step-has-the-shape`）。外れると、`bun run --cwd dev check` が、違う場所と直し方を出す。人が書くのは、`name:` の `<名前>`（ファイル名と同じ `step-<名前>`）、`inputs.input.description` の文、`with:` に並べる部品、`run` の `model`、`allowed_tools`、`output_format`、それと `description` の文だけである。新しいステップは、`bun run --cwd dev new-step step-<名前>` で、この型のひな形から作る。人が書く所は、仮の値（`TODO`、`@TODO`、空の並び、項目の無い `output_format`）で埋まっていて、ファイルの 1 行目に場所が並ぶ。作った直後のファイルは、検査をそのまま通る（`engine/scaffold/new-step.test.ts` が確かめる）。型に無いキー（`denied_tools`、`skills`、`sandbox` など。方式設計書の 2.8 の表と、その下の箇条書き）が要るステップを作るときは、検査の型（`engine/lint/rules.ts` の `stepForm`。人が書く所には、ひな形に置く仮の値も書く）と、この例を一緒に広げる。
 
 `output_format` の項目は、短い値（数、真偽、ID、1 行の文字列）なら、型を付けてそのまま返させる。1 行に縛る `pattern`（`components/step-review.yaml` の例）は、この短い値にだけ付ける。複数行の文章は、`output_format` の文字列で返させ（`pattern` を付けない）、すぐ後のスクリプトのノードがファイルに書く（開発ルール 2.2）。AI にファイルを書かせるために、`allowed_tools` に書くツールを足さない。
 
@@ -54,9 +54,7 @@ nodes:
 - `assemble` に `system` と `prompt` の `output_format` を書くのは、`run` が `$assemble.output.system` を読むためである。
 - 入力は `input` の 1 つである。2 つ以上を渡すときは、ワークフローの `with:` の `input` に、見出しを付けて 1 つの文にまとめ、見出しの直下に、中身が何で、どの形か（例: 変更の目的を書いた文書のパス。無ければ空）を 1 行書く。AI に届くのは `# 入力` の下の文だけで、`inputs.input.description` は届かないため、入力の説明はここに置く。決めたことは、方式設計書の 2.2 の 2 にある。
 - `run` を `context: fresh` にするのは、新しい会話で始めるためである。取り込んだステップの `context: fresh` のノードが、取り込んだ側のワークフローの前のノードの会話を引き継がないことは、実機で確かめた（検証 13）。
-- `systemPrompt` には、`system` に並べた部品だけが入る（方式設計書の 2.2 の 7）。
-- モデルを別名（`@review` など）で書き、effort を書かない理由は、方式設計書の 2.8 にある。
-- 出力の各フィールドの書き方の文は、`output_format` に書く（方式設計書の 2.2 の 4）。
+- `systemPrompt` に入る物、モデルを別名で書いて effort を書かない訳、出力の書き方の文の置き場は、方式設計書の 2.2 の 4 と 7、2.8 にある。
 - ステップの答えの例（Archon の `workflow test` の fixtures）の置き先は、起動スクリプトの仕様の 3 章にある。
 
 ## 3. つなぐコード
@@ -69,9 +67,9 @@ nodes:
 
 ## 4. 部品
 
-- 置き場所: `materials/<種類>/<名前>.md`。種類のフォルダは `personas`（役）、`knowledge`（知識）、`policies`（方針）、`instructions`（手順）、`runtime-notes`（実行環境の注意）で、見分け方は方式設計書の「用語」の部品にある。形式は UTF-8 の Markdown。
+- 置き場所: `materials/<種類>/<名前>.md`。種類のフォルダと、その日本語の呼び方は、`engine/lint/rules.ts` の `KINDS` が正本である（ほかのフォルダに置くと `check` が止める）。見分け方は方式設計書の「用語」の部品にある。形式は UTF-8 の Markdown。
 - 部品が知ってよい事と、外へ出す物は、方式設計書の「設計の考え方」の 1 にある。強調の語と確かめられない語（必ず、厳密に）は書かず、判断の理由を 1 文添える。
-- 値を入れる記号は書かない。書いても働かず、`$INPUTS` や `{{` も字のまま AI に届く（方式設計書の 2.2 と 2.3、確かめは 6 章のテストと検証 13）。値は、ステップの入力で渡す。
+- 値を入れる記号は書かない。書いても働かず、`$INPUTS` や `{{` も字のまま AI に届く（方式設計書の 2.2 と 2.3、Archon の文書 `reference/workflow-language.md`、確かめは 6 章のテスト）。値は、ステップの入力で渡す。
 
 ## 5. ワークフローからの使い方
 
@@ -83,11 +81,7 @@ nodes:
 
 ## 6. テスト項目
 
-つなぐコードは、Archon と同じ渡し方（`PACK_DIR` と `INPUTS_<名前>` の環境変数）で起動してテストする。
-
-1. `with:` に書いた順に部品が並び、本文が変わらずに `system` と `prompt` の 2 本で返る。部品の中の `$INPUTS.input` などは、字のまま残る。
-2. 空の並びは、空の文字列になる。
-3. 無い部品を書くと、失敗して、何も返さない。
+つなぐコードの自動のテストは、`engine/assemble/assemble.test.ts` が正本である。
 
 ステップとワークフローの配線は、答えの例（`tests/`）を使い、`bun run --cwd dev workflow-test` で確かめる（AI を呼ばない。動かし方は `engine/launch/workflow-test.ts` の頭のコメント）。
 
@@ -103,3 +97,4 @@ nodes:
 ## 7. 決めていない事項
 
 - 1 本のステップに、2 つ以上の AI のノードを置くか。置きたい事例が出た時点で決める。
+- 日本語の長いプロンプトが、切り詰められずに全文渡るか（英数字の約 20 万文字は渡った。検証 10）。組み立てた文が数万字を超えるステップを作るときに確かめる。
