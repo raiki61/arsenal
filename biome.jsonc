@@ -1,0 +1,17 @@
+{
+  "$schema": "./dev/node_modules/@biomejs/biome/configuration_schema.json",
+  // Biome は、TypeScript、JSON、YAML、Markdown の整形と静的検査をする（2.6 から YAML と Markdown も既定で対象）。規則は、道具の推奨のままにし、足した物だけを下に書く。
+  // 推奨の規則には、警告の段の物がある。dev/package.json の check で --error-on-warnings を付けて、警告も失敗にする。理由: 警告は、数が増えると誰も見なくなる（docs/rules.md の「検査を増やしすぎない」）。
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "formatter": { "indentStyle": "space", "lineWidth": 200 },
+  "linter": {
+    "rules": {
+      "nursery": {
+        // YAML の重複したキー。理由: Bun.YAML（検査が使う）は、重複したキーを黙って後の値で読む。前に書いた値が効かないことに、読んでも気づけない。入れた日: 2026-12-09
+        // 前提: nursery（試しの段）の規則で、Biome の版を上げると、名前や段が変わりうる。変わったら、設定の検査（Biome は知らない規則の名前で失敗する）に従って直す。推奨に入ったら、ここから消す。
+        // ほかの YAML の規則は入れない。noYamlEmptyMapValues は、GitHub Actions の `pull_request:` のような、値の無いキーの書き方を誤って止める。
+        "noDuplicateMapKeys": "error"
+      }
+    }
+  }
+}
