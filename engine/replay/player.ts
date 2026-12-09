@@ -19,6 +19,7 @@ export function player(): void {
     readMaxMs: 5000,
     flightMs: 1400, // 出力が線を渡る時間（1×）
     squeezedLabelMs: 20000, // これより長く縮めた間には、帯に札を付ける
+    holdMs: 3500, // 追っているステップが再生の中で済んだら、答えを、これだけ（実時間）見せてから次へ移る
   };
   const need = <T extends Element>(selector: string): T => {
     const found = document.querySelector<T>(selector);
@@ -40,7 +41,9 @@ export function player(): void {
     parent.append(n);
     return n;
   };
+  // 時刻は 分:秒 で出す。10 秒に満たない実行は、分:秒 では全部が 00:00 になるので、秒を小数 1 桁で出す（失敗した実行は 0.125 秒だった）
   const clock = (ms: number) => {
+    if (TL.total < 10000) return `${(Math.max(0, ms) / 1000).toFixed(1)}s`;
     const s = Math.max(0, Math.floor(ms / 1000));
     return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   };
@@ -77,12 +80,14 @@ export function player(): void {
     answered: boolean;
     mode: Mode;
     asks: Extract<Item, { k: "ask" }>[];
+    doneAt?: number; // Follow が、このステップの済んだのを見た実時間。0 は、答えを見せて止まらない（読み手が済んだ後へ飛んだ）
   };
   const steps: View[] = TL.steps.map((s) => ({ ...s, row: make("div"), seen: [], line: "", answered: false, mode: "wait", asks: s.items.filter((it) => it.k === "ask") }));
   const byId = new Map(steps.map((s) => [s.id, s]));
   const receivers = (n: View) => steps.filter((m) => m.deps.includes(n.id));
   const SPOKEN = new Set(["say", "reply", "ask", "skill", "answer", "out", "prompt", "system", "error"]);
   let moved = false;
+  let hover: View | null = null; // 一覧の行か図の点の上にマウスがあるステップ。行と点の両方を光らせる
 
   // ---- 図: 箱の位置はデータから引き、状態の層を、図の上に重ねる ----
   for (const b of DATA.boxes) {
@@ -100,6 +105,8 @@ export function player(): void {
     hit.addEventListener("click", () => {
       if (!moved) pick(n);
     });
+    hit.addEventListener("mouseenter", () => hovering(n));
+    hit.addEventListener("mouseleave", () => hovering(null));
   }
 
   // ---- 文 ----
@@ -107,7 +114,7 @@ export function player(): void {
     thread.scrollTop += node.getBoundingClientRect().top - thread.getBoundingClientRect().top;
   };
   const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] ?? c);
-  // Markdown の小さな一部だけを形にする: 囲んだコード（差分の行に色）、表（揃えたまま）、箇条と番号の並び（印を自分の欄に置く）、見出し、太字、`コード`。先に全部を無害な字にしてから、この形だけを戻す。ほかは書いたまま。
+  // Markdown の小さな一部だけを形にする: 囲んだコード（差分の行に色）、表（揃えたまま）、箇条と番号の並び（印を自分の欄に置く。箇条の印は、- も * も、薄い • にする）、見出し、太字、`コード`。先に全部を無害な字にしてから、この形だけを戻す。ほかは書いたまま。
   const md = (text: string) => {
     const d = make("div", "md");
     d.innerHTML = text
@@ -123,7 +130,8 @@ export function player(): void {
           .replace(/((?:^\|.*\|[ \t]*\n?){2,})/gm, (t) => `<span class="tbl">${t.replace(/\n$/, "")}</span>\n`)
           .replace(
             /^( *)((?:[-*]|\d+\.) )(.*)$\n?/gm,
-            (_, sp: string, mark: string, t: string) => `<span class="li" style="margin-left:${sp.length * 0.55}em"><span class="mk">${mark}</span><span>${t}</span></span>`,
+            (_, sp: string, mark: string, t: string) =>
+              `<span class="li" style="margin-left:${sp.length * 0.55}em"><span class="mk">${/^[-*] $/.test(mark) ? "•" : mark}</span><span>${t}</span></span>`,
           )
           .replace(/\n*^(#{1,6}) +(.*)$\n*/gm, '<span class="h">$2</span>')
           .replace(/\n{2,}/g, '<span class="blank"></span>')
@@ -135,6 +143,18 @@ export function player(): void {
   };
   // 形のある値（答えと、渡した値）。形を知らずに、全部の欄を出す。どの欄も目立たせない。
   const short = (x: unknown) => x === null || x === undefined || typeof x === "number" || typeof x === "boolean" || (typeof x === "string" && x.length <= 40 && !x.includes("\n"));
+  // 並びの項目が、形のある値 1 つと、短い値だけなら、包みを開いて 1 つの項目にする（判定の lens と finding のように、包んだ物の横に札が付いた形）。
+  // 短い値は、包んだ物の短い値と一緒に、#番号の行の札になる。欄の名前は見ない。同じ名前の欄があるときは、消さないように開かない
+  const flat = (x: unknown) => {
+    if (typeof x !== "object" || x === null || Array.isArray(x)) return x;
+    const isObj = (y: unknown): y is Record<string, unknown> => typeof y === "object" && y !== null && !Array.isArray(y);
+    const all = Object.entries(x);
+    const inner = all.filter(([, y]) => isObj(y));
+    const rest = all.filter(([, y]) => !isObj(y));
+    const body = inner[0]?.[1];
+    if (inner.length !== 1 || !isObj(body) || !rest.every(([, y]) => short(y)) || rest.some(([k]) => k in body)) return x;
+    return { ...Object.fromEntries(rest), ...body };
+  };
   const chip = (k: string, text: string) => {
     const c = make("span", "chip2");
     c.append(make("b", "", k), text);
@@ -156,7 +176,7 @@ export function player(): void {
       const box = make("div", "cards");
       v.forEach((x, i) => {
         const c = make("div", "entry");
-        c.append(make("div", "n", `#${i + 1}`), value(x));
+        c.append(make("div", "n", `#${i + 1}`), value(flat(x)));
         box.append(c);
       });
       return box;
@@ -304,13 +324,16 @@ export function player(): void {
       e.append(link(what, node));
     };
     const txt = (cls: string, text: string) => make("span", cls, text);
-    // 通: 左の欄に送り手の印（W、AI、下請けの番号の丸）、カードの頭の行に「誰が・何をした」と、始まりからの時刻
-    const msg = (cls: string, by: "W" | "AI" | Agent, title: string, head: Element[], body: Element) => {
+    // 通: 左の欄に送り手の印（W、AI、下請けの番号の丸）、カードの頭の行に「誰が（title）・役（role）・何をした（meta）」と、始まりからの時刻。
+    // 何をした（meta）は 1 つの塊にする。会話の列が狭いときは、この塊を 2 行目へ送る
+    const msg = (cls: string, by: "W" | "AI" | Agent, title: string, role: string, meta: (string | Element)[], body: Element) => {
       const m = make("div", `msg${cls === "" ? "" : ` ${cls}`}`);
       const av = typeof by === "string" ? make("div", `av ${by === "W" ? "wfav" : "aiav"}`, by) : make("div", "av sav", by.num);
       if (typeof by !== "string") m.style.setProperty("--c", by.c);
       const w = make("div", "who");
-      w.append(txt("ttl", title), ...head, txt("when", `+${clock(it.t)}`));
+      const what = make("span", "meta");
+      what.append(...meta);
+      w.append(txt("ttl", title), ...(role === "" ? [] : [txt("role", role)]), what, txt("when", `+${clock(it.t)}`));
       const bd = make("div", "body");
       bd.append(body);
       const b = make("div", "bub");
@@ -318,8 +341,9 @@ export function player(): void {
       m.append(av, b);
       return add(m);
     };
+    // 失敗したステップは、何も渡していないので、渡した先を書かない
     const handed = () => {
-      const to = receivers(n).map((m) => m.id);
+      const to = n.state === "failed" ? [] : receivers(n).map((m) => m.id);
       return to.length > 0 ? `→ handed to ${to.join(", ")}` : "";
     };
     switch (it.k) {
@@ -365,21 +389,21 @@ export function player(): void {
       case "fail":
         return add(make("div", "notice", `tool failed: ${it.text}`));
       case "system": {
-        const m = msg("wf", "W", "Workflow", [txt("meta", "sent systemPrompt (rebuilt)")], parts(it.parts));
+        const m = msg("wf", "W", "Workflow", "", ["sent systemPrompt (rebuilt)"], parts(it.parts));
         jump("Sent", "systemPrompt", m);
         return m;
       }
       case "prompt": {
         // 値の塊の札は、prompt の札の後ろに並べるので、通を先に作ってから中身を入れる
-        const m = msg("wf", "W", "Workflow", [txt("meta", "sent prompt (rebuilt)")], make("div"));
+        const m = msg("wf", "W", "Workflow", "", ["sent prompt (rebuilt)"], make("div"));
         jump("Sent", "prompt", m);
         m.querySelector(".body")?.replaceChildren(parts(it.parts, (ref, d) => jump("Sent", ref, d, "ref")));
         return m;
       }
       case "say":
-        return msg("", "AI", "AI", [txt("meta", "said")], md(it.text));
+        return msg("", "AI", "AI", "", ["said"], md(it.text));
       case "skill": {
-        const m = msg("call", "AI", "AI", [txt("meta", `calls skill ${it.name}`)], md(it.text === "" ? "(no arguments)" : it.text));
+        const m = msg("call", "AI", "AI", "", [`calls skill ${it.name}`], md(it.text === "" ? "(no arguments)" : it.text));
         jump("Sub-agents", "skill call", m);
         return m;
       }
@@ -387,13 +411,13 @@ export function player(): void {
         const s = sub(n, it.id);
         const disc = make("span", "disc", s.num);
         disc.style.setProperty("--c", s.c);
-        const m = msg("call", "AI", "AI", [txt("meta", "asks"), disc, txt("meta to", s.name)], md(it.text));
+        const m = msg("call", "AI", "AI", "", ["asks ", disc, " ", txt("to", s.name)], md(it.text));
         agentJump(s, "ask", m);
         return m;
       }
       case "reply": {
         const s = sub(n, it.id);
-        const m = msg("", s, s.name, [txt("meta", "replied")], md(it.text));
+        const m = msg("", s, s.name, "", ["replied"], md(it.text));
         agentJump(s, "reply", m);
         return m;
       }
@@ -403,7 +427,8 @@ export function player(): void {
           "answer",
           "W",
           "Workflow",
-          [txt("role", "OUTPUT"), txt("meta", `${handed()}${it.truncated ? " (cut short in the run's records)" : ""}`)],
+          "OUTPUT",
+          [`${handed()}${it.truncated ? " (cut short in the run's records)" : ""}`],
           it.value !== undefined || it.text === "" ? value(it.value ?? it.text) : md(`\`\`\`\n${it.text}\n\`\`\``), // 空の出力は、空の塊にせず「—」
         );
         group("Answer").prepend(link("output", m, "ans"));
@@ -415,14 +440,18 @@ export function player(): void {
         return w;
       }
       case "answer": {
-        // 答えを 2 回出した AI では、ワークフローが使わなかった答えを灰にし、渡した先を書かない
+        // 答えを 2 回出した AI では、ワークフローが使わなかった答えを灰にし、渡した先を書かない。頭の行は短く「1 of 2 · replaced」とし、正確な言い方は札の説明（title）に置く
         const all = n.items.filter((x) => x.k === "answer");
         const nth = all.indexOf(it) + 1;
         const old = all.length > 1 && !it.used;
-        const which = all.length > 1 ? `${nth} of ${all.length} (${it.used ? "the one the workflow used" : "not the one the workflow used"})` : "";
-        const to = old ? "" : handed() === "" ? "→ returned by the workflow" : handed();
+        const which = all.length > 1 ? `${nth} of ${all.length} · ${it.used ? "used" : "replaced"}` : "";
+        const to = old || n.state === "failed" ? "" : handed() === "" ? "→ returned by the workflow" : handed();
         const text = [[which, count(it.value)].filter((x) => x !== "").join(" · "), to].filter((x) => x !== "").join(" ");
-        const m = msg(`answer${old ? " replaced" : ""}`, "AI", "AI", [txt("role", "ANSWER"), txt("meta", text)], value(it.value));
+        const m = msg(`answer${old ? " replaced" : ""}`, "AI", "AI", "ANSWER", [text], value(it.value));
+        if (all.length > 1) {
+          const head = m.querySelector<HTMLElement>(".who .meta");
+          if (head !== null) head.title = it.used ? "The answer the workflow used" : "Not the answer the workflow used: the AI answered again, and the workflow used another answer";
+        }
         if (old) group("Answer").append(link(`answer ${nth} (replaced)`, m, "old"));
         else group("Answer").prepend(link("answer", m, "ans"));
         return m;
@@ -458,8 +487,21 @@ export function player(): void {
   let last = 0;
   let shown: View | null = null;
   let follow = true;
+  let paused = false; // Follow のまま、読み手が上へ戻して読んでいる間。ステップを移らない
   let flights: { c: HTMLElement; points: Point[]; len: number; p: number }[] = [];
+  // 列を、スクリプトが動かした所。読み手のスクロールと分けるのに使う（読み手が上へ戻したときだけ、Follow を止める）
+  let mine = -1;
+  const toBottom = () => {
+    thread.scrollTop = thread.scrollHeight;
+    mine = thread.scrollTop;
+    pinned = true;
+  };
+  const finished = (n: View | null) => n !== null && (n.mode === "done" || n.mode === "fail" || n.mode === "skip");
   const roster = need<HTMLElement>("#roster");
+  const hovering = (n: View | null) => {
+    hover = n;
+    paint();
+  };
   for (const n of steps) {
     n.row.className = "row wait";
     // 一覧の行は、キーボードでも選べる（Tab で移り、Enter で選ぶ）
@@ -468,27 +510,38 @@ export function player(): void {
     n.row.addEventListener("keydown", (e) => {
       if (e.key === "Enter") pick(n);
     });
-    n.row.append(make("span", "dot"), make("span", "nm", n.id), make("span", "last"), make("span", "st"));
+    // 名前は切らずに折り返す。全部の名前は、説明（title）にも置く
+    const name = make("span", "nm", n.id);
+    name.title = n.id;
+    n.row.append(make("span", "dot"), name, make("span", "last"), make("span", "st"));
     roster.append(n.row);
-    n.row.onclick = () => pick(n);
-    n.row.onmouseenter = () => n.glow?.classList.add("hot");
-    n.row.onmouseleave = () => n.glow?.classList.remove("hot");
+    // マウスで選んだら、キーの入力（Space、矢印）を会話の列へ移す。キーボードで選んだとき（Enter）は、行に残す
+    n.row.onclick = (e) => {
+      pick(n);
+      if (e.detail > 0) thread.focus({ preventScroll: true });
+    };
+    n.row.onmouseenter = () => hovering(n);
+    n.row.onmouseleave = () => hovering(null);
   }
   const apply = ({ n, it }: { n: View; it: Item }, fresh: boolean) => {
     n.seen.push(it);
     n.line = oneLine(n, it) ?? n.line;
-    if (it.k === "answer" || it.k === "out") {
+    // 失敗したステップは、何も渡していないので、入力が届いた数に数えず、線の上も渡らない
+    if ((it.k === "answer" || it.k === "out") && n.state !== "failed") {
       n.answered = true;
       if (fresh && playing) fly(n);
     }
     if (shown === n) {
       // 一番下に居る読み手だけを、新しい通へ送る。上へ戻して読んでいる人は動かさず、「↓ Newest」を出す（読んでいる所から引きはがすと、読めなかった）
+      // Follow で見ている AI が答えたら、答えの頭に合わせる（済んだ後、答えを PLAY.holdMs だけ見せる）
       const was = pinned;
-      bubble(n, it, fresh);
-      if (was) {
-        thread.scrollTop = thread.scrollHeight;
-        pinned = true;
-      } else if (fresh) newer.hidden = false;
+      const m = bubble(n, it, fresh);
+      if (was && follow && fresh && it.k === "answer" && m !== undefined) {
+        reveal(m);
+        mine = thread.scrollTop;
+        flash(m);
+      } else if (was) toBottom();
+      else if (fresh) newer.hidden = false;
     }
   };
   // 出力が、図の線の上を、受け取るステップへ渡る。線の折れ目は、データから引く。
@@ -535,15 +588,21 @@ export function player(): void {
     need("#tName").textContent = n.id;
     for (const it of n.seen) bubble(n, it, false);
     if (n.seen.length === 0) thread.append(make("div", "hint", "Nothing from this step yet."));
-    thread.scrollTop = thread.scrollHeight;
-    pinned = true;
+    toBottom();
     newer.hidden = true;
     for (const m of steps) m.bar?.classList.toggle("sel", m === n);
   };
+  // 一瞬だけ光らせる。続けて同じ通に着いたときも、光らせ直す
+  function flash(m: Element) {
+    m.classList.remove("flash");
+    void (m as HTMLElement).offsetWidth;
+    m.classList.add("flash");
+  }
   newer.onclick = () => {
-    thread.scrollTop = thread.scrollHeight;
-    pinned = true;
+    toBottom();
+    paused = false;
     newer.hidden = true;
+    paint();
   };
   // 飛び先の一覧で、いま読んでいる所（列の上の端を越えた、一番下の飛び先）の札に輪を付ける
   const here = () => {
@@ -556,22 +615,44 @@ export function player(): void {
     }
     at?.b.classList.add("here");
   };
+  // 読み手が上へ戻したら、Follow を止め（paused）、一番下まで戻したら続ける。スクリプトが動かした分（mine）では止めない
   thread.addEventListener("scroll", () => {
     pinned = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 48;
+    if (Math.abs(thread.scrollTop - mine) >= 2) paused = follow && !pinned;
     if (pinned) newer.hidden = true;
     here();
+    label();
+    followLabel();
   });
+  // 会話の列は、押すとキーの入力を受ける（Space と矢印を、ほかの所に取られない）
+  thread.tabIndex = -1;
+  thread.addEventListener("mousedown", () => thread.focus({ preventScroll: true }));
   // 着いた所を見せる: 列の上の端に合わせ、下へは送らない
   const land = (node: Element) => {
     reveal(node);
     pinned = false;
     here();
   };
-  const followButton = need<HTMLElement>("#follow");
+  // Follow のボタン: 追っている（on）、読み手が上へ戻して止めている（paused、琥珀の点）、追っていない（off）、実行が済んだ（押せない）
+  const followButton = need<HTMLButtonElement>("#follow");
+  const FOLLOW = {
+    on: ["Following the run", "On: shows the running step and keeps its newest message in view. Click to stop; picking a step also stops it."],
+    paused: ["Resume following", "Paused because you scrolled up. Click to go back to the running step and its newest message."],
+    off: ["Follow the run", "Off. Click to show the running step and keep its newest message in view."],
+    over: ["Run finished", "The run has finished, so there is nothing to follow. Use Restart or the timeline to watch it again."],
+  } as const;
+  function followLabel() {
+    const st = T >= TL.total ? "over" : !follow ? "off" : paused ? "paused" : "on";
+    followButton.disabled = st === "over";
+    followButton.className = `b${st === "on" || st === "paused" ? ` ${st}` : ""}`;
+    [followButton.textContent, followButton.title] = FOLLOW[st];
+  }
+  // 読み手が Follow を入れたときは、見ているステップが済んでいても、答えを見せて止まらずに移る
   const setFollow = (on: boolean) => {
     follow = on;
-    followButton.classList.toggle("on", on);
-    followButton.textContent = on ? "Following the run" : "Follow the run";
+    paused = false;
+    if (on && finished(shown) && shown !== null) shown.doneAt = 0;
+    followLabel();
   };
   // ステップを選ぶ。済んだステップなら、ワークフローが使った答え（スクリプトなら出力）の頭に着く
   const pick = (n: View) => {
@@ -580,6 +661,7 @@ export function player(): void {
     paint();
     const answer = [...thread.querySelectorAll(".msg.answer:not(.replaced)")].at(-1);
     if (answer !== undefined && n.mode !== "run") land(answer);
+    label();
   };
   const paint = () => {
     let live = 0;
@@ -588,20 +670,32 @@ export function player(): void {
         n.state === "skipped" ? (T >= (n.from ?? 0) ? "skip" : "wait") : n.from === undefined || T < n.from ? "wait" : n.to === undefined || T < n.to ? "run" : n.state === "failed" ? "fail" : "done";
       if (n.mode === "run") live++;
     }
-    if (follow) {
+    // Follow で見ているステップが再生の中で済んだら、答えを PLAY.holdMs だけ見せてから移る
+    if (follow && shown !== null && finished(shown) && shown.doneAt === undefined) shown.doneAt = playing ? performance.now() : 0;
+    const holding = shown?.doneAt !== undefined && shown.doneAt > 0 && performance.now() - shown.doneAt < PLAY.holdMs;
+    if (follow && !paused && !holding) {
       const run = steps.filter((n) => n.mode === "run");
       const ended = steps.filter((n) => n.mode === "done" || n.mode === "fail");
       const want = shown?.mode === "run" ? shown : (run.find((n) => n.kind === "agent") ?? run[0] ?? (shown !== null && shown.mode !== "wait" ? shown : ended.at(-1)) ?? steps[0]);
       if (want !== undefined && want !== shown) show(want);
     }
     for (const n of steps) {
-      n.row.className = `row ${n.mode} ${n.kind}${n === shown ? " sel" : ""}`;
+      n.row.className = `row ${n.mode} ${n.kind}${n === shown ? " sel" : ""}${n === hover ? " hov" : ""}`;
       const [, , lastLine, state] = n.row.children;
-      if (lastLine !== undefined) lastLine.textContent = n.mode === "wait" ? "" : n.line.replace(/^answer: /, "");
+      // 一覧の行の、最後の出来事。「名前 数」の組の中では折り返さず、「 · 」でだけ折り返す
+      if (lastLine !== undefined)
+        lastLine.textContent =
+          n.mode === "wait"
+            ? ""
+            : n.line
+                .replace(/^answer: /, "")
+                .split(" · ")
+                .map((x) => x.replace(/ /g, "\u00a0"))
+                .join(" · ");
       if (state !== undefined) state.textContent = n.mode === "wait" ? "" : stateText(n);
       if (n.veil === undefined) continue;
       n.veil.classList.toggle("off", n.mode !== "wait" && n.mode !== "skip");
-      n.glow?.setAttribute("class", `glow ${n.mode === "wait" ? "" : n.mode}${n === shown ? " sel" : ""}`);
+      n.glow?.setAttribute("class", `glow ${n.mode === "wait" ? "" : n.mode}${n === shown ? " sel" : ""}${n === hover ? " hot" : ""}`);
       const have = n.deps.filter((d) => byId.get(d)?.answered).length;
       n.pill?.setAttribute("class", `pill ${n.mode}${n.mode === "wait" && have > 0 ? " got" : ""}`);
       if (n.pillText !== undefined)
@@ -622,11 +716,15 @@ export function player(): void {
     const p = `${(V / VT) * 100}%`;
     need<HTMLElement>("#headline").style.left = p;
     need<HTMLElement>("#past").style.width = p;
+    followLabel();
   };
-  const seek = (to: number, fresh = false) => {
+  // 時刻を動かす。how は、誰が動かしたか: 再生（play）、‹ msg と msg ›（step）、読み手が帯で飛んだ（jump）、ページを開いた（open）。
+  // 読み手が動かしたときは、飛んだ先の時刻で済んでいるステップだけ、答えを見せて止まるのを省く。ページを開いたときの分は、飛んだに数えない
+  const seek = (to: number, how: "play" | "step" | "jump" | "open") => {
     const v = Math.max(0, Math.min(VT, to));
     const t = toT(v);
     const back = t < T;
+    const fresh = (how === "play" || how === "step") && !back;
     const keep = shown;
     if (back) {
       applied = 0;
@@ -634,6 +732,7 @@ export function player(): void {
         n.seen = [];
         n.line = "";
         n.answered = false;
+        n.doneAt = undefined;
       }
       for (const f of flights) f.c.remove();
       flights = [];
@@ -642,21 +741,44 @@ export function player(): void {
       jumps.textContent = "";
       lulls.length = 0;
     }
+    if (how === "step" || how === "jump") for (const n of steps) n.doneAt = n.to !== undefined && n.to <= t ? 0 : undefined;
     V = v;
     T = t;
     while (applied < queue.length && (queue[applied]?.it.t ?? Number.POSITIVE_INFINITY) <= T) {
       const q = queue[applied++];
-      if (q !== undefined) apply(q, fresh && !back);
+      if (q !== undefined) apply(q, fresh);
     }
     if (back && keep !== null) show(keep);
     paint();
     label();
   };
   const playButton = need<HTMLElement>("#play");
-  // 再生のボタンの字は、動かした後にも直す（終わりから戻したのに Restart のままだった）
-  const label = () => {
-    playButton.textContent = playing ? "❚❚ Pause" : V >= VT ? "↺ Restart" : "▶ Play";
+  // 見ているステップの、次か前の通。済んだステップでは、時刻を変えず、会話の中の位置で探す。
+  // 列の上の端から 24px までに頭がある通は、もう見えているので飛ばす
+  const neighbour = (dir: number) => {
+    const top = thread.getBoundingClientRect().top;
+    const all = [...thread.querySelectorAll(".msg")];
+    if (dir < 0) return all.findLast((m) => m.getBoundingClientRect().top < top - 24);
+    if (thread.scrollHeight - thread.scrollTop - thread.clientHeight < 4) return undefined;
+    return all.find((m) => m.getBoundingClientRect().top > top + 24);
   };
+  // 動いているステップでは、次か前の発言の時刻
+  const spokenAt = (dir: number) => {
+    const ts = (shown?.items ?? []).filter((it) => SPOKEN.has(it.k)).map((it) => it.t);
+    return dir > 0 ? ts.find((x) => x > T) : ts.findLast((x) => x < T - 1);
+  };
+  const moves = [
+    { dir: 1, b: need<HTMLButtonElement>("#next"), none: "No later message in" },
+    { dir: -1, b: need<HTMLButtonElement>("#prev"), none: "No earlier message in" },
+  ].map((x) => ({ ...x, tip: x.b.title }));
+  // 再生のボタンの字は、動かした後にも直す（終わりから戻したのに Restart のままだった）。‹ msg と msg › は、行く先が無ければ押せなくする
+  function label() {
+    playButton.textContent = playing ? "❚❚ Pause" : V >= VT ? "↺ Restart" : "▶ Play";
+    for (const { dir, b, none, tip } of moves) {
+      b.disabled = shown === null || (finished(shown) ? neighbour(dir) === undefined : spokenAt(dir) === undefined);
+      b.title = b.disabled ? `${none} ${shown?.id ?? "this step"}` : tip;
+    }
+  }
   const setPlaying = (on: boolean) => {
     playing = on;
     label();
@@ -664,7 +786,7 @@ export function player(): void {
   const tick = (now: number) => {
     const dt = Math.min(100, now - last);
     if (playing) {
-      seek(V + dt * speed, true);
+      seek(V + dt * speed, "play");
       moveFlights(dt);
       if (V >= VT) setPlaying(false);
     }
@@ -672,26 +794,43 @@ export function player(): void {
     requestAnimationFrame(tick);
   };
   playButton.onclick = () => {
-    if (V >= VT) seek(0);
+    if (V >= VT) {
+      seek(0, "jump");
+      setFollow(true);
+      paint();
+    }
     setPlaying(!playing);
   };
-  // 見ているステップの、次か前の通へ飛ぶ。着いた通（列の最後の通）の頭に合わせ、一瞬だけ光らせる
+  // 見ているステップの、次か前の通へ飛ぶ。着いた通の頭に合わせ、一瞬だけ光らせる
   const step = (dir: number) => {
-    const ts = (shown?.items ?? []).filter((it) => SPOKEN.has(it.k)).map((it) => it.t);
-    const t = dir > 0 ? ts.find((x) => x > T) : ts.findLast((x) => x < T - 1);
+    if (finished(shown)) {
+      const m = neighbour(dir);
+      if (m !== undefined) {
+        land(m);
+        flash(m);
+      }
+      label();
+      return;
+    }
+    const t = spokenAt(dir);
+    if (t === undefined) return;
     setPlaying(false);
-    seek(t === undefined ? (dir > 0 ? VT : 0) : toV(t) + 0.001, true);
+    seek(toV(t) + 0.001, "step");
     const m = [...thread.querySelectorAll(".msg")].at(-1);
     if (m === undefined) return;
     land(m);
-    m.classList.remove("flash");
-    void (m as HTMLElement).offsetWidth; // 続けて押したときも、光らせ直す
-    m.classList.add("flash");
+    flash(m);
   };
   need<HTMLElement>("#next").onclick = () => step(1);
   need<HTMLElement>("#prev").onclick = () => step(-1);
   followButton.onclick = () => {
-    setFollow(!follow);
+    if (follow && !paused) setFollow(false);
+    else {
+      setFollow(true);
+      paint();
+      toBottom();
+      newer.hidden = true;
+    }
     paint();
   };
   const speeds = [...document.querySelectorAll<HTMLElement>("[data-sp]")];
@@ -710,24 +849,40 @@ export function player(): void {
     n.bar.style.cssText = `left:${(a / VT) * 100}%;width:max(3px,${((b - a) / VT) * 100}%);top:${5 + i * (38 / steps.length)}px`;
     lanes.append(n.bar);
   });
-  let labelled = Number.NEGATIVE_INFINITY; // 札の字が重ならないように、前の札から帯の幅の 2 割は空ける（線だけは引く）
+  // 縮めた間の札。帯に収まらないか、前の札に重なるなら、短い字（… squeezed）にし、それでも重なるなら、字を出さずに線だけ引く。全部の字は、説明（title）に置く
+  const squeezed: { g: HTMLElement; long: string; short: string }[] = [];
   for (let i = 1; i < marks.length; i++) {
     const gap = (marks[i] ?? 0) - (marks[i - 1] ?? 0);
     if (gap <= PLAY.squeezedLabelMs) continue;
     const at = ((vAt[i - 1] ?? 0) + ((vAt[i] ?? 0) - (vAt[i - 1] ?? 0)) / 2) / VT;
-    const g = make("div", "gap", at - labelled < 0.2 ? "" : `${span(gap)} of silence squeezed`);
+    const g = make("div", "gap");
     g.title = `${span(gap)} of silence squeezed`;
-    if (g.textContent !== "") labelled = at;
+    squeezed.push({ g, long: g.title, short: `${span(gap)} squeezed` });
     if (at > 0.7) {
       g.style.right = `${(1 - at) * 100}%`;
       g.classList.add("left");
     } else g.style.left = `${at * 100}%`;
     lanes.append(g);
   }
+  const fitSqueezed = () => {
+    const box = lanes.getBoundingClientRect();
+    let before: DOMRect | undefined; // 字を出した前の札
+    for (const { g, long, short } of squeezed) {
+      const fits = () => {
+        const r = g.getBoundingClientRect();
+        return r.left >= box.left && r.right <= box.right && (before === undefined || r.left >= before.right + 4 || r.right <= before.left - 4);
+      };
+      g.textContent = long;
+      if (!fits()) g.textContent = short;
+      if (!fits()) g.textContent = "";
+      if (g.textContent !== "") before = g.getBoundingClientRect();
+    }
+  };
+  new ResizeObserver(fitSqueezed).observe(lanes);
   let scrub = false;
   const scrubTo = (e: PointerEvent) => {
     const r = lanes.getBoundingClientRect();
-    seek(((e.clientX - r.left) / r.width) * VT);
+    seek(((e.clientX - r.left) / r.width) * VT, "jump");
   };
   lanes.addEventListener("pointerdown", (e) => {
     scrub = true;
@@ -740,8 +895,12 @@ export function player(): void {
   lanes.addEventListener("pointerup", () => {
     scrub = false;
   });
+  // キー: Space で再生と止める、矢印で次と前の通。ボタンや一覧の行がキーを受けているときは、取らない。
+  // 再生が終わった後の Space は、会話の列のスクロールに任せる
   document.addEventListener("keydown", (e) => {
-    if (e.code === "Space") {
+    const at = e.target;
+    if (at instanceof HTMLElement && at !== thread && at.matches("button, input, select, textarea, [tabindex]")) return;
+    if (e.code === "Space" && V < VT) {
       e.preventDefault();
       playButton.click();
     }
@@ -753,6 +912,7 @@ export function player(): void {
   const PILL = { run: 50, other: 30, maxScreenPx: 0.8, maxOfCard: 0.45 };
   // 縮めて図の字が読めないとき（倍率が scale より小さい）は、箱に名前の札を重ねる。箱の幅が fillPx 以上なら札で箱を覆い、狭ければ箱の真ん中に置く
   const FAR = { scale: 0.6, fillPx: 56 };
+  const DOT = 6; // 点だけの図の、点の半径（CSS の #stage.dots .ntag の大きさの半分）
   // 一覧の上下の余白と、図の下の線。図に使える高さを、左の列の高さから引いて出す
   const ROSTER_EDGE = 14;
   let k = 1;
@@ -763,23 +923,29 @@ export function player(): void {
   function place() {
     world.style.transform = `translate(${ox}px,${oy}px) scale(${k})`;
     stage.classList.toggle("far", k < FAR.scale);
+    const dots = stage.classList.contains("dots");
     for (const n of steps) {
       if (n.box === undefined) continue;
       if (n.tag === undefined) {
         n.tag = make("div", "ntag");
+        n.tag.title = n.id;
         n.tag.append(make("b", "", n.id), make("small"));
         n.tag.onclick = () => {
           if (!moved) pick(n);
         };
+        n.tag.onmouseenter = () => hovering(n);
+        n.tag.onmouseleave = () => hovering(null);
         stage.append(n.tag);
       }
       // 札の中には、済んでいなければ、図の札と同じ字（経過の時間か、届いた入力の数）を出す
       const [x, y, w, h] = [ox + (n.box.x - VB.x) * k, oy + (n.box.y - VB.y) * k, n.box.w * k, n.box.h * k];
-      const fill = w >= FAR.fillPx;
-      n.tag.className = `ntag ${n.mode}${fill ? " fill" : ""}${n === shown ? " sel" : ""}`;
+      const fill = w >= FAR.fillPx && !dots;
+      n.tag.className = `ntag ${n.mode}${fill ? " fill" : ""}${n === shown ? " sel" : ""}${n === hover ? " hot" : ""}`;
       if (n.tag.lastChild !== null) n.tag.lastChild.textContent = n.mode === "done" ? "" : (n.pillText?.textContent ?? "");
       n.tag.style.cssText = fill ? `left:${x}px;top:${y}px;width:${w}px;height:${h}px` : `left:${x + w / 2}px;top:${y + h / 2}px`;
+      if (!dots || n !== shown) n.tag.firstElementChild?.removeAttribute("style");
     }
+    if (dots) nameDot();
     for (const n of steps) {
       if (n.pill === undefined || n.box === undefined) continue;
       const w = n.mode === "run" ? PILL.run : PILL.other;
@@ -789,8 +955,28 @@ export function player(): void {
       n.pill.setAttribute("transform", `translate(${n.box.x + n.box.w - w * s - 4},${n.box.y - 11 * s}) scale(${s})`);
     }
   }
+  // 点だけの図で、選んだステップの点に名前を添える。上、右、左、下の順に、ほかの点を覆わない最初の所に置き、図の枠の内へ押し戻す
+  function nameDot() {
+    const name = shown?.tag?.firstElementChild;
+    if (shown?.box === undefined || !(name instanceof HTMLElement)) return;
+    const at = (n: View) => (n.box === undefined ? { x: 0, y: 0 } : { x: ox + (n.box.x - VB.x + n.box.w / 2) * k, y: oy + (n.box.y - VB.y + n.box.h / 2) * k });
+    const c = at(shown);
+    const [w, h] = [name.offsetWidth, name.offsetHeight];
+    const others = steps.filter((n) => n !== shown && n.box !== undefined).map(at);
+    const covers = (x: number, y: number) => others.some((o) => x < o.x + DOT + 2 && o.x - DOT < x + w + 2 && y < o.y + DOT + 2 && o.y - DOT < y + h + 2);
+    const inside = ([x, y]: number[]) => [Math.min(Math.max(x ?? 0, 2), stage.clientWidth - w - 2), Math.min(Math.max(y ?? 0, 1), stage.clientHeight - h - 1)];
+    const ways = [
+      [c.x - w / 2, c.y - DOT - 3 - h],
+      [c.x + DOT + 4, c.y - h / 2],
+      [c.x - DOT - 4 - w, c.y - h / 2],
+      [c.x - w / 2, c.y + DOT + 3],
+    ].map(inside);
+    const [x, y] = ways.find(([x, y]) => !covers(x ?? 0, y ?? 0)) ?? ways[0] ?? [0, 0];
+    // 名前は点の中に置いた要素なので、点の左上（中心から DOT 戻した所）からの位置にする
+    name.style.cssText = `left:${(x ?? 0) - (c.x - DOT)}px;top:${(y ?? 0) - (c.y - DOT)}px`;
+  }
   // 図を左の列の幅に合わせ、上に寄せる。図の高さは、組んだ図の大きさまでにし、残りを一覧に回す。
-  // 名前の札が重なるか、列からはみ出すほど狭いときは、図をしまって（高さ 0）、一覧だけにする
+  // 名前の札が重なるか、列からはみ出すほど狭いときは、図をしまわずに、点だけの図（dots）にする。名前は、選んだステップの点にだけ添える
   const left = need<HTMLElement>("#left");
   const fit = () => {
     const avail = left.clientHeight - [...roster.children].reduce((h, e) => h + (e as HTMLElement).offsetHeight, ROSTER_EDGE);
@@ -800,12 +986,16 @@ export function player(): void {
     stage.style.height = `${Math.min(avail, H * k + 24)}px`;
     ox = (w - W * k) / 2;
     oy = 12;
+    stage.classList.remove("dots");
     place();
     if (k >= FAR.scale) return;
     const box = stage.getBoundingClientRect();
     const rs = steps.flatMap((n) => (n.tag === undefined ? [] : [n.tag.getBoundingClientRect()]));
     const near = (a: DOMRect, b: DOMRect) => a.left < b.right + 2 && b.left < a.right + 2 && a.top < b.bottom + 2 && b.top < a.bottom + 2;
-    if (rs.some((a, i) => a.left < box.left || a.right > box.right || rs.slice(i + 1).some((b) => near(a, b)))) stage.style.height = "0px";
+    if (rs.some((a, i) => a.left < box.left || a.right > box.right || rs.slice(i + 1).some((b) => near(a, b)))) {
+      stage.classList.add("dots");
+      place();
+    }
   };
   stage.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
@@ -863,13 +1053,13 @@ export function player(): void {
   need("#failure").textContent = TL.failure ?? "";
   need("#when").textContent = `started ${TL.started.replace("T", " ").replace(/\.\d+Z$/, " UTC")}`;
   fit();
-  seek(0);
+  seek(0, "open");
   setPlaying(true);
   // リンクで、時刻とステップを指して開ける: #t=<秒>&node=<id>
   const link = new URLSearchParams(location.hash.slice(1));
   if (link.has("t") || link.has("node")) {
     setPlaying(false);
-    seek(toV(Number(link.get("t") ?? 0) * 1000));
+    seek(toV(Number(link.get("t") ?? 0) * 1000), "open");
     const n = byId.get(link.get("node") ?? "");
     if (n !== undefined) pick(n);
   }
