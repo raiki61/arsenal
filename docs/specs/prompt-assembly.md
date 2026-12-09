@@ -75,23 +75,10 @@ nodes:
 
 ## 5. ワークフローからの使い方
 
-ワークフローに書ける物は、開発ルール 4.2 にある。繰り返し、分岐、並列は、ワークフローに Archon の書き方で書く。
+ワークフローに書ける物は、開発ルール 4.2 にある。繰り返し、分岐、並列は、ワークフローに Archon の書き方で書く。例は `weapons/` の実物で、ノードのつながりは、その流れの図（`docs/flows/<名前>.svg`）で見る。図は `bun run --cwd dev fix` が YAML から作り、YAML と食い違うと `bun run --cwd dev check` が止まる。
 
-```yaml
-name: review-change
-returns: review
-nodes:
-  - id: collect
-    script: collect
-    runtime: bun
-  - id: review
-    include: step-review
-    depends_on: [collect]
-    with: { input: $collect.output }
-```
-
-- 置き場所は `weapons/<名前>.yaml` とする。AI を呼ばないスクリプト（例の `collect`）は、`scripts/` に置く（`<名前>.ts`。展開で、つなぐコードと同じ所に写るので、`assemble` という名前は使えない）。スクリプトは、ノードの `with:` の値を、環境変数 `INPUTS_<名前>` で受け取る（Archon の文書の `guides/script-nodes.md`）。取り込むステップとスクリプトが無いと、Archon が読み込みで止める（`bun run --cwd dev workflow-test` が失敗する）。
-- `returns:` には、ワークフローの結果として返すノードの id を書く（例では `review`）。無い id を書くと、Archon が読み込みで止める（`bun run --cwd dev workflow-test` が失敗する）。
+- 置き場所は `weapons/<名前>.yaml` とする。AI を呼ばないスクリプト（`script:` で呼ぶ物）は、`scripts/` に置く（`<名前>.ts`。展開で、つなぐコードと同じ所に写るので、`assemble` という名前は使えない）。スクリプトは、ノードの `with:` の値を、環境変数 `INPUTS_<名前>` で受け取る（Archon の文書の `guides/script-nodes.md`）。取り込むステップとスクリプトが無いと、Archon が読み込みで止める（`bun run --cwd dev workflow-test` が失敗する）。
+- `returns:` には、ワークフローの結果として返すノードの id を書く（流れの図では、太い枠の箱）。無い id を書くと、Archon が読み込みで止める（`bun run --cwd dev workflow-test` が失敗する）。
 - ワークフローの答えの例の置き先は、起動スクリプトの仕様の 3 章にある。書き方は 6 章にある。
 
 ## 6. テスト項目
