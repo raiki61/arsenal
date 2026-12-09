@@ -3,16 +3,19 @@
 # 入力は、見る物と場面の一覧などの実物だけで、単独で起動できる（開発ルール 3.4）。
 # 目は、このワークフローの中に直に並べる（include:）。束ねは目ごとの出力を読み、直す物の選びは目ごとの出力と束ねの両方を読むので、同じ実行の中に置く。
 # 役を足す・減らすときは、役の部品とステップを足し引きし、ここで目のノードと、束ねと選びの with: の行を足し引きする。
+# 役ごとに、渡す物が違う。止まった画像を見る役は画像だけを受け取る。UX の役は、動かす場面を自分で決め（ux-scenes）、スクリプトがその場面でページを動かして撮った画像も受け取る。
+# AI にはコマンドを打たせず、ページを動かすのは撮るスクリプトにする（方式設計書の 2.8、最小の権限）。AI が返した場面は、スクリプトのノードがファイルに書いて渡す（開発ルール 2.2）。
 # 束ねた後の重さ（一番重い指摘に合わせる）、言った目の数、直す物、終わりかは、AI ではなくスクリプトが決める（開発ルール 5.2）。
 # 前の回に当てた直しを逆に戻す指摘の扱いは、繰り返しを作るときに足す（1 回分には、前の回が無い）。
 name: design-review
 description: >-
   Review how a screen looks: take screenshots of an HTML page or URL in the given scenes, have five designer lenses
   (chat product, developer tools, typography, visual consistency, first-time user) grade what they see without seeing each other's findings,
+  plus a UX lens that picks scenes, has the page operated (JavaScript run in the page) and shot, and judges whether the reader's tasks work,
   group the findings that name the same problem, and pick what to fix: every blocker and high group, and medium groups raised by two or more lenses.
   Done when no blocker or high is left and every lens saw every image. Changes no file. Needs a Chrome-family browser on PATH.
   Pass --input page=<absolute path of an HTML file, or a URL> and --input scenes=<absolute path of a JSON file:
-  [{"name": "top", "width": 1500, "height": 950, "run": "optional JavaScript run after the page loads"}]>.
+  {"scenes": [{"name": "top", "width": 1500, "height": 950, "run": "optional body of an async JavaScript function run after the page loads"}]}>.
   Optional: --input constraints=<absolute path of a document listing what must not change>, --input reference=<absolute path of an image to match>.
   Returns the groups to fix, the other groups, whether it is done, and the lenses that did not see every image, as JSON.
 inputs:
@@ -25,13 +28,13 @@ nodes:
   - id: shoot
     script: shoot
     runtime: bun
-    with: { page: $INPUTS.page, scenes: $INPUTS.scenes }
+    with: { page: $INPUTS.page, scenes: $INPUTS.scenes, into: given }
     output_format:
       type: object
       properties:
         images:
           type: array
-          items: { type: object, properties: { scene: { type: string }, path: { type: string } }, required: [scene, path] }
+          items: { type: object, properties: { scene: { type: string }, path: { type: string }, error: { type: string } }, required: [scene, path] }
       required: [images]
 
   - id: chat-designer
@@ -67,9 +70,60 @@ nodes:
     depends_on: [shoot]
     with: *look
 
+  - id: ux-scenes
+    include: step-ux-scenes
+    depends_on: [shoot]
+    with:
+      input: |
+        ## 見る物
+        $INPUTS.page
+
+        ## 画像
+        $shoot.output
+
+        ## 制約
+        $INPUTS.constraints
+  - id: save-ux-scenes
+    script: save-text
+    runtime: bun
+    depends_on: [ux-scenes]
+    with: { name: ux-scenes.json, text: $ux-scenes.output }
+    output_format: { type: object, properties: { path: { type: string } }, required: [path] }
+  - id: shoot-ux
+    script: shoot
+    runtime: bun
+    depends_on: [save-ux-scenes]
+    with: { page: $INPUTS.page, scenes: $save-ux-scenes.output.path, into: ux }
+    output_format:
+      type: object
+      properties:
+        images:
+          type: array
+          items: { type: object, properties: { scene: { type: string }, path: { type: string }, error: { type: string } }, required: [scene, path] }
+      required: [images]
+  - id: ux-designer
+    include: step-ux-designer
+    depends_on: [shoot, shoot-ux]
+    with:
+      input: |
+        ## 動かした場面の一覧
+        $save-ux-scenes.output.path
+
+        ## 動かした場面の画像
+        $shoot-ux.output
+
+        ## 止まった画面の画像
+        $shoot.output
+
+        ## 見る物
+        $INPUTS.page
+
+        ## 制約
+        $INPUTS.constraints
+
   - id: merge
     include: step-merge-findings
-    depends_on: [chat-designer, devtools-designer, typographer, consistency-designer, first-time-user]
+    depends_on: [chat-designer, devtools-designer, typographer, consistency-designer, first-time-user, ux-designer]
     with:
       input: |
         ## chat-designer
@@ -87,6 +141,9 @@ nodes:
         ## first-time-user
         $first-time-user.output
 
+        ## ux-designer
+        $ux-designer.output
+
   - id: pick
     script: pick-fixes
     runtime: bun
@@ -95,7 +152,7 @@ nodes:
       groups: $merge.output
       lenses: >-
         {"chat-designer": $chat-designer.output, "devtools-designer": $devtools-designer.output, "typographer": $typographer.output,
-        "consistency-designer": $consistency-designer.output, "first-time-user": $first-time-user.output}
+        "consistency-designer": $consistency-designer.output, "first-time-user": $first-time-user.output, "ux-designer": $ux-designer.output}
     output_format:
       type: object
       properties:

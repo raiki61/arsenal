@@ -10,8 +10,8 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true }));
 function run(scenes: unknown) {
-  writeFileSync(join(dir, "scenes.json"), JSON.stringify(scenes));
-  const env = { PATH: process.env.PATH ?? "", INPUTS_PAGE: join(dir, "page.html"), INPUTS_SCENES: join(dir, "scenes.json"), ARTIFACTS_DIR: dir };
+  writeFileSync(join(dir, "scenes.json"), JSON.stringify({ scenes }));
+  const env = { PATH: process.env.PATH ?? "", INPUTS_PAGE: join(dir, "page.html"), INPUTS_SCENES: join(dir, "scenes.json"), INPUTS_INTO: "given", ARTIFACTS_DIR: dir };
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "shoot.ts")], { env });
   return { code: child.exitCode, stderr: child.stderr.toString() };
 }

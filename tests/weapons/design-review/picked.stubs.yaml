@@ -1,5 +1,6 @@
 # 撮る所と AI のノードを差し替え、直す物を選ぶスクリプトを実際に動かす。目ごとの出力と束ねが、選ぶスクリプトの入力の JSON として読める形で届き、
 # 2 つの目が言った high のまとまりが直す物に、1 つの目だけの medium が残りに入る。目の入力に、画像と見る物が届く。
+# UX の役が返した場面は、文をファイルに書くスクリプトを実際に動かして書き、そのパスが UX の目の入力に届く。
 shoot: { images: [{ scene: top, path: /artifacts/shoot/top.png }] }
 chat-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 chat-designer__run:
@@ -22,6 +23,11 @@ consistency-designer__assemble: { system: "stub persona", prompt: "stub assemble
 consistency-designer__run: { status: done, reason: "", scope: "stub scope", findings: [] }
 first-time-user__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 first-time-user__run: { status: done, reason: "", scope: "stub scope", findings: [] }
+ux-scenes__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+ux-scenes__run: { scenes: [{ name: play, width: 1500, height: 950, run: "document.body.click()", check: "The run plays." }] }
+shoot-ux: { images: [{ scene: play, path: /artifacts/shoot/ux/play.png }] }
+ux-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+ux-designer__run: { status: done, reason: "", scope: "stub scope", findings: [] }
 merge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 merge__run:
   {
@@ -34,8 +40,9 @@ merge__run:
 fixture:
   expect: completed
   inputs: { page: /work/page.html, scenes: /work/scenes.json }
-  reached: [shoot, chat-designer__run, merge__run, pick]
+  reached: [shoot, chat-designer__run, ux-scenes__run, save-ux-scenes, shoot-ux, ux-designer__run, merge__run, pick]
   resolved-text-contains:
     chat-designer__run: "## 画像\n{\"images\":[{\"scene\":\"top\",\"path\":\"/artifacts/shoot/top.png\"}]}\n\n## 見る物\n/work/page.html\n"
     merge__run: "## devtools-designer\n{\"status\":\"done\""
+    ux-designer__run: "/save/ux-scenes.json\n\n## 動かした場面の画像\n{\"images\":[{\"scene\":\"play\",\"path\":\"/artifacts/shoot/ux/play.png\"}]}"
 exec-code: true
