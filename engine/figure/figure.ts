@@ -4,7 +4,7 @@
 // 足した訳: ワークフローの YAML は、ステップを include: で取り込むので、1 枚だけ読んでも流れが分からず、オーナーが PR #48 の流れを追えなかった（issue #54）。
 // 手で書いた流れの説明は、YAML が変わるたびに直す写しになるので、図は YAML から作り、写しを持たない（開発ルール 1.5）。
 // ここが持つのは、描き方（色、形、並べ方）だけである。ほかの知識は、持ち主から引く: 置き場のフォルダの名前と、script: のコードの置き場は展開（engine/expand/）、
-// 部品の種類の呼び方は検査（engine/lint/ の KINDS）、モデルの値は aliases.yaml。AI に渡る文は、展開した形で、ステップの script: のコード（つなぐコード）を実際に動かして作る。
+// 部品の種類の呼び方は展開の KINDS、モデルの値は aliases.yaml。AI に渡る文は、展開した形で、ステップの script: のコード（つなぐコード）を実際に動かして作る。
 // 箱の位置と線の道筋は、配置の道具（ELK の layered。elkjs を dev/package.json で版を固定）に任せ、ここは計算せずに描くだけにする。見た目は、オーナーが選んだ試作を下限にした。
 // 外す条件: Archon が、1 本のワークフローの中の段を図にして出せるようになったら（いまの archon pack graph は、ワークフロー同士のつながりだけを出す）。
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -12,8 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ELK from "../../dev/node_modules/elkjs/lib/elk.bundled.js";
 import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/elk-api";
-import { expand, NAME, PLACE, SCRIPTS } from "../expand/expand";
-import { KINDS } from "../lint/rules";
+import { expand, KINDS, NAME, PLACE, SCRIPTS } from "../expand/expand";
 
 export const FLOWS = "docs/flows"; // 図の置き場。中身は全部ここで作るので、ワークフローの無い図は消す
 
@@ -65,7 +64,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, pack: st
     key,
     materials: names.map((name) => {
       const [kind = "", ...rest] = name.split("/");
-      if (!Object.hasOwn(KINDS, kind)) throw new Error(`${step}: 部品 ${name} の種類（${kind}）が engine/lint/rules.ts の KINDS に無い`);
+      if (!Object.hasOwn(KINDS, kind)) throw new Error(`${step}: 部品 ${name} の種類（${kind}）が engine/expand/expand.ts の KINDS に無い`);
       return { label: KINDS[kind as keyof typeof KINDS], color: COLOR[kind as keyof typeof KINDS], name: rest.join("/") };
     }),
   }));
@@ -119,7 +118,10 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, pack: st
       .map((part, i) => {
         if (i % 2 === 0) return esc(part);
         const field = part.match(new RegExp(`^\\$${assemble.id}\\.output\\.(\\w+)$`))?.[1];
-        return field !== undefined && output[field] !== undefined ? esc(output[field]) : `<mark title="動かすときに入る値">${esc(part)}</mark>`;
+        if (field === undefined) return `<mark title="動かすときに入る値">${esc(part)}</mark>`;
+        const value = output[field];
+        if (value === undefined) throw new Error(`${step}: ${part} の欄 ${field} を、${assemble.script} が返さない`); // 壊れた配線を、置き札で正しそうに見せない
+        return esc(value);
       })
       .join("");
   const shown = [...(run.systemPrompt === undefined ? [] : [["systemPrompt", run.systemPrompt]]), ["prompt", run.prompt]] as [string, string][];
@@ -220,13 +222,19 @@ export async function render(repo: string, workflow: string, pack: string): Prom
       origin.set(child.id, p);
       const called = frames.get(child.id);
       if (called !== undefined) shapes.push(frame(p.x, p.y, child.width ?? 0, child.height ?? 0, child.id, called));
-      else boxes.push(cards.get(child.id)?.draw(p.x, p.y) ?? "");
+      else {
+        const card = cards.get(child.id);
+        if (card === undefined) throw new Error(`${workflow}: ${child.id} のカードが無い`);
+        boxes.push(card.draw(p.x, p.y));
+      }
       walk(child, p);
     }
   };
   walk(graph, { x: dx, y: dy });
   const lines = (graph.edges ?? []).flatMap((edge) => {
-    const at = origin.get((edge as ElkExtendedEdge & { container?: string }).container ?? "root") ?? { x: dx, y: dy };
+    const container = (edge as ElkExtendedEdge & { container?: string }).container ?? "root"; // container が無い線は、根に置いた線
+    const at = origin.get(container);
+    if (at === undefined) throw new Error(`${workflow}: 線 ${edge.id} を置いた箱 ${container} の位置が無い`);
     const shift = (p: Point) => ({ x: p.x + at.x, y: p.y + at.y });
     return (edge.sections ?? []).map(
       (s) => `<path d="${path([s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map(shift))}" fill="none" stroke="#90a4ae" stroke-width="1.6" marker-end="url(#ar)"/>`,
