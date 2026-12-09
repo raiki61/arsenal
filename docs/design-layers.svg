@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 600" width="760" height="600" role="img" aria-labelledby="t">
+  <title id="t">全体の構成と境界。呼び出し元が arsenal を呼び、arsenal は Archon に渡し、Archon が AI を動かす。矢印は呼ぶ・読む・名指す向き。</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b949e"/></marker>
+  </defs>
+  <style>
+    text { font-family: sans-serif; font-size: 13px; }
+    .h { font-size: 14px; font-weight: bold; }
+    .s { font-size: 12px; }
+    .line { stroke: #8b949e; stroke-width: 2; fill: none; marker-end: url(#a); }
+    .caller { fill: #e5e7eb; stroke: #6b7280; stroke-dasharray: 5 3; }
+    .caller-t { fill: #111827; }
+    .own { fill: #ffedd5; stroke: #ea580c; }
+    .own-t { fill: #7c2d12; }
+    .place { fill: #dbeafe; stroke: #2563eb; }
+    .place-t { fill: #1e3a8a; }
+    .archon { fill: #d1fae5; stroke: #059669; }
+    .archon-t { fill: #064e3b; }
+    .ai { fill: #ede9fe; stroke: #7c3aed; }
+    .ai-t { fill: #4c1d95; }
+    .tag { fill: #f3f4f6; stroke: #8b949e; }
+    .tag-t { fill: #374151; }
+  </style>
+
+  <rect class="caller" x="20" y="10" width="720" height="62" rx="8"/>
+  <text class="caller-t h" x="36" y="34">呼び出し元の層（人の端末、会話、会話を起こしたツール）</text>
+  <text class="caller-t" x="36" y="57">決める: アカウントと認証、どの作業場で動かすか、外へ出すか（push、PR）</text>
+
+  <path class="line" d="M380 72V118"/>
+  <rect class="tag" x="394" y="82" width="330" height="24" rx="4"/>
+  <text class="tag-t s" x="404" y="99">認証の済んだ環境のまま呼ぶ。逆向きには呼ばない</text>
+
+  <rect x="20" y="120" width="720" height="300" rx="10" fill="none" stroke="#8b949e" stroke-width="2"/>
+  <rect class="tag" x="32" y="130" width="696" height="44" rx="4"/>
+  <text class="tag-t h" x="42" y="148">arsenal の層（ここから下）: 受け取った環境で動かすだけ（誰として動くかは決めない）</text>
+  <text class="tag-t s" x="42" y="166">矢印は、呼ぶ・読む・名指す向き</text>
+
+  <rect class="own" x="36" y="188" width="290" height="216" rx="8"/>
+  <text class="own-t h" x="50" y="210">仕組み（自作のコード）</text>
+  <rect class="own" x="50" y="224" width="262" height="44" rx="5"/>
+  <text class="own-t" x="60" y="243">起動スクリプト</text>
+  <text class="own-t s" x="60" y="260">Archon を起動する、ただ 1 つの入口</text>
+  <rect class="own" x="50" y="280" width="262" height="44" rx="5"/>
+  <text class="own-t" x="60" y="299">展開</text>
+  <text class="own-t s" x="60" y="316">置き場を、Archon の読める形へ写す</text>
+  <rect class="own" x="50" y="336" width="262" height="44" rx="5"/>
+  <text class="own-t" x="60" y="355">つなぐコード</text>
+  <text class="own-t s" x="60" y="372">部品を、書いた順に並べるだけ</text>
+
+  <path class="line" d="M326 300H372"/>
+  <rect class="tag" x="328" y="270" width="42" height="22" rx="4"/>
+  <text class="tag-t s" x="331" y="286">読む</text>
+
+  <rect class="place" x="374" y="188" width="350" height="216" rx="8"/>
+  <text class="place-t h" x="388" y="210">置き場（人が保守する。使うほど貯まる）</text>
+  <rect class="place" x="388" y="222" width="96" height="30" rx="5"/>
+  <text class="place-t" x="406" y="242">答えの例</text>
+  <rect class="place" x="388" y="262" width="96" height="34" rx="5"/>
+  <text class="place-t" x="398" y="284">ワークフロー</text>
+  <rect class="place" x="510" y="262" width="80" height="34" rx="5"/>
+  <text class="place-t" x="522" y="284">ステップ</text>
+  <rect class="place" x="618" y="224" width="94" height="30" rx="5"/>
+  <text class="place-t" x="646" y="244">部品</text>
+  <rect class="place" x="618" y="264" width="94" height="30" rx="5"/>
+  <text class="place-t" x="626" y="284">モデルの別名</text>
+  <rect class="place" x="618" y="304" width="94" height="30" rx="5"/>
+  <text class="place-t" x="634" y="324">スクリプト</text>
+  <path class="line" d="M484 279H508"/>
+  <path class="line" d="M590 272L616 242"/>
+  <path class="line" d="M590 279H616"/>
+  <path class="line" d="M436 296V319H616"/>
+  <rect class="tag" x="388" y="356" width="324" height="38" rx="4"/>
+  <text class="tag-t s" x="398" y="372">変わりにくい内側（右）へ向ける。</text>
+  <text class="tag-t s" x="398" y="388">正本は、検査 naming-follows-direction</text>
+
+  <path class="line" d="M380 420V466"/>
+  <rect class="tag" x="394" y="430" width="250" height="24" rx="4"/>
+  <text class="tag-t s" x="404" y="447">写した定義と、設定を足して渡す</text>
+
+  <rect class="archon" x="20" y="468" width="720" height="50" rx="8"/>
+  <text class="archon-t h" x="36" y="490">Archon（ワークフロー実行ツール。版を固定する）</text>
+  <text class="archon-t s" x="36" y="508">実行、質問と再開、記録は、ここに任せて自作しない</text>
+
+  <path class="line" d="M380 518V544"/>
+
+  <rect class="ai" x="20" y="546" width="720" height="44" rx="8"/>
+  <text class="ai-t h" x="36" y="566">AI のノード</text>
+  <text class="ai-t s" x="36" y="583">呼び出し元の設定（指示ファイル、フックなど）を読まない</text>
+</svg>
