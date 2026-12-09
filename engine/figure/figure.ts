@@ -19,9 +19,26 @@ export const FLOWS = "docs/flows"; // 図の置き場。中身は全部ここで
 
 type Node = Record<string, unknown> & { id: string; depends_on?: string[] };
 type Doc = { inputs?: Record<string, unknown>; returns: string; nodes: Node[] };
-type Card = { w: number; h: number; draw: (x: number, y: number) => string; dialog?: string; kind?: "step" | "script" }; // dialog は、HTML 版でカードを押すと開く中身
+type Card = { w: number; h: number; draw: (x: number, y: number) => string; dialog?: string }; // dialog は、HTML 版でカードを押すと開く中身
 type Point = { x: number; y: number };
 type Aliases = Record<string, Record<string, string>>;
+type Run = (script: string, values: Record<string, unknown>) => Record<string, string>; // script: のコードを動かし、出力の JSON を返す
+
+// 展開した形（pack）で、script: のコードを、Archon と同じ渡し方（PACK_DIR と、with: の値を JSON にした INPUTS_<名前>）で動かす。同じ入力は、1 度だけ動かす。
+const runner = (pack: string): Run => {
+  const done = new Map<string, Record<string, string>>();
+  return (script, values) => {
+    const key = JSON.stringify([script, values]);
+    const cached = done.get(key);
+    if (cached !== undefined) return cached;
+    const env = Object.fromEntries(Object.entries(values).map(([name, value]) => [`INPUTS_${name.toUpperCase()}`, JSON.stringify(value)]));
+    const child = Bun.spawnSync([process.execPath, join(pack, SCRIPTS, `${script}.ts`)], { env: { ...process.env, ...env, PACK_DIR: pack } });
+    if (child.exitCode !== 0) throw new Error(`${script} が失敗した: ${child.stderr.toString()}`);
+    const output = JSON.parse(child.stdout.toString()) as Record<string, string>;
+    done.set(key, output);
+    return output;
+  };
+};
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when:、loop_group: など）が来たら、黙って落とさずに止め、ここを広げる。
 const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "runtime", "with", "output_format"]);
 
@@ -34,15 +51,13 @@ const esc = (body: string) => body.replaceAll("&", "&amp;").replaceAll("<", "&lt
 const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
 const anchor = (id: string) => esc(`step-${id}`); // HTML 版で、カードと、開く文をつなぐ名前。id の字をそのまま使う（/ を替えると、別の id と重なりうる）
-const HEAD = 92; // 図の頭の見出しの高さ
+const HEAD = 92; // SVG 版の、頭の見出しの高さ
 const FRAME = { top: 48, side: 18 }; // 呼んだワークフローの枠の、見出しと余白
-const card = (x: number, y: number, w: number, h: number) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#fff" stroke="${INK.line}" filter="url(#lift)"/>`;
+const card = (x: number, y: number, w: number, h: number) => `<rect class="card" x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#fff" stroke="${INK.line}" filter="url(#lift)"/>`;
+const chipWidth = (label: string, px = 10) => width(label, px) + 14;
 const chip = (x: number, y: number, label: string, fill: string, color: string, px = 10) => {
-  const w = width(label, px) + 14;
-  return {
-    w,
-    svg: `<rect x="${x}" y="${y}" width="${w}" height="18" rx="6" fill="${fill}"/>${text(x + w / 2, y + 12.5, label, `text-anchor="middle" font-size="${px}" font-weight="600" fill="${color}"`)}`,
-  };
+  const w = chipWidth(label, px);
+  return `<rect x="${x}" y="${y}" width="${w}" height="18" rx="6" fill="${fill}"/>${text(x + w / 2, y + 12.5, label, `text-anchor="middle" font-size="${px}" font-weight="600" fill="${color}"`)}`;
 };
 
 const pill = (label: string): Card => {
@@ -63,7 +78,7 @@ const scriptCard = (id: string, script: string): Card => {
     text(x + 28, y + 31, "{ }", `text-anchor="middle" font-size="11" font-weight="700" fill="${INK.muted}"`) +
     text(x + 54, y + 24, id, `font-size="13" font-weight="700" fill="${INK.strong}"`) +
     text(x + 54, y + 41, sub, `font-size="11" fill="${INK.muted}"`);
-  return { w, h: 54, draw, kind: "script" };
+  return { w, h: 54, draw };
 };
 const frame = (x: number, y: number, w: number, h: number, id: string, workflow: string) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="#eef2ff" fill-opacity="0.6" stroke="#c7d2fe" stroke-dasharray="5 5"/>` +
@@ -71,11 +86,11 @@ const frame = (x: number, y: number, w: number, h: number, id: string, workflow:
   text(x + FRAME.side, y + 38, id, 'font-size="10.5" fill="#818cf8"');
 
 // ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚に描く。
-// AI に渡る文は、展開した形（pack）で、そのスクリプトを Archon と同じ渡し方（PACK_DIR と、with: の値を JSON にした INPUTS_<名前>）で動かして作る。
-function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, pack: string): Card {
-  const run = doc.nodes.find((node) => typeof node.prompt === "string") as (Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: string }) | undefined;
+// AI に渡る文は、そのスクリプトを実際に動かして作る（execute。動かし方は、上の runner）。
+function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute: Run): Card {
+  const ai = doc.nodes.find((node) => typeof node.prompt === "string") as (Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: string }) | undefined;
   const assemble = doc.nodes.find((node) => typeof node.script === "string") as (Node & { script: string; with: Record<string, string[]> }) | undefined;
-  if (run === undefined || assemble === undefined) throw new Error(`${step}: AI のノードと、部品を並べるスクリプトのノードが無い`);
+  if (ai === undefined || assemble === undefined) throw new Error(`${step}: AI のノードと、部品を並べるスクリプトのノードが無い`);
   const groups = Object.entries(assemble.with).map(([key, names]) => ({
     key,
     materials: names.map((name) => {
@@ -84,10 +99,10 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, pack: st
       return { label: KINDS[kind as keyof typeof KINDS], color: COLOR[kind as keyof typeof KINDS], name: rest.join("/") };
     }),
   }));
-  const alias = aliases[run.model];
-  if (alias === undefined) throw new Error(`${step}: モデルの別名 ${run.model} が aliases.yaml に無い`);
+  const alias = aliases[ai.model];
+  if (alias === undefined) throw new Error(`${step}: モデルの別名 ${ai.model} が aliases.yaml に無い`);
   const model = `${alias.model} · effort ${alias.effort ?? "-"}`;
-  const detail = [run.model, (run.allowed_tools ?? []).join(" / "), ...(run.context === "fresh" ? ["新しい会話"] : [])].join("  ·  ");
+  const detail = [ai.model, (ai.allowed_tools ?? []).join(" / "), ...(ai.context === "fresh" ? ["新しい会話"] : [])].join("  ·  ");
   const rows = groups.reduce((sum, group) => sum + 1 + group.materials.length, 0);
   const w = Math.max(
     280,
@@ -98,12 +113,11 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, pack: st
   );
   const h = 52 + rows * 24 + 64;
   const draw = (x: number, y: number) => {
-    const tag = chip(0, 0, step, INK.soft, INK.muted, 10);
     const out = [
       `<a href="#${anchor(id)}">`,
       card(x, y, w, h),
       text(x + 16, y + 28, id, `font-size="15" font-weight="700" fill="${INK.strong}"`),
-      chip(x + w - 14 - tag.w, y + 14, step, INK.soft, INK.muted, 10).svg,
+      chip(x + w - 14 - chipWidth(step), y + 14, step, INK.soft, INK.muted),
       `<line x1="${x + 16}" y1="${y + 44}" x2="${x + w - 16}" y2="${y + 44}" stroke="${INK.soft}"/>`,
     ];
     let top = y + 52;
@@ -111,23 +125,19 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, pack: st
       out.push(text(x + 16, top + 13, `${group.key.toUpperCase()}  ·  並べる順`, `font-size="9.5" font-weight="600" letter-spacing="1" fill="${INK.faint}"`));
       top += 24;
       for (const m of group.materials) {
-        const badge = chip(x + 16, top, m.label, `${m.color}1f`, m.color, 10);
-        out.push(badge.svg, text(x + 24 + badge.w, top + 13, m.name, `font-size="11.5" fill="${INK.body}"`));
+        out.push(chip(x + 16, top, m.label, `${m.color}1f`, m.color), text(x + 24 + chipWidth(m.label), top + 13, m.name, `font-size="11.5" fill="${INK.body}"`));
         top += 24;
       }
     }
     top += 6;
     out.push(`<rect x="${x + 12}" y="${top}" width="${w - 24}" height="44" rx="10" fill="#f5f3ff" stroke="#ede9fe"/>`);
-    out.push(chip(x + 22, top + 8, "AI", "#7c3aed", "#fff", 9.5).svg);
+    out.push(chip(x + 22, top + 8, "AI", "#7c3aed", "#fff", 9.5));
     out.push(text(x + 52, top + 20.5, model, 'font-size="12" font-weight="700" fill="#4c1d95"'));
     out.push(text(x + 22, top + 37, detail, 'font-size="10.5" fill="#7c3aed"'), "</a>");
     return out.join("");
   };
   // AI に渡る文。スクリプトの出力（$<id>.output.<欄>）は、動かした結果で埋める。ほかの $ の記号は、動かすときに入る値なので、置き札にする。
-  const env = Object.fromEntries(Object.entries(assemble.with).map(([key, value]) => [`INPUTS_${key.toUpperCase()}`, JSON.stringify(value)]));
-  const child = Bun.spawnSync([process.execPath, join(pack, SCRIPTS, `${assemble.script}.ts`)], { env: { ...process.env, ...env, PACK_DIR: pack } });
-  if (child.exitCode !== 0) throw new Error(`${step}: ${assemble.script} が失敗した: ${child.stderr.toString()}`);
-  const output = JSON.parse(child.stdout.toString()) as Record<string, string>;
+  const output = execute(assemble.script, assemble.with);
   const fill = (template: string) =>
     template
       .split(/(\$[A-Za-z_][\w-]*(?:\.[\w-]+)*)/)
@@ -141,23 +151,21 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, pack: st
         return esc(value);
       })
       .join("");
-  const shown = [...(run.systemPrompt === undefined ? [] : [["systemPrompt", run.systemPrompt]]), ["prompt", run.prompt]] as [string, string][];
+  const shown = [...(ai.systemPrompt === undefined ? [] : [["systemPrompt", ai.systemPrompt]]), ["prompt", ai.prompt]] as [string, string][];
   const body = shown.map(([key, template]) => `<h3>${key}</h3>\n<pre>${fill(template)}</pre>`).join("\n");
   const head = `<header><h2>${esc(id)}<small>${esc(step)}</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>`;
-  return { w, h, draw, kind: "step", dialog: `<dialog id="${anchor(id)}">\n${head}\n<section>\n<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>\n${body}\n</section>\n</dialog>` };
+  return { w, h, draw, dialog: `<dialog id="${anchor(id)}">\n${head}\n<section>\n<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>\n${body}\n</section>\n</dialog>` };
 }
 
-// HTML 版の、ページの中のスクリプト。題名と下の帯は画面に固定で、動くのは図だけ。図をつかむかホイールで動かす、Ctrl 付きのホイールと下のボタンで拡大と縮小をする、開いたときは全体が入る大きさにする、カードを押すと文を開く。
-// つかんで動かした直後の押しは、カードを開かない。
+// HTML 版の、ページの中のスクリプト。題名と下の帯は画面に固定で、動くのは図だけ。図をつかむかホイールで動かす、Ctrl 付きのホイールと下のボタンで拡大と縮小をする、
+// 開いたときは、題名の下から下の帯の上までに全体が入る大きさにする、カードを押すと文を開く。つかんで動かした直後の押しは、カードを開かない。
 const VIEWER = `
 const stage = document.getElementById("stage"), svg = stage.querySelector("svg");
 const W = svg.width.baseVal.value, H = svg.height.baseVal.value;
 let k = 1, x = 0, y = 0, moved = false, from = null;
 const put = () => { svg.style.transform = \`translate(\${x}px,\${y}px) scale(\${k})\`; };
 const zoom = (to, cx, cy) => { const n = Math.min(4, Math.max(0.1, to)); x = cx - (cx - x) * n / k; y = cy - (cy - y) * n / k; k = n; put(); };
-// 図の頭（HEAD の高さ）は、固定の見出しが代わりに出すので、その下から下の帯の上までに、残りを収める。
-const HEAD = ${HEAD}, BAR = 76;
-const fit = (max) => { const top = document.querySelector(".top").offsetHeight, room = stage.clientHeight - top - BAR, body = H - HEAD; k = Math.min(max, stage.clientWidth / W, room / body); x = (stage.clientWidth - W * k) / 2; y = top + Math.max(0, (room - body * k) / 2) - HEAD * k; put(); };
+const fit = (max) => { const top = document.querySelector(".top").getBoundingClientRect().bottom, room = document.querySelector(".zoom").getBoundingClientRect().top - top; k = Math.min(max, stage.clientWidth / W, room / H); x = (stage.clientWidth - W * k) / 2; y = top + Math.max(0, (room - H * k) / 2); put(); };
 // ホイールとトラックパッドの 2 本指は、図を動かす。Ctrl か Cmd を押しながら（トラックパッドのつまむ動きも、Ctrl 付きで届く）は、カーソルの所を中心に拡大と縮小をする。図を描く道具の定番の割り当て。
 stage.addEventListener("wheel", (e) => { e.preventDefault(); if (e.ctrlKey || e.metaKey) zoom(k * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY); else { x -= e.deltaX; y -= e.deltaY; put(); } }, { passive: false });
 stage.addEventListener("pointerdown", (e) => { from = { x: e.clientX - x, y: e.clientY - y, sx: e.clientX, sy: e.clientY }; moved = false; });
@@ -195,13 +203,42 @@ const LAYOUT = {
   "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
 };
 
-// repo のワークフロー 1 本を、SVG と HTML の字にする。pack は、展開した形（script: のコードを動かすため）。
-export async function render(repo: string, workflow: string, pack: string): Promise<{ svg: string; html: string }> {
+// HTML 版の CSS。色は、INK を変数にして 1 度だけ渡す。
+const STYLE =
+  `:root{${Object.entries(INK)
+    .map(([name, color]) => `--${name}:${color}`)
+    .join(";")}}` +
+  `html,body{height:100%;overflow:hidden}body{font-family:${FONT};margin:0;color:var(--strong)}` +
+  "#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;background:radial-gradient(var(--line) 1px,transparent 1.5px) 0 0/20px 20px #f8fafc}#stage.drag{cursor:grabbing}#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}" +
+  ".top{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:18px 28px 14px;background:#f8fafcd9;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}" +
+  ".top p{margin:0;font-size:10.5px;font-weight:700;letter-spacing:2.5px;color:var(--accent)}.top h1{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.5px}" +
+  ".top ul{display:flex;gap:6px;margin:0 0 4px;padding:0;list-style:none}.top li{padding:4px 10px;font-size:11px;font-weight:500;color:var(--body);background:#fff;border:1px solid var(--line);border-radius:999px}" +
+  ".zoom{position:fixed;z-index:1;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;white-space:nowrap;background:#ffffffeb;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px #0f172a1f}" +
+  ".zoom span{padding:0 14px 0 12px;margin-left:4px;border-left:1px solid var(--line);color:var(--muted);font-size:12px}.legend{margin:14px 0 0;color:var(--muted);font-size:12px}" +
+  ".z{border:none;background:none;color:var(--body);font:inherit;font-weight:600;font-size:13px;min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}" +
+  "svg a{cursor:pointer}.card{transition:stroke .15s}svg a:hover .card{stroke:var(--accent);stroke-width:1.5}" +
+  "dialog{width:min(920px,92vw);max-height:86vh;padding:0;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}" +
+  "dialog header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}" +
+  "dialog header h2{margin:0;font-size:17px;font-weight:700}dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}" +
+  ".close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}.z:hover{background:var(--soft)}.close:hover{background:var(--line);color:var(--strong)}" +
+  "dialog section{padding:6px 22px 22px}dialog h3{font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--faint);margin:20px 0 8px}" +
+  "pre{margin:0;white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:var(--body);background:#f8fafc;padding:16px 18px;border-radius:12px;border:1px solid var(--line)}" +
+  "mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}";
+// 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。
+const DEFS =
+  `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="${INK.faint}"/></marker>` +
+  '<filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter>';
+const PAD = 28; // 図の本体の周りの余白
+
+// repo のワークフロー 1 本を、SVG と HTML の字にする。execute は、script: のコードを動かす物（runner）。
+// 図の本体（枠、線、カード）は 1 度だけ描き、SVG 版は見出しと地模様を足して包み、HTML 版は本体だけを入れて、見出しは HTML で出す。
+export async function render(repo: string, workflow: string, execute: Run): Promise<{ svg: string; html: string }> {
   const read = (file: string) => Bun.YAML.parse(readFileSync(join(repo, file), "utf8")) as Doc;
   const aliases = (Bun.YAML.parse(readFileSync(join(repo, "aliases.yaml"), "utf8")) as { aliases: Aliases }).aliases;
   const cards = new Map<string, Card>();
   const frames = new Map<string, string>(); // 枠の id と、呼んだワークフローの名前
   const edges: [string, string][] = [];
+  const counts = { step: 0, script: 0 };
   // 1 本のワークフローの段を足し、入口の段と、親へ返す段（returns）を返す。呼んだワークフローは、枠の中に同じく足す。
   const add = (name: string, prefix: string, calling: string[]): { nodes: ElkNode[]; entries: string[]; exit: string } => {
     if (calling.includes(name)) throw new Error(`${[...calling, name].join(" → ")}: ワークフローの呼び出しが輪になっている`);
@@ -209,7 +246,7 @@ export async function render(repo: string, workflow: string, pack: string): Prom
     if (!existsSync(join(repo, file))) throw new Error(`${calling.at(-1)}: 呼んだワークフロー ${name}（${file}）が無い`);
     const doc = read(file);
     const nodes: ElkNode[] = [];
-    const ends: Record<string, { entry: string; exit: string }> = {};
+    const exits: Record<string, string> = {}; // 段の id と、そこから線が出る箱。箱に入る線は、いつもその段の箱（prefix + id）に入る
     for (const node of doc.nodes) {
       const id = `${prefix}${node.id}`;
       const unknown = Object.keys(node).filter((key) => !KNOWN.has(key));
@@ -218,47 +255,46 @@ export async function render(repo: string, workflow: string, pack: string): Prom
         const inner = add(node.workflow, `${id}/`, [...calling, name]);
         frames.set(id, node.workflow);
         nodes.push({ id, children: inner.nodes, layoutOptions: { "elk.padding": `[top=${FRAME.top},left=${FRAME.side},bottom=${FRAME.side},right=${FRAME.side}]` } });
-        ends[node.id] = { entry: id, exit: inner.exit }; // 親から読めるのは、呼んだワークフローの returns だけなので、線はそこから出す
+        exits[node.id] = inner.exit; // 親から読めるのは、呼んだワークフローの returns だけなので、線はそこから出す
         continue;
       }
       let card: Card;
-      if (typeof node.include === "string") card = stepCard(id, node.include, read(`${PLACE.step}/${node.include}.yaml`), aliases, pack);
-      else if (typeof node.script === "string") card = scriptCard(id, node.script);
-      else throw new Error(`${name} の ${node.id}: 図にしていない種類のノード。engine/figure/figure.ts を広げる`);
+      if (typeof node.include === "string") {
+        card = stepCard(id, node.include, read(`${PLACE.step}/${node.include}.yaml`), aliases, execute);
+        counts.step += 1;
+      } else if (typeof node.script === "string") {
+        card = scriptCard(id, node.script);
+        counts.script += 1;
+      } else throw new Error(`${name} の ${node.id}: 図にしていない種類のノード。engine/figure/figure.ts を広げる`);
       cards.set(id, card);
       nodes.push({ id, width: card.w, height: card.h });
-      ends[node.id] = { entry: id, exit: id };
+      exits[node.id] = id;
     }
-    const end = (from: string, of: string) => {
-      const found = ends[from];
+    const exit = (from: string, of: string) => {
+      const found = exits[from];
       if (found === undefined) throw new Error(`${name}: ${of} の ${from} が無い`);
       return found;
     };
-    for (const node of doc.nodes) for (const from of node.depends_on ?? []) edges.push([end(from, "depends_on").exit, end(node.id, "id").entry]);
-    const entries = doc.nodes.filter((node) => (node.depends_on ?? []).length === 0).map((node) => end(node.id, "id").entry);
-    return { nodes, entries, exit: end(doc.returns, "returns").exit };
+    for (const node of doc.nodes) for (const from of node.depends_on ?? []) edges.push([exit(from, "depends_on"), `${prefix}${node.id}`]);
+    const entries = doc.nodes.filter((node) => (node.depends_on ?? []).length === 0).map((node) => `${prefix}${node.id}`);
+    return { nodes, entries, exit: exit(doc.returns, "returns") };
   };
   const doc = read(`${PLACE.workflow}/${workflow}.yaml`);
   const top = add(workflow, "", []);
-  cards.set("(入力)", pill(["入力", ...Object.keys(doc.inputs ?? {})].join("  ")));
-  cards.set("(返す)", pill(`返す  ${doc.returns}`));
+  const [input, output] = [pill(["入力", ...Object.keys(doc.inputs ?? {})].join("  ")), pill(`返す  ${doc.returns}`)];
+  cards.set("(入力)", input).set("(返す)", output);
   for (const entry of top.entries) edges.push(["(入力)", entry]);
   edges.push([top.exit, "(返す)"]);
-  const sized = (id: string): ElkNode => ({ id, width: cards.get(id)?.w, height: cards.get(id)?.h });
-  const input: ElkNode = {
+  const laid: ElkNode = {
     id: "root",
     layoutOptions: LAYOUT,
-    children: [sized("(入力)"), ...top.nodes, sized("(返す)")],
+    children: [{ id: "(入力)", width: input.w, height: input.h }, ...top.nodes, { id: "(返す)", width: output.w, height: output.h }],
     edges: edges.map(([from, to], i): ElkExtendedEdge => ({ id: `e${i}`, sources: [from], targets: [to] })),
   };
-  const graph = await new ELK().layout(input);
-  // 位置は、親の箱からの相対で返る。根からの位置に直して描く。線の位置は、線を置いた箱（container）からの相対で返る。
-  const count = (kind: Card["kind"]) => [...cards.values()].filter((card) => card.kind === kind).length;
-  const stats = [`ステップ ${count("step")}`, `スクリプト ${count("script")}`, ...(frames.size > 0 ? [`呼ぶワークフロー ${frames.size}`] : [])];
-  const statsWidth = stats.reduce((sum, label) => sum + width(label, 11) + 22, 0);
-  const w = Math.max((graph.width ?? 0) + 56, width(workflow, 26) + statsWidth + 96);
-  const [dx, dy] = [(w - (graph.width ?? 0)) / 2, HEAD]; // 図は横の真ん中に置き、見出しの分だけ下げる
-  const origin = new Map<string, Point>([["root", { x: dx, y: dy }]]);
+  const graph = await new ELK().layout(laid);
+  // 図の本体。位置は、親の箱からの相対で返るので、根からの位置に直して描く。線の位置は、線を置いた箱（container）からの相対で返る。
+  const root = { x: 0, y: 0 };
+  const origin = new Map<string, Point>([["root", root]]);
   const shapes: string[] = [];
   const boxes: string[] = [];
   const walk = (node: ElkNode, at: Point) => {
@@ -275,9 +311,9 @@ export async function render(repo: string, workflow: string, pack: string): Prom
       walk(child, p);
     }
   };
-  walk(graph, { x: dx, y: dy });
+  walk(graph, root);
   const lines = (graph.edges ?? []).flatMap((edge) => {
-    const container = (edge as ElkExtendedEdge & { container?: string }).container ?? "root"; // container が無い線は、根に置いた線
+    const container = edge.container ?? "root"; // container が無い線は、根に置いた線
     const at = origin.get(container);
     if (at === undefined) throw new Error(`${workflow}: 線 ${edge.id} を置いた箱 ${container} の位置が無い`);
     const shift = (p: Point) => ({ x: p.x + at.x, y: p.y + at.y });
@@ -285,8 +321,16 @@ export async function render(repo: string, workflow: string, pack: string): Prom
       (s) => `<path d="${path([s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map(shift))}" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>`,
     );
   });
-  const h = (graph.height ?? 0) + HEAD + 40;
-  let right = w - 28;
+  const body = [...shapes, ...lines, ...boxes].join("\n");
+  const [gw, gh] = [graph.width ?? 0, graph.height ?? 0];
+  const title = `<title>${esc(`${workflow} の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）`)}</title>`;
+  const stats = [`ステップ ${counts.step}`, `スクリプト ${counts.script}`, ...(frames.size > 0 ? [`呼ぶワークフロー ${frames.size}`] : [])];
+
+  // SVG 版: 見出しと地模様を足し、本体を見出しの下の、横の真ん中に置く。
+  const statsWidth = stats.reduce((sum, label) => sum + width(label, 11) + 22, 0);
+  const w = Math.max(gw + PAD * 2, width(workflow, 26) + statsWidth + 96);
+  const h = gh + HEAD + PAD;
+  let right = w - PAD;
   const badges = [...stats].reverse().map((label) => {
     const bw = width(label, 11) + 16;
     right -= bw;
@@ -296,50 +340,33 @@ export async function render(repo: string, workflow: string, pack: string): Prom
   });
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${FONT}">`,
-    `<title>${esc(`${workflow} の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）`)}</title>`,
-    "<defs>",
-    `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="${INK.faint}"/></marker>`,
-    `<pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="${INK.line}"/></pattern>`,
-    '<filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter>',
-    "</defs>",
-    '<rect class="bg" width="100%" height="100%" fill="#f8fafc"/>',
-    '<rect class="bg" width="100%" height="100%" fill="url(#dots)"/>',
-    '<g class="head">',
-    text(28, 34, "WORKFLOW", `font-size="10.5" font-weight="700" letter-spacing="2.5" fill="${INK.accent}"`),
-    text(28, 64, workflow, `font-size="26" font-weight="800" letter-spacing="-0.5" fill="${INK.strong}"`),
+    title,
+    `<defs>${DEFS}<pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="${INK.line}"/></pattern></defs>`,
+    '<rect width="100%" height="100%" fill="#f8fafc"/>',
+    '<rect width="100%" height="100%" fill="url(#dots)"/>',
+    text(PAD, 34, "WORKFLOW", `font-size="10.5" font-weight="700" letter-spacing="2.5" fill="${INK.accent}"`),
+    text(PAD, 64, workflow, `font-size="26" font-weight="800" letter-spacing="-0.5" fill="${INK.strong}"`),
     ...badges,
+    `<g transform="translate(${(w - gw) / 2},${HEAD})">`,
+    body,
     "</g>",
-    ...shapes,
-    ...lines,
-    ...boxes,
     "</svg>",
     "",
   ].join("\n");
+
+  // HTML 版: 本体だけの SVG を入れ、見出しと操作の帯は HTML で出す。
+  const [sw, sh] = [gw + PAD * 2, gh + PAD * 2];
+  const stageSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sw}" height="${sh}" viewBox="${-PAD} ${-PAD} ${sw} ${sh}" font-family="${FONT}">\n${title}\n<defs>${DEFS}</defs>\n${body}\n</svg>`;
   const dialogs = [...cards.values()].flatMap((card) => (card.dialog === undefined ? [] : [card.dialog]));
   const html = [
     "<!doctype html>",
     '<html lang="ja">',
     `<head><meta charset="utf-8"><title>${esc(workflow)} の流れの図</title>`,
-    `<style>body{font-family:${FONT};margin:0;background:#f8fafc;color:${INK.strong}}html,body{height:100%;overflow:hidden}#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;background:radial-gradient(${INK.line} 1px,transparent 1.5px) 0 0/20px 20px #f8fafc}#stage .bg,#stage .head{display:none}` +
-      `.top{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:18px 28px 14px;background:#f8fafcd9;backdrop-filter:blur(8px);border-bottom:1px solid ${INK.line}}` +
-      `.top p{margin:0;font-size:10.5px;font-weight:700;letter-spacing:2.5px;color:${INK.accent}}.top h1{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.5px}` +
-      `.top ul{display:flex;gap:6px;margin:0 0 4px;padding:0;list-style:none}.top li{padding:4px 10px;font-size:11px;font-weight:500;color:${INK.body};background:#fff;border:1px solid ${INK.line};border-radius:999px}#stage.drag{cursor:grabbing}#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}` +
-      `.zoom{position:fixed;z-index:1;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;white-space:nowrap;background:#ffffffeb;backdrop-filter:blur(8px);border:1px solid ${INK.line};border-radius:999px;box-shadow:0 8px 24px #0f172a1f}` +
-      `.zoom span{padding:0 14px 0 12px;margin-left:4px;border-left:1px solid ${INK.line};color:${INK.muted};font-size:12px}.legend{margin:14px 0 0;color:${INK.muted};font-size:12px}` +
-      `.z{border:none;background:none;color:${INK.body};font:600 13px ${FONT};min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}` +
-      `svg a{cursor:pointer}svg a rect:first-of-type{transition:stroke .15s}svg a:hover rect:first-of-type{stroke:${INK.accent};stroke-width:1.5}` +
-      `dialog{width:min(920px,92vw);max-height:86vh;padding:0;border:1px solid ${INK.line};border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:${INK.strong}}` +
-      `dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}` +
-      `dialog header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid ${INK.line}}` +
-      `dialog header h2{margin:0;font-size:17px;font-weight:700}dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:${INK.soft};color:${INK.muted};font-size:12px;font-weight:600}` +
-      `.close{border:none;background:${INK.soft};color:${INK.muted};font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}.z:hover{background:${INK.soft}}.close:hover{background:${INK.line};color:${INK.strong}}` +
-      `dialog section{padding:6px 22px 22px}dialog h3{font-size:11px;font-weight:700;letter-spacing:.5px;color:${INK.faint};margin:20px 0 8px}` +
-      `pre{margin:0;white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:${INK.body};background:#f8fafc;padding:16px 18px;border-radius:12px;border:1px solid ${INK.line}}` +
-      `mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}</style></head>`,
+    `<style>${STYLE}</style></head>`,
     "<body>",
     `<!-- ${FLOWS}/${workflow}.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
     `<header class="top"><div><p>WORKFLOW</p><h1>${esc(workflow)}</h1></div><ul>${stats.map((label) => `<li>${esc(label)}</li>`).join("")}</ul></header>`,
-    `<main id="stage">\n${svg}</main>`,
+    `<main id="stage">\n${stageSvg}\n</main>`,
     '<div class="zoom"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>',
     ...dialogs,
     `<script>${VIEWER}</script>`,
@@ -356,9 +383,9 @@ export async function figures(repo: string, check: boolean): Promise<string[]> {
   const tmp = mkdtempSync(join(tmpdir(), "arsenal-figure-"));
   const want = new Map<string, string>();
   try {
-    const pack = expand(repo, tmp);
+    const execute = runner(expand(repo, tmp));
     for (const name of workflows) {
-      const { svg, html } = await render(repo, name, pack);
+      const { svg, html } = await render(repo, name, execute);
       want.set(`${FLOWS}/${name}.svg`, svg).set(`${FLOWS}/${name}.html`, html);
     }
   } finally {
@@ -384,11 +411,11 @@ export async function figures(repo: string, check: boolean): Promise<string[]> {
 if (import.meta.main) {
   const check = process.argv.includes("--check");
   const stale = await figures(join(import.meta.dir, "../.."), check);
+  // elkjs は、読み込んだときに、ワーカーの中だと見なして全体の onmessage に受け口を置き、Bun はそれが在ると終わらない。外して、自然に終わらせる。
+  globalThis.onmessage = null;
   if (check && stale.length > 0) {
     console.error(`${stale.join(", ")}: error[figure-matches-yaml]: 流れの図が、ワークフローの YAML（取り込んだステップ、部品、aliases.yaml を含む）と合わない。理由: 古い図は、流れを誤って見せる。`);
     console.error(" = 直し方: bun run --cwd dev fix で作り直し、図を commit する。図は手で直さない。");
-    process.exit(1);
-  }
-  for (const file of stale) console.log(`書いた: ${file}`);
-  process.exit(0); // elkjs の中の疑似のワーカーが残って終わらないので、明示して終える
+    process.exitCode = 1;
+  } else for (const file of stale) console.log(`書いた: ${file}`);
 }
