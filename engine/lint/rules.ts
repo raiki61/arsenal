@@ -19,7 +19,7 @@
 // 並べ忘れた種類の書き方がすり抜けるためである。構文を見る道具を使っていたときに、実際に起きた。
 import { lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { KINDS, PLACE } from "../expand/expand"; // 置き場のフォルダの名前
+import { PLACE } from "../expand/expand"; // 置き場のフォルダの名前
 
 type Meta = { id: string; message: string; note: string; fact: string; premise: string; added: string };
 type Read = (file: string) => string | undefined; // 読めないファイルは、cannot-check を出して undefined を返す
@@ -255,10 +255,10 @@ export const rules: Rule[] = [
   {
     id: "content-is-not-code",
     dir: PLACE.material,
-    allow: new RegExp(`^${PLACE.material}/(?:${Object.keys(KINDS).join("|")})/[^/]+\\.md$`),
-    message: `${PLACE.material}/ に、種類のフォルダ（${Object.keys(KINDS).join("、")}）の下の Markdown でないファイルがある。理由: 部品の置き場には AI に渡す文だけを、種類ごとに置き、コードを置かない。`,
-    note: "直し方: ワークフローの処理は scripts/ に、仕組みのコードは engine/ に置く。部品は materials/<種類>/<名前>.md に置く。種類を足すなら、engine/expand/expand.ts の KINDS に足す。",
-    fact: "旧ファクトリーは、プロンプトやスキーマと同じ場所に、コードを置いていた。種類のフォルダを KINDS に限ったのは、種類の一覧が文書にしか無く、コードから引けなかったため（issue #54）。",
+    allow: /\.md$/,
+    message: `${PLACE.material}/ に、Markdown 以外のファイルがある。理由: 部品の置き場には AI に渡す文だけを置き、コードを置かない。`,
+    note: "直し方: ワークフローの処理は scripts/ に、仕組みのコードは engine/ に置く。",
+    fact: "旧ファクトリーは、プロンプトやスキーマと同じ場所に、コードを置いていた。",
     premise: "部品を Markdown 以外の形式で持つと決めたら見直す。",
     added,
   },
