@@ -166,7 +166,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     if (done !== output[field]) throw new Error(`${step}: ${assemble.script} の ${field} が、部品を足した物と合わない`); // 壊れた配線を、区切りで正しそうに見せない
     return out;
   };
-  // 範囲 1 つを、左の線と札の付いた箱にする。頭と末尾の改行は、箱の外の隙間にする（字は消さず、見せない span に残す）。字は esc した後の物を受ける（esc は改行を変えない）。
+  // 範囲 1 つを、左の線と右の札の付いた div にする。頭と末尾の改行は、div の間の隙間（1 行の空き）にする（字は消さず、見せない span に残す）。字は esc した後の物を受ける（esc は改行を変えない）。
   const gap = (body: string) => (body === "" ? "" : `<span class="gap">${body}</span>`);
   const block = (label: string, color: string, html: string, own = false) => {
     const [, head = "", inner = "", tail = ""] = html.match(/^(\n*)([\s\S]*?)(\n*)$/) ?? [];
@@ -199,7 +199,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     return out.join("");
   };
   const shown = [...(ai.systemPrompt === undefined ? [] : [["systemPrompt", ai.systemPrompt]]), ["prompt", ai.prompt]] as [string, string][];
-  const body = shown.map(([key, template]) => `<div class="field"><h3>${key}</h3>\n<div class="text">${fill(template)}</div></div>`).join("\n");
+  const body = shown.map(([key, template]) => `<h3>${key}</h3>\n<div class="text">${fill(template)}</div>`).join("\n");
   const head = `<header><h2>${esc(id)}<small>${esc(step)}</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>`;
   const name = esc(`step-${id}`); // id の字をそのまま使う（/ を替えると、別の id と重なりうる）
   return {
@@ -208,7 +208,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     draw,
     dialog: {
       id: name,
-      html: `<dialog id="${name}">\n${head}\n<section>\n<p class="legend">色の線と札の箱は部品（札は部品の種類と名前）、灰色の点線の箱はステップの YAML が直に書いた字、<mark>$…</mark> の印は動かすときに入る値</p>\n${body}\n</section>\n</dialog>`,
+      html: `<dialog id="${name}">\n${head}\n<section>\n<p class="legend">左の色の線は部品の範囲（右の札は部品の種類と名前）、灰色の点線はステップの YAML が直に書いた字、<mark>$…</mark> の印は動かすときに入る値</p>\n${body}\n</section>\n</dialog>`,
     },
   };
 }
@@ -282,10 +282,10 @@ const STYLE =
   "dialog header h2{margin:0;font-size:17px;font-weight:700}dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}" +
   ".close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}.z:hover{background:var(--soft)}.close:hover{background:var(--line);color:var(--strong)}" +
   "dialog section{padding:6px 22px 22px}" +
-  ".field{margin-top:18px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#f8fafc}.field h3{display:inline-block;margin:0 0 4px;padding:3px 10px;border-radius:6px;background:var(--strong);color:#fff;font-size:12px;letter-spacing:.5px}" +
-  ".text{white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:var(--body)}.gap{display:none}" +
-  ".part{margin-top:8px;padding:8px 14px 10px;border-left:3px solid var(--c);border-radius:0 10px 10px 0;background:color-mix(in srgb,var(--c) 7%,#fff)}.part.own{border-left-style:dashed;background:#fff}" +
-  `.tag{display:block;width:fit-content;margin-bottom:4px;padding:1px 8px;border-radius:5px;background:color-mix(in srgb,var(--c) 16%,#fff);color:color-mix(in srgb,var(--c) 70%,#0f172a);font:600 11px/1.6 ${FONT};white-space:normal}` +
+  "dialog h3{font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--faint);margin:20px 0 8px}" +
+  ".text{white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:var(--body);background:#f8fafc;padding:16px 18px;border-radius:12px;border:1px solid var(--line)}.gap{display:none}" +
+  ".part{padding-left:12px;border-left:2px solid color-mix(in srgb,var(--c) 55%,transparent)}.part:not(:last-of-type){margin-bottom:1.7em}.part.own{border-left-style:dashed}" +
+  `.tag{float:right;margin-left:12px;color:color-mix(in srgb,var(--c) 80%,#0f172a);opacity:.75;font:600 10.5px/2.2 ${FONT};white-space:normal}` +
   "mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}";
 // 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。
 const DEFS =
