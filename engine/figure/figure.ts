@@ -17,7 +17,7 @@ import { expand, KINDS, NAME, PLACE, SCRIPTS } from "../expand/expand";
 export const FLOWS = "docs/flows"; // 図の置き場。中身は全部ここで作るので、ワークフローの無い図は消す
 
 type Node = Record<string, unknown> & { id: string; depends_on?: string[] };
-type Doc = { description?: string; inputs?: Record<string, unknown>; returns: string; nodes: Node[] };
+type Doc = { inputs?: Record<string, unknown>; returns: string; nodes: Node[] };
 type Card = { w: number; h: number; draw: (x: number, y: number) => string; dialog?: string; kind?: "step" | "script" }; // dialog は、HTML 版でカードを押すと開く中身
 type Point = { x: number; y: number };
 type Aliases = Record<string, Record<string, string>>;
@@ -33,7 +33,7 @@ const esc = (body: string) => body.replaceAll("&", "&amp;").replaceAll("<", "&lt
 const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
 const anchor = (id: string) => `step-${id.replaceAll("/", "-")}`;
-const HEAD = 104; // 図の頭の見出しの高さ
+const HEAD = 92; // 図の頭の見出しの高さ
 const FRAME = { top: 48, side: 18 }; // 呼んだワークフローの枠の、見出しと余白
 const card = (x: number, y: number, w: number, h: number) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#fff" stroke="${INK.line}" filter="url(#lift)"/>`;
 const chip = (x: number, y: number, label: string, fill: string, color: string, px = 10) => {
@@ -141,9 +141,30 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, pack: st
       .join("");
   const shown = [...(run.systemPrompt === undefined ? [] : [["systemPrompt", run.systemPrompt]]), ["prompt", run.prompt]] as [string, string][];
   const body = shown.map(([key, template]) => `<h3>${key}</h3>\n<pre>${fill(template)}</pre>`).join("\n");
-  const head = `<header><h2>${esc(id)}<small>${esc(step)}</small></h2><form method="dialog"><button type="submit" aria-label="閉じる">×</button></form></header>`;
+  const head = `<header><h2>${esc(id)}<small>${esc(step)}</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>`;
   return { w, h, draw, kind: "step", dialog: `<dialog id="${anchor(id)}">\n${head}\n<section>\n${body}\n</section>\n</dialog>` };
 }
+
+// HTML 版の、ページの中のスクリプト。図をつかんで動かす、ホイールと下のボタンで拡大と縮小をする、開いたときは全体が入る大きさにする、カードを押すと文を開く。
+// つかんで動かした直後の押しは、カードを開かない。
+const VIEWER = `
+const stage = document.getElementById("stage"), svg = stage.querySelector("svg");
+const W = svg.width.baseVal.value, H = svg.height.baseVal.value;
+let k = 1, x = 0, y = 0, moved = false, from = null;
+const put = () => { svg.style.transform = \`translate(\${x}px,\${y}px) scale(\${k})\`; };
+const zoom = (to, cx, cy) => { const n = Math.min(4, Math.max(0.1, to)); x = cx - (cx - x) * n / k; y = cy - (cy - y) * n / k; k = n; put(); };
+const fit = (max) => { k = Math.min(max, stage.clientWidth / W, stage.clientHeight / H); x = (stage.clientWidth - W * k) / 2; y = Math.max(0, (stage.clientHeight - H * k) / 2); put(); };
+stage.addEventListener("wheel", (e) => { e.preventDefault(); zoom(k * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+stage.addEventListener("pointerdown", (e) => { from = { x: e.clientX - x, y: e.clientY - y, sx: e.clientX, sy: e.clientY }; moved = false; });
+addEventListener("pointermove", (e) => { if (!from) return; if (Math.abs(e.clientX - from.sx) + Math.abs(e.clientY - from.sy) > 4) { moved = true; stage.classList.add("drag"); } if (moved) { x = e.clientX - from.x; y = e.clientY - from.y; put(); } });
+addEventListener("pointerup", () => { from = null; stage.classList.remove("drag"); });
+const center = () => [stage.clientWidth / 2, stage.clientHeight / 2];
+const act = { in: () => zoom(k * 1.25, ...center()), out: () => zoom(k / 1.25, ...center()), fit: () => fit(4), one: () => zoom(1, ...center()) };
+for (const b of document.querySelectorAll("[data-zoom]")) b.addEventListener("click", () => act[b.dataset.zoom]());
+for (const a of svg.querySelectorAll("a")) a.addEventListener("click", (e) => { e.preventDefault(); if (moved) return; const d = document.getElementById(a.getAttribute("href").slice(1)); if (d instanceof HTMLDialogElement) d.showModal(); });
+addEventListener("resize", () => fit(1));
+fit(1);
+`;
 
 // 線の折れ目を丸める。
 function path(points: Point[]): string {
@@ -227,11 +248,10 @@ export async function render(repo: string, workflow: string, pack: string): Prom
   };
   const graph = await new ELK().layout(input);
   // 位置は、親の箱からの相対で返る。根からの位置に直して描く。線の位置は、線を置いた箱（container）からの相対で返る。
-  const summary = String(doc.description ?? "").split(". ")[0] ?? "";
   const count = (kind: Card["kind"]) => [...cards.values()].filter((card) => card.kind === kind).length;
   const stats = [`ステップ ${count("step")}`, `スクリプト ${count("script")}`, ...(frames.size > 0 ? [`呼ぶワークフロー ${frames.size}`] : [])];
   const statsWidth = stats.reduce((sum, label) => sum + width(label, 11) + 22, 0);
-  const w = Math.max((graph.width ?? 0) + 56, width(summary, 12.5) + 64, width(workflow, 26) + statsWidth + 96);
+  const w = Math.max((graph.width ?? 0) + 56, width(workflow, 26) + statsWidth + 96);
   const [dx, dy] = [(w - (graph.width ?? 0)) / 2, HEAD]; // 図は横の真ん中に置き、見出しの分だけ下げる
   const origin = new Map<string, Point>([["root", { x: dx, y: dy }]]);
   const shapes: string[] = [];
@@ -282,7 +302,6 @@ export async function render(repo: string, workflow: string, pack: string): Prom
     text(28, 34, "WORKFLOW", `font-size="10.5" font-weight="700" letter-spacing="2.5" fill="${INK.accent}"`),
     text(28, 64, workflow, `font-size="26" font-weight="800" letter-spacing="-0.5" fill="${INK.strong}"`),
     ...badges,
-    text(28, 86, summary, `font-size="12.5" fill="${INK.muted}"`),
     ...shapes,
     ...lines,
     ...boxes,
@@ -294,23 +313,26 @@ export async function render(repo: string, workflow: string, pack: string): Prom
     "<!doctype html>",
     '<html lang="ja">',
     `<head><meta charset="utf-8"><title>${esc(workflow)} の流れの図</title>`,
-    `<style>body{font-family:${FONT};margin:0;background:#f8fafc;color:${INK.strong}}body>svg{display:block;margin:0 auto;max-width:100%;height:auto}` +
+    `<style>body{font-family:${FONT};margin:0;background:#f8fafc;color:${INK.strong}}html,body{height:100%;overflow:hidden}#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none}#stage.drag{cursor:grabbing}#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}` +
+      `.zoom{position:fixed;left:20px;bottom:20px;display:flex;gap:4px;padding:4px;background:#fff;border:1px solid ${INK.line};border-radius:999px;box-shadow:0 8px 24px #0f172a1f}` +
+      `.z{border:none;background:none;color:${INK.body};font:600 13px ${FONT};min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}` +
       `.hint{position:fixed;right:20px;bottom:20px;background:${INK.strong};color:#e2e8f0;font-size:12px;padding:9px 16px;border-radius:999px;box-shadow:0 8px 24px #0f172a33}` +
       `svg a{cursor:pointer}svg a rect:first-of-type{transition:stroke .15s}svg a:hover rect:first-of-type{stroke:${INK.accent};stroke-width:1.5}` +
       `dialog{width:min(920px,92vw);max-height:86vh;padding:0;border:1px solid ${INK.line};border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:${INK.strong}}` +
       `dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}` +
       `dialog header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid ${INK.line}}` +
       `dialog header h2{margin:0;font-size:17px;font-weight:700}dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:${INK.soft};color:${INK.muted};font-size:12px;font-weight:600}` +
-      `dialog header button{border:none;background:${INK.soft};color:${INK.muted};font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}dialog header button:hover{background:${INK.line};color:${INK.strong}}` +
+      `.close{border:none;background:${INK.soft};color:${INK.muted};font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}.z:hover{background:${INK.soft}}.close:hover{background:${INK.line};color:${INK.strong}}` +
       `dialog section{padding:6px 22px 22px}dialog h3{font-size:11px;font-weight:700;letter-spacing:.5px;color:${INK.faint};margin:20px 0 8px}` +
       `pre{margin:0;white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:${INK.body};background:#f8fafc;padding:16px 18px;border-radius:12px;border:1px solid ${INK.line}}` +
       `mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}</style></head>`,
     "<body>",
     `<!-- ${FLOWS}/${workflow}.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
     '<div class="hint">ステップのカードを押すと、AI に渡る文が開く　<mark>印</mark> は動かすときに入る値</div>',
-    svg,
+    `<main id="stage">\n${svg}</main>`,
+    '<div class="zoom"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button></div>',
     ...dialogs,
-    "<script>for(const a of document.querySelectorAll('svg a')){a.addEventListener('click',(e)=>{const d=document.getElementById(a.getAttribute('href').slice(1));if(d instanceof HTMLDialogElement){e.preventDefault();d.showModal();}});}</script>",
+    `<script>${VIEWER}</script>`,
     "</body>",
     "</html>",
     "",
