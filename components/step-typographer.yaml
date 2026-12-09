@@ -1,4 +1,4 @@
-# ステップ「和欧混植の文字組みのデザイナーの目」。画面の画像を、役の観点で見て、指摘を重さ付きで返す。ほかの目の指摘は知らずに見る（開発ルール 3.1 の 4）。
+# ステップ「文字組みのデザイナーの目」。画面の画像を、役の観点で見て、指摘を重さ付きで返す。ほかの目の指摘は知らずに見る（開発ルール 3.1 の 4）。
 name: step-typographer
 description: One screen lens as a typographer. Looks at the screenshots the input points to and returns graded findings. Reads only; changes no file.
 inputs:

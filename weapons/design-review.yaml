@@ -9,8 +9,8 @@
 # 前の回に当てた直しを逆に戻す指摘の扱いは、繰り返しを作るときに足す（1 回分には、前の回が無い）。
 name: design-review
 description: >-
-  Review how a screen looks: take screenshots of an HTML page or URL in the given scenes, have five designer lenses
-  (chat product, developer tools, typography, visual consistency, first-time user) grade what they see without seeing each other's findings,
+  Review how a screen looks: take screenshots of an HTML page or URL in the given scenes, have four designer lenses
+  (information design, typography, visual consistency, first-time user) grade what they see without seeing each other's findings,
   plus a UX lens that picks scenes, has the page operated (JavaScript run in the page) and shot, and judges whether the reader's tasks work,
   group the findings that name the same problem, and pick what to fix: every blocker and high group, and medium groups raised by two or more lenses.
   Done when no blocker or high is left and every lens saw every image. Changes no file. Needs a Chrome-family browser on PATH.
@@ -37,8 +37,8 @@ nodes:
           items: { type: object, properties: { scene: { type: string }, path: { type: string }, error: { type: string } }, required: [scene, path] }
       required: [images]
 
-  - id: chat-designer
-    include: step-chat-designer
+  - id: information-designer
+    include: step-information-designer
     depends_on: [shoot]
     with: &look
       input: |
@@ -53,10 +53,6 @@ nodes:
 
         ## 手本の画像
         $INPUTS.reference
-  - id: devtools-designer
-    include: step-devtools-designer
-    depends_on: [shoot]
-    with: *look
   - id: typographer
     include: step-typographer
     depends_on: [shoot]
@@ -123,14 +119,11 @@ nodes:
 
   - id: merge
     include: step-merge-findings
-    depends_on: [chat-designer, devtools-designer, typographer, consistency-designer, first-time-user, ux-designer]
+    depends_on: [information-designer, typographer, consistency-designer, first-time-user, ux-designer]
     with:
       input: |
-        ## chat-designer
-        $chat-designer.output
-
-        ## devtools-designer
-        $devtools-designer.output
+        ## information-designer
+        $information-designer.output
 
         ## typographer
         $typographer.output
@@ -151,7 +144,7 @@ nodes:
     with:
       groups: $merge.output
       lenses: >-
-        {"chat-designer": $chat-designer.output, "devtools-designer": $devtools-designer.output, "typographer": $typographer.output,
+        {"information-designer": $information-designer.output, "typographer": $typographer.output,
         "consistency-designer": $consistency-designer.output, "first-time-user": $first-time-user.output, "ux-designer": $ux-designer.output}
     output_format:
       type: object
