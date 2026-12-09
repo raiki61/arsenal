@@ -167,9 +167,9 @@ docs/                         文書。docs/flows/ は流れの図で、engine/f
   - `engine/assemble/`: つなぐコード（`assemble.ts`）。ステップの `script: assemble` から呼ぶ。展開で、`scripts/` と同じ所（`.shared/scripts/`）へ写る。外部のパッケージに依存しない（開発ルール 4.6）。
   - テスト（`<名前>.test.ts`）は、確かめるコードと同じフォルダに置く。`scripts/` のスクリプトと、つなぐコードのテストも同じである（下の決定）。
   - `engine/lint/`: ルールを守らせる検査。`tests/` を除く置き場と、`engine/` を読む。この検査の型を読むのは、ひな形（`engine/scaffold/`）だけである。手元では `bun run --cwd dev check` で実行する（7.1）。
-  - `engine/figure/`: 流れの図を作る（`figure.ts`）。置き場を読み、展開を動かし、`docs/flows/` を書く。AI に渡る文を部品ごとの範囲に分けて HTML にする所は、`spans.ts` に分けてある。描く中身、作り方、足した訳と外す条件は、それぞれの頭のコメントにある。
+  - `engine/figure/`: 流れの図を作る（`figure.ts`）。置き場を読み、`docs/flows/` を書く。AI に渡る文と、その中の部品ごとの範囲は、つなぐコードの関数（`engine/assemble/assemble.ts` の `parts`）を呼んで作り、範囲を HTML にする所は、`spans.ts` に分けてある。描く中身、作り方、足した訳と外す条件は、それぞれの頭のコメントにある。
   - `engine/scaffold/`: ひな形（`new-step.ts`）。作る物、作らない物、外す条件は、`new-step.ts` の頭のコメントにある。
-- 参照の向きは、起動スクリプト（と `workflow-test.ts`）→ 展開 → 置き場（と `engine/assemble/`、`engine/launch/archon-config.yaml`）の 1 方向である。ひな形は、検査の型と、展開の名前の決まりを読む（ひな形 → 検査、展開）。検査は、展開の持つ置き場のフォルダの名前を読む（検査 → 展開）。流れの図は、置き場を読み、展開を動かす（流れの図 → 置き場、展開）。置き場から `engine/` を参照するのは、ステップの `script: assemble` だけである。
+- 参照の向きは、起動スクリプト（と `workflow-test.ts`）→ 展開 → 置き場（と `engine/assemble/`、`engine/launch/archon-config.yaml`）の 1 方向である。ひな形は、検査の型と、展開の名前の決まりを読む（ひな形 → 検査、展開）。検査は、展開の持つ置き場のフォルダの名前を読む（検査 → 展開）。流れの図は、置き場を読み、展開の持つ名前の決まりを読み、つなぐコードを呼ぶ（流れの図 → 置き場、展開、`engine/assemble/`）。置き場から `engine/` を参照するのは、ステップの `script: assemble` だけである。
 - 決定: **置き場の物どうしの、名指しの向きを決める**。名指しは、ほかの物の名前を、コメントを含めて字で書くことで、直前の項の参照の向き（どれがどれを読むか）とは別の話である。許す向き、理由、根拠の事実、見ない物は、検査の定義が正本である（`engine/lint/rules.ts` の「名指しの向き」と `naming-follows-direction`）。
 - 決定: **ワークフローのスクリプトは、根の `scripts/` に置く**。つなぐコードは `engine/assemble/` に残す。
   - 理由: 設計の考え方の 1。「どの差分を集めるか」「何を合格とするか」は、ワークフローの中身で、仕組みではない。前は、つなぐコードと同じ `engine/scripts/` に置き、README が「`engine/` は、スクリプトとモデルの別名を除いて読まなくてよい」と断っていた。使う人が触る面が、仕組みに混ざっていた印で、初見の読み手が、ここで実際に詰まった。`engine/scripts/` は、根の `scripts/` と語幹が同じになるので、`engine/assemble/` に付け直した（開発ルール 1.6）。

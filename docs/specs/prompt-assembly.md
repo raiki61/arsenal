@@ -61,6 +61,7 @@ nodes:
 
 - `engine/assemble/assemble.ts` の 1 本である。ステップの `script: assemble` から呼ばれる。
 - `with:` の `system` と `prompt` に書いた部品を、書いた順に後ろへ足し、`{ system, prompt }` の 2 本を JSON で返す。部品の間には改行を 1 つ挟む。部品の本文は変えない。
+- つなぎ方は、関数 `parts`（部品ごとの範囲の並びを返す。範囲の字を順につなぐと、返す文になる）の 1 か所が持つ。返す 2 本も、流れの図（`engine/figure/`）が見せる部品ごとの範囲も、この関数から作る。範囲は Archon には返さない（要るのは図だけで、返すと全部のステップの `output_format` が変わる）。
 - 部品の名前は、`materials/` からの、拡張子を除いたパスで書く（例: `personas/reviewer`）。展開先を Archon が写したコピーの根（`PACK_DIR`）の `materials/<名前>.md` を読む。
 - 無い部品を書くと、失敗して何も返さない。Archon は、そのステップを失敗にし、AI は呼ばれない。
 - 行数に上限を置く。検査が正本である（`engine/lint/rules.ts` の `script-node-stays-thin`）。

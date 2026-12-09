@@ -3,14 +3,26 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const env = (name: string): string => {
-  const value = process.env[name];
-  if (!value) throw new Error(`assemble: ${name} is not set`); // 空の PACK_DIR は、今いるフォルダを指してしまう
-  return value;
-};
 // 部品のフォルダの名前は、展開（engine/expand/expand.ts）が部品を写す先と同じ字。展開先では単独で動くので、読み込まずに字で持つ（合っていることは、展開した形でこのコードを動かす答えの例〔exec-code〕が確かめる）。
 const MATERIALS = "materials";
-const concat = (input: string): string => (JSON.parse(env(`INPUTS_${input}`)) as string[]).map((material) => readFileSync(join(env("PACK_DIR"), MATERIALS, `${material}.md`), "utf8")).join("\n");
+// 返す欄。with: の同じ名前の欄に並べた部品を、つないで返す。
+export const FIELDS = ["system", "prompt"] as const;
+// つないだ文の中の範囲。text を順につなぐと、返す文になる。path のある範囲は部品の本文、無い範囲は、部品の間に挟む字。
+export type Part = { path?: string; text: string };
+// names の部品を、書いた順に、改行を 1 つ挟んで並べる。つなぎ方はここだけが持ち、流れの図（engine/figure/）も、範囲を見せるのにこれを呼ぶ。
+export const parts = (pack: string, names: string[]): Part[] =>
+  names.flatMap((path, i) => [...(i === 0 ? [] : [{ text: "\n" }]), { path, text: readFileSync(join(pack, MATERIALS, `${path}.md`), "utf8") }]);
 
-// process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
-process.stdout.write(JSON.stringify({ system: concat("SYSTEM"), prompt: concat("PROMPT") }));
+if (import.meta.main) {
+  const env = (name: string): string => {
+    const value = process.env[name];
+    if (!value) throw new Error(`assemble: ${name} is not set`); // 空の PACK_DIR は、今いるフォルダを指してしまう
+    return value;
+  };
+  const text = (field: string) =>
+    parts(env("PACK_DIR"), JSON.parse(env(`INPUTS_${field.toUpperCase()}`)) as string[])
+      .map((part) => part.text)
+      .join("");
+  // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
+  process.stdout.write(JSON.stringify(Object.fromEntries(FIELDS.map((field) => [field, text(field)]))));
+}

@@ -3,17 +3,17 @@
 // 使い方: bun run --cwd dev fix が、作り直して書く。bun run --cwd dev check は --check を付けて呼び、書かずに比べて、違えば失敗する（Biome の check と --write の分け方と同じ）。
 // 足した訳: ワークフローの YAML は、ステップを include: で取り込むので、1 枚だけ読んでも流れが分からず、オーナーが PR #48 の流れを追えなかった（issue #54）。
 // 手で書いた流れの説明は、YAML が変わるたびに直す写しになるので、図は YAML から作り、写しを持たない（開発ルール 1.5）。
-// ここが持つのは、描き方（色、形、並べ方）だけである。ほかの知識は、持ち主から引く: 置き場のフォルダの名前と、script: のコードの置き場は展開（engine/expand/）、
-// 部品の種類の呼び方は展開の KINDS、モデルの値は aliases.yaml。AI に渡る文は、展開した形で、ステップの script: のコード（つなぐコード）を実際に動かして作る。
+// ここが持つのは、描き方（色、形、並べ方）だけである。ほかの知識は、持ち主から引く: 置き場のフォルダの名前と部品の種類の呼び方（KINDS）は展開（engine/expand/）、
+// モデルの値は aliases.yaml。AI に渡る文と、その中の部品ごとの範囲は、つなぐコード（engine/assemble/assemble.ts の parts）を呼んで作る（つなぎ方を、ここに写さない）。
 // 箱の位置と線の道筋は、配置の道具（ELK の layered。elkjs を dev/package.json で版を固定）に任せ、ここは計算せずに描くだけにする。見た目は、オーナーが選んだ試作を下限にした。
 // 入れた日: 2026-12-09
 // 外す条件: Archon が、1 本のワークフローの中の段を図にして出せるようになったら（いまの archon pack graph は、ワークフロー同士のつながりだけを出す）。
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import ELK from "../../dev/node_modules/elkjs/lib/elk.bundled.js";
 import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/elk-api";
-import { expand, KINDS, NAME, PLACE, SCRIPTS } from "../expand/expand";
+import { FIELDS, parts } from "../assemble/assemble";
+import { KINDS, NAME, PLACE } from "../expand/expand";
 import { esc, fields, render as renderSpans, spans } from "./spans";
 
 export const FLOWS = "docs/flows"; // 図の置き場。中身は全部ここで作るので、ワークフローの無い図は消す
@@ -23,23 +23,6 @@ type Doc = { inputs?: Record<string, unknown>; returns?: string; nodes: Node[] }
 type Card = { w: number; h: number; draw: (x: number, y: number, h: number) => string; dialog?: { id: string; html: string } }; // draw の h は、配置で決まった高さ（揃えて伸ばしたカードが使う）。dialog は、HTML 版でカードを押すと開く中身と、その名前
 type Point = { x: number; y: number };
 type Aliases = Record<string, Record<string, string>>;
-type Run = (script: string, values: Record<string, unknown>) => Record<string, string>; // script: のコードを動かし、出力の JSON を返す
-
-// 展開した形（pack）で、script: のコードを、Archon と同じ渡し方（PACK_DIR と、with: の値を JSON にした INPUTS_<名前>）で動かす。同じ入力は、1 度だけ動かす。
-const runner = (pack: string): Run => {
-  const done = new Map<string, Record<string, string>>();
-  return (script, values) => {
-    const key = JSON.stringify([script, values]);
-    const cached = done.get(key);
-    if (cached !== undefined) return cached;
-    const env = Object.fromEntries(Object.entries(values).map(([name, value]) => [`INPUTS_${name.toUpperCase()}`, JSON.stringify(value)]));
-    const child = Bun.spawnSync([process.execPath, join(pack, SCRIPTS, `${script}.ts`)], { env: { ...process.env, ...env, PACK_DIR: pack } });
-    if (child.exitCode !== 0) throw new Error(`${script} が失敗した: ${child.stderr.toString()}`);
-    const output = JSON.parse(child.stdout.toString()) as Record<string, string>;
-    done.set(key, output);
-    return output;
-  };
-};
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when:、loop_group: など）が来たら、黙って落とさずに止め、ここを広げる。
 const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "runtime", "with", "output_format"]);
 // ステップの AI のノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、同じく止める（skills: と plugins: を黙って落とし、渡した道具が図から読めなかった。issue #56）。
@@ -94,13 +77,14 @@ const frame = (x: number, y: number, w: number, h: number, id: string, workflow:
   text(x + FRAME.side, y + 38, id, 'font-size="10.5" fill="#818cf8"');
 
 // ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚に描く。
-// AI に渡る文は、そのスクリプトを実際に動かして作る（execute。動かし方は、上の runner）。
-function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute: Run): Card {
+// AI に渡る文は、つなぐコードを呼んで作る。repo は、部品を読む根。
+function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: string): Card {
   const ai = doc.nodes.find((node) => typeof node.prompt === "string") as
     | (Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: string; skills?: string[]; plugins?: string[] })
     | undefined;
   const assemble = doc.nodes.find((node) => typeof node.script === "string") as (Node & { script: string; with: Record<string, string[]> }) | undefined;
   if (ai === undefined || assemble === undefined) throw new Error(`${step}: AI のノードと、部品を並べるスクリプトのノードが無い`);
+  if (assemble.script !== "assemble") throw new Error(`${step}: 部品を並べるスクリプトが ${assemble.script}。図が範囲を出せるのは、つなぐコード（assemble）だけ。engine/figure/figure.ts を広げる`);
   const unknown = Object.keys(ai).filter((key) => !KNOWN_AI.has(key));
   if (unknown.length > 0) throw new Error(`${step} の ${ai.id}: 図にしていないキー（${unknown.join(", ")}）。engine/figure/figure.ts を広げる`);
   const groups = Object.entries(assemble.with).map(([key, names]) => ({
@@ -167,16 +151,12 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     return out.join("");
   };
   // AI に渡る文。スクリプトの出力（$<id>.output.<欄>）は、動かした結果で埋め、部品ごとの範囲に分けて出す。ほかの $ の記号は、動かすときに入る値なので、置き札にする。
-  // 範囲の取り方と HTML の形は、spans.ts にある。ここは、つなぐコードの動かし方と、札の字と色を渡すだけ。
+  // 範囲の並べ方と HTML の形は、spans.ts にある。ここは、つなぐコードの返す範囲と、札の字と色を渡すだけ。
   const tags = new Map(groups.flatMap((group) => group.materials.map((m) => [m.path, { label: `${m.label}  ${m.path}`, color: m.color, deep: m.deep }])));
   const fill = (template: string) => {
     try {
-      const list = spans(
-        template,
-        output,
-        (field) => assemble.with[field],
-        (field, paths) => execute(assemble.script, { ...assemble.with, [field]: paths })[field],
-      );
+      // つなぐコードが返す欄（FIELDS）のうち、with: に並びのある欄だけが、範囲を持つ
+      const list = spans(template, output, (field) => ((FIELDS as readonly string[]).includes(field) && assemble.with[field] !== undefined ? parts(repo, assemble.with[field]) : undefined));
       const tag = (path: string) => {
         const found = tags.get(path);
         if (found === undefined) throw new Error(`部品 ${path} の札が無い`); // 範囲の部品は with: の物なので、起きない
@@ -289,9 +269,9 @@ const DEFS =
 const LIT = `<marker id="ar-on" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="${INK.accent}"/></marker>`;
 const PAD = 28; // 図の本体の周りの余白
 
-// repo のワークフロー 1 本を、SVG と HTML の字にする。execute は、script: のコードを動かす物（runner）。
+// repo のワークフロー 1 本を、SVG と HTML の字にする。
 // 図の本体（枠、線、カード）は 1 度だけ描き、SVG 版は見出しと地の色を足して包み、HTML 版は本体だけを入れて、見出しは HTML で出す。
-export async function render(repo: string, workflow: string, execute: Run): Promise<{ svg: string; html: string }> {
+export async function render(repo: string, workflow: string): Promise<{ svg: string; html: string }> {
   const read = (file: string) => Bun.YAML.parse(readFileSync(join(repo, file), "utf8")) as Doc;
   const aliases = (Bun.YAML.parse(readFileSync(join(repo, "aliases.yaml"), "utf8")) as { aliases: Aliases }).aliases;
   const cards = new Map<string, Card>();
@@ -319,7 +299,7 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
       }
       let card: Card;
       if (typeof node.include === "string") {
-        card = stepCard(id, node.include, read(`${PLACE.step}/${node.include}.yaml`), aliases, execute);
+        card = stepCard(id, node.include, read(`${PLACE.step}/${node.include}.yaml`), aliases, repo);
       } else if (typeof node.script === "string") {
         card = scriptCard(id, node.script);
       } else throw new Error(`${name} の ${node.id}: 図にしていない種類のノード。engine/figure/figure.ts を広げる`);
@@ -443,16 +423,10 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
 // 図を作り直す。check なら書かずに比べ、違う図の、根からのパスを返す（無い図、古い図、ワークフローの無い図）。
 export async function figures(repo: string, check: boolean): Promise<string[]> {
   const workflows = readdirSync(join(repo, PLACE.workflow)).flatMap((file) => file.match(NAME)?.[1] ?? []);
-  const tmp = mkdtempSync(join(tmpdir(), "arsenal-figure-"));
   const want = new Map<string, string>();
-  try {
-    const execute = runner(expand(repo, tmp));
-    for (const name of workflows) {
-      const { svg, html } = await render(repo, name, execute);
-      want.set(`${FLOWS}/${name}.svg`, svg).set(`${FLOWS}/${name}.html`, html);
-    }
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
+  for (const name of workflows) {
+    const { svg, html } = await render(repo, name);
+    want.set(`${FLOWS}/${name}.svg`, svg).set(`${FLOWS}/${name}.html`, html);
   }
   const have = existsSync(join(repo, FLOWS))
     ? readdirSync(join(repo, FLOWS))

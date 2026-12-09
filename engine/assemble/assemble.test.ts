@@ -1,9 +1,10 @@
 // つなぐコード（assemble.ts）のテスト。テストはコードの隣に置き、展開でコードと一緒に写る（方式設計書の「置き場と依存の向き」）。
-// Archon と同じ渡し方（PACK_DIR と INPUTS_<名前> の環境変数）で起動し、標準出力を見る。
+// Archon と同じ渡し方（PACK_DIR と INPUTS_<名前> の環境変数）で起動し、標準出力を見る。部品ごとの範囲を返す関数（parts。流れの図が呼ぶ）は、直に呼ぶ。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { parts } from "./assemble";
 
 let pack: string;
 
@@ -36,6 +37,13 @@ test("with: に書いた順に部品を後ろへ足し、本文を変えずに s
     system: MATERIALS["personas/a"],
     prompt: `${MATERIALS["instructions/c"]}\n${MATERIALS["policies/b"]}`,
   });
+});
+
+test("部品ごとの範囲（parts）は、順につなぐと、返す文と同じになる", () => {
+  const list = parts(pack, ["instructions/c", "policies/b"]);
+  expect(list).toEqual([{ path: "instructions/c", text: MATERIALS["instructions/c"] ?? "" }, { text: "\n" }, { path: "policies/b", text: MATERIALS["policies/b"] ?? "" }]);
+  const r = assemble({ SYSTEM: [], PROMPT: ["instructions/c", "policies/b"] });
+  expect(JSON.parse(r.stdout).prompt).toBe(list.map((part) => part.text).join(""));
 });
 
 test("空の並びは、空の文字列になる", () => {

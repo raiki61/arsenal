@@ -1,8 +1,8 @@
 // 流れの図の、AI に渡る文の範囲。AI のノードの文（systemPrompt と prompt）の 1 本を、出どころごとの範囲に分け（spans）、範囲ごとに印を付けた HTML にする（render）。
 // 範囲のデータと、その見た目を、別の関数に分けて持つ。配置の道具（elkjs）を読み込まないので、テストから単独で呼べる。
-// 範囲は、つなぎ方をここに写さずに、つなぐコードを部品を 1 つずつ増やして動かした出力の差で取る（動かすのは呼ぶ側。assembled で受ける）。
+// 部品の範囲は、つなぐコード（engine/assemble/assemble.ts の parts）が返す物をそのまま受ける。つなぎ方は、ここに写さない。
 // 入れた日: 2026-12-10
-// 外す条件: つなぐコード（engine/assemble/）が、つないだ文と一緒に部品ごとの範囲を返すようになったら、spans の差を取る所をそれに替える。
+// 外す条件: 流れの図（figure.ts）を外すとき。
 
 // 範囲 1 つ。text を順につなぐと、AI に渡る文（動かすときに入る値は、$ の記号のまま）と一字も違わない。
 export type Span =
@@ -13,48 +13,26 @@ export type Span =
 
 export const esc = (body: string) => body.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-// template は、AI のノードの文。output は、つなぐコードの出力を指す記号の頭（$<つなぐノードの id>.output.）。
-// listed は、with: の欄に並べた部品の名前。assembled は、その欄に paths だけを並べてつなぐコードを動かした出力（欄が無ければ undefined）。
 // 文を、$ の記号とそのほかの字に切る。偶数番めが字、奇数番めが記号。
 const tokens = (template: string) => template.split(/(\$[A-Za-z_][\w-]*(?:\.[\w-]+)*)/);
-// template が指している、つなぐコードの出力の欄の名前。
+// template が指している、つなぐコードの出力の欄の名前。output は、その出力を指す記号の頭（$<つなぐノードの id>.output.）。
 export const fields = (template: string, output: string): string[] => tokens(template).flatMap((part, i) => (i % 2 === 1 && part.startsWith(output) ? [part.slice(output.length)] : []));
 
-export function spans(template: string, output: string, listed: (field: string) => string[] | undefined, assembled: (field: string, paths: string[]) => string | undefined): Span[] {
+// template は、AI のノードの文。parts は、つなぐコードの出力の欄の、部品ごとの範囲（path の無い範囲は、部品の間の字。欄が無ければ undefined）。
+// 壊れた配線を、範囲でそれらしく見せないように、つなぐコードが返さない欄を指す記号では止める。
+export function spans(template: string, output: string, parts: (field: string) => { path?: string; text: string }[] | undefined): Span[] {
   const out: Span[] = [];
   for (const [i, part] of tokens(template).entries()) {
     if (part === "") continue;
     if (i % 2 === 0) out.push({ from: "step", text: part });
     else if (!part.startsWith(output)) out.push({ from: "input", text: part });
-    else out.push(...materials(part.slice(output.length), part, listed, assembled));
+    else {
+      const field = part.slice(output.length);
+      const found = parts(field);
+      if (found === undefined) throw new Error(`${part} の欄 ${field} を、つなぐコードが返さない`);
+      for (const { path, text } of found) out.push(path === undefined ? { from: "join", text } : { from: "material", path, text });
+    }
   }
-  return out;
-}
-
-// つなぐコードの出力の 1 欄を、部品ごとの範囲に分ける。壊れた配線を、範囲でそれらしく見せないように、欄が無いとき、出力が返らないとき、範囲の字をつないでも全体と合わないときは止める。
-// 見分けられない物: つなぐコードが、部品 1 つの前後にも字を足す場合（部品だけで動かした出力に、その字も入る）。足さないことは、組み立ての仕様の 3 章と、つなぐコードのテストが持つ。
-function materials(field: string, symbol: string, listed: (field: string) => string[] | undefined, assembled: (field: string, paths: string[]) => string | undefined): Span[] {
-  const paths = listed(field);
-  if (paths === undefined) throw new Error(`${symbol} の欄 ${field} が、with: に無い`);
-  const run = (some: string[]) => {
-    const text = assembled(field, some);
-    if (text === undefined) throw new Error(`${symbol} の欄 ${field} を、つなぐコードが返さない`);
-    return text;
-  };
-  const whole = run(paths);
-  const out: Span[] = [];
-  let done = "";
-  for (const [i, path] of paths.entries()) {
-    const upto = run(paths.slice(0, i + 1));
-    const alone = run([path]);
-    const added = upto.slice(done.length);
-    if (!upto.startsWith(done) || !added.endsWith(alone)) throw new Error(`つなぐコードの ${field} が、部品を後ろへ足す形でない（${path}）`);
-    const join = added.slice(0, added.length - alone.length);
-    if (join !== "") out.push({ from: "join", text: join });
-    out.push({ from: "material", path, text: alone });
-    done = upto;
-  }
-  if (out.map((span) => span.text).join("") !== whole) throw new Error(`つなぐコードの ${field} が、部品ごとの範囲をつないだ物と合わない`);
   return out;
 }
 
