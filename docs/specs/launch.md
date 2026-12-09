@@ -96,8 +96,7 @@
 - 範囲を空にすると、設定フォルダの指示ファイル、フック、設定ファイルの環境変数、プラグインと、対象のリポジトリの指示ファイルと設定は、AI のノードに入らない（検証 12）。例外は、ステップが `plugins:` で名指ししたプラグインで、範囲が空でも、設定フォルダに入っていれば読まれ、そのフックと役（サブエージェント）も入る（検証 22。MCP サーバーが入るかは、まだ確かめていない。9 章）。対象のリポジトリに、範囲を広げる設定がコミットされていても、`--config` で渡した指定が勝つ（Archon の文書 `reference/cli.md` の `--config`）。「その場」（横の作業ツリーを作らずに、呼び出し元の作業ツリーでそのまま動かす場合。方式設計書の「用語」）でも同じである。
 - 範囲を「ユーザー設定だけ」にはしない。設定フォルダが呼び出し元の物なので、呼び出し元の指示ファイル、フック、設定ファイルの環境変数が入る（検証 12）。
 - `.archon/config.yaml` には、この指定を書かない（理由は、方式設計書の 2.8）。
-- `engine/launch/archon-config.yaml` には、ほかに、既定のアシスタント（`assistant: claude`。3 章）と、AI のノードに、役（サブエージェント）やコマンドを裏で動かさせない指定（`env:` の `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"`。Claude Code の文書の環境変数の一覧）を書く。裏で動かすと、Archon が答えを待たせる仕組み（Stop のフック）を外した直後に、役の結果が会話に届く前に答えが出て、届いた後にもう一度出るので、答えが 2 回になる（検証 25）。裏で動かさせなければ、AI は結果を待ってから答える。Archon は起動のときに `CLAUDE_CODE_` で始まる名前を消す（3 章）が、`--config` の `env:` は、消した後に AI のノードへ足される（Archon の文書 `reference/configuration.md` の run config の `env`）。
-- モデルと effort（推論の深さ）の別名（`aliases:`。方式設計書の 2.8）は、根（リポジトリの最上位）の `aliases.yaml` に書く。起動スクリプトが、`workflow run` のときに置き場から展開先を作り、`aliases.yaml` と `archon-config.yaml` をつなげた設定（`run-config.yaml`）を `--config` で渡す（3 章「展開」）。`--config` で渡せる項目は、限られる。`worktree:` を含めると、実行の前に失敗する（Archon の文書 `reference/cli.md` の `--config`）。
+- `engine/launch/archon-config.yaml` には、ほかに、既定のアシスタント（`assistant: claude`。3 章）と `env:` の `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`（訳は、そのファイルのコメント）を書く。モデルと effort の別名（`aliases:`。方式設計書の 2.8）は、根の `aliases.yaml` に書き、展開が 1 つの設定につなげる（3 章）。`--config` で渡せる項目は、限られる。`worktree:` を含めると、実行の前に失敗する（Archon の文書 `reference/cli.md` の `--config`）。
 - 対象のリポジトリの指示ファイル（`CLAUDE.md`）は、この範囲では読まれない。`AGENTS.md` は、Claude Code がもともと読まない（Claude Code の文書）。AI のノードへの決まりの渡し方は、開発ルールの冒頭にある。
 
 分かっている限界:

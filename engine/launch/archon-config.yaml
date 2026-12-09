@@ -10,5 +10,5 @@ assistants:
 env:
   # AI のノードに、役やコマンドを裏で動かさせない。待つ形で動かし、結果をツールの戻りで受け取らせる。
   # 裏で動かすと、Archon が答えを待たせる仕組み（Stop のフック）を外した直後に、結果が会話に届く前の答えと、届いた後の答えの 2 回が出る（検証 25）。
-  # Archon が、裏の結果を会話に届けてから答えを求めるようになったら外せる。
+  # Archon が、裏の結果を会話に届けてから答えを求めるようになったら外せる（報告した不具合: https://github.com/coleam00/Archon/issues/7401 ）。
   CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"

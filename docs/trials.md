@@ -252,25 +252,14 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 - 指摘が数十件を超える場合に、判定のステップの写しが落ちないか。
 - macOS と Windows での、AI を呼ぶ実行。
 
-## 検証 25: 目が役を裏で動かすと、答えを 2 回出す仕組みと、裏で動かさせる機能を切った形
+## 検証 25: AI のノードが役を裏で動かすと、答えを 2 回出す
 
-変わる決定: [起動スクリプトの仕様](specs/launch.md) の 4 章の、Archon に渡す設定（`engine/launch/archon-config.yaml`）の `env:` で、AI のノードに役やコマンドを裏で動かさせない決まり。部品 `materials/runtime-notes/call-lens-tool.md` に、結果を待てと書かない決まり。
+変わる決定: [起動スクリプトの仕様](specs/launch.md) の 4 章の、Archon に渡す設定（`engine/launch/archon-config.yaml`）の `env:` で、AI のノードに役やコマンドを裏で動かさせない決まり。Archon に報告した不具合: <https://github.com/coleam00/Archon/issues/7401> 。
 
-目的: `group-findings` の簡素化の目（観点ごとに変更を見る AI のノード）が、通しの実行のたびに答えを 2 回出す（1 回目は `tool-not-called`、指摘 0 件）原因を確かめ、1 回にする。2026-12-09〜10。用語: 役は、目の AI が `Agent` のツールで動かすサブエージェント。番は、AI が 1 回応答して区切るまでの単位。答えは、目のノードが返す出力（`tool-not-called` や `done`）。
+方法（結果を変えうる条件）: 2026-12-09〜10。Archon v0.18.0（コードはタグ `v0.18.0` の物を読んだ）。Claude Code は、原因が 2.1.339〜2.1.340、直しが 2.1.341。モデルは別名 `@review` の claude-opus-5-5。`group-findings` の実行の記録と、各ノードの Claude Code の会話の記録を、時刻で並べた。
 
-方法（結果を変えうる条件）:
+### 結果（実機で確かめた事実）
 
-- 原因: 2026-12-09 の通しの実行 3 本（`group-findings`。Archon v0.18.0、Claude Code 2.1.339〜2.1.340、モデルは別名 `@review` の claude-opus-5-5）の、Archon の実行の記録（`logs/<実行 ID>.jsonl`）と、各ノードの Claude Code の会話の記録（呼び出し元の設定フォルダの `projects/` の下）を、時刻で並べた。Archon のコードは、固定した版のタグ `v0.18.0` の物を読んだ。
-- 直し: 使い捨てのリポジトリ（リモートを置き、その `HEAD` を `main` に向けた。差分は、上の 3 本の 1 本と同じ新しいファイル 1 つ）で、作業中の起動スクリプトから `group-findings` を、その場（`--no-worktree`）で 1 本動かした。Claude Code 2.1.341。認証は、検証 23 と同じく、呼び出し元の層（方式設計書の「全体構成」）が自分の子プロセスの環境変数に入れて渡した。直しの確かめはこの 1 本だけで、ほかの回や版で同じかは確かめていない（原因の 3 本は 2.1.339〜2.1.340）。
-
-### 結果（原因。実機で確かめた事実）
-
-- **3 本とも、2 回答えたのは簡素化の目だけで、どの本でも同じ順だった**: スキル `simplify` が役を 4 つ `Agent` で動かし、どれも裏で動いた（ツールの戻りが「Async agent launched」。`run_in_background` を指定していない）。目は「待つ」と書いて番を終えた。Claude Code は、すぐに答えを求める文（`[structured-output-enforce]`）を会話に足した。Archon の Stop のフック（`packages/providers/src/claude/structured-output-hold.ts`）が、番の終わりを、役が全部終わるまで止めた。役が全部終わると、フックは「結果を読んで続けよ」と返して番を続けさせた。
-- **フックが番を続けさせた時点で、役の結果（Claude Code の `<task-notification>`）は、まだ会話に入っていなかった**。結果は待ち行列に積まれ、次のツールの戻りの後に入った。簡素化の目は、続けた番の最初の一手で答え（`tool-not-called`。「結果が届かなかった」）を出し、その後に結果が入り、新しい番でもう一度答えた（`done`、指摘あり）。
-- **欠陥の目も、同じく役を裏で動かし、同じフックで止まった。3 本とも、続けた番の最初の一手が答えではなく `Grep`（役の出力のファイルを読もうとした）だったので、その戻りの後に結果が入り、答えは 1 回だった**。違いは、続けた番の最初の一手が何かだけで、作りの違いではない。セキュリティの目のスキル `security-review` は、役を `run_in_background: false` で動かし、フックで止まらなかった。
-- **Archon は、同じノードで答えを 2 回受けると、後の答えを採る**。Claude のノードは、答え（`result`）が届いても終わらず、会話が止む（`idle`）まで読み続け（`packages/providers/src/claude/provider.ts` の `resultEndsTurn: false` と `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS`）、答えが届くたびに上書きする（`packages/workflows/src/dag/nodes/agent/agent-stream.ts` の `state.structuredOutput = msg.structuredOutput`）。3 本とも、残ったのは 2 回目だった。
-
-### 結果（直し。実機で確かめた事実）
-
-- **Archon に渡す設定の `env:` に `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"` を書くと、Archon が起動のときに `CLAUDE_CODE_` で始まる名前を消しても、AI のノードに届いた**（設定の `env:` は、名前を消した後に足される。[起動スクリプトの仕様](specs/launch.md) の 4 章）。6 つの目のどれも、役を裏で動かさず（「Async agent launched」が 0）、Stop のフックで止まらず、答えは 1 回だった。簡素化の目は、役を 4 つ動かし、全部の結果を受けた後に `done` を 1 回返した。指摘は 17 件だった。
-- 簡素化の目のノードにかかった時間と費用は、93 秒、0.78 ドルだった。同じ差分に当てた直す前の 2 本は、112 秒と 101 秒、0.99 ドルと 0.85 ドルだった。役を裏で動かさなくても、遅くならなかった（1 本ずつなので、差は揺れの内かもしれない）。
+- **AI のノードが役を裏で動かして番を終えると、Archon の Stop のフック（`packages/providers/src/claude/structured-output-hold.ts`）が役の終わりまで待たせてから番を続けさせる。その時点で、役の結果（Claude Code の `<task-notification>`）はまだ会話に入っておらず、次のツールの戻りの後に入る**。続けた番の最初の一手が答えだと、結果を見ない答えが出て、結果が入った後にもう一度答える。
+- **Archon は、同じノードで答えを 2 回受けると、後の答えを採る**。答えが届いても会話が止む（`idle`）まで読み続け（`packages/providers/src/claude/provider.ts` の `resultEndsTurn: false`）、答えが届くたびに上書きする（`packages/workflows/src/dag/nodes/agent/agent-stream.ts` の `state.structuredOutput = msg.structuredOutput`）。
+- **設定の `env:` に書いた `CLAUDE_CODE_` で始まる名前（`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"`）は、Archon が起動のときに消した後に足されるので、AI のノードに届く**。届くと、役は裏で動かず、Stop のフックで止まらず、答えは 1 回だった。
