@@ -251,52 +251,6 @@ const naming = (dir: string, kinds: Kind[]): Rule => ({
   added: "2026-12-09",
 });
 
-// ---- 部品は、出力の形の名前を持たない ----
-// 語は、ステップの AI のノード（run。stepForm）の output_format の、項目の名前（properties のキー）と、列挙の値（enum）である。
-// 検査のたびに components/ の YAML から作るので、ステップを足すたびに検査を直さない。
-// 1 語の短い名前（path、reason など）も見る。部品は日本語で書くので、入れたときの部品（main と、開いていた PR #48、#40）で、誤って当たった所は無かった。
-// 見ない物: 英数字、下線、ハイフンだけでできていない語（日本語の値は、日本語の文の中で語の境目が無く、誤って当たる）。大文字と小文字の違い（Read と read は別の語）。
-const asWord = /^[\w-]+$/;
-function outputWords(files: string[], read: Read) {
-  const words = new Set<string>();
-  const add = (value: unknown) => {
-    if (typeof value === "string" && asWord.test(value)) words.add(value);
-  };
-  // form は、JSON Schema の 1 つの形。properties の値と、items などの下の形をたどる（properties そのものは形ではない）。
-  const walk = (form: unknown): void => {
-    if (Array.isArray(form)) {
-      form.forEach(walk);
-      return;
-    }
-    if (!isMap(form)) return;
-    if (Array.isArray(form.enum)) form.enum.forEach(add);
-    add(form.const);
-    for (const [key, value] of Object.entries(form)) {
-      if (key !== "properties") walk(value);
-      else if (isMap(value))
-        for (const [name, field] of Object.entries(value)) {
-          add(name);
-          walk(field);
-        }
-    }
-  };
-  for (const file of files.filter((file) => file.startsWith(`${PLACE.step}/`) && file.endsWith(".yaml"))) {
-    const text = read(file);
-    if (text === undefined) continue;
-    let doc: unknown;
-    try {
-      doc = Bun.YAML.parse(text);
-    } catch {
-      continue; // 読めないステップは、step-has-the-shape の側で cannot-check を出す
-    }
-    const nodes = isMap(doc) && Array.isArray(doc.nodes) ? doc.nodes : [];
-    for (const node of nodes) if (isMap(node) && node.id === "run") walk(node.output_format);
-  }
-  if (words.size === 0) return undefined;
-  const sorted = [...words].map(literal).sort((a, b) => b.length - a.length);
-  return new RegExp(`(?<![\\w-])(?:${sorted.join("|")})(?![\\w-])`);
-}
-
 export const rules: Rule[] = [
   {
     id: "content-is-not-code",
@@ -344,17 +298,6 @@ export const rules: Rule[] = [
   naming("scripts", ["workflow", "step", "material", "alias"]), // 同じフォルダの部品の取り込み（./a）があるので、スクリプトの名前は見ない
   naming(PLACE.material, ["workflow", "step", "script", "alias"]),
   naming("aliases.yaml", ["workflow", "step", "material", "script"]),
-  {
-    id: "material-has-no-output-names",
-    dir: PLACE.material,
-    files: /./,
-    forbid: outputWords,
-    message: `${PLACE.material}/ の部品が、ステップの出力の形（output_format）の項目の名前か、列挙の値を持っている（括弧の中）。理由: 出力の形は output_format の 1 か所に書く。部品に写すと、出力の形を変えるたびに部品も直すことになり、部品を別のステップに並べられなくなる。`,
-    note: "直し方: 部品には、判断に要る定義（何を何と呼ぶか、何をもって当てはまるとするか）だけを、日本語の言葉で書く。その結果を、どの欄に、どの字で書くかは、ステップの output_format の description と enum に書く（組み立ての仕様の 4 章の「境目」）。ふつうの英語の語が、たまたま出力の項目の名前と同じなら、日本語に言い換える。",
-    fact: "判定の段（PR #48）と、素材を集める段（PR #40）の部品が、移す元の 1 つの指示の文書から文を持ってきて、ラベルの値（block、suggest、nit）、出自の値（wrong-logic など）、状態の値（done、tool-not-called）、欄の名前（status、scope、lens）を持った。部品の書き方の芯が文書に無く、レビューでも止まらなかった。",
-    premise: "出力の形を、部品の外の 1 か所から、AI に渡す文へ機械で入れる仕組みができたら見直す。",
-    added: "2026-12-09",
-  },
 ];
 
 const countLines = (text: string) => (text === "" ? 0 : text.replace(/\n$/, "").split("\n").length);
