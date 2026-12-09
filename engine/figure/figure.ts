@@ -166,7 +166,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     if (done !== output[field]) throw new Error(`${step}: ${assemble.script} の ${field} が、部品を足した物と合わない`); // 壊れた配線を、区切りで正しそうに見せない
     return out;
   };
-  // 範囲 1 つを、左の線と右の札の付いた div にする。頭と末尾の改行は、div の間の隙間（1 行の空き）にする（字は消さず、見せない span に残す）。字は esc した後の物を受ける（esc は改行を変えない）。
+  // 範囲 1 つを、薄い地の色と右の札の付いた div にする。頭と末尾の改行は、div の間の隙間（1 行の空き）にする（字は消さず、見せない span に残す）。字は esc した後の物を受ける（esc は改行を変えない）。
   const gap = (body: string) => (body === "" ? "" : `<span class="gap">${body}</span>`);
   const block = (label: string, color: string, html: string, own = false) => {
     const [, head = "", inner = "", tail = ""] = html.match(/^(\n*)([\s\S]*?)(\n*)$/) ?? [];
@@ -208,7 +208,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     draw,
     dialog: {
       id: name,
-      html: `<dialog id="${name}">\n${head}\n<section>\n<p class="legend">左の色の線は部品の範囲（右の札は部品の種類と名前）、灰色の点線はステップの YAML が直に書いた字、<mark>$…</mark> の印は動かすときに入る値</p>\n${body}\n</section>\n</dialog>`,
+      html: `<dialog id="${name}">\n${head}\n<section>\n<p class="legend">薄い地は部品、地の無い所はステップの YAML の字（載せると右の札が濃くなる）、<mark>$…</mark> は動かすときに入る値</p>\n${body}\n</section>\n</dialog>`,
     },
   };
 }
@@ -284,8 +284,9 @@ const STYLE =
   "dialog section{padding:6px 22px 22px}" +
   "dialog h3{font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--faint);margin:20px 0 8px}" +
   ".text{white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:var(--body);background:#f8fafc;padding:16px 18px;border-radius:12px;border:1px solid var(--line)}.gap{display:none}" +
-  ".part{padding-left:12px;border-left:2px solid color-mix(in srgb,var(--c) 28%,transparent)}.part:not(:last-of-type){margin-bottom:1.7em}.part.own{border-left-style:dashed}" +
-  `.tag{float:right;margin-left:12px;color:color-mix(in srgb,var(--c) 80%,#0f172a);opacity:.5;font:500 10px/2.3 ${FONT};white-space:normal}` +
+  ".part{margin:0 -10px;padding:2px 10px;border-radius:6px;background:color-mix(in srgb,var(--c) 3%,transparent)}.part:not(:last-of-type){margin-bottom:calc(1.7em - 4px)}.part.own{background:none}.part:hover{background:color-mix(in srgb,var(--c) 7%,transparent)}" +
+  `.tag{float:right;margin-left:12px;color:color-mix(in srgb,var(--c) 80%,#0f172a);opacity:.35;transition:opacity .15s;font:500 10px/2.3 ${FONT};white-space:normal}` +
+  ".part:hover .tag{opacity:.9}" +
   "mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}";
 // 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。
 const DEFS =
