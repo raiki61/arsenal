@@ -102,10 +102,15 @@ bun run --cwd dev workflow-test  # Archon（上の「必要なもの」で入れ
 ## 動かないとき
 
 - `check` が失敗する: 整形の違いだけなら、`bun run --cwd dev fix` で直る。arsenal の検査は、`error[<検査の名前>]` の行と `直し方:` の文を出すので、それに従う（Biome、`tsc`、rumdl は、それぞれの道具の形で出す）。ステップの形が型（組み立ての仕様の 2 章）と違うときは `error[step-has-the-shape]` が出て、ファイル名の後の括弧に、違うキーとその違いが出る（例: `components/step-x.yaml（nodes.1.context: 無い）`）。
+
 - `workflow-test` が失敗する: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` が落ちたら、確かめた字がノードに届いていない。ステップの例なら、ステップの `with:` に部品を並べ忘れていないかを見る（並べていない部品は、検査では見つからない）。ワークフローの例なら、ワークフローの `with:` の入力の配線を見る。`failed to load` は、無いステップ、スクリプト、`returns:` の id を指している（`returns:` は、組み立ての仕様の 5 章）。
+
 - 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。`archon` を直に打つと、専用フォルダ（`~/.arsenal/archon-home/`）ではなく `~/.archon/` に入る。
+
 - 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）を見る。版の比べ方は 6 章、置き場の決まりは 3 章にある。版が違うときは、出た 1 行で入れ直す（「必要なもの」）。
+
 - 起動が `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない。会話から打ったときは、「使い方」の、会話から使うときの認証の段落を見る（訳は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。
+
 - 起動した後に失敗する（AI のノードの失敗、出力の形が合わない、など）: 失敗の理由は、結果の JSON には出ず、実行の記録にだけある。起動したリポジトリの中で、下のコマンドで、どのノードがなぜ失敗したかを見る。`workflow logs` は、実行の記録をそのまま出す。実行の状態は `~/.arsenal/archon-home/` にある。
 
   ```sh
