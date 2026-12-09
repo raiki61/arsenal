@@ -1,7 +1,7 @@
-# Markdown の書式の検査（rumdl）。整形は Biome がする（biome.jsonc）。整形の正本は Biome の 1 つにする。dev/package.json の fix は、rumdl の直せる違反を先に直し、最後に Biome で整える（Biome の整形が勝つ）。
+# Markdown の書式の検査（rumdl）。整形は Biome がする（biome.jsonc）。整形の正本は Biome の 1 つにする。dev/package.json の fix は、rumdl の直せる違反を先に直し、最後に Biome で整える（Biome の整形が勝つ）。fix の成否は Biome の分だけなので、直せない違反は fix の後の check で見る。
 # 規則は、道具の既定のまま入れ、日本語の文書に合わない物だけを外す。理由: 書式の検査は、出来合いの道具の衛生の検査で、書き方の揺れが広がる前に入れるほうが安い（docs/rules.md の 1.1）。入れた日: 2026-12-09
 # 前提: 外す規則を足すときは、ここに理由を 1 行で書く。
-# 設定の検査の名前を書き間違えると、rumdl は警告だけを出して成功する。dev/package.json で --deny-config-warnings を付けて、失敗させている。
+# 設定のキーや規則の名前を書き間違えると、rumdl は警告だけを出して成功する。dev/package.json で --deny-config-warnings を付けて、失敗させている。[per-file-ignores] の中は、これでも確かめない。
 [global]
 # MD013（行の長さ）: 日本語の文書は、段落を 1 行で書き、途中で折り返さない。折り返すと、表示で語の間に空白が入り、差分も読みにくくなる。
 disable = ["MD013"]
