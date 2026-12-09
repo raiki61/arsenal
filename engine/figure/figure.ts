@@ -143,7 +143,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, pack: st
   const shown = [...(run.systemPrompt === undefined ? [] : [["systemPrompt", run.systemPrompt]]), ["prompt", run.prompt]] as [string, string][];
   const body = shown.map(([key, template]) => `<h3>${key}</h3>\n<pre>${fill(template)}</pre>`).join("\n");
   const head = `<header><h2>${esc(id)}<small>${esc(step)}</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>`;
-  return { w, h, draw, kind: "step", dialog: `<dialog id="${anchor(id)}">\n${head}\n<section>\n${body}\n</section>\n</dialog>` };
+  return { w, h, draw, kind: "step", dialog: `<dialog id="${anchor(id)}">\n${head}\n<section>\n<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>\n${body}\n</section>\n</dialog>` };
 }
 
 // HTML 版の、ページの中のスクリプト。図をつかんで動かす、ホイールと下のボタンで拡大と縮小をする、開いたときは全体が入る大きさにする、カードを押すと文を開く。
@@ -298,8 +298,8 @@ export async function render(repo: string, workflow: string, pack: string): Prom
     `<pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="${INK.line}"/></pattern>`,
     '<filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter>',
     "</defs>",
-    '<rect width="100%" height="100%" fill="#f8fafc"/>',
-    '<rect width="100%" height="100%" fill="url(#dots)"/>',
+    '<rect class="bg" width="100%" height="100%" fill="#f8fafc"/>',
+    '<rect class="bg" width="100%" height="100%" fill="url(#dots)"/>',
     text(28, 34, "WORKFLOW", `font-size="10.5" font-weight="700" letter-spacing="2.5" fill="${INK.accent}"`),
     text(28, 64, workflow, `font-size="26" font-weight="800" letter-spacing="-0.5" fill="${INK.strong}"`),
     ...badges,
@@ -314,10 +314,10 @@ export async function render(repo: string, workflow: string, pack: string): Prom
     "<!doctype html>",
     '<html lang="ja">',
     `<head><meta charset="utf-8"><title>${esc(workflow)} の流れの図</title>`,
-    `<style>body{font-family:${FONT};margin:0;background:#f8fafc;color:${INK.strong}}html,body{height:100%;overflow:hidden}#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none}#stage.drag{cursor:grabbing}#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}` +
-      `.zoom{position:fixed;left:20px;bottom:20px;display:flex;gap:4px;padding:4px;background:#fff;border:1px solid ${INK.line};border-radius:999px;box-shadow:0 8px 24px #0f172a1f}` +
+    `<style>body{font-family:${FONT};margin:0;background:#f8fafc;color:${INK.strong}}html,body{height:100%;overflow:hidden}#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;background:radial-gradient(${INK.line} 1px,transparent 1.5px) 0 0/20px 20px #f8fafc}#stage .bg{display:none}#stage.drag{cursor:grabbing}#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}` +
+      `.zoom{position:fixed;z-index:1;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;white-space:nowrap;background:#ffffffeb;backdrop-filter:blur(8px);border:1px solid ${INK.line};border-radius:999px;box-shadow:0 8px 24px #0f172a1f}` +
+      `.zoom span{padding:0 14px 0 12px;margin-left:4px;border-left:1px solid ${INK.line};color:${INK.muted};font-size:12px}.legend{margin:14px 0 0;color:${INK.muted};font-size:12px}` +
       `.z{border:none;background:none;color:${INK.body};font:600 13px ${FONT};min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}` +
-      `.hint{position:fixed;right:20px;bottom:20px;background:${INK.strong};color:#e2e8f0;font-size:12px;padding:9px 16px;border-radius:999px;box-shadow:0 8px 24px #0f172a33}` +
       `svg a{cursor:pointer}svg a rect:first-of-type{transition:stroke .15s}svg a:hover rect:first-of-type{stroke:${INK.accent};stroke-width:1.5}` +
       `dialog{width:min(920px,92vw);max-height:86vh;padding:0;border:1px solid ${INK.line};border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:${INK.strong}}` +
       `dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}` +
@@ -329,9 +329,8 @@ export async function render(repo: string, workflow: string, pack: string): Prom
       `mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}</style></head>`,
     "<body>",
     `<!-- ${FLOWS}/${workflow}.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
-    '<div class="hint">ステップのカードを押すと、AI に渡る文が開く　<mark>印</mark> は動かすときに入る値</div>',
     `<main id="stage">\n${svg}</main>`,
-    '<div class="zoom"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button></div>',
+    '<div class="zoom"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>',
     ...dialogs,
     `<script>${VIEWER}</script>`,
     "</body>",
