@@ -20,7 +20,7 @@ nodes:
     depends_on: [assemble]
     # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
     context: fresh
-    # 素材を集める役の別名。値と理由は aliases.yaml にある。
+    # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
     model: "@review"
     # 読むツールと、役を動かすツールだけにする。書くツールが無いので、ファイルを書き換えられない。ツールの制限は、スキルとサブエージェントにも効く（検証 22）。
     allowed_tools: [Read, Grep, Glob, Agent]

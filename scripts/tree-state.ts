@@ -4,7 +4,7 @@
 // （シンボリックリンクは指す先の字、フォルダ（入れ子のリポジトリ）は名前だけ）。
 // 見ない物: .gitignore などで無視されるファイル、.git/ の中、タグ、ブランチ、stash の一覧（作業ツリーをまたいで共有されるので、ほかの作業ツリーでの操作で変わる）、git の設定、ファイルの権限の変化。
 // stash に積まれた変更は、作業ツリーから消えるので、status と差分の変化として見つかる。
-// Archon のノードの欄 mutates_checkout: false で足りない分を補う（開発ルール 4.3 の 4）。外す条件: その欄が、HEAD の移動（commit、ブランチの切り替え）も見つけるようになったら（検証 24）。
+// Archon のノードの欄 mutates_checkout: false で足りない分を補う（開発ルール 4.3 の 4）。外す条件: その欄が、HEAD の移動（commit、ブランチの切り替え）も見つけるようになったら（検証 24。Archon への要望 https://github.com/coleam00/Archon/issues/7381）。
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 
@@ -34,7 +34,7 @@ const state = hash.digest("hex");
 const before = process.env.INPUTS_BEFORE;
 if (before !== undefined && before !== "" && before !== state)
   throw new Error(
-    "tree-state: the working tree of the target repository changed while the lenses looked at the change (HEAD, status, diff or untracked files). Check what changed with git status and git stash list, put it back, and run again.",
+    "tree-state: the working tree of the target repository changed since the state given as before was taken (HEAD, status, diff or untracked files). Check what changed with git status and git stash list, put it back, and run again.",
   );
 // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
 process.stdout.write(JSON.stringify({ state }));
