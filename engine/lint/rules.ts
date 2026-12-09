@@ -12,7 +12,7 @@
 //
 // 検査の形は 4 つだけにする。足す前に、この 4 つで書けないかを調べる。
 //   allow    そのディレクトリに置いてよいファイルの形を決め、それ以外を失敗させる
-//   forbid   ファイルの全文に、その語が出たら失敗させる
+//   forbid   ファイルの全文に、その語が出たら失敗させる（語は、検査のたびに、git が管理するファイルから作ってもよい）
 //   maxLines 行数の上限（per: "dir" は合計、"file" は 1 本ごと）
 //   yaml     YAML を Bun.YAML で解釈した後の構造を調べ、違いを 1 つずつ返す（docs/rules.md の「検査の書き方」）
 // forbid が全文を見るのは、構文の種類（識別子、文字列、コメントなど）を並べて見る形だと、
@@ -21,14 +21,17 @@ import { lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 type Meta = { id: string; message: string; note: string; fact: string; premise: string; added: string };
+type Read = (file: string) => string | undefined; // 読めないファイルは、cannot-check を出して undefined を返す
 // 形は、1 つの定義に 1 つだけ書ける。2 つ書くと、片方が調べられないままになるので、型で止める。
 type Shape =
   | { allow: RegExp; files?: never; forbid?: never; maxLines?: never; yaml?: never }
-  | { files: RegExp; forbid: RegExp; allow?: never; maxLines?: never; yaml?: never }
+  // forbid を関数で書くと、検査のたびに、git が管理するファイルの一覧と中身から語を作る。undefined なら調べない。
+  | { files: RegExp; forbid: RegExp | ((files: string[], read: Read) => RegExp | undefined); allow?: never; maxLines?: never; yaml?: never }
   | { files: RegExp; maxLines: number; per: "dir" | "file"; allow?: never; forbid?: never; yaml?: never }
   // has は、git が管理するファイルが在るか（パスはリポジトリの根から）。返すのは「場所: 違い」の並び。
   // load は、git が管理する YAML のファイルを読んで返す（無い、読めないときは undefined）。
   | { files: RegExp; yaml: (doc: unknown, file: string, has: (path: string) => boolean, load: (path: string) => unknown) => string[]; allow?: never; forbid?: never; maxLines?: never };
+// dir は、ディレクトリか、ファイル 1 本（そのパスと同じファイルだけを調べる）。
 export type Rule = Meta & { dir: string } & Shape;
 
 const added = "2026-12-06";
@@ -53,6 +56,8 @@ const configDir = (dir: string): Rule => ({
 // script: から呼ぶコードの置き場。つなぐコード（engine/assemble/）と、スクリプト（scripts/）。
 // どちらも、展開で同じ所（.shared/scripts/）へ写るので、同じ検査をかける。
 // 検査の名前の script-node は、Archon のスクリプトのノード（script:）が動かすコードを指す。つなぐコードとスクリプトの両方である。
+// テスト（*.test.ts）も、コードの隣に置き、展開で一緒に写る。Archon が動かすのは script: に書いた物だけなので、
+// 行数と外部のパッケージの検査は、テストを数えない（SOURCE）。テストは bun:test を読み込む。
 const SCRIPT_DIRS = ["engine/assemble", "scripts"];
 
 const codeIsTypescript = (dir: string): Rule => ({
@@ -208,12 +213,74 @@ const structural: Rule[] = [
     files: /./,
     yaml: (doc, file, has, load) => [...differ(stepForm(file, has), doc, ""), ...sameOutput(doc, load)],
     message: "ステップが、決めた型（このファイルの stepForm）と違う。理由: 型から外れたステップは、ステップごとに読み方が変わり、誤りの一部は動かすまで分からない。",
-    note: "直し方: 括弧の中の場所を、組み立ての仕様の 2 章の例（steps/step-review.yaml も同じ形）に合わせる。部品が無いときは、facets/ に足すか、名前を直す。札（output_type）を書いたステップは、output_format を、根の output-types.yaml のその札の形と同じにする。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。",
+    note: "直し方: 括弧の中の場所を、組み立ての仕様の 2 章の例に合わせる。部品が無いときは、facets/ に足すか、名前を直す。札（output_type）を書いたステップは、output_format を、根の output-types.yaml のその札の形と同じにする。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。",
     fact: "型が文書にだけあったとき、steps/review.yaml の入力の説明が引用符なしのカンマで切れ、残りが別のキーになっていた。bun run workflow-test は通り、この検査を入れて初めて見つかった（issue #26）。",
     premise: "ステップの YAML の全部を、人が書かずに仕組みが作るようになったら外せる（ひな形は、人が書く所を仮の値で残すので、当たらない）。",
     added: "2026-12-08",
   },
 ];
+
+// ---- 名指しの向き ----
+// 置き場の物どうしが、どちらを名指ししてよいかの正本は、ここである（方式設計書の「参照の向き」は、読む向きで、別の話）。
+// この検査は、方式設計書の「設計の考え方」の 1（依存は、変わりにくい側へ向ける）が破られたときの見張りで、考え方そのものではない。
+// 名指しは、ほかの物の名前を、コメントを含めて字で書くこと。矢印の元は、先の物を名指ししてよい。矢印で結ばれていない物どうし（steps/ と scripts/ など）も、名指ししない。
+//   workflows/ → steps/ と scripts/。steps/ → facets/ と aliases.yaml。置き場の全部 → engine/assemble/（script: assemble だけ）。tests/ は、配線を確かめるので、全部を名指ししてよい。
+// 名指しを許さない所のファイルの全文に、その物の名前が出たら止める。どこで何を許さないかは、下の rules の naming(...) の並びにある。
+// 名前は、置き場に今あるファイルの名前（拡張子を除く。部品は「種類/名前」、別名は aliases.yaml のキー）から作るので、足すたびに検査を直さない。tests/ は見ない。
+// 同じ置き場の中どうし（ステップが別のステップを、など）は見ない。ファイルは自分の名前（name: など）を持つので、自分だけを除く書き方が要り、それで困った事実がまだ無い。
+// 呼び出し元（arsenal の外）の名前は見ない。名前の一覧を arsenal に置くと、それ自体が呼び出し元を名指しすることになるため（方式設計書の「全体構成」の境界の文で守る）。
+type Kind = "workflow" | "step" | "facet" | "script" | "alias";
+const KIND_JA: Record<Kind, string> = { workflow: "ワークフロー", step: "ステップ", facet: "部品", script: "スクリプト", alias: "モデルの別名" };
+const NAMED: Record<Exclude<Kind, "alias">, RegExp> = {
+  workflow: /^workflows\/([^/]+)\.yaml$/,
+  step: /^steps\/([^/]+)\.yaml$/,
+  facet: /^facets\/(.+)\.md$/, // 部品は、ステップが書くとおりの「種類/名前」
+  script: /^scripts\/([^/]+?)(?<!\.test)\.ts$/, // テストは、script: から呼ぶ物ではないので、名前に数えない
+};
+function namesOf(kind: Kind, files: string[], read: Read): string[] {
+  if (kind !== "alias") return files.flatMap((file) => file.match(NAMED[kind])?.[1] ?? []);
+  if (!files.includes("aliases.yaml")) return [];
+  const text = read("aliases.yaml");
+  if (text === undefined) return [];
+  let doc: unknown;
+  try {
+    doc = Bun.YAML.parse(text);
+  } catch (error) {
+    throw new Error(`aliases.yaml を YAML として読めない: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  // 形が違うときに空の一覧を返すと、黙って別名を見なくなる。
+  if (!isMap(doc) || !isMap(doc.aliases)) throw new Error("aliases.yaml に、aliases: の対応表が無い（別名が無いときは aliases: {}）");
+  return Object.keys(doc.aliases);
+}
+// 1 語の名前（ハイフンも / も @ も無い。run、ok など）は、ふつうの語やコードの識別子と区別できないので、置き場のパスの形（scripts/ok）でだけ当てる。
+// 別名は、パスの形が無いので、1 語の物（@ もハイフンも無いキー）は見ない。ステップの model: は @ で始まる別名しか書けない（stepForm）。
+const PLACE: Record<Kind, string | undefined> = { workflow: "workflows/", step: "steps/", facet: "facets/", script: "scripts/", alias: undefined };
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// 語の境目で当てる。前後が英数字、下線、ハイフンなら、別の名前の一部なので当てない。
+const nameIn = (kinds: Kind[]) => (files: string[], read: Read) => {
+  const words = kinds
+    .flatMap((kind) =>
+      namesOf(kind, files, read).flatMap((name) => {
+        const place = PLACE[kind];
+        if (/[-/@]/.test(name)) return [literal(name)];
+        return place === undefined || name === "" ? [] : [literal(`${place}${name}`)];
+      }),
+    )
+    .sort((a, b) => b.length - a.length);
+  if (words.length === 0) return undefined;
+  return new RegExp(`(?<![\\w-])(?:${words.join("|")})(?![\\w-])`);
+};
+const naming = (dir: string, kinds: Kind[]): Rule => ({
+  id: "naming-follows-direction",
+  dir,
+  files: /./,
+  forbid: nameIn(kinds),
+  message: `${dir} が、名指ししてはいけない物（${kinds.map((kind) => KIND_JA[kind]).join("、")}）の名前を持っている（括弧の中）。理由: 名指しされる側が、名指しする側を知ると、名指しする側に物を足すたびに、名指しされる側を直すことになる。`,
+  note: "直し方は、方式設計書の「設計の考え方」の 1 で決まる。コメントや理由なら、使う側の名前ではなく、自分の役と、受け取る物・返す物で書く（開発ルール 1.2）。受け取る側が、出す側の違いを名前で見分けて埋めているなら、出す側を約束の形にそろえる。ほかの物の値を持っているなら、変わる速さと効く範囲の合う置き場へ移し、置き場が無ければ、近い所に置かずに置き場を先に決める（開発ルール 4.7）。例が要るなら、置き場に無い名前を使うか、仕様の章を指す。許す向きは、このファイルの「名指しの向き」にある。",
+  fact: "engine/launch/archon-config.yaml がステップの名前と役の訳を持ち、ステップを足すたびに engine/ を直していた（PR #42）。別名を aliases.yaml へ移した後も、そのコメントがステップを名指ししていた。差分を集めるスクリプトの頭のコメントが、呼ぶワークフローを名指しし、呼ぶ側を足すたびに直す形になっていた（PR #25）。2 本目のワークフローの、結果をまとめるスクリプトが、特定のステップの名前と癖（状態を返さない）を中で埋めていた（PR #40）。どれも、向きを決めた文書があっても、人のレビューと道具のレビューで見落とされた。",
+  premise: "置き場の物が、名前の字ではなく、Archon が解く宣言（include: など）だけで互いを指すようになったら外せる。",
+  added: "2026-12-09",
+});
 
 export const rules: Rule[] = [
   {
@@ -227,7 +294,7 @@ export const rules: Rule[] = [
     added,
   },
   codeIsTypescript("engine"),
-  codeIsTypescript("scripts"), // scripts/ のテストは、engine/ の直下に置く（scripts/ の中身は、展開でパックへ写る）
+  codeIsTypescript("scripts"),
   configDir("workflows"),
   ...SCRIPT_DIRS.flatMap((dir) => [configDir(dir), noPackages(dir), staysThin(dir)]),
   {
@@ -256,6 +323,12 @@ export const rules: Rule[] = [
     added: addedForLayout,
   },
   ...structural,
+  naming("engine", ["workflow", "step", "facet", "script", "alias"]),
+  naming("workflows", ["facet", "alias"]),
+  naming("steps", ["workflow", "script"]), // 自分の名前（name:）を持つので、ステップの名前は見ない
+  naming("scripts", ["workflow", "step", "facet", "alias"]), // 同じフォルダの部品の取り込み（./a）があるので、スクリプトの名前は見ない
+  naming("facets", ["workflow", "step", "script", "alias"]),
+  naming("aliases.yaml", ["workflow", "step", "facet", "script"]),
 ];
 
 const countLines = (text: string) => (text === "" ? 0 : text.replace(/\n$/, "").split("\n").length);
@@ -306,7 +379,7 @@ export function check(root: string): string[] {
   };
   for (const rule of rules) {
     const report = (where: string) => errors.add(`${where}: error[${rule.id}]: ${rule.message}\n = ${rule.note}`);
-    const all = files.filter((file) => file.startsWith(`${rule.dir}/`));
+    const all = files.filter((file) => file === rule.dir || file.startsWith(`${rule.dir}/`));
     if (rule.allow !== undefined) {
       for (const file of all) if (!rule.allow.test(file)) report(file);
       continue;
@@ -329,9 +402,17 @@ export function check(root: string): string[] {
         for (const difference of rule.yaml(doc, file, (path) => present.has(path), load)) report(`${file}（${difference}）`);
       }
     } else if (rule.forbid !== undefined) {
+      let forbid: RegExp | undefined;
+      try {
+        forbid = typeof rule.forbid === "function" ? rule.forbid(files, read) : rule.forbid;
+      } catch (error) {
+        errors.add(unchecked(rule.dir, `調べる語を作れない（${error instanceof Error ? error.message : String(error)}）`, "括弧の中のファイルを直す。"));
+        continue;
+      }
+      if (forbid === undefined) continue;
       for (const { file, text } of texts) {
-        const at = text.search(rule.forbid);
-        if (at >= 0) report(`${file}:${text.slice(0, at).split("\n").length}`);
+        const at = text.search(forbid); // search は、g の付いた正規表現でも、前の検索の位置を引き継がない
+        if (at >= 0) report(`${file}:${text.slice(0, at).split("\n").length}（${text.slice(at).match(forbid)?.[0]}）`); // 当たった語を添える
       }
     } else {
       const sizes = texts.map(({ file, text }) => ({ where: file, lines: countLines(text) }));

@@ -1,9 +1,9 @@
-// 目ごとの出力を返すスクリプト（scripts/gather.ts）のテスト。受け取った物を、変えずに返すことだけを確かめる。
+// 目ごとの出力を返すスクリプト（gather.ts）のテスト。受け取った物を、変えずに返すことだけを確かめる。
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 
 function gather(env: Record<string, string>) {
-  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "../scripts/gather.ts")], { env: { PATH: process.env.PATH ?? "", ...env } });
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "gather.ts")], { env: { PATH: process.env.PATH ?? "", ...env } });
   return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
 }
 

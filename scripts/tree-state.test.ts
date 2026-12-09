@@ -1,4 +1,4 @@
-// 作業ツリーの状態を取るスクリプト（scripts/tree-state.ts）のテスト。scripts/ の中身は、展開でパックへ写るので、テストはここに置く。
+// 作業ツリーの状態を取るスクリプト（tree-state.ts）のテスト。テストはスクリプトの隣に置く（方式設計書の「置き場と依存の向き」）。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 function run(before?: string) {
-  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "../scripts/tree-state.ts")], { cwd: repo, env: { ...env(), ...(before === undefined ? {} : { INPUTS_BEFORE: before }) } });
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "tree-state.ts")], { cwd: repo, env: { ...env(), ...(before === undefined ? {} : { INPUTS_BEFORE: before }) } });
   return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
 }
 const state = () => {

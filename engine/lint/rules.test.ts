@@ -29,12 +29,16 @@ const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "facets/bad.sh", text: "# コード\n", errors: ["facets/bad.sh: error[content-is-not-code]"] },
   { file: "engine/bad.sh", text: "# TypeScript 以外\n", errors: ["engine/bad.sh: error[code-is-typescript]"] },
   { file: "engine/launch/arsenal.test.ts", text: "export {};\n", errors: [] },
-  { file: "scripts/pkg.ts", text: 'import { z } from "zod";\n', errors: ["scripts/pkg.ts:1: error[script-node-no-packages]"] },
+  { file: "scripts/pkg.ts", text: 'import { z } from "zod";\n', errors: ['scripts/pkg.ts:1（from "）: error[script-node-no-packages]'] },
   // 見落とした書き方（展開すると、スクリプトの置き場の外は写らない）
-  { file: "engine/assemble/up.ts", text: 'import { b } from "./../b";\n', errors: ["engine/assemble/up.ts:1: error[script-node-no-packages]"] },
+  { file: "engine/assemble/up.ts", text: 'import { b } from "./../b";\n', errors: ['engine/assemble/up.ts:1（from "）: error[script-node-no-packages]'] },
   // 通る例（直し方で使ってよいと約束した書き方）: 標準の機能、同じフォルダのファイル、Archon が渡す物
   { file: "scripts/ok.ts", text: 'import { join } from "node:path";\nimport { a } from "./a";\nimport { input } from "archon:script";\n', errors: [] },
-  { file: "workflows/x.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["workflows/x.yaml:1: error[config-dir-not-set]"] },
+  { file: "workflows/w-env.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["workflows/w-env.yaml:1（CLAUDE_CONFIG_DIR）: error[config-dir-not-set]"] },
+  // 名指ししてはいけない物（上の例のワークフロー w-env）の名前を持つ。2 行目は、名前を含む別の語なので当たらない。
+  { file: "aliases.yaml", text: "aliases: { fast: {} }\n# w-envelope、xw-env\n# w-env から呼ぶ\n", errors: ["aliases.yaml:3（w-env）: error[naming-follows-direction]"] },
+  // 誤って失敗した書き方を直した例: 1 語のスクリプトの名前（上の例の scripts/ok.ts）と 1 語の別名（上の例の fast）が、コードのふつうの語に当たっていた
+  { file: "engine/ok-word.ts", text: "const fast = res.ok;\n", errors: [] },
   // 型から外れたステップ: ノードの名前が違う、無い部品を指す、context: fresh が無い、型に無いキー（JavaScript の組み込みの名前）がある。
   {
     file: "steps/step-bad.yaml",
@@ -51,7 +55,7 @@ nodes:
     output_format: { type: object, properties: { system: { type: string }, prompt: { type: string } }, required: [system, prompt] }
   - id: run
     depends_on: [assemble]
-    model: "@review"
+    model: "@x"
     allowed_tools: [Read]
     skills: some-skill
     output_type: other
