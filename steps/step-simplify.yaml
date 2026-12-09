@@ -41,7 +41,7 @@ nodes:
           enum: [done, not-applicable, tool-not-called]
           description: "done when the lens looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the lens has a tool and could not call it."
         reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
-        scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line." }
+        scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line; when the look was cut short by time or amount, where it stopped." }
         findings:
           type: array
           description: >-
