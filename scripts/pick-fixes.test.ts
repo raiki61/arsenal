@@ -1,0 +1,45 @@
+// 直す物を選ぶスクリプト（pick-fixes.ts）のテスト。テストはスクリプトの隣に置く（方式設計書の「置き場と依存の向き」）。
+import { expect, test } from "bun:test";
+import { join } from "node:path";
+
+const lens = (...severities: string[]) => ({ status: "done", reason: "", scope: "s", findings: severities.map((severity) => ({ severity, scene: "top", where: "w", problem: "p", change: "c" })) });
+const member = (lens: string, index: number) => ({ lens, index });
+function run(lenses: unknown, groups: unknown) {
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "pick-fixes.ts")], {
+    env: { PATH: process.env.PATH ?? "", INPUTS_LENSES: JSON.stringify(lenses), INPUTS_GROUPS: JSON.stringify({ groups }) },
+  });
+  return { code: child.exitCode, out: child.exitCode === 0 ? JSON.parse(child.stdout.toString()) : undefined, stderr: child.stderr.toString() };
+}
+
+test("まとまりの重さは一番重い指摘に合わせ、2 つ以上の目が言った medium と high を直す。high があれば終わらない", () => {
+  const r = run({ a: lens("medium", "nit"), b: lens("high", "medium") }, [
+    { key: "same", problem: "p", members: [member("a", 0), member("b", 0)] },
+    { key: "nit", problem: "p", members: [member("a", 1)] },
+    { key: "lone", problem: "p", members: [member("b", 1)] },
+  ]);
+  expect(r.code).toBe(0);
+  expect(r.out.done).toBe(false);
+  expect(r.out.fix.map((g: { key: string; severity: string }) => [g.key, g.severity])).toEqual([["same", "high"]]);
+  expect(r.out.rest.map((g: { key: string }) => g.key)).toEqual(["lone", "nit"]); // 1 つの目だけの medium は直さない。重い順に並ぶ
+});
+
+test("同じ目が 2 回言っても、目の数は 1 と数え、medium は直さない。blocker と high が無ければ終わる", () => {
+  const r = run({ a: lens("medium", "medium") }, [{ key: "k", problem: "p", members: [member("a", 0), member("a", 1)] }]);
+  expect(r.out).toMatchObject({ done: true, fix: [], rest: [{ key: "k", severity: "medium", lenses: ["a"] }], not_seen: [] });
+});
+
+test("見終えていない目があれば、指摘が無くても終わらない", () => {
+  const r = run({ a: lens(), b: { status: "not-seen", reason: "r", scope: "s", findings: [] } }, []);
+  expect(r.out).toMatchObject({ done: false, not_seen: [{ lens: "b", status: "not-seen", reason: "r" }] });
+});
+
+test("束ねから落ちた指摘、2 つに入った指摘、無い指摘を指す束ねは、失敗させる", () => {
+  expect(run({ a: lens("nit") }, []).stderr).toContain("a #0 is in no group");
+  expect(
+    run({ a: lens("nit") }, [
+      { key: "x", problem: "p", members: [member("a", 0)] },
+      { key: "y", problem: "p", members: [member("a", 0)] },
+    ]).stderr,
+  ).toContain("in more than one group");
+  expect(run({ a: lens() }, [{ key: "x", problem: "p", members: [member("a", 0)] }]).stderr).toContain("does not exist");
+});

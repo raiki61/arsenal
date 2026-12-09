@@ -1,0 +1,106 @@
+# ワークフロー「画面の見た目を講評する」。画面を撮り、立場の違う役の目に並べて講評させ、同じ問題を束ね、直す物と終わりかを決める（1 回分）。
+# 読むだけで、見る物のファイルを書き換えない。画像は実行ごとのフォルダに置く。外へ出す操作はしない（開発ルール 3.5）。
+# 入力は、見る物と場面の一覧などの実物だけで、単独で起動できる（開発ルール 3.4）。
+# 目は、このワークフローの中に直に並べる（include:）。束ねは目ごとの出力を読み、直す物の選びは目ごとの出力と束ねの両方を読むので、同じ実行の中に置く。
+# 役を足す・減らすときは、役の部品とステップを足し引きし、ここで目のノードと、束ねと選びの with: の行を足し引きする。
+# 束ねた後の重さ（一番重い指摘に合わせる）、言った目の数、直す物、終わりかは、AI ではなくスクリプトが決める（開発ルール 5.2）。
+# 前の回に当てた直しを逆に戻す指摘の扱いは、繰り返しを作るときに足す（1 回分には、前の回が無い）。
+name: design-review
+description: >-
+  Review how a screen looks: take screenshots of an HTML page or URL in the given scenes, have five designer lenses
+  (chat product, developer tools, typography, visual consistency, first-time user) grade what they see without seeing each other's findings,
+  group the findings that name the same problem, and pick what to fix: every blocker and high group, and medium groups raised by two or more lenses.
+  Done when no blocker or high is left and every lens saw every image. Changes no file. Needs a Chrome-family browser on PATH.
+  Pass --input page=<absolute path of an HTML file, or a URL> and --input scenes=<absolute path of a JSON file:
+  [{"name": "top", "width": 1500, "height": 950, "run": "optional JavaScript run after the page loads"}]>.
+  Optional: --input constraints=<absolute path of a document listing what must not change>, --input reference=<absolute path of an image to match>.
+  Returns the groups to fix, the other groups, whether it is done, and the lenses that did not see every image, as JSON.
+inputs:
+  page: { description: "Absolute path of the HTML file to look at, or its URL." }
+  scenes: { description: "Absolute path of a JSON file listing the scenes to shoot." }
+  constraints: { default: "", description: "Absolute path of a document listing the constraints the changes must keep. Empty when there is none." }
+  reference: { default: "", description: "Absolute path of an image to compare with, such as a good screen of the same product. Empty when there is none." }
+returns: pick
+nodes:
+  - id: shoot
+    script: shoot
+    runtime: bun
+    with: { page: $INPUTS.page, scenes: $INPUTS.scenes }
+    output_format:
+      type: object
+      properties:
+        images:
+          type: array
+          items: { type: object, properties: { scene: { type: string }, path: { type: string } }, required: [scene, path] }
+      required: [images]
+
+  - id: chat-designer
+    include: step-chat-designer
+    depends_on: [shoot]
+    with: &look
+      input: |
+        ## 画像
+        $shoot.output
+
+        ## 見る物
+        $INPUTS.page
+
+        ## 制約
+        $INPUTS.constraints
+
+        ## 手本の画像
+        $INPUTS.reference
+  - id: devtools-designer
+    include: step-devtools-designer
+    depends_on: [shoot]
+    with: *look
+  - id: typographer
+    include: step-typographer
+    depends_on: [shoot]
+    with: *look
+  - id: consistency-designer
+    include: step-consistency-designer
+    depends_on: [shoot]
+    with: *look
+  - id: first-time-user
+    include: step-first-time-user
+    depends_on: [shoot]
+    with: *look
+
+  - id: merge
+    include: step-merge-findings
+    depends_on: [chat-designer, devtools-designer, typographer, consistency-designer, first-time-user]
+    with:
+      input: |
+        ## chat-designer
+        $chat-designer.output
+
+        ## devtools-designer
+        $devtools-designer.output
+
+        ## typographer
+        $typographer.output
+
+        ## consistency-designer
+        $consistency-designer.output
+
+        ## first-time-user
+        $first-time-user.output
+
+  - id: pick
+    script: pick-fixes
+    runtime: bun
+    depends_on: [merge]
+    with:
+      groups: $merge.output
+      lenses: >-
+        {"chat-designer": $chat-designer.output, "devtools-designer": $devtools-designer.output, "typographer": $typographer.output,
+        "consistency-designer": $consistency-designer.output, "first-time-user": $first-time-user.output}
+    output_format:
+      type: object
+      properties:
+        done: { type: boolean }
+        fix: { type: array, items: { type: object } }
+        rest: { type: array, items: { type: object } }
+        not_seen: { type: array, items: { type: object } }
+      required: [done, fix, rest, not_seen]

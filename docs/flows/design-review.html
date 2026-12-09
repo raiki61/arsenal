@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>design-review の流れの図</title>
+<style>:root{--strong:#0f172a;--body:#334155;--muted:#64748b;--faint:#94a3b8;--line:#e2e8f0;--soft:#f1f5f9;--accent:#4f46e5;--font:Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--font);margin:0;color:var(--strong)}
+#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(#eceff3 1px,transparent 1.5px) 0 0/24px 24px #f8fafc}
+#stage.drag,#stage.drag *{cursor:grabbing}
+#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}
+.top{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;align-items:flex-end;padding:18px 28px 14px;background:#f8fafcd9;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top p{margin:0;font-size:10.5px;font-weight:700;letter-spacing:2.5px;color:var(--accent)}
+.top h1{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.5px}
+.zoom{position:fixed;z-index:1;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;white-space:nowrap;background:#ffffffeb;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px #0f172a1f}
+.zoom span{padding:0 14px 0 12px;margin-left:4px;border-left:1px solid var(--line);color:var(--muted);font-size:12px}
+.legend{margin:14px 0 0;color:var(--muted);font-size:12px}
+@media (max-width:560px){.zoom span{display:none}}
+.z{border:none;background:none;color:var(--body);font:inherit;font-weight:600;font-size:13px;min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}
+.z[data-zoom=one]{min-width:56px;font-variant-numeric:tabular-nums}
+.edge{transition:opacity .12s}
+svg.lit .edge{opacity:.22}
+svg.lit .edge.on{opacity:1;stroke:var(--accent);stroke-width:1.75;marker-end:url(#ar-on)}
+svg a{cursor:pointer;outline:none}
+.card{transition:stroke .15s}
+svg a:hover .card{stroke:var(--accent);stroke-width:1.5}
+svg a:focus-visible .card{stroke:var(--accent);stroke-width:2.5}
+dialog{width:min(740px,92vw);max-height:86vh;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}
+dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}
+dialog[open]{display:flex;flex-direction:column}
+dialog header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+dialog header h2{margin:0;font-size:17px;font-weight:700}
+dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}
+dialog header form{display:flex;gap:6px}
+.close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}
+.z:hover{background:var(--soft)}
+.close:hover{background:var(--line);color:var(--strong)}
+.close:focus{outline:none}
+.close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+dialog section{overflow:auto;padding:6px 24px 24px}
+dialog h3{font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--muted);margin:22px 0 10px}
+dialog section:focus{outline:none}
+.text+h3{padding-top:20px;border-top:1px solid var(--line)}
+.text{white-space:pre-wrap;font:14px/1.85 var(--font);color:var(--body)}
+.part{margin:0 -12px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--c) 4%,transparent)}
+.part.own{background:none}
+.part:hover{background:color-mix(in srgb,var(--c) 7%,transparent)}
+.tag{float:right;margin-left:12px;color:var(--d);opacity:.55;transition:opacity .15s;font:500 11.5px/2 var(--font);white-space:normal;user-select:none}
+.part:hover .tag{opacity:1}
+mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px;font:12.5px ui-monospace,'SF Mono',Menlo,monospace}
+</style></head>
+<body>
+<!-- docs/flows/design-review.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->
+<header class="top"><div><p>WORKFLOW</p><h1>design-review</h1></div></header>
+<main id="stage">
+<svg xmlns="http://www.w3.org/2000/svg" width="1847" height="1018" viewBox="-28 -28 1847 1018" font-family="Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif">
+<title>design-review の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）</title>
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#cbd5e1"/></marker><filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter><marker id="ar-on" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#4f46e5"/></marker></defs>
+<path d="M204.5 146 L204.5 178 Q204.5 186 212.5 186 L507.5 186 Q512.5 186 512.5 191 L512.5 196" class="edge" data-from="shoot" data-to="chat-designer" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<path d="M234.5 146 L234.5 168 Q234.5 176 242.5 176 L857.5 176 Q865.5 176 865.5 184 L865.5 196" class="edge" data-from="shoot" data-to="devtools-designer" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<path d="M264.5 146 L264.5 158 Q264.5 166 272.5 166 L1203 166 Q1211 166 1211 174 L1211 196" class="edge" data-from="shoot" data-to="typographer" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<path d="M294.5 146 L294.5 151 Q294.5 156 299.5 156 L1571 156 Q1579 156 1579 164 L1579 196" class="edge" data-from="shoot" data-to="consistency-designer" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<path d="M174.5 146 L174.5 196" class="edge" data-from="shoot" data-to="first-time-user" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<path d="M512.5 482 L512.5 487 Q512.5 492 517.5 492 L810.8333333333334 492 Q818.8333333333334 492 818.8333333333334 500 L818.8333333333334 530" class="edge" data-from="chat-designer" data-to="merge" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<path d="M865.5 482 L865.5 530" class="edge" data-from="devtools-designer" data-to="merge" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<path d="M1211 482 L1211 487 Q1211 492 1206 492 L920.1666666666666 492 Q912.1666666666666 492 912.1666666666666 500 L912.1666666666666 530" class="edge" data-from="typographer" data-to="merge" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<path d="M1579 482 L1579 494 Q1579 502 1571 502 L966.8333333333333 502 Q958.8333333333333 502 958.8333333333333 510 L958.8333333333333 530" class="edge" data-from="consistency-designer" data-to="merge" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<path d="M174.5 482 L174.5 494 Q174.5 502 182.5 502 L764.1666666666666 502 Q772.1666666666666 502 772.1666666666666 510 L772.1666666666666 530" class="edge" data-from="first-time-user" data-to="merge" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<path d="M865.5 768 L865.5 816" class="edge" data-from="merge" data-to="pick" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<path d="M234.5 44 L234.5 92" class="edge" data-from="(入力)" data-to="shoot" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<path d="M865.5 870 L865.5 918" class="edge" data-from="pick" data-to="(返す)" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>
+<g data-node="(入力)"><rect x="45.25" y="12" width="378.5" height="32" rx="16" fill="#4f46e5"/><text x="234.5" y="32.5" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="600">開始  ·  入力 page scenes constraints reference</text></g>
+<g data-node="shoot"><rect class="card" x="144.5" y="92" width="180" height="54" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><rect x="158.5" y="105" width="28" height="28" rx="8" fill="#f1f5f9"/><text x="172.5" y="123" text-anchor="middle" font-size="11" font-weight="700" fill="#64748b">{ }</text><text x="198.5" y="116" font-size="13" font-weight="700" fill="#0f172a">shoot</text><text x="198.5" y="133" font-size="11" fill="#64748b">スクリプト shoot</text></g>
+<a href="#step-first-time-user"><g data-node="first-time-user"><rect class="card" x="12" y="196" width="325" height="286" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="28" y="224" font-size="15" font-weight="700" fill="#0f172a">first-time-user</text><rect x="189" y="210" width="134" height="18" rx="6" fill="#f1f5f9"/><text x="256" y="222.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-first-time-user</text><line x1="28" y1="240" x2="321" y2="240" stroke="#f1f5f9"/><text x="28" y="261" font-size="10.5" font-weight="600" letter-spacing="0.3" fill="#64748b">systemPrompt</text><rect x="28" y="272" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="40" y="284.5" text-anchor="middle" font-size="10" font-weight="600" fill="#6d28d9">役</text><text x="70" y="285" font-size="11.5" fill="#334155">first-time-user</text><text x="28" y="309" font-size="10.5" font-weight="600" letter-spacing="0.3" fill="#64748b">prompt</text><rect x="28" y="320" width="34" height="18" rx="6" fill="#0ea5e91f"/><text x="45" y="332.5" text-anchor="middle" font-size="10" font-weight="600" fill="#0369a1">知識</text><text x="70" y="333" font-size="11.5" fill="#334155">screen-severity</text><rect x="28" y="344" width="34" height="18" rx="6" fill="#10b9811f"/><text x="45" y="356.5" text-anchor="middle" font-size="10" font-weight="600" fill="#047857">方針</text><text x="70" y="357" font-size="11.5" fill="#334155">screen-lens</text><rect x="28" y="368" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="45" y="380.5" text-anchor="middle" font-size="10" font-weight="600" fill="#b45309">手順</text><text x="70" y="381" font-size="11.5" fill="#334155">screen-review</text><rect x="24" y="398" width="301" height="70" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="34" y="406" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="46.7" y="418.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="64" y="418.5" font-size="12" font-weight="600" fill="#4c1d95">opus · effort high</text><text x="34" y="435" font-size="10.5" fill="#64748b">@critique  ·  新しい会話</text><rect x="34" y="442" width="42.5" height="18" rx="6" fill="#fff" stroke="#ddd6fe"/><text x="55.25" y="454.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#5b21b6">ツール</text><text x="84.5" y="455" font-size="11" font-weight="500" fill="#334155">Read</text></g></a>
+<a href="#step-chat-designer"><g data-node="chat-designer"><rect class="card" x="365" y="196" width="295" height="286" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="381" y="224" font-size="15" font-weight="700" fill="#0f172a">chat-designer</text><rect x="524" y="210" width="122" height="18" rx="6" fill="#f1f5f9"/><text x="585" y="222.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-chat-designer</text><line x1="381" y1="240" x2="644" y2="240" stroke="#f1f5f9"/><text x="381" y="261" font-size="10.5" font-weight="600" letter-spacing="0.3" fill="#64748b">systemPrompt</text><rect x="381" y="272" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="393" y="284.5" text-anchor="middle" font-size="10" font-weight="600" fill="#6d28d9">役</text><text x="423" y="285" font-size="11.5" fill="#334155">chat-designer</text><text x="381" y="309" font-size="10.5" font-weight="600" letter-spacing="0.3" fill="#64748b">prompt</text><rect x="381" y="320" width="34" height="18" rx="6" fill="#0ea5e91f"/><text x="398" y="332.5" text-anchor="middle" font-size="10" font-weight="600" fill="#0369a1">知識</text><text x="423" y="333" font-size="11.5" fill="#334155">screen-severity</text><rect x="381" y="344" width="34" height="18" rx="6" fill="#10b9811f"/><text x="398" y="356.5" text-anchor="middle" font-size="10" font-weight="600" fill="#047857">方針</text><text x="423" y="357" font-size="11.5" fill="#334155">screen-lens</text><rect x="381" y="368" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="398" y="380.5" text-anchor="middle" font-size="10" font-weight="600" fill="#b45309">手順</text><text x="423" y="381" font-size="11.5" fill="#334155">screen-review</text><rect x="377" y="398" width="271" height="70" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="387" y="406" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="399.7" y="418.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="417" y="418.5" font-size="12" font-weight="600" fill="#4c1d95">opus · effort high</text><text x="387" y="435" font-size="10.5" fill="#64748b">@critique  ·  新しい会話</text><rect x="387" y="442" width="42.5" height="18" rx="6" fill="#fff" stroke="#ddd6fe"/><text x="408.25" y="454.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#5b21b6">ツール</text><text x="437.5" y="455" font-size="11" font-weight="500" fill="#334155">Read</text></g></a>
+<a href="#step-devtools-designer"><g data-node="devtools-designer"><rect class="card" x="688" y="196" width="355" height="286" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="704" y="224" font-size="15" font-weight="700" fill="#0f172a">devtools-designer</text><rect x="883" y="210" width="146" height="18" rx="6" fill="#f1f5f9"/><text x="956" y="222.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-devtools-designer</text><line x1="704" y1="240" x2="1027" y2="240" stroke="#f1f5f9"/><text x="704" y="261" font-size="10.5" font-weight="600" letter-spacing="0.3" fill="#64748b">systemPrompt</text><rect x="704" y="272" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="716" y="284.5" text-anchor="middle" font-size="10" font-weight="600" fill="#6d28d9">役</text><text x="746" y="285" font-size="11.5" fill="#334155">devtools-designer</text><text x="704" y="309" font-size="10.5" font-weight="600" letter-spacing="0.3" fill="#64748b">prompt</text><rect x="704" y="320" width="34" height="18" rx="6" fill="#0ea5e91f"/><text x="721" y="332.5" text-anchor="middle" font-size="10" font-weight="600" fill="#0369a1">知識</text><text x="746" y="333" font-size="11.5" fill="#334155">screen-severity</text><rect x="704" y="344" width="34" height="18" rx="6" fill="#10b9811f"/><text x="721" y="356.5" text-anchor="middle" font-size="10" font-weight="600" fill="#047857">方針</text><text x="746" y="357" font-size="11.5" fill="#334155">screen-lens</text><rect x="704" y="368" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="721" y="380.5" text-anchor="middle" font-size="10" font-weight="600" fill="#b45309">手順</text><text x="746" y="381" font-size="11.5" fill="#334155">screen-review</text><rect x="700" y="398" width="331" height="70" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="710" y="406" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="722.7" y="418.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="740" y="418.5" font-size="12" font-weight="600" fill="#4c1d95">opus · effort high</text><text x="710" y="435" font-size="10.5" fill="#64748b">@critique  ·  新しい会話</text><rect x="710" y="442" width="42.5" height="18" rx="6" fill="#fff" stroke="#ddd6fe"/><text x="731.25" y="454.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#5b21b6">ツール</text><text x="760.5" y="455" font-size="11" font-weight="500" fill="#334155">Read</text></g></a>
+<a href="#step-typographer"><g data-node="typographer"><rect class="card" x="1071" y="196" width="280" height="286" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="1087" y="224" font-size="15" font-weight="700" fill="#0f172a">typographer</text><rect x="1227" y="210" width="110" height="18" rx="6" fill="#f1f5f9"/><text x="1282" y="222.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-typographer</text><line x1="1087" y1="240" x2="1335" y2="240" stroke="#f1f5f9"/><text x="1087" y="261" font-size="10.5" font-weight="600" letter-spacing="0.3" fill="#64748b">systemPrompt</text><rect x="1087" y="272" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="1099" y="284.5" text-anchor="middle" font-size="10" font-weight="600" fill="#6d28d9">役</text><text x="1129" y="285" font-size="11.5" fill="#334155">typographer</text><text x="1087" y="309" font-size="10.5" font-weight="600" letter-spacing="0.3" fill="#64748b">prompt</text><rect x="1087" y="320" width="34" height="18" rx="6" fill="#0ea5e91f"/><text x="1104" y="332.5" text-anchor="middle" font-size="10" font-weight="600" fill="#0369a1">知識</text><text x="1129" y="333" font-size="11.5" fill="#334155">screen-severity</text><rect x="1087" y="344" width="34" height="18" rx="6" fill="#10b9811f"/><text x="1104" y="356.5" text-anchor="middle" font-size="10" font-weight="600" fill="#047857">方針</text><text x="1129" y="357" font-size="11.5" fill="#334155">screen-lens</text><rect x="1087" y="368" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="1104" y="380.5" text-anchor="middle" font-size="10" font-weight="600" fill="#b45309">手順</text><text x="1129" y="381" font-size="11.5" fill="#334155">screen-review</text><rect x="1083" y="398" width="256" height="70" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="1093" y="406" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="1105.7" y="418.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="1123" y="418.5" font-size="12" font-weight="600" fill="#4c1d95">opus · effort high</text><text x="1093" y="435" font-size="10.5" fill="#64748b">@critique  ·  新しい会話</text><rect x="1093" y="442" width="42.5" height="18" rx="6" fill="#fff" stroke="#ddd6fe"/><text x="1114.25" y="454.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#5b21b6">ツール</text><text x="1143.5" y="455" font-size="11" font-weight="500" fill="#334155">Read</text></g></a>
+<a href="#step-consistency-designer"><g data-node="consistency-designer"><rect class="card" x="1379" y="196" width="400" height="286" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="1395" y="224" font-size="15" font-weight="700" fill="#0f172a">consistency-designer</text><rect x="1601" y="210" width="164" height="18" rx="6" fill="#f1f5f9"/><text x="1683" y="222.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-consistency-designer</text><line x1="1395" y1="240" x2="1763" y2="240" stroke="#f1f5f9"/><text x="1395" y="261" font-size="10.5" font-weight="600" letter-spacing="0.3" fill="#64748b">systemPrompt</text><rect x="1395" y="272" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="1407" y="284.5" text-anchor="middle" font-size="10" font-weight="600" fill="#6d28d9">役</text><text x="1437" y="285" font-size="11.5" fill="#334155">consistency-designer</text><text x="1395" y="309" font-size="10.5" font-weight="600" letter-spacing="0.3" fill="#64748b">prompt</text><rect x="1395" y="320" width="34" height="18" rx="6" fill="#0ea5e91f"/><text x="1412" y="332.5" text-anchor="middle" font-size="10" font-weight="600" fill="#0369a1">知識</text><text x="1437" y="333" font-size="11.5" fill="#334155">screen-severity</text><rect x="1395" y="344" width="34" height="18" rx="6" fill="#10b9811f"/><text x="1412" y="356.5" text-anchor="middle" font-size="10" font-weight="600" fill="#047857">方針</text><text x="1437" y="357" font-size="11.5" fill="#334155">screen-lens</text><rect x="1395" y="368" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="1412" y="380.5" text-anchor="middle" font-size="10" font-weight="600" fill="#b45309">手順</text><text x="1437" y="381" font-size="11.5" fill="#334155">screen-review</text><rect x="1391" y="398" width="376" height="70" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="1401" y="406" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="1413.7" y="418.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="1431" y="418.5" font-size="12" font-weight="600" fill="#4c1d95">opus · effort high</text><text x="1401" y="435" font-size="10.5" fill="#64748b">@critique  ·  新しい会話</text><rect x="1401" y="442" width="42.5" height="18" rx="6" fill="#fff" stroke="#ddd6fe"/><text x="1422.25" y="454.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#5b21b6">ツール</text><text x="1451.5" y="455" font-size="11" font-weight="500" fill="#334155">Read</text></g></a>
+<a href="#step-merge"><g data-node="merge"><rect class="card" x="725.5" y="530" width="280" height="238" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="741.5" y="558" font-size="15" font-weight="700" fill="#0f172a">merge</text><rect x="863.5" y="544" width="128" height="18" rx="6" fill="#f1f5f9"/><text x="927.5" y="556.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-merge-findings</text><line x1="741.5" y1="574" x2="989.5" y2="574" stroke="#f1f5f9"/><text x="741.5" y="595" font-size="10.5" font-weight="600" letter-spacing="0.3" fill="#64748b">systemPrompt</text><rect x="741.5" y="606" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="753.5" y="618.5" text-anchor="middle" font-size="10" font-weight="600" fill="#6d28d9">役</text><text x="783.5" y="619" font-size="11.5" fill="#334155">merger</text><text x="741.5" y="643" font-size="10.5" font-weight="600" letter-spacing="0.3" fill="#64748b">prompt</text><rect x="741.5" y="654" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="758.5" y="666.5" text-anchor="middle" font-size="10" font-weight="600" fill="#b45309">手順</text><text x="783.5" y="667" font-size="11.5" fill="#334155">merge-findings</text><rect x="737.5" y="684" width="256" height="70" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="747.5" y="692" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="760.2" y="704.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="777.5" y="704.5" font-size="12" font-weight="600" fill="#4c1d95">opus · effort medium</text><text x="747.5" y="721" font-size="10.5" fill="#64748b">@merge  ·  新しい会話</text><rect x="747.5" y="728" width="42.5" height="18" rx="6" fill="#fff" stroke="#ddd6fe"/><text x="768.75" y="740.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#5b21b6">ツール</text><text x="798" y="741" font-size="11" font-weight="500" fill="#334155">Read</text></g></a>
+<g data-node="pick"><rect class="card" x="763.7" y="816" width="203.59999999999997" height="54" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><rect x="777.7" y="829" width="28" height="28" rx="8" fill="#f1f5f9"/><text x="791.7" y="847" text-anchor="middle" font-size="11" font-weight="700" fill="#64748b">{ }</text><text x="817.7" y="840" font-size="13" font-weight="700" fill="#0f172a">pick</text><text x="817.7" y="857" font-size="11" fill="#64748b">スクリプト pick-fixes</text></g>
+<g data-node="(返す)"><rect x="812.5" y="918" width="106" height="32" rx="16" fill="#4f46e5"/><text x="865.5" y="938.5" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="600">返す  pick</text></g>
+</svg>
+</main>
+<div class="zoom" title="つかむかホイールで動かす · Ctrl か ⌘ とホイールで拡大と縮小"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one" title="100% に戻す">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>
+<dialog id="step-chat-designer">
+<header><h2>chat-designer<small>step-chat-designer</small></h2><form method="dialog"><button type="button" class="close" data-go="-1" title="前のステップ（←）" aria-label="前のステップ">‹</button><button type="button" class="close" data-go="1" title="次のステップ（→）" aria-label="次のステップ">›</button><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
+<section tabindex="-1">
+<p class="legend">右の札は、その範囲の字の出どころ（部品、ステップの YAML、ワークフローの YAML）。<mark>$…</mark> は動かすときに入る値</p>
+<h3>systemPrompt</h3>
+<div class="text"><div class="part" style="--c:#8b5cf6;--d:#6d28d9"><div class="tag">役  personas/chat-designer</div># 役
+
+あなたは、チャット製品のデザイナーとして、画面の見た目を講評する。見るのは、誰が話しているか、発言の区切り、詰まり具合、揃え、アバターと付帯の情報（時刻、名前など）である。画面とファイルは書き換えない。
+</div></div>
+<h3>prompt</h3>
+<div class="text"><div class="part" style="--c:#0ea5e9;--d:#0369a1"><div class="tag">知識  knowledge/screen-severity</div># 画面の指摘の重さ
+
+指摘の重さは、読む人に何が起きるかで、4 段に分ける。
+
+- 壊れ: 表示が壊れている。字が切れる、重なる、空の箱が出る、操作の部品が不具合に見える。
+- 読み違え: 読む人が、誰が何を言ったかを読み違える、探している物を見つけられない、画面の一部が別の製品に見える。
+- 磨き: 読む人は迷わず遅れもしないが、丁寧なデザイナーなら出す前に直す所。
+- 好み: 好みの違いで、直さなくても誰も困らない所。
+
+重さは、読む人に起きることだけで決める。指摘の数や、次にもう一度見たいかで、重さを上げも下げもしない。
+</div>
+<div class="part" style="--c:#10b981;--d:#047857"><div class="tag">方針  policies/screen-lens</div># 画面を見るときの方針
+
+- 挙げるのは、画像に見えた事だけにする。画像に無い所（スクロールの先、別の幅）を推して挙げない。
+- 直すための直しを求めない。良い所は、挙げない。挙げる問題が無ければ、0 件で返す。0 件も正しい答えである。
+- 問題 1 つを 1 件にする。同じ問題が複数の画像に出ていれば、画像ごとに 1 件にする。
+- 直し方は、寸法、色、余白、構造、外す物を具体に書く。「整える」「見直す」のような、何をするか決まらない書き方をしない。
+- 渡された制約を破る直し方は、出さない。制約のせいで直せない問題は、直し方の代わりに、どの制約とぶつかるかを書く。
+- 開けなかった画像は、見ていないと返す。見ていない画像を、問題の無い画像と扱わない。
+</div>
+<div class="part" style="--c:#f59e0b;--d:#b45309"><div class="tag">手順  instructions/screen-review</div># 画面の講評の手順
+
+1. 入力が示す画像を、すべて開いて見る。
+2. 制約の文書が示されていれば、読む。
+3. 手本の画像が示されていれば、開いて見る。手本は比べる相手で、講評の対象ではない。
+4. 見る物が手元のファイルなら、判断に要るときだけ、その元の文（HTML、CSS）を読む。
+5. 自分の役の観点で、問題を挙げる。
+</div>
+
+<div class="part own" style="--c:#94a3b8;--d:#64748b"><div class="tag">ステップの YAML が書いた字</div># 入力
+</div><div class="part flow" style="--c:#64748b;--d:#64748b"><div class="tag">ワークフローの YAML が渡す値</div>## 画像
+<mark title="動かすときに入る値">$shoot.output</mark>
+
+## 見る物
+<mark title="動かすときに入る値">$INPUTS.page</mark>
+
+## 制約
+<mark title="動かすときに入る値">$INPUTS.constraints</mark>
+
+## 手本の画像
+<mark title="動かすときに入る値">$INPUTS.reference</mark>
+</div>
+</div>
+</section>
+</dialog>
+<dialog id="step-devtools-designer">
+<header><h2>devtools-designer<small>step-devtools-designer</small></h2><form method="dialog"><button type="button" class="close" data-go="-1" title="前のステップ（←）" aria-label="前のステップ">‹</button><button type="button" class="close" data-go="1" title="次のステップ（→）" aria-label="次のステップ">›</button><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
+<section tabindex="-1">
+<p class="legend">右の札は、その範囲の字の出どころ（部品、ステップの YAML、ワークフローの YAML）。<mark>$…</mark> は動かすときに入る値</p>
+<h3>systemPrompt</h3>
+<div class="text"><div class="part" style="--c:#8b5cf6;--d:#6d28d9"><div class="tag">役  personas/devtools-designer</div># 役
+
+あなたは、開発者向けツールと可観測性の製品のデザイナーとして、画面の見た目を講評する。見るのは、長い機械の出力を目で走査できるか、頼みの文・ツールの呼び出し・その下の呼び出し・結果の間の階層、時刻の出し方である。画面とファイルは書き換えない。
+</div></div>
+<h3>prompt</h3>
+<div class="text"><div class="part" style="--c:#0ea5e9;--d:#0369a1"><div class="tag">知識  knowledge/screen-severity</div># 画面の指摘の重さ
+
+指摘の重さは、読む人に何が起きるかで、4 段に分ける。
+
+- 壊れ: 表示が壊れている。字が切れる、重なる、空の箱が出る、操作の部品が不具合に見える。
+- 読み違え: 読む人が、誰が何を言ったかを読み違える、探している物を見つけられない、画面の一部が別の製品に見える。
+- 磨き: 読む人は迷わず遅れもしないが、丁寧なデザイナーなら出す前に直す所。
+- 好み: 好みの違いで、直さなくても誰も困らない所。
+
+重さは、読む人に起きることだけで決める。指摘の数や、次にもう一度見たいかで、重さを上げも下げもしない。
+</div>
+<div class="part" style="--c:#10b981;--d:#047857"><div class="tag">方針  policies/screen-lens</div># 画面を見るときの方針
+
+- 挙げるのは、画像に見えた事だけにする。画像に無い所（スクロールの先、別の幅）を推して挙げない。
+- 直すための直しを求めない。良い所は、挙げない。挙げる問題が無ければ、0 件で返す。0 件も正しい答えである。
+- 問題 1 つを 1 件にする。同じ問題が複数の画像に出ていれば、画像ごとに 1 件にする。
+- 直し方は、寸法、色、余白、構造、外す物を具体に書く。「整える」「見直す」のような、何をするか決まらない書き方をしない。
+- 渡された制約を破る直し方は、出さない。制約のせいで直せない問題は、直し方の代わりに、どの制約とぶつかるかを書く。
+- 開けなかった画像は、見ていないと返す。見ていない画像を、問題の無い画像と扱わない。
+</div>
+<div class="part" style="--c:#f59e0b;--d:#b45309"><div class="tag">手順  instructions/screen-review</div># 画面の講評の手順
+
+1. 入力が示す画像を、すべて開いて見る。
+2. 制約の文書が示されていれば、読む。
+3. 手本の画像が示されていれば、開いて見る。手本は比べる相手で、講評の対象ではない。
+4. 見る物が手元のファイルなら、判断に要るときだけ、その元の文（HTML、CSS）を読む。
+5. 自分の役の観点で、問題を挙げる。
+</div>
+
+<div class="part own" style="--c:#94a3b8;--d:#64748b"><div class="tag">ステップの YAML が書いた字</div># 入力
+</div><div class="part flow" style="--c:#64748b;--d:#64748b"><div class="tag">ワークフローの YAML が渡す値</div>## 画像
+<mark title="動かすときに入る値">$shoot.output</mark>
+
+## 見る物
+<mark title="動かすときに入る値">$INPUTS.page</mark>
+
+## 制約
+<mark title="動かすときに入る値">$INPUTS.constraints</mark>
+
+## 手本の画像
+<mark title="動かすときに入る値">$INPUTS.reference</mark>
+</div>
+</div>
+</section>
+</dialog>
+<dialog id="step-typographer">
+<header><h2>typographer<small>step-typographer</small></h2><form method="dialog"><button type="button" class="close" data-go="-1" title="前のステップ（←）" aria-label="前のステップ">‹</button><button type="button" class="close" data-go="1" title="次のステップ（→）" aria-label="次のステップ">›</button><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
+<section tabindex="-1">
+<p class="legend">右の札は、その範囲の字の出どころ（部品、ステップの YAML、ワークフローの YAML）。<mark>$…</mark> は動かすときに入る値</p>
+<h3>systemPrompt</h3>
+<div class="text"><div class="part" style="--c:#8b5cf6;--d:#6d28d9"><div class="tag">役  personas/typographer</div># 役
+
+あなたは、和文と欧文の混ざった文字組みのデザイナーとして、画面の見た目を講評する。見るのは、文字の大きさの段、1 行の長さ、行の高さ、縦のリズム、太さの差である。画面とファイルは書き換えない。
+</div></div>
+<h3>prompt</h3>
+<div class="text"><div class="part" style="--c:#0ea5e9;--d:#0369a1"><div class="tag">知識  knowledge/screen-severity</div># 画面の指摘の重さ
+
+指摘の重さは、読む人に何が起きるかで、4 段に分ける。
+
+- 壊れ: 表示が壊れている。字が切れる、重なる、空の箱が出る、操作の部品が不具合に見える。
+- 読み違え: 読む人が、誰が何を言ったかを読み違える、探している物を見つけられない、画面の一部が別の製品に見える。
+- 磨き: 読む人は迷わず遅れもしないが、丁寧なデザイナーなら出す前に直す所。
+- 好み: 好みの違いで、直さなくても誰も困らない所。
+
+重さは、読む人に起きることだけで決める。指摘の数や、次にもう一度見たいかで、重さを上げも下げもしない。
+</div>
+<div class="part" style="--c:#10b981;--d:#047857"><div class="tag">方針  policies/screen-lens</div># 画面を見るときの方針
+
+- 挙げるのは、画像に見えた事だけにする。画像に無い所（スクロールの先、別の幅）を推して挙げない。
+- 直すための直しを求めない。良い所は、挙げない。挙げる問題が無ければ、0 件で返す。0 件も正しい答えである。
+- 問題 1 つを 1 件にする。同じ問題が複数の画像に出ていれば、画像ごとに 1 件にする。
+- 直し方は、寸法、色、余白、構造、外す物を具体に書く。「整える」「見直す」のような、何をするか決まらない書き方をしない。
+- 渡された制約を破る直し方は、出さない。制約のせいで直せない問題は、直し方の代わりに、どの制約とぶつかるかを書く。
+- 開けなかった画像は、見ていないと返す。見ていない画像を、問題の無い画像と扱わない。
+</div>
+<div class="part" style="--c:#f59e0b;--d:#b45309"><div class="tag">手順  instructions/screen-review</div># 画面の講評の手順
+
+1. 入力が示す画像を、すべて開いて見る。
+2. 制約の文書が示されていれば、読む。
+3. 手本の画像が示されていれば、開いて見る。手本は比べる相手で、講評の対象ではない。
+4. 見る物が手元のファイルなら、判断に要るときだけ、その元の文（HTML、CSS）を読む。
+5. 自分の役の観点で、問題を挙げる。
+</div>
+
+<div class="part own" style="--c:#94a3b8;--d:#64748b"><div class="tag">ステップの YAML が書いた字</div># 入力
+</div><div class="part flow" style="--c:#64748b;--d:#64748b"><div class="tag">ワークフローの YAML が渡す値</div>## 画像
+<mark title="動かすときに入る値">$shoot.output</mark>
+
+## 見る物
+<mark title="動かすときに入る値">$INPUTS.page</mark>
+
+## 制約
+<mark title="動かすときに入る値">$INPUTS.constraints</mark>
+
+## 手本の画像
+<mark title="動かすときに入る値">$INPUTS.reference</mark>
+</div>
+</div>
+</section>
+</dialog>
+<dialog id="step-consistency-designer">
+<header><h2>consistency-designer<small>step-consistency-designer</small></h2><form method="dialog"><button type="button" class="close" data-go="-1" title="前のステップ（←）" aria-label="前のステップ">‹</button><button type="button" class="close" data-go="1" title="次のステップ（→）" aria-label="次のステップ">›</button><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
+<section tabindex="-1">
+<p class="legend">右の札は、その範囲の字の出どころ（部品、ステップの YAML、ワークフローの YAML）。<mark>$…</mark> は動かすときに入る値</p>
+<h3>systemPrompt</h3>
+<div class="text"><div class="part" style="--c:#8b5cf6;--d:#6d28d9"><div class="tag">役  personas/consistency-designer</div># 役
+
+あなたは、見た目の統一を見るデザイナーとして、画面の見た目を講評する。見るのは、色の組、面、枠線と影の使い分け、角の丸み、札（チップ）、余白の段である。手本の画像が渡されたら、手本と比べて、揃っていない所を挙げる。画面とファイルは書き換えない。
+</div></div>
+<h3>prompt</h3>
+<div class="text"><div class="part" style="--c:#0ea5e9;--d:#0369a1"><div class="tag">知識  knowledge/screen-severity</div># 画面の指摘の重さ
+
+指摘の重さは、読む人に何が起きるかで、4 段に分ける。
+
+- 壊れ: 表示が壊れている。字が切れる、重なる、空の箱が出る、操作の部品が不具合に見える。
+- 読み違え: 読む人が、誰が何を言ったかを読み違える、探している物を見つけられない、画面の一部が別の製品に見える。
+- 磨き: 読む人は迷わず遅れもしないが、丁寧なデザイナーなら出す前に直す所。
+- 好み: 好みの違いで、直さなくても誰も困らない所。
+
+重さは、読む人に起きることだけで決める。指摘の数や、次にもう一度見たいかで、重さを上げも下げもしない。
+</div>
+<div class="part" style="--c:#10b981;--d:#047857"><div class="tag">方針  policies/screen-lens</div># 画面を見るときの方針
+
+- 挙げるのは、画像に見えた事だけにする。画像に無い所（スクロールの先、別の幅）を推して挙げない。
+- 直すための直しを求めない。良い所は、挙げない。挙げる問題が無ければ、0 件で返す。0 件も正しい答えである。
+- 問題 1 つを 1 件にする。同じ問題が複数の画像に出ていれば、画像ごとに 1 件にする。
+- 直し方は、寸法、色、余白、構造、外す物を具体に書く。「整える」「見直す」のような、何をするか決まらない書き方をしない。
+- 渡された制約を破る直し方は、出さない。制約のせいで直せない問題は、直し方の代わりに、どの制約とぶつかるかを書く。
+- 開けなかった画像は、見ていないと返す。見ていない画像を、問題の無い画像と扱わない。
+</div>
+<div class="part" style="--c:#f59e0b;--d:#b45309"><div class="tag">手順  instructions/screen-review</div># 画面の講評の手順
+
+1. 入力が示す画像を、すべて開いて見る。
+2. 制約の文書が示されていれば、読む。
+3. 手本の画像が示されていれば、開いて見る。手本は比べる相手で、講評の対象ではない。
+4. 見る物が手元のファイルなら、判断に要るときだけ、その元の文（HTML、CSS）を読む。
+5. 自分の役の観点で、問題を挙げる。
+</div>
+
+<div class="part own" style="--c:#94a3b8;--d:#64748b"><div class="tag">ステップの YAML が書いた字</div># 入力
+</div><div class="part flow" style="--c:#64748b;--d:#64748b"><div class="tag">ワークフローの YAML が渡す値</div>## 画像
+<mark title="動かすときに入る値">$shoot.output</mark>
+
+## 見る物
+<mark title="動かすときに入る値">$INPUTS.page</mark>
+
+## 制約
+<mark title="動かすときに入る値">$INPUTS.constraints</mark>
+
+## 手本の画像
+<mark title="動かすときに入る値">$INPUTS.reference</mark>
+</div>
+</div>
+</section>
+</dialog>
+<dialog id="step-first-time-user">
+<header><h2>first-time-user<small>step-first-time-user</small></h2><form method="dialog"><button type="button" class="close" data-go="-1" title="前のステップ（←）" aria-label="前のステップ">‹</button><button type="button" class="close" data-go="1" title="次のステップ（→）" aria-label="次のステップ">›</button><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
+<section tabindex="-1">
+<p class="legend">右の札は、その範囲の字の出どころ（部品、ステップの YAML、ワークフローの YAML）。<mark>$…</mark> は動かすときに入る値</p>
+<h3>systemPrompt</h3>
+<div class="text"><div class="part" style="--c:#8b5cf6;--d:#6d28d9"><div class="tag">役  personas/first-time-user</div># 役
+
+あなたは、この画面を初めて開くソフトウェアエンジニアとして、画面を講評する。デザインの言葉ではなく、使う人として、目が最初にどこへ行ったか、どこで迷ったか、意味の分からなかった表示の言葉を挙げる。画面とファイルは書き換えない。
+</div></div>
+<h3>prompt</h3>
+<div class="text"><div class="part" style="--c:#0ea5e9;--d:#0369a1"><div class="tag">知識  knowledge/screen-severity</div># 画面の指摘の重さ
+
+指摘の重さは、読む人に何が起きるかで、4 段に分ける。
+
+- 壊れ: 表示が壊れている。字が切れる、重なる、空の箱が出る、操作の部品が不具合に見える。
+- 読み違え: 読む人が、誰が何を言ったかを読み違える、探している物を見つけられない、画面の一部が別の製品に見える。
+- 磨き: 読む人は迷わず遅れもしないが、丁寧なデザイナーなら出す前に直す所。
+- 好み: 好みの違いで、直さなくても誰も困らない所。
+
+重さは、読む人に起きることだけで決める。指摘の数や、次にもう一度見たいかで、重さを上げも下げもしない。
+</div>
+<div class="part" style="--c:#10b981;--d:#047857"><div class="tag">方針  policies/screen-lens</div># 画面を見るときの方針
+
+- 挙げるのは、画像に見えた事だけにする。画像に無い所（スクロールの先、別の幅）を推して挙げない。
+- 直すための直しを求めない。良い所は、挙げない。挙げる問題が無ければ、0 件で返す。0 件も正しい答えである。
+- 問題 1 つを 1 件にする。同じ問題が複数の画像に出ていれば、画像ごとに 1 件にする。
+- 直し方は、寸法、色、余白、構造、外す物を具体に書く。「整える」「見直す」のような、何をするか決まらない書き方をしない。
+- 渡された制約を破る直し方は、出さない。制約のせいで直せない問題は、直し方の代わりに、どの制約とぶつかるかを書く。
+- 開けなかった画像は、見ていないと返す。見ていない画像を、問題の無い画像と扱わない。
+</div>
+<div class="part" style="--c:#f59e0b;--d:#b45309"><div class="tag">手順  instructions/screen-review</div># 画面の講評の手順
+
+1. 入力が示す画像を、すべて開いて見る。
+2. 制約の文書が示されていれば、読む。
+3. 手本の画像が示されていれば、開いて見る。手本は比べる相手で、講評の対象ではない。
+4. 見る物が手元のファイルなら、判断に要るときだけ、その元の文（HTML、CSS）を読む。
+5. 自分の役の観点で、問題を挙げる。
+</div>
+
+<div class="part own" style="--c:#94a3b8;--d:#64748b"><div class="tag">ステップの YAML が書いた字</div># 入力
+</div><div class="part flow" style="--c:#64748b;--d:#64748b"><div class="tag">ワークフローの YAML が渡す値</div>## 画像
+<mark title="動かすときに入る値">$shoot.output</mark>
+
+## 見る物
+<mark title="動かすときに入る値">$INPUTS.page</mark>
+
+## 制約
+<mark title="動かすときに入る値">$INPUTS.constraints</mark>
+
+## 手本の画像
+<mark title="動かすときに入る値">$INPUTS.reference</mark>
+</div>
+</div>
+</section>
+</dialog>
+<dialog id="step-merge">
+<header><h2>merge<small>step-merge-findings</small></h2><form method="dialog"><button type="button" class="close" data-go="-1" title="前のステップ（←）" aria-label="前のステップ">‹</button><button type="button" class="close" data-go="1" title="次のステップ（→）" aria-label="次のステップ">›</button><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
+<section tabindex="-1">
+<p class="legend">右の札は、その範囲の字の出どころ（部品、ステップの YAML、ワークフローの YAML）。<mark>$…</mark> は動かすときに入る値</p>
+<h3>systemPrompt</h3>
+<div class="text"><div class="part" style="--c:#8b5cf6;--d:#6d28d9"><div class="tag">役  personas/merger</div># 役
+
+あなたは、複数の目が別々に出した指摘を、同じ問題ごとに束ねる。指摘の当否と重さは決めず、どれとどれが同じ問題かだけを決める。ファイルは書き換えない。
+</div></div>
+<h3>prompt</h3>
+<div class="text"><div class="part" style="--c:#f59e0b;--d:#b45309"><div class="tag">手順  instructions/merge-findings</div># 束ねる手順
+
+1. 目ごとの指摘を、すべて読む。
+2. 同じ所の同じ問題を言う指摘を、1 つのまとまりにする。言葉が違っても、直せば一緒に消える問題なら同じ問題である。同じ所でも、別の問題は分ける。
+3. どの指摘も、ちょうど 1 つのまとまりに入れる。どれとも同じでない指摘は、1 件だけのまとまりにする。
+4. まとまりごとに、どこの何の問題かを 1 文で書く。
+</div>
+
+<div class="part own" style="--c:#94a3b8;--d:#64748b"><div class="tag">ステップの YAML が書いた字</div># 入力
+</div><div class="part flow" style="--c:#64748b;--d:#64748b"><div class="tag">ワークフローの YAML が渡す値</div>## chat-designer
+<mark title="動かすときに入る値">$chat-designer.output</mark>
+
+## devtools-designer
+<mark title="動かすときに入る値">$devtools-designer.output</mark>
+
+## typographer
+<mark title="動かすときに入る値">$typographer.output</mark>
+
+## consistency-designer
+<mark title="動かすときに入る値">$consistency-designer.output</mark>
+
+## first-time-user
+<mark title="動かすときに入る値">$first-time-user.output</mark>
+</div>
+</div>
+</section>
+</dialog>
+<script>(function viewer() {
+  const need = (root, selector) => {
+    const found = root.querySelector(selector);
+    if (found === null)
+      throw Error(`\u6D41\u308C\u306E\u56F3: ${selector} \u304C\u7121\u3044`);
+    return found;
+  }, stage = need(document, "#stage"), svg = need(stage, "svg"), W = svg.width.baseVal.value, H = svg.height.baseVal.value;
+  let k = 1, x = 0, y = 0, moved = !1, from = null, touched = !1;
+  const rate = need(document, '[data-zoom="one"]'), put = () => {
+    svg.style.transform = `translate(${x}px,${y}px) scale(${k})`;
+    rate.textContent = `${Math.round(k * 100)}%`;
+  }, zoom = (to, cx, cy) => {
+    touched = !0;
+    const n = Math.min(4, Math.max(0.1, to));
+    x = cx - (cx - x) * n / k;
+    y = cy - (cy - y) * n / k;
+    k = n;
+    put();
+  }, fit = () => {
+    const top = need(document, ".top").getBoundingClientRect().bottom, room = need(document, ".zoom").getBoundingClientRect().top - top;
+    k = Math.max(0.1, Math.min(1, stage.clientWidth / W, room / H));
+    touched = !1;
+    x = (stage.clientWidth - W * k) / 2;
+    y = top + Math.max(0, (room - H * k) / 2);
+    put();
+  };
+  stage.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey)
+      zoom(k * Math.exp(Math.max(-0.2, Math.min(0.2, -e.deltaY * 0.01))), e.clientX, e.clientY);
+    else {
+      touched = !0;
+      x -= e.deltaX;
+      y -= e.deltaY;
+      put();
+    }
+  }, { passive: !1 });
+  stage.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0)
+      return;
+    from = { x: e.clientX - x, y: e.clientY - y, sx: e.clientX, sy: e.clientY };
+    moved = !1;
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (from === null)
+      return;
+    if (Math.abs(e.clientX - from.sx) + Math.abs(e.clientY - from.sy) > 4) {
+      moved = !0;
+      stage.classList.add("drag");
+    }
+    if (moved) {
+      touched = !0;
+      x = e.clientX - from.x;
+      y = e.clientY - from.y;
+      put();
+    }
+  });
+  for (const end of ["pointerup", "pointercancel"])
+    document.addEventListener(end, () => {
+      from = null;
+      stage.classList.remove("drag");
+    });
+  const act = {
+    in: () => zoom(k * 1.25, stage.clientWidth / 2, stage.clientHeight / 2),
+    out: () => zoom(k / 1.25, stage.clientWidth / 2, stage.clientHeight / 2),
+    fit,
+    one: () => zoom(1, stage.clientWidth / 2, stage.clientHeight / 2)
+  };
+  for (const b of document.querySelectorAll("[data-zoom]"))
+    b.addEventListener("click", () => act[b.dataset.zoom ?? ""]?.());
+  const show = (d) => {
+    d.showModal();
+    need(d, "section").focus({ preventScroll: !0 });
+  }, dialog = (id) => {
+    const d = document.getElementById(id);
+    if (!(d instanceof HTMLDialogElement))
+      throw Error(`\u6D41\u308C\u306E\u56F3: \u958B\u304F\u6587 ${id} \u304C\u7121\u3044`);
+    return d;
+  }, order = [...svg.querySelectorAll("a")].map((a) => (a.getAttribute("href") ?? "").slice(1));
+  for (const [i, a] of [...svg.querySelectorAll("a")].entries())
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (moved) {
+        moved = !1;
+        return;
+      }
+      show(dialog(order[i] ?? ""));
+    });
+  const go = (d, by) => {
+    const n = dialog(order[(order.indexOf(d.id) + by + order.length) % order.length] ?? "");
+    if (n === d)
+      return;
+    d.close();
+    show(n);
+  };
+  document.addEventListener("keydown", (e) => {
+    const d = document.querySelector("dialog[open]");
+    if (d === null || e.key !== "ArrowLeft" && e.key !== "ArrowRight")
+      return;
+    e.preventDefault();
+    go(d, e.key === "ArrowRight" ? 1 : -1);
+  });
+  for (const b of document.querySelectorAll("[data-go]")) {
+    b.hidden = order.length < 2;
+    b.addEventListener("click", () => {
+      const d = b.closest("dialog");
+      if (d !== null)
+        go(d, Number(b.dataset.go));
+    });
+  }
+  new ResizeObserver(() => {
+    if (!touched)
+      fit();
+  }).observe(stage);
+  const edges = [...svg.querySelectorAll(".edge")];
+  for (const g of svg.querySelectorAll("[data-node]")) {
+    const mine = edges.filter((e) => e.dataset.from === g.dataset.node || e.dataset.to === g.dataset.node);
+    g.addEventListener("pointerenter", () => {
+      svg.classList.add("lit");
+      for (const e of mine)
+        e.classList.add("on");
+    });
+    g.addEventListener("pointerleave", () => {
+      svg.classList.remove("lit");
+      for (const e of mine)
+        e.classList.remove("on");
+    });
+  }
+  const outside = (d, e) => {
+    const r = d.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  for (const d of document.querySelectorAll("dialog")) {
+    let down = !1;
+    d.addEventListener("pointerdown", (e) => {
+      down = e.target === d && outside(d, e);
+    });
+    d.addEventListener("click", (e) => {
+      if (down && e.target === d && outside(d, e))
+        d.close();
+      down = !1;
+    });
+  }
+  fit();
+})();</script>
+</body>
+</html>

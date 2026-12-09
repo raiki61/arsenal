@@ -1,0 +1,41 @@
+# 撮る所と AI のノードを差し替え、直す物を選ぶスクリプトを実際に動かす。目ごとの出力と束ねが、選ぶスクリプトの入力の JSON として読める形で届き、
+# 2 つの目が言った high のまとまりが直す物に、1 つの目だけの medium が残りに入る。目の入力に、画像と見る物が届く。
+shoot: { images: [{ scene: top, path: /artifacts/shoot/top.png }] }
+chat-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+chat-designer__run:
+  { status: done, reason: "", scope: "stub scope", findings: [{ severity: high, scene: top, where: "header", problem: "Numbers sit on the wrong label.", change: "Move the number." }] }
+devtools-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+devtools-designer__run:
+  {
+    status: done,
+    reason: "",
+    scope: "stub scope",
+    findings:
+      [
+        { severity: medium, scene: top, where: "header", problem: "The number belongs to the next label.", change: "Move the number." },
+        { severity: medium, scene: top, where: "footer", problem: "Uneven gap.", change: "Use 8px." },
+      ],
+  }
+typographer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+typographer__run: { status: done, reason: "", scope: "stub scope", findings: [] }
+consistency-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+consistency-designer__run: { status: done, reason: "", scope: "stub scope", findings: [] }
+first-time-user__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+first-time-user__run: { status: done, reason: "", scope: "stub scope", findings: [] }
+merge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+merge__run:
+  {
+    groups:
+      [
+        { key: "header number", problem: "The number sits on the wrong label.", members: [{ lens: chat-designer, index: 0 }, { lens: devtools-designer, index: 0 }] },
+        { key: "footer gap", problem: "Uneven gap.", members: [{ lens: devtools-designer, index: 1 }] },
+      ],
+  }
+fixture:
+  expect: completed
+  inputs: { page: /work/page.html, scenes: /work/scenes.json }
+  reached: [shoot, chat-designer__run, merge__run, pick]
+  resolved-text-contains:
+    chat-designer__run: "## 画像\n{\"images\":[{\"scene\":\"top\",\"path\":\"/artifacts/shoot/top.png\"}]}\n\n## 見る物\n/work/page.html\n"
+    merge__run: "## devtools-designer\n{\"status\":\"done\""
+exec-code: true

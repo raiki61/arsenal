@@ -32,3 +32,32 @@ lens:
             description: "Why it is wrong, in English on one line: the rule it breaks with the path of its document, or how it leads to a wrong result."
         required: [path, problem, reason]
   required: [status, reason, scope, findings]
+# 画面の画像を 1 つの役の観点で見た目の出力。重さの段の名前と意味は、知識の部品（画面の指摘の重さ）にある。
+screen-lens:
+  type: object
+  properties:
+    # 画像を開けなくても、ノードは失敗しない。そのため、見たかを目に返させる。
+    status:
+      type: string
+      enum: [done, not-seen]
+      description: "done when every image was opened and looked at; not-seen when one or more could not be opened."
+    reason: { type: string, pattern: "^[^\\n]*$", description: "For not-seen: which images could not be opened and why, in one English line. Empty for done." }
+    scope: { type: string, pattern: "^[^\\n]*$", description: "Which images were looked at, and whether the page source and the reference were read, in one English line." }
+    findings:
+      type: array
+      description: "One finding per problem per image. An empty array when there is no problem to raise."
+      items:
+        type: object
+        properties:
+          severity: { type: string, enum: [blocker, high, medium, nit], description: "blocker: 壊れ; high: 読み違え; medium: 磨き; nit: 好み." }
+          scene: { type: string, pattern: "^[^\\n]*$", description: "The scene name of the image the problem is seen in." }
+          where: { type: string, pattern: "^[^\\n]*$", description: "Where on the image, in one English line, so that another person can find it." }
+          problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
+          change:
+            {
+              type: string,
+              pattern: "^[^\\n]*$",
+              description: "The concrete change (sizes, colours, spacing, structure, what to remove), in English on one line; or the constraint that stops the change.",
+            }
+        required: [severity, scene, where, problem, change]
+  required: [status, reason, scope, findings]

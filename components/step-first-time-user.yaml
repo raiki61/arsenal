@@ -1,0 +1,62 @@
+# ステップ「初めて開く利用者（ソフトウェアエンジニア）の目」。画面の画像を、役の観点で見て、指摘を重さ付きで返す。ほかの目の指摘は知らずに見る（開発ルール 3.1 の 4）。
+name: step-first-time-user
+description: One screen lens as a first time user. Looks at the screenshots the input points to and returns graded findings. Reads only; changes no file.
+inputs:
+  input: { description: "The screenshots to look at, with the page, the constraints and the reference image when given, each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/first-time-user]
+      prompt: [knowledge/screen-severity, policies/screen-lens, instructions/screen-review]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@critique"
+    # 画像と元の文を開く Read だけにする。画像は Read で開ける（検証 26）。書くツールとコマンドを実行するツールは渡さない（方式設計書の 2.8）。
+    allowed_tools: [Read]
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # 出力の形の正本は、根の output-types.yaml の札 screen-lens である（形の訳もそこ。検査が、同じかを見る）。
+    output_type: screen-lens
+    output_format:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [done, not-seen]
+          description: "done when every image was opened and looked at; not-seen when one or more could not be opened."
+        reason: { type: string, pattern: "^[^\\n]*$", description: "For not-seen: which images could not be opened and why, in one English line. Empty for done." }
+        scope: { type: string, pattern: "^[^\\n]*$", description: "Which images were looked at, and whether the page source and the reference were read, in one English line." }
+        findings:
+          type: array
+          description: "One finding per problem per image. An empty array when there is no problem to raise."
+          items:
+            type: object
+            properties:
+              severity: { type: string, enum: [blocker, high, medium, nit], description: "blocker: 壊れ; high: 読み違え; medium: 磨き; nit: 好み." }
+              scene: { type: string, pattern: "^[^\\n]*$", description: "The scene name of the image the problem is seen in." }
+              where: { type: string, pattern: "^[^\\n]*$", description: "Where on the image, in one English line, so that another person can find it." }
+              problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
+              change:
+                {
+                  type: string,
+                  pattern: "^[^\\n]*$",
+                  description: "The concrete change (sizes, colours, spacing, structure, what to remove), in English on one line; or the constraint that stops the change.",
+                }
+            required: [severity, scene, where, problem, change]
+      required: [status, reason, scope, findings]

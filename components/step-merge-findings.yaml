@@ -1,0 +1,58 @@
+# ステップ「指摘を束ねる」。複数の目の指摘を、同じ所の同じ問題ごとに束ねる。指摘の当否と重さは決めず、数えない。
+# 指摘を出した会話とは別の会話で束ねる（開発ルール 3.1 の 2）。目の出力は、束ねる対象そのものなので渡す（開発ルール 3.2 の例外。step-judge と同じ訳）。
+name: step-merge-findings
+description: One merging step. Groups the findings of several lenses that name the same problem at the same place. Does not judge or grade them. Reads only; changes no file.
+inputs:
+  input: { description: "The findings of each lens, each lens under a heading with its name." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/merger]
+      prompt: [instructions/merge-findings]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@merge"
+    # 入力の指摘だけで束ねる。空の並びが「ツール無し」か「制限無し」かを確かめていないので、読むツールだけを渡す（方式設計書の 2.8）。
+    allowed_tools: [Read]
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # 指摘は写させず、目の名前と、その目の findings の番号で指させる。写すと、重さなどの値を AI が書き換えうるため。
+    output_format:
+      type: object
+      properties:
+        groups:
+          type: array
+          description: "One group per problem. An empty array when no lens has a finding."
+          items:
+            type: object
+            properties:
+              key: { type: string, pattern: "^[^\\n]*$", description: "A short name of the problem: where and what, in English on one line." }
+              problem: { type: string, pattern: "^[^\\n]*$", description: "The problem the findings share, in one English sentence on one line." }
+              members:
+                type: array
+                minItems: 1
+                description: "The findings in this group."
+                items:
+                  type: object
+                  properties:
+                    lens: { type: string, description: "The name of the lens, as in the heading of the input." }
+                    index: { type: integer, minimum: 0, description: "The position of the finding in that lens's findings array, counting from 0." }
+                  required: [lens, index]
+            required: [key, problem, members]
+      required: [groups]

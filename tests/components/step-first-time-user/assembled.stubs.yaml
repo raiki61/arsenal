@@ -1,0 +1,9 @@
+# つなぐコードを実際に動かし、部品（知識、方針、手順）の文が AI のノードのプロンプトに届く。見出しの確かめは、先頭の知識で代表させる。AI のノードだけを差し替える。入力が届くことは、ワークフローの答えの例で確かめる。
+run: { status: done, reason: "", scope: "stub scope", findings: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input: /artifacts/shoot/top.png" }
+  resolved-text-contains:
+    run: "# 画面の指摘の重さ"
+exec-code: true
