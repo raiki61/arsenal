@@ -210,9 +210,8 @@ const STYLE =
     .join(";")}}` +
   `html,body{height:100%;overflow:hidden}body{font-family:${FONT};margin:0;color:var(--strong)}` +
   "#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(var(--line) 1px,transparent 1.5px) 0 0/20px 20px #f8fafc}#stage.drag{cursor:grabbing}#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}" +
-  ".top{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:18px 28px 14px;background:#f8fafcd9;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}" +
+  ".top{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;align-items:flex-end;padding:18px 28px 14px;background:#f8fafcd9;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}" +
   ".top p{margin:0;font-size:10.5px;font-weight:700;letter-spacing:2.5px;color:var(--accent)}.top h1{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.5px}" +
-  ".top ul{display:flex;gap:6px;margin:0 0 4px;padding:0;list-style:none}.top li{padding:4px 10px;font-size:11px;font-weight:500;color:var(--body);background:#fff;border:1px solid var(--line);border-radius:999px}" +
   ".zoom{position:fixed;z-index:1;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;white-space:nowrap;background:#ffffffeb;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px #0f172a1f}" +
   ".zoom span{padding:0 14px 0 12px;margin-left:4px;border-left:1px solid var(--line);color:var(--muted);font-size:12px}.legend{margin:14px 0 0;color:var(--muted);font-size:12px}" +
   ".z{border:none;background:none;color:var(--body);font:inherit;font-weight:600;font-size:13px;min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}" +
@@ -238,7 +237,6 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
   const cards = new Map<string, Card>();
   const frames = new Map<string, string>(); // 枠の id と、呼んだワークフローの名前
   const edges: [string, string][] = [];
-  const counts = { step: 0, script: 0 };
   // 1 本のワークフローの段を足し、入口の段と、親へ返す段（returns）を返す。呼んだワークフローは、枠の中に同じく足す。
   const add = (name: string, prefix: string, calling: string[]): { nodes: ElkNode[]; entries: string[]; exit?: string } => {
     if (calling.includes(name)) throw new Error(`${[...calling, name].join(" → ")}: ワークフローの呼び出しが輪になっている`);
@@ -261,10 +259,8 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
       let card: Card;
       if (typeof node.include === "string") {
         card = stepCard(id, node.include, read(`${PLACE.step}/${node.include}.yaml`), aliases, execute);
-        counts.step += 1;
       } else if (typeof node.script === "string") {
         card = scriptCard(id, node.script);
-        counts.script += 1;
       } else throw new Error(`${name} の ${node.id}: 図にしていない種類のノード。engine/figure/figure.ts を広げる`);
       cards.set(id, card);
       nodes.push({ id, width: card.w, height: card.h });
@@ -329,20 +325,10 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
   const body = (linked: boolean) => [...shapes, ...lines, ...boxes.map((box) => (linked && box.link !== undefined ? `<a href="#${box.link}">${box.svg}</a>` : box.svg))].join("\n");
   const [gw, gh] = [graph.width ?? 0, graph.height ?? 0];
   const title = `<title>${esc(`${workflow} の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）`)}</title>`;
-  const stats = [`ステップ ${counts.step}`, `スクリプト ${counts.script}`, ...(frames.size > 0 ? [`呼ぶワークフロー ${frames.size}`] : [])];
 
   // SVG 版: 見出しと地模様を足し、本体を見出しの下の、横の真ん中に置く。
-  const statsWidth = stats.reduce((sum, label) => sum + width(label, 11) + 22, 0);
-  const w = Math.max(gw + PAD * 2, width(workflow, 26) + statsWidth + 96);
+  const w = Math.max(gw + PAD * 2, width(workflow, 26) + PAD * 2);
   const h = gh + HEAD + PAD;
-  let right = w - PAD;
-  const badges = [...stats].reverse().map((label) => {
-    const bw = width(label, 11) + 16;
-    right -= bw;
-    const out = `<rect x="${right}" y="34" width="${bw}" height="24" rx="12" fill="#fff" stroke="${INK.line}"/>${text(right + bw / 2, 50, label, `text-anchor="middle" font-size="11" font-weight="500" fill="${INK.body}"`)}`;
-    right -= 6;
-    return out;
-  });
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${FONT}">`,
     title,
@@ -351,7 +337,6 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
     '<rect width="100%" height="100%" fill="url(#dots)"/>',
     text(PAD, 34, "WORKFLOW", `font-size="10.5" font-weight="700" letter-spacing="2.5" fill="${INK.accent}"`),
     text(PAD, 64, workflow, `font-size="26" font-weight="800" letter-spacing="-0.5" fill="${INK.strong}"`),
-    ...badges,
     `<g transform="translate(${(w - gw) / 2},${HEAD})">`,
     body(false),
     "</g>",
@@ -370,7 +355,7 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
     `<style>${STYLE}</style></head>`,
     "<body>",
     `<!-- ${FLOWS}/${workflow}.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
-    `<header class="top"><div><p>WORKFLOW</p><h1>${esc(workflow)}</h1></div><ul>${stats.map((label) => `<li>${esc(label)}</li>`).join("")}</ul></header>`,
+    `<header class="top"><div><p>WORKFLOW</p><h1>${esc(workflow)}</h1></div></header>`,
     `<main id="stage">\n${stageSvg}\n</main>`,
     '<div class="zoom"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>',
     ...dialogs,
