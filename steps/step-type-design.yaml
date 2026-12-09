@@ -11,7 +11,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/reviewer]
-      prompt: [policies/eye, runtime-notes/call-tool, instructions/eye-type-design]
+      prompt: [policies/eye, runtime-notes/call-tool, instructions/type-design]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
