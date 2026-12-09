@@ -98,6 +98,8 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.html
 ```
 
+実行 ID を省くと、いまの場所のプロジェクトの直近の実行になる。会話からは、「さっきの実行の再生を見せて」と頼めば、`~/.arsenal/replays/` に書き出して場所を返す。実行のたびに自動では作らない。Archon の記録は、実行が終わってから既定で 14 日で消える（Archon の設定 `retention.days`）ので、その後は作れない。
+
 HTML は、ほかのファイルを読まずに開ける（VS Code の Remote-SSH のビューアでも見られる）。AI に渡した文は、Archon の記録に残らないので、今の定義に実行の値を入れて組み直した物である。実行の後に定義が変わり、記録のノードが今の定義に無いと、止まる。繰り返し（`loop_group:`）と、ほかのワークフローを呼ぶノード（`workflow:`）を持つ実行は、まだ再生できない（訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」と、[検証記録](docs/trials.md) の検証 25）。
 
 ## 足し方
