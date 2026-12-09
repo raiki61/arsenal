@@ -90,7 +90,7 @@ const frame = (x: number, y: number, w: number, h: number, id: string, workflow:
 
 // ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚に描く。
 // AI に渡る文は、そのスクリプトを実際に動かして作る（execute。動かし方は、上の runner）。
-function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute: Run): Card {
+function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute: Run, tall = 0): Card {
   const ai = doc.nodes.find((node) => typeof node.prompt === "string") as
     | (Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: string; skills?: string[]; plugins?: string[] })
     | undefined;
@@ -130,7 +130,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     ...groups.flatMap((group) => group.materials.map((m) => width(m.name, 11.5) + col + 46)),
   );
   const box = 44 + (tools.length === 0 ? 0 : 4 + tools.length * 22); // AI の箱の高さ。道具の行があれば、下に余白を足す
-  const h = 52 + rows * 24 + 20 + box;
+  const h = Math.max(52 + rows * 24 + 20 + box, tall); // tall は、同じワークフローのステップのカードで揃える高さ。AI の箱は、下の端に置く
   const draw = (x: number, y: number) => {
     const out = [
       card(x, y, w, h),
@@ -147,7 +147,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
         top += 24;
       }
     }
-    top += 6;
+    top = y + h - 14 - box;
     out.push(`<rect x="${x + 12}" y="${top}" width="${w - 24}" height="${box}" rx="10" fill="#f5f3ff" stroke="#ede9fe"/>`);
     out.push(chip(x + 22, top + 8, "AI", "#7c3aed", "#fff", 9.5));
     out.push(text(x + 52, top + 20.5, model, 'font-size="12" font-weight="600" fill="#4c1d95"'));
@@ -246,6 +246,8 @@ const act = { in: () => zoom(k * 1.25, ...center()), out: () => zoom(k / 1.25, .
 for (const b of document.querySelectorAll("[data-zoom]")) b.addEventListener("click", () => act[b.dataset.zoom]());
 for (const a of svg.querySelectorAll("a")) a.addEventListener("click", (e) => { e.preventDefault(); if (moved) { moved = false; return; } const d = document.getElementById(a.getAttribute("href").slice(1)); if (d instanceof HTMLDialogElement) { d.showModal(); d.querySelector("section").focus({ preventScroll: true }); } });
 addEventListener("resize", () => { if (!touched) fit(1); });
+// 箱に載せている間、その箱に出入りする線だけを濃くし、ほかを薄くする（線が多い図で、つながりを 1 本ずつ追える）。
+for (const g of svg.querySelectorAll("[data-node]")) { const mine = [...svg.querySelectorAll(".edge")].filter((e) => e.dataset.from === g.dataset.node || e.dataset.to === g.dataset.node); g.addEventListener("pointerenter", () => { svg.classList.add("lit"); for (const e of mine) e.classList.add("on"); }); g.addEventListener("pointerleave", () => { svg.classList.remove("lit"); for (const e of mine) e.classList.remove("on"); }); }
 // ダイアログの余白は 0 なので、ダイアログ自身に届く押しは、ふつうは暗い所の物。念のため、枠の外かを位置でも見る（枠の線の上の押しでは閉じない）。
 const outside = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
 for (const d of document.querySelectorAll("dialog")) { let down = false; d.addEventListener("pointerdown", (e) => { down = e.target === d && outside(d, e); }); d.addEventListener("click", (e) => { if (down && e.target === d && outside(d, e)) d.close(); down = false; }); }
@@ -283,14 +285,15 @@ const STYLE =
     .map(([name, color]) => `--${name}:${color}`)
     .join(";")}}` +
   `html,body{height:100%;overflow:hidden}body{font-family:${FONT};margin:0;color:var(--strong)}` +
-  "#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(var(--line) 1px,transparent 1.5px) 0 0/20px 20px #f8fafc}#stage.drag,#stage.drag *{cursor:grabbing}#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}" +
+  "#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(#eceff3 1px,transparent 1.5px) 0 0/24px 24px #f8fafc}#stage.drag,#stage.drag *{cursor:grabbing}#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}" +
   ".top{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;align-items:flex-end;padding:18px 28px 14px;background:#f8fafcd9;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}" +
   ".top p{margin:0;font-size:10.5px;font-weight:700;letter-spacing:2.5px;color:var(--accent)}.top h1{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.5px}" +
   ".zoom{position:fixed;z-index:1;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;white-space:nowrap;background:#ffffffeb;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px #0f172a1f}" +
   ".zoom span{padding:0 14px 0 12px;margin-left:4px;border-left:1px solid var(--line);color:var(--muted);font-size:12px}.legend{margin:14px 0 0;color:var(--muted);font-size:12px}@media (max-width:560px){.zoom span{display:none}}" +
   ".z{border:none;background:none;color:var(--body);font:inherit;font-weight:600;font-size:13px;min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}.z[data-zoom=one]{min-width:56px;font-variant-numeric:tabular-nums}" +
+  ".edge{transition:opacity .12s}svg.lit .edge{opacity:.22}svg.lit .edge.on{opacity:1;stroke:var(--accent);stroke-width:1.75;marker-end:url(#ar-on)}" +
   "svg a{cursor:pointer}.card{transition:stroke .15s}svg a:hover .card{stroke:var(--accent);stroke-width:1.5}" +
-  "dialog{width:min(920px,92vw);max-height:86vh;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}" +
+  "dialog{width:min(740px,92vw);max-height:86vh;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}" +
   "dialog[open]{display:flex;flex-direction:column}dialog header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}" +
   "dialog header h2{margin:0;font-size:17px;font-weight:700}dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}" +
   ".close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}.z:hover{background:var(--soft)}.close:hover{background:var(--line);color:var(--strong)}.close:focus{outline:none}.close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}" +
@@ -304,6 +307,7 @@ const STYLE =
 // 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。
 const DEFS =
   `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#cbd5e1"/></marker>` +
+  `<marker id="ar-on" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="${INK.accent}"/></marker>` +
   '<filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter>';
 const PAD = 28; // 図の本体の周りの余白
 
@@ -322,6 +326,11 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
     if (!existsSync(join(repo, file))) throw new Error(`${calling.at(-1)}: 呼んだワークフロー ${name}（${file}）が無い`);
     const doc = read(file);
     const nodes: ElkNode[] = [];
+    // ステップのカードの高さを、このワークフローの中でいちばん高い物に揃える（段の中で上端と AI の箱が揃う）。
+    const tall = Math.max(
+      0,
+      ...doc.nodes.flatMap((node) => (typeof node.include === "string" ? [stepCard(`${prefix}${node.id}`, node.include, read(`${PLACE.step}/${node.include}.yaml`), aliases, execute).h] : [])),
+    );
     const exits: Record<string, string> = {}; // 段の id と、そこから線が出る箱。箱に入る線は、いつもその段の箱（prefix + id）に入る
     for (const node of doc.nodes) {
       const id = `${prefix}${node.id}`;
@@ -336,7 +345,7 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
       }
       let card: Card;
       if (typeof node.include === "string") {
-        card = stepCard(id, node.include, read(`${PLACE.step}/${node.include}.yaml`), aliases, execute);
+        card = stepCard(id, node.include, read(`${PLACE.step}/${node.include}.yaml`), aliases, execute, tall);
       } else if (typeof node.script === "string") {
         card = scriptCard(id, node.script);
       } else throw new Error(`${name} の ${node.id}: 図にしていない種類のノード。engine/figure/figure.ts を広げる`);
@@ -384,7 +393,7 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
       else {
         const card = cards.get(child.id);
         if (card === undefined) throw new Error(`${workflow}: ${child.id} のカードが無い`);
-        boxes.push({ svg: card.draw(p.x, p.y), link: card.dialog?.id });
+        boxes.push({ svg: `<g data-node="${esc(child.id)}">${card.draw(p.x, p.y)}</g>`, link: card.dialog?.id });
       }
       walk(child, p);
     }
@@ -396,7 +405,8 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
     if (at === undefined) throw new Error(`${workflow}: 線 ${edge.id} を置いた箱 ${container} の位置が無い`);
     const shift = (p: Point) => ({ x: p.x + at.x, y: p.y + at.y });
     return (edge.sections ?? []).map(
-      (s) => `<path d="${path([s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map(shift))}" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>`,
+      (s) =>
+        `<path d="${path([s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map(shift))}" class="edge" data-from="${esc(edge.sources[0] ?? "")}" data-to="${esc(edge.targets[0] ?? "")}" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>`,
     );
   });
   // SVG 版は静的な図なので、カードを押せる形にするのは HTML 版だけ。
@@ -410,9 +420,8 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${FONT}">`,
     title,
-    `<defs>${DEFS}<pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="${INK.line}"/></pattern></defs>`,
+    `<defs>${DEFS}</defs>`,
     '<rect width="100%" height="100%" fill="#f8fafc"/>',
-    '<rect width="100%" height="100%" fill="url(#dots)"/>',
     text(PAD, 34, "WORKFLOW", `font-size="10.5" font-weight="700" letter-spacing="2.5" fill="${INK.accent}"`),
     text(PAD, 64, workflow, `font-size="26" font-weight="800" letter-spacing="-0.5" fill="${INK.strong}"`),
     `<g transform="translate(${(w - gw) / 2},${HEAD})">`,
