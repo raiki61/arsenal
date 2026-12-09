@@ -284,8 +284,8 @@ const STYLE =
   "dialog section{padding:6px 22px 22px}" +
   "dialog h3{font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--faint);margin:20px 0 8px}" +
   ".text{white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:var(--body);background:#f8fafc;padding:16px 18px;border-radius:12px;border:1px solid var(--line)}.gap{display:none}" +
-  ".part{padding-left:12px;border-left:2px solid color-mix(in srgb,var(--c) 55%,transparent)}.part:not(:last-of-type){margin-bottom:1.7em}.part.own{border-left-style:dashed}" +
-  `.tag{float:right;margin-left:12px;color:color-mix(in srgb,var(--c) 80%,#0f172a);opacity:.75;font:600 10.5px/2.2 ${FONT};white-space:normal}` +
+  ".part{padding-left:12px;border-left:2px solid color-mix(in srgb,var(--c) 28%,transparent)}.part:not(:last-of-type){margin-bottom:1.7em}.part.own{border-left-style:dashed}" +
+  `.tag{float:right;margin-left:12px;color:color-mix(in srgb,var(--c) 80%,#0f172a);opacity:.5;font:500 10px/2.3 ${FONT};white-space:normal}` +
   "mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}";
 // 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。
 const DEFS =
