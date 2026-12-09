@@ -1,19 +1,22 @@
 # ステップ「指摘を判定する」。レビューの指摘を実物で確かめ、根本の原因ごとに束ね、ラベルと直し方を決める。誤りと示せた指摘は落とす。
-# 移す元は、オーナーのスキル review-loop の判定の段で、要素と、どの段に入れるかの対応は方式設計書の 5.1 にある。
+# 移す元との対応は、方式設計書の 5.1 にある。
 # 指摘を出した会話とは別の会話で、先入観なしに確かめさせる（開発ルール 3.1 の 2）。差分はファイルで渡す（開発ルール 2.2）。
 # 開発ルール 3.2（見直しには前の AI の判定を渡さない）の例外である。目の出力（指摘と、その訳など）は、このステップが確かめる対象そのものなので渡し、当否は実物（差分とコード）で確かめさせる。
-name: step-group
+name: step-judge
 description: One judging step. Checks the review findings against the change, groups them by root cause, labels each group and orders the ways to fix it. Reads only; changes no file.
 inputs:
-  input: { description: "The purpose of the change (the path of a document, or empty), the change as the path of a file holding it as a unified diff, and the review findings on it." }
+  input:
+    {
+      description: "Three headed parts: the purpose of the change (the path of a document, or empty), the change (the path of a file holding it as a unified diff), and the review findings, under one sub-heading per lens named after the lens.",
+    }
 returns: run
 nodes:
   - id: assemble
     script: assemble
     runtime: bun
     with:
-      system: [personas/grouper]
-      prompt: [knowledge/judging, policies/group, instructions/group]
+      system: [personas/judge]
+      prompt: [knowledge/judging, policies/judge, instructions/judge]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -35,6 +38,7 @@ nodes:
       # 入力
       $INPUTS.input
     # ユニットごとに指摘を写させる。判定した後の項目だけで、直す作業に足りる値にするため（方式設計書の 5.1）。
+    # 指摘 1 件は、目の出力の欄を写さず、受け取ったまま 1 つの値で返させる。目の出力の形が変わっても、このステップを直さずに済む（設計の考え方の 1）。
     # 落とした指摘も、入力から写させ、理由と一緒に別の配列で返させる。AI が落とすと申告した指摘を、写し忘れと見分けるため。漏れを数える仕組みは、まだ無い。
     # 文の欄は 1 行に縛る。そのまま別の AI のノードの入力に置ける値にするため（開発ルール 2.2）。
     # key と questions は、回をまたいで同じ原因と同じ問いを突き合わせられる形で返させる（方式設計書の 5.1）。
@@ -48,7 +52,7 @@ nodes:
           description: "read when the purpose document was read; missing when no path was given; unreadable when the path could not be read."
         not_covered:
           type: array
-          description: "Viewpoints not looked at, one per line with why, so that not looking is not read as no problem: the viewpoints of lenses that say they did not look, viewpoints no lens covers, and primary sources that could not be fetched."
+          description: "The viewpoints not looked at (見ていない観点), one per line with why."
           items: { type: string, pattern: "^[^\\n]*$" }
         units:
           type: array
@@ -81,7 +85,7 @@ nodes:
                 items: { type: string, pattern: "^[^\\n]*$" }
               fixes:
                 type: array
-                description: "Ways to fix the cause, smallest first. Empty for nit and defer units."
+                description: "Ways to fix the cause (処方), smallest first. Empty for nit and defer units."
                 items:
                   type: object
                   properties:
@@ -95,24 +99,21 @@ nodes:
                 description: "Index in fixes of the way to take; -1 when none is taken, such as when the choice is a question (fork) or the unit is nit or defer."
               findings:
                 type: array
-                description: The findings this cause explains, each copied as is from the input, fields unchanged, with the name of the lens it came under. Empty for a cause above other units that no finding names.
+                description: The findings this cause explains. Empty for a cause above other units that no finding names.
                 items:
                   type: object
                   properties:
-                    lens: { type: string }
-                    path: { type: string }
-                    excerpt: { type: string, pattern: "^[^\\n]*$" }
-                    problem: { type: string, pattern: "^[^\\n]*$" }
-                    reason: { type: string, pattern: "^[^\\n]*$" }
-                  required: [lens, path, problem, reason]
+                    lens: { type: string, description: "The name of the lens the finding came under." }
+                    finding: { type: object, description: "The finding as it came in, unchanged." }
+                  required: [lens, finding]
             required: [key, label, disposition, defer_reason, origin, cause, why_chain, fixes, chosen, findings]
         leverage:
           type: string
           pattern: "^[^\\n]*$"
-          description: "The key of the one unit whose fix, in the long run, makes the most defects go away, even outside this change; empty when there is no unit."
+          description: "The key of the unit chosen as 一撃; empty when there is no unit."
         questions:
           type: array
-          description: Questions only a person can decide. They are listed, not asked.
+          description: "問い: what only a person can decide."
           items:
             type: object
             properties:
@@ -120,7 +121,6 @@ nodes:
                 type: string
                 enum: [fork, split, purpose, field]
                 description: "fork: 設計の岐路; split: この変更の外に回すかの申請; purpose: 目的が無くて決まらない; field: 実地で確かめるまで決まらない."
-              status: { type: string, enum: [held], description: "held: listed and not asked in this run." }
               from_unit: { type: string, pattern: "^[^\\n]*$", description: "The key of the unit the question comes from." }
               depends:
                 type: array
@@ -142,18 +142,15 @@ nodes:
                   pattern: "^[^\\n]*$",
                   description: "Why a person must decide it; for fork, why the zero fix does not work; for split, why it is outside the purpose and that it was there before the change.",
                 }
-            required: [kind, status, from_unit, depends, question, options, reason]
+            required: [kind, from_unit, depends, question, options, reason]
         dropped:
           type: array
-          description: Findings shown to be wrong by reading the change, the code or the rules, each copied as is from the input, with why. A finding that could not be checked stays in a unit.
+          description: "落とした指摘 (findings shown to be wrong), each with why."
           items:
             type: object
             properties:
-              lens: { type: string }
-              path: { type: string }
-              excerpt: { type: string, pattern: "^[^\\n]*$" }
-              problem: { type: string, pattern: "^[^\\n]*$" }
-              reason: { type: string, pattern: "^[^\\n]*$" }
+              lens: { type: string, description: "The name of the lens the finding came under." }
+              finding: { type: object, description: "The finding as it came in, unchanged." }
               why: { type: string, pattern: "^[^\\n]*$", description: "What shows the finding is wrong, in English on one line, with the path of what was read." }
-            required: [lens, path, problem, reason, why]
+            required: [lens, finding, why]
       required: [purpose, not_covered, units, leverage, questions, dropped]

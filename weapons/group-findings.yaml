@@ -1,6 +1,6 @@
 # ワークフロー「指摘を原因ごとにまとめる」。変更を目（変更を 1 つの観点で見るステップ）で見て、指摘を判定して原因ごとにまとめる。読むだけで、対象のリポジトリを書き換えない。
 # 入力は作業ツリーの変更と、目的の文書のパスだけで、単独で起動できる（開発ルール 3.4）。外へ出す操作はしない（開発ルール 3.5）。
-# 目は、このワークフローの中に直に並べる（include:。検証 24）。目を並べて判定に渡すのは、このワークフローだけにする（review-change は、見直しの目 1 つで指摘を返す、単独の入口のまま）。別のワークフローを workflow: で呼ぶと、親から読めるのは子の returns の 1 つだけで、目ごとの出力をまとめる物が要る（Archon の文書の「Limits of include:」と「Workflow Signature」）。直に並べれば、同じ実行の中で、目ごとの出力と差分を読める（開発ルール 4.3 の 1）。
+# 目は、このワークフローの中に直に並べる（include:。検証 24。決定は方式設計書の 5.1）。別のワークフローを workflow: で呼ぶと、親から読めるのは子の returns の 1 つだけで、目ごとの出力をまとめる物が要る（Archon の文書の「Limits of include:」と「Workflow Signature」）。直に並べれば、同じ実行の中で、目ごとの出力と差分を読める（開発ルール 4.3 の 1）。
 # 判定のステップは、目的、差分、目ごとの出力を、見出しを付けて 1 つの入力にして受け取る（方式設計書の 2.2 の 2）。目の名前は、「## 指摘」の下の見出しで付ける。
 # 目の出力は JSON（文の欄は 1 行に縛ってある）で、複数行の文章ではないので、そのまま渡す（開発ルール 2.2）。
 name: group-findings
@@ -8,14 +8,15 @@ description: >-
   Review the change on the current branch and group the findings by root cause,
   dropping the findings shown to be wrong. Reads only; changes no file.
   Returns the judged units (label, ways to fix, questions) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>.
-  Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>.
+  Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
+  taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
 # 目的は任意にする。変更だけでも起動でき、目的が無いことは判定の出力（purpose: missing）に残り、目的が要る判定は問いに回る（判定のステップが決める）。
 # 必須にすると、目的の文書が無い使い方で起動ごと断られ、指摘の判定まで受け取れなくなる。
 inputs:
   purpose:
     default: ""
     description: "Absolute path of a document that states the purpose of the change, such as the pull request description or the plan. Empty when there is none."
-returns: group
+returns: judge
 nodes:
   - id: collect
     script: collect
@@ -31,8 +32,8 @@ nodes:
     depends_on: [collect]
     with: { input: $collect.output }
 
-  - id: group
-    include: step-group
+  - id: judge
+    include: step-judge
     depends_on: [collect, review]
     with:
       input: |

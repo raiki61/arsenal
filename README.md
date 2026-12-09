@@ -47,7 +47,7 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
 
 新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で Archon も入れ直す。
 
-起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。スキルが動かすワークフロー `review-change`（変更のレビュー）は読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。
+起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。いまあるワークフロー（`review-change` と `group-findings`）は読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。
 
 ### 会話を使わずに動かす
 
@@ -75,7 +75,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
    質問で止まるワークフローでは、このコマンドが質問で戻る。`workflow attention --json` で質問を取り、`workflow respond <実行 ID> <選択肢の ID> "<コメント>"` で回答して、もう一度待つ（どちらも起動スクリプトに続けて打つ）。
 
-3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。指摘は `result.value.findings` の配列に入る（形は `components/step-review.yaml` の `output_format`）。指摘を原因ごとにまとめる `group-findings` を同じ手順で動かすと（変更の目的を書いた文書があれば、手順 1 に `--input purpose=<その文書の絶対パス>` を足す）、`result.value.units`（根本の原因ごとのユニット。ラベルと直し方つき）、`result.value.dropped`（誤りと示せて落とした指摘）、`result.value.questions`（人が決めること）などが入る（形と、ラベルや問いの種類などの値の意味は、ステップ `step-group` の定義の `output_format`）。問いは、この実行では聞かれず、並べて返るだけである。目が見ていない観点は、`not_covered` に入る。`--project-of` は、実行 ID からその実行のプロジェクトを引く指定で、付けないと失敗する。そのため、同じ実行 ID を 2 か所に渡す。
+3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。指摘は `result.value.findings` の配列に入る（形は `components/step-review.yaml` の `output_format`）。指摘を原因ごとにまとめる `group-findings` を同じ手順で動かすと（変更の目的を書いた文書があれば、手順 1 に `--input purpose=<その文書の絶対パス>` を足す）、`result.value` に判定の結果が入る（形と値の意味は、ステップ `step-judge` の定義の `output_format`）。人が決めることは、聞かれずに結果に並ぶ。`--project-of` は、実行 ID からその実行のプロジェクトを引く指定で、付けないと失敗する。そのため、同じ実行 ID を 2 か所に渡す。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json

@@ -2,10 +2,10 @@
 collect: { diff_path: /artifacts/collect/change.diff }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 review__run: { findings: [] }
-group__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-group__run: { purpose: missing, not_covered: [], units: [], leverage: "", questions: [], dropped: [] }
+judge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+judge__run: { purpose: missing, not_covered: [], units: [], leverage: "", questions: [], dropped: [] }
 fixture:
   expect: completed
-  reached: [collect, review__assemble, review__run, group__assemble, group__run]
+  reached: [collect, review__assemble, review__run, judge__assemble, judge__run]
   resolved-text-contains:
-    group__run: "目的の文書は無い。\n\n\n## 変更\n"
+    judge__run: "目的の文書は無い。\n\n\n## 変更\n"
