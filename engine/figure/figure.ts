@@ -208,7 +208,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     draw,
     dialog: {
       id: name,
-      html: `<dialog id="${name}">\n${head}\n<section>\n<p class="legend">薄い地は部品、地の無い所はステップの YAML の字（載せると右の札が濃くなる）、<mark>$…</mark> は動かすときに入る値</p>\n${body}\n</section>\n</dialog>`,
+      html: `<dialog id="${name}">\n${head}\n<section>\n<p class="legend">薄い地は部品、地の無い所はステップの YAML の字（右の札は部品の種類と名前）、<mark>$…</mark> は動かすときに入る値</p>\n${body}\n</section>\n</dialog>`,
     },
   };
 }
@@ -285,8 +285,8 @@ const STYLE =
   "dialog h3{font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--faint);margin:20px 0 8px}" +
   ".text{white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:var(--body);background:#f8fafc;padding:16px 18px;border-radius:12px;border:1px solid var(--line)}.gap{display:none}" +
   ".part{margin:0 -10px;padding:2px 10px;border-radius:6px;background:color-mix(in srgb,var(--c) 3%,transparent)}.part:not(:last-of-type){margin-bottom:calc(1.7em - 4px)}.part.own{background:none}.part:hover{background:color-mix(in srgb,var(--c) 7%,transparent)}" +
-  `.tag{float:right;margin-left:12px;color:color-mix(in srgb,var(--c) 80%,#0f172a);opacity:.35;transition:opacity .15s;font:500 10px/2.3 ${FONT};white-space:normal}` +
-  ".part:hover .tag{opacity:.9}" +
+  `.tag{float:right;margin-left:12px;color:color-mix(in srgb,var(--c) 75%,#0f172a);opacity:.8;transition:opacity .15s;font:600 11.5px/2 ${FONT};white-space:normal;user-select:none}` +
+  ".part:hover .tag{opacity:1}" +
   "mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}";
 // 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。
 const DEFS =
