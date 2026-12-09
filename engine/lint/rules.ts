@@ -30,7 +30,8 @@ type Shape =
   | { files: RegExp; forbid: RegExp | ((files: string[], read: Read) => RegExp | undefined); allow?: never; maxLines?: never; yaml?: never }
   | { files: RegExp; maxLines: number; per: "dir" | "file"; allow?: never; forbid?: never; yaml?: never }
   // has は、git が管理するファイルが在るか（パスはリポジトリの根から）。返すのは「場所: 違い」の並び。
-  | { files: RegExp; yaml: (doc: unknown, file: string, has: (path: string) => boolean) => string[]; allow?: never; forbid?: never; maxLines?: never };
+  // load は、git が管理する YAML のファイルを読んで返す（無い、読めないときは undefined）。
+  | { files: RegExp; yaml: (doc: unknown, file: string, has: (path: string) => boolean, load: (path: string) => unknown) => string[]; allow?: never; forbid?: never; maxLines?: never };
 // dir は、ディレクトリか、ファイル 1 本（そのパスと同じファイルだけを調べる）。
 export type Rule = Meta & { dir: string } & Shape;
 
@@ -100,8 +101,11 @@ const staysThin = (dir: string): Rule => ({
 // 決まった形は、許す形を書き、それと違う所を 1 つずつ返す。対応表のキーは、過不足を両方とも違いにする。
 // 関数は、その値を調べて違いを返す。並びは、同じ長さで、順に比べる。それ以外の値は、同じ値かを比べる。
 // 関数の所は、人が書く所である。ひな形（engine/scaffold/new-step.ts）が置く仮の値を、関数の .blank に持たせる（byHand で作る）。
-type Check = ((value: unknown, at: string) => string[]) & { blank: unknown };
+// 書かなくてよいキーは、関数を optional で包む。無くても違いにせず、ひな形にも置かない。
+type Check = ((value: unknown, at: string) => string[]) & { blank: unknown; optional?: true };
 const byHand = (placeholder: unknown, of: (value: unknown, at: string) => string[]): Check => Object.assign(of, { blank: placeholder });
+const optional = (check: Check): Check => Object.assign((value: unknown, at: string) => check(value, at), { blank: check.blank, optional: true as const });
+const isOptional = (form: unknown) => typeof form === "function" && (form as Check).optional === true;
 const isMap = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const show = (value: unknown) => JSON.stringify(value);
 function differ(form: unknown, value: unknown, at: string): string[] {
@@ -116,7 +120,7 @@ function differ(form: unknown, value: unknown, at: string): string[] {
     const extra = Object.keys(value)
       .filter((name) => !Object.hasOwn(form, name))
       .map((name) => `${key(name)}: 型に無いキー`);
-    return [...extra, ...Object.entries(form).flatMap(([name, item]) => (Object.hasOwn(value, name) ? differ(item, value[name], key(name)) : [`${key(name)}: 無い`]))];
+    return [...extra, ...Object.entries(form).flatMap(([name, item]) => (Object.hasOwn(value, name) ? differ(item, value[name], key(name)) : isOptional(item) ? [] : [`${key(name)}: 無い`]))];
   }
   return Bun.deepEquals(value, form) ? [] : [`${at}: ${show(form)} でない（${show(value)}）`];
 }
@@ -136,8 +140,28 @@ export function blank(form: unknown, at = "", fill: string[] = []): { value: unk
     return { value: structuredClone((form as Check).blank), fill }; // 写す。同じ物を 2 か所に置くと、YAML の参照（&）になる
   }
   if (Array.isArray(form)) return { value: form.map((item, i) => blank(item, place(String(i)), fill).value), fill };
-  if (isMap(form)) return { value: Object.fromEntries(Object.entries(form).map(([name, item]) => [name, blank(item, place(name), fill).value])), fill };
+  if (isMap(form))
+    return {
+      value: Object.fromEntries(
+        Object.entries(form)
+          .filter(([, item]) => !isOptional(item))
+          .map(([name, item]) => [name, blank(item, place(name), fill).value]),
+      ),
+      fill,
+    };
   return { value: form, fill };
+}
+
+// 出力の形の正本（置き場の側の 1 枚）。仕組みは、ファイルの場所だけを知り、札の名前と形の中身は知らない。
+export const OUTPUT_TYPES = "output-types.yaml";
+// 札（output_type）を書いた AI のノードの output_format が、正本の、その札の形と同じかを見る。札を書かないステップは見ない。
+function sameOutput(doc: unknown, load: (path: string) => unknown): string[] {
+  const run = isMap(doc) && Array.isArray(doc.nodes) ? doc.nodes[1] : undefined;
+  if (!isMap(run) || typeof run.output_type !== "string") return [];
+  const at = "nodes.1.output_format";
+  const types = load(OUTPUT_TYPES);
+  if (!isMap(types) || !Object.hasOwn(types, run.output_type)) return [`${at}: 札 ${show(run.output_type)} の形が、${OUTPUT_TYPES} に無い`];
+  return Bun.deepEquals(run.output_format, types[run.output_type], true) ? [] : [`${at}: ${OUTPUT_TYPES} の ${show(run.output_type)} の形と同じでない`];
 }
 
 // ステップの型。この形が正本である。docs/specs/prompt-assembly.md の 2 章は、型の例と、型にした理由を持つ。
@@ -168,6 +192,11 @@ export const stepForm = (file: string, has: (path: string) => boolean): unknown 
         context: "fresh",
         model: alias,
         allowed_tools: strings,
+        // 出力の種類の札（Archon の output_type）。書いたステップは、output_format を、根の出力の形の正本の、その札の形と同じにする（上の sameOutput）。
+        output_type: optional(string),
+        // スキルとプラグインは、ほかの人の道具に乗るステップだけが書く。
+        skills: optional(strings),
+        plugins: optional(strings),
         systemPrompt: "$assemble.output.system",
         prompt: "$assemble.output.prompt\n\n# 入力\n$INPUTS.input\n",
         output_format: map,
@@ -187,6 +216,17 @@ const structural: Rule[] = [
     fact: "型が文書にだけあったとき、ステップ（当時の steps/review.yaml）の入力の説明が引用符なしのカンマで切れ、残りが別のキーになっていた。bun run workflow-test は通り、この検査を入れて初めて見つかった（issue #26）。",
     premise: "ステップの YAML の全部を、人が書かずに仕組みが作るようになったら外せる（ひな形は、人が書く所を仮の値で残すので、当たらない）。",
     added: "2026-12-08",
+  },
+  {
+    id: "output-matches-its-type",
+    dir: PLACE.step,
+    files: /./,
+    yaml: (doc, _file, _has, load) => sameOutput(doc, load),
+    message: `札（output_type）を書いたステップの出力の形が、根の ${OUTPUT_TYPES} の、その札の形と違う。理由: 同じ形を返すステップの写しが、黙ってずれる。`,
+    note: `直し方: output_format を、${OUTPUT_TYPES} のその札の形と同じにする。形そのものを変えるなら、${OUTPUT_TYPES} と、札を書いたステップの全部を一緒に直す。`,
+    fact: "PR #40 で、同じ形を返す目のステップ 6 つが出力の形を手で写していて、ステップごとに欄の説明と必須の欄がずれた（commit 7c7b58e で、そろえ直した）。",
+    premise: "Archon が、出力の形を 1 か所に書いて引く機能を持ったら外せる（そのときは、その機能に替える）。",
+    added: "2026-12-09",
   },
 ];
 
@@ -336,6 +376,16 @@ export function check(root: string): string[] {
       errors.add(unchecked(file, "ファイルを読めない", "切れたリンクや、ディレクトリへのリンクを置かない。"));
     }
   };
+  // 検査が読む、置き場の側の YAML（出力の形の正本など）。git が管理していない物は、無いとする。
+  const load = (path: string): unknown => {
+    if (!present.has(path)) return undefined;
+    const text = read(path);
+    try {
+      return text === undefined ? undefined : Bun.YAML.parse(text);
+    } catch {
+      return undefined;
+    }
+  };
   for (const rule of rules) {
     const report = (where: string) => errors.add(`${where}: error[${rule.id}]: ${rule.message}\n = ${rule.note}`);
     const all = files.filter((file) => file === rule.dir || file.startsWith(`${rule.dir}/`));
@@ -358,7 +408,7 @@ export function check(root: string): string[] {
           errors.add(unchecked(file, `YAML として読めない（${error instanceof Error ? error.message : String(error)}）`, "YAML の書き方を直す。"));
           continue;
         }
-        for (const difference of rule.yaml(doc, file, (path) => present.has(path))) report(`${file}（${difference}）`);
+        for (const difference of rule.yaml(doc, file, (path) => present.has(path), load)) report(`${file}（${difference}）`);
       }
     } else if (rule.forbid !== undefined) {
       let forbid: RegExp | undefined;

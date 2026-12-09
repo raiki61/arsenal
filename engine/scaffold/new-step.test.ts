@@ -23,6 +23,7 @@ test("作った直後のファイルが、検査を通る", () => {
     Bun.spawnSync(["git", "-C", root, "add", "-A"]);
     expect(check(root)).toEqual([]);
     expect(readFileSync(join(root, "components/step-x.yaml"), "utf8")).not.toMatch(/[&*]\w/); // YAML の参照（& と *）にしない
+    expect(readFileSync(join(root, "components/step-x.yaml"), "utf8")).not.toMatch(/^\s*(output_type|skills|plugins):/m); // 書かなくてよい欄は、ひな形に置かない
   });
 });
 

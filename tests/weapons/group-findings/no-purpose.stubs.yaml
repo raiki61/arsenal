@@ -1,11 +1,42 @@
 # 目的を渡さずに起動すると、目的の見出しの下が空（既定の空の字）のまま、判定のステップの入力に入る。
 collect: { diff_path: /artifacts/collect/change.diff }
+tree-before: { state: s }
+tree-after: { state: s }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-review__run: { findings: [] }
+review__run: { status: done, reason: "", scope: "stub scope", findings: [] }
+defects__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+defects__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+simplify__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+simplify__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+security__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+security__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+silent-failures__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+silent-failures__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 judge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 judge__run: { purpose: missing, not_covered: [], units: [], leverage: "", questions: [], dropped: [] }
 fixture:
   expect: completed
-  reached: [collect, review__assemble, review__run, judge__assemble, judge__run]
+  reached:
+    [
+      collect,
+      tree-before,
+      review__assemble,
+      review__run,
+      defects__assemble,
+      defects__run,
+      simplify__assemble,
+      simplify__run,
+      security__assemble,
+      security__run,
+      silent-failures__assemble,
+      silent-failures__run,
+      type-design__assemble,
+      type-design__run,
+      tree-after,
+      judge__assemble,
+      judge__run,
+    ]
   resolved-text-contains:
     judge__run: "## 目的\n\n\n## 変更\n"

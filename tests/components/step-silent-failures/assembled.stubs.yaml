@@ -1,0 +1,9 @@
+# つなぐコードを実際に動かし、部品（方針、道具の呼び方、手順）の文が AI のノードのプロンプトに届く。見出しの確かめは、この目の手順で代表させる（目ごとに違う部品で、取り違えを見つける）。AI のノードだけを差し替える。
+run: { status: done, reason: "", scope: "stub scope", findings: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input: /artifacts/collect/change.diff" }
+  resolved-text-contains:
+    run: "\n# 黙った失敗の観点で見る手順\n"
+exec-code: true

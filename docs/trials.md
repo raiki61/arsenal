@@ -188,6 +188,12 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 - **`security-review` は、`Bash` が無いと中で止まる**: 前処理の `git status` などが「``Shell command permission check failed for pattern "!`git status`": Permission to use Bash has been denied.``」で止まり、AI は差分のファイルを自分で読んで答えた。`Bash(git status:*)` の形で許しても同じだった。
 - **`Bash` とサンドボックスなら、最後まで動いた**: `sandbox` に `enabled: true` と、対象のリポジトリの絶対パスの `filesystem.denyWrite` を書くと、前処理の `git` は通り、`touch` は対象の中でも作業フォルダの外（検証 10）でも「`Read-only file system`」で止まった。前処理は手元の `origin/HEAD` を使い、無いと「`fatal: ambiguous argument 'origin/HEAD...'`」で止まった。
 
+### 結果（入っていないとき、依存の宣言。実機で確かめた事実）
+
+- 入っていないプラグインを `plugins:` に書くと、AI を呼ぶ前に終了コード 1 で止まった。文は「``Claude plugin not installed: not-installed-plugin@claude-plugins-official. Installed: pr-review-toolkit@claude-plugins-official, ... Name plugins by their exact `name@marketplace` id from `claude plugin list`.``」で、入れ方は書かれない。頼っている所: README の「必要なもの」と「動かないとき」、スキル `run-workflow`。
+- 依存の一覧を足していない HOME で、`dependencies` を書いたプラグインを入れると、「`dependency "pr-review-toolkit@claude-plugins-official" was not installed (no marketplace you have added lists it). "probe" will not load without it`」と出て、`probe` が「`failed to load`」になった。頼っている所: 起動スクリプトの仕様の 9 章の、依存を宣言に書かない訳。
+- `claude-plugins-official` には、2026-12-09 の時点で `pr-review-toolkit--v` で始まるタグが無い（読んで分かったこと）。頼っている所: 起動スクリプトの仕様の 9 章の、版の変化に気づく方法。
+
 ## 検証 23: 会話から頼み、呼び出し元の層のスキルを通して、指摘が会話に返る道
 
 変わる決定:
@@ -210,3 +216,38 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 
 - **「この変更をレビューして」だけでは、arsenal に届かなかった**: 呼び出し元の層を入れた HOME では、`run-workflow` と呼び出し元の層のスキルは読み込まれていたが、会話は Claude Code に入っているレビューのスキル（`code-review`）を選び、arsenal の起動スクリプトは打たれなかった。arsenal だけの HOME では、会話はスキルを使わずに自分で差分を読んだ。検証 17（Claude Code 2.1.339、arsenal だけを入れた HOME）では、同じ頼みで `run-workflow` が選ばれた。
 - **「arsenal で、この変更をレビューして」では、通しで動いた**: 会話は呼び出し元の層のスキルを選び、`run-workflow` の手順どおりに `review-change` を選んで、起動、待つ、結果を取るを打った。AI のノードが動いて指摘を返し（認証が届いた）、指摘が会話に返った。arsenal だけの HOME でも、`run-workflow` が選ばれた。
+
+## 検証 24: ほかの人の道具に乗る目と、作業ツリーの変化の見つけ方
+
+変わる決定: 方式設計書 5.1 の「元との対応」の、目をほかの人の道具に乗せる形と、目が落ちたときの扱い。2.8 の、セキュリティの目の守りを作業ツリーの比べ（`scripts/tree-state.ts`）にし、Archon のノードの欄 `mutates_checkout: false` を使わない決定。組み立ての仕様の 2 章の、ステップの型の任意の欄（`skills`、`plugins`、`output_type`）と、方式設計書の「置き場と依存の向き」の出力の形の決定。
+
+目的: 目のステップがほかの人のスキルと役に乗る形が、起動スクリプトと展開を通して動くか。作業ツリーが変わったことを、Archon の欄で見つけられるか。2026-12-09。
+
+方法（結果を変えうる条件）:
+
+- 使い捨てのリポジトリ（リモートを置き、その `HEAD` を `main` に向けた）で、起動スクリプトから `workflow run` を打った。その場（`--no-worktree`）で動かした。
+- 目の確かめ: 使い捨ての HOME。認証は、OAuth トークンを環境変数（`CLAUDE_CODE_OAUTH_TOKEN`）で渡した。Claude Code は 2.1.339、`pr-review-toolkit` は 1.0.1（一覧 `claude-plugins-official` から入れた）、モデルは別名 `@review` と `@judge` の claude-opus-5-5（effort high）。目は、当時のワークフロー `review-change` に並べた形で動かした。
+- 作業ツリーの確かめ: 呼び出し元の HOME と設定フォルダ。Claude Code は 2.1.340。AI を呼ばない、スクリプトのノード 1 つ（`mutates_checkout: false`）のワークフローを、確かめる操作ごとに 1 本動かした。
+
+### 結果（ほかの人の道具に乗る目。実機で確かめた事実）
+
+- **ステップの `skills:` に書いた同梱のスキル（`simplify`、`security-review`）とプラグインのスキル（`pr-review-toolkit:review-pr`）を、取り込んだステップの中で呼べた。`plugins:` だけを書いたステップでは、AI が手順の観点に合うプラグインの役を選び、`Agent` のツールで動かした**（役の名前は、AI に渡す文に無い）。
+- **道具を呼べない（`plugins:` を外した）目は、ノードが成功し、状態 `tool-not-called` を返し、自分で見た指摘を代わりに返さなかった**。
+- **プラグインが入っていないと、名指しした目のノードだけが AI を呼ぶ前に止まり、ほかの目は最後まで動いてから、ワークフローが失敗した。理由は `workflow get --verbose` に、止まったノードとプラグインの名前まで出て、結果の JSON には出なかった**。
+- **使い捨ての HOME の Claude Code 2.1.339 では、既定のプラグインの一覧の名前が `anthropic-plugin-directory` で、`pr-review-toolkit@claude-plugins-official` は入れられなかった。`claude plugin marketplace add anthropics/claude-plugins-official` で一覧を足すと、その名前で入った**。頼っている所: README の「必要なもの」。
+- **`review-pr` が動かす役の数は、目の手順の文で変わった**（観点を絞る文では 1 つ、道具の観点の全部で見させる文では 6 つ）。頼っている所: `facets/instructions/defects.md` と `facets/runtime-notes/call-tool.md`。
+- **目の AI が役を裏で動かすと、結果が届く前に、一度出力（`tool-not-called`、指摘 0 件）を返したことがあった。Archon が待たせ、後で返した出力（指摘あり）に置き換わった**（Archon の文書 `reference/workflow-language.md` の「Claude waits for background work」の動き）。頼っている所: `facets/runtime-notes/call-tool.md`。
+- **セキュリティの目に `Agent` を渡すと、`security-review` は誤検知を外す下請けを別の会話で動かした。下請けが使ったツールは、目に渡したツール（読む物と `Bash`）の内で、打ったのは読むコマンドだけだった**。頼っている所: `steps/step-security.yaml` の `allowed_tools`。
+- **`output_type` を書いた AI のノードは、実行ごとのフォルダに出力の写し（`nodes/<id>.md` と `nodes/<id>.meta.json`）を書くだけで、結果は札の無いときと同じだった**。
+
+### 結果（作業ツリーの変化の見つけ方。実機で確かめた事実）
+
+- **`mutates_checkout: false` のノードがファイルを書くと、ノードが失敗し、書いたパスを名指しした**（「``Node `p` declared `mutates_checkout: false` but modified the working tree: probe-written.txt``」）。書いたファイルは残った。
+- **同じ欄で、ファイルを足して commit した、中身を変えない commit をした、別のブランチへ切り替えた（追跡しているファイルの中身が変わった）ときは、ノードもワークフローも成功した**。Archon の文書（`reference/workflow-language.md` のノードの `mutates_checkout`）が比べると書く物は、git の状態と、dirty か追跡していないパスの中身で、HEAD の移動は書かれていない。
+- `scripts/tree-state.ts` は、HEAD を比べに含めるので、どちらの commit とブランチの切り替えも見つける（テスト `scripts/tree-state.test.ts`）。
+
+### 未確認の点
+
+- 目が道具を呼ばずに、自分で見て `done` を返す場合を、見分けられるか。`done` は目の自己申告である。
+- 指摘が数十件を超える場合に、判定のステップの写しが落ちないか。
+- macOS と Windows での、AI を呼ぶ実行。

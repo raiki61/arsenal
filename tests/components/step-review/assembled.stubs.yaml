@@ -1,5 +1,5 @@
 # つなぐコードを実際に動かし、部品（手順）の文が AI のノードのプロンプトに届く。AI のノードだけを差し替える。入力が届くことは、ワークフローの答えの例で確かめる。
-run: { findings: [] }
+run: { status: done, reason: "", scope: "stub scope", findings: [] }
 fixture:
   expect: completed
   reached: [assemble, run]
