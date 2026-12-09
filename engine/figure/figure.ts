@@ -14,7 +14,7 @@ import { join } from "node:path";
 import ELK from "../../dev/node_modules/elkjs/lib/elk.bundled.js";
 import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/elk-api";
 import { expand, KINDS, NAME, PLACE, SCRIPTS } from "../expand/expand";
-import { esc, render as renderSpans, spans } from "./spans";
+import { esc, fields, render as renderSpans, spans } from "./spans";
 
 export const FLOWS = "docs/flows"; // 図の置き場。中身は全部ここで作るので、ワークフローの無い図は消す
 
@@ -46,9 +46,14 @@ const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "run
 const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools", "skills", "plugins", "systemPrompt", "prompt", "output_type", "output_format"]);
 
 // ---- 描き方 ----
-const COLOR: Record<keyof typeof KINDS, string> = { personas: "#8b5cf6", knowledge: "#0ea5e9", policies: "#10b981", instructions: "#f59e0b", "runtime-notes": "#64748b" };
-// 札の字の色。札の薄い地の上で読めるように、種類の色より一段濃くする。
-const DEEP: Record<keyof typeof KINDS, string> = { personas: "#6d28d9", knowledge: "#0369a1", policies: "#047857", instructions: "#b45309", "runtime-notes": "#475569" };
+// 部品の種類の色。tint は札と範囲の薄い地の元の色、deep はその地の上で読める字の色。SVG の札も、開いた文の札も、ここから引く。
+const COLOR: Record<keyof typeof KINDS, { tint: string; deep: string }> = {
+  personas: { tint: "#8b5cf6", deep: "#6d28d9" },
+  knowledge: { tint: "#0ea5e9", deep: "#0369a1" },
+  policies: { tint: "#10b981", deep: "#047857" },
+  instructions: { tint: "#f59e0b", deep: "#b45309" },
+  "runtime-notes": { tint: "#64748b", deep: "#475569" },
+};
 // 色の決まり。図と HTML で同じ物を使う。
 const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5" };
 const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
@@ -103,7 +108,8 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     materials: names.map((name) => {
       const [kind = "", ...rest] = name.split("/");
       if (!Object.hasOwn(KINDS, kind)) throw new Error(`${step}: 部品 ${name} の種類（${kind}）が engine/expand/expand.ts の KINDS に無い`);
-      return { label: KINDS[kind as keyof typeof KINDS], color: COLOR[kind as keyof typeof KINDS], deep: DEEP[kind as keyof typeof KINDS], name: rest.join("/"), path: name };
+      const known = kind as keyof typeof KINDS;
+      return { label: KINDS[known], color: COLOR[known].tint, deep: COLOR[known].deep, name: rest.join("/"), path: name };
     }),
   }));
   const alias = aliases[ai.model];
@@ -118,7 +124,8 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     ...(ai.plugins ?? []).map((name) => ({ label: "プラグイン", name })),
   ];
   // 部品の並びの見出し。その並びが入る、AI のノードの欄の名前（開いた文の見出しと同じ字）にする。入る先が無ければ、with: の欄の名前のまま。
-  const into = (key: string) => (["systemPrompt", "prompt"] as const).find((name) => ai[name]?.includes(`$${assemble.id}.output.${key}`)) ?? key;
+  const output = `$${assemble.id}.output.`; // つなぐコードの出力を指す記号の頭
+  const into = (key: string) => (["systemPrompt", "prompt"] as const).find((name) => fields(ai[name] ?? "", output).includes(key)) ?? key;
   const col = Math.max(0, ...groups.flatMap((group) => group.materials.map((m) => chipWidth(m.label)))); // 部品の名前を、いちばん広い札の右で縦に揃える
   const rows = groups.reduce((sum, group) => sum + 1 + group.materials.length, 0);
   const w = Math.max(
@@ -129,7 +136,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     ...tools.map((tool) => chipWidth(tool.label, 9.5) + width(tool.name, 11) + 52),
     ...groups.flatMap((group) => group.materials.map((m) => width(m.name, 11.5) + col + 46)),
   );
-  const box = 44 + (tools.length === 0 ? 0 : 4 + tools.length * 22); // AI の箱の高さ。道具の行があれば、下に余白を足す
+  const box = 44 + (tools.length === 0 ? 0 : 4 + tools.length * 22); // AI の箱の高さ。道具の行 1 つにつき 22、行があれば下の余白に 4 を足す
   const h = 52 + rows * 24 + 20 + box; // 中身が入る最小の高さ。配置で伸ばされたら、AI の箱を下の端に置く
   const draw = (x: number, y: number, h: number) => {
     const out = [
@@ -161,16 +168,21 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
   };
   // AI に渡る文。スクリプトの出力（$<id>.output.<欄>）は、動かした結果で埋め、部品ごとの範囲に分けて出す。ほかの $ の記号は、動かすときに入る値なので、置き札にする。
   // 範囲の取り方と HTML の形は、spans.ts にある。ここは、つなぐコードの動かし方と、札の字と色を渡すだけ。
-  const tags = new Map(groups.flatMap((group) => group.materials.map((m) => [m.path, { label: `${m.label}  ${m.path}`, color: m.color }])));
+  const tags = new Map(groups.flatMap((group) => group.materials.map((m) => [m.path, { label: `${m.label}  ${m.path}`, color: m.color, deep: m.deep }])));
   const fill = (template: string) => {
     try {
       const list = spans(
         template,
-        `$${assemble.id}.output.`,
+        output,
         (field) => assemble.with[field],
         (field, paths) => execute(assemble.script, { ...assemble.with, [field]: paths })[field],
       );
-      return renderSpans(list, (path) => tags.get(path) ?? { label: path, color: INK.faint }, { label: "ステップの YAML が書いた字", color: INK.faint });
+      const tag = (path: string) => {
+        const found = tags.get(path);
+        if (found === undefined) throw new Error(`部品 ${path} の札が無い`); // 範囲の部品は with: の物なので、起きない
+        return found;
+      };
+      return renderSpans(list, tag, { label: "ステップの YAML が書いた字", color: INK.faint, deep: INK.muted });
     } catch (error) {
       throw new Error(`${step}: ${error instanceof Error ? error.message : error}`);
     }
@@ -185,7 +197,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     draw,
     dialog: {
       id: name,
-      html: `<dialog id="${name}">\n${head}\n<section tabindex="-1">\n<p class="legend">薄い地は部品、地の無い所はステップの YAML の字（右の札は部品の種類と名前）、<mark>$…</mark> は動かすときに入る値</p>\n${body}\n</section>\n</dialog>`,
+      html: `<dialog id="${name}">\n${head}\n<section tabindex="-1">\n<p class="legend">薄い地は部品、地の無い所はステップの YAML の字（右の札は字の出どころ）、<mark>$…</mark> は動かすときに入る値</p>\n${body}\n</section>\n</dialog>`,
     },
   };
 }
@@ -201,23 +213,23 @@ let k = 1, x = 0, y = 0, moved = false, from = null, touched = false; // touched
 const rate = document.querySelector('[data-zoom="one"]'); // 今の倍率を出すボタン。押すと 100% に戻る
 const put = () => { svg.style.transform = \`translate(\${x}px,\${y}px) scale(\${k})\`; rate.textContent = \`\${Math.round(k * 100)}%\`; };
 const zoom = (to, cx, cy) => { touched = true; const n = Math.min(4, Math.max(0.1, to)); x = cx - (cx - x) * n / k; y = cy - (cy - y) * n / k; k = n; put(); };
-const fit = (max) => { const top = document.querySelector(".top").getBoundingClientRect().bottom, room = document.querySelector(".zoom").getBoundingClientRect().top - top; k = Math.max(0.1, Math.min(max, stage.clientWidth / W, room / H)); touched = false; x = (stage.clientWidth - W * k) / 2; y = top + Math.max(0, (room - H * k) / 2); put(); };
+const fit = () => { const top = document.querySelector(".top").getBoundingClientRect().bottom, room = document.querySelector(".zoom").getBoundingClientRect().top - top; k = Math.max(0.1, Math.min(1, stage.clientWidth / W, room / H)); touched = false; x = (stage.clientWidth - W * k) / 2; y = top + Math.max(0, (room - H * k) / 2); put(); };
 // ホイールとトラックパッドの 2 本指は、図を動かす。Ctrl か Cmd を押しながら（トラックパッドのつまむ動きも、Ctrl 付きで届く）は、カーソルの所を中心に拡大と縮小をする。図を描く道具の定番の割り当て。
 stage.addEventListener("wheel", (e) => { e.preventDefault(); if (e.ctrlKey || e.metaKey) zoom(k * Math.exp(Math.max(-0.2, Math.min(0.2, -e.deltaY * 0.01))), e.clientX, e.clientY); else { touched = true; x -= e.deltaX; y -= e.deltaY; put(); } }, { passive: false });
 stage.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; from = { x: e.clientX - x, y: e.clientY - y, sx: e.clientX, sy: e.clientY }; moved = false; });
 addEventListener("pointermove", (e) => { if (!from) return; if (Math.abs(e.clientX - from.sx) + Math.abs(e.clientY - from.sy) > 4) { moved = true; stage.classList.add("drag"); } if (moved) { touched = true; x = e.clientX - from.x; y = e.clientY - from.y; put(); } });
 for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => { from = null; stage.classList.remove("drag"); });
 const center = () => [stage.clientWidth / 2, stage.clientHeight / 2];
-const act = { in: () => zoom(k * 1.25, ...center()), out: () => zoom(k / 1.25, ...center()), fit: () => fit(1), one: () => zoom(1, ...center()) };
+const act = { in: () => zoom(k * 1.25, ...center()), out: () => zoom(k / 1.25, ...center()), fit, one: () => zoom(1, ...center()) };
 for (const b of document.querySelectorAll("[data-zoom]")) b.addEventListener("click", () => act[b.dataset.zoom]());
 for (const a of svg.querySelectorAll("a")) a.addEventListener("click", (e) => { e.preventDefault(); if (moved) { moved = false; return; } const d = document.getElementById(a.getAttribute("href").slice(1)); if (d instanceof HTMLDialogElement) { d.showModal(); d.querySelector("section").focus({ preventScroll: true }); } });
-addEventListener("resize", () => { if (!touched) fit(1); });
+addEventListener("resize", () => { if (!touched) fit(); });
 // 箱に載せている間、その箱に出入りする線だけを濃くし、ほかを薄くする（線が多い図で、つながりを 1 本ずつ追える）。
 for (const g of svg.querySelectorAll("[data-node]")) { const mine = [...svg.querySelectorAll(".edge")].filter((e) => e.dataset.from === g.dataset.node || e.dataset.to === g.dataset.node); g.addEventListener("pointerenter", () => { svg.classList.add("lit"); for (const e of mine) e.classList.add("on"); }); g.addEventListener("pointerleave", () => { svg.classList.remove("lit"); for (const e of mine) e.classList.remove("on"); }); }
 // ダイアログの余白は 0 なので、ダイアログ自身に届く押しは、ふつうは暗い所の物。念のため、枠の外かを位置でも見る（枠の線の上の押しでは閉じない）。
 const outside = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
 for (const d of document.querySelectorAll("dialog")) { let down = false; d.addEventListener("pointerdown", (e) => { down = e.target === d && outside(d, e); }); d.addEventListener("click", (e) => { if (down && e.target === d && outside(d, e)) d.close(); down = false; }); }
-fit(1);
+fit();
 `;
 
 // 線の折れ目を丸める。
@@ -267,18 +279,18 @@ const STYLE =
   "dialog h3{font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--muted);margin:22px 0 10px}dialog section:focus{outline:none}.text+h3{padding-top:20px;border-top:1px solid var(--line)}" +
   `.text{white-space:pre-wrap;font:14px/1.85 ${FONT};color:var(--body)}` +
   ".part{margin:0 -12px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--c) 4%,transparent)}.part.own{background:none}.part:hover{background:color-mix(in srgb,var(--c) 7%,transparent)}" +
-  `.tag{float:right;margin-left:12px;color:color-mix(in srgb,var(--c) 75%,#0f172a);opacity:.55;transition:opacity .15s;font:500 11.5px/2 ${FONT};white-space:normal;user-select:none}` +
+  `.tag{float:right;margin-left:12px;color:var(--d);opacity:.55;transition:opacity .15s;font:500 11.5px/2 ${FONT};white-space:normal;user-select:none}` +
   ".part:hover .tag{opacity:1}" +
   "mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px;font:12.5px ui-monospace,'SF Mono',Menlo,monospace}";
-// 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。
+// 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。載せた箱の線の矢じり（LIT）は、HTML 版だけに入れる。
 const DEFS =
   `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#cbd5e1"/></marker>` +
-  `<marker id="ar-on" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="${INK.accent}"/></marker>` +
   '<filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter>';
+const LIT = `<marker id="ar-on" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="${INK.accent}"/></marker>`;
 const PAD = 28; // 図の本体の周りの余白
 
 // repo のワークフロー 1 本を、SVG と HTML の字にする。execute は、script: のコードを動かす物（runner）。
-// 図の本体（枠、線、カード）は 1 度だけ描き、SVG 版は見出しと地模様を足して包み、HTML 版は本体だけを入れて、見出しは HTML で出す。
+// 図の本体（枠、線、カード）は 1 度だけ描き、SVG 版は見出しと地の色を足して包み、HTML 版は本体だけを入れて、見出しは HTML で出す。
 export async function render(repo: string, workflow: string, execute: Run): Promise<{ svg: string; html: string }> {
   const read = (file: string) => Bun.YAML.parse(readFileSync(join(repo, file), "utf8")) as Doc;
   const aliases = (Bun.YAML.parse(readFileSync(join(repo, "aliases.yaml"), "utf8")) as { aliases: Aliases }).aliases;
@@ -348,18 +360,19 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
   // 図の本体。位置は、親の箱からの相対で返るので、根からの位置に直して描く。線の位置は、線を置いた箱（container）からの相対で返る。
   const root = { x: 0, y: 0 };
   const origin = new Map<string, Point>([["root", root]]);
-  const shapes: string[] = [];
-  const boxes: { svg: string; link?: string }[] = []; // link は、HTML 版で、押すと開く文の名前
+  // id は、箱の目印（HTML 版で data-node に出す。載せた箱の線を探すのと、図の外のスクリプトが箱を探すのに使う）。link は、HTML 版で、押すと開く文の名前
+  const shapes: { svg: string; id: string }[] = [];
+  const boxes: { svg: string; id: string; link?: string }[] = [];
   const walk = (node: ElkNode, at: Point) => {
     for (const child of node.children ?? []) {
       const p = { x: at.x + (child.x ?? 0), y: at.y + (child.y ?? 0) };
       origin.set(child.id, p);
       const called = frames.get(child.id);
-      if (called !== undefined) shapes.push(frame(p.x, p.y, child.width ?? 0, child.height ?? 0, child.id, called));
+      if (called !== undefined) shapes.push({ svg: frame(p.x, p.y, child.width ?? 0, child.height ?? 0, child.id, called), id: child.id });
       else {
         const card = cards.get(child.id);
         if (card === undefined) throw new Error(`${workflow}: ${child.id} のカードが無い`);
-        boxes.push({ svg: `<g data-node="${esc(child.id)}">${card.draw(p.x, p.y, child.height ?? card.h)}</g>`, link: card.dialog?.id });
+        boxes.push({ svg: card.draw(p.x, p.y, child.height ?? card.h), id: child.id, link: card.dialog?.id });
       }
       walk(child, p);
     }
@@ -370,17 +383,24 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
     const at = origin.get(container);
     if (at === undefined) throw new Error(`${workflow}: 線 ${edge.id} を置いた箱 ${container} の位置が無い`);
     const shift = (p: Point) => ({ x: p.x + at.x, y: p.y + at.y });
-    return (edge.sections ?? []).map(
-      (s) =>
-        `<path d="${path([s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map(shift))}" class="edge" data-from="${esc(edge.sources[0] ?? "")}" data-to="${esc(edge.targets[0] ?? "")}" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>`,
-    );
+    return (edge.sections ?? []).map((s) => ({ d: path([s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map(shift)), from: edge.sources[0] ?? "", to: edge.targets[0] ?? "" }));
   });
-  // SVG 版は静的な図なので、カードを押せる形にするのは HTML 版だけ。
-  const body = (linked: boolean) => [...shapes, ...lines, ...boxes.map((box) => (linked && box.link !== undefined ? `<a href="#${box.link}">${box.svg}</a>` : box.svg))].join("\n");
+  // SVG 版は静的な図なので、カードを押せる形と、載せた箱の線を濃くするための目印（箱の data-node、線の class と data-from・data-to）を付けるのは、HTML 版だけ。
+  const body = (linked: boolean) => {
+    const mark = (item: { svg: string; id: string }) => (linked ? `<g data-node="${esc(item.id)}">${item.svg}</g>` : item.svg);
+    return [
+      ...shapes.map(mark),
+      ...lines.map(
+        (line) =>
+          `<path d="${line.d}"${linked ? ` class="edge" data-from="${esc(line.from)}" data-to="${esc(line.to)}"` : ""} fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>`,
+      ),
+      ...boxes.map((box) => (linked && box.link !== undefined ? `<a href="#${box.link}">${mark(box)}</a>` : mark(box))),
+    ].join("\n");
+  };
   const [gw, gh] = [graph.width ?? 0, graph.height ?? 0];
   const title = `<title>${esc(`${workflow} の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）`)}</title>`;
 
-  // SVG 版: 見出しと地模様を足し、本体を見出しの下の、横の真ん中に置く。
+  // SVG 版: 見出しと地の色を足し、本体を見出しの下の、横の真ん中に置く。
   const w = Math.max(gw + PAD * 2, width(workflow, 26) + PAD * 2);
   const h = gh + HEAD + PAD;
   const svg = [
@@ -399,7 +419,7 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
 
   // HTML 版: 本体だけの SVG を入れ、見出しと操作の帯は HTML で出す。
   const [sw, sh] = [gw + PAD * 2, gh + PAD * 2];
-  const stageSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sw}" height="${sh}" viewBox="${-PAD} ${-PAD} ${sw} ${sh}" font-family="${FONT}">\n${title}\n<defs>${DEFS}</defs>\n${body(true)}\n</svg>`;
+  const stageSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sw}" height="${sh}" viewBox="${-PAD} ${-PAD} ${sw} ${sh}" font-family="${FONT}">\n${title}\n<defs>${DEFS}${LIT}</defs>\n${body(true)}\n</svg>`;
   const dialogs = [...cards.values()].flatMap((card) => (card.dialog === undefined ? [] : [card.dialog.html]));
   const html = [
     "<!doctype html>",
