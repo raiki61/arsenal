@@ -1,7 +1,7 @@
 # ステップ「指摘を判定する」。レビューの指摘を実物で確かめ、根本の原因ごとに束ね、ラベルと直し方を決める。誤りと示せた指摘は落とす。
 # 移す元は、オーナーのスキル review-loop の判定の段で、要素と、どの段に入れるかの対応は方式設計書の 5.1 にある。
 # 指摘を見つけたレビューのステップとは別の会話で、先入観なしに確かめさせる（開発ルール 3.1 の 2）。差分はファイルで渡す（開発ルール 2.2）。
-# 開発ルール 3.2（見直しには前の AI の判定を渡さない）の例外である。指摘は、このステップが確かめる対象そのものなので渡し、当否は実物（差分とコード）で確かめさせる。
+# 開発ルール 3.2（見直しには前の AI の判定を渡さない）の例外である。目の出力（指摘と、その訳、見た範囲、状態）は、このステップが確かめる対象そのものなので渡し、当否は実物（差分とコード）で確かめさせる。
 name: step-group
 description: One judging step. Checks the review findings against the change, groups them by root cause, labels each group and orders the ways to fix it. Reads only; changes no file.
 inputs:
