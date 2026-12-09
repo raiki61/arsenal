@@ -236,7 +236,7 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 - **プラグインが入っていないと、名指しした目のノードだけが AI を呼ぶ前に止まり、ほかの目は最後まで動いてから、ワークフローが失敗した。理由は `workflow get --verbose` に、止まったノードとプラグインの名前まで出て、結果の JSON には出なかった**。
 - **使い捨ての HOME の Claude Code 2.1.339 では、既定のプラグインの一覧の名前が `anthropic-plugin-directory` で、`pr-review-toolkit@claude-plugins-official` は入れられなかった。`claude plugin marketplace add anthropics/claude-plugins-official` で一覧を足すと、その名前で入った**。頼っている所: README の「必要なもの」。
 - **`review-pr` が動かす役の数は、目の手順の文で変わった**（観点を絞る文では 1 つ、道具の観点の全部で見させる文では 6 つ）。頼っている所: `materials/instructions/defects.md` と `materials/runtime-notes/call-lens-tool.md`。
-- **目の AI が役を裏で動かすと、結果が届く前に、一度出力（`tool-not-called`、指摘 0 件）を返したことがあった。Archon が待たせ、後で返した出力（指摘あり）に置き換わった**（Archon の文書 `reference/workflow-language.md` の「Claude waits for background work」の動き）。頼っている所: `materials/runtime-notes/call-lens-tool.md`。
+- **目の AI が役を裏で動かすと、結果が届く前に、一度出力（`tool-not-called`、指摘 0 件）を返したことがあった。Archon が待たせ、後で返した出力（指摘あり）に置き換わった**（Archon の文書 `reference/workflow-language.md` の「Claude waits for background work」の動き）。頼っている所: `engine/launch/archon-config.yaml` の `env:`。
 - **セキュリティの目に `Agent` を渡すと、`security-review` は誤検知を外す下請けを別の会話で動かした。下請けが使ったツールは、目に渡したツール（読む物と `Bash`）の内で、打ったのは読むコマンドだけだった**。頼っている所: `steps/step-security.yaml` の `allowed_tools`。
 - **`output_type` を書いた AI のノードは、実行ごとのフォルダに出力の写し（`nodes/<id>.md` と `nodes/<id>.meta.json`）を書くだけで、結果は札の無いときと同じだった**。
 
