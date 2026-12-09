@@ -63,7 +63,7 @@ nodes:
 
       # 入力
       $INPUTS.input
-    output_format: { type: object }
+    output_format: { type: object, properties: { verdict: { type: string, enum: [pass] } } }
 `,
     errors: [
       'components/step-bad.yaml（nodes.0.id: "assemble" でない（"build"））: error[step-has-the-shape]',
@@ -72,6 +72,8 @@ nodes:
       "components/step-bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
     ],
   },
+  // 部品が、上の例のステップの出力の項目の名前を持つ。2 行目は、名前を含む別の語なので当たらない。
+  { file: "materials/m.md", text: "# 手順\npassing、verdicts\n判定を verdict に書く\n", errors: ["materials/m.md:3（verdict）: error[material-has-no-output-names]"] },
   { file: "components/step-broken.yaml", text: "nodes: [\n", errors: ["components/step-broken.yaml: error[cannot-check]"] },
 ];
 const expected = cases.flatMap((example) => example.errors);
