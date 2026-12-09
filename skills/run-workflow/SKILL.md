@@ -39,6 +39,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
 - 出力が `Credential preflight failed` を含むときは、起動スクリプトに認証が届いていない。代わりに直さず、出力の全文と次を使う人に伝えて止まる。
   - 訳: 環境変数 `CLAUDE_CODE_OAUTH_TOKEN` は、会話から打つコマンドに届かない（確かめた）。ほかの認証の環境変数も届かないかは、確かめていない。ログインしていないときも、同じ文になる。
   - 直し方: 端末から起動スクリプトを打つ（`${CLAUDE_PLUGIN_ROOT}/README.md` の「会話を使わずに動かす」）。会話から使い続けるなら、使う人の側の仕組みが認証を自分の子の環境に入れ、起動スクリプトをその子として呼ぶ形にする（HOME の `.bashrc` で `export` しても消える。`${CLAUDE_PLUGIN_ROOT}/docs/specs/launch.md` の 5 章）。
+- 出力が `is already registered at <パス>, a different clone of the same remote` を含むときは、出力が勧める `/update-project` を打たず、出力の全文と、`${CLAUDE_PLUGIN_ROOT}/README.md` の「動かないとき」のこの文面の項（本体へ付け替える 1 行と、打たない場合）を、使う人に伝えて止まる。
 - 直し方が分からないときと、直しても同じ失敗になるときは、出力をそのまま使う人に見せて止まる。
 
 ## 3. 待つ

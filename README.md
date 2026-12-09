@@ -118,6 +118,12 @@ bun run --cwd dev workflow-test  # Archon（上の「必要なもの」で入れ
 
 - 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）を見る。版の比べ方は 6 章、置き場の決まりは 3 章にある。版が違うときは、出た 1 行で入れ直す（「必要なもの」）。
 
+- 起動が `Project "<名前>" is already registered at <パス>, a different clone of the same remote` で止まる: Archon は、リポジトリごとに作業場所を 1 つ登録し、作業ツリー（git worktree）は、その本体（作業ツリーを作った元の clone。`git worktree list` の 1 行目のパス）が登録されているときだけ通す（[検証記録](docs/trials.md) の検証 25）。出力が勧める `/update-project` は、いまの作業ツリーへの付け替えなので使わず、下のコマンドで本体へ付け替える。ただし、`<パス>` が残っていて `git worktree list` に出ないときは別の clone なので、打たない（打つと、そちらから動かせなくなる）。
+
+  ```sh
+  bun <arsenal>/engine/launch/arsenal.ts chat '/update-project "<名前>" <本体のパス>'
+  ```
+
 - 起動が `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない。会話から打ったときは、「使い方」の、会話から使うときの認証の段落を見る（訳は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。
 
 - 起動した後に失敗する（AI のノードの失敗、出力の形が合わない、など）: 失敗の理由は、結果の JSON には出ず、実行の記録にだけある。起動したリポジトリの中で、下のコマンドで、どのノードがなぜ失敗したかを見る。`workflow logs` は、実行の記録をそのまま出す。実行の状態は `~/.arsenal/archon-home/` にある。
