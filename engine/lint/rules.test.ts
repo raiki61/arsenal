@@ -1,4 +1,4 @@
-// 検査の定義（rules.ts）を確かめる。確かめ方は、次の 3 つだけにする。足す前に、下の cases に例を足すだけで済まないかを調べる。
+// 検査の定義（rules.ts）を確かめる。確かめ方は、次の 3 つだけにする。足す前に、下の表（cases か、同じリポジトリに置けない例の組の trees）に例を足すだけで済まないかを調べる。
 //   1. 例のファイルを調べた結果の全部が、例に書いた期待と一致する（失敗するはずの例が失敗し、通るはずの例が通る）
 //   2. 定義の名前ごとに、違反する例が 1 つはある
 //   3. 行数の上限は、上限ちょうどが通り、1 行超えると失敗する
@@ -25,7 +25,8 @@ function checkTree(files: Record<string, string>): string[] {
 }
 
 // 例。file に text を置くと、errors のとおりに報告される。見落としが見つかったら、テストを足さずに、ここに例を足す。
-const cases: { file: string; text: string; errors: string[] }[] = [
+type Example = { file: string; text: string; errors: string[] };
+const cases: Example[] = [
   { file: "materials/bad.sh", text: "# コード\n", errors: ["materials/bad.sh: error[content-is-not-code]"] },
   { file: "engine/bad.sh", text: "# TypeScript 以外\n", errors: ["engine/bad.sh: error[code-is-typescript]"] },
   { file: "engine/launch/arsenal.test.ts", text: "export {};\n", errors: [] },
@@ -74,22 +75,22 @@ nodes:
   },
   { file: "components/step-broken.yaml", text: "nodes: [\n", errors: ["components/step-broken.yaml: error[cannot-check]"] },
 ];
-// 上の例と同じリポジトリに置けない例は、別の一時のリポジトリで調べる。
-// 読めない aliases.yaml: 別名を見る名指しの検査が、黙って通さずに、置き場ごとに止まる。上の例は、読める aliases.yaml を使う。
-const alone: (typeof cases)[] = [
+// 表は、一時のリポジトリごとの組に分ける。上の例と同じリポジトリに置けない例は、別の組に置く。
+// 形の違う aliases.yaml（aliases: が対応表でない）: 別名を見る名指しの検査が、黙って通さずに、置き場ごとに止まる。上の例は、正しい aliases.yaml を使う。
+const trees: Example[][] = [
+  cases,
   [
     {
       file: "aliases.yaml",
-      text: "aliases: [\n",
+      text: "aliases: []\n",
       errors: ["engine: error[cannot-check]", "weapons: error[cannot-check]", "scripts: error[cannot-check]", "materials: error[cannot-check]"],
     },
   ],
 ];
-const trees = [cases, ...alone];
-const expected = trees.flat().flatMap((example) => example.errors);
+const expected = trees.flatMap((tree) => tree.flatMap((example) => example.errors));
 
 test("例を調べた結果の全部が、期待と一致する", () => {
-  const actual = trees.flatMap((tree) => checkTree(Object.fromEntries(tree.map((example) => [example.file, example.text]))));
+  const actual = trees.flatMap((tree) => checkTree(Object.fromEntries(tree.map(({ file, text }) => [file, text]))));
   expect(actual.sort()).toEqual([...expected].sort());
 });
 
