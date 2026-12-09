@@ -7,7 +7,7 @@ import { dirname, join, sep } from "node:path";
 const KEEP_MS = 24 * 60 * 60 * 1000; // 使われずにこの時間が過ぎた展開先を消す
 type Entry = [path: string, body: Buffer];
 const byPath = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : 1);
-// 置き場のフォルダの名前（tests/ の下の答えの例のフォルダも同じ名前）。名前の字は、ここにだけ書き、検査とひな形もここから引く。部品は、展開先でも同じ名前。
+// ワークフロー、ステップ、部品の置き場のフォルダの名前（tests/ の下の答えの例のフォルダも同じ名前）。この字は、ここにだけ書き、検査とひな形もここから引く。部品は、展開先でも同じ名前。
 export const PLACE = { workflow: "weapons", step: "components", material: "materials" } as const;
 export const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名前の決まり（英小文字、数字、ハイフン）。ひな形（engine/scaffold/）も使う
 

@@ -201,11 +201,12 @@ const structural: Rule[] = [
 // 呼び出し元（arsenal の外）の名前は見ない。名前の一覧を arsenal に置くと、それ自体が呼び出し元を名指しすることになるため（方式設計書の「全体構成」の境界の文で守る）。
 type Kind = "workflow" | "step" | "material" | "script" | "alias";
 const KIND_JA: Record<Kind, string> = { workflow: "ワークフロー", step: "ステップ", material: "部品", script: "スクリプト", alias: "モデルの別名" };
+const DIR: Record<Exclude<Kind, "alias">, string> = { ...PLACE, script: "scripts" }; // 物の種類ごとの置き場のフォルダ
 const NAMED: Record<Exclude<Kind, "alias">, RegExp> = {
-  workflow: new RegExp(`^${PLACE.workflow}/([^/]+)\\.yaml$`),
-  step: new RegExp(`^${PLACE.step}/([^/]+)\\.yaml$`),
-  material: new RegExp(`^${PLACE.material}/(.+)\\.md$`), // 部品は、ステップが書くとおりの「種類/名前」
-  script: /^scripts\/([^/]+?)(?<!\.test)\.ts$/, // テストは、script: から呼ぶ物ではないので、名前に数えない
+  workflow: new RegExp(`^${DIR.workflow}/([^/]+)\\.yaml$`),
+  step: new RegExp(`^${DIR.step}/([^/]+)\\.yaml$`),
+  material: new RegExp(`^${DIR.material}/(.+)\\.md$`), // 部品は、ステップが書くとおりの「種類/名前」
+  script: new RegExp(`^${DIR.script}/([^/]+?)(?<!\\.test)\\.ts$`), // テストは、script: から呼ぶ物ではないので、名前に数えない
 };
 function namesOf(kind: Kind, files: string[], read: Read): string[] {
   if (kind !== "alias") return files.flatMap((file) => file.match(NAMED[kind])?.[1] ?? []);
@@ -224,16 +225,14 @@ function namesOf(kind: Kind, files: string[], read: Read): string[] {
 }
 // 1 語の名前（ハイフンも / も @ も無い。run、ok など）は、ふつうの語やコードの識別子と区別できないので、置き場のパスの形（scripts/ok）でだけ当てる。
 // 別名は、パスの形が無いので、1 語の物（@ もハイフンも無いキー）は見ない。ステップの model: は @ で始まる別名しか書けない（stepForm）。
-const PATH: Record<Kind, string | undefined> = { workflow: `${PLACE.workflow}/`, step: `${PLACE.step}/`, material: `${PLACE.material}/`, script: "scripts/", alias: undefined };
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // 語の境目で当てる。前後が英数字、下線、ハイフンなら、別の名前の一部なので当てない。
 const nameIn = (kinds: Kind[]) => (files: string[], read: Read) => {
   const words = kinds
     .flatMap((kind) =>
       namesOf(kind, files, read).flatMap((name) => {
-        const place = PATH[kind];
         if (/[-/@]/.test(name)) return [literal(name)];
-        return place === undefined || name === "" ? [] : [literal(`${place}${name}`)];
+        return kind === "alias" || name === "" ? [] : [literal(`${DIR[kind]}/${name}`)];
       }),
     )
     .sort((a, b) => b.length - a.length);
