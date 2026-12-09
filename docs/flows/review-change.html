@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>review-change の流れの図</title>
+<style>body{font-family:'Noto Sans JP','Hiragino Sans',sans-serif;margin:16px;color:#263238}pre{white-space:pre-wrap;background:#f5f7fa;padding:12px;border-radius:8px}mark{background:#ffe0b2}details{margin:8px 0}summary{cursor:pointer;font-weight:700}</style></head>
+<body>
+<p>docs/flows/review-change.html: engine/figure/figure.ts が YAML から作る。手で直さない。ステップのカードを押すと、下で、そのステップの AI に渡る文が開く。<mark>色の付いた記号</mark>は、動かすときに入る値である。</p>
+<svg xmlns="http://www.w3.org/2000/svg" width="990.4000000000023" height="594" viewBox="0 0 990.4000000000023 594" font-family="'Noto Sans JP','Hiragino Sans',sans-serif">
+<title>review-change の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）</title>
+<defs><marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#90a4ae"/></marker></defs>
+<rect width="100%" height="100%" fill="#f5f7fa"/>
+<text x="20" y="32" font-size="18" font-weight="800" fill="#1a237e">review-change</text>
+<text x="20" y="52" font-size="11" fill="#78909c">Review the change on the current branch: the diff from where it forked off the base branch, uncommitted changes and new untracked files included</text>
+<path d="M193.50000000000006 216 L193.50000000000006 264" fill="none" stroke="#90a4ae" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M193.50000000000006 116 L193.50000000000006 164" fill="none" stroke="#90a4ae" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M193.50000000000006 480 L193.50000000000006 528" fill="none" stroke="#90a4ae" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="148.50000000000006" y="82" width="90" height="34" rx="17" fill="#3949ab"/><text x="193.50000000000006" y="104" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">入力</text>
+<rect x="108.50000000000006" y="164" width="170" height="52" rx="10" fill="#fff" stroke="#c9d3dd"/><rect x="108.50000000000006" y="164" width="6" height="52" rx="3" fill="#90a4ae"/><text x="126.50000000000006" y="186" font-size="13" font-weight="700" fill="#263238">collect</text><text x="126.50000000000006" y="204" font-size="11" fill="#78909c">スクリプト collect</text>
+<a href="#step-review"><rect x="32" y="264" width="323.0000000000001" height="216" rx="12" fill="#fff" stroke="#d0d7e2"/><path d="M32 276 a12 12 0 0 1 12 -12 h299.0000000000001 a12 12 0 0 1 12 12 v24 h-323.0000000000001 z" fill="#263238"/><text x="46" y="288" font-size="15" font-weight="700" fill="#fff">review</text><text x="343.0000000000001" y="288" text-anchor="end" font-size="11" fill="#b0bec5">step-review</text><text x="46" y="324" font-size="10" fill="#90a4ae">部品を並べる順（system）</text><rect x="46" y="334" width="22" height="18" rx="9" fill="#7c4dff"/><text x="57" y="347" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">役</text><text x="76" y="347" font-size="11.5" fill="#37474f">reviewer</text><text x="46" y="368" font-size="10" fill="#90a4ae">部品を並べる順（prompt）</text><rect x="46" y="378" width="32" height="18" rx="9" fill="#00a86b"/><text x="62" y="391" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">方針</text><text x="86" y="391" font-size="11.5" fill="#37474f">review</text><rect x="46" y="400" width="32" height="18" rx="9" fill="#ff6d00"/><text x="62" y="413" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">手順</text><text x="86" y="413" font-size="11.5" fill="#37474f">review</text><rect x="42" y="430" width="303.0000000000001" height="40" rx="8" fill="#fff3f0" stroke="#ffccbc"/><text x="54" y="447" font-size="12" font-weight="700" fill="#d84315">AI  opus · effort high</text><text x="54" y="462" font-size="10.5" fill="#8d6e63">@review  ·  Read / Grep / Glob  ·  新しい会話</text></a>
+<rect x="133.30000000000007" y="528" width="120.39999999999998" height="34" rx="17" fill="#3949ab"/><text x="193.50000000000006" y="550" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">返す  review</text>
+</svg>
+
+<details id="step-review">
+<summary>review（step-review）</summary>
+<h3>systemPrompt</h3>
+<pre># 役
+
+あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。
+</pre>
+<h3>prompt</h3>
+<pre># レビューの方針
+
+## 挙げる問題
+
+- 動かない、または誤った結果になる所。
+- このリポジトリの決まりに反する所。
+- 変更の中で、食い違っている所（コードと文書、コードとコメント、文書どうし）。
+- 変更に合わせて直すべきなのに、直していない所（変更した物を使っている所、変更した物を説明している文書）。
+
+## 挙げない問題
+
+- 整形の道具や検査が直す、書き方の好み。
+- 変更が触っていない所に、もともとある問題。
+- 根拠を示せないもの。
+
+# レビューの手順
+
+1. 入力が示す変更を、最初に読む。
+2. リポジトリの根にある `AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md` と、そこから読むように案内されている文書（開発ルールなど）を、自分で探して読む。無ければ、読まずに進む。読んだ決まりは、レビューの観点として使う。
+3. 変更が触っている所の周り（それを使っている所、それが使っている所、同じことを書いた文書）を、判断に要るだけ読む。
+4. 問題を挙げる。
+
+
+# 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark>
+</pre>
+</details>
+<script>const open=()=>{const d=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(d instanceof HTMLDetailsElement){d.open=true;d.scrollIntoView();}};addEventListener('hashchange',open);open();</script>
+</body>
+</html>

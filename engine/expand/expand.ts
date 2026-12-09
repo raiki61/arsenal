@@ -17,6 +17,7 @@ const ignored = (file: string) => file.split("/").some((part) => part.startsWith
 const walk = (dir: string) => readdirSync(dir, { recursive: true, encoding: "utf8" }).map((file) => file.replaceAll(sep, "/")); // 区切りは、OS によらず / にそろえる（Windows では \ で返る）
 const files = (dir: string): string[] => (existsSync(dir) ? walk(dir).filter((file) => !ignored(file) && statSync(join(dir, file)).isFile()) : []);
 
+export const SCRIPTS = ".shared/scripts"; // 展開先で、script: の名前のコードが置かれる所（Archon の文書の guides/script-nodes.md）。流れの図も、ここのコードを動かす
 export const STEP = "step-"; // ステップの名前の頭に要る字。ひな形（engine/scaffold/）も使う
 // prefix は、名前の頭に要る字（ステップは step-。ファイル名、name:、include:、展開先を 1 つの名前にするため）。
 const yamls = (repo: string, dir: string, prefix = "") =>
@@ -50,8 +51,8 @@ function layout(repo: string): Entry[] {
     ...steps.map(([name, body]): Entry => [yamlIn(name), body]),
     ...fixtures(repo, { [PLACE.workflow]: workflows.map(([name]) => name), [PLACE.step]: steps.map(([name]) => name) }),
     ...copy(PLACE.material, PLACE.material),
-    ...copy("engine/assemble", ".shared/scripts"), // つなぐコードと、ワークフローのスクリプトは、同じ所に写る
-    ...copy("scripts", ".shared/scripts"),
+    ...copy("engine/assemble", SCRIPTS), // つなぐコードと、ワークフローのスクリプトは、同じ所に写る
+    ...copy("scripts", SCRIPTS),
     ["archon-plugin.json", Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)],
     [".config/run-config.yaml", Buffer.from(["aliases.yaml", "engine/launch/archon-config.yaml"].map((file) => readFileSync(join(repo, file), "utf8")).join("\n"))],
   ];
