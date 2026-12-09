@@ -48,7 +48,7 @@ nodes:
           description: "read when the purpose document was read; missing when no path was given; unreadable when the path could not be read."
         not_covered:
           type: array
-          description: "Viewpoints not looked at, one per line with why, so that not looking is not read as no problem: the viewpoints of lenses that could not call their tool, viewpoints no lens covers, and primary sources that could not be fetched."
+          description: "Viewpoints not looked at, one per line with why, so that not looking is not read as no problem: the viewpoints of lenses that say they did not look, viewpoints no lens covers, and primary sources that could not be fetched."
           items: { type: string, pattern: "^[^\\n]*$" }
         units:
           type: array
