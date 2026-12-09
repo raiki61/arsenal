@@ -255,17 +255,30 @@ const naming = (dir: string, kinds: Kind[]): Rule => ({
 // 語は、ステップの AI のノード（run。stepForm）の output_format の、項目の名前（properties のキー）と、列挙の値（enum）である。
 // 検査のたびに components/ の YAML から作るので、ステップを足すたびに検査を直さない。
 // 1 語の短い名前（path、reason など）も見る。部品は日本語で書くので、入れたときの部品（main と、開いていた PR #48、#40）で、誤って当たった所は無かった。
+// 見ない物: 英数字、下線、ハイフンだけでできていない語（日本語の値は、日本語の文の中で語の境目が無く、誤って当たる）。大文字と小文字の違い（Read と read は別の語）。
+const asWord = /^[\w-]+$/;
 function outputWords(files: string[], read: Read) {
   const words = new Set<string>();
+  const add = (value: unknown) => {
+    if (typeof value === "string" && asWord.test(value)) words.add(value);
+  };
+  // form は、JSON Schema の 1 つの形。properties の値と、items などの下の形をたどる（properties そのものは形ではない）。
   const walk = (form: unknown): void => {
     if (Array.isArray(form)) {
       form.forEach(walk);
       return;
     }
     if (!isMap(form)) return;
-    if (isMap(form.properties)) for (const name of Object.keys(form.properties)) words.add(name);
-    if (Array.isArray(form.enum)) for (const value of form.enum) if (typeof value === "string") words.add(value);
-    Object.values(form).forEach(walk);
+    if (Array.isArray(form.enum)) form.enum.forEach(add);
+    add(form.const);
+    for (const [key, value] of Object.entries(form)) {
+      if (key !== "properties") walk(value);
+      else if (isMap(value))
+        for (const [name, field] of Object.entries(value)) {
+          add(name);
+          walk(field);
+        }
+    }
   };
   for (const file of files.filter((file) => file.startsWith(`${PLACE.step}/`) && file.endsWith(".yaml"))) {
     const text = read(file);
