@@ -90,6 +90,16 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
    ```
 
+### 実行を流れの図の上で見る
+
+終わった実行（会話から動かした物も）の中身を、流れの図の上で再生する 1 枚の HTML にできる。どのステップに何が渡り、AI が何をして、何を返したかを、時刻の順に、文を切らずに見せる。図の箱の位置を組む道具が `dev/` に入るので、arsenal の clone で `bun install --cwd dev` を 1 回打ってから、その clone で次を打つ。
+
+```sh
+bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.html
+```
+
+HTML は、ほかのファイルを読まずに開ける（VS Code の Remote-SSH のビューアでも見られる）。AI に渡した文は、Archon の記録に残らないので、今の定義に実行の値を入れて組み直した物である。実行の後に定義が変わり、記録のノードが今の定義に無いと、止まる。繰り返し（`loop_group:`）と、ほかのワークフローを呼ぶノード（`workflow:`）を持つ実行は、まだ再生できない（訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」と、[検証記録](docs/trials.md) の検証 25）。
+
 ## 足し方
 
 ワークフローを足すときに書くのは、次の置き場（答えの例を含む）である。例は、`weapons/` の今あるワークフローを写して直すと早い。ノードのつながりは、そのワークフローの流れの図（`docs/flows/<名前>.svg`）で見る。足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする（会話から使うプラグインとして入った写しは、書き換えない。merge は arsenal のオーナーが決める）。先に `bun install --cwd dev` を 1 回打つ（検査の道具が `dev/` に入る）。

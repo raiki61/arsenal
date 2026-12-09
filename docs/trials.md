@@ -251,3 +251,29 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 - 目が道具を呼ばずに、自分で見て `done` を返す場合を、見分けられるか。`done` は目の自己申告である。
 - 指摘が数十件を超える場合に、判定のステップの写しが落ちないか。
 - macOS と Windows での、AI を呼ぶ実行。
+
+## 検証 25: 実行の記録から、ステップごとの出来事と、AI に渡した文を引けるか
+
+変わる決定: 方式設計書の「置き場と依存の向き」の、実行の再生（`engine/replay/`）が、Archon の内部の置き場（実行ごとのフォルダの `.archon/`、データベース、定義の写し）と Claude Code の会話の記録を読まずに、`workflow get --json --verbose` と `workflow logs` だけを読む決定と、AI に渡した文を定義から組み直す決定。
+
+目的: 実行の再生が読む物を、Archon の文書にあるコマンドの出力だけにできるか。組み直した文が、実際に渡った文と合うか。2026-12-10。
+
+方法（結果を変えうる条件）:
+
+- 呼び出し元の HOME と設定フォルダ。起動スクリプトから、終わった実行に `workflow get <実行 ID> --json --verbose` と `workflow logs <実行 ID>` を打った。実行は、この機械の専用フォルダにあった物（ワークフロー `group-findings` と `review-change`。成功と失敗）。
+- 組み直した文の突き合わせ: 5 本の実行（`group-findings` 4 本、`review-change` 1 本。AI のノードは合わせて 29）の、組み直した `prompt` を、その実行の作業ツリーの Claude Code の会話の記録の、最初の利用者の発言と比べた。
+
+### 結果（実機で確かめた事実）
+
+- **`workflow get --json --verbose` の `nodes` は、AI のノードの出力（構造化した答えの JSON）を全文で持っていた**（判定の答えの 59,057 字が、`outputTruncated: false` で入っていた）。`workflow logs` のスクリプトの出力の行（`exec_output` の `stdout_tail`）は、末尾 2,000 字だけである（Archon の文書 `guides/script-nodes.md`）。頼っている所: `engine/replay/timeline.ts`。
+- **実行に渡した入力の値は、`workflow get --json` の `metadata.inputs` にあった**。文書に書かれた欄ではない（開発ルール 4.4）。無ければ、再生は「記録に値が無い」と出して進む。
+- **`workflow logs` の `provider_event` の `event` の欄**: ツールの呼び出しは `tool_call`（`toolCallId`、`name`、`rawInput`）、失敗は `tool_call_update`（`status: failed`、`output`）、発言は `agent_message_chunk`（`text`）、下請けは `subtask`（`status` が `started`・`running`・`completed`、`parentToolCallId`、`running` に `lastToolName`、`completed` に `summary`）だった。構造化した答えは、`name` が `StructuredOutput` の呼び出しの `rawInput` に入る。
+- **下請けの返事は、記録に 2 度入った**。頼んだ AI の発言（`agent_message_chunk`）と、`subtask` の `completed` の `summary` に、同じ字で入る。
+- **答えを 2 度出した AI のノードがあった**（`simplify__run`。PR #61 の前のワークフロー）。`workflow get` の出力は、後の答えと同じだった。
+- **組み直した `prompt` は、5 本の実行の 29 か所のすべてで、会話の記録の最初の発言と一致した**（末尾の改行の違いを除く）。組み直しに使ったのは、今の定義の YAML と、`workflow get` の、部品をつなぐノードの出力と前のノードの出力と `metadata.inputs` である。
+
+### 未確認の点
+
+- 繰り返し（`loop_group:`）と fan-out の中のノードの記録の形。再生は、これらの記録が来たら止める。
+- ほかのワークフローを呼ぶノード（`workflow:`）の記録。呼んだ先は別の実行になる。再生は、このノードを持つワークフローでは止める。
+- スクリプトの出力が 32 KiB を超えたときの `workflow get` の出力（文書では、切れて `outputTruncated: true` になる。再生は、その印を出す）。

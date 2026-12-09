@@ -351,51 +351,60 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
   return { workflow, w: graph.width ?? 0, h: graph.height ?? 0, frames: shapes, boxes, edges: lines };
 }
 
+// 図の本体（枠、線、カード）の字。位置は Figure の値のまま描く。
+// SVG 版は静的な図なので、カードを押せる形と、載せた箱の線を濃くするための目印（箱の data-node、線の class と data-from・data-to）を付けるのは、HTML 版（linked）だけ。
+// data-node は、箱の id（載せた箱の線を探すのと、図の外のスクリプトが箱を探すのに使う）。カードを包む a の href は、押すと開く文の名前。
+function body(figure: Figure, linked: boolean): string {
+  // カードを、見た目の順（上の段から、段の中は左から）に並べる。Tab で選ぶ順と、開いた文から隣へ移る順になる。上端が 40 より近い物は、同じ段と見る。
+  const boxes = [...figure.boxes].sort((a, b) => (Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x));
+  const mark = (id: string, svg: string) => (linked ? `<g data-node="${esc(id)}">${svg}</g>` : svg);
+  return [
+    ...figure.frames.map((f) => mark(f.id, frame(f.x, f.y, f.w, f.h, f.id, f.workflow))),
+    ...figure.edges.map(
+      (line) =>
+        `<path d="${path(line.points)}"${linked ? ` class="edge" data-from="${esc(line.from)}" data-to="${esc(line.to)}"` : ""} fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>`,
+    ),
+    ...boxes.map((box) => {
+      const svg = mark(box.id, box.card.draw(box.x, box.y, box.h));
+      return linked && box.card.dialog !== undefined ? `<a href="#${box.card.dialog.id}">${svg}</a>` : svg;
+    }),
+  ].join("\n");
+}
+const title = (workflow: string) => `<title>${esc(`${workflow} の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）`)}</title>`;
+// 図の本体だけの SVG。見出しを付けず、周りに PAD の余白を取る。座標は Figure の値のまま（余白は viewBox でずらす）。
+const plate = (figure: Figure, defs: string, inner: string) => {
+  const [sw, sh] = [figure.w + PAD * 2, figure.h + PAD * 2];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sw}" height="${sh}" viewBox="${-PAD} ${-PAD} ${sw} ${sh}" font-family="${FONT}">\n${title(figure.workflow)}\n<defs>${DEFS}${defs}</defs>\n${inner}\n</svg>`;
+};
+
+// 図の上に別の物を重ねる側が使う、図の本体だけの SVG。目印もカードの押し口も付けない（重ねる側は、位置を Figure から引く）。over は、本体の上に描く物。
+export const stage = (figure: Figure, over: string): string => plate(figure, "", `${body(figure, false)}\n${over}`);
+
 // 組んだ図を、SVG と HTML の字にする。
 // 図の本体（枠、線、カード）は 1 度だけ描き、SVG 版は見出しと地の色を足して包み、HTML 版は本体だけを入れて、見出しは HTML で出す。
 export function draw(figure: Figure): { svg: string; html: string } {
   const { workflow } = figure;
-  // カードを、見た目の順（上の段から、段の中は左から）に並べる。Tab で選ぶ順と、開いた文から隣へ移る順になる。上端が 40 より近い物は、同じ段と見る。
-  const boxes = [...figure.boxes].sort((a, b) => (Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x));
-  // SVG 版は静的な図なので、カードを押せる形と、載せた箱の線を濃くするための目印（箱の data-node、線の class と data-from・data-to）を付けるのは、HTML 版だけ。
-  // data-node は、箱の id（載せた箱の線を探すのと、図の外のスクリプトが箱を探すのに使う）。カードを包む a の href は、押すと開く文の名前。
-  const body = (linked: boolean) => {
-    const mark = (id: string, svg: string) => (linked ? `<g data-node="${esc(id)}">${svg}</g>` : svg);
-    return [
-      ...figure.frames.map((f) => mark(f.id, frame(f.x, f.y, f.w, f.h, f.id, f.workflow))),
-      ...figure.edges.map(
-        (line) =>
-          `<path d="${path(line.points)}"${linked ? ` class="edge" data-from="${esc(line.from)}" data-to="${esc(line.to)}"` : ""} fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>`,
-      ),
-      ...boxes.map((box) => {
-        const svg = mark(box.id, box.card.draw(box.x, box.y, box.h));
-        return linked && box.card.dialog !== undefined ? `<a href="#${box.card.dialog.id}">${svg}</a>` : svg;
-      }),
-    ].join("\n");
-  };
   const [gw, gh] = [figure.w, figure.h];
-  const title = `<title>${esc(`${workflow} の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）`)}</title>`;
 
   // SVG 版: 見出しと地の色を足し、本体を見出しの下の、横の真ん中に置く。
   const w = Math.max(gw + PAD * 2, width(workflow, 26) + PAD * 2);
   const h = gh + HEAD + PAD;
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${FONT}">`,
-    title,
+    title(workflow),
     `<defs>${DEFS}</defs>`,
     '<rect width="100%" height="100%" fill="#f8fafc"/>',
     text(PAD, 34, "WORKFLOW", `font-size="10.5" font-weight="700" letter-spacing="2.5" fill="${INK.accent}"`),
     text(PAD, 64, workflow, `font-size="26" font-weight="800" letter-spacing="-0.5" fill="${INK.strong}"`),
     `<g transform="translate(${(w - gw) / 2},${HEAD})">`,
-    body(false),
+    body(figure, false),
     "</g>",
     "</svg>",
     "",
   ].join("\n");
 
   // HTML 版: 本体だけの SVG を入れ、見出しと操作の帯は HTML で出す。
-  const [sw, sh] = [gw + PAD * 2, gh + PAD * 2];
-  const stageSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${sw}" height="${sh}" viewBox="${-PAD} ${-PAD} ${sw} ${sh}" font-family="${FONT}">\n${title}\n<defs>${DEFS}${LIT}</defs>\n${body(true)}\n</svg>`;
+  const stageSvg = plate(figure, LIT, body(figure, true));
   const dialogs = figure.boxes.flatMap((box) => (box.card.dialog === undefined ? [] : [box.card.dialog.html])); // 開く文は、YAML に書いた順
   const html = [
     "<!doctype html>",
