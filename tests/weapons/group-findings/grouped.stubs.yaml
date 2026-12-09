@@ -26,4 +26,4 @@ fixture:
   inputs: { purpose: /work/purpose.md }
   reached: [collect, review__assemble, review__run, group__assemble, group__run]
   resolved-text-contains:
-    group__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## 指摘\n\n### review\n{\"findings\":[{\"path\":\"src/a.ts\""
+    group__run: "/work/purpose.md\n\n## 変更\n変更を差分（unified diff）の形で入れたファイルのパス。\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## 指摘\n変更を 1 つの観点で見た目ごとの、指摘。見出しは目の名前。\n\n### review\n{\"findings\":[{\"path\":\"src/a.ts\""

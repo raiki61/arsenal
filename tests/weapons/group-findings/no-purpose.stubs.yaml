@@ -8,4 +8,4 @@ fixture:
   expect: completed
   reached: [collect, review__assemble, review__run, group__assemble, group__run]
   resolved-text-contains:
-    group__run: "## 目的\n\n\n## 変更\n{\"diff_path\""
+    group__run: "目的の文書は無い。\n\n\n## 変更\n"

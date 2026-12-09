@@ -37,12 +37,15 @@ nodes:
     with:
       input: |
         ## 目的
+        変更の目的を書いた文書のパス。空なら、目的の文書は無い。
         $INPUTS.purpose
 
         ## 変更
+        変更を差分（unified diff）の形で入れたファイルのパス。
         $collect.output
 
         ## 指摘
+        変更を 1 つの観点で見た目ごとの、指摘。見出しは目の名前。
 
         ### review
         $review.output
