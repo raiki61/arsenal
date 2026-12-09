@@ -4,23 +4,7 @@ collect: { diff_path: /artifacts/collect/change.diff }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 review__run: { findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] }
 judge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-judge__run:
-  purpose: read
-  not_covered: ["Whether a standard library already provides sub()."]
-  units:
-    - key: "src/a.ts sub() returns the wrong sign"
-      label: block
-      disposition: not-applicable
-      defer_reason: ""
-      origin: wrong-logic
-      cause: "sub() was written with its operands swapped."
-      why_chain: ["No test calls sub()."]
-      fixes: [{ kind: zero, how: "Swap the operands of sub().", why_not_smaller: "" }]
-      chosen: 0
-      findings: [{ lens: review, finding: { path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." } }]
-  leverage: "src/a.ts sub() returns the wrong sign"
-  questions: []
-  dropped: []
+judge__run: { purpose: read, not_covered: [], units: [], leverage: "", questions: [], dropped: [] }
 fixture:
   expect: completed
   inputs: { purpose: /work/purpose.md }
