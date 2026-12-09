@@ -1,0 +1,68 @@
+# ステップ「黙った失敗の目」。pr-review-toolkit を名指しし、観点に合う役（silent-failure-hunter）を AI が選んで動かす。
+name: step-silent-failures
+description: One lens for silent failures. Runs the silent-failure-hunter agent of pr-review-toolkit on the change and returns its findings. Reads only.
+inputs:
+  input: { description: "The change to look at, as the path of a file holding it as a unified diff." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    # 作業ツリーを変えないと宣言する。変えたら、Archon がノードを失敗させる（方式設計書の 2.8）。
+    mutates_checkout: false
+    with:
+      system: [personas/reviewer]
+      prompt: [policies/lens, runtime-notes/call-tool, instructions/silent-failures]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
+    context: fresh
+    # 素材を集める役の別名。値と理由は aliases.yaml にある。
+    model: "@review"
+    # 役（サブエージェント）は、プラグインを名指しすると、Agent のツールで動かせる（検証 22）。どの役を動かすかは、手順の観点から AI が選ぶ（役の一覧と説明は、Agent のツールが見せる）。役の名前を部品に書かないため。
+    # 読むツールと、役を動かすツールだけにする。書くツールが無いので、ファイルを書き換えられない。ツールの制限は、スキルとサブエージェントにも効く（検証 22）。
+    allowed_tools: [Read, Grep, Glob, Agent]
+    mutates_checkout: false
+    plugins: [pr-review-toolkit@claude-plugins-official]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # 出力の形の正本は、根の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
+    output_type: lens
+    output_format:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [done, not-applicable, tool-not-called]
+          description: "done when the lens looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the lens has a tool and could not call it."
+        reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
+        scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line; when the look was cut short by time or amount, where it stopped." }
+        findings:
+          type: array
+          description: >-
+            One finding per problem; a problem found in several places is one finding per place.
+            An empty array when there is no problem or nothing was looked at.
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Path of the file with the problem, relative to the repository root." }
+              excerpt:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "One line copied as is from the changed file, to find the place by search. No line number. Omit for something missing, such as a test."
+              problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
+              reason:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "Why it is wrong, in English on one line: the rule it breaks with the path of its document, or how it leads to a wrong result."
+            required: [path, problem, reason]
+      required: [status, reason, scope, findings]

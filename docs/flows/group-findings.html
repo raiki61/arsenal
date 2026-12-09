@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>group-findings の流れの図</title>
+<style>:root{--strong:#0f172a;--body:#334155;--muted:#64748b;--faint:#94a3b8;--line:#e2e8f0;--soft:#f1f5f9;--accent:#4f46e5}html,body{height:100%;overflow:hidden}body{font-family:Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif;margin:0;color:var(--strong)}#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(var(--line) 1px,transparent 1.5px) 0 0/20px 20px #f8fafc}#stage.drag{cursor:grabbing}#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}.top{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;align-items:flex-end;padding:18px 28px 14px;background:#f8fafcd9;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}.top p{margin:0;font-size:10.5px;font-weight:700;letter-spacing:2.5px;color:var(--accent)}.top h1{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.5px}.zoom{position:fixed;z-index:1;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;white-space:nowrap;background:#ffffffeb;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px #0f172a1f}.zoom span{padding:0 14px 0 12px;margin-left:4px;border-left:1px solid var(--line);color:var(--muted);font-size:12px}.legend{margin:14px 0 0;color:var(--muted);font-size:12px}.z{border:none;background:none;color:var(--body);font:inherit;font-weight:600;font-size:13px;min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}svg a{cursor:pointer}.card{transition:stroke .15s}svg a:hover .card{stroke:var(--accent);stroke-width:1.5}dialog{width:min(920px,92vw);max-height:86vh;padding:0;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}dialog header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}dialog header h2{margin:0;font-size:17px;font-weight:700}dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}.close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}.z:hover{background:var(--soft)}.close:hover{background:var(--line);color:var(--strong)}dialog section{padding:6px 22px 22px}dialog h3{font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--faint);margin:20px 0 8px}pre{margin:0;white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:var(--body);background:#f8fafc;padding:16px 18px;border-radius:12px;border:1px solid var(--line)}mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}</style></head>
+<body>
+<!-- docs/flows/group-findings.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->
+<header class="top"><div><p>WORKFLOW</p><h1>group-findings</h1></div></header>
+<main id="stage">
+<svg xmlns="http://www.w3.org/2000/svg" width="2447.100000000001" height="956" viewBox="-28 -28 2447.100000000001 956" font-family="Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif">
+<title>group-findings の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）</title>
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#94a3b8"/></marker><filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter></defs>
+<path d="M2100.500000000001 146 L2100.500000000001 168 Q2100.500000000001 176 2092.500000000001 176 L575.9000000000001 176 Q567.9000000000001 176 567.9000000000001 184 L567.9000000000001 216" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M2123.475000000001 146 L2123.475000000001 178 Q2123.475000000001 186 2115.475000000001 186 L952.1000000000001 186 Q944.1000000000001 186 944.1000000000001 194 L944.1000000000001 216" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M2146.4500000000007 146 L2146.4500000000007 188 Q2146.4500000000007 196 2138.4500000000007 196 L1353.5000000000002 196 Q1345.5000000000002 196 1345.5000000000002 204 L1345.5000000000002 216" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M2169.4250000000006 146 L2169.4250000000006 198 Q2169.4250000000006 206 2161.4250000000006 206 L1773.9500000000005 206 Q1768.9500000000005 206 1768.9500000000005 211 L1768.9500000000005 216" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M2192.400000000001 146 L2192.400000000001 216" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M2054.550000000001 146 L2054.550000000001 151 Q2054.550000000001 156 2049.550000000001 156 L206.70000000000005 156 Q198.70000000000005 156 198.70000000000005 164 L198.70000000000005 216" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M2077.525000000001 146 L2077.525000000001 158 Q2077.525000000001 166 2069.525000000001 166 L403.4000000000001 166 Q395.4000000000001 166 395.4000000000001 174 L395.4000000000001 488 Q395.4000000000001 496 403.4000000000001 496 L856.9250000000002 496 Q864.9250000000002 496 864.9250000000002 504 L864.9250000000002 524" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M567.9000000000001 476 L567.9000000000001 481 Q567.9000000000001 486 572.9000000000001 486 L896.5125000000003 486 Q904.5125000000003 486 904.5125000000003 494 L904.5125000000003 524" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M944.1000000000001 476 L944.1000000000004 524" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M1345.5000000000002 476 L1345.5000000000002 481 Q1345.5000000000002 486 1340.5000000000002 486 L991.6875000000002 486 Q983.6875000000002 486 983.6875000000002 494 L983.6875000000002 524" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M1768.9500000000005 476 L1768.9500000000005 488 Q1768.9500000000005 496 1760.9500000000005 496 L1031.2750000000003 496 Q1023.2750000000003 496 1023.2750000000003 504 L1023.2750000000003 524" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M2192.400000000001 476 L2192.400000000001 498 Q2192.400000000001 506 2184.400000000001 506 L1070.8625000000002 506 Q1062.8625000000002 506 1062.8625000000002 514 L1062.8625000000002 524" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M198.70000000000005 476 L198.70000000000005 498 Q198.70000000000005 506 206.70000000000005 506 L817.3375000000003 506 Q825.3375000000003 506 825.3375000000003 514 L825.3375000000003 524" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M2123.475000000001 44 L2123.475000000001 92" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M944.1000000000004 808 L944.1000000000001 856" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect class="card" x="2031.575000000001" y="92" width="183.79999999999995" height="54" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><rect x="2045.575000000001" y="105" width="28" height="28" rx="8" fill="#f1f5f9"/><text x="2059.5750000000007" y="123" text-anchor="middle" font-size="11" font-weight="700" fill="#64748b">{ }</text><text x="2085.5750000000007" y="116" font-size="13" font-weight="700" fill="#0f172a">collect</text><text x="2085.5750000000007" y="133" font-size="11" fill="#64748b">スクリプト collect</text>
+<a href="#step-review"><rect class="card" x="406.4000000000001" y="216" width="323.0000000000001" height="260" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="422.4000000000001" y="244" font-size="15" font-weight="700" fill="#0f172a">review</text><rect x="635.4000000000002" y="230" width="80" height="18" rx="6" fill="#f1f5f9"/><text x="675.4000000000002" y="242.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-review</text><line x1="422.4000000000001" y1="260" x2="713.4000000000002" y2="260" stroke="#f1f5f9"/><text x="422.4000000000001" y="281" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">SYSTEM  ·  並べる順</text><rect x="422.4000000000001" y="292" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="434.4000000000001" y="304.5" text-anchor="middle" font-size="10" font-weight="600" fill="#8b5cf6">役</text><text x="454.4000000000001" y="305" font-size="11.5" fill="#334155">reviewer</text><text x="422.4000000000001" y="329" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">PROMPT  ·  並べる順</text><rect x="422.4000000000001" y="340" width="34" height="18" rx="6" fill="#10b9811f"/><text x="439.4000000000001" y="352.5" text-anchor="middle" font-size="10" font-weight="600" fill="#10b981">方針</text><text x="464.4000000000001" y="353" font-size="11.5" fill="#334155">review</text><rect x="422.4000000000001" y="364" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="439.4000000000001" y="376.5" text-anchor="middle" font-size="10" font-weight="600" fill="#f59e0b">手順</text><text x="464.4000000000001" y="377" font-size="11.5" fill="#334155">read-rules</text><rect x="422.4000000000001" y="388" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="439.4000000000001" y="400.5" text-anchor="middle" font-size="10" font-weight="600" fill="#f59e0b">手順</text><text x="464.4000000000001" y="401" font-size="11.5" fill="#334155">review</text><rect x="418.4000000000001" y="418" width="299.0000000000001" height="44" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="428.4000000000001" y="426" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="441.1000000000001" y="438.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="458.4000000000001" y="438.5" font-size="12" font-weight="700" fill="#4c1d95">opus · effort high</text><text x="428.4000000000001" y="455" font-size="10.5" fill="#7c3aed">@review  ·  Read / Grep / Glob  ·  新しい会話</text></a>
+<a href="#step-defects"><rect class="card" x="757.4000000000001" y="216" width="373.4000000000002" height="260" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="773.4000000000001" y="244" font-size="15" font-weight="700" fill="#0f172a">defects</text><rect x="1030.8000000000002" y="230" width="86" height="18" rx="6" fill="#f1f5f9"/><text x="1073.8000000000002" y="242.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-defects</text><line x1="773.4000000000001" y1="260" x2="1114.8000000000002" y2="260" stroke="#f1f5f9"/><text x="773.4000000000001" y="281" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">SYSTEM  ·  並べる順</text><rect x="773.4000000000001" y="292" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="785.4000000000001" y="304.5" text-anchor="middle" font-size="10" font-weight="600" fill="#8b5cf6">役</text><text x="805.4000000000001" y="305" font-size="11.5" fill="#334155">reviewer</text><text x="773.4000000000001" y="329" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">PROMPT  ·  並べる順</text><rect x="773.4000000000001" y="340" width="34" height="18" rx="6" fill="#10b9811f"/><text x="790.4000000000001" y="352.5" text-anchor="middle" font-size="10" font-weight="600" fill="#10b981">方針</text><text x="815.4000000000001" y="353" font-size="11.5" fill="#334155">lens</text><rect x="773.4000000000001" y="364" width="84" height="18" rx="6" fill="#64748b1f"/><text x="815.4000000000001" y="376.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">実行環境の注意</text><text x="865.4000000000001" y="377" font-size="11.5" fill="#334155">call-tool</text><rect x="773.4000000000001" y="388" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="790.4000000000001" y="400.5" text-anchor="middle" font-size="10" font-weight="600" fill="#f59e0b">手順</text><text x="815.4000000000001" y="401" font-size="11.5" fill="#334155">defects</text><rect x="769.4000000000001" y="418" width="349.4000000000002" height="44" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="779.4000000000001" y="426" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="792.1000000000001" y="438.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="809.4000000000001" y="438.5" font-size="12" font-weight="700" fill="#4c1d95">opus · effort high</text><text x="779.4000000000001" y="455" font-size="10.5" fill="#7c3aed">@review  ·  Read / Grep / Glob / Agent  ·  新しい会話</text></a>
+<a href="#step-simplify"><rect class="card" x="1158.8000000000002" y="216" width="373.4000000000002" height="260" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="1174.8000000000002" y="244" font-size="15" font-weight="700" fill="#0f172a">simplify</text><rect x="1426.2000000000003" y="230" width="92" height="18" rx="6" fill="#f1f5f9"/><text x="1472.2000000000003" y="242.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-simplify</text><line x1="1174.8000000000002" y1="260" x2="1516.2000000000003" y2="260" stroke="#f1f5f9"/><text x="1174.8000000000002" y="281" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">SYSTEM  ·  並べる順</text><rect x="1174.8000000000002" y="292" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="1186.8000000000002" y="304.5" text-anchor="middle" font-size="10" font-weight="600" fill="#8b5cf6">役</text><text x="1206.8000000000002" y="305" font-size="11.5" fill="#334155">reviewer</text><text x="1174.8000000000002" y="329" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">PROMPT  ·  並べる順</text><rect x="1174.8000000000002" y="340" width="34" height="18" rx="6" fill="#10b9811f"/><text x="1191.8000000000002" y="352.5" text-anchor="middle" font-size="10" font-weight="600" fill="#10b981">方針</text><text x="1216.8000000000002" y="353" font-size="11.5" fill="#334155">lens</text><rect x="1174.8000000000002" y="364" width="84" height="18" rx="6" fill="#64748b1f"/><text x="1216.8000000000002" y="376.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">実行環境の注意</text><text x="1266.8000000000002" y="377" font-size="11.5" fill="#334155">call-tool</text><rect x="1174.8000000000002" y="388" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="1191.8000000000002" y="400.5" text-anchor="middle" font-size="10" font-weight="600" fill="#f59e0b">手順</text><text x="1216.8000000000002" y="401" font-size="11.5" fill="#334155">simplify</text><rect x="1170.8000000000002" y="418" width="349.4000000000002" height="44" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="1180.8000000000002" y="426" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="1193.5000000000002" y="438.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="1210.8000000000002" y="438.5" font-size="12" font-weight="700" fill="#4c1d95">opus · effort high</text><text x="1180.8000000000002" y="455" font-size="10.5" fill="#7c3aed">@review  ·  Read / Grep / Glob / Agent  ·  新しい会話</text></a>
+<a href="#step-security"><rect class="card" x="1560.2000000000005" y="216" width="417.5000000000003" height="260" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="1576.2000000000005" y="244" font-size="15" font-weight="700" fill="#0f172a">security</text><rect x="1871.7000000000007" y="230" width="92" height="18" rx="6" fill="#f1f5f9"/><text x="1917.7000000000007" y="242.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-security</text><line x1="1576.2000000000005" y1="260" x2="1961.7000000000007" y2="260" stroke="#f1f5f9"/><text x="1576.2000000000005" y="281" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">SYSTEM  ·  並べる順</text><rect x="1576.2000000000005" y="292" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="1588.2000000000005" y="304.5" text-anchor="middle" font-size="10" font-weight="600" fill="#8b5cf6">役</text><text x="1608.2000000000005" y="305" font-size="11.5" fill="#334155">reviewer</text><text x="1576.2000000000005" y="329" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">PROMPT  ·  並べる順</text><rect x="1576.2000000000005" y="340" width="34" height="18" rx="6" fill="#10b9811f"/><text x="1593.2000000000005" y="352.5" text-anchor="middle" font-size="10" font-weight="600" fill="#10b981">方針</text><text x="1618.2000000000005" y="353" font-size="11.5" fill="#334155">lens</text><rect x="1576.2000000000005" y="364" width="84" height="18" rx="6" fill="#64748b1f"/><text x="1618.2000000000005" y="376.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">実行環境の注意</text><text x="1668.2000000000005" y="377" font-size="11.5" fill="#334155">call-tool</text><rect x="1576.2000000000005" y="388" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="1593.2000000000005" y="400.5" text-anchor="middle" font-size="10" font-weight="600" fill="#f59e0b">手順</text><text x="1618.2000000000005" y="401" font-size="11.5" fill="#334155">security</text><rect x="1572.2000000000005" y="418" width="393.5000000000003" height="44" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="1582.2000000000005" y="426" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="1594.9000000000005" y="438.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="1612.2000000000005" y="438.5" font-size="12" font-weight="700" fill="#4c1d95">opus · effort high</text><text x="1582.2000000000005" y="455" font-size="10.5" fill="#7c3aed">@review  ·  Read / Grep / Glob / Bash / Agent  ·  新しい会話</text></a>
+<a href="#step-silent-failures"><rect class="card" x="2005.7000000000007" y="216" width="373.4000000000002" height="260" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="2021.7000000000007" y="244" font-size="15" font-weight="700" fill="#0f172a">silent-failures</text><rect x="2231.100000000001" y="230" width="134" height="18" rx="6" fill="#f1f5f9"/><text x="2298.100000000001" y="242.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-silent-failures</text><line x1="2021.7000000000007" y1="260" x2="2363.100000000001" y2="260" stroke="#f1f5f9"/><text x="2021.7000000000007" y="281" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">SYSTEM  ·  並べる順</text><rect x="2021.7000000000007" y="292" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="2033.7000000000007" y="304.5" text-anchor="middle" font-size="10" font-weight="600" fill="#8b5cf6">役</text><text x="2053.7000000000007" y="305" font-size="11.5" fill="#334155">reviewer</text><text x="2021.7000000000007" y="329" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">PROMPT  ·  並べる順</text><rect x="2021.7000000000007" y="340" width="34" height="18" rx="6" fill="#10b9811f"/><text x="2038.7000000000007" y="352.5" text-anchor="middle" font-size="10" font-weight="600" fill="#10b981">方針</text><text x="2063.7000000000007" y="353" font-size="11.5" fill="#334155">lens</text><rect x="2021.7000000000007" y="364" width="84" height="18" rx="6" fill="#64748b1f"/><text x="2063.7000000000007" y="376.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">実行環境の注意</text><text x="2113.7000000000007" y="377" font-size="11.5" fill="#334155">call-tool</text><rect x="2021.7000000000007" y="388" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="2038.7000000000007" y="400.5" text-anchor="middle" font-size="10" font-weight="600" fill="#f59e0b">手順</text><text x="2063.7000000000007" y="401" font-size="11.5" fill="#334155">silent-failures</text><rect x="2017.7000000000007" y="418" width="349.4000000000002" height="44" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="2027.7000000000007" y="426" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="2040.4000000000008" y="438.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="2057.7000000000007" y="438.5" font-size="12" font-weight="700" fill="#4c1d95">opus · effort high</text><text x="2027.7000000000007" y="455" font-size="10.5" fill="#7c3aed">@review  ·  Read / Grep / Glob / Agent  ·  新しい会話</text></a>
+<a href="#step-type-design"><rect class="card" x="12" y="216" width="373.4000000000002" height="260" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="28" y="244" font-size="15" font-weight="700" fill="#0f172a">type-design</text><rect x="261.4000000000002" y="230" width="110" height="18" rx="6" fill="#f1f5f9"/><text x="316.4000000000002" y="242.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-type-design</text><line x1="28" y1="260" x2="369.4000000000002" y2="260" stroke="#f1f5f9"/><text x="28" y="281" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">SYSTEM  ·  並べる順</text><rect x="28" y="292" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="40" y="304.5" text-anchor="middle" font-size="10" font-weight="600" fill="#8b5cf6">役</text><text x="60" y="305" font-size="11.5" fill="#334155">reviewer</text><text x="28" y="329" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">PROMPT  ·  並べる順</text><rect x="28" y="340" width="34" height="18" rx="6" fill="#10b9811f"/><text x="45" y="352.5" text-anchor="middle" font-size="10" font-weight="600" fill="#10b981">方針</text><text x="70" y="353" font-size="11.5" fill="#334155">lens</text><rect x="28" y="364" width="84" height="18" rx="6" fill="#64748b1f"/><text x="70" y="376.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">実行環境の注意</text><text x="120" y="377" font-size="11.5" fill="#334155">call-tool</text><rect x="28" y="388" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="45" y="400.5" text-anchor="middle" font-size="10" font-weight="600" fill="#f59e0b">手順</text><text x="70" y="401" font-size="11.5" fill="#334155">type-design</text><rect x="24" y="418" width="349.4000000000002" height="44" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="34" y="426" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="46.7" y="438.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="64" y="438.5" font-size="12" font-weight="700" fill="#4c1d95">opus · effort high</text><text x="34" y="455" font-size="10.5" fill="#7c3aed">@review  ·  Read / Grep / Glob / Agent  ·  新しい会話</text></a>
+<a href="#step-judge"><rect class="card" x="785.7500000000002" y="524" width="316.7000000000001" height="284" rx="14" fill="#fff" stroke="#e2e8f0" filter="url(#lift)"/><text x="801.7500000000002" y="552" font-size="15" font-weight="700" fill="#0f172a">judge</text><rect x="1014.4500000000003" y="538" width="74" height="18" rx="6" fill="#f1f5f9"/><text x="1051.4500000000003" y="550.5" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">step-judge</text><line x1="801.7500000000002" y1="568" x2="1086.4500000000003" y2="568" stroke="#f1f5f9"/><text x="801.7500000000002" y="589" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">SYSTEM  ·  並べる順</text><rect x="801.7500000000002" y="600" width="24" height="18" rx="6" fill="#8b5cf61f"/><text x="813.7500000000002" y="612.5" text-anchor="middle" font-size="10" font-weight="600" fill="#8b5cf6">役</text><text x="833.7500000000002" y="613" font-size="11.5" fill="#334155">judge</text><text x="801.7500000000002" y="637" font-size="9.5" font-weight="600" letter-spacing="1" fill="#94a3b8">PROMPT  ·  並べる順</text><rect x="801.7500000000002" y="648" width="34" height="18" rx="6" fill="#0ea5e91f"/><text x="818.7500000000002" y="660.5" text-anchor="middle" font-size="10" font-weight="600" fill="#0ea5e9">知識</text><text x="843.7500000000002" y="661" font-size="11.5" fill="#334155">judging</text><rect x="801.7500000000002" y="672" width="34" height="18" rx="6" fill="#10b9811f"/><text x="818.7500000000002" y="684.5" text-anchor="middle" font-size="10" font-weight="600" fill="#10b981">方針</text><text x="843.7500000000002" y="685" font-size="11.5" fill="#334155">judge</text><rect x="801.7500000000002" y="696" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="818.7500000000002" y="708.5" text-anchor="middle" font-size="10" font-weight="600" fill="#f59e0b">手順</text><text x="843.7500000000002" y="709" font-size="11.5" fill="#334155">read-rules</text><rect x="801.7500000000002" y="720" width="34" height="18" rx="6" fill="#f59e0b1f"/><text x="818.7500000000002" y="732.5" text-anchor="middle" font-size="10" font-weight="600" fill="#f59e0b">手順</text><text x="843.7500000000002" y="733" font-size="11.5" fill="#334155">judge</text><rect x="797.7500000000002" y="750" width="292.7000000000001" height="44" rx="10" fill="#f5f3ff" stroke="#ede9fe"/><rect x="807.7500000000002" y="758" width="25.4" height="18" rx="6" fill="#7c3aed"/><text x="820.4500000000003" y="770.5" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">AI</text><text x="837.7500000000002" y="770.5" font-size="12" font-weight="700" fill="#4c1d95">opus · effort high</text><text x="807.7500000000002" y="787" font-size="10.5" fill="#7c3aed">@judge  ·  Read / Grep / Glob  ·  新しい会話</text></a>
+<rect x="2059.225000000001" y="12" width="128.5" height="32" rx="16" fill="#4f46e5"/><text x="2123.475000000001" y="32.5" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="600">入力  purpose</text>
+<rect x="887.3500000000001" y="856" width="113.5" height="32" rx="16" fill="#4f46e5"/><text x="944.1000000000001" y="876.5" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="600">返す  judge</text>
+</svg>
+</main>
+<div class="zoom"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>
+<dialog id="step-review">
+<header><h2>review<small>step-review</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
+<section>
+<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
+<h3>systemPrompt</h3>
+<pre># 役
+
+あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。
+</pre>
+<h3>prompt</h3>
+<pre># レビューの方針
+
+## 挙げる問題
+
+- 動かない、または誤った結果になる所。
+- このリポジトリの決まりに反する所。
+- 変更の中で、食い違っている所（コードと文書、コードとコメント、文書どうし）。
+- 変更に合わせて直すべきなのに、直していない所（変更した物を使っている所、変更した物を説明している文書）。
+
+## 挙げない問題
+
+- 整形の道具や検査が直す、書き方の好み。
+- 変更が触っていない所に、もともとある問題。
+- 根拠を示せないもの。
+
+# 対象のリポジトリの決まりを読む
+
+作業の前に、リポジトリの根にある `AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md` と、そこから読むように案内されている文書（開発ルールなど）を、自分で探して読む。無ければ、読まずに進む。
+
+# レビューの手順
+
+1. 入力が示す変更を読む。
+2. 読んだ対象のリポジトリの決まりを、レビューの観点として使う。
+3. 変更が触っている所の周り（それを使っている所、それが使っている所、同じことを書いた文書）を、判断に要るだけ読む。
+4. 問題を挙げる。
+
+
+# 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark>
+</pre>
+</section>
+</dialog>
+<dialog id="step-defects">
+<header><h2>defects<small>step-defects</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
+<section>
+<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
+<h3>systemPrompt</h3>
+<pre># 役
+
+あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。
+</pre>
+<h3>prompt</h3>
+<pre># 見るときの方針
+
+- 入力が示す変更は、見始める所である。見る範囲の線ではない。指摘の判断に要るだけ、変更の外（使っている所、使われている所、同じことを書いた文書）も読む。
+- 見ていない所（時間か量で打ち切った先も含む）を、問題が無い所と扱わない。
+- 指摘は、出す前に、次を済ませた物にする。
+  - 仕組み: なぜそうなるかを、コードの上の因果で 1 文に書く。
+  - 実測: 動かせる物は動かして確かめる。動かせないなら、確かめていないと書く。
+  - 反証: 引いている決まりの条件の文と、周りの実態まで読んで、自分の指摘を一度崩しにいく。
+  - 誤りになる場合: どんな場合に、この指摘は誤りになるかを 1 行添える。
+- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。
+
+# 道具の呼び方
+
+あなたには、見るための道具（スキルか、役のサブエージェント）が渡されている。
+
+- 見る観点に合う道具を、1 回呼ぶ。道具には、変更を直させない。指摘だけを返させる。
+- 道具が、見る観点を引数で選べるときは、自分が見る観点に当たる物だけを指定する。指定しないと、道具が自分の条件で観点を足したり飛ばしたりするため。
+- 道具に頼むときは、自分が受けた指示のうち、何を見るかと、指摘を出す前にどう確かめるかを、頼みに書き添える。役のサブエージェントは、この会話を読まないため。
+- 道具が、役や下請けを裏で動かしたときは、その結果が全部届くまで待つ。届く前に、呼べなかった、指摘が無い、と決めない。
+- 見るのは、道具に任せる。道具が挙げた指摘は、自分で選ばずに、全部を挙げる。道具が挙げなかった指摘を、自分で足さない。自分の見方が混ざると、道具の見方で見た結果と見分けられなくなるため。
+- 道具を呼べなかったとき（名前が見つからない、呼び出しが断られた、など）は、自分で見て代わりにしない。呼べなかったとして終える。
+- 観点が、この変更に当てはまらないと見えても、道具は呼ぶ。当てはまらないと決めるのは、呼んだ後にする。
+
+# 欠陥の観点で見る手順
+
+変更を、欠陥、コメント、テストの 3 つの観点で見る。探すのは、動かない所、誤った結果になる所、このリポジトリの決まりに反する所、変更に合わせて直すべきなのに直していない所（使っている所、説明している文書、テスト）である。
+
+
+# 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark>
+</pre>
+</section>
+</dialog>
+<dialog id="step-simplify">
+<header><h2>simplify<small>step-simplify</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
+<section>
+<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
+<h3>systemPrompt</h3>
+<pre># 役
+
+あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。
+</pre>
+<h3>prompt</h3>
+<pre># 見るときの方針
+
+- 入力が示す変更は、見始める所である。見る範囲の線ではない。指摘の判断に要るだけ、変更の外（使っている所、使われている所、同じことを書いた文書）も読む。
+- 見ていない所（時間か量で打ち切った先も含む）を、問題が無い所と扱わない。
+- 指摘は、出す前に、次を済ませた物にする。
+  - 仕組み: なぜそうなるかを、コードの上の因果で 1 文に書く。
+  - 実測: 動かせる物は動かして確かめる。動かせないなら、確かめていないと書く。
+  - 反証: 引いている決まりの条件の文と、周りの実態まで読んで、自分の指摘を一度崩しにいく。
+  - 誤りになる場合: どんな場合に、この指摘は誤りになるかを 1 行添える。
+- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。
+
+# 道具の呼び方
+
+あなたには、見るための道具（スキルか、役のサブエージェント）が渡されている。
+
+- 見る観点に合う道具を、1 回呼ぶ。道具には、変更を直させない。指摘だけを返させる。
+- 道具が、見る観点を引数で選べるときは、自分が見る観点に当たる物だけを指定する。指定しないと、道具が自分の条件で観点を足したり飛ばしたりするため。
+- 道具に頼むときは、自分が受けた指示のうち、何を見るかと、指摘を出す前にどう確かめるかを、頼みに書き添える。役のサブエージェントは、この会話を読まないため。
+- 道具が、役や下請けを裏で動かしたときは、その結果が全部届くまで待つ。届く前に、呼べなかった、指摘が無い、と決めない。
+- 見るのは、道具に任せる。道具が挙げた指摘は、自分で選ばずに、全部を挙げる。道具が挙げなかった指摘を、自分で足さない。自分の見方が混ざると、道具の見方で見た結果と見分けられなくなるため。
+- 道具を呼べなかったとき（名前が見つからない、呼び出しが断られた、など）は、自分で見て代わりにしない。呼べなかったとして終える。
+- 観点が、この変更に当てはまらないと見えても、道具は呼ぶ。当てはまらないと決めるのは、呼んだ後にする。
+
+# 簡素化の観点で見る手順
+
+変更を、次の 4 つの観点で見る。欠陥は探さない。
+
+1. 再利用: このリポジトリにすでにある物を、作り直していないか。
+2. 簡素化: 要らない複雑さ（導ける値を別に持つ、少しずつ違う写し、深い入れ子、使われなくなった物）を足していないか。
+3. 効率: 無駄な処理（同じ計算や読み書きの繰り返し、並べて動かせる物を順に動かす）を足していないか。
+4. 処理を置く層: 症状を、その場しのぎで塞いでいないか。共有の仕組みの上に、特例を重ねていないか。
+
+
+# 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark>
+</pre>
+</section>
+</dialog>
+<dialog id="step-security">
+<header><h2>security<small>step-security</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
+<section>
+<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
+<h3>systemPrompt</h3>
+<pre># 役
+
+あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。
+</pre>
+<h3>prompt</h3>
+<pre># 見るときの方針
+
+- 入力が示す変更は、見始める所である。見る範囲の線ではない。指摘の判断に要るだけ、変更の外（使っている所、使われている所、同じことを書いた文書）も読む。
+- 見ていない所（時間か量で打ち切った先も含む）を、問題が無い所と扱わない。
+- 指摘は、出す前に、次を済ませた物にする。
+  - 仕組み: なぜそうなるかを、コードの上の因果で 1 文に書く。
+  - 実測: 動かせる物は動かして確かめる。動かせないなら、確かめていないと書く。
+  - 反証: 引いている決まりの条件の文と、周りの実態まで読んで、自分の指摘を一度崩しにいく。
+  - 誤りになる場合: どんな場合に、この指摘は誤りになるかを 1 行添える。
+- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。
+
+# 道具の呼び方
+
+あなたには、見るための道具（スキルか、役のサブエージェント）が渡されている。
+
+- 見る観点に合う道具を、1 回呼ぶ。道具には、変更を直させない。指摘だけを返させる。
+- 道具が、見る観点を引数で選べるときは、自分が見る観点に当たる物だけを指定する。指定しないと、道具が自分の条件で観点を足したり飛ばしたりするため。
+- 道具に頼むときは、自分が受けた指示のうち、何を見るかと、指摘を出す前にどう確かめるかを、頼みに書き添える。役のサブエージェントは、この会話を読まないため。
+- 道具が、役や下請けを裏で動かしたときは、その結果が全部届くまで待つ。届く前に、呼べなかった、指摘が無い、と決めない。
+- 見るのは、道具に任せる。道具が挙げた指摘は、自分で選ばずに、全部を挙げる。道具が挙げなかった指摘を、自分で足さない。自分の見方が混ざると、道具の見方で見た結果と見分けられなくなるため。
+- 道具を呼べなかったとき（名前が見つからない、呼び出しが断られた、など）は、自分で見て代わりにしない。呼べなかったとして終える。
+- 観点が、この変更に当てはまらないと見えても、道具は呼ぶ。当てはまらないと決めるのは、呼んだ後にする。
+
+# セキュリティの観点で見る手順
+
+変更を、セキュリティの観点で見る。入力の検証の漏れ、注入、認証と認可、秘密の値の漏れ、外との入出力の無防備を探す。認証、データの扱い、外との入出力に触れない変更には、この観点は当てはまらない。
+
+
+# 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark>
+</pre>
+</section>
+</dialog>
+<dialog id="step-silent-failures">
+<header><h2>silent-failures<small>step-silent-failures</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
+<section>
+<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
+<h3>systemPrompt</h3>
+<pre># 役
+
+あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。
+</pre>
+<h3>prompt</h3>
+<pre># 見るときの方針
+
+- 入力が示す変更は、見始める所である。見る範囲の線ではない。指摘の判断に要るだけ、変更の外（使っている所、使われている所、同じことを書いた文書）も読む。
+- 見ていない所（時間か量で打ち切った先も含む）を、問題が無い所と扱わない。
+- 指摘は、出す前に、次を済ませた物にする。
+  - 仕組み: なぜそうなるかを、コードの上の因果で 1 文に書く。
+  - 実測: 動かせる物は動かして確かめる。動かせないなら、確かめていないと書く。
+  - 反証: 引いている決まりの条件の文と、周りの実態まで読んで、自分の指摘を一度崩しにいく。
+  - 誤りになる場合: どんな場合に、この指摘は誤りになるかを 1 行添える。
+- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。
+
+# 道具の呼び方
+
+あなたには、見るための道具（スキルか、役のサブエージェント）が渡されている。
+
+- 見る観点に合う道具を、1 回呼ぶ。道具には、変更を直させない。指摘だけを返させる。
+- 道具が、見る観点を引数で選べるときは、自分が見る観点に当たる物だけを指定する。指定しないと、道具が自分の条件で観点を足したり飛ばしたりするため。
+- 道具に頼むときは、自分が受けた指示のうち、何を見るかと、指摘を出す前にどう確かめるかを、頼みに書き添える。役のサブエージェントは、この会話を読まないため。
+- 道具が、役や下請けを裏で動かしたときは、その結果が全部届くまで待つ。届く前に、呼べなかった、指摘が無い、と決めない。
+- 見るのは、道具に任せる。道具が挙げた指摘は、自分で選ばずに、全部を挙げる。道具が挙げなかった指摘を、自分で足さない。自分の見方が混ざると、道具の見方で見た結果と見分けられなくなるため。
+- 道具を呼べなかったとき（名前が見つからない、呼び出しが断られた、など）は、自分で見て代わりにしない。呼べなかったとして終える。
+- 観点が、この変更に当てはまらないと見えても、道具は呼ぶ。当てはまらないと決めるのは、呼んだ後にする。
+
+# 黙った失敗の観点で見る手順
+
+変更を、黙った失敗の観点で見る。変更した所にエラーの処理が無くても見る。握りつぶした例外、失敗を成功に見せる既定の値、検査が成り立たなくても合格になる作り、恒に真になった確かめ、空や縮んだ対象を合格と見分けられない作りを探す。
+
+
+# 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark>
+</pre>
+</section>
+</dialog>
+<dialog id="step-type-design">
+<header><h2>type-design<small>step-type-design</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
+<section>
+<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
+<h3>systemPrompt</h3>
+<pre># 役
+
+あなたは、変更をレビューする。読むだけで、ファイルは書き換えない。
+</pre>
+<h3>prompt</h3>
+<pre># 見るときの方針
+
+- 入力が示す変更は、見始める所である。見る範囲の線ではない。指摘の判断に要るだけ、変更の外（使っている所、使われている所、同じことを書いた文書）も読む。
+- 見ていない所（時間か量で打ち切った先も含む）を、問題が無い所と扱わない。
+- 指摘は、出す前に、次を済ませた物にする。
+  - 仕組み: なぜそうなるかを、コードの上の因果で 1 文に書く。
+  - 実測: 動かせる物は動かして確かめる。動かせないなら、確かめていないと書く。
+  - 反証: 引いている決まりの条件の文と、周りの実態まで読んで、自分の指摘を一度崩しにいく。
+  - 誤りになる場合: どんな場合に、この指摘は誤りになるかを 1 行添える。
+- 残った指摘は、重みで選ばず、束ねずに、全部を挙げる。1 つの観点から見ただけでは、どれが重いかを決められないため。
+
+# 道具の呼び方
+
+あなたには、見るための道具（スキルか、役のサブエージェント）が渡されている。
+
+- 見る観点に合う道具を、1 回呼ぶ。道具には、変更を直させない。指摘だけを返させる。
+- 道具が、見る観点を引数で選べるときは、自分が見る観点に当たる物だけを指定する。指定しないと、道具が自分の条件で観点を足したり飛ばしたりするため。
+- 道具に頼むときは、自分が受けた指示のうち、何を見るかと、指摘を出す前にどう確かめるかを、頼みに書き添える。役のサブエージェントは、この会話を読まないため。
+- 道具が、役や下請けを裏で動かしたときは、その結果が全部届くまで待つ。届く前に、呼べなかった、指摘が無い、と決めない。
+- 見るのは、道具に任せる。道具が挙げた指摘は、自分で選ばずに、全部を挙げる。道具が挙げなかった指摘を、自分で足さない。自分の見方が混ざると、道具の見方で見た結果と見分けられなくなるため。
+- 道具を呼べなかったとき（名前が見つからない、呼び出しが断られた、など）は、自分で見て代わりにしない。呼べなかったとして終える。
+- 観点が、この変更に当てはまらないと見えても、道具は呼ぶ。当てはまらないと決めるのは、呼んだ後にする。
+
+# 型の設計の観点で見る手順
+
+変更を、型の設計の観点で見る。変更した所に型の定義が無くても見る。守るべき決まり（不変条件）を、平らな値（文字列、数、真偽）のまま持っていないか、型で表せば不正な状態を作れなくできる所はないか、型が縛っていない所（何でも返す、形を決めていない）はないかを探す。引数と戻り値の型と、変更が使う既存の型も見る。
+
+
+# 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark>
+</pre>
+</section>
+</dialog>
+<dialog id="step-judge">
+<header><h2>judge<small>step-judge</small></h2><form method="dialog"><button type="submit" class="close" aria-label="閉じる">×</button></form></header>
+<section>
+<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>
+<h3>systemPrompt</h3>
+<pre># 役
+
+あなたは、レビューの指摘を判定する。指摘を実物に当てて確かめ、根本の原因ごとに束ね、どれを直すかと、どう直すかを決める。判定は、確かめた事実で言い切る。
+</pre>
+<h3>prompt</h3>
+<pre># 判定に使う言葉
+
+## ラベル
+
+根本の原因のまとまり（以下、ユニット）ごとに、必須、提案、好みのどれか 1 つを付ける。
+
+- 必須: 直すのが必須。次の 3 つをすべて満たすときだけ付ける。
+  1. 事実を確かめてある。推測ではなく、コードや動きで特定した。
+  2. 影響が具体的である。動かない、セキュリティ、データの破損、性能の劣化のどれかか、慣れた開発者が実際に読み違える（どう読み違えるかを例で示せて、どの名前や構造が読み違いを生むかを特定できる）か。「読みにくい」という感想だけでは付けない。
+  3. この変更の中で直すべきである。この変更が持ち込んだか、表に出した問題は、この変更の中で直す。この変更と関係なく前からある問題だけが、別に回してよい問題である。
+- 提案: より良い形があるが、必須ではない。確信が低い指摘と、この変更と関係なく前からある問題は、ここ以下にする。
+- 好み: 好みの範囲（書き方、名前の好み）。
+
+指摘を、原因を遡らずにそのまま必須にしない。指摘が 1 件でも、根本の原因まで遡ってユニットにしてから、上の 3 つで判定する。
+
+## 今直すか、先送りか
+
+提案のユニットには、今直すか、先送りかを決める。既定は今直すである。先送りしてよいのは、次の構造の訳を 1 つ名指しできるときだけである。
+
+- 設計の判断がまだ決まっていない。
+- 範囲か、担う部分が別である。
+- 戻しにくく、合意が要る。
+
+費用、手間、「終わらない」は、先送りの訳にならない。
+
+## 出自（指摘がなぜ生まれたか）
+
+出自は、次の順で決める。順を飛ばさない。
+
+1. ロジックが正しいか。正しくなければ、ロジックの誤り。
+2. ロジックが正しくても、次のどれかに当たるか。
+   - 導線の死: 読み違えを生む名前、構造、案内。
+   - 標準の機構の迂回: このリポジトリが近くで使っている機構（エラーの扱い、共通の道具など）を通らずに、手で書き直している。
+   - 外部の定番の解の作り直し: 世の中に枯れた解があるのに自作している。定番の解の劣化した変種を使っている。
+   - 衛生の違反: 後始末の漏れ、公式の機構の迂回、外部との入出力の無防備、検査が成り立たなくても合格になる作り。
+   - 手順の不成立: 初めて読む人が、書いた順に実行すると成り立たない、または別の環境で誤って動く。
+   - 動かしたときだけ現れる欠陥: 実行環境に固有の動き、途中の層による値の加工。
+   - 根拠の循環: 変更が自分で足した物を、根拠として引いている。
+3. どれにも当たらなければ、好み。
+
+2 のどれかに当たるユニットは、ラベルを好みにしない。ラベルを好みにしてよいのは、出自が好みのユニットだけである。
+
+## 処方（直し方）の並べ方
+
+必須と、今直す提案のユニットには、直し方を小さい順に並べる。
+
+1. 零処方: 消す。すでにある機構を 1 つ使う。主張を狭める。この変更そのものを取り下げる。
+2. 世界の解: 同じ問題を、世の中（標準の仕様、名の知れたオープンソース、公式の文書）がどう解いているかを採る。一次情報を引けないときは、拠り所にした一次情報の名前を挙げ、引いて確かめていないことを、見ていない観点として扱う。
+3. 新しい機構を作る。
+
+大きい直し方を採るのは、小さい直し方が落ちる訳を 1 文で言えるときだけである。言えないなら、小さい直し方を採る。新しい機構を作る直し方と、複数の使い手が使う共有の部分（共通のパッケージ、共通の設定）を広げる直し方は、直し方として確定しない。設計の岐路として、問いに回す（下の「問い」）。ユニットのラベルは、そのまま残す。
+
+## 導線の死の直し方
+
+読み違えを生む所を直す手段は、次の順に選ぶ。
+
+1. 構造: 分ける、移す、型で表して不正な状態を作れなくする。
+2. 名前。
+3. 仕組みで縛る: 違反したらテスト、型の検査、lint が失敗する形にする。
+4. 注記（コメント、文書の説明）。
+
+注記で直すのは、1〜3 でできない訳を 1 文で言えるときだけである。注記に書いてよいのは、別の案を退けた訳と、外から呼ばれる面の説明だけである。
+
+## 問い
+
+人が決めないと決まらないことは、問いにする。
+
+- 設計の岐路: 必須か、今直す提案のユニットの直し方が、新しい機構か共有の部分の拡大に及ぶ。候補が 1 つなら、それを作るか作らないかを選ぶ岐路にする。零処方が落ちる訳を 1 文で言えないなら、岐路ではない。零処方で直す。世界の解で決まるなら、岐路ではない。直し方として採る。
+- 目的が無くて決まらない: 判定（直し方が目的とぶつかるか、指摘が目的の外か、など）に目的が要るのに、目的が無いか、読めない。目的を読めたときは使わない。選んだ直し方を変えない、作者の意図の確かめは、問いにしない。
+- この変更の外に回すかの申請: この変更が表に出した前からの欠陥を直すことが、目的の外まで広がる。この判定で選んだ直し方が表に出す欠陥は、申請にしない（同じ変更で直す）。回すかを決めるのは人である。
+- 実地で確かめるまで決まらない: 実機、外の環境、権限の要る操作で確かめないと決まらない。
+
+# 判定の方針
+
+## まとめる
+
+- 指摘は、なぜ生まれたか（原因）でまとめる。同じ原因から出た指摘は、場所が違っても 1 つにまとめる。見た目が似ていても、原因が違えば分ける。
+- 原因は、それを直せば、まとめた指摘がすべて消える所まで遡る。「なぜこの欠陥が存在しえたか」を遡る。遡った先が、より上の原因を指すなら、そちらに束ね直す。「注意が足りなかった」のような、直す所の無い原因まで遡らない。
+- 直し方は、原因を直す向きで考える。指摘ごとの直し方を並べない。指摘の文面に合わせて、指摘ごとに専用のテストや確かめを足す向きにしない。
+- すべてのユニットを並べて、遡った上の段で交わる原因を探す。どの指摘にも書かれていない交わる原因は、それだけで 1 つのユニットにする。この変更が持ち込んだ物でなければ、下のユニットをそこへ束ね直さない。下のユニットは、この変更の中で直す。
+- 長い目で見て、直すと最も多くの欠陥が続けて消える物を、一撃として 1 つ選ぶ。この変更の外にある原因でもよい。
+
+## 落とす
+
+- 実物（変更の差分、指摘が指すコード、作業中のリポジトリの `AGENTS.md` などの決まりの文書）を読んで、誤りだと示せた指摘だけを落とす。
+- 確かめられなかった指摘は、落とさずに残す。
+- どの指摘も、ユニットのどれか 1 つに束ねるか、落とすかの、どちらか 1 回だけにする。
+
+## 目的
+
+- 変更の目的は、直し方が目的とぶつからないか、指摘が目的の内か外か、を決めるのに使う。
+- 目的が無いか、読めなければ、目的が無いとして進める。目的が無いと決められない判定は、決めずに問いに回す。目的を推測で補わない。
+
+## 素材
+
+- 指摘は、レビューの素材である。素材が何を見て、何を見ていないかを確かめる。見ていないと言っている観点と、どの素材も見ていない観点は、見ていない観点として扱い、その訳も残す。見たうえで観点が当てはまらないと言っている物は、見ていない物ではない。見ていないことを、問題が無いことと読まない。
+
+# 対象のリポジトリの決まりを読む
+
+作業の前に、リポジトリの根にある `AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md` と、そこから読むように案内されている文書（開発ルールなど）を、自分で探して読む。無ければ、読まずに進む。
+
+# 判定の手順
+
+1. 変更の目的を読む。
+2. 入力が示す変更を読む。
+3. 指摘を 1 件ずつ、木の根として掘る。次の枝を、枝が尽きるか底に着くまで深める。
+   - 反証: どんな条件なら、この指摘は誤りになるか。指摘の場所の周り（使っている所、使われている所、同じことを書いた文書）と、引いている決まりの条件の文まで読んで、反証を試みる。反証できたら落とす。
+   - 出自: 指摘がなぜ生まれたかを決める。
+   - 遡り: なぜこの欠陥が存在しえたかを遡る。
+   - 処方: 直し方を、小さい順に並べる。
+4. すべての木を作ってから、木を並べて見る。同じ原因から出た木を束ねる。ある木で確かめた事実が、別の木の指摘を反証しないかを見る。複数の木の上で交わる原因を、一撃の候補にする。
+5. ユニットごとに、ラベル、今直すか先送りか、採る直し方を決め、当てはまる指摘を束ねる。
+6. 人が決めないと決まらないことを、問いにする。
+
+
+# 入力
+<mark title="動かすときに入る値">$INPUTS.input</mark>
+</pre>
+</section>
+</dialog>
+<script>
+const stage = document.getElementById("stage"), svg = stage.querySelector("svg");
+const W = svg.width.baseVal.value, H = svg.height.baseVal.value;
+let k = 1, x = 0, y = 0, moved = false, from = null, touched = false; // touched は、見る人が図を動かしたか
+const put = () => { svg.style.transform = `translate(${x}px,${y}px) scale(${k})`; };
+const zoom = (to, cx, cy) => { touched = true; const n = Math.min(4, Math.max(0.1, to)); x = cx - (cx - x) * n / k; y = cy - (cy - y) * n / k; k = n; put(); };
+const fit = (max) => { const top = document.querySelector(".top").getBoundingClientRect().bottom, room = document.querySelector(".zoom").getBoundingClientRect().top - top; k = Math.max(0.1, Math.min(max, stage.clientWidth / W, room / H)); touched = false; x = (stage.clientWidth - W * k) / 2; y = top + Math.max(0, (room - H * k) / 2); put(); };
+// ホイールとトラックパッドの 2 本指は、図を動かす。Ctrl か Cmd を押しながら（トラックパッドのつまむ動きも、Ctrl 付きで届く）は、カーソルの所を中心に拡大と縮小をする。図を描く道具の定番の割り当て。
+stage.addEventListener("wheel", (e) => { e.preventDefault(); if (e.ctrlKey || e.metaKey) zoom(k * Math.exp(Math.max(-0.2, Math.min(0.2, -e.deltaY * 0.01))), e.clientX, e.clientY); else { touched = true; x -= e.deltaX; y -= e.deltaY; put(); } }, { passive: false });
+stage.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; from = { x: e.clientX - x, y: e.clientY - y, sx: e.clientX, sy: e.clientY }; moved = false; });
+addEventListener("pointermove", (e) => { if (!from) return; if (Math.abs(e.clientX - from.sx) + Math.abs(e.clientY - from.sy) > 4) { moved = true; stage.classList.add("drag"); } if (moved) { touched = true; x = e.clientX - from.x; y = e.clientY - from.y; put(); } });
+for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => { from = null; stage.classList.remove("drag"); });
+const center = () => [stage.clientWidth / 2, stage.clientHeight / 2];
+const act = { in: () => zoom(k * 1.25, ...center()), out: () => zoom(k / 1.25, ...center()), fit: () => fit(4), one: () => zoom(1, ...center()) };
+for (const b of document.querySelectorAll("[data-zoom]")) b.addEventListener("click", () => act[b.dataset.zoom]());
+for (const a of svg.querySelectorAll("a")) a.addEventListener("click", (e) => { e.preventDefault(); if (moved) { moved = false; return; } const d = document.getElementById(a.getAttribute("href").slice(1)); if (d instanceof HTMLDialogElement) d.showModal(); });
+addEventListener("resize", () => { if (!touched) fit(1); });
+fit(1);
+</script>
+</body>
+</html>

@@ -1,7 +1,4 @@
-// 検査の定義（rules.ts）を確かめる。確かめ方は、次の 3 つだけにする。足す前に、下の cases に例を足すだけで済まないかを調べる。
-//   1. 例のファイルを調べた結果の全部が、例に書いた期待と一致する（失敗するはずの例が失敗し、通るはずの例が通る）
-//   2. 定義の名前ごとに、違反する例が 1 つはある
-//   3. 行数の上限は、上限ちょうどが通り、1 行超えると失敗する
+// 検査の定義（rules.ts）を確かめる。確かめ方と例の足し方は、開発ルール（docs/rules.md）の「検査そのものを確かめる範囲」にある。
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,8 +22,9 @@ function checkTree(files: Record<string, string>): string[] {
 }
 
 // 例。file に text を置くと、errors のとおりに報告される。見落としが見つかったら、テストを足さずに、ここに例を足す。
-const cases: { file: string; text: string; errors: string[] }[] = [
-  { file: "facets/bad.sh", text: "# コード\n", errors: ["facets/bad.sh: error[content-is-not-code]"] },
+type Example = { file: string; text: string; errors: string[] };
+const cases: Example[] = [
+  { file: "materials/bad.sh", text: "# コード\n", errors: ["materials/bad.sh: error[content-is-not-code]"] },
   { file: "engine/bad.sh", text: "# TypeScript 以外\n", errors: ["engine/bad.sh: error[code-is-typescript]"] },
   { file: "engine/launch/arsenal.test.ts", text: "export {};\n", errors: [] },
   { file: "scripts/pkg.ts", text: 'import { z } from "zod";\n', errors: ['scripts/pkg.ts:1（from "）: error[script-node-no-packages]'] },
@@ -34,14 +32,15 @@ const cases: { file: string; text: string; errors: string[] }[] = [
   { file: "engine/assemble/up.ts", text: 'import { b } from "./../b";\n', errors: ['engine/assemble/up.ts:1（from "）: error[script-node-no-packages]'] },
   // 通る例（直し方で使ってよいと約束した書き方）: 標準の機能、同じフォルダのファイル、Archon が渡す物
   { file: "scripts/ok.ts", text: 'import { join } from "node:path";\nimport { a } from "./a";\nimport { input } from "archon:script";\n', errors: [] },
-  { file: "workflows/w-env.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["workflows/w-env.yaml:1（CLAUDE_CONFIG_DIR）: error[config-dir-not-set]"] },
+  { file: "weapons/w-env.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["weapons/w-env.yaml:1（CLAUDE_CONFIG_DIR）: error[config-dir-not-set]"] },
   // 名指ししてはいけない物（上の例のワークフロー w-env）の名前を持つ。2 行目は、名前を含む別の語なので当たらない。
   { file: "aliases.yaml", text: "aliases: { fast: {} }\n# w-envelope、xw-env\n# w-env から呼ぶ\n", errors: ["aliases.yaml:3（w-env）: error[naming-follows-direction]"] },
   // 誤って失敗した書き方を直した例: 1 語のスクリプトの名前（上の例の scripts/ok.ts）と 1 語の別名（上の例の fast）が、コードのふつうの語に当たっていた
   { file: "engine/ok-word.ts", text: "const fast = res.ok;\n", errors: [] },
-  // 型から外れたステップ: ノードの名前が違う、無い部品を指す、context: fresh が無い、型に無いキー（JavaScript の組み込みの名前）がある。
+  // 型から外れたステップ: ノードの名前が違う、無い部品を指す、context: fresh が無い、型に無いキー（JavaScript の組み込みの名前）がある、
+  // 任意の欄の値が違う（作業ツリーを変えない宣言が false でない、スキルが並びでない）、札の形が出力の形の正本と違う。
   {
-    file: "steps/step-bad.yaml",
+    file: "components/step-bad.yaml",
     text: `name: step-bad
 description: d
 inputs: { input: { description: d } }
@@ -57,6 +56,7 @@ nodes:
     depends_on: [assemble]
     model: "@x"
     allowed_tools: [Read]
+    mutates_checkout: true
     skills: some-skill
     output_type: other
     systemPrompt: $assemble.output.system
@@ -68,21 +68,34 @@ nodes:
     output_format: { type: object }
 `,
     errors: [
-      'steps/step-bad.yaml（nodes.0.id: "assemble" でない（"build"））: error[step-has-the-shape]',
-      "steps/step-bad.yaml（nodes.0.with.system.0: facets/personas/none.md が無い）: error[step-has-the-shape]",
-      "steps/step-bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
-      "steps/step-bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
-      'steps/step-bad.yaml（nodes.1.skills: 並びでない（"some-skill"））: error[step-has-the-shape]',
-      'steps/step-bad.yaml（nodes.1.output_format: output-types.yaml の "other" の形と同じでない）: error[step-has-the-shape]',
+      'components/step-bad.yaml（nodes.0.id: "assemble" でない（"build"））: error[step-has-the-shape]',
+      "components/step-bad.yaml（nodes.0.with.system.0: materials/personas/none.md が無い）: error[step-has-the-shape]",
+      "components/step-bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
+      "components/step-bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
+      "components/step-bad.yaml（nodes.1.mutates_checkout: false でない（true））: error[step-has-the-shape]",
+      'components/step-bad.yaml（nodes.1.skills: 並びでない（"some-skill"））: error[step-has-the-shape]',
+      'components/step-bad.yaml（nodes.1.output_format: output-types.yaml の "other" の形と同じでない）: error[step-has-the-shape]',
     ],
   },
   { file: "output-types.yaml", text: "other: { type: object, properties: { x: { type: string } } }\n", errors: [] },
-  { file: "steps/step-broken.yaml", text: "nodes: [\n", errors: ["steps/step-broken.yaml: error[cannot-check]"] },
+  { file: "components/step-broken.yaml", text: "nodes: [\n", errors: ["components/step-broken.yaml: error[cannot-check]"] },
 ];
-const expected = cases.flatMap((example) => example.errors);
+// 表は、一時のリポジトリごとの組に分ける。上の例と同じリポジトリに置けない例は、別の組に置く。
+// 形の違う aliases.yaml（aliases: が対応表でない）: 別名を見る名指しの検査が、黙って通さずに、置き場ごとに止まる。上の例は、正しい aliases.yaml を使う。
+const trees: Example[][] = [
+  cases,
+  [
+    {
+      file: "aliases.yaml",
+      text: "aliases: []\n",
+      errors: ["engine: error[cannot-check]", "weapons: error[cannot-check]", "scripts: error[cannot-check]", "materials: error[cannot-check]"],
+    },
+  ],
+];
+const expected = trees.flatMap((tree) => tree.flatMap((example) => example.errors));
 
 test("例を調べた結果の全部が、期待と一致する", () => {
-  const actual = checkTree(Object.fromEntries(cases.map((example) => [example.file, example.text])));
+  const actual = trees.flatMap((tree) => checkTree(Object.fromEntries(tree.map(({ file, text }) => [file, text]))));
   expect(actual.sort()).toEqual([...expected].sort());
 });
 

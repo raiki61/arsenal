@@ -4,8 +4,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "check": "cd .. && biome check . && tsc && rumdl check --deny-config-warnings . && bun engine/lint/rules.ts",
-    "fix": "cd .. && biome check --write .",
+    "check": "cd .. && biome check --error-on-warnings . && tsc && rumdl check --deny-config-warnings . && bun engine/lint/rules.ts && bun engine/figure/figure.ts --check",
+    "fix": "cd .. && rumdl check --fix --deny-config-warnings . ; biome check --write . ; bun engine/figure/figure.ts",
     "new-step": "cd .. && bun engine/scaffold/new-step.ts",
     "test": "cd .. && bun test",
     "workflow-test": "cd .. && bun engine/launch/workflow-test.ts"
@@ -13,6 +13,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@types/bun": "1.4.5",
+    "elkjs": "0.12.2",
     "rumdl": "0.3.11",
     "typescript": "7.0.2"
   }

@@ -12,7 +12,7 @@ arsenal のワークフローは、起動スクリプトを通してだけ動か
 
 ## 1. ワークフローを選ぶ
 
-ワークフローの一覧は、`${CLAUDE_PLUGIN_ROOT}/workflows/` にある（1 本が 1 つの `<名前>.yaml`）。頼まれた作業に合う物を、各ファイルの `name` と `description` で選ぶ。`description` に、起動のときに付けるオプションが書いてあれば、それに従う。
+ワークフローの一覧は、`${CLAUDE_PLUGIN_ROOT}/weapons/` にある（1 本が 1 つの `<名前>.yaml`）。頼まれた作業に合う物を、各ファイルの `name` と `description` で選ぶ。`description` に、起動のときに付けるオプションが書いてあれば、それに従う。
 
 動かす場所は、`description` が選択肢を示していても、いつも `--no-worktree`（いまの作業ツリー）にする。横の作業ツリーを作ると、対象のリポジトリにブランチができる。
 
@@ -20,17 +20,17 @@ arsenal のワークフローは、起動スクリプトを通してだけ動か
 
 ## 2. 起動する
 
+`description` が、文書を `--input <名前>=<パス>` で渡すように書いていれば、起動の前に用意する。
+
+- 何を書くかは、その `description` に従う。
+- 中身が分かっていれば、`mktemp` で作った一時のファイルに書き、絶対パスを渡す。対象のリポジトリと、`${CLAUDE_PLUGIN_ROOT}` の下には書かない。4 で結果を取った後に消す。
+- 分からなければ、使う人に聞く。推測で書かない。無いと言われたら、`--input` を付けずに起動する。
+
 ```sh
 bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-worktree <description に書いてある、ほかのオプション> --detach --json
 ```
 
 出力の JSON から、実行 ID を取る。
-
-`description` が、文書のパスを `--input <名前>=<パス>` で渡すように書いているとき（例: `group-findings` の、変更の目的の文書）:
-
-- 中身は、使う人の言葉、PR の説明、計画の原文から取る。会話の AI 自身が書いた変更の説明や要約は使わない（判定が、実装した側の理解を目的として追認することになる）。
-- 中身が分かっていれば、一時のファイルに書き、絶対パスを渡す。ファイルは `mktemp` で作る。対象のリポジトリと、`${CLAUDE_PLUGIN_ROOT}` の下には書かない。4 で結果を取った後に消す。
-- 分からなければ、使う人に聞く。推測で書かない。無いと言われたら、`--input` を付けずに起動する。
 
 起動が失敗したときは、出力の文が示す直し方に従う。
 
@@ -64,8 +64,8 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow result <実行 ID>
 
 - `--project-of` は、実行 ID から、その実行のプロジェクトを引くオプションである。付けないと失敗するので、実行 ID を 2 か所に同じ値で渡す。
 - 成否は、JSON の `status` で判定する。成功なら `completed`、失敗なら `failed` である。終了コードでは判定しない（ワークフローが失敗しても 0 になる）。
-- 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取り、使う人に見せて止まる。理由が `BASE_BRANCH is not set` で始まるときは、その文に続く直し方（リモートを足し、その `HEAD` を基準のブランチに向けて、`git ls-remote --symref origin HEAD` で確かめる）を、そのまま使う人に伝える。リモートの設定は使う人の環境なので、代わりに直さない。理由が `Claude plugin not installed` を含むときは、どの目（ノード）が、どのプラグインが無くて止まったかを伝え、`${CLAUDE_PLUGIN_ROOT}/README.md` の「必要なもの」の入れ方を使う人に案内する。代わりに入れない。
+- 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取り、使う人に見せて止まる。理由が `BASE_BRANCH is not set` で始まるときは、その文に続く直し方（リモートを足し、その `HEAD` を基準のブランチに向けて、`git ls-remote --symref origin HEAD` で確かめる）を、そのまま使う人に伝える。リモートの設定は使う人の環境なので、代わりに直さない。
 - ワークフローの返した値は、`result.value` にある。
 - 結果の JSON の中身を、使う人に分かる形にまとめて返す。指摘の一覧を返すワークフローなら、指摘ごとに、ファイル、箇所、問題、その理由を返す。
-- 結果に、見ていない物、人が決めること、目的の有無（例: `review-change` の目ごとの `status` が `done` でない目とその訳、目ごとの見た範囲 `scope`、`group-findings` の `not_covered`、`questions`、`purpose`）があれば、省かずに返す。省くと、見ていないことが問題の無いことに読まれる。
+- 結果のうち、見ていない物や、まだ決まっていない物を表す値は、省かずに返す。省くと、見ていないことが問題の無いことに読まれる。
 - 結果を外へ出す操作（push、PR の作成、コメントの投稿）は、頼まれない限りしない。

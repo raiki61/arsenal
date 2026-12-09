@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 let pack: string;
 
 // テスト用の小さい部品。Archon の記号に見える字も、そのまま残ることを確かめる。
-const FACETS: Record<string, string> = {
+const MATERIALS: Record<string, string> = {
   "personas/a": "# 役 A\n",
   "policies/b": "方針 B。$INPUTS.input と $run.output と {{x}} は、ただの字である。\n",
   "instructions/c": "手順 C\n",
@@ -16,9 +16,9 @@ const FACETS: Record<string, string> = {
 
 beforeEach(() => {
   pack = mkdtempSync(join(tmpdir(), "assemble-"));
-  for (const [name, text] of Object.entries(FACETS)) {
-    mkdirSync(dirname(join(pack, "facets", name)), { recursive: true });
-    writeFileSync(join(pack, "facets", `${name}.md`), text);
+  for (const [name, text] of Object.entries(MATERIALS)) {
+    mkdirSync(dirname(join(pack, "materials", name)), { recursive: true });
+    writeFileSync(join(pack, "materials", `${name}.md`), text);
   }
 });
 afterEach(() => rmSync(pack, { recursive: true }));
@@ -33,13 +33,13 @@ test("with: に書いた順に部品を後ろへ足し、本文を変えずに s
   const r = assemble({ SYSTEM: ["personas/a"], PROMPT: ["instructions/c", "policies/b"] });
   expect(r.code).toBe(0);
   expect(JSON.parse(r.stdout)).toEqual({
-    system: FACETS["personas/a"],
-    prompt: `${FACETS["instructions/c"]}\n${FACETS["policies/b"]}`,
+    system: MATERIALS["personas/a"],
+    prompt: `${MATERIALS["instructions/c"]}\n${MATERIALS["policies/b"]}`,
   });
 });
 
 test("空の並びは、空の文字列になる", () => {
-  expect(JSON.parse(assemble({ SYSTEM: [], PROMPT: ["personas/a"] }).stdout)).toEqual({ system: "", prompt: FACETS["personas/a"] });
+  expect(JSON.parse(assemble({ SYSTEM: [], PROMPT: ["personas/a"] }).stdout)).toEqual({ system: "", prompt: MATERIALS["personas/a"] });
 });
 
 test("無い部品を書くと、失敗して、何も返さない", () => {
