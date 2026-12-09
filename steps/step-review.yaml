@@ -31,15 +31,23 @@ nodes:
 
       # 入力
       $INPUTS.input
+    # 目（lens）の出力の形: 状態、訳、見た範囲、指摘。判定のステップが、目の名前ごとに受け取る。
+    # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、動かして確かめたときにずれたため。
     # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、動かして確かめたときにずれたため。
     output_format:
       type: object
       properties:
+        status:
+          type: string
+          enum: [done, not-applicable, tool-not-called]
+          description: "done when the lens looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the lens has a tool and could not call it."
+        reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
+        scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line." }
         findings:
           type: array
           description: >-
             One finding per problem; a problem found in several places is one finding per place.
-            An empty array when there is no problem.
+            An empty array when there is no problem or nothing was looked at.
           items:
             type: object
             properties:
@@ -54,4 +62,4 @@ nodes:
                 pattern: "^[^\\n]*$"
                 description: "Why it is wrong, in English on one line: the rule it breaks with the path of its document, or how it leads to a wrong result."
             required: [path, problem, reason]
-      required: [findings]
+      required: [status, reason, scope, findings]

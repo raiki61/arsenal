@@ -75,7 +75,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
    質問で止まるワークフローでは、このコマンドが質問で戻る。`workflow attention --json` で質問を取り、`workflow respond <実行 ID> <選択肢の ID> "<コメント>"` で回答して、もう一度待つ（どちらも起動スクリプトに続けて打つ）。
 
-3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。指摘は `result.value.findings` の配列に入る（形は `steps/step-review.yaml` の `output_format`）。`--project-of` は、実行 ID からその実行のプロジェクトを引く指定で、付けないと失敗する。そのため、同じ実行 ID を 2 か所に渡す。
+3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。`result.value` には、目（変更を 1 つの観点で見るステップ。いまは、対象のリポジトリの決まりで見る `review` の 1 つ）の名前ごとに、その目の状態（`status`。`done` は見た、`not-applicable` は見たうえで観点が当てはまらなかった、`tool-not-called` は道具を呼べず見ていない）、訳（`reason`）、見た範囲（`scope`）、指摘の配列（`findings`）が入る（形は `steps/step-review.yaml` の `output_format`）。指摘を原因ごとにまとめる `group-findings` を同じ手順で動かすと（変更の目的を書いた文書があれば、手順 1 に `--input purpose=<その文書の絶対パス>` を足す）、`result.value.units`（根本の原因ごとのユニット。ラベルと直し方つき）、`result.value.dropped`（誤りと示せて落とした指摘）、`result.value.questions`（人が決めること）などが入る（形は `steps/step-group.yaml` の `output_format`）。`group-findings` の結果には、目ごとの `status` は入らず、`tool-not-called` の目の観点は `not_covered`（見ていない観点の並び）に入る。`--project-of` は、実行 ID からその実行のプロジェクトを引く指定で、付けないと失敗する。そのため、同じ実行 ID を 2 か所に渡す。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
@@ -106,7 +106,7 @@ bun run --cwd dev workflow-test  # Archon（上の「必要なもの」で入れ
 - 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。`archon` を直に打つと、専用フォルダ（`~/.arsenal/archon-home/`）ではなく `~/.archon/` に入る。
 - 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）を見る。版の比べ方は 6 章、置き場の決まりは 3 章にある。版が違うときは、出た 1 行で入れ直す（「必要なもの」）。
 - 起動が `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない。会話から打ったときは、「使い方」の、会話から使うときの認証の段落を見る（訳は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章）。
-- 起動した後に失敗する（AI のノードの失敗、出力の形が合わない、など）: 失敗の理由は、結果の JSON には出ず、実行の記録にだけある。起動したリポジトリの中で、下のコマンドで、どのノードがなぜ失敗したかを見る。`workflow logs` は、実行の記録をそのまま出す。実行の状態は `~/.arsenal/archon-home/` にある。
+- 起動した後に失敗する（AI のノードの失敗、出力の形が合わない、など）: 失敗の理由は、結果の JSON には出ず、実行の記録にだけある。起動したリポジトリの中で、下のコマンドで、どのノードがなぜ失敗したかを見る。`group-findings` の中で呼んだ `review-change` が失敗したときも、`group-findings` の実行 ID で、止まったノードと理由まで出る。`workflow logs` は、実行の記録をそのまま出す。実行の状態は `~/.arsenal/archon-home/` にある。
 
   ```sh
   bun <arsenal>/engine/launch/arsenal.ts workflow get <実行 ID> --verbose

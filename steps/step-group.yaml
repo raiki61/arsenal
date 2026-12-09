@@ -1,0 +1,147 @@
+# ステップ「指摘を判定する」。レビューの指摘を実物で確かめ、根本の原因ごとに束ね、ラベルと直し方を決める。誤りと示せた指摘は落とす。
+# 移す元は、オーナーのスキル review-loop の判定の段で、要素と、どの段に入れるかの対応は方式設計書の 5.1 にある。
+# 指摘を見つけたレビューのステップとは別の会話で、先入観なしに確かめさせる（開発ルール 3.1 の 2）。差分はファイルで渡す（開発ルール 2.2）。
+# 開発ルール 3.2（見直しには前の AI の判定を渡さない）の例外である。指摘は、このステップが確かめる対象そのものなので渡し、当否は実物（差分とコード）で確かめさせる。
+name: step-group
+description: One judging step. Checks the review findings against the change, groups them by root cause, labels each group and orders the ways to fix it. Reads only; changes no file.
+inputs:
+  input: { description: "The purpose of the change (the path of a document, or empty), the change as the path of a file holding it as a unified diff, and the review findings on it." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/grouper]
+      prompt: [knowledge/judging, policies/group, instructions/group]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（開発ルール 1.4）。
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@judge"
+    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の 2.8）。
+    # 移す元は、世界の解を引くために web のツールを持つ。ここでは持たせない。信用できない差分を読む AI が外へ通信でき、対象の中身が検索語や URL に乗って外へ出うるのに、止める仕組みが無いため（決めていない事項は、方式設計書の末尾）。
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # ユニットごとに指摘を写させる。後で直す段には、判定した後の項目だけを渡すため（方式設計書の 5.1）。
+    # 落とした指摘も、入力から写させ、理由と一緒に別の配列で返させる。AI が落とすと申告した指摘を、写し忘れと見分けるため。漏れを数える仕組みは、まだ無い。
+    # 文の欄は 1 行に縛る。次の AI のノードに直に渡せる値にするため（開発ルール 2.2）。
+    # key と questions は、回をまたいで突き合わせる、収束を判定する段のために、今の形で返させる（方式設計書の 5.1）。
+    # questions は、人への質問を wait: だけで出す決まり（開発ルール 5.3）の例外である。ここでは聞かずに並べるだけで、聞くのは収束を判定する段が wait: で行う。
+    output_format:
+      type: object
+      properties:
+        purpose:
+          type: string
+          enum: [read, missing, unreadable]
+          description: "read when the purpose document was read; missing when no path was given; unreadable when the path could not be read."
+        not_covered:
+          type: array
+          description: Viewpoints the review findings did not look at, one per line, so that not looking is not read as no problem.
+          items: { type: string, pattern: "^[^\\n]*$" }
+        units:
+          type: array
+          description: One unit per root cause. An empty array when no finding is left.
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "path, symbol and a one-sentence summary of the symptom, where the defect shows. Not where to fix it."
+              label: { type: string, enum: [block, suggest, nit] }
+              disposition:
+                type: string
+                enum: [do-now, defer, not-applicable]
+                description: "do-now or defer for a suggest unit; not-applicable for block and nit."
+              defer_reason: { type: string, pattern: "^[^\\n]*$", description: "For defer only: the structural reason. Empty otherwise." }
+              origin:
+                type: string
+                enum: [wrong-logic, misleading-path, standard-bypass, reinvented-standard, hygiene, procedure, observed-only, circular-evidence, preference]
+              cause: { type: string, pattern: "^[^\\n]*$", description: "The root cause, in one English sentence." }
+              why_chain:
+                type: array
+                maxItems: 3
+                description: "Why this defect could exist, one step per line, up to three steps."
+                items: { type: string, pattern: "^[^\\n]*$" }
+              fixes:
+                type: array
+                description: "Ways to fix the cause, smallest first. Empty for nit and defer units."
+                items:
+                  type: object
+                  properties:
+                    kind: { type: string, enum: [zero, world, new-mechanism] }
+                    how: { type: string, pattern: "^[^\\n]*$" }
+                    why_not_smaller: { type: string, pattern: "^[^\\n]*$", description: "Why the smaller ways before this one do not work. Empty for the first." }
+                  required: [kind, how, why_not_smaller]
+              chosen:
+                type: integer
+                minimum: -1
+                description: "Index in fixes of the way to take; -1 when none is taken, such as when the choice is a question (fork) or the unit is nit or defer."
+              findings:
+                type: array
+                description: The findings this cause explains, each copied as is from the input, fields unchanged. Empty for a cause above other units that no finding names.
+                items:
+                  type: object
+                  properties:
+                    lens: { type: string }
+                    path: { type: string }
+                    excerpt: { type: string, pattern: "^[^\\n]*$" }
+                    problem: { type: string, pattern: "^[^\\n]*$" }
+                    reason: { type: string, pattern: "^[^\\n]*$" }
+                  required: [lens, path, problem, reason]
+            required: [key, label, disposition, defer_reason, origin, cause, why_chain, fixes, chosen, findings]
+        leverage:
+          type: string
+          pattern: "^[^\\n]*$"
+          description: "The key of the one unit whose fix, in the long run, makes the most defects go away, even outside this change; empty when there is no unit."
+        questions:
+          type: array
+          description: Questions only a person can decide. They are listed, not asked.
+          items:
+            type: object
+            properties:
+              kind: { type: string, enum: [fork, split, purpose, field] }
+              status: { type: string, enum: [held], description: "held: listed and not asked in this run." }
+              from_unit: { type: string, pattern: "^[^\\n]*$", description: "The key of the unit the question comes from." }
+              depends:
+                type: array
+                description: Keys of the units that wait for the answer.
+                items: { type: string, pattern: "^[^\\n]*$" }
+              question: { type: string, pattern: "^[^\\n]*$" }
+              options:
+                type: array
+                description: "For fork: two or more choices, each with what happens when it is chosen. Empty for the other kinds."
+                items:
+                  type: object
+                  properties:
+                    choice: { type: string, pattern: "^[^\\n]*$" }
+                    consequence: { type: string, pattern: "^[^\\n]*$" }
+                  required: [choice, consequence]
+              reason: { type: string, pattern: "^[^\\n]*$", description: "Why a person must decide it, and for fork why the zero fix does not work." }
+            required: [kind, status, from_unit, depends, question, options, reason]
+        dropped:
+          type: array
+          description: Findings shown to be wrong by reading the change, the code or the rules, each copied as is from the input, with why. A finding that could not be checked stays in a unit.
+          items:
+            type: object
+            properties:
+              lens: { type: string }
+              path: { type: string }
+              excerpt: { type: string, pattern: "^[^\\n]*$" }
+              problem: { type: string, pattern: "^[^\\n]*$" }
+              reason: { type: string, pattern: "^[^\\n]*$" }
+              why: { type: string, pattern: "^[^\\n]*$", description: "What shows the finding is wrong, in English on one line, with the path of what was read." }
+            required: [lens, path, problem, reason, why]
+      required: [purpose, not_covered, units, leverage, questions, dropped]
