@@ -236,7 +236,7 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 - **プラグインが入っていないと、名指しした目のノードだけが AI を呼ぶ前に止まり、ほかの目は最後まで動いてから、ワークフローが失敗した。理由は `workflow get --verbose` に、止まったノードとプラグインの名前まで出て、結果の JSON には出なかった**。
 - **使い捨ての HOME の Claude Code 2.1.339 では、既定のプラグインの一覧の名前が `anthropic-plugin-directory` で、`pr-review-toolkit@claude-plugins-official` は入れられなかった。`claude plugin marketplace add anthropics/claude-plugins-official` で一覧を足すと、その名前で入った**。頼っている所: README の「必要なもの」。
 - **`review-pr` が動かす役の数は、目の手順の文で変わった**（観点を絞る文では 1 つ、道具の観点の全部で見させる文では 6 つ）。頼っている所: `materials/instructions/defects.md` と `materials/runtime-notes/call-lens-tool.md`。
-- **目の AI が役を裏で動かすと、結果が届く前に、一度出力（`tool-not-called`、指摘 0 件）を返したことがあった。Archon が待たせ、後で返した出力（指摘あり）に置き換わった**（Archon の文書 `reference/workflow-language.md` の「Claude waits for background work」の動き）。起きる仕組みと、裏で動かさせない直しは、検証 25 にある。
+- **目の AI が役を裏で動かすと、結果が届く前に、一度出力（`tool-not-called`、指摘 0 件）を返したことがあった。Archon が待たせ、後で返した出力（指摘あり）に置き換わった**（Archon の文書 `reference/workflow-language.md` の「Claude waits for background work」の動き）。頼っている所: `engine/launch/archon-config.yaml` の `env:`。
 - **セキュリティの目に `Agent` を渡すと、`security-review` は誤検知を外す下請けを別の会話で動かした。下請けが使ったツールは、目に渡したツール（読む物と `Bash`）の内で、打ったのは読むコマンドだけだった**。頼っている所: `steps/step-security.yaml` の `allowed_tools`。
 - **`output_type` を書いた AI のノードは、実行ごとのフォルダに出力の写し（`nodes/<id>.md` と `nodes/<id>.meta.json`）を書くだけで、結果は札の無いときと同じだった**。
 
@@ -251,15 +251,3 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 - 目が道具を呼ばずに、自分で見て `done` を返す場合を、見分けられるか。`done` は目の自己申告である。
 - 指摘が数十件を超える場合に、判定のステップの写しが落ちないか。
 - macOS と Windows での、AI を呼ぶ実行。
-
-## 検証 25: AI のノードが役を裏で動かすと、答えを 2 回出す
-
-変わる決定: [起動スクリプトの仕様](specs/launch.md) の 4 章の、Archon に渡す設定（`engine/launch/archon-config.yaml`）の `env:` で、AI のノードに役やコマンドを裏で動かさせない決まり。Archon に報告した不具合: <https://github.com/coleam00/Archon/issues/7401> 。
-
-方法（結果を変えうる条件）: 2026-12-09〜10。Archon v0.18.0（コードはタグ `v0.18.0` の物を読んだ）。Claude Code は、原因が 2.1.339〜2.1.340、直しが 2.1.341。モデルは別名 `@review` の claude-opus-5-5。`group-findings` の実行の記録と、各ノードの Claude Code の会話の記録を、時刻で並べた。
-
-### 結果（実機で確かめた事実）
-
-- **AI のノードが役を裏で動かして番を終えると、Archon の Stop のフック（`packages/providers/src/claude/structured-output-hold.ts`）が役の終わりまで待たせてから番を続けさせる。その時点で、役の結果（Claude Code の `<task-notification>`）はまだ会話に入っておらず、次のツールの戻りの後に入る**。続けた番の最初の一手が答えだと、結果を見ない答えが出て、結果が入った後にもう一度答える。
-- **Archon は、同じノードで答えを 2 回受けると、後の答えを採る**。答えが届いても会話が止む（`idle`）まで読み続け（`packages/providers/src/claude/provider.ts` の `resultEndsTurn: false`）、答えが届くたびに上書きする（`packages/workflows/src/dag/nodes/agent/agent-stream.ts` の `state.structuredOutput = msg.structuredOutput`）。
-- **設定の `env:` に書いた `CLAUDE_CODE_` で始まる名前（`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"`）は、Archon が起動のときに消した後に足されるので、AI のノードに届く**。届くと、役は裏で動かず、Stop のフックで止まらず、答えは 1 回だった。
