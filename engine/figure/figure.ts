@@ -41,6 +41,8 @@ const runner = (pack: string): Run => {
 };
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when:、loop_group: など）が来たら、黙って落とさずに止め、ここを広げる。
 const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "runtime", "with", "output_format"]);
+// ステップの AI のノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、同じく止める（skills: と plugins: を黙って落とし、渡した道具が図から読めなかった。issue #56）。
+const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools", "skills", "plugins", "systemPrompt", "prompt", "output_type", "output_format"]);
 
 // ---- 描き方 ----
 const COLOR: Record<keyof typeof KINDS, string> = { personas: "#8b5cf6", knowledge: "#0ea5e9", policies: "#10b981", instructions: "#f59e0b", "runtime-notes": "#64748b" };
@@ -87,9 +89,13 @@ const frame = (x: number, y: number, w: number, h: number, id: string, workflow:
 // ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚に描く。
 // AI に渡る文は、そのスクリプトを実際に動かして作る（execute。動かし方は、上の runner）。
 function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute: Run): Card {
-  const ai = doc.nodes.find((node) => typeof node.prompt === "string") as (Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: string }) | undefined;
+  const ai = doc.nodes.find((node) => typeof node.prompt === "string") as
+    | (Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: string; skills?: string[]; plugins?: string[] })
+    | undefined;
   const assemble = doc.nodes.find((node) => typeof node.script === "string") as (Node & { script: string; with: Record<string, string[]> }) | undefined;
   if (ai === undefined || assemble === undefined) throw new Error(`${step}: AI のノードと、部品を並べるスクリプトのノードが無い`);
+  const unknown = Object.keys(ai).filter((key) => !KNOWN_AI.has(key));
+  if (unknown.length > 0) throw new Error(`${step} の ${ai.id}: 図にしていないキー（${unknown.join(", ")}）。engine/figure/figure.ts を広げる`);
   const groups = Object.entries(assemble.with).map(([key, names]) => ({
     key,
     materials: names.map((name) => {
@@ -102,15 +108,19 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
   if (alias === undefined) throw new Error(`${step}: モデルの別名 ${ai.model} が aliases.yaml に無い`);
   const model = `${alias.model} · effort ${alias.effort ?? "-"}`;
   const detail = [ai.model, (ai.allowed_tools ?? []).join(" / "), ...(ai.context === "fresh" ? ["新しい会話"] : [])].join("  ·  ");
+  // 渡す道具（スキルとプラグイン）。YAML の値をそのまま、1 つ 1 行で、AI の箱の中に出す。渡さないステップには出さない。
+  const tools = [...(ai.skills ?? []).map((name) => ({ label: "スキル", name })), ...(ai.plugins ?? []).map((name) => ({ label: "プラグイン", name }))];
   const rows = groups.reduce((sum, group) => sum + 1 + group.materials.length, 0);
   const w = Math.max(
     280,
     width(id, 15) + width(step, 10) + 70,
     width(model, 12) + 80,
     width(detail, 10.5) + 50,
+    ...tools.map((tool) => chipWidth(tool.label, 9.5) + width(tool.name, 11) + 52),
     ...groups.flatMap((group) => group.materials.map((m) => width(m.name, 11.5) + width(m.label, 10) + 60)),
   );
-  const h = 52 + rows * 24 + 64;
+  const box = 44 + (tools.length === 0 ? 0 : 4 + tools.length * 22); // AI の箱の高さ。道具の行があれば、下に余白を足す
+  const h = 52 + rows * 24 + 20 + box;
   const draw = (x: number, y: number) => {
     const out = [
       card(x, y, w, h),
@@ -128,10 +138,14 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
       }
     }
     top += 6;
-    out.push(`<rect x="${x + 12}" y="${top}" width="${w - 24}" height="44" rx="10" fill="#f5f3ff" stroke="#ede9fe"/>`);
+    out.push(`<rect x="${x + 12}" y="${top}" width="${w - 24}" height="${box}" rx="10" fill="#f5f3ff" stroke="#ede9fe"/>`);
     out.push(chip(x + 22, top + 8, "AI", "#7c3aed", "#fff", 9.5));
     out.push(text(x + 52, top + 20.5, model, 'font-size="12" font-weight="700" fill="#4c1d95"'));
     out.push(text(x + 22, top + 37, detail, 'font-size="10.5" fill="#7c3aed"'));
+    tools.forEach((tool, i) => {
+      const at = top + 44 + i * 22;
+      out.push(chip(x + 22, at, tool.label, "#ede9fe", "#6d28d9", 9.5), text(x + 30 + chipWidth(tool.label, 9.5), at + 13, tool.name, 'font-size="11" font-weight="600" fill="#4c1d95"'));
+    });
     return out.join("");
   };
   // AI に渡る文。スクリプトの出力（$<id>.output.<欄>）は、動かした結果で埋める。ほかの $ の記号は、動かすときに入る値なので、置き札にする。
