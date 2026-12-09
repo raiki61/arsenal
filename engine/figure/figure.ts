@@ -33,7 +33,7 @@ const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
 const esc = (body: string) => body.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
-const anchor = (id: string) => `step-${id.replaceAll("/", "-")}`;
+const anchor = (id: string) => esc(`step-${id}`); // HTML 版で、カードと、開く文をつなぐ名前。id の字をそのまま使う（/ を替えると、別の id と重なりうる）
 const HEAD = 92; // 図の頭の見出しの高さ
 const FRAME = { top: 48, side: 18 }; // 呼んだワークフローの枠の、見出しと余白
 const card = (x: number, y: number, w: number, h: number) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#fff" stroke="${INK.line}" filter="url(#lift)"/>`;
@@ -133,8 +133,9 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, pack: st
       .split(/(\$[A-Za-z_][\w-]*(?:\.[\w-]+)*)/)
       .map((part, i) => {
         if (i % 2 === 0) return esc(part);
-        const field = part.match(new RegExp(`^\\$${assemble.id}\\.output\\.(\\w+)$`))?.[1];
-        if (field === undefined) return `<mark title="動かすときに入る値">${esc(part)}</mark>`;
+        const from = `$${assemble.id}.output.`;
+        if (!part.startsWith(from)) return `<mark title="動かすときに入る値">${esc(part)}</mark>`;
+        const field = part.slice(from.length);
         const value = output[field];
         if (value === undefined) throw new Error(`${step}: ${part} の欄 ${field} を、${assemble.script} が返さない`); // 壊れた配線を、置き札で正しそうに見せない
         return esc(value);
@@ -146,7 +147,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, pack: st
   return { w, h, draw, kind: "step", dialog: `<dialog id="${anchor(id)}">\n${head}\n<section>\n<p class="legend"><mark>$…</mark> の印は、動かすときに入る値</p>\n${body}\n</section>\n</dialog>` };
 }
 
-// HTML 版の、ページの中のスクリプト。題名と下の帯は画面に固定で、動くのは図だけ。図をつかんで動かす、ホイールと下のボタンで拡大と縮小をする、開いたときは全体が入る大きさにする、カードを押すと文を開く。
+// HTML 版の、ページの中のスクリプト。題名と下の帯は画面に固定で、動くのは図だけ。図をつかむかホイールで動かす、Ctrl 付きのホイールと下のボタンで拡大と縮小をする、開いたときは全体が入る大きさにする、カードを押すと文を開く。
 // つかんで動かした直後の押しは、カードを開かない。
 const VIEWER = `
 const stage = document.getElementById("stage"), svg = stage.querySelector("svg");
@@ -157,7 +158,8 @@ const zoom = (to, cx, cy) => { const n = Math.min(4, Math.max(0.1, to)); x = cx 
 // 図の頭（HEAD の高さ）は、固定の見出しが代わりに出すので、その下から下の帯の上までに、残りを収める。
 const HEAD = ${HEAD}, BAR = 76;
 const fit = (max) => { const top = document.querySelector(".top").offsetHeight, room = stage.clientHeight - top - BAR, body = H - HEAD; k = Math.min(max, stage.clientWidth / W, room / body); x = (stage.clientWidth - W * k) / 2; y = top + Math.max(0, (room - body * k) / 2) - HEAD * k; put(); };
-stage.addEventListener("wheel", (e) => { e.preventDefault(); zoom(k * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+// ホイールとトラックパッドの 2 本指は、図を動かす。Ctrl か Cmd を押しながら（トラックパッドのつまむ動きも、Ctrl 付きで届く）は、カーソルの所を中心に拡大と縮小をする。図を描く道具の定番の割り当て。
+stage.addEventListener("wheel", (e) => { e.preventDefault(); if (e.ctrlKey || e.metaKey) zoom(k * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY); else { x -= e.deltaX; y -= e.deltaY; put(); } }, { passive: false });
 stage.addEventListener("pointerdown", (e) => { from = { x: e.clientX - x, y: e.clientY - y, sx: e.clientX, sy: e.clientY }; moved = false; });
 addEventListener("pointermove", (e) => { if (!from) return; if (Math.abs(e.clientX - from.sx) + Math.abs(e.clientY - from.sy) > 4) { moved = true; stage.classList.add("drag"); } if (moved) { x = e.clientX - from.x; y = e.clientY - from.y; put(); } });
 addEventListener("pointerup", () => { from = null; stage.classList.remove("drag"); });
