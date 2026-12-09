@@ -1,6 +1,6 @@
 # プロンプト組み立ての仕様
 
-- ステータス: 実装済み（つなぐコードは `engine/assemble/assemble.ts`）。ステップの型が、固定した版（`ARCHON_VERSION`）の Archon で動くことは、答えの例（`tests/` の、AI を呼ばずに、AI の答えの代わりに置いた値でワークフローの配線を確かめる例。`bun run --cwd dev workflow-test`）が確かめる。
+- ステータス: 実装済み（つなぐコードは `engine/assemble/assemble.ts`）。ステップの型が、固定した版（`ARCHON_VERSION`）の Archon で動くことは、答えの例（`bun run --cwd dev workflow-test`）が確かめる。
 - 位置づけ: [方式設計書](../design.md) の 2 章で決めた方式を、ステップを書く人のための決まりとして具体化したもの。方式を選んだ理由は方式設計書にある。
 - 読み手: ワークフロー（`weapons/`）、ステップ（`components/`）、部品（`materials/`）、スクリプト（`scripts/`）、答えの例（`tests/`）を書く人と、つなぐコードを保守する人。
 - 用語: 方式設計書の「用語」にある（ステップ、部品、つなぐコードなど）。Archon は、ワークフロー実行ツールである。
