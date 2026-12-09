@@ -1,6 +1,6 @@
 # ステップ「セキュリティの目」。Claude Code に同梱のスキル security-review を呼ぶ。
 name: step-security
-description: One lens for security. Calls the bundled security-review skill on the change and returns its findings. Does not change the target repository.
+description: One lens for security. Calls the bundled security-review skill on the change and returns its findings. Can run commands; does not stop writes.
 inputs:
   input: { description: "The change to look at, as the path of a file holding it as a unified diff." }
 returns: run

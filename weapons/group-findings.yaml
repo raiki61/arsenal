@@ -9,7 +9,8 @@ description: >-
   Review the change on the current branch with several lenses in parallel
   (the repository's own rules, defects, simplification, security, silent failures, type design)
   and group the findings by root cause, dropping the findings shown to be wrong.
-  Reads only; changes no file. Needs the pr-review-toolkit plugin.
+  Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look.
+  Needs the pr-review-toolkit plugin.
   Returns the judged units (label, ways to fix, questions) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.

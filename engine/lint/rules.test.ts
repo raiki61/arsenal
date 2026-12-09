@@ -72,7 +72,7 @@ nodes:
       "components/step-bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
       "components/step-bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
       'components/step-bad.yaml（nodes.1.skills: 並びでない（"some-skill"））: error[step-has-the-shape]',
-      'components/step-bad.yaml（nodes.1.output_format: output-types.yaml の "other" の形と同じでない）: error[step-has-the-shape]',
+      'components/step-bad.yaml（nodes.1.output_format: output-types.yaml の "other" の形と同じでない）: error[output-matches-its-type]',
     ],
   },
   { file: "output-types.yaml", text: "other: { type: object, properties: { x: { type: string } } }\n", errors: [] },
