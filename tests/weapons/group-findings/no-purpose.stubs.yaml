@@ -8,4 +8,4 @@ fixture:
   expect: completed
   reached: [collect, review__assemble, review__run, judge__assemble, judge__run]
   resolved-text-contains:
-    judge__run: "目的の文書は無い。\n\n\n## 変更\n"
+    judge__run: "## 目的\n\n\n## 変更\n"
