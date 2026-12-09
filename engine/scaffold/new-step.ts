@@ -3,6 +3,7 @@
 // 中身は、検査の型（engine/lint/rules.ts の stepForm）から作り、ひな形の写しを別に持たない（型を変えたときに直す所を 1 つにするため）。
 // ここが型について知っているのは、returns と inputs のキーと、ノードの id の並びだけである。
 // 部品のファイルは作らない（with: の並びは空にする）。どの部品を並べるかはステップごとに選ぶ物で、在る部品を使うこともあるため。
+// モデルの別名も作らない（model は仮の値 @TODO にし、aliases.yaml は触らない）。どの別名を使うかもステップごとに選ぶ物で、在る別名を使うこともあるため。
 // Archon がステップのひな形を作れるようになったら、このファイルは外せる（開発ルール 4.3）。
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

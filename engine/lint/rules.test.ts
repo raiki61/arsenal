@@ -1,7 +1,4 @@
-// 検査の定義（rules.ts）を確かめる。確かめ方は、次の 3 つだけにする。足す前に、下の表（cases か、同じリポジトリに置けない例の組の trees）に例を足すだけで済まないかを調べる。
-//   1. 例のファイルを調べた結果の全部が、例に書いた期待と一致する（失敗するはずの例が失敗し、通るはずの例が通る）
-//   2. 定義の名前ごとに、違反する例が 1 つはある
-//   3. 行数の上限は、上限ちょうどが通り、1 行超えると失敗する
+// 検査の定義（rules.ts）を確かめる。確かめ方と例の足し方は、開発ルール（docs/rules.md）の「検査そのものを確かめる範囲」にある。
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

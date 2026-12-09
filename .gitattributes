@@ -1,2 +1,2 @@
-# 取り出すときの改行を、OS によらず LF にする。Windows の git は、既定で CRLF に替えて取り出し、ARCHON_VERSION の版が読めなくなった（検証 20）。
+# 取り出すときの改行を、OS によらず LF にする。Windows の git は、既定で CRLF に替えて取り出し、ARCHON_VERSION の版が読めなくなった（CI の other-os で起きた）。
 * text=auto eol=lf
