@@ -1,12 +1,8 @@
-# 目的の文書のパス、集めた変更、review-change（workflow: で呼ぶ別の実行）の指摘が、判定のステップの入力に入り、AI のノードに届き、判定を返して完了する。
-# 確かめる字は、目的のパスから指摘の頭までで、3 つの値が見出しを付けて 1 つの入力に入り、指摘が JSON のまま届くことを見る。
-# workflow: のノードの差し替え方は、組み立ての仕様の 6 章にある。
+# 目的の文書のパス、集めた変更、目の出力が、判定のステップの入力に入り、AI のノードに届き、判定を返して完了する。
+# 確かめる字は、目的のパスから目の出力の頭までで、3 つの値が見出しを付けて 1 つの入力に入り、目の名前が見出しに付き、目の出力が JSON のまま届くことを見る。
 collect: { diff_path: /artifacts/collect/change.diff }
-review:
-  {
-    review:
-      { status: done, reason: "", scope: "stub scope", findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] },
-  }
+review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+review__run: { findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] }
 group__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 group__run:
   purpose: read
@@ -28,6 +24,6 @@ group__run:
 fixture:
   expect: completed
   inputs: { purpose: /work/purpose.md }
-  reached: [collect, review, group__assemble, group__run]
+  reached: [collect, review__assemble, review__run, group__assemble, group__run]
   resolved-text-contains:
-    group__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## 指摘\n{\"review\":{\"status\":\"done\""
+    group__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## 指摘\n\n### review\n{\"findings\":[{\"path\":\"src/a.ts\""

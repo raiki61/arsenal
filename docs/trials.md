@@ -734,24 +734,20 @@ AI のモデルは、検証 7 から検証 12 と、検証 13 の試しは claud
 
 - 「この変更をレビューして」だけで `run-workflow` が選ばれなくなったのが、Claude Code の版の違い（検証 17 は 2.1.339）によるのか、`description` の例を替えたことによるのか。どの頼みも 1 回ずつしか試していない。
 
-## 検証 24: `workflow:` で別のワークフローを呼ぶ形と、目的の文書の入力
+## 検証 24: 目を判定するワークフローの中に並べる形と、目的の文書の入力
 
-目的: 判定するワークフロー `group-findings` が `workflow:` のノードで `review-change` を呼ぶ形が、起動スクリプトと展開を通して動くか。目的の文書の入力が、判定に届くか。2026-12-09 に確かめた。
+目的: 判定するワークフロー `group-findings` が、目のステップと判定のステップを `include:` で並べる形で、起動スクリプトと展開を通して動くか。目的の文書の入力が、判定に届くか。2026-12-09 に確かめた。
 
-方法: 使い捨ての HOME と、使い捨てのリポジトリ（リモートを置き、その `HEAD` を `main` に向けた。検証 16 と同じ）で、起動スクリプトから `workflow run`、`workflow wait`、`workflow result` を打った。その場（`--no-worktree`）と、横の作業ツリー（`--from <ブランチ>`）で動かした。認証は、OAuth トークンを環境変数（`CLAUDE_CODE_OAUTH_TOKEN`）で渡した。Claude Code は 2.1.339、モデルは別名 `@review` と `@judge` の claude-opus-5-5（effort high）。答えの例は `bun run --cwd dev workflow-test` で動かした。
+方法: 使い捨ての HOME と、使い捨てのリポジトリ（リモートを置き、その `HEAD` を `main` に向けた。検証 16 と同じ）で、起動スクリプトから `workflow run`、`workflow wait`、`workflow result` を打った。横の作業ツリー（`--from <ブランチ>`）で動かした。認証は、OAuth トークンを環境変数（`CLAUDE_CODE_OAUTH_TOKEN`）で渡した。Claude Code は 2.1.339、モデルは別名 `@review` と `@judge` の claude-opus-5-5（effort high）。
 
 ### 結果（実機で確かめた事実）
 
-- **`workflow:` で呼んだ先は、展開先から見つかり、結果は呼んだ側に JSON のまま入った**（`$<ノードの id>.output` と、`with:` の文に置いた形の両方）。頼っている所: 方式設計書の 5.1、`workflows/group-findings.yaml`。
-- **`isolation:` を書かない子の実行は、その場でも横の作業ツリーでも、親と同じ作業ツリーと基準のブランチを使い、自分の実行ごとのフォルダを持った**（Archon の文書の「omitted: the parent's checkout」と合う）。頼っている所: `workflows/group-findings.yaml` の、差分を 2 回集める訳。
-- **答えの例では、`workflow:` のノードを、そのノードの id に、呼んだワークフローの結果の形の値を書いて差し替える**。呼んだ先は動かない（Archon の文書 `reference/cli.md` の「`workflow test`」と合う）。差し替えたスクリプトのノードの `with:` の値は、確かめる字（`resolved-text-contains`）の対象にならない。頼っている所: 組み立ての仕様の 6 章、`tests/workflows/` の答えの例。
-- **目的の入力を渡さないと、`$INPUTS.purpose` は既定の空の字になった。読めないパスを渡すと、判定のステップは `purpose: unreadable` を返し、目的が要る判定を問いに回した**。頼っている所: `workflows/group-findings.yaml` の、目的を任意にした訳。
-
-- **呼んだ先のワークフローのノードが失敗すると、呼んだ側の実行も失敗し、呼んだ側の実行 ID の `workflow get --verbose` に、呼んだ先の止まったノードと理由まで出た**（理由は `(child_failed)` に続く）。結果の JSON には出なかった。頼っている所: README の「動かないとき」。
+- **1 回の実行の中で、差分を集めるノード、目のステップ、判定のステップが 1 回ずつ動き、子の実行は作られなかった**。判定のステップは、目の名前の見出しの下に、目の出力を JSON のまま受け取り、指摘ごとに目の名前を付けて返した。頼っている所: `group-findings` の定義の頭の、目を直に並べる訳。
+- **目的の入力を渡さないと、`$INPUTS.purpose` は既定の空の字になった。読めないパスを渡すと、判定のステップは `purpose: unreadable` を返し、目的を見ていないことを、見ていない観点に書いた**（この変更では、目的が要る判定が無く、目的の問いは立たなかった）。頼っている所: `group-findings` の定義の、目的を任意にした訳。
 
 ### 未確認の点
 
-- 呼んだ先のワークフローが、質問で止まる場合の動き（文書では、子の実行に子の実行 ID で答える）。
 - 判定のステップが、確かめられなかった指摘を落とさずに残すか。
 - 指摘が数十件を超える場合に、判定のステップの写しが落ちないか。
 - 判定のステップに、一次情報を引く web のツール（WebSearch、WebFetch）を持たせた形との違い（方式設計書の「決めていない事項」）。
+- `group-findings` を、繰り返し（`loop_group:`）の中に `include:` で入れた形（方式設計書の「決めていない事項」）。

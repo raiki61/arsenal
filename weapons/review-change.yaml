@@ -1,13 +1,12 @@
 # ワークフロー「変更をレビューする」。読むだけで、対象のリポジトリを書き換えない。
 # 外へ出す操作（push、PR の作成、コメントの投稿）はしない（開発ルール 3.5）。
-# 結果は、目（lens）の名前ごとの、その目の出力（状態、訳、見た範囲、指摘）。いまの目は、リポジトリの決まりで見る review の 1 つ。ほかのワークフローから workflow: で呼んで読める。
-# 目の出力に名前を付けて返すのは、スクリプト gather である。Archon の returns は 1 つのノードの出力を選ぶだけで、名前を付ける欄が無く（reference/workflow-language.md の Workflow Signature）、ワークフローに書けるノードは開発ルール 4.2 で決まっている。
+# 結果は、レビューのステップの出力（指摘の配列）を返す。ほかのワークフローから workflow: で呼んで読める。
 name: review-change
 description: >-
   Review the change on the current branch: the diff from where it forked off the base branch,
   uncommitted changes and new untracked files included. Reads only; changes no file.
-  Returns, for each lens (now one: review), its status, the scope it looked at and its findings, as JSON. Run it with --no-worktree or --from <branch>.
-returns: gather
+  Returns the findings as JSON. Run it with --no-worktree or --from <branch>.
+returns: review
 nodes:
   - id: collect
     script: collect
@@ -22,17 +21,3 @@ nodes:
     include: step-review
     depends_on: [collect]
     with: { input: $collect.output }
-
-  - id: gather
-    script: gather
-    runtime: bun
-    depends_on: [review]
-    # 目の名前と出力の対応は、ここに字で 1 回だけ書く。スクリプトは、受け取った物を変えずに返す。
-    with:
-      lenses: |
-        {"review": $review.output}
-    output_format:
-      type: object
-      properties:
-        review: { type: object }
-      required: [review]
