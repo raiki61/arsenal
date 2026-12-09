@@ -5,10 +5,7 @@
 name: step-judge
 description: One judging step. Checks the review findings against the change, groups them by root cause, labels each group and orders the ways to fix it. Reads only; changes no file.
 inputs:
-  input:
-    {
-      description: "Three headed parts: the purpose of the change (the path of a document, or empty), the change (the path of a file holding it as a unified diff), and the review findings, under one sub-heading per lens named after the lens.",
-    }
+  input: { description: "The review findings to judge, with what the workflow passes alongside them, each under a heading." }
 returns: run
 nodes:
   - id: assemble
