@@ -46,6 +46,8 @@ const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools
 
 // ---- 描き方 ----
 const COLOR: Record<keyof typeof KINDS, string> = { personas: "#8b5cf6", knowledge: "#0ea5e9", policies: "#10b981", instructions: "#f59e0b", "runtime-notes": "#64748b" };
+// 札の字の色。札の薄い地の上で読めるように、種類の色より一段濃くする。
+const DEEP: Record<keyof typeof KINDS, string> = { personas: "#6d28d9", knowledge: "#0369a1", policies: "#047857", instructions: "#b45309", "runtime-notes": "#475569" };
 // 色の決まり。図と HTML で同じ物を使う。
 const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5" };
 const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
@@ -101,7 +103,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     materials: names.map((name) => {
       const [kind = "", ...rest] = name.split("/");
       if (!Object.hasOwn(KINDS, kind)) throw new Error(`${step}: 部品 ${name} の種類（${kind}）が engine/expand/expand.ts の KINDS に無い`);
-      return { label: KINDS[kind as keyof typeof KINDS], color: COLOR[kind as keyof typeof KINDS], name: rest.join("/"), path: name };
+      return { label: KINDS[kind as keyof typeof KINDS], color: COLOR[kind as keyof typeof KINDS], deep: DEEP[kind as keyof typeof KINDS], name: rest.join("/"), path: name };
     }),
   }));
   const alias = aliases[ai.model];
@@ -110,6 +112,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
   const detail = [ai.model, (ai.allowed_tools ?? []).join(" / "), ...(ai.context === "fresh" ? ["新しい会話"] : [])].join("  ·  ");
   // 渡す道具（スキルとプラグイン）。YAML の値をそのまま、1 つ 1 行で、AI の箱の中に出す。渡さないステップには出さない。
   const tools = [...(ai.skills ?? []).map((name) => ({ label: "スキル", name })), ...(ai.plugins ?? []).map((name) => ({ label: "プラグイン", name }))];
+  const col = Math.max(0, ...groups.flatMap((group) => group.materials.map((m) => chipWidth(m.label)))); // 部品の名前を、いちばん広い札の右で縦に揃える
   const rows = groups.reduce((sum, group) => sum + 1 + group.materials.length, 0);
   const w = Math.max(
     280,
@@ -117,7 +120,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     width(model, 12) + 80,
     width(detail, 10.5) + 50,
     ...tools.map((tool) => chipWidth(tool.label, 9.5) + width(tool.name, 11) + 52),
-    ...groups.flatMap((group) => group.materials.map((m) => width(m.name, 11.5) + width(m.label, 10) + 60)),
+    ...groups.flatMap((group) => group.materials.map((m) => width(m.name, 11.5) + col + 46)),
   );
   const box = 44 + (tools.length === 0 ? 0 : 4 + tools.length * 22); // AI の箱の高さ。道具の行があれば、下に余白を足す
   const h = 52 + rows * 24 + 20 + box;
@@ -133,7 +136,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
       out.push(text(x + 16, top + 13, `${group.key.toUpperCase()}  ·  並べる順`, `font-size="9.5" font-weight="600" letter-spacing="1" fill="${INK.faint}"`));
       top += 24;
       for (const m of group.materials) {
-        out.push(chip(x + 16, top, m.label, `${m.color}1f`, m.color), text(x + 24 + chipWidth(m.label), top + 13, m.name, `font-size="11.5" fill="${INK.body}"`));
+        out.push(chip(x + 16, top, m.label, `${m.color}1f`, m.deep), text(x + 24 + col, top + 13, m.name, `font-size="11.5" fill="${INK.body}"`));
         top += 24;
       }
     }
@@ -141,10 +144,10 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, execute:
     out.push(`<rect x="${x + 12}" y="${top}" width="${w - 24}" height="${box}" rx="10" fill="#f5f3ff" stroke="#ede9fe"/>`);
     out.push(chip(x + 22, top + 8, "AI", "#7c3aed", "#fff", 9.5));
     out.push(text(x + 52, top + 20.5, model, 'font-size="12" font-weight="700" fill="#4c1d95"'));
-    out.push(text(x + 22, top + 37, detail, 'font-size="10.5" fill="#7c3aed"'));
+    out.push(text(x + 22, top + 37, detail, `font-size="10.5" fill="${INK.muted}"`));
     tools.forEach((tool, i) => {
       const at = top + 44 + i * 22;
-      out.push(chip(x + 22, at, tool.label, "#ede9fe", "#6d28d9", 9.5), text(x + 30 + chipWidth(tool.label, 9.5), at + 13, tool.name, 'font-size="11" font-weight="600" fill="#4c1d95"'));
+      out.push(chip(x + 22, at, tool.label, "#ede9fe", "#6d28d9", 9.5), text(x + 30 + chipWidth(tool.label, 9.5), at + 13, tool.name, `font-size="11" font-weight="600" fill="${INK.strong}"`));
     });
     return out.join("");
   };
@@ -220,7 +223,8 @@ const VIEWER = `
 const stage = document.getElementById("stage"), svg = stage.querySelector("svg");
 const W = svg.width.baseVal.value, H = svg.height.baseVal.value;
 let k = 1, x = 0, y = 0, moved = false, from = null, touched = false; // touched は、見る人が図を動かしたか
-const put = () => { svg.style.transform = \`translate(\${x}px,\${y}px) scale(\${k})\`; };
+const rate = document.querySelector('[data-zoom="one"]'); // 今の倍率を出すボタン。押すと 100% に戻る
+const put = () => { svg.style.transform = \`translate(\${x}px,\${y}px) scale(\${k})\`; rate.textContent = Math.round(k * 100) + "%"; };
 const zoom = (to, cx, cy) => { touched = true; const n = Math.min(4, Math.max(0.1, to)); x = cx - (cx - x) * n / k; y = cy - (cy - y) * n / k; k = n; put(); };
 const fit = (max) => { const top = document.querySelector(".top").getBoundingClientRect().bottom, room = document.querySelector(".zoom").getBoundingClientRect().top - top; k = Math.max(0.1, Math.min(max, stage.clientWidth / W, room / H)); touched = false; x = (stage.clientWidth - W * k) / 2; y = top + Math.max(0, (room - H * k) / 2); put(); };
 // ホイールとトラックパッドの 2 本指は、図を動かす。Ctrl か Cmd を押しながら（トラックパッドのつまむ動きも、Ctrl 付きで届く）は、カーソルの所を中心に拡大と縮小をする。図を描く道具の定番の割り当て。
@@ -233,7 +237,7 @@ const act = { in: () => zoom(k * 1.25, ...center()), out: () => zoom(k / 1.25, .
 for (const b of document.querySelectorAll("[data-zoom]")) b.addEventListener("click", () => act[b.dataset.zoom]());
 for (const a of svg.querySelectorAll("a")) a.addEventListener("click", (e) => { e.preventDefault(); if (moved) { moved = false; return; } const d = document.getElementById(a.getAttribute("href").slice(1)); if (d instanceof HTMLDialogElement) d.showModal(); });
 addEventListener("resize", () => { if (!touched) fit(1); });
-// ダイアログの余白は 0 なので、ダイアログ自身に届く押しは、暗い所か、ダイアログのスクロールバーの物。枠の外かを位置で見て、スクロールバーでは閉じない。
+// ダイアログの余白は 0 なので、ダイアログ自身に届く押しは、ふつうは暗い所の物。念のため、枠の外かを位置でも見る（枠の線の上の押しでは閉じない）。
 const outside = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
 for (const d of document.querySelectorAll("dialog")) { let down = false; d.addEventListener("pointerdown", (e) => { down = e.target === d && outside(d, e); }); d.addEventListener("click", (e) => { if (down && e.target === d && outside(d, e)) d.close(); down = false; }); }
 fit(1);
@@ -275,19 +279,19 @@ const STYLE =
   ".top p{margin:0;font-size:10.5px;font-weight:700;letter-spacing:2.5px;color:var(--accent)}.top h1{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.5px}" +
   ".zoom{position:fixed;z-index:1;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;white-space:nowrap;background:#ffffffeb;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px #0f172a1f}" +
   ".zoom span{padding:0 14px 0 12px;margin-left:4px;border-left:1px solid var(--line);color:var(--muted);font-size:12px}.legend{margin:14px 0 0;color:var(--muted);font-size:12px}" +
-  ".z{border:none;background:none;color:var(--body);font:inherit;font-weight:600;font-size:13px;min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}" +
+  ".z{border:none;background:none;color:var(--body);font:inherit;font-weight:600;font-size:13px;min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}.z[data-zoom=one]{min-width:56px;font-variant-numeric:tabular-nums}" +
   "svg a{cursor:pointer}.card{transition:stroke .15s}svg a:hover .card{stroke:var(--accent);stroke-width:1.5}" +
-  "dialog{width:min(920px,92vw);max-height:86vh;padding:0;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}" +
-  "dialog header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}" +
+  "dialog{width:min(920px,92vw);max-height:86vh;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}" +
+  "dialog[open]{display:flex;flex-direction:column}dialog header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}" +
   "dialog header h2{margin:0;font-size:17px;font-weight:700}dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}" +
-  ".close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}.z:hover{background:var(--soft)}.close:hover{background:var(--line);color:var(--strong)}" +
-  "dialog section{padding:6px 22px 22px}" +
-  "dialog h3{font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--faint);margin:20px 0 8px}" +
-  ".text{white-space:pre-wrap;font:13px/1.7 ui-monospace,'SF Mono',Menlo,monospace;color:var(--body);background:#f8fafc;padding:16px 18px;border-radius:12px;border:1px solid var(--line)}.gap{display:none}" +
-  ".part{margin:0 -10px;padding:2px 10px;border-radius:6px;background:color-mix(in srgb,var(--c) 3%,transparent)}.part:not(:last-of-type){margin-bottom:calc(1.7em - 4px)}.part.own{background:none}.part:hover{background:color-mix(in srgb,var(--c) 7%,transparent)}" +
+  ".close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}.z:hover{background:var(--soft)}.close:hover{background:var(--line);color:var(--strong)}.close:focus{outline:none}.close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}" +
+  "dialog section{overflow:auto;padding:6px 24px 24px}" +
+  "dialog h3{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:22px 0 10px}.text+h3{padding-top:20px;border-top:1px solid var(--line)}" +
+  `.text{white-space:pre-wrap;font:14px/1.85 ${FONT};color:var(--body)}.gap{display:none}` +
+  ".part{margin:0 -12px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--c) 4%,transparent)}.part:not(:last-of-type){margin-bottom:calc(1.85em - 16px)}.part.own{background:none}.part:hover{background:color-mix(in srgb,var(--c) 7%,transparent)}" +
   `.tag{float:right;margin-left:12px;color:color-mix(in srgb,var(--c) 75%,#0f172a);opacity:.55;transition:opacity .15s;font:500 11.5px/2 ${FONT};white-space:normal;user-select:none}` +
   ".part:hover .tag{opacity:1}" +
-  "mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px}";
+  "mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px;font:12.5px ui-monospace,'SF Mono',Menlo,monospace}";
 // 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。
 const DEFS =
   `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="${INK.faint}"/></marker>` +
@@ -422,7 +426,7 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
     `<!-- ${FLOWS}/${workflow}.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
     `<header class="top"><div><p>WORKFLOW</p><h1>${esc(workflow)}</h1></div></header>`,
     `<main id="stage">\n${stageSvg}\n</main>`,
-    '<div class="zoom"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>',
+    '<div class="zoom"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one" title="100% に戻す">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>',
     ...dialogs,
     `<script>${VIEWER}</script>`,
     "</body>",
