@@ -15,6 +15,8 @@ import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/
 import { FIELDS, parts } from "../assemble/assemble";
 import { KINDS, NAME, PLACE } from "../expand/expand";
 import { esc, fields, render as renderSpans, spans } from "./spans";
+import { STYLE } from "./style";
+import { viewer } from "./viewer";
 
 export const FLOWS = "docs/flows"; // 図の置き場。中身は全部ここで作るので、ワークフローの無い図は消す
 
@@ -187,9 +189,9 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   };
 }
 
-// HTML 版の、ページの中のスクリプトと CSS。それぞれ本物のファイル（viewer.js と viewer.css。中身の説明は、それぞれの頭）に書き、ここは読んで HTML に埋めるだけにする（出来上がる HTML は 1 枚のまま）。
-// 文字列の中に書くと、整形も静的検査も当たらないため。色と字体は、INK と FONT を CSS の変数にして 1 度だけ渡す。
-const VIEWER = readFileSync(join(import.meta.dir, "viewer.js"), "utf8");
+// HTML 版の、ページの中のスクリプト。viewer.ts の関数を字にして、その場で呼ぶ形で埋める（中身の説明は、viewer.ts の頭）。
+// 字にした物は、bun が型を外して整えた形になる。bun の版（.bun-version）を上げて形が変わったら、図を作り直す。
+const VIEWER = `(${viewer.toString()})();`;
 // 線の折れ目を丸める。
 function path(points: Point[]): string {
   const far = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y); // 線は縦か横なので、これが長さ
@@ -215,9 +217,10 @@ const LAYOUT = {
   "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
 };
 
-const STYLE = `:root{${Object.entries(INK)
+// HTML 版の CSS。決まりは style.ts に書き、ここは、色（INK）と字体（FONT）を変数にして 1 度だけ渡す。
+const CSS = `:root{${Object.entries(INK)
   .map(([name, color]) => `--${name}:${color}`)
-  .join(";")};--font:${FONT}}\n${readFileSync(join(import.meta.dir, "viewer.css"), "utf8")}`;
+  .join(";")};--font:${FONT}}${STYLE}`;
 // 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。載せた箱の線の矢じり（LIT）は、HTML 版だけに入れる。
 const DEFS =
   `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#cbd5e1"/></marker>` +
@@ -379,7 +382,7 @@ export async function render(repo: string, workflow: string): Promise<{ svg: str
     "<!doctype html>",
     '<html lang="ja">',
     `<head><meta charset="utf-8"><title>${esc(workflow)} の流れの図</title>`,
-    `<style>${STYLE}</style></head>`,
+    `<style>${CSS}</style></head>`,
     "<body>",
     `<!-- ${FLOWS}/${workflow}.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
     `<header class="top"><div><p>WORKFLOW</p><h1>${esc(workflow)}</h1></div></header>`,

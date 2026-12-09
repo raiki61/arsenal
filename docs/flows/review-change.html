@@ -2,270 +2,50 @@
 <html lang="ja">
 <head><meta charset="utf-8"><title>review-change の流れの図</title>
 <style>:root{--strong:#0f172a;--body:#334155;--muted:#64748b;--faint:#94a3b8;--line:#e2e8f0;--soft:#f1f5f9;--accent:#4f46e5;--font:Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif}
-/* 流れの図の HTML 版の CSS。engine/figure/figure.ts が読んで、HTML の style に埋める。色（--strong など）と字体（--font）の変数は、figure.ts が INK と FONT から渡す（SVG と同じ値を使うため）。 */
-html,
-body {
-  height: 100%;
-  overflow: hidden;
-}
-body {
-  font-family: var(--font);
-  margin: 0;
-  color: var(--strong);
-}
-#stage {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  background: radial-gradient(#eceff3 1px, transparent 1.5px) 0 0 / 24px 24px #f8fafc;
-}
-#stage.drag,
-#stage.drag * {
-  cursor: grabbing;
-}
-#stage svg {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-}
-.top {
-  position: fixed;
-  z-index: 1;
-  left: 0;
-  right: 0;
-  top: 0;
-  display: flex;
-  align-items: flex-end;
-  padding: 18px 28px 14px;
-  background: #f8fafcd9;
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--line);
-}
-.top p {
-  margin: 0;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 2.5px;
-  color: var(--accent);
-}
-.top h1 {
-  margin: 2px 0 0;
-  font-size: 26px;
-  font-weight: 800;
-  letter-spacing: -0.5px;
-}
-.zoom {
-  position: fixed;
-  z-index: 1;
-  left: 50%;
-  bottom: 20px;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  white-space: nowrap;
-  background: #ffffffeb;
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  box-shadow: 0 8px 24px #0f172a1f;
-}
-.zoom span {
-  padding: 0 14px 0 12px;
-  margin-left: 4px;
-  border-left: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 12px;
-}
-.legend {
-  margin: 14px 0 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-@media (max-width: 560px) {
-  .zoom span {
-    display: none;
-  }
-}
-.z {
-  border: none;
-  background: none;
-  color: var(--body);
-  font: inherit;
-  font-weight: 600;
-  font-size: 13px;
-  min-width: 32px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 999px;
-  cursor: pointer;
-}
-.z[data-zoom="one"] {
-  min-width: 56px;
-  font-variant-numeric: tabular-nums;
-}
-.edge {
-  transition: opacity 0.12s;
-}
-svg.lit .edge {
-  opacity: 0.22;
-}
-svg.lit .edge.on {
-  opacity: 1;
-  stroke: var(--accent);
-  stroke-width: 1.75;
-  marker-end: url(#ar-on);
-}
-svg a {
-  cursor: pointer;
-  outline: none;
-}
-.card {
-  transition: stroke 0.15s;
-}
-svg a:hover .card {
-  stroke: var(--accent);
-  stroke-width: 1.5;
-}
-svg a:focus-visible .card {
-  stroke: var(--accent);
-  stroke-width: 2.5;
-}
-dialog {
-  width: min(740px, 92vw);
-  max-height: 86vh;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  box-shadow: 0 24px 64px #0f172a40;
-  color: var(--strong);
-}
-dialog::backdrop {
-  background: #0f172a59;
-  backdrop-filter: blur(4px);
-}
-dialog[open] {
-  display: flex;
-  flex-direction: column;
-}
-dialog header {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 22px;
-  background: #ffffffeb;
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--line);
-}
-dialog header h2 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-}
-dialog header small {
-  margin-left: 10px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--soft);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-dialog header form {
-  display: flex;
-  gap: 6px;
-}
-.close {
-  border: none;
-  background: var(--soft);
-  color: var(--muted);
-  font-size: 16px;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  cursor: pointer;
-}
-.z:hover {
-  background: var(--soft);
-}
-.close:hover {
-  background: var(--line);
-  color: var(--strong);
-}
-.close:focus {
-  outline: none;
-}
-.close:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-dialog section {
-  overflow: auto;
-  padding: 6px 24px 24px;
-}
-dialog h3 {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  color: var(--muted);
-  margin: 22px 0 10px;
-}
-dialog section:focus {
-  outline: none;
-}
-.text + h3 {
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-}
-.text {
-  white-space: pre-wrap;
-  font: 14px / 1.85 var(--font);
-  color: var(--body);
-}
-.part {
-  margin: 0 -12px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--c) 4%, transparent);
-}
-.part.own {
-  background: none;
-}
-.part:hover {
-  background: color-mix(in srgb, var(--c) 7%, transparent);
-}
-.tag {
-  float: right;
-  margin-left: 12px;
-  color: var(--d);
-  opacity: 0.55;
-  transition: opacity 0.15s;
-  font: 500 11.5px / 2 var(--font);
-  white-space: normal;
-  user-select: none;
-}
-.part:hover .tag {
-  opacity: 1;
-}
-mark {
-  background: #fef3c7;
-  color: #92400e;
-  border-radius: 5px;
-  padding: 1px 5px;
-  font:
-    12.5px ui-monospace,
-    "SF Mono",
-    Menlo,
-    monospace;
-}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--font);margin:0;color:var(--strong)}
+#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(#eceff3 1px,transparent 1.5px) 0 0/24px 24px #f8fafc}
+#stage.drag,#stage.drag *{cursor:grabbing}
+#stage svg{position:absolute;left:0;top:0;transform-origin:0 0}
+.top{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;align-items:flex-end;padding:18px 28px 14px;background:#f8fafcd9;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top p{margin:0;font-size:10.5px;font-weight:700;letter-spacing:2.5px;color:var(--accent)}
+.top h1{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.5px}
+.zoom{position:fixed;z-index:1;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;white-space:nowrap;background:#ffffffeb;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px #0f172a1f}
+.zoom span{padding:0 14px 0 12px;margin-left:4px;border-left:1px solid var(--line);color:var(--muted);font-size:12px}
+.legend{margin:14px 0 0;color:var(--muted);font-size:12px}
+@media (max-width:560px){.zoom span{display:none}}
+.z{border:none;background:none;color:var(--body);font:inherit;font-weight:600;font-size:13px;min-width:32px;height:32px;padding:0 10px;border-radius:999px;cursor:pointer}
+.z[data-zoom=one]{min-width:56px;font-variant-numeric:tabular-nums}
+.edge{transition:opacity .12s}
+svg.lit .edge{opacity:.22}
+svg.lit .edge.on{opacity:1;stroke:var(--accent);stroke-width:1.75;marker-end:url(#ar-on)}
+svg a{cursor:pointer;outline:none}
+.card{transition:stroke .15s}
+svg a:hover .card{stroke:var(--accent);stroke-width:1.5}
+svg a:focus-visible .card{stroke:var(--accent);stroke-width:2.5}
+dialog{width:min(740px,92vw);max-height:86vh;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}
+dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}
+dialog[open]{display:flex;flex-direction:column}
+dialog header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+dialog header h2{margin:0;font-size:17px;font-weight:700}
+dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}
+dialog header form{display:flex;gap:6px}
+.close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}
+.z:hover{background:var(--soft)}
+.close:hover{background:var(--line);color:var(--strong)}
+.close:focus{outline:none}
+.close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+dialog section{overflow:auto;padding:6px 24px 24px}
+dialog h3{font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--muted);margin:22px 0 10px}
+dialog section:focus{outline:none}
+.text+h3{padding-top:20px;border-top:1px solid var(--line)}
+.text{white-space:pre-wrap;font:14px/1.85 var(--font);color:var(--body)}
+.part{margin:0 -12px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--c) 4%,transparent)}
+.part.own{background:none}
+.part:hover{background:color-mix(in srgb,var(--c) 7%,transparent)}
+.tag{float:right;margin-left:12px;color:var(--d);opacity:.55;transition:opacity .15s;font:500 11.5px/2 var(--font);white-space:normal;user-select:none}
+.part:hover .tag{opacity:1}
+mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px;font:12.5px ui-monospace,'SF Mono',Menlo,monospace}
 </style></head>
 <body>
 <!-- docs/flows/review-change.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->
@@ -326,149 +106,150 @@ mark {
 </div>
 </section>
 </dialog>
-<script>// 流れの図の HTML 版の、ページの中のスクリプト。engine/figure/figure.ts が読んで、HTML の script に埋める（別のファイルとしては配らない。HTML は 1 枚で完結させる）。
-// 題名と下の帯は画面に固定で、動くのは図だけ。図をつかむかホイールで動かす、Ctrl 付きのホイールと下のボタンで拡大と縮小をする、
-// 開いたときは、題名の下から下の帯の上までに全体が入る大きさにする、カードを押すと文を開く。つかんで動かした直後の押しは、カードを開かない。
-// 開いたら、本文に焦点を置く（閉じるボタンに置くと、読もうとして押す Space で閉じ、↓ と PageDown が効かない）。「全体」は、開いたときと同じく 100% を上限にする。
-// 開いた文は、ダイアログの外（暗い所）で押して離すと閉じる。中で押し始めた押し（字をなぞって選び、外で離した物を含む）では閉じない。
-const stage = document.getElementById("stage"),
-  svg = stage.querySelector("svg");
-const W = svg.width.baseVal.value,
-  H = svg.height.baseVal.value;
-let k = 1,
-  x = 0,
-  y = 0,
-  moved = false,
-  from = null,
-  touched = false; // touched は、見る人が図を動かしたか
-const rate = document.querySelector('[data-zoom="one"]'); // 今の倍率を出すボタン。押すと 100% に戻る
-const put = () => {
-  svg.style.transform = `translate(${x}px,${y}px) scale(${k})`;
-  rate.textContent = `${Math.round(k * 100)}%`;
-};
-const zoom = (to, cx, cy) => {
-  touched = true;
-  const n = Math.min(4, Math.max(0.1, to));
-  x = cx - ((cx - x) * n) / k;
-  y = cy - ((cy - y) * n) / k;
-  k = n;
-  put();
-};
-const fit = () => {
-  const top = document.querySelector(".top").getBoundingClientRect().bottom,
-    room = document.querySelector(".zoom").getBoundingClientRect().top - top;
-  k = Math.max(0.1, Math.min(1, stage.clientWidth / W, room / H));
-  touched = false;
-  x = (stage.clientWidth - W * k) / 2;
-  y = top + Math.max(0, (room - H * k) / 2);
-  put();
-};
-// ホイールとトラックパッドの 2 本指は、図を動かす。Ctrl か Cmd を押しながら（トラックパッドのつまむ動きも、Ctrl 付きで届く）は、カーソルの所を中心に拡大と縮小をする。図を描く道具の定番の割り当て。
-stage.addEventListener(
-  "wheel",
-  (e) => {
+<script>(function viewer() {
+  const need = (root, selector) => {
+    const found = root.querySelector(selector);
+    if (found === null)
+      throw Error(`\u6D41\u308C\u306E\u56F3: ${selector} \u304C\u7121\u3044`);
+    return found;
+  }, stage = need(document, "#stage"), svg = need(stage, "svg"), W = svg.width.baseVal.value, H = svg.height.baseVal.value;
+  let k = 1, x = 0, y = 0, moved = !1, from = null, touched = !1;
+  const rate = need(document, '[data-zoom="one"]'), put = () => {
+    svg.style.transform = `translate(${x}px,${y}px) scale(${k})`;
+    rate.textContent = `${Math.round(k * 100)}%`;
+  }, zoom = (to, cx, cy) => {
+    touched = !0;
+    const n = Math.min(4, Math.max(0.1, to));
+    x = cx - (cx - x) * n / k;
+    y = cy - (cy - y) * n / k;
+    k = n;
+    put();
+  }, fit = () => {
+    const top = need(document, ".top").getBoundingClientRect().bottom, room = need(document, ".zoom").getBoundingClientRect().top - top;
+    k = Math.max(0.1, Math.min(1, stage.clientWidth / W, room / H));
+    touched = !1;
+    x = (stage.clientWidth - W * k) / 2;
+    y = top + Math.max(0, (room - H * k) / 2);
+    put();
+  };
+  stage.addEventListener("wheel", (e) => {
     e.preventDefault();
-    if (e.ctrlKey || e.metaKey) zoom(k * Math.exp(Math.max(-0.2, Math.min(0.2, -e.deltaY * 0.01))), e.clientX, e.clientY);
+    if (e.ctrlKey || e.metaKey)
+      zoom(k * Math.exp(Math.max(-0.2, Math.min(0.2, -e.deltaY * 0.01))), e.clientX, e.clientY);
     else {
-      touched = true;
+      touched = !0;
       x -= e.deltaX;
       y -= e.deltaY;
       put();
     }
-  },
-  { passive: false },
-);
-stage.addEventListener("pointerdown", (e) => {
-  if (e.button !== 0) return;
-  from = { x: e.clientX - x, y: e.clientY - y, sx: e.clientX, sy: e.clientY };
-  moved = false;
-});
-addEventListener("pointermove", (e) => {
-  if (!from) return;
-  if (Math.abs(e.clientX - from.sx) + Math.abs(e.clientY - from.sy) > 4) {
-    moved = true;
-    stage.classList.add("drag");
-  }
-  if (moved) {
-    touched = true;
-    x = e.clientX - from.x;
-    y = e.clientY - from.y;
-    put();
-  }
-});
-for (const end of ["pointerup", "pointercancel"])
-  addEventListener(end, () => {
-    from = null;
-    stage.classList.remove("drag");
-  });
-const center = () => [stage.clientWidth / 2, stage.clientHeight / 2];
-const act = { in: () => zoom(k * 1.25, ...center()), out: () => zoom(k / 1.25, ...center()), fit, one: () => zoom(1, ...center()) };
-for (const b of document.querySelectorAll("[data-zoom]")) b.addEventListener("click", () => act[b.dataset.zoom]());
-const show = (d) => {
-  d.showModal();
-  d.querySelector("section").focus({ preventScroll: true });
-};
-for (const a of svg.querySelectorAll("a"))
-  a.addEventListener("click", (e) => {
-    e.preventDefault();
-    if (moved) {
-      moved = false;
+  }, { passive: !1 });
+  stage.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0)
       return;
+    from = { x: e.clientX - x, y: e.clientY - y, sx: e.clientX, sy: e.clientY };
+    moved = !1;
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (from === null)
+      return;
+    if (Math.abs(e.clientX - from.sx) + Math.abs(e.clientY - from.sy) > 4) {
+      moved = !0;
+      stage.classList.add("drag");
     }
-    const d = document.getElementById(a.getAttribute("href").slice(1));
-    if (d instanceof HTMLDialogElement) show(d);
+    if (moved) {
+      touched = !0;
+      x = e.clientX - from.x;
+      y = e.clientY - from.y;
+      put();
+    }
   });
-// 開いた文から、隣のステップの文へ移る（← と →、見出しの ‹ と ›）。順は、図の見た目の順（カードの並び）。ステップが 1 つなら、ボタンは出さない。
-const order = [...svg.querySelectorAll("a")].map((a) => a.getAttribute("href").slice(1));
-const go = (d, by) => {
-  const n = document.getElementById(order[(order.indexOf(d.id) + by + order.length) % order.length]);
-  if (n === d) return;
-  d.close();
-  show(n);
-};
-addEventListener("keydown", (e) => {
-  const d = document.querySelector("dialog[open]");
-  if (!d || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
-  e.preventDefault();
-  go(d, e.key === "ArrowRight" ? 1 : -1);
-});
-for (const b of document.querySelectorAll("[data-go]")) {
-  b.hidden = order.length < 2;
-  b.addEventListener("click", () => go(b.closest("dialog"), Number(b.dataset.go)));
-}
-// 図の入れ物の大きさが変わったら、見る人が図を動かしていなければ、全体が入る大きさに合わせ直す。窓の resize ではなく、入れ物そのものを見る。
-// HTML のビューアには、開いた瞬間に大きさが決まっておらず、後から決まっても窓の resize が来ない物があるため（見え始めたときにも 1 度呼ばれる）。
-new ResizeObserver(() => {
-  if (!touched) fit();
-}).observe(stage);
-// 箱に載せている間、その箱に出入りする線だけを濃くし、ほかを薄くする（線が多い図で、つながりを 1 本ずつ追える）。
-for (const g of svg.querySelectorAll("[data-node]")) {
-  const mine = [...svg.querySelectorAll(".edge")].filter((e) => e.dataset.from === g.dataset.node || e.dataset.to === g.dataset.node);
-  g.addEventListener("pointerenter", () => {
-    svg.classList.add("lit");
-    for (const e of mine) e.classList.add("on");
+  for (const end of ["pointerup", "pointercancel"])
+    document.addEventListener(end, () => {
+      from = null;
+      stage.classList.remove("drag");
+    });
+  const act = {
+    in: () => zoom(k * 1.25, stage.clientWidth / 2, stage.clientHeight / 2),
+    out: () => zoom(k / 1.25, stage.clientWidth / 2, stage.clientHeight / 2),
+    fit,
+    one: () => zoom(1, stage.clientWidth / 2, stage.clientHeight / 2)
+  };
+  for (const b of document.querySelectorAll("[data-zoom]"))
+    b.addEventListener("click", () => act[b.dataset.zoom ?? ""]?.());
+  const show = (d) => {
+    d.showModal();
+    need(d, "section").focus({ preventScroll: !0 });
+  }, dialog = (id) => {
+    const d = document.getElementById(id);
+    if (!(d instanceof HTMLDialogElement))
+      throw Error(`\u6D41\u308C\u306E\u56F3: \u958B\u304F\u6587 ${id} \u304C\u7121\u3044`);
+    return d;
+  }, order = [...svg.querySelectorAll("a")].map((a) => (a.getAttribute("href") ?? "").slice(1));
+  for (const [i, a] of [...svg.querySelectorAll("a")].entries())
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (moved) {
+        moved = !1;
+        return;
+      }
+      show(dialog(order[i] ?? ""));
+    });
+  const go = (d, by) => {
+    const n = dialog(order[(order.indexOf(d.id) + by + order.length) % order.length] ?? "");
+    if (n === d)
+      return;
+    d.close();
+    show(n);
+  };
+  document.addEventListener("keydown", (e) => {
+    const d = document.querySelector("dialog[open]");
+    if (d === null || e.key !== "ArrowLeft" && e.key !== "ArrowRight")
+      return;
+    e.preventDefault();
+    go(d, e.key === "ArrowRight" ? 1 : -1);
   });
-  g.addEventListener("pointerleave", () => {
-    svg.classList.remove("lit");
-    for (const e of mine) e.classList.remove("on");
-  });
-}
-// ダイアログの余白は 0 なので、ダイアログ自身に届く押しは、ふつうは暗い所の物。念のため、枠の外かを位置でも見る（枠の線の上の押しでは閉じない）。
-const outside = (d, e) => {
-  const r = d.getBoundingClientRect();
-  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-};
-for (const d of document.querySelectorAll("dialog")) {
-  let down = false;
-  d.addEventListener("pointerdown", (e) => {
-    down = e.target === d && outside(d, e);
-  });
-  d.addEventListener("click", (e) => {
-    if (down && e.target === d && outside(d, e)) d.close();
-    down = false;
-  });
-}
-fit();
-</script>
+  for (const b of document.querySelectorAll("[data-go]")) {
+    b.hidden = order.length < 2;
+    b.addEventListener("click", () => {
+      const d = b.closest("dialog");
+      if (d !== null)
+        go(d, Number(b.dataset.go));
+    });
+  }
+  new ResizeObserver(() => {
+    if (!touched)
+      fit();
+  }).observe(stage);
+  const edges = [...svg.querySelectorAll(".edge")];
+  for (const g of svg.querySelectorAll("[data-node]")) {
+    const mine = edges.filter((e) => e.dataset.from === g.dataset.node || e.dataset.to === g.dataset.node);
+    g.addEventListener("pointerenter", () => {
+      svg.classList.add("lit");
+      for (const e of mine)
+        e.classList.add("on");
+    });
+    g.addEventListener("pointerleave", () => {
+      svg.classList.remove("lit");
+      for (const e of mine)
+        e.classList.remove("on");
+    });
+  }
+  const outside = (d, e) => {
+    const r = d.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  for (const d of document.querySelectorAll("dialog")) {
+    let down = !1;
+    d.addEventListener("pointerdown", (e) => {
+      down = e.target === d && outside(d, e);
+    });
+    d.addEventListener("click", (e) => {
+      if (down && e.target === d && outside(d, e))
+        d.close();
+      down = !1;
+    });
+  }
+  fit();
+})();</script>
 </body>
 </html>
