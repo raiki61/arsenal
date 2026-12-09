@@ -266,6 +266,7 @@ const LAYOUT = {
   "elk.spacing.nodeNode": "28",
   "elk.layered.spacing.nodeNodeBetweenLayers": "48",
   "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
+  "elk.layered.mergeEdges": "true", // 同じ箱から出る線と入る線を、1 本の幹にまとめる。線ごとの出どころは追えなくなるが、流れが一目で分かるほうを取る（オーナーが前後を見て選んだ）
 };
 
 // HTML 版の CSS。色は、INK を変数にして 1 度だけ渡す。
@@ -294,7 +295,7 @@ const STYLE =
   "mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px;font:12.5px ui-monospace,'SF Mono',Menlo,monospace}";
 // 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。
 const DEFS =
-  `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="${INK.faint}"/></marker>` +
+  `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#cbd5e1"/></marker>` +
   '<filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter>';
 const PAD = 28; // 図の本体の周りの余白
 
@@ -387,7 +388,7 @@ export async function render(repo: string, workflow: string, execute: Run): Prom
     if (at === undefined) throw new Error(`${workflow}: 線 ${edge.id} を置いた箱 ${container} の位置が無い`);
     const shift = (p: Point) => ({ x: p.x + at.x, y: p.y + at.y });
     return (edge.sections ?? []).map(
-      (s) => `<path d="${path([s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map(shift))}" fill="none" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#ar)"/>`,
+      (s) => `<path d="${path([s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map(shift))}" fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>`,
     );
   });
   // SVG 版は静的な図なので、カードを押せる形にするのは HTML 版だけ。
