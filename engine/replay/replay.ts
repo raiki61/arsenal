@@ -1,11 +1,11 @@
 // 実行の再生の入口。実行の番号を受け取り、その実行を流れの図の上で再生する 1 枚の HTML を、標準出力に書く。
 // 使い方: bun engine/replay/replay.ts <run-id> > replay.html（置き場所は、使う人が決める。実行ごとの物なので、リポジトリには置かない）
 // 実行の記録は、起動スクリプト（engine/launch/arsenal.ts）を通して Archon に聞く（Archon の実行状態の置き場を知っているのは、起動スクリプトだけ）。
-// 図は、今のワークフローの定義から組む（実行した時点の定義の写しは、Archon の内部の置き場にしか無いため）。
+// 図は、今のワークフローの定義から組む（実行した時点の定義の写しは、Archon の内部の置き場にしか無いため）。位置は、流れの図の位置の控え（docs/flows/<名前>.json）から引く。
 // 入れた日: 2026-12-10
 // 外す条件: Archon が、実行の記録を流れの上で見せる道具を持ったとき。
 import { join } from "node:path";
-import { build } from "../figure/figure";
+import { load } from "../figure/figure";
 import { page } from "./page";
 import { type Row, type Run, timeline } from "./timeline";
 
@@ -30,10 +30,9 @@ const rows = archon("workflow", "logs", id)
   .filter((line) => line.trim() !== "")
   .map((line) => JSON.parse(line) as Row);
 try {
-  const figure = await build(repo, run.workflow_name);
+  const figure = load(repo, run.workflow_name); // 位置は、組んだ位置の控えから引く（配置の道具の無い、プラグインで入れた環境でも動く）
   process.stdout.write(page(figure, timeline(repo, id, run, rows)));
 } catch (error) {
   console.error(`replay: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;
 }
-globalThis.onmessage = null; // elkjs が置く受け口を外して、自然に終わらせる（engine/figure/figure.ts の終わりと同じ訳）

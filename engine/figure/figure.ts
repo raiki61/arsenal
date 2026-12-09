@@ -1,4 +1,4 @@
-// 流れの図。ワークフローごとに、段をカード、depends_on を線にした図を、YAML から作る（docs/flows/<名前>.svg と <名前>.html）。
+// 流れの図。ワークフローごとに、段をカード、depends_on を線にした図を、YAML から作る（docs/flows/<名前>.svg と <名前>.html と、組んだ位置の控えの <名前>.json）。
 // SVG は PR の画面で見る物。HTML は同じ SVG に、ステップごとの、AI に渡る文（組み立てた結果）を足した 1 枚で、カードを押すと図の上に重なって開く（HTML の dialog。閉じるボタン、Esc、ダイアログの外を押すかで閉じる）。
 // 使い方: bun run --cwd dev fix が、作り直して書く。bun run --cwd dev check は --check を付けて呼び、書かずに比べて、違えば失敗する（Biome の check と --write の分け方と同じ）。
 // 足した訳: ワークフローの YAML は、ステップを include: で取り込むので、1 枚だけ読んでも流れが分からず、オーナーが PR #48 の流れを追えなかった（issue #54）。
@@ -6,12 +6,11 @@
 // ここが持つのは、描き方（色、形、並べ方）だけである。ほかの知識は、持ち主から引く: 置き場のフォルダの名前と部品の種類の呼び方（KINDS）は展開（engine/expand/）、
 // モデルの値は aliases.yaml。AI に渡る文と、その中の部品ごとの範囲は、つなぐコード（engine/assemble/assemble.ts の parts）を呼んで作る（つなぎ方を、ここに写さない）。
 // 箱の位置と線の道筋は、配置の道具（ELK の layered。elkjs を dev/package.json で版を固定）に任せ、ここは計算せずに描くだけにする。見た目は、オーナーが選んだ試作を下限にした。
-// 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。同じ図の上に別の物を重ねて描く側は、build の返す Figure を引き、HTML を読まない。
+// 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。同じ図の上に別の物を重ねて描く側は、Figure を引き、HTML を読まない。使う人の手元で動く側は、配置の道具を使わない load（位置を控えから引く）で Figure を得る。
 // 入れた日: 2026-12-09
 // 外す条件: Archon が、1 本のワークフローの中の段を図にして出せるようになったら（いまの archon pack graph は、ワークフロー同士のつながりだけを出す）。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import ELK from "../../dev/node_modules/elkjs/lib/elk.bundled.js";
 import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/elk-api";
 import { FIELDS, parts } from "../assemble/assemble";
 import { KINDS, NAME, PLACE } from "../expand/expand";
@@ -41,8 +40,8 @@ const COLOR: Record<keyof typeof KINDS, { tint: string; deep: string }> = {
   "runtime-notes": { tint: "#64748b", deep: "#475569" },
 };
 // 色の決まり。図と HTML で同じ物を使う。
-const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5" };
-const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
+export const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5" };
+export const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
 const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
 const HEAD = 92; // SVG 版の、頭の見出しの高さ
@@ -237,9 +236,9 @@ export type Box = { id: string; x: number; y: number; w: number; h: number; card
 export type Edge = { from: string; to: string; points: Point[] }; // 線 1 本。from と to は、箱か枠の id。points は、始めから終わりまでの折れ目
 export type Figure = { workflow: string; w: number; h: number; frames: Frame[]; boxes: Box[]; edges: Edge[] }; // 枠と箱の並びは、YAML に書いた順（呼んだワークフローの中の物は、枠の位置に入る。入口と返す物の札は最後）
 
-// repo のワークフロー 1 本を、箱と線と位置に組む。カードの中身と大きさを決め、位置と線の道筋は配置の道具に任せる。
+// repo のワークフロー 1 本の、カードと、配置の道具に渡す箱と線（位置はまだ無い）。
 // ワークフローとステップの YAML に、図にしていないキーや、無い物の名指しがあれば、止める。
-export async function build(repo: string, workflow: string): Promise<Figure> {
+function compose(repo: string, workflow: string): { cards: Map<string, Card>; frames: Map<string, string>; steps: ElkNode[]; laid: ElkNode } {
   const read = (file: string) => Bun.YAML.parse(readFileSync(join(repo, file), "utf8")) as Doc;
   const aliases = (Bun.YAML.parse(readFileSync(join(repo, "aliases.yaml"), "utf8")) as { aliases: Aliases }).aliases;
   const cards = new Map<string, Card>();
@@ -304,6 +303,14 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
     children: [...top.nodes, ...ends.map(([id, card]) => ({ id, width: card.w, height: card.h }))],
     edges: edges.map(([from, to], i): ElkExtendedEdge => ({ id: `e${i}`, sources: [from], targets: [to] })),
   };
+  return { cards, frames, steps, laid };
+}
+
+// repo のワークフロー 1 本を、箱と線と位置に組む。カードの中身と大きさを決め、位置と線の道筋は配置の道具に任せる。
+// 配置の道具（elkjs）は dev/ に入る開発用の道具なので、ここで初めて読む（使う人の手元で動く物は、組んだ位置の控えを読む load を使う）。
+export async function build(repo: string, workflow: string): Promise<Figure> {
+  const { cards, frames, steps, laid } = compose(repo, workflow);
+  const { default: ELK } = await import("../../dev/node_modules/elkjs/lib/elk.bundled.js");
   // 配置は 2 度呼ぶ。1 度めで段を知り、同じ段のステップのカードの高さを、その段でいちばん高い物に揃えてから、もう 1 度呼ぶ（段の中で、上端と AI の箱が揃う）。
   // 同じ段かは、縦の真ん中の位置で見る（配置の道具は、段の中の箱を、縦の真ん中で揃えて置く）。親の枠が違う物は、別の段にする。
   const first = await new ELK().layout(structuredClone(laid));
@@ -349,6 +356,30 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
     return (edge.sections ?? []).map((s) => ({ from: edge.sources[0] ?? "", to: edge.targets[0] ?? "", points: [s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map(shift) }));
   });
   return { workflow, w: graph.width ?? 0, h: graph.height ?? 0, frames: shapes, boxes, edges: lines };
+}
+
+// 組んだ位置の控え（docs/flows/<名前>.json）。組んだ図から、カードの中身を除いた物。fix が書き、check が作り直して比べる。
+// 置く訳: 配置の道具は dev/ にしか無く、プラグインで入れただけの環境（dev/ の bun install をしていない）では組めない。図の上に重ねる物（実行の再生）は、使う人の手元で動くので、位置はここから読む。
+type Placed = Omit<Figure, "boxes"> & { boxes: Omit<Box, "card">[] };
+const placed = (figure: Figure): string => `${JSON.stringify({ ...figure, boxes: figure.boxes.map(({ card: _, ...box }) => box) } satisfies Placed, null, 2)}\n`;
+
+// repo のワークフロー 1 本を、組んだ位置の控えから組む。カードは YAML から作り、位置は控えから引く（配置の道具を使わない）。
+// 控えが YAML と合わなければ（箱か線が違う、カードの幅が違う）、止める。読むのは使う人の手元なので、止める文は英語にする。
+export function load(repo: string, workflow: string): Figure {
+  const { cards, laid } = compose(repo, workflow);
+  const file = `${FLOWS}/${workflow}.json`;
+  const stale = `${file} does not match the workflow definition; regenerate it with bun run --cwd dev fix`;
+  if (!existsSync(join(repo, file))) throw new Error(`${file} is missing; generate it with bun run --cwd dev fix`);
+  const stored = JSON.parse(readFileSync(join(repo, file), "utf8")) as Placed;
+  const boxes = stored.boxes.map((box) => {
+    const card = cards.get(box.id);
+    if (card === undefined || card.w !== box.w) throw new Error(stale);
+    return { ...box, card };
+  });
+  const links = (list: { from: string; to: string }[]) => [...new Set(list.map((e) => `${e.from} ${e.to}`))].sort().join("\n");
+  const want = (laid.edges ?? []).map((e) => ({ from: e.sources[0] ?? "", to: e.targets[0] ?? "" }));
+  if (boxes.length !== cards.size || links(stored.edges) !== links(want)) throw new Error(stale);
+  return { ...stored, boxes };
 }
 
 // 図の本体（枠、線、カード）の字。位置は Figure の値のまま描く。
@@ -430,12 +461,13 @@ export async function figures(repo: string, check: boolean): Promise<string[]> {
   const workflows = readdirSync(join(repo, PLACE.workflow)).flatMap((file) => file.match(NAME)?.[1] ?? []);
   const want = new Map<string, string>();
   for (const name of workflows) {
-    const { svg, html } = draw(await build(repo, name));
-    want.set(`${FLOWS}/${name}.svg`, svg).set(`${FLOWS}/${name}.html`, html);
+    const figure = await build(repo, name);
+    const { svg, html } = draw(figure);
+    want.set(`${FLOWS}/${name}.svg`, svg).set(`${FLOWS}/${name}.html`, html).set(`${FLOWS}/${name}.json`, placed(figure));
   }
   const have = existsSync(join(repo, FLOWS))
     ? readdirSync(join(repo, FLOWS))
-        .filter((file) => /\.(svg|html)$/.test(file)) // OS やエディターが作るファイル（.DS_Store など）は見ない
+        .filter((file) => /\.(svg|html|json)$/.test(file)) // OS やエディターが作るファイル（.DS_Store など）は見ない
         .map((file) => `${FLOWS}/${file}`)
     : [];
   const stale = [...new Set([...want.keys(), ...have])].filter((file) => !existsSync(join(repo, file)) || readFileSync(join(repo, file), "utf8") !== want.get(file)).sort();

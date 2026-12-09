@@ -1,10 +1,10 @@
 // 流れの図の、組む関数（build）のテスト。一時のリポジトリに小さなワークフローを置いて組み、箱と線の数と対応、呼んだワークフローの枠、止まる所を見る。
 // 位置の値（配置の道具が決める物）と、描いた字（docs/flows/ の図と check の突き合わせが見る）は、ここでは見ない。
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { build, type Figure } from "./figure";
+import { build, type Figure, figures, load } from "./figure";
 
 let repo: string;
 
@@ -123,4 +123,13 @@ test("呼んだワークフローが無いときと、呼び出しが輪のと�
   await expect(build(repo, "outer")).rejects.toThrow("outer → inner → outer: ワークフローの呼び出しが輪になっている");
   rmSync(join(repo, "weapons/inner.yaml"));
   await expect(build(repo, "outer")).rejects.toThrow("outer: 呼んだワークフロー inner（weapons/inner.yaml）が無い");
+});
+
+test("組んだ位置の控えから、配置の道具を使わずに、同じ図を組む。控えが YAML と合わなければ止める", async () => {
+  await figures(repo, false); // 控え（docs/flows/<名前>.json）を書く
+  const strip = (figure: Figure) => ({ ...figure, boxes: figure.boxes.map(({ card, ...box }) => ({ ...box, w: card.w })) });
+  expect(strip(load(repo, "outer"))).toEqual(strip(await build(repo, "outer")));
+  put("weapons/outer.yaml", OUTER.replace("    depends_on: [call, side]\n", "    depends_on: [call]\n"));
+  expect(() => load(repo, "outer")).toThrow("docs/flows/outer.json does not match the workflow definition");
+  expect(readFileSync(join(repo, "docs/flows/inner.json"), "utf8").endsWith("\n")).toBe(true);
 });

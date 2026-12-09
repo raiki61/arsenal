@@ -92,7 +92,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 ### 実行を流れの図の上で見る
 
-終わった実行（会話から動かした物も）の中身を、流れの図の上で再生する 1 枚の HTML にできる。どのステップに何が渡り、AI が何をして、何を返したかを、時刻の順に、文を切らずに見せる。図の箱の位置を組む道具が `dev/` に入るので、arsenal の clone で `bun install --cwd dev` を 1 回打ってから、その clone で次を打つ。
+終わった実行（会話から動かした物も）の中身を、流れの図の上で再生する 1 枚の HTML にできる。どのステップに何が渡り、AI が何をして、何を返したかを、時刻の順に、文を切らずに見せる。プラグインで入れただけでも動く（`dev/` の `bun install` は要らない）。
 
 ```sh
 bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.html

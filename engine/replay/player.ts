@@ -558,12 +558,12 @@ export function player(): void {
     n.bar.style.cssText = `left:${(a / VT) * 100}%;width:max(3px,${((b - a) / VT) * 100}%);top:${5 + i * (38 / steps.length)}px`;
     lanes.append(n.bar);
   });
-  let labelled = Number.NEGATIVE_INFINITY; // 札の字が重ならないように、前の札から帯の幅の 1 割は空ける（線だけは引く）
+  let labelled = Number.NEGATIVE_INFINITY; // 札の字が重ならないように、前の札から帯の幅の 2 割は空ける（線だけは引く）
   for (let i = 1; i < marks.length; i++) {
     const gap = (marks[i] ?? 0) - (marks[i - 1] ?? 0);
     if (gap <= PLAY.squeezedLabelMs) continue;
     const at = ((vAt[i - 1] ?? 0) + ((vAt[i] ?? 0) - (vAt[i - 1] ?? 0)) / 2) / VT;
-    const g = make("div", "gap", at - labelled < 0.1 ? "" : `${span(gap)} of silence squeezed`);
+    const g = make("div", "gap", at - labelled < 0.2 ? "" : `${span(gap)} of silence squeezed`);
     g.title = `${span(gap)} of silence squeezed`;
     if (g.textContent !== "") labelled = at;
     if (at > 0.7) {
