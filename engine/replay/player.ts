@@ -1,6 +1,7 @@
 // 実行の再生のページの中のスクリプト。ブラウザの中で動く。page.ts が、この関数を字にして、HTML の script に埋める（HTML は 1 枚で完結させる）。
 // ここに書く訳: 文字列の中に書くと、整形も、静的検査も、型の検査も当たらないため。関数の外の物（読み込んだ物、このファイルのほかの値）は、字にしたときに付いて来ないので、使わない（型だけは使ってよい。字にすると消える）。
 // 左は流れの図で、上に載せるのは状態だけ（待ち・動いている・済みの枠、経過の札、出力が線を渡る札）。右は、選んだステップの出来事を時刻の順に、文を切らずに並べる。
+// 右の通は、左の欄の印で送り手を分ける（W はワークフロー、AI、番号の丸は sub-agent）。頭の行は「誰が・何をした」の 1 つの言い方にし、ステップの名前は出さない（右の列の見出しにある）。
 // 再生は時刻に比例させず、出来事ごとに進める。記録の無い間は縮め、発言の所では字数に応じて止まる。箱の位置と線の道筋は、ページに埋めたデータ（流れの図を組む関数の返す値）から引き、図の SVG の形を読まない。
 // 入れた日: 2026-12-10
 // 外す条件: 実行の再生（engine/replay/）を外すとき。
@@ -53,6 +54,7 @@ export function player(): void {
   const over = need<SVGGElement>("#over");
   const thread = need<HTMLElement>("#thread");
   const jumps = need<HTMLElement>("#jump");
+  const newer = need<HTMLElement>("#newer");
   const VB = svg.viewBox.baseVal;
   const [W, H] = [VB.width, VB.height];
   world.style.width = `${W}px`;
@@ -67,6 +69,7 @@ export function player(): void {
     pill?: Element;
     pillBox?: Element;
     pillText?: Element;
+    tag?: HTMLElement; // 縮めたときに箱に重ねる名前の札
     row: HTMLElement;
     bar?: HTMLElement;
     seen: Item[];
@@ -104,7 +107,7 @@ export function player(): void {
     thread.scrollTop += node.getBoundingClientRect().top - thread.getBoundingClientRect().top;
   };
   const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] ?? c);
-  // Markdown の小さな一部だけを形にする: 囲んだコード（差分の行に色）、表（揃えたまま）、見出し、太字、`コード`。先に全部を無害な字にしてから、この形だけを戻す。ほかは書いたまま。
+  // Markdown の小さな一部だけを形にする: 囲んだコード（差分の行に色）、表（揃えたまま）、箇条と番号の並び（印を自分の欄に置く）、見出し、太字、`コード`。先に全部を無害な字にしてから、この形だけを戻す。ほかは書いたまま。
   const md = (text: string) => {
     const d = make("div", "md");
     d.innerHTML = text
@@ -118,8 +121,11 @@ export function player(): void {
             .join("\n")}</pre>`;
         return esc(part)
           .replace(/((?:^\|.*\|[ \t]*\n?){2,})/gm, (t) => `<span class="tbl">${t.replace(/\n$/, "")}</span>\n`)
+          .replace(
+            /^( *)((?:[-*]|\d+\.) )(.*)$\n?/gm,
+            (_, sp: string, mark: string, t: string) => `<span class="li" style="margin-left:${sp.length * 0.55}em"><span class="mk">${mark}</span><span>${t}</span></span>`,
+          )
           .replace(/\n*^(#{1,6}) +(.*)$\n*/gm, '<span class="h">$2</span>')
-          .replace(/^( *)([-*] .*)$\n?/gm, (_, sp: string, t: string) => `<span class="li" style="margin-left:${sp.length * 0.55}em">${t}</span>`)
           .replace(/\n{2,}/g, '<span class="blank"></span>')
           .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
           .replace(/`([^`\n]+)`/g, "<code>$1</code>");
@@ -182,8 +188,10 @@ export function player(): void {
 
   // ---- 下請け: 頼んだ順に番号を付け、頼みの id で引く ----
   const NUM = "123456789";
-  const HUES = ["#4f46e5", "#0891b2", "#c026d3", "#ca8a04", "#059669", "#e11d48"];
-  const sub = (n: View, id: string) => {
+  // 下請けの色は、ほかの意味の色（藍はワークフロー、緑は答え、琥珀は入れた値）を避ける
+  const HUES = ["#0891b2", "#c026d3", "#be123c", "#475569", "#0284c7", "#db2777"];
+  type Agent = { num: string; c: string; name: string };
+  const sub = (n: View, id: string): Agent => {
     const i = n.asks.findIndex((it) => it.id === id);
     const it = n.asks[i];
     if (it === undefined) return { num: "?", c: "#94a3b8", name: "unknown sub-agent" };
@@ -213,26 +221,45 @@ export function player(): void {
     if (it.k === "skipped") return "skipped";
     return null;
   };
-  // 組み直した文: 定義に書いた字はそのまま、値の記号は、その名前の下に中身を出す。
-  const parts = (list: Piece[], jump?: (text: string, node: Element) => void) => {
-    const box = make("div");
-    for (const p of list) {
-      const d = make("div", `part${p.ref === undefined ? "" : " ref"}`);
-      if (p.ref !== undefined) {
-        const h = make("div", "ph");
-        const note = p.missing
-          ? " — no value in the run's records"
-          : `${p.value !== undefined && count(p.value) !== "" ? ` — ${count(p.value)}` : ""}${p.truncated ? " — cut short in the run's records" : ""}`;
-        h.append(make("span", "src", p.ref), note);
-        d.append(h);
-        jump?.(`↳ ${p.ref}`, d);
+  // 組み直した文: 定義に書いた字はそのまま、値の記号は、その名前の札の下に中身を出す。空の塊は作らない。値の直前の、見出しだけの字は、その値の塊へ移す。
+  // ほかのステップから入れた形のある値（data）だけ、色を変える。jump は、その値の塊を飛び先に足す。
+  const parts = (list: Piece[], jump?: (ref: string, node: Element) => void) => {
+    const box = make("div", "parts");
+    let lead = "";
+    list.forEach((p, i) => {
+      if (p.ref === undefined) {
+        let text = p.text;
+        const cut = list[i + 1]?.ref === undefined ? null : text.match(/(?:^|\n)((?:#{1,6} .*\n?)\s*)$/);
+        if (cut) {
+          lead = cut[1] ?? "";
+          text = text.slice(0, text.length - cut[0].length);
+        }
+        if (text.trim() === "") return;
+        const d = make("div", "part");
+        d.append(md(text.replace(/^\n+|\n+$/g, "")));
+        box.append(d);
+        return;
       }
+      const d = make("div", `part${p.value === undefined ? "" : " data"}`);
+      const h = make("div", "ph");
+      const note = p.missing
+        ? " — no value in the run's records"
+        : `${p.value !== undefined && count(p.value) !== "" ? ` — ${count(p.value)}` : ""}${p.truncated ? " — cut short in the run's records" : ""}`;
+      h.append(make("span", "", p.ref), note);
+      d.append(h);
+      if (lead.trim() !== "") d.append(md(lead.trim()));
+      lead = "";
+      if (p.value !== undefined) jump?.(p.ref, d);
       if (!p.missing) d.append(p.value !== undefined ? value(p.value) : md(p.text));
       box.append(d);
-    }
+    });
     return box;
   };
+  // 飛び先の一覧の札と、その飛び先。いま読んでいる所の札を探すのに使う
+  const targets = new WeakMap<Element, Element>();
+  const GROUPS = ["Answer", "Sent", "Sub-agents"] as const;
   const lulls: { node: HTMLElement; it: Extract<Item, { k: "wait" }>; who: string }[] = [];
+  let pinned = true; // 読み手が一番下に居るか。居れば、新しい通が来たら下へ送る
   const bubble = (n: View, it: Item, fresh: boolean): Element | undefined => {
     const add = <T extends Element>(node: T) => {
       if (fresh) node.classList.add("new");
@@ -240,60 +267,90 @@ export function player(): void {
       thread.append(node);
       return node;
     };
-    const jump = (text: string, node: Element, c?: string) => {
-      const b = make("button", "", text);
-      if (c !== undefined) b.style.setProperty("--c", c);
-      b.onclick = () => reveal(node);
-      jumps.append(b);
+    // 飛び先の一覧: 組（Answer、Sent、Sub-agents）ごとの行に札を足す。組の行は、使うときに作り、GROUPS の順に並べる
+    const group = (name: (typeof GROUPS)[number]) => {
+      const rows = [...jumps.querySelectorAll<HTMLElement>(".grp")];
+      const found = rows.find((g) => g.dataset.g === name)?.lastElementChild;
+      if (found instanceof HTMLElement) return found;
+      const g = make("div", "grp");
+      const items = make("span", "gi");
+      g.dataset.g = name;
+      g.append(make("span", "gl", name), items);
+      jumps.insertBefore(g, rows.find((r) => GROUPS.indexOf(r.dataset.g as (typeof GROUPS)[number]) > GROUPS.indexOf(name)) ?? null);
+      return items;
     };
-    // 通の頭: 送り手の札、誰か、始まりからの時刻。role は、AI の札の代わりに付ける札（色の名前と字）
-    const msg = (cls: string, who: string, body: Element, tag?: string, s?: { num: string; c: string }, role?: [string, string]) => {
-      const m = make("div", `msg ${cls}`);
-      const b = make("div", "bub");
+    const link = (text: string, node: Element, cls = "") => {
+      const b = make("button", cls, text);
+      targets.set(b, node);
+      b.onclick = () => {
+        reveal(node);
+        pinned = false;
+      };
+      return b;
+    };
+    const jump = (name: (typeof GROUPS)[number], text: string, node: Element, cls = "") => group(name).append(link(text, node, cls));
+    // 下請けは 1 つの札にまとめる: 番号の丸、名前、頼み（ask）と返事（reply）への飛び先
+    const agentJump = (s: Agent, what: string, node: Element) => {
+      const items = group("Sub-agents");
+      let e = [...items.children].find((x) => x instanceof HTMLElement && x.dataset.num === s.num);
+      if (e === undefined) {
+        const made = make("span", "ent");
+        made.dataset.num = s.num;
+        made.style.setProperty("--c", s.c);
+        made.append(make("span", "disc", s.num), make("span", "", s.name));
+        items.append(made);
+        e = made;
+      }
+      e.append(link(what, node));
+    };
+    const txt = (cls: string, text: string) => make("span", cls, text);
+    // 通: 左の欄に送り手の印（W、AI、下請けの番号の丸）、カードの頭の行に「誰が・何をした」と、始まりからの時刻
+    const msg = (cls: string, by: "W" | "AI" | Agent, title: string, head: Element[], body: Element) => {
+      const m = make("div", `msg${cls === "" ? "" : ` ${cls}`}`);
+      const av = typeof by === "string" ? make("div", `av ${by === "W" ? "wfav" : "aiav"}`, by) : make("div", "av sav", by.num);
+      if (typeof by !== "string") m.style.setProperty("--c", by.c);
       const w = make("div", "who");
-      const wf = cls.includes("wf"); // ワークフローが送った物。右に寄せ、札を後ろに付ける
-      const out = cls.includes("out");
-      if (s !== undefined) {
-        m.style.setProperty("--c", s.c);
-        w.append(make("span", `role sa${out ? " to" : ""}`, out ? "TO SUB-AGENT" : "FROM SUB-AGENT"), make("span", "disc", s.num));
-      } else if (!wf) w.append(make("span", `role${role === undefined ? "" : ` ${role[0]}`}`, role?.[1] ?? "AI"));
-      w.append(make("span", "", who));
-      if (wf) w.append(make("span", "role", "WORKFLOW"));
-      w.append(make("span", "when", `+${clock(it.t)}`));
-      b.append(body);
-      m.append(w, b);
-      add(m);
-      if (tag !== undefined) jump(tag, m, s?.c);
-      return m;
+      w.append(txt("ttl", title), ...head, txt("when", `+${clock(it.t)}`));
+      const bd = make("div", "body");
+      bd.append(body);
+      const b = make("div", "bub");
+      b.append(w, bd);
+      m.append(av, b);
+      return add(m);
     };
     const handed = () => {
       const to = receivers(n).map((m) => m.id);
-      return to.length > 0 ? ` → handed to ${to.join(", ")}` : " → returned by the workflow";
+      return to.length > 0 ? `→ handed to ${to.join(", ")}` : "";
     };
     switch (it.k) {
       case "tool": {
-        let g = thread.lastElementChild;
-        if (g === null || !g.classList.contains("tools")) g = add(make("div", "tools"));
-        // 表の 1 行: 時刻、呼んだ下請け、道具、引数。引数がパスなら、フォルダを薄く、ファイル名を濃く
+        const last = thread.lastElementChild;
+        const g = last instanceof HTMLElement && last.classList.contains("tools") ? last : add(make("div", "tools"));
+        // 表の 1 行: 呼んだ者の印、道具、引数、時刻。引数がパスなら、フォルダを薄く、ファイル名を濃く
         const row = make("div");
-        row.append(make("span", "at", `+${clock(it.t)}`));
+        let who: HTMLElement;
         if (it.by !== undefined) {
           const s = sub(n, it.by);
-          const by = make("span", "disc", s.num);
-          by.style.setProperty("--c", s.c);
-          by.title = s.name;
-          row.append(by);
+          who = make("span", "disc", s.num);
+          who.style.setProperty("--c", s.c);
+          who.title = s.name;
         } else if (it.unsure) {
-          const by = make("span", "disc", "?");
-          by.style.setProperty("--c", "#94a3b8");
-          by.title = "A sub-agent was running. The log does not say whose call this is.";
-          row.append(by);
-        } else row.append(make("span"));
+          who = make("span", "disc", "?");
+          who.style.setProperty("--c", "#94a3b8");
+          who.title = "A sub-agent was running. The log does not say whose call this is.";
+        } else {
+          who = make("span", "disc ai", "AI");
+          who.title = n.id;
+        }
+        // 同じ者が続く行は、丸の代わりに縦の線にする
+        const key = it.by ?? (it.unsure ? "?" : "AI");
+        if (g.dataset.last === key) who.classList.add("rep");
+        g.dataset.last = key;
         const arg = make("span", "arg");
         const cut = /^[~/.][^\s]*\/[^\s/]+$/.test(it.line) ? it.line.lastIndexOf("/") + 1 : 0;
         if (cut > 0) arg.append(make("span", "dir", it.line.slice(0, cut)), make("span", "base", it.line.slice(cut)));
         else arg.append(it.line);
-        row.append(make("span", "tn", it.name), arg);
+        row.append(who, make("span", "tn", it.name), arg, make("span", "at", `+${clock(it.t)}`));
         g.append(row);
         return undefined;
       }
@@ -307,50 +364,68 @@ export function player(): void {
         return add(make("div", "notice", `warning from the provider: ${it.text}`));
       case "fail":
         return add(make("div", "notice", `tool failed: ${it.text}`));
-      case "system":
-        return msg("quiet wf", "systemPrompt (rebuilt)", parts(it.parts), "systemPrompt");
+      case "system": {
+        const m = msg("wf", "W", "Workflow", [txt("meta", "sent systemPrompt (rebuilt)")], parts(it.parts));
+        jump("Sent", "systemPrompt", m);
+        return m;
+      }
       case "prompt": {
-        const m = msg("input wf", "prompt (rebuilt)", make("div"), "prompt");
-        m.querySelector(".bub")?.replaceChildren(parts(it.parts, (t, d) => jump(t, d)));
+        // 値の塊の札は、prompt の札の後ろに並べるので、通を先に作ってから中身を入れる
+        const m = msg("wf", "W", "Workflow", [txt("meta", "sent prompt (rebuilt)")], make("div"));
+        jump("Sent", "prompt", m);
+        m.querySelector(".body")?.replaceChildren(parts(it.parts, (ref, d) => jump("Sent", ref, d, "ref")));
         return m;
       }
       case "say":
-        return msg("me", n.id, md(it.text), "message");
-      case "skill":
-        return msg("out", `${n.id} → skill ${it.name}`, md(it.text === "" ? "(no arguments)" : it.text), "skill");
+        return msg("", "AI", "AI", [txt("meta", "said")], md(it.text));
+      case "skill": {
+        const m = msg("call", "AI", "AI", [txt("meta", `calls skill ${it.name}`)], md(it.text === "" ? "(no arguments)" : it.text));
+        jump("Sub-agents", "skill call", m);
+        return m;
+      }
       case "ask": {
         const s = sub(n, it.id);
-        return msg("out sub", `${n.id} asked ${s.name}`, md(it.text), `ask ${s.num} ${s.name}`, s);
+        const disc = make("span", "disc", s.num);
+        disc.style.setProperty("--c", s.c);
+        const m = msg("call", "AI", "AI", [txt("meta", "asks"), disc, txt("meta to", s.name)], md(it.text));
+        agentJump(s, "ask", m);
+        return m;
       }
       case "reply": {
         const s = sub(n, it.id);
-        return msg("in sub", `${s.name} replied`, md(it.text), `reply ${s.num} ${s.name}`, s);
+        const m = msg("", s, s.name, [txt("meta", "replied")], md(it.text));
+        agentJump(s, "reply", m);
+        return m;
       }
-      case "out":
-        return msg(
+      case "out": {
+        // スクリプトのステップの出力。送り手は、ワークフロー（W）
+        const m = msg(
           "answer",
-          `${n.id}${handed()}${it.truncated ? " (cut short in the run's records)" : ""}`,
-          it.value !== undefined ? value(it.value) : md(`\`\`\`\n${it.text}\n\`\`\``),
-          "output",
-          undefined,
-          ["ans", "OUTPUT"],
+          "W",
+          "Workflow",
+          [txt("role", "OUTPUT"), txt("meta", `${handed()}${it.truncated ? " (cut short in the run's records)" : ""}`)],
+          it.value !== undefined || it.text === "" ? value(it.value ?? it.text) : md(`\`\`\`\n${it.text}\n\`\`\``), // 空の出力は、空の塊にせず「—」
         );
+        group("Answer").prepend(link("output", m, "ans"));
+        return m;
+      }
       case "wait": {
         const w = add(make("div", "lull"));
         lulls.push({ node: w, it, who: pending(n, it.t).join("") });
         return w;
       }
       case "answer": {
+        // 答えを 2 回出した AI では、ワークフローが使わなかった答えを灰にし、渡した先を書かない
         const all = n.items.filter((x) => x.k === "answer");
-        const nth = all.length > 1 ? ` ${all.indexOf(it) + 1} of ${all.length}${it.used ? " (the one the workflow used)" : " (not the one the workflow used)"}` : "";
-        return msg(
-          "answer",
-          `${n.id}${nth}${count(it.value) === "" ? "" : ` · ${count(it.value)}`}${handed()}`,
-          value(it.value),
-          `answer${all.length > 1 ? ` ${all.indexOf(it) + 1}` : ""}`,
-          undefined,
-          [all.length > 1 && !it.used ? "old" : "ans", "ANSWER"],
-        );
+        const nth = all.indexOf(it) + 1;
+        const old = all.length > 1 && !it.used;
+        const which = all.length > 1 ? `${nth} of ${all.length} (${it.used ? "the one the workflow used" : "not the one the workflow used"})` : "";
+        const to = old ? "" : handed() === "" ? "→ returned by the workflow" : handed();
+        const text = [[which, count(it.value)].filter((x) => x !== "").join(" · "), to].filter((x) => x !== "").join(" ");
+        const m = msg(`answer${old ? " replaced" : ""}`, "AI", "AI", [txt("role", "ANSWER"), txt("meta", text)], value(it.value));
+        if (old) group("Answer").append(link(`answer ${nth} (replaced)`, m, "old"));
+        else group("Answer").prepend(link("answer", m, "ans"));
+        return m;
       }
     }
   };
@@ -387,6 +462,12 @@ export function player(): void {
   const roster = need<HTMLElement>("#roster");
   for (const n of steps) {
     n.row.className = "row wait";
+    // 一覧の行は、キーボードでも選べる（Tab で移り、Enter で選ぶ）
+    n.row.tabIndex = 0;
+    n.row.setAttribute("role", "button");
+    n.row.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") pick(n);
+    });
     n.row.append(make("span", "dot"), make("span", "nm", n.id), make("span", "last"), make("span", "st"));
     roster.append(n.row);
     n.row.onclick = () => pick(n);
@@ -401,10 +482,13 @@ export function player(): void {
       if (fresh && playing) fly(n);
     }
     if (shown === n) {
-      // Follow が入っていれば、いつも一番下へ送る。入っていなければ、一番下の近くに居る人だけを送る（長い文の頭に合わせると、以後は付いていかなくなった）
-      const near = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 160;
+      // 一番下に居る読み手だけを、新しい通へ送る。上へ戻して読んでいる人は動かさず、「↓ Newest」を出す（読んでいる所から引きはがすと、読めなかった）
+      const was = pinned;
       bubble(n, it, fresh);
-      if (follow || near) thread.scrollTop = thread.scrollHeight;
+      if (was) {
+        thread.scrollTop = thread.scrollHeight;
+        pinned = true;
+      } else if (fresh) newer.hidden = false;
     }
   };
   // 出力が、図の線の上を、受け取るステップへ渡る。線の折れ目は、データから引く。
@@ -452,14 +536,50 @@ export function player(): void {
     for (const it of n.seen) bubble(n, it, false);
     if (n.seen.length === 0) thread.append(make("div", "hint", "Nothing from this step yet."));
     thread.scrollTop = thread.scrollHeight;
+    pinned = true;
+    newer.hidden = true;
     for (const m of steps) m.bar?.classList.toggle("sel", m === n);
   };
+  newer.onclick = () => {
+    thread.scrollTop = thread.scrollHeight;
+    pinned = true;
+    newer.hidden = true;
+  };
+  // 飛び先の一覧で、いま読んでいる所（列の上の端を越えた、一番下の飛び先）の札に輪を付ける
+  const here = () => {
+    const top = thread.getBoundingClientRect().top + 60;
+    let at: { b: Element; y: number } | undefined;
+    for (const b of jumps.querySelectorAll("button")) {
+      b.classList.remove("here");
+      const y = targets.get(b)?.getBoundingClientRect().top;
+      if (y !== undefined && y <= top && (at === undefined || y >= at.y)) at = { b, y };
+    }
+    at?.b.classList.add("here");
+  };
+  thread.addEventListener("scroll", () => {
+    pinned = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 48;
+    if (pinned) newer.hidden = true;
+    here();
+  });
+  // 着いた所を見せる: 列の上の端に合わせ、下へは送らない
+  const land = (node: Element) => {
+    reveal(node);
+    pinned = false;
+    here();
+  };
   const followButton = need<HTMLElement>("#follow");
+  const setFollow = (on: boolean) => {
+    follow = on;
+    followButton.classList.toggle("on", on);
+    followButton.textContent = on ? "Following the run" : "Follow the run";
+  };
+  // ステップを選ぶ。済んだステップなら、ワークフローが使った答え（スクリプトなら出力）の頭に着く
   const pick = (n: View) => {
-    follow = false;
-    followButton.classList.remove("on");
+    setFollow(false);
     show(n);
     paint();
+    const answer = [...thread.querySelectorAll(".msg.answer:not(.replaced)")].at(-1);
+    if (answer !== undefined && n.mode !== "run") land(answer);
   };
   const paint = () => {
     let live = 0;
@@ -477,7 +597,7 @@ export function player(): void {
     for (const n of steps) {
       n.row.className = `row ${n.mode} ${n.kind}${n === shown ? " sel" : ""}`;
       const [, , lastLine, state] = n.row.children;
-      if (lastLine !== undefined) lastLine.textContent = n.mode === "wait" ? "" : n.line;
+      if (lastLine !== undefined) lastLine.textContent = n.mode === "wait" ? "" : n.line.replace(/^answer: /, "");
       if (state !== undefined) state.textContent = n.mode === "wait" ? "" : stateText(n);
       if (n.veil === undefined) continue;
       n.veil.classList.toggle("off", n.mode !== "wait" && n.mode !== "skip");
@@ -494,7 +614,8 @@ export function player(): void {
       w.node.classList.toggle("live", on);
       w.node.textContent = on ? `${what} … ${span(T - w.it.t)}` : `${what} for ${span(w.it.d)}`;
     }
-    need("#tState").textContent = shown === null ? "" : stateText(shown);
+    // 見ているステップに、まだ出ていない通があれば、いつまでを出しているかを書く
+    need("#tState").textContent = shown === null ? "" : `${stateText(shown)}${shown.items.some((it) => it.t > T) ? `  ·  showing up to +${clock(T)}` : ""}`;
     need("#live").textContent = String(live);
     need("#cost").textContent = TL.cost !== undefined && T >= TL.total ? `$${TL.cost.toFixed(2)}` : "—";
     need("#clock").textContent = `${clock(T)} / ${clock(TL.total)}`;
@@ -529,11 +650,16 @@ export function player(): void {
     }
     if (back && keep !== null) show(keep);
     paint();
+    label();
   };
   const playButton = need<HTMLElement>("#play");
+  // 再生のボタンの字は、動かした後にも直す（終わりから戻したのに Restart のままだった）
+  const label = () => {
+    playButton.textContent = playing ? "❚❚ Pause" : V >= VT ? "↺ Restart" : "▶ Play";
+  };
   const setPlaying = (on: boolean) => {
     playing = on;
-    playButton.textContent = on ? "❚❚ Pause" : V >= VT ? "↺ Restart" : "▶ Play";
+    label();
   };
   const tick = (now: number) => {
     const dt = Math.min(100, now - last);
@@ -549,18 +675,23 @@ export function player(): void {
     if (V >= VT) seek(0);
     setPlaying(!playing);
   };
-  // 見ているステップの、次か前の出来事へ飛ぶ
+  // 見ているステップの、次か前の通へ飛ぶ。着いた通（列の最後の通）の頭に合わせ、一瞬だけ光らせる
   const step = (dir: number) => {
     const ts = (shown?.items ?? []).filter((it) => SPOKEN.has(it.k)).map((it) => it.t);
     const t = dir > 0 ? ts.find((x) => x > T) : ts.findLast((x) => x < T - 1);
     setPlaying(false);
     seek(t === undefined ? (dir > 0 ? VT : 0) : toV(t) + 0.001, true);
+    const m = [...thread.querySelectorAll(".msg")].at(-1);
+    if (m === undefined) return;
+    land(m);
+    m.classList.remove("flash");
+    void (m as HTMLElement).offsetWidth; // 続けて押したときも、光らせ直す
+    m.classList.add("flash");
   };
   need<HTMLElement>("#next").onclick = () => step(1);
   need<HTMLElement>("#prev").onclick = () => step(-1);
   followButton.onclick = () => {
-    follow = !follow;
-    followButton.classList.toggle("on", follow);
+    setFollow(!follow);
     paint();
   };
   const speeds = [...document.querySelectorAll<HTMLElement>("[data-sp]")];
@@ -620,6 +751,10 @@ export function player(): void {
 
   // ---- 図を動かす: つかむかホイールで動かし、Ctrl か ⌘ とホイールで拡大と縮小 ----
   const PILL = { run: 50, other: 30, maxScreenPx: 0.8, maxOfCard: 0.45 };
+  // 縮めて図の字が読めないとき（倍率が scale より小さい）は、箱に名前の札を重ねる。箱の幅が fillPx 以上なら札で箱を覆い、狭ければ箱の真ん中に置く
+  const FAR = { scale: 0.6, fillPx: 56 };
+  // 一覧の上下の余白と、図の下の線。図に使える高さを、左の列の高さから引いて出す
+  const ROSTER_EDGE = 14;
   let k = 1;
   let ox = 0;
   let oy = 0;
@@ -627,6 +762,24 @@ export function player(): void {
   let touched = false;
   function place() {
     world.style.transform = `translate(${ox}px,${oy}px) scale(${k})`;
+    stage.classList.toggle("far", k < FAR.scale);
+    for (const n of steps) {
+      if (n.box === undefined) continue;
+      if (n.tag === undefined) {
+        n.tag = make("div", "ntag");
+        n.tag.append(make("b", "", n.id), make("small"));
+        n.tag.onclick = () => {
+          if (!moved) pick(n);
+        };
+        stage.append(n.tag);
+      }
+      // 札の中には、済んでいなければ、図の札と同じ字（経過の時間か、届いた入力の数）を出す
+      const [x, y, w, h] = [ox + (n.box.x - VB.x) * k, oy + (n.box.y - VB.y) * k, n.box.w * k, n.box.h * k];
+      const fill = w >= FAR.fillPx;
+      n.tag.className = `ntag ${n.mode}${fill ? " fill" : ""}${n === shown ? " sel" : ""}`;
+      if (n.tag.lastChild !== null) n.tag.lastChild.textContent = n.mode === "done" ? "" : (n.pillText?.textContent ?? "");
+      n.tag.style.cssText = fill ? `left:${x}px;top:${y}px;width:${w}px;height:${h}px` : `left:${x + w / 2}px;top:${y + h / 2}px`;
+    }
     for (const n of steps) {
       if (n.pill === undefined || n.box === undefined) continue;
       const w = n.mode === "run" ? PILL.run : PILL.other;
@@ -636,13 +789,23 @@ export function player(): void {
       n.pill.setAttribute("transform", `translate(${n.box.x + n.box.w - w * s - 4},${n.box.y - 11 * s}) scale(${s})`);
     }
   }
+  // 図を左の列の幅に合わせ、上に寄せる。図の高さは、組んだ図の大きさまでにし、残りを一覧に回す。
+  // 名前の札が重なるか、列からはみ出すほど狭いときは、図をしまって（高さ 0）、一覧だけにする
+  const left = need<HTMLElement>("#left");
   const fit = () => {
-    const r = stage.getBoundingClientRect();
-    if (r.width < 50 || r.height < 50) return;
-    k = Math.max(0.1, Math.min((r.width - 24) / W, (r.height - 24) / H, 1.4));
-    ox = (r.width - W * k) / 2;
-    oy = Math.max(12, (r.height - H * k) / 2);
+    const avail = left.clientHeight - [...roster.children].reduce((h, e) => h + (e as HTMLElement).offsetHeight, ROSTER_EDGE);
+    const w = left.clientWidth;
+    if (w < 50 || avail < 50) return;
+    k = Math.max(0.1, Math.min((w - 24) / W, (avail - 24) / H, 1.4));
+    stage.style.height = `${Math.min(avail, H * k + 24)}px`;
+    ox = (w - W * k) / 2;
+    oy = 12;
     place();
+    if (k >= FAR.scale) return;
+    const box = stage.getBoundingClientRect();
+    const rs = steps.flatMap((n) => (n.tag === undefined ? [] : [n.tag.getBoundingClientRect()]));
+    const near = (a: DOMRect, b: DOMRect) => a.left < b.right + 2 && b.left < a.right + 2 && a.top < b.bottom + 2 && b.top < a.bottom + 2;
+    if (rs.some((a, i) => a.left < box.left || a.right > box.right || rs.slice(i + 1).some((b) => near(a, b)))) stage.style.height = "0px";
   };
   stage.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
@@ -692,7 +855,7 @@ export function player(): void {
   };
   new ResizeObserver(() => {
     if (!touched) fit(); // 開いたときに、ビューアの大きさがまだ決まっていないことがある
-  }).observe(stage);
+  }).observe(left);
 
   need("#title").textContent = TL.workflow;
   need("#status").textContent = TL.status;
