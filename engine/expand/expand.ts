@@ -10,6 +10,8 @@ const byPath = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 :
 // ワークフロー、ステップ、部品の置き場のフォルダの名前（tests/ の下の答えの例のフォルダも同じ名前）。検査とひな形もここから引く。
 // 展開先の部品のフォルダも、同じ名前にする。展開先で単独で動くつなぐコード（engine/assemble/）だけは、その名前を字で持つ。
 export const PLACE = { workflow: "weapons", step: "components", material: "materials" } as const;
+// 部品の種類のフォルダと、その日本語の呼び方。この並びが正本である（種類ごとに何を書くかは、方式設計書の「用語」の部品）。
+export const KINDS = { personas: "役", knowledge: "知識", policies: "方針", instructions: "手順", "runtime-notes": "実行環境の注意" } as const;
 export const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名前の決まり（英小文字、数字、ハイフン）。ひな形（engine/scaffold/）も使う
 
 // 無いフォルダは、空として扱う。エディターや OS が作るファイル（. で始まる名前、~ で終わる名前）は、拾わない。
@@ -17,6 +19,7 @@ const ignored = (file: string) => file.split("/").some((part) => part.startsWith
 const walk = (dir: string) => readdirSync(dir, { recursive: true, encoding: "utf8" }).map((file) => file.replaceAll(sep, "/")); // 区切りは、OS によらず / にそろえる（Windows では \ で返る）
 const files = (dir: string): string[] => (existsSync(dir) ? walk(dir).filter((file) => !ignored(file) && statSync(join(dir, file)).isFile()) : []);
 
+export const SCRIPTS = ".shared/scripts"; // 展開先で、script: の名前のコードが置かれる所（Archon の文書の guides/script-nodes.md）
 export const STEP = "step-"; // ステップの名前の頭に要る字。ひな形（engine/scaffold/）も使う
 // prefix は、名前の頭に要る字（ステップは step-。ファイル名、name:、include:、展開先を 1 つの名前にするため）。
 const yamls = (repo: string, dir: string, prefix = "") =>
@@ -50,8 +53,8 @@ function layout(repo: string): Entry[] {
     ...steps.map(([name, body]): Entry => [yamlIn(name), body]),
     ...fixtures(repo, { [PLACE.workflow]: workflows.map(([name]) => name), [PLACE.step]: steps.map(([name]) => name) }),
     ...copy(PLACE.material, PLACE.material),
-    ...copy("engine/assemble", ".shared/scripts"), // つなぐコードと、ワークフローのスクリプトは、同じ所に写る
-    ...copy("scripts", ".shared/scripts"),
+    ...copy("engine/assemble", SCRIPTS), // つなぐコードと、ワークフローのスクリプトは、同じ所に写る
+    ...copy("scripts", SCRIPTS),
     ["archon-plugin.json", Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)],
     [".config/run-config.yaml", Buffer.from(["aliases.yaml", "engine/launch/archon-config.yaml"].map((file) => readFileSync(join(repo, file), "utf8")).join("\n"))],
   ];

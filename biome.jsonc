@@ -1,6 +1,6 @@
 {
   "$schema": "./dev/node_modules/@biomejs/biome/configuration_schema.json",
-  // Biome は、TypeScript、JSON、YAML、Markdown の整形と静的検査をする（2.6 から YAML と Markdown も既定で対象）。SVG は、HTML の規則で静的検査だけをする（整形はしない）。規則は、道具の推奨のままにし、足した物だけを下に書く。
+  // Biome は、TypeScript、JSON、YAML、Markdown の整形と静的検査をする（2.6 から YAML と Markdown も既定で対象）。SVG と、流れの図の HTML（docs/flows/）は、HTML の規則で静的検査だけをする（整形はしない。流れの図は engine/figure/figure.ts が書いた字のまま比べる）。規則は、道具の推奨のままにし、足した物だけを下に書く。
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "formatter": { "indentStyle": "space", "lineWidth": 200 },
   "linter": {
