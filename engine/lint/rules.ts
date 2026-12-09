@@ -27,7 +27,8 @@ type Shape =
   | { files: RegExp; forbid: RegExp; allow?: never; maxLines?: never; yaml?: never }
   | { files: RegExp; maxLines: number; per: "dir" | "file"; allow?: never; forbid?: never; yaml?: never }
   // has は、git が管理するファイルが在るか（パスはリポジトリの根から）。返すのは「場所: 違い」の並び。
-  | { files: RegExp; yaml: (doc: unknown, file: string, has: (path: string) => boolean) => string[]; allow?: never; forbid?: never; maxLines?: never };
+  // load は、git が管理する YAML のファイルを読んで返す（無い、読めないときは undefined）。
+  | { files: RegExp; yaml: (doc: unknown, file: string, has: (path: string) => boolean, load: (path: string) => unknown) => string[]; allow?: never; forbid?: never; maxLines?: never };
 export type Rule = Meta & { dir: string } & Shape;
 
 const added = "2026-12-06";
@@ -145,6 +146,18 @@ export function blank(form: unknown, at = "", fill: string[] = []): { value: unk
   return { value: form, fill };
 }
 
+// 出力の形の正本（置き場の側の 1 枚）。仕組みは、ファイルの場所だけを知り、札の名前と形の中身は知らない。
+export const OUTPUT_TYPES = "output-types.yaml";
+// 札（output_type）を書いた AI のノードの output_format が、正本の、その札の形と同じかを見る。札を書かないステップは見ない。
+function sameOutput(doc: unknown, load: (path: string) => unknown): string[] {
+  const run = isMap(doc) && Array.isArray(doc.nodes) ? doc.nodes[1] : undefined;
+  if (!isMap(run) || typeof run.output_type !== "string") return [];
+  const at = "nodes.1.output_format";
+  const types = load(OUTPUT_TYPES);
+  if (!isMap(types) || !Object.hasOwn(types, run.output_type)) return [`${at}: 札 ${show(run.output_type)} の形が、${OUTPUT_TYPES} に無い`];
+  return Bun.deepEquals(run.output_format, types[run.output_type], true) ? [] : [`${at}: ${OUTPUT_TYPES} の ${show(run.output_type)} の形と同じでない`];
+}
+
 // ステップの型。この形が正本である。docs/specs/prompt-assembly.md の 2 章は、型の例と、型にした理由を持つ。
 export const stepForm = (file: string, has: (path: string) => boolean): unknown => {
   // 部品が在るかも見る。無い部品は、つなぐコードを実際に動かす答えの例（exec-code）が無いステップでは、AI を呼ぶまで分からないため。
@@ -173,6 +186,8 @@ export const stepForm = (file: string, has: (path: string) => boolean): unknown 
         context: "fresh",
         model: alias,
         allowed_tools: strings,
+        // 出力の種類の札（Archon の output_type）。書いたステップは、output_format を、根の出力の形の正本の、その札の形と同じにする（下の sameOutput）。
+        output_type: optional(string),
         // スキルとプラグインは、ほかの人の道具に乗る目だけが書く（名前は、ステップの YAML にだけ書く。方式設計書の 5.1）。
         // サンドボックスは、コマンドを実行するツールを渡すステップだけが書く（起動スクリプトの仕様の 4 章）。
         skills: optional(strings),
@@ -191,9 +206,9 @@ const structural: Rule[] = [
     id: "step-has-the-shape",
     dir: "steps",
     files: /./,
-    yaml: (doc, file, has) => differ(stepForm(file, has), doc, ""),
+    yaml: (doc, file, has, load) => [...differ(stepForm(file, has), doc, ""), ...sameOutput(doc, load)],
     message: "ステップが、決めた型（このファイルの stepForm）と違う。理由: 型から外れたステップは、ステップごとに読み方が変わり、誤りの一部は動かすまで分からない。",
-    note: "直し方: 括弧の中の場所を、組み立ての仕様の 2 章の例（steps/step-review.yaml も同じ形）に合わせる。部品が無いときは、facets/ に足すか、名前を直す。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。",
+    note: "直し方: 括弧の中の場所を、組み立ての仕様の 2 章の例（steps/step-review.yaml も同じ形）に合わせる。部品が無いときは、facets/ に足すか、名前を直す。札（output_type）を書いたステップは、output_format を、根の output-types.yaml のその札の形と同じにする。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。",
     fact: "型が文書にだけあったとき、steps/review.yaml の入力の説明が引用符なしのカンマで切れ、残りが別のキーになっていた。bun run workflow-test は通り、この検査を入れて初めて見つかった（issue #26）。",
     premise: "ステップの YAML の全部を、人が書かずに仕組みが作るようになったら外せる（ひな形は、人が書く所を仮の値で残すので、当たらない）。",
     added: "2026-12-08",
@@ -279,6 +294,16 @@ export function check(root: string): string[] {
       errors.add(unchecked(file, "ファイルを読めない", "切れたリンクや、ディレクトリへのリンクを置かない。"));
     }
   };
+  // 検査が読む、置き場の側の YAML（出力の形の正本など）。git が管理していない物は、無いとする。
+  const load = (path: string): unknown => {
+    if (!present.has(path)) return undefined;
+    const text = read(path);
+    try {
+      return text === undefined ? undefined : Bun.YAML.parse(text);
+    } catch {
+      return undefined;
+    }
+  };
   for (const rule of rules) {
     const report = (where: string) => errors.add(`${where}: error[${rule.id}]: ${rule.message}\n = ${rule.note}`);
     const all = files.filter((file) => file.startsWith(`${rule.dir}/`));
@@ -301,7 +326,7 @@ export function check(root: string): string[] {
           errors.add(unchecked(file, `YAML として読めない（${error instanceof Error ? error.message : String(error)}）`, "YAML の書き方を直す。"));
           continue;
         }
-        for (const difference of rule.yaml(doc, file, (path) => present.has(path))) report(`${file}（${difference}）`);
+        for (const difference of rule.yaml(doc, file, (path) => present.has(path), load)) report(`${file}（${difference}）`);
       }
     } else if (rule.forbid !== undefined) {
       for (const { file, text } of texts) {

@@ -54,6 +54,7 @@ nodes:
     model: "@review"
     allowed_tools: [Read]
     skills: some-skill
+    output_type: other
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
@@ -68,8 +69,10 @@ nodes:
       "steps/step-bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
       "steps/step-bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
       'steps/step-bad.yaml（nodes.1.skills: 並びでない（"some-skill"））: error[step-has-the-shape]',
+      'steps/step-bad.yaml（nodes.1.output_format: output-types.yaml の "other" の形と同じでない）: error[step-has-the-shape]',
     ],
   },
+  { file: "output-types.yaml", text: "other: { type: object, properties: { x: { type: string } } }\n", errors: [] },
   { file: "steps/step-broken.yaml", text: "nodes: [\n", errors: ["steps/step-broken.yaml: error[cannot-check]"] },
 ];
 const expected = cases.flatMap((example) => example.errors);
