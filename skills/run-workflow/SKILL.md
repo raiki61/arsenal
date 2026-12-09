@@ -38,7 +38,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
 - 道具を入れる、ログインする、など使う人の環境を変える直しは、使う人に頼む。代わりにしない。`launch: version-mismatch` は、Archon が無いか版が違うという意味で、入れる 1 行（`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/install-archon.ts"`）が出力の末尾に出る。その 1 行を、使う人に打ってもらう。
 - 出力が `Credential preflight failed` を含むときは、起動スクリプトに認証が届いていない。代わりに直さず、出力の全文と次を使う人に伝えて止まる。
   - 訳: 環境変数 `CLAUDE_CODE_OAUTH_TOKEN` は、会話から打つコマンドに届かない（確かめた）。ほかの認証の環境変数も届かないかは、確かめていない。ログインしていないときも、同じ文になる。
-  - 直し方: 端末から起動スクリプトを打つ（`${CLAUDE_PLUGIN_ROOT}/README.md` の「会話を使わずに動かす」）。会話から使い続けるなら、使う人の側の仕組みが認証を自分の子の環境に入れ、起動スクリプトをその子として呼ぶ形にする（HOME の `.bashrc` で `export` しても消える。`${CLAUDE_PLUGIN_ROOT}/docs/specs/launch.md` の 5 章）。
+  - 直し方: 端末から起動スクリプトを打つ（`${CLAUDE_PLUGIN_ROOT}/README.md` の「会話を使わずに動かす」）。会話から使い続けるなら、使う人の側の仕組み（会話とは別のプロセス）が、認証を環境変数に入れた子プロセスとして起動スクリプトを呼ぶ形にする（HOME の `.bashrc` で `export` しても消える。`${CLAUDE_PLUGIN_ROOT}/docs/specs/launch.md` の 5 章）。
 - 出力が `is already registered at <パス>, a different clone of the same remote` を含むときは、Archon の登録（リポジトリごとに作業場所を 1 つ持つ）が、いまの作業ツリーの本体（`git worktree list --porcelain` の 1 行目の `worktree` の後のパス）でない場所を指している。作業ツリーは、本体の場所が登録されているときだけ通る（`${CLAUDE_PLUGIN_ROOT}/docs/trials.md` の検証 25）。出力が勧める `/update-project`（いまの作業ツリーへの付け替え）は打たない。次の作業ツリーで、また止まる。出力の全文と、本体へ付け替える 1 行（この項の末尾）を使う人に伝えて止まる。登録は使う人の環境で、ほかの会話の実行にも効くので、代わりに打たない。登録されたパスが残っていて、`git worktree list` に出ないときは、別の clone である。付け替えると、その clone から動かせなくなることも伝える。付け替える 1 行は `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" chat '/update-project "<出力の Project の後の名前>" <本体のパス>'` である。
 - 直し方が分からないときと、直しても同じ失敗になるときは、出力をそのまま使う人に見せて止まる。
 

@@ -118,7 +118,7 @@ bun run --cwd dev workflow-test  # Archon（上の「必要なもの」で入れ
 
 - 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）を見る。版の比べ方は 6 章、置き場の決まりは 3 章にある。版が違うときは、出た 1 行で入れ直す（「必要なもの」）。
 
-- 起動が `Project "<名前>" is already registered at <パス>, a different clone of the same remote` で止まる: Archon は、リポジトリごとに作業場所を 1 つ登録し、作業ツリー（git worktree）は、その本体の場所が登録されているときだけ通す。最初に作業ツリーから動かすと、その作業ツリーの場所が登録され、ほかの作業ツリーが止まる（[検証記録](docs/trials.md) の検証 25）。出力が勧める `/update-project` でいまの作業ツリーへ付け替えると、次の作業ツリーでまた止まる。本体（`git worktree list` の 1 行目）へ付け替える。1 回で、その本体のどの作業ツリーからも動く。登録されたパスが残っていて `git worktree list` に出ないときは、別の clone で、付け替えるとそちらから動かせなくなる。
+- 起動が `Project "<名前>" is already registered at <パス>, a different clone of the same remote` で止まる: Archon（arsenal がワークフローを動かすのに使う実行ツール）は、リポジトリごとに作業場所を 1 つ登録し、作業ツリー（git worktree）は、その本体（作業ツリーを作った元の clone）の場所が登録されているときだけ通す。最初に作業ツリーから動かすと、その作業ツリーの場所が登録され、ほかの作業ツリーが止まる。登録は、付け替えるまで残る（根拠は [検証記録](docs/trials.md) の検証 25）。止まったときの出力が勧める `/update-project`（登録の付け替え）は、いまの作業ツリーへの付け替えなので、打たない。次の作業ツリーでまた止まる。本体（`git worktree list` の 1 行目のパス）へ付け替える。1 回で、その本体のどの作業ツリーからも動き、付け替えた後に作る作業ツリーも通る。ただし、エラーの `<パス>` が残っていて `git worktree list` に出ないときは、別の clone なので、下のコマンドは打たない（打つと、そちらの clone から動かせなくなる）。
 
   ```sh
   bun <arsenal>/engine/launch/arsenal.ts chat '/update-project "<名前>" <本体のパス>'
