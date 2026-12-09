@@ -1,7 +1,7 @@
 # ワークフロー「変更をレビューする」。読むだけで、対象のリポジトリを書き換えない。
 # 外へ出す操作（push、PR の作成、コメントの投稿）はしない（開発ルール 3.5）。
 # 結果は、目（lens）の名前ごとの、その目の出力（状態、訳、見た範囲、指摘）。いまの目は、リポジトリの決まりで見る review の 1 つ。ほかのワークフローから workflow: で呼んで読める。
-# 名前を付けて返すのは、まとめるスクリプト（gather）である。Archon の returns は 1 つのノードの出力を選ぶだけで、名前を付ける欄が無く（reference/workflow-language.md の Workflow Signature）、ワークフローに書けるノードは開発ルール 4.2 で決まっている。
+# 目の出力に名前を付けて返すのは、スクリプト gather である。Archon の returns は 1 つのノードの出力を選ぶだけで、名前を付ける欄が無く（reference/workflow-language.md の Workflow Signature）、ワークフローに書けるノードは開発ルール 4.2 で決まっている。
 name: review-change
 description: >-
   Review the change on the current branch: the diff from where it forked off the base branch,

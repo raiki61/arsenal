@@ -1,6 +1,6 @@
-# ステップ「レビュー」。input が指す変更を読み、指摘を JSON で返す。差分そのものはファイルで渡す（開発ルール 2.2）。
+# ステップ「レビュー」（目の 1 つ）。input が指す変更を、対象のリポジトリの決まりで読み、状態、見た範囲、指摘を JSON で返す。差分そのものはファイルで渡す（開発ルール 2.2）。
 name: step-review
-description: One review step. Reads the change the input points to and returns the findings. Reads only; changes no file.
+description: One review step. Reads the change the input points to with the repository's own rules and returns its status, the scope it looked at and the findings. Reads only; changes no file.
 inputs:
   input: { description: "The change to review, such as the path of a file holding it as a unified diff." }
 returns: run
@@ -32,7 +32,6 @@ nodes:
       # 入力
       $INPUTS.input
     # 目（lens）の出力の形: 状態、訳、見た範囲、指摘。判定のステップが、目の名前ごとに受け取る。
-    # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、動かして確かめたときにずれたため。
     # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、動かして確かめたときにずれたため。
     output_format:
       type: object

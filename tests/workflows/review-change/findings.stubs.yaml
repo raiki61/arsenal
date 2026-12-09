@@ -1,10 +1,14 @@
 # 集めた変更が目（review）の入力に入り、組み立てた部品と一緒に AI のノードに届き、目の名前を付けて返して完了する。
-# 取り込んだステップのノードは、<ノード id>__<ステップの中のノード id> の名前で差し替える。まとめるノードの入力は、差し替えたスクリプトの文には出ないので、実機で確かめた（検証 24）。
+# 取り込んだステップのノードは、<ノード id>__<ステップの中のノード id> の名前で差し替える。gather のノードの入力は、差し替えたスクリプトの文には出ないので、実機で確かめた（検証 24）。
 collect: { diff_path: /artifacts/collect/change.diff }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 review__run:
   { status: done, reason: "", scope: "stub scope", findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] }
-gather: { review: { status: done, reason: "", scope: "stub scope", findings: [] } }
+gather:
+  {
+    review:
+      { status: done, reason: "", scope: "stub scope", findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] },
+  }
 fixture:
   expect: completed
   reached: [collect, review__assemble, review__run, gather]

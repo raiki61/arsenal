@@ -108,7 +108,7 @@ nodes:
 答えの例は、Archon の `workflow test` の fixtures の形で書く（Archon の文書の `reference/cli.md` の「`workflow test`」）。1 つの例が、1 つの `<名前>.stubs.yaml` である。決まったキーの外は、ノードの id ごとの答えの代わりの値になる。
 
 - `<ノードの id>: <値>`: そのノードの出力の代わり。AI のノードには、`output_format` の形の値を書く。取り込んだステップのノードは、`<取り込むノードの id>__assemble`、`<取り込むノードの id>__run` の id で書く（例: `review__run`）。
-- `<workflow: のノードの id>: <値>`: 呼んだワークフローの結果の代わり。呼んだワークフローの `returns:` のノードの形の値を書く。呼んだ先は動かない（例: `tests/workflows/group-findings/`）。
+- `<workflow: のノードの id>: <値>`: 呼んだワークフローの結果の代わり。呼んだワークフローの `returns:` のノードの形の値を書く。呼んだ先は動かない（例: `tests/workflows/group-findings/`）。この値は、呼んだワークフローの出力の形では確かめられない。
 - `fixture.expect`: 終わり方。`completed`（既定）、`failed` など。
 - `fixture.reached`: 完了するか、値を差し替えられるはずのノードの id の並び。
 - `fixture.inputs`: ワークフローかステップの `inputs:` に渡す値。ステップの例では `input`。
