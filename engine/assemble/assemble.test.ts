@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { PLACE } from "../expand/expand"; // 部品を、展開が写す先と同じ名前のフォルダに置き、つなぐコードの持つ字と合うことを確かめる
 
 let pack: string;
 
@@ -18,8 +17,8 @@ const MATERIALS: Record<string, string> = {
 beforeEach(() => {
   pack = mkdtempSync(join(tmpdir(), "assemble-"));
   for (const [name, text] of Object.entries(MATERIALS)) {
-    mkdirSync(dirname(join(pack, PLACE.material, name)), { recursive: true });
-    writeFileSync(join(pack, PLACE.material, `${name}.md`), text);
+    mkdirSync(dirname(join(pack, "materials", name)), { recursive: true });
+    writeFileSync(join(pack, "materials", `${name}.md`), text);
   }
 });
 afterEach(() => rmSync(pack, { recursive: true }));
