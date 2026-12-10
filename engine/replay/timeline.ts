@@ -69,7 +69,7 @@ type Times =
   | { state: "running"; from: number }
   | { state: "skipped"; from: number }
   | { state: "done" | "failed"; from: number; to: number };
-export type Timeline = { workflow: string; run: string; status: string; started: string; total: number; cost?: number; failure?: string; steps: Step[] };
+export type Timeline = { workflow: string; status: string; started: string; total: number; cost?: number; failure?: string; steps: Step[] };
 
 const QUIET = 15000; // AI のステップで、記録がこれより長く無い間は、1 行の「記録なし」にする
 
@@ -173,7 +173,7 @@ function claude(name: string, raw: Record<string, unknown>): Call {
   return { k: "tool", line: key === undefined ? JSON.stringify(raw) : String(raw[key]) };
 }
 
-export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Timeline {
+export function timeline(figure: Figure, run: Run, rows: Row[]): Timeline {
   const file = workflowFile(run.workflow_name);
   const changedAfter = "the definition changed after the run";
   const call = figure.frames[0];
@@ -338,7 +338,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     }
     return { ...step, items: out };
   };
-  return { workflow: run.workflow_name, run: id, status: run.status, started, total, cost, failure, steps: slots.map((slot) => quiet(slot.step)) };
+  return { workflow: run.workflow_name, status: run.status, started, total, cost, failure, steps: slots.map((slot) => quiet(slot.step)) };
 }
 
 // 値の記号 1 つの中身。文字の値は、JSON として読めて形があれば形のある値に、ほかは文のまま。文字でない値は、形のある値。value は、文字の値を JSON として読んだ物（読んだ物があれば渡す）。

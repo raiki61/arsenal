@@ -25,7 +25,6 @@ test("ホームのパスだけを ~ に縮め、ほかの字は変えない", ()
 
 const timeline: Timeline = {
   workflow: "w",
-  run: "r",
   status: "completed",
   started: "2026-12-09T00:00:00.000Z",
   total: 2000,

@@ -37,7 +37,7 @@ try {
   const run = readRun(archon("workflow", "get", id, "--json", "--verbose"));
   // 図は、今の定義から組み、位置は組んだ位置の控えから引く（配置の道具の無い、プラグインで入れた環境でも動く）。記録は、図の箱に並べる（扱えない実行は、ここで、その訳を言って止まる）
   const figure = load(repo, run.workflow_name);
-  process.stdout.write(await page(figure, timeline(figure, id, run, readRows(archon("workflow", "logs", id)))));
+  process.stdout.write(await page(figure, timeline(figure, run, readRows(archon("workflow", "logs", id)))));
 } catch (error) {
   // 止める所で投げた物（Stop）は、その文だけを出す。ほかの失敗（コードの誤り）は、どこで起きたかが要るので、スタックも出す
   console.error(`replay: ${error instanceof Stop ? error.message : error instanceof Error ? error.stack : String(error)}`);

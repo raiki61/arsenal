@@ -33,7 +33,7 @@ afterAll(() => {
   globalThis.onmessage = null; // elkjs が置く受け口を外す（engine/figure/figure.ts の終わりと同じ訳）
 });
 // 今の一時のリポジトリの定義から図を組み、記録を並べる。
-const play = async (id: string, run: Run, rows: Row[]) => timeline(await build(repo, "w"), id, run, rows);
+const play = async (run: Run, rows: Row[]) => timeline(await build(repo, "w"), run, rows);
 
 const at = (s: number) => new Date(Date.UTC(2026, 11, 9, 0, 0, s)).toISOString();
 const LONG = `${"x".repeat(3000)}END`; // 記録の行では末尾 2,000 字に切れる長さ
@@ -75,8 +75,8 @@ const rows = (middle: Line[]): Row[] =>
 const answer = (s: number, value: unknown) => event(s, "look__run", { type: "tool_call", toolCallId: `so${s}`, name: "StructuredOutput", rawInput: value });
 
 test("成功した実行: 箱ごとに出来事を並べ、AI に渡した文を、実行の値で切らずに組み直す", async () => {
-  const tl = await play("r1", run(), rows([event(3, "look__run", { type: "agent_message_chunk", text: "reading" }), answer(8, ANSWER)]));
-  expect(tl).toMatchObject({ workflow: "w", run: "r1", status: "completed", total: 9000, cost: 0.5 });
+  const tl = await play(run(), rows([event(3, "look__run", { type: "agent_message_chunk", text: "reading" }), answer(8, ANSWER)]));
+  expect(tl).toMatchObject({ workflow: "w", status: "completed", total: 9000, cost: 0.5 });
   expect(Object.hasOwn(tl, "inputs")).toBe(false); // 実行に渡した入力は、文に入った所のほかには、ページに入れない
   const [collect, look] = tl.steps;
   expect(collect).toMatchObject({ id: "collect", kind: "exec", state: "done", from: 0, to: 1000 });
@@ -106,7 +106,7 @@ const refs = (tl: Timeline, step = 1) => {
 };
 test("記録の側で切れた値には印を付け、渡されなかった入力には、定義の既定の値を入れる", async () => {
   const cut = run({ inputs: undefined, nodes: [{ nodeId: "collect", output: { text: "tail", truncated: true } }, ...run().nodes.slice(1)] });
-  expect(refs(await play("r", cut, rows([])))).toEqual([
+  expect(refs(await play(cut, rows([])))).toEqual([
     { ref: "$INPUTS.goal", text: "by default" },
     { ref: "$collect.output", text: "tail", truncated: true },
   ]);
@@ -118,7 +118,7 @@ test("記録から分からない物は、空や「使わなかった」にせ�
     readFileSync(join(repo, "weapons/w.yaml"), "utf8").replace(' { default: "by default" }', " {}").replace("diff $collect.output", "diff $collect.output.files in $ARTIFACTS_DIR"),
   );
   const cut = run({ inputs: undefined, nodes: [{ nodeId: "collect", output: { text: '{"fi', truncated: true } }] }); // look__run の出力も無い
-  const tl = await play("r", cut, rows([answer(8, ANSWER)]));
+  const tl = await play(cut, rows([answer(8, ANSWER)]));
   expect(refs(tl)).toEqual([
     { ref: "$INPUTS.goal", missing: true },
     { ref: "$collect.output.files", missing: true, truncated: true },
@@ -127,15 +127,15 @@ test("記録から分からない物は、空や「使わなかった」にせ�
   expect(tl.steps[1]?.items.at(-1)).toEqual({ t: 8000, k: "answer", value: ANSWER }); // 使ったかは決められない
   // 出力が JSON として読めなければ、答えを 2 回出しても、どちらも「使わなかった」にしない
   const unread = run({ nodes: [{ nodeId: "look__run", output: { text: '{"findings": [', truncated: true } }] });
-  const twice = (await play("r", unread, rows([answer(4, {}), answer(8, ANSWER)]))).steps[1]?.items.filter((item) => item.k === "answer");
+  const twice = (await play(unread, rows([answer(4, {}), answer(8, ANSWER)]))).steps[1]?.items.filter((item) => item.k === "answer");
   expect(twice?.map((item) => "used" in item)).toEqual([false, false]);
-  const none = await play("r", run({ nodes: [] }), rows([]));
+  const none = await play(run({ nodes: [] }), rows([]));
   expect(none.steps[0]?.items).toEqual([{ t: 1000, k: "out", missing: true }]);
 });
 
 test("取り込んだステップは、返すノードが済んだときに済み、返すノードが飛ばされたら飛ばしになる", async () => {
   const head = rows([]).slice(0, 7); // look__assemble が済むまで
-  const look = async (more: Line[]) => (await play("r", run({ status: "running" }), lines([...head, ...more]))).steps[1];
+  const look = async (more: Line[]) => (await play(run({ status: "running" }), lines([...head, ...more]))).steps[1];
   expect(await look([])).toMatchObject({ state: "running", from: 1000 });
   expect(await look([{ type: "node_skipped", ts: at(2), step: "look__run", cause: { kind: "when" } }])).toMatchObject({ state: "skipped", from: 1000 });
   expect(await look([{ type: "node_error", ts: at(2), step: "look__run", error: "boom" }])).toMatchObject({ state: "failed", from: 1000, to: 2000 });
@@ -150,7 +150,7 @@ test("失敗した実行: 失敗した箱と、飛ばされた箱と、失敗の
     { type: "node_skipped", ts: at(1), step: "look__run", cause: { kind: "upstream_failed", origin: "collect" } },
     { type: "workflow_error", ts: at(1), error: "node collect failed" },
   ]);
-  const tl = await play("r2", run({ status: "failed", nodes: [{ nodeId: "collect" }] }), failed);
+  const tl = await play(run({ status: "failed", nodes: [{ nodeId: "collect" }] }), failed);
   expect(tl.failure).toBe("node collect failed");
   expect(tl.steps.map((s) => [s.id, s.state])).toEqual([
     ["collect", "failed"],
@@ -162,7 +162,7 @@ test("失敗した実行: 失敗した箱と、飛ばされた箱と、失敗の
 
 test("答えを 2 回出した AI: どちらも出し、ワークフローが使った方に印を付ける", async () => {
   const first = { findings: [] };
-  const items = (await play("r", run(), rows([answer(4, first), answer(8, ANSWER)]))).steps[1]?.items.filter((item) => item.k === "answer");
+  const items = (await play(run(), rows([answer(4, first), answer(8, ANSWER)]))).steps[1]?.items.filter((item) => item.k === "answer");
   expect(items).toEqual([
     { t: 4000, k: "answer", value: first, used: false },
     { t: 8000, k: "answer", value: ANSWER, used: true },
@@ -194,7 +194,7 @@ const done = { nodeId: "look__followup", output: { text: JSON.stringify(FOLLOWED
 
 test("同じ会話を続ける 2 つ目の AI のノード: 1 つ目の答えは代わられて渡らず、2 つ目の答えが使われ、2 つ目に渡した文に続けた元を付ける", async () => {
   withFollowup();
-  const look = (await play("r", run({ nodes: [...run().nodes, done] }), followed("resumed"))).steps[1];
+  const look = (await play(run({ nodes: [...run().nodes, done] }), followed("resumed"))).steps[1];
   expect(look).toMatchObject({ state: "done", from: 1000, to: 9000 }); // 返すノード（followup）が済んだときに済む
   const resumes = { node: "look__run", origin: "resumed" };
   expect(look?.items.map((item) => (item.k === "system" || item.k === "prompt" ? { k: item.k, resumes: item.resumes } : item))).toEqual([
@@ -206,11 +206,11 @@ test("同じ会話を続ける 2 つ目の AI のノード: 1 つ目の答えは
     { t: 8000, k: "answer", value: FOLLOWED, used: true },
   ]);
   // 記録が、続けたと書いていなければ、続けた元だけを付け、記録の会話の始まり方は省く
-  const unsaid = (await play("r", run({ nodes: [...run().nodes, done] }), followed())).steps[1]?.items.find((item) => item.k === "prompt" && item.resumes !== undefined);
+  const unsaid = (await play(run({ nodes: [...run().nodes, done] }), followed())).steps[1]?.items.find((item) => item.k === "prompt" && item.resumes !== undefined);
   expect(unsaid?.k === "prompt" && unsaid.resumes).toEqual({ node: "look__run" });
   // 2 つ目が出力を出さなくても（失敗した）、箱が渡すのは 2 つ目の出力なので、1 つ目の答えは使われない
   const broke = lines([...followed("resumed").slice(0, 11), { type: "node_error", ts: at(6), step: "look__followup", error: "boom" }, { type: "workflow_error", ts: at(6), error: "boom" }]);
-  const failed = (await play("r", run({ status: "failed", nodes: [...run().nodes, { nodeId: "look__followup" }] }), broke)).steps[1];
+  const failed = (await play(run({ status: "failed", nodes: [...run().nodes, { nodeId: "look__followup" }] }), broke)).steps[1];
   expect(failed).toMatchObject({ state: "failed", to: 6000 });
   expect(failed?.items.filter((item) => item.k === "answer")).toEqual([{ t: 4000, k: "answer", value: ANSWER, used: false }]);
 });
@@ -228,7 +228,7 @@ test("サブエージェントのある実行: 頼みと返事を対にし、返
     event(7, "look__run", { type: "agent_message_chunk", text: "found two" }), // サブエージェントの返事が、頼んだ AI の発言にも入る
     event(7, "look__run", { type: "subtask", status: "completed", parentToolCallId: "a1", summary: "found two" }),
   ];
-  const items = (await play("r", run(), rows([...middle, answer(8, ANSWER)]))).steps[1]?.items ?? [];
+  const items = (await play(run(), rows([...middle, answer(8, ANSWER)]))).steps[1]?.items ?? [];
   expect(items.filter((item) => ["ask", "reply", "tool", "say"].includes(item.k))).toEqual([
     { t: 3000, k: "ask", id: "a1", to: "hunt", type: "x:hunter", text: "look at it" },
     { t: 4000, k: "tool", name: "Read", line: "/a.ts", who: { sub: "a1" } },
@@ -240,9 +240,9 @@ test("サブエージェントのある実行: 頼みと返事を対にし、返
 });
 
 test("記録の長い空白を 1 行にまとめる", async () => {
-  const items = (await play("r", run(), rows([answer(8, ANSWER)]))).steps[1]?.items ?? [];
+  const items = (await play(run(), rows([answer(8, ANSWER)]))).steps[1]?.items ?? [];
   expect(items.map((item) => item.k)).toEqual(["system", "prompt", "answer"]);
-  const long = (await play("r", run(), lines([...rows([]).slice(0, -2), { type: "node_complete", ts: at(30), step: "look__run" }]))).steps[1]?.items ?? [];
+  const long = (await play(run(), lines([...rows([]).slice(0, -2), { type: "node_complete", ts: at(30), step: "look__run" }]))).steps[1]?.items ?? [];
   expect(long.at(-1)).toEqual({ t: 2001, k: "wait", d: 28000 });
 });
 
@@ -254,7 +254,7 @@ test("やり直しと、ツールの失敗と、知らない AI のツールを�
     { type: "node_start", ts: at(5), step: "look__run" },
     event(6, "look__run", { type: "tool_call", toolCallId: "t2", name: "shell", rawInput: { cmd: ["ls"] } }), // ほかの AI の名前と欄
   ];
-  const items = (await play("r", run(), rows([...middle, answer(8, ANSWER)]))).steps[1]?.items ?? [];
+  const items = (await play(run(), rows([...middle, answer(8, ANSWER)]))).steps[1]?.items ?? [];
   expect(items.filter((item) => ["tool", "fail", "round", "error"].includes(item.k))).toEqual([
     { t: 3000, k: "tool", name: "Bash", line: "false", who: "ai" },
     { t: 3000, k: "fail", text: "exit 1" },
@@ -262,7 +262,7 @@ test("やり直しと、ツールの失敗と、知らない AI のツールを�
     { t: 5000, k: "round", node: "look__run", attempt: 2 },
     { t: 6000, k: "tool", name: "shell", line: '{"cmd":["ls"]}', who: "ai" },
   ]);
-  expect((await play("r", run(), rows([...middle, answer(8, ANSWER)]))).steps[1]?.state).toBe("done");
+  expect((await play(run(), rows([...middle, answer(8, ANSWER)]))).steps[1]?.state).toBe("done");
 });
 
 // 止める所。定義を変える物（define）は、一時のリポジトリの YAML を書き換える。
@@ -303,7 +303,7 @@ const STOPS: { name: string; define?: () => void; rows: Line[]; status?: string;
 for (const stop of STOPS)
   test(`黙って落とさずに止める: ${stop.name}`, async () => {
     stop.define?.();
-    await expect(play("r", run(), lines(stop.rows))).rejects.toThrow(stop.error);
+    await expect(play(run(), lines(stop.rows))).rejects.toThrow(stop.error);
   });
 
 test("Archon の出力は、境目で形を確かめて読み、違えば止める", () => {
