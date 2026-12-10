@@ -1,0 +1,149 @@
+// 実行の再生のページの、会話の列と、その上の飛び先の一覧。ブラウザの中で動く。
+// 見せているステップの、出た出来事を時刻の順に、文を切らずに並べる。出来事 1 件を部品にするのは message.ts で、ここは、列のどこに置くかと、飛び先の一覧にどう並べるかと、列の送り方を決める。
+// いつ作り直し、いつ足すか（見せるステップを替えたか、時刻が進んだか）は、使う側が決める。
+// 入れた日: 2026-12-10
+// 外す条件: replay.ts の頭と同じ。
+import type { Item, Step } from "../timeline";
+import { disc, type Jump, make, render } from "./message";
+import { lull } from "./words";
+
+const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
+type Seen = Step & { seen: Item[] };
+
+export class Thread {
+  private rows = new Map<string, { row: HTMLElement; items: HTMLElement }>(); // 飛び先の一覧の組の行
+  private agents = new Map<string, HTMLElement>(); // サブエージェントの番号と、その札
+  private targets = new WeakMap<Element, Element>(); // 飛び先の一覧の札と、その飛び先。いま読んでいる所の札を探すのに使う
+  private lulls: { node: HTMLElement; n: Seen; it: Extract<Item, { k: "wait" }> }[] = [];
+  private tools: HTMLElement | null = null; // 続く道具の行をまとめる表
+  lastMsg: Element | undefined; // 列の最後の通
+  answerAt: Element | undefined; // ワークフローが使った答え（スクリプトなら出力）の通
+  pinned = true; // 読み手が会話の列の一番下に居るか。居れば、新しい通が来たら下へ送る
+  // 列を、スクリプトが動かした所。読み手のスクロールと分けるのに使う（読み手が上へ戻したときだけ、Follow を止める）
+  mine = -1;
+
+  constructor(
+    readonly column: HTMLElement,
+    private readonly jumps: HTMLElement,
+    private readonly clock: (ms: number) => string,
+  ) {}
+
+  scrollTo(top: number) {
+    this.column.scrollTop = top;
+    this.mine = this.column.scrollTop;
+  }
+  toBottom() {
+    this.scrollTo(this.column.scrollHeight);
+    this.pinned = true;
+  }
+  reveal(node: Element) {
+    this.column.scrollTop += node.getBoundingClientRect().top - this.column.getBoundingClientRect().top;
+  }
+  // 着いた所を見せる: 列の上の端に合わせ、下へは送らない
+  land(node: Element) {
+    this.reveal(node);
+    this.pinned = false;
+    this.here();
+  }
+  // 一瞬だけ光らせる。続けて同じ通に着いたときも、光らせ直す
+  flash(node: Element) {
+    node.animate([{ background: "#eef2ff" }, { background: "transparent" }], { duration: 1200, easing: "ease-out" });
+  }
+  private link(text: string, at: Element, cls: string) {
+    const b = make("button", cls, text);
+    this.targets.set(b, at);
+    b.onclick = () => {
+      this.reveal(at);
+      this.pinned = false;
+    };
+    return b;
+  }
+  // 飛び先の一覧: 組ごとの行に札を足す。組の行は、使うときに作り、GROUPS の順に並べる。ans の札は組の先頭に置く。サブエージェントは、番号ごとに 1 つの札にまとめる
+  private addJump(j: Jump) {
+    let found = this.rows.get(j.group);
+    if (found === undefined) {
+      const row = make("div", "grp");
+      const items = make("span", "gi");
+      row.append(make("span", "gl", j.group), items);
+      const after = GROUPS.slice(GROUPS.indexOf(j.group) + 1).find((g) => this.rows.has(g));
+      this.jumps.insertBefore(row, after === undefined ? null : (this.rows.get(after)?.row ?? null));
+      found = { row, items };
+      this.rows.set(j.group, found);
+    }
+    const b = this.link(j.text, j.at, j.cls);
+    if (j.agent !== undefined) {
+      let e = this.agents.get(j.agent.num);
+      if (e === undefined) {
+        e = make("span", "ent");
+        e.append(disc(j.agent), make("span", "", j.agent.name));
+        found.items.append(e);
+        this.agents.set(j.agent.num, e);
+      }
+      e.append(b);
+    } else if (j.cls === "ans") found.items.prepend(b);
+    else found.items.append(b);
+  }
+  // 会話の列と、飛び先の一覧を空にする
+  clear() {
+    this.column.textContent = "";
+    this.jumps.textContent = "";
+    this.rows.clear();
+    this.agents.clear();
+    this.lulls.length = 0;
+    this.tools = null;
+    this.lastMsg = undefined;
+    this.answerAt = undefined;
+  }
+  // n の i 番目に出た出来事を、列に足す。fresh は、いま出た物（出てくる動きを付ける）。to は、答えか出力を渡した先、delivers は、渡したか
+  put(n: Seen, i: number, fresh: boolean, to: string[], delivers: boolean) {
+    const it = n.seen[i];
+    if (it === undefined) return undefined;
+    const prev = n.seen[i - 1];
+    const d = render(n, it, { to, delivers, clock: this.clock, prev });
+    const add = (node: HTMLElement) => {
+      if (fresh) node.classList.add("new");
+      this.column.append(node);
+    };
+    if (d.kind === "tool") {
+      if (prev?.k !== "tool" || this.tools === null) {
+        this.tools = make("div", "tools");
+        add(this.tools);
+      }
+      this.tools.append(d.node);
+    } else add(d.node);
+    if (d.kind === "msg") this.lastMsg = d.node;
+    if (d.kind === "lull" && it.k === "wait") this.lulls.push({ node: d.node, n, it });
+    for (const j of d.jumps) {
+      this.addJump(j);
+      if (j.cls === "ans") this.answerAt = j.at;
+    }
+    return d.node;
+  }
+  // 記録の無い間の字を、いまの時刻 T で書き直す
+  retime(T: number) {
+    for (const w of this.lulls) {
+      const { on, text } = lull(w.n, w.it, T);
+      w.node.classList.toggle("live", on);
+      w.node.textContent = text;
+    }
+  }
+  // 飛び先の一覧で、いま読んでいる所（列の上の端を越えた、一番下の飛び先）の札を、藍の地にする
+  here() {
+    const top = this.column.getBoundingClientRect().top + 60;
+    let at: { b: Element; y: number } | undefined;
+    for (const b of this.jumps.querySelectorAll("button")) {
+      b.classList.remove("here");
+      const y = this.targets.get(b)?.getBoundingClientRect().top;
+      if (y !== undefined && y <= top && (at === undefined || y >= at.y)) at = { b, y };
+    }
+    at?.b.classList.add("here");
+  }
+  // 次か前の通。列の上の端から 24px までに頭がある通は、もう見えているので飛ばす。次の通は、列の一番下まで送ってあれば無い
+  neighbour(dir: number) {
+    const top = this.column.getBoundingClientRect().top;
+    const all = [...this.column.querySelectorAll(".msg")];
+    if (dir < 0) return all.findLast((x) => x.getBoundingClientRect().top < top - 24);
+    if (this.column.scrollHeight - this.column.scrollTop - this.column.clientHeight < 4) return undefined;
+    return all.find((x) => x.getBoundingClientRect().top > top + 24);
+  }
+}

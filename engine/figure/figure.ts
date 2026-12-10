@@ -15,6 +15,7 @@ import { join } from "node:path";
 import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/elk-api";
 import { FIELDS, parts } from "../assemble/assemble";
 import { KINDS, NAME, PLACE } from "../expand/expand";
+import { DEFS, FONT, INK, NAMEBOX, type Point, path, VARS } from "./look";
 import { esc, fields, layers, render as renderSpans, spans } from "./spans";
 import { STYLE } from "./style";
 import { viewer } from "./viewer";
@@ -35,7 +36,6 @@ const stringsOf = (passed: Record<string, unknown>) => (name: string) => (typeof
 // 取り込んだステップの中のノードの、記録に出る名前（<箱の id>__<ノードの id>。Archon の文書 reference/workflow-language.md の「Namespacing」）。
 const inner = (box: string, id: string) => `${box}__${id}`;
 type Card = { w: number; h: number; draw: (x: number, y: number, h: number) => string; dialog?: { id: string; html: string } }; // draw の h は、配置で決まった高さ（揃えて伸ばしたカードが使う）。dialog は、HTML 版でカードを押すと開く中身と、その名前
-export type Point = { x: number; y: number };
 type Aliases = Record<string, Record<string, string>>;
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when:、loop_group: など）が来たら、黙って落とさずに止め、ここを広げる。
 const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "runtime", "with", "output_format"]);
@@ -51,13 +51,7 @@ const COLOR: Record<keyof typeof KINDS, { tint: string; deep: string }> = {
   instructions: { tint: "#f59e0b", deep: "#b45309" },
   "runtime-notes": { tint: "#64748b", deep: "#475569" },
 };
-// 色の決まり。図と HTML で同じ物を使う。
-const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5", bg: "#f8fafc" }; // bg は、図の地の色
-export const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
-// 色（INK）を CSS の変数にした宣言。流れの図の HTML と、再生のページが、:root に入れる。
-export const VARS = Object.entries(INK)
-  .map(([name, color]) => `--${name}:${color}`)
-  .join(";");
+// 色（INK）、字体（FONT）、その CSS の変数（VARS）は、look.ts にある。
 const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
 const HEAD = 92; // SVG 版の、頭の見出しの高さ
@@ -205,20 +199,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
 // HTML 版の、ページの中のスクリプト。viewer.ts の関数を字にして、その場で呼ぶ形で埋める（中身の説明は、viewer.ts の頭）。
 // 字にした物は、bun が型を外して整えた形になる。bun の版（.bun-version）を上げて形が変わったら、図を作り直す。
 const VIEWER = `(${viewer.toString()})();`;
-// 線の折れ目を丸める。図の線を描く物が、同じ形で描くのに使う。
-export function path(points: Point[]): string {
-  const far = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y); // 線は縦か横なので、これが長さ
-  return points
-    .map((p, i) => {
-      const prev = points[i - 1];
-      const next = points[i + 1];
-      if (prev === undefined) return `M${p.x} ${p.y}`;
-      if (next === undefined) return `L${p.x} ${p.y}`;
-      const r = Math.min(8, far(prev, p) / 2, far(p, next) / 2); // 短い区間では、行き過ぎて戻らないように丸みを小さくする
-      return `L${p.x - Math.sign(p.x - prev.x) * r} ${p.y - Math.sign(p.y - prev.y) * r} Q${p.x} ${p.y} ${p.x + Math.sign(next.x - p.x) * r} ${p.y + Math.sign(next.y - p.y) * r}`;
-    })
-    .join(" ");
-}
+// 線の折れ目の丸め方（path）、矢じりと影（DEFS）、名前の箱の大きさ（NAMEBOX）は、図の上に重ねて描く物と同じ値で描くので、look.ts にある。
 
 const LAYOUT = {
   "elk.algorithm": "layered",
@@ -232,10 +213,7 @@ const LAYOUT = {
 
 // HTML 版の CSS。決まりは style.ts に書き、ここは、色（INK）と字体（FONT）を変数にして 1 度だけ渡す。
 const CSS = `:root{${VARS};--font:${FONT}}${STYLE}`;
-// 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。載せた箱の線の矢じり（LIT）は、HTML 版だけに入れる。
-export const DEFS =
-  `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#cbd5e1"/></marker>` +
-  '<filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter>';
+// 載せた箱の線の矢じり（LIT）は、HTML 版だけに入れる（線の矢じりとカードの影は、look.ts の DEFS）。
 const LIT = `<marker id="ar-on" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="${INK.accent}"/></marker>`;
 const PAD = 28; // 図の本体の周りの余白
 
@@ -250,8 +228,6 @@ type Spot = { id: string; x: number; y: number; w: number; h: number }; // 箱 1
 // 名前の箱の図。図の本体のワークフローのノードの箱（work を持つ箱）だけを、名前の箱（NAMEBOX）の大きさで並べ直した物と、その箱どうしの線。位置は、この図の左上が原点。
 // 呼んだワークフローの枠と中の箱、入口と返す物の札は入れない（動かしたときの形を持たない）。
 export type Compact = { w: number; h: number; boxes: Spot[]; edges: Edge[] };
-// 名前の箱の大きさの決まり。名前の字の大きさ（px）、名前の左右に空ける幅（左に印を 1 つ置ける幅）、高さ（名前の行と、その下の 1 行）。名前の箱を描く物は、同じ値で描く。
-export const NAMEBOX = { px: 11.5, side: 16, min: 64, h: 42 };
 const nameBox = (id: string) => ({ w: Math.max(NAMEBOX.min, Math.ceil(width(id, NAMEBOX.px)) + NAMEBOX.side * 2), h: NAMEBOX.h }); // 字の幅は、カードと同じ見積もり（全角 1 字、半角 0.6 字。字体の実際より広め）
 // 名前の箱の図の、配置の道具の設定。間隔を詰め（6 つが横に並ぶ段で、図を狭い欄に入る幅に近づける）、同じ箱に入る線と出る線を 1 か所にまとめる（まとめないと、8 本の線を待つ箱の上で矢じりが重なって読めなかった）。
 const COMPACT_LAYOUT = { ...LAYOUT, "elk.spacing.nodeNode": "12", "elk.layered.spacing.nodeNodeBetweenLayers": "32", "elk.layered.mergeEdges": "true" };
