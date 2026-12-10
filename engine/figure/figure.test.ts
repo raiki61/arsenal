@@ -155,6 +155,7 @@ const box = (placed: Placed, id: string) => {
   return found;
 };
 const STOPS: { name: string; change: () => void; error: string }[] = [
+  { name: "ワークフローの定義が無い", change: () => rmSync(join(repo, "weapons/outer.yaml")), error: "the workflow outer has no definition (weapons/outer.yaml) in this repository" },
   { name: "控えが無い", change: () => rmSync(join(repo, "docs/flows/outer.json")), error: "docs/flows/outer.json is missing" },
   { name: "控えが JSON として読めない", change: () => writeFileSync(join(repo, "docs/flows/outer.json"), "{"), error: SHAPE },
   { name: "控えの形が違う（線の折れ目に数でない値）", change: edit((p) => p.edges[0]?.points.push({ x: "1", y: 0 } as unknown as Point)), error: SHAPE },

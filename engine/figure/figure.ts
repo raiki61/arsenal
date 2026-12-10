@@ -366,6 +366,8 @@ function readPlaced(text: string): Placed | undefined {
 // 控えは、YAML から組む物と 1 対 1 で合うときだけ使う（箱の id が重なりなく同じ、幅が同じで高さが下回らない、呼んだワークフローの枠が同じ、線が数も含めて同じ）。合わなければ止める。
 // 読むのは配置の道具の無い所（使う人の手元）なので、止める文は英語にする。YAML から組めないとき（図にしていないキーなど）も、組む所の日本語の文を、英語の文で包んで止める。
 export function load(repo: string, workflow: string): Figure {
+  // 定義の無いワークフロー（名前を替えたか消した物）は、組めない訳を、組む所の文で包まずに言う
+  if (!existsSync(join(repo, workflowFile(workflow)))) throw new Error(`the workflow ${workflow} has no definition (${workflowFile(workflow)}) in this repository`);
   let composed: ReturnType<typeof compose>;
   try {
     composed = compose(repo, workflow);
