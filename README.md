@@ -11,7 +11,7 @@
 - `materials/`: 部品
 - `scripts/`: スクリプト（AI を呼ばない処理。例: 差分を集める `collect.ts`）
 - `tests/`: 答えの例（AI を呼ばずに配線を確かめる）
-- `aliases.yaml`: モデルの別名（ステップの `model` が指す、モデルと effort の組）
+- `aliases.yaml`: モデルの別名（ステップの `model` が指す、モデルと effort（推論の強さ）の組）
 
 `engine/`（展開、起動、つなぐコード、検査、ひな形の仕組み）は、読まなくてよい。
 
@@ -50,15 +50,17 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
    claude plugin install arsenal --marketplace raiki61/arsenal
    ```
 
-2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「arsenal で、この変更をレビューして」。「arsenal で」を付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](docs/trials.md) の検証 23）。レビューするのは、いまのブランチが基準のブランチ（リモートの既定のブランチ。ふつうは `main`）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。対象のリポジトリにリモート（`origin`）があり、その `HEAD` が基準のブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。
+2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「arsenal で、この変更をレビューして」。「arsenal で」を付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](docs/trials.md) の検証 23）。レビューするのは、いまのブランチが基準のブランチ（比べる元のブランチ。Archon が、リモート `origin` の `HEAD`（リモートの既定のブランチを指す印）の指す先から決める。ふつうは `main`）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。対象のリポジトリにリモート（`origin`）があり、`origin` の `HEAD` が実在するブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。レビューは、目を 6 つ並べる `group-findings` で動くので重い。記録の実測では、12 回で 5.5〜21 分、3.8〜37 ドル（中央は約 14 分・約 18 ドル）で、変更が大きいほど伸びる。
 
-会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。会話から使うには、会話から打つコマンドに認証が届く必要がある。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、届かない。届く形は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。届く仕組みが無ければ、下の「会話を使わずに動かす」で動かす。初めて使うときは、Claude 用のプロバイダーの導入（`provider add claude`）も、スキルが打つ。
+会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。会話から使うには、会話から打つコマンドに認証が届く必要がある。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、届かない。届く形は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。届く仕組みが無ければ、下の「会話を使わずに動かす」で動かす。初めて使うときは、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）の導入（`provider add claude`）も、スキルが打つ。
 
 新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で Archon も入れ直す。
 
 起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。いまあるワークフロー（`weapons/`）は、どれも読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。ただし、`group-findings` のセキュリティの目は、道具が差分を集めるために、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく形である（守られない物と訳は、[方式設計書](docs/design.md) の 2.8）。
 
 ### 会話を使わずに動かす
+
+Claude Code の会話を通さず、端末から起動スクリプトを直接打って動かす。
 
 ワークフローは、起動スクリプト（`engine/launch/arsenal.ts`）を通して動かす。`archon` を直接は打たない。以下の `<arsenal>` は、arsenal の場所のパスである（clone か、プラグインの入った場所。「必要なもの」を参照）。
 
@@ -68,7 +70,7 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
 bun <arsenal>/engine/launch/arsenal.ts provider add claude
 ```
 
-例として、いまのブランチの変更をレビューして、指摘を原因ごとにまとめる（`group-findings`）。レビューする対象のリポジトリの中で、次を順に打つ。
+例として、いまのブランチの変更をレビューして、指摘を原因ごとにまとめる（`group-findings`。かかる時間と費用は、上の手順 2）。レビューする対象のリポジトリの中で、次を順に打つ。
 
 1. 起動する。裏で動かし、出力の JSON から実行 ID を取る。`--no-worktree` は、いまの作業ツリーをそのまま読む指定である（「その場」で動かす。commit していない変更も入る）。
 
@@ -84,7 +86,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
    質問で止まるワークフローでは、このコマンドが質問で戻る。`workflow attention --json` で質問を取り、`workflow respond <実行 ID> <選択肢の ID> "<コメント>"` で回答して、もう一度待つ（どちらも起動スクリプトに続けて打つ）。
 
-3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。原因ごとにまとめた指摘は `result.value.units` の配列に、誤りと分かって外した指摘は `result.value.dropped` に入る（形は `components/step-judge.yaml` の `output_format`）。ほかのワークフローも同じ手順で動かす。足すオプション（`--input` など）と、返す物は、そのワークフローの定義の `description` にある。`--project-of` は、実行 ID からその実行のプロジェクトを引く指定で、付けないと失敗する。そのため、同じ実行 ID を 2 か所に渡す。
+3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。原因ごとにまとめた指摘は `result.value.units` の配列に、誤りと分かって外した指摘は `result.value.dropped` に入る（形は `components/step-judge.yaml` の `output_format`）。ほかのワークフローも同じ手順で動かす。足すオプション（`--input` など）と、返す物は、そのワークフローの定義（`weapons/<名前>.yaml`）の `description` にある。`--project-of` は、実行 ID からその実行のプロジェクトを引く指定で、付けないと失敗する。そのため、同じ実行 ID を 2 か所に渡す。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
@@ -137,7 +139,7 @@ bun run --cwd dev workflow-test  # Archon（上の「必要なもの」で入れ
 
 - 失敗の理由に `tree-state: the working tree of the target repository changed` が出る: 目が見ている間に、対象の作業ツリー（HEAD を含む）が変わった。理由の文の直し方に従う。
 
-- `group-findings` が失敗で終わる: 対象のブランチに変更が無いと、指摘 0 件ではなく失敗になる。リモートが無いか、その `HEAD` が無いブランチを指していると、基準のブランチが決まらずに失敗する。理由の文に直し方が続く（「使い方」の手順 2）。どちらかは、上の `workflow get --verbose` か `workflow logs` で理由を見ると分かる。
+- 失敗の理由が `collect:`（変更を集める所）で始まる: 対象のブランチに変更が無いと、指摘 0 件ではなく失敗になる。リモート `origin` が無いか、`origin` の `HEAD` が実在しないブランチを指していると、基準のブランチが決まらずに失敗する。失敗の理由の文に、直し方が続く。理由は、「起動した後に失敗する」の `workflow get --verbose` か `workflow logs` で見る。
 
 ## 文書
 
