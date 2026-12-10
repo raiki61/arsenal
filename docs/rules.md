@@ -234,7 +234,7 @@ arsenal の前に作ったワークフローの仕組み（以下、旧ファク
 
 出来合いの道具の検査は、ファイルの種類ごとに、次の設定が正本である。何を見て何を外したかと、その理由は、設定に書いてある。
 
-- TypeScript: 整形と静的検査は `biome.jsonc`（Biome）、型検査は `tsconfig.json`（`tsc`）、テストは `bun test`。自作の検査の定義（下の `rules`）の必須の欄が欠けると、型検査で失敗する
+- TypeScript: 整形と静的検査は `biome.jsonc`（Biome。推奨の外から、関数の複雑さと長さ、型を見る規則、import の輪を足した）、型検査は `tsconfig.json`（`tsc`）、テストは `bun test`。自作の検査の定義（下の `rules`）の必須の欄が欠けると、型検査で失敗する
 - JSON: 整形と静的検査は `biome.jsonc`
 - YAML: 整形と、重複したキーは `biome.jsonc`。ワークフロー、ステップ、答えの例の形は、起動のときの展開が止める（[起動スクリプトの仕様](specs/launch.md) の 3 章）
 - Markdown: 整形は `biome.jsonc`、書式とリンク切れは `.rumdl.toml`（rumdl）。部品（`materials/`）も対象である

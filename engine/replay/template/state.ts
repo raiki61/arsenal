@@ -31,28 +31,37 @@ export const clockOf = (total: number) => (ms: number) => {
 export function pace(steps: Step[], total: number) {
   const items = steps.flatMap((n) => n.items);
   const marks = [...new Set([0, total, ...items.map((it) => it.t), ...steps.flatMap((n) => (n.state === "waiting" ? [] : "to" in n ? [n.from, n.to] : [n.from]))])].sort((a, b) => a - b);
+  const dwell = dwellAt(items);
+  const vAt = [0];
+  for (let i = 1; i < marks.length; i++) vAt.push((vAt[i - 1] ?? 0) + Math.min((marks[i] ?? 0) - (marks[i - 1] ?? 0), PLAY.maxGapMs) + (dwell.get(marks[i - 1] ?? 0) ?? 0));
+  const VT = Math.max(1, vAt.at(-1) ?? 1);
+  return { VT, toV: (t: number) => lerp(marks, vAt, t), toT: (v: number) => lerp(vAt, marks, v), squeezed: squeezedOf(marks, vAt, VT) };
+}
+// 発言の所で止まる長さ（時刻ごと。同じ時刻に発言が重なれば、長いほう）
+const dwellAt = (items: Item[]) => {
   const dwell = new Map<number, number>();
   for (const it of items)
     if (it.k === "say" || it.k === "reply" || it.k === "answer")
       dwell.set(it.t, Math.max(dwell.get(it.t) ?? 0, Math.min(PLAY.readMaxMs, PLAY.readBaseMs + JSON.stringify(it).length * PLAY.readPerCharMs)));
-  const vAt = [0];
-  for (let i = 1; i < marks.length; i++) vAt.push((vAt[i - 1] ?? 0) + Math.min((marks[i] ?? 0) - (marks[i - 1] ?? 0), PLAY.maxGapMs) + (dwell.get(marks[i - 1] ?? 0) ?? 0));
-  const VT = Math.max(1, vAt.at(-1) ?? 1);
-  const lerp = (xs: number[], ys: number[], x: number) => {
-    if (xs.length < 2) return ys[0] ?? 0;
-    let i = 1;
-    while (i < xs.length - 1 && (xs[i] ?? 0) < x) i++;
-    const [a, b, ya, yb] = [xs[i - 1] ?? 0, xs[i] ?? 0, ys[i - 1] ?? 0, ys[i] ?? 0];
-    return b === a ? yb : ya + (yb - ya) * Math.min(1, Math.max(0, (x - a) / (b - a)));
-  };
-  // 縮めた間のうち、PLAY.squeezedLabelMs より長い物。at は、帯の左からの位置（%）、ms は、縮める前の長さ
+  return dwell;
+};
+// xs と ys の対応の、x での値（間は直線で結ぶ）
+const lerp = (xs: number[], ys: number[], x: number) => {
+  if (xs.length < 2) return ys[0] ?? 0;
+  let i = 1;
+  while (i < xs.length - 1 && (xs[i] ?? 0) < x) i++;
+  const [a, b, ya, yb] = [xs[i - 1] ?? 0, xs[i] ?? 0, ys[i - 1] ?? 0, ys[i] ?? 0];
+  return b === a ? yb : ya + (yb - ya) * Math.min(1, Math.max(0, (x - a) / (b - a)));
+};
+// 縮めた間のうち、PLAY.squeezedLabelMs より長い物。at は、帯の左からの位置（%）、ms は、縮める前の長さ
+const squeezedOf = (marks: number[], vAt: number[], VT: number) => {
   const squeezed: { at: number; ms: number }[] = [];
   for (let i = 1; i < marks.length; i++) {
     const gap = (marks[i] ?? 0) - (marks[i - 1] ?? 0);
     if (gap > PLAY.squeezedLabelMs) squeezed.push({ at: (((vAt[i - 1] ?? 0) + ((vAt[i] ?? 0) - (vAt[i - 1] ?? 0)) / 2) / VT) * 100, ms: gap });
   }
-  return { VT, toV: (t: number) => lerp(marks, vAt, t), toT: (v: number) => lerp(vAt, marks, v), squeezed };
-}
+  return squeezed;
+};
 
 // ---- ステップの、時刻から決まる状態 ----
 export type Mode = "wait" | "run" | "done" | "fail" | "skip";

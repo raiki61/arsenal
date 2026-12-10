@@ -59,29 +59,35 @@ export function readRows(text: string): Row[] {
   const rows = text
     .split("\n")
     .filter((line) => line.trim() !== "")
-    .map((line): Row => {
-      const x = json(line, "a line of workflow logs");
-      if (!isObj(x) || typeof x.type !== "string" || typeof x.ts !== "string" || Number.isNaN(Date.parse(x.ts))) throw changed("a line of workflow logs has no type or ts");
-      if (x.step !== undefined && typeof x.step !== "string") throw changed("a line of workflow logs has a step that is not text");
-      if (x.type === "assistant" || x.type === "tool") throw new Stop("this run was recorded before Archon wrote provider_event lines, so the replay cannot tell which step each AI event belongs to");
-      const invocation = isObj(x.execution) && isObj(x.execution.invocation) ? x.execution.invocation : {};
-      const origin = isObj(x.execution) && isObj(x.execution.binding) ? x.execution.binding.sessionOrigin : undefined;
-      if (origin !== undefined && !among(ORIGINS, origin)) throw changed("a line of workflow logs has an unknown sessionOrigin");
-      const event = x.type === "provider_event" ? readEvent(x.event) : undefined;
-      return {
-        type: among(TYPES, x.type) ? x.type : "other",
-        ts: x.ts,
-        ...(typeof x.step === "string" ? { step: x.step } : {}),
-        ...(typeof x.error === "string" ? { error: x.error } : {}),
-        ...(x.cause !== undefined ? { cause: x.cause } : {}),
-        ...(typeof x.cost_usd === "number" ? { cost_usd: x.cost_usd } : {}),
-        nested: someIn(invocation.loopPath) || someIn(invocation.fanOutPath),
-        ...(origin === undefined ? {} : { origin }),
-        ...(event === undefined ? {} : { event }),
-      };
-    });
+    .map(readRow);
   if (rows[0]?.type !== "workflow_start") throw changed("workflow logs does not begin with workflow_start");
   return rows;
+}
+// 記録の 1 行
+function readRow(line: string): Row {
+  const x = json(line, "a line of workflow logs");
+  if (!isObj(x) || typeof x.type !== "string" || typeof x.ts !== "string" || Number.isNaN(Date.parse(x.ts))) throw changed("a line of workflow logs has no type or ts");
+  if (x.step !== undefined && typeof x.step !== "string") throw changed("a line of workflow logs has a step that is not text");
+  if (x.type === "assistant" || x.type === "tool") throw new Stop("this run was recorded before Archon wrote provider_event lines, so the replay cannot tell which step each AI event belongs to");
+  const execution = readExecution(x.execution);
+  const event = x.type === "provider_event" ? readEvent(x.event) : undefined;
+  return {
+    type: among(TYPES, x.type) ? x.type : "other",
+    ts: x.ts,
+    ...(typeof x.step === "string" ? { step: x.step } : {}),
+    ...(typeof x.error === "string" ? { error: x.error } : {}),
+    ...(x.cause !== undefined ? { cause: x.cause } : {}),
+    ...(typeof x.cost_usd === "number" ? { cost_usd: x.cost_usd } : {}),
+    ...execution,
+    ...(event === undefined ? {} : { event }),
+  };
+}
+// 行の execution のうち、読む所（Row の nested と origin）
+function readExecution(execution: unknown): Pick<Row, "nested" | "origin"> {
+  const invocation = isObj(execution) && isObj(execution.invocation) ? execution.invocation : {};
+  const origin = isObj(execution) && isObj(execution.binding) ? execution.binding.sessionOrigin : undefined;
+  if (origin !== undefined && !among(ORIGINS, origin)) throw changed("a line of workflow logs has an unknown sessionOrigin");
+  return { nested: someIn(invocation.loopPath) || someIn(invocation.fanOutPath), ...(origin === undefined ? {} : { origin }) };
 }
 // 中身のある並びか
 const someIn = (y: unknown) => Array.isArray(y) && y.length > 0;
@@ -102,7 +108,10 @@ export function readEvent(e: unknown): Event | undefined {
   if (type === "agent_message_chunk") return { k: "said", text: str("text") };
   if (type === "warning") return { k: "warning", code: str("code"), message: str("message") };
   if (type !== "subtask" || typeof e.parentToolCallId !== "string") return undefined;
-  const id = e.parentToolCallId;
+  return readSubtask(e.parentToolCallId, e, str);
+}
+// subtask の出来事。id は、頼んだ呼び出しの id。str は、出来事の文字の欄を読む物（無ければ止める）
+function readSubtask(id: string, e: Record<string, unknown>, str: (key: string) => string): Event | undefined {
   if (e.status === "started") return { k: "sub", id, status: "started" };
   if (e.status === "running") return { k: "sub", id, status: "running", ...(typeof e.lastToolName === "string" ? { last: e.lastToolName } : {}) };
   if (e.status === "completed") return { k: "sub", id, status: "completed", summary: str("summary") };

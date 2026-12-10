@@ -62,12 +62,33 @@ export function panZoom(stage: HTMLElement, layer: HTMLElement | SVGElement, sho
     },
     { passive: false },
   );
+  grabToMove(stage, () => view, move);
+
+  return {
+    // いまの見え方
+    view: () => view,
+    // 読み手が図を動かしたか（全体が入る値にした後に、つかむ、ホイール、zoom で動かしたか）
+    touched: () => touched,
+    // 全体が入る値（fitView で決めた物）にし、動かしていない印に戻す
+    fit(next: View) {
+      touched = false;
+      show(next);
+    },
+    // 欄の真ん中を動かさずに、倍率を k にする（拡大と縮小のボタン）
+    zoom(k: number) {
+      move(zoomAt(view, stage.clientWidth / 2, stage.clientHeight / 2, k));
+    },
+  };
+}
+
+// stage をつかんで動かす。now は、いまの見え方を返す物。move は、読み手が動かした見え方で呼ぶ物
+function grabToMove(stage: HTMLElement, now: () => View, move: (next: View) => void) {
   // つかむ。押した所から ZOOM.drag を超えて動いたら、つかんで動かしたと見て、図を指に付ける
   let grab: { x: number; y: number; sx: number; sy: number } | null = null;
   let moved = false;
   stage.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
-    grab = { x: e.clientX - view.ox, y: e.clientY - view.oy, sx: e.clientX, sy: e.clientY };
+    grab = { x: e.clientX - now().ox, y: e.clientY - now().oy, sx: e.clientX, sy: e.clientY };
     moved = false;
   });
   window.addEventListener("pointermove", (e) => {
@@ -76,7 +97,7 @@ export function panZoom(stage: HTMLElement, layer: HTMLElement | SVGElement, sho
       moved = true;
       stage.classList.add("drag");
     }
-    if (moved) move({ k: view.k, ox: e.clientX - grab.x, oy: e.clientY - grab.y });
+    if (moved) move({ k: now().k, ox: e.clientX - grab.x, oy: e.clientY - grab.y });
   });
   // 離したか、途中で切れたとき（指の動きをブラウザが引き取ったときなど）は、つかむのをやめる。
   // つかんで動かした後の押しは、離したのと同じ動きの中で届くので、その間だけ、ページの全部の手前で止める（d3-drag と同じ形）
@@ -94,20 +115,4 @@ export function panZoom(stage: HTMLElement, layer: HTMLElement | SVGElement, sho
   };
   window.addEventListener("pointerup", end);
   window.addEventListener("pointercancel", end);
-
-  return {
-    // いまの見え方
-    view: () => view,
-    // 読み手が図を動かしたか（全体が入る値にした後に、つかむ、ホイール、zoom で動かしたか）
-    touched: () => touched,
-    // 全体が入る値（fitView で決めた物）にし、動かしていない印に戻す
-    fit(next: View) {
-      touched = false;
-      show(next);
-    },
-    // 欄の真ん中を動かさずに、倍率を k にする（拡大と縮小のボタン）
-    zoom(k: number) {
-      move(zoomAt(view, stage.clientWidth / 2, stage.clientHeight / 2, k));
-    },
-  };
 }

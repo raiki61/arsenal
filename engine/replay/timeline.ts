@@ -162,20 +162,27 @@ function place(pass: Pass, row: Row, name: string, t: number) {
   const { items } = step;
   const from = step.state === "waiting" ? t : step.from;
   if (row.type === "node_start") begin(pass, at, row, name, t, from);
-  else if (row.type === "node_complete") {
-    // 取り込んだステップは、返すノードが済んだときに済む（部品を並べるノードが済んでも、まだ動いている）
-    if (name === exit) change(slot, { state: step.state === "failed" ? "failed" : "done", from, to: t });
-  } else if (row.type === "node_error") {
+  else if (row.type === "node_complete") complete(at, name, t, from);
+  else if (row.type === "node_error") {
     change(slot, { state: "failed", from, to: t });
     items.push({ t, k: "error", node: name, ...(row.error === undefined ? {} : { error: row.error }) });
-  } else if (row.type === "node_skipped") {
-    // 待っている箱か、中のノードが済んだ後に、返すノードが飛ばされた箱を、飛ばしにする
-    if (step.state === "waiting" || (name === exit && step.state === "running")) {
-      change(slot, { state: "skipped", from });
-      items.push({ t, k: "skipped", cause: row.cause ?? null });
-    }
-  } else if (row.type === "exec_output" && name === exit) items.push(scriptOutput(pass.outputs.get(name), t));
+  } else if (row.type === "node_skipped") skip(at, row, name, t, from);
+  else if (row.type === "exec_output" && name === exit) items.push(scriptOutput(pass.outputs.get(name), t));
   else if (row.event !== undefined) aiEvent(pass, name, exit, row.event, t, items);
+}
+
+// 記録のノードが済んだ。取り込んだステップは、返すノードが済んだときに済む（部品を並べるノードが済んでも、まだ動いている）
+function complete({ slot, exit }: Owner, name: string, t: number, from: number) {
+  if (name === exit) change(slot, { state: slot.step.state === "failed" ? "failed" : "done", from, to: t });
+}
+
+// 記録のノードが飛ばされた。待っている箱か、中のノードが済んだ後に、返すノードが飛ばされた箱を、飛ばしにする
+function skip({ slot, exit }: Owner, row: Row, name: string, t: number, from: number) {
+  const { state, items } = slot.step;
+  if (state === "waiting" || (name === exit && state === "running")) {
+    change(slot, { state: "skipped", from });
+    items.push({ t, k: "skipped", cause: row.cause ?? null });
+  }
 }
 
 // スクリプトの出力。記録の行では末尾だけに切れている（Archon の文書 guides/script-nodes.md）ので、実行の要約の全文（found）から作る
@@ -223,11 +230,15 @@ function aiCall(pass: Pass, path: string, exit: string, e: Extract<Event, { k: "
     const final = pass.outputs.get(exit)?.value;
     items.push({ t, k: "answer", value: e.raw, ...(exit !== path ? { used: false } : final === undefined ? {} : { used: Bun.deepEquals(final, e.raw) }) });
   } else {
-    const [only] = live;
     // 下の subtask の running で、持ち主が分かれば付け直す
-    const who = live.length === 1 && only !== undefined && pass.subs.sole.has(only) ? { sub: only } : live.length > 0 ? ("unsure" as const) : ("ai" as const);
-    items.push({ t, k: "tool", name, line: call.line, who });
+    items.push({ t, k: "tool", name, line: call.line, who: caller(pass, live) });
   }
+}
+
+// ツールの呼び出しの、呼んだ者。live は、その記録のノードの、動いているサブエージェント
+function caller(pass: Pass, live: string[]): Extract<Item, { k: "tool" }>["who"] {
+  const [only] = live;
+  return live.length === 1 && only !== undefined && pass.subs.sole.has(only) ? { sub: only } : live.length > 0 ? "unsure" : "ai";
 }
 
 // サブエージェントの出来事 1 つ。live は、その記録のノードの、動いているサブエージェント
