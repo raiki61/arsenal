@@ -1,10 +1,11 @@
-// 流れの図の、組む関数（build）のテスト。一時のリポジトリに小さなワークフローを置いて組み、箱と線の数と対応、呼んだワークフローの枠、止まる所を見る。
-// 位置の値（配置の道具が決める物）と、描いた字（docs/flows/ の図と check の突き合わせが見る）は、ここでは見ない。
+// 流れの図の、組む関数（build）と、位置の控えから組む関数（load）のテスト。一時のリポジトリに小さなワークフローを置いて組み、箱と線の数と対応、呼んだワークフローの枠、止まる所を見る。
+// 控えのファイル（docs/flows/<名前>.json）は、書いた物から load が同じ図を組むことと、止まる所と、check が余った控えを見つけることを見る。
+// 位置の値（配置の道具が決める物）と、描いた SVG と HTML の字（docs/flows/ の図と check の突き合わせが見る）は、ここでは見ない。
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { build, type Figure, figures, load } from "./figure";
+import { build, type Figure, figures, load, type Placed } from "./figure";
 
 let repo: string;
 
@@ -91,10 +92,10 @@ test("箱は枠の中に、線の端は箱の縁に収まる", async () => {
   for (const box of figure.boxes.filter((b) => b.id.startsWith("call/"))) {
     expect(box.x).toBeGreaterThanOrEqual(frame.x);
     expect(box.y).toBeGreaterThanOrEqual(frame.y);
-    expect(box.x + box.w).toBeLessThanOrEqual(frame.x + frame.w);
+    expect(box.x + box.card.w).toBeLessThanOrEqual(frame.x + frame.w);
     expect(box.y + box.h).toBeLessThanOrEqual(frame.y + frame.h);
   }
-  const area = new Map([...figure.boxes, ...figure.frames].map((b) => [b.id, b]));
+  const area = new Map([...figure.boxes.map((b) => ({ ...b, w: b.card.w })), ...figure.frames].map((b) => [b.id, b]));
   const near = (id: string, p: { x: number; y: number }) => {
     const b = area.get(id);
     if (b === undefined) throw new Error(`${id} が無い`);
@@ -125,11 +126,49 @@ test("呼んだワークフローが無いときと、呼び出しが輪のと�
   await expect(build(repo, "outer")).rejects.toThrow("outer: 呼んだワークフロー inner（weapons/inner.yaml）が無い");
 });
 
-test("組んだ位置の控えから、配置の道具を使わずに、同じ図を組む。控えが YAML と合わなければ止める", async () => {
+test("組んだ位置の控えから、配置の道具を使わずに、同じ図を組む", async () => {
   await figures(repo, false); // 控え（docs/flows/<名前>.json）を書く
-  const strip = (figure: Figure) => ({ ...figure, boxes: figure.boxes.map(({ card, ...box }) => ({ ...box, w: card.w })) });
+  const strip = (figure: Figure) => ({ ...figure, boxes: figure.boxes.map(({ card: _, ...box }) => box) });
   expect(strip(load(repo, "outer"))).toEqual(strip(await build(repo, "outer")));
-  put("weapons/outer.yaml", OUTER.replace("    depends_on: [call, side]\n", "    depends_on: [call]\n"));
-  expect(() => load(repo, "outer")).toThrow("docs/flows/outer.json does not match the workflow definition");
   expect(readFileSync(join(repo, "docs/flows/inner.json"), "utf8").endsWith("\n")).toBe(true);
+});
+
+// 控えが YAML から組む物と 1 対 1 で合わないときと、YAML から組めないときは、止める。change は、控えを書いた後の一時のリポジトリを変える。
+const STALE = "docs/flows/outer.json does not match the workflow definition";
+const edit = (change: (placed: Placed) => void) => () => {
+  const file = join(repo, "docs/flows/outer.json");
+  const placed = JSON.parse(readFileSync(file, "utf8")) as Placed;
+  change(placed);
+  writeFileSync(file, JSON.stringify(placed));
+};
+const box = (placed: Placed, id: string) => {
+  const found = placed.boxes.find((b) => b.id === id);
+  if (found === undefined) throw new Error(`${id} が無い`);
+  return found;
+};
+const STOPS: { name: string; change: () => void; error: string }[] = [
+  { name: "控えが無い", change: () => rmSync(join(repo, "docs/flows/outer.json")), error: "docs/flows/outer.json is missing" },
+  { name: "線が YAML と違う", change: () => put("weapons/outer.yaml", OUTER.replace("    depends_on: [call, side]\n", "    depends_on: [call]\n")), error: STALE },
+  { name: "線が 1 本多い", change: edit((p) => p.edges.push(p.edges[0] ?? { from: "", to: "", points: [] })), error: STALE },
+  { name: "箱の幅が違う", change: edit((p) => (box(p, "side").w += 1)), error: STALE },
+  { name: "箱の高さが、カードの中身より低い", change: edit((p) => (box(p, "side").h = 1)), error: STALE },
+  { name: "箱の id が重なる", change: edit((p) => p.boxes.splice(0, 1, { ...box(p, "side") })), error: STALE },
+  { name: "呼んだワークフローの枠が違う", change: edit((p) => (p.frames[0] = { ...(p.frames[0] ?? { id: "", x: 0, y: 0, w: 0, h: 0 }), workflow: "other" })), error: STALE },
+  {
+    name: "YAML に、図にしていないキーがある",
+    change: () => put("weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    when: "true"\n')),
+    error: "the flow figure of outer cannot be built from its current definition",
+  },
+];
+for (const { name, change, error } of STOPS)
+  test(`控えから組めないときは止める: ${name}`, async () => {
+    await figures(repo, false);
+    change();
+    expect(() => load(repo, "outer")).toThrow(error);
+  });
+
+test("check は、ワークフローの無い控えを、違う図として返す", async () => {
+  await figures(repo, false);
+  put("docs/flows/gone.json", "{}\n");
+  expect(await figures(repo, true)).toEqual(["docs/flows/gone.json"]);
 });

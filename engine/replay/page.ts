@@ -1,13 +1,15 @@
 // 実行の再生のページ。流れの図（組んだ図の本体の SVG）と、ステップごとの出来事の並び（timeline.ts）と、ページの中のスクリプト（player.ts）を、1 枚の HTML にする。
 // HTML は 1 枚で完結させる（ほかのファイルを読まない）。VS Code のビューアは body の中身を div で包み、body に左右の余白を持つので、画面の枠（#app）は、body の高さにも 100vw × 100vh にも頼らず、窓に固定する（100vw にすると、余白の分だけ右が切れた）。
-// 会話の列は 1 列にし、送り手は左の欄の印で分ける（W はワークフロー、AI は AI、番号の丸は sub-agent）。色は 1 つの意味に 1 つにする: ワークフローが送った物は薄い藍、ほかのステップから入れた値は琥珀、AI は灰青（slate）、答えは緑（緑は答えと済みにだけ使う）。
-// 左は、図を上に寄せ、その下にステップの一覧を置く。縮めて図の字が読めないときは、箱に名前だけの札を重ね、札が重なるときは、図をしまわずに点だけにする（どれもオーナーが試作を見て決めた）。
+// 会話の列は 1 列にし、送り手は左の欄の印で分ける（W はワークフロー、AI は AI、番号の丸は sub-agent）。色は 1 つの意味に 1 つにする: ワークフローが送った物は薄い藍、ほかのステップから入れた値は琥珀、AI は灰青（slate）、答えは緑（緑は答えと済みと、差分の足した行にだけ使う）。
+// 左は、図を上に寄せ、その下にステップの一覧を置く。縮めて図の字が読めないときは、箱に名前の札を重ね（箱が広ければ、札に経過の時間か届いた入力の数も出す）、札が重なるときは、図をしまわずに点だけにする（どれもオーナーが試作を見て決めた）。
 // 字は切らず、畳まない（オーナーの決め）。狭い所では、折り返すか、次の行へ送る。
-// 画面の字は英語にする（skill、sub-agent などの語はそのまま）。
+// ページの操作と説明の字は英語にする（skill、sub-agent などの語はそのまま）。埋めた流れの図は、図の日本語の字のまま。
+// HTML に入る物: 組み直した実行の記録の全部（AI に渡した文、答え、スクリプトの出力、サブエージェントへの頼みと返事、ツールの失敗の文、ツールの呼び出しごとに引数 1 つ）。ホームのパスは ~ に縮める（tilde）。実行に渡した入力の値は、文に入った所のほかには入れない。
 // 入れた日: 2026-12-10
-// 外す条件: 実行の再生（engine/replay/）を外すとき。
+// 外す条件: replay.ts の頭と同じ。
 import { homedir } from "node:os";
-import { type Figure, FONT, INK, stage } from "../figure/figure";
+import { type Figure, FONT, INK, spot, stage } from "../figure/figure";
+import { esc } from "../figure/spans";
 import { type Data, player } from "./player";
 import type { Timeline } from "./timeline";
 
@@ -16,19 +18,23 @@ const PLAYER = `(${player.toString()})();`;
 
 // 記録の字の中の、ホームのパスを ~ に縮める（例: /home/<名前>/.arsenal/… → ~/.arsenal/…）。HTML は人に渡せる 1 枚なので、使う人の名前を出さない。
 // 縮めるのは表示のためだけで、記録の字を置き換えるのはこれだけにする（ほかの字は変えない）。パスの区切りの前か、パスに使う字の続かない所にあるホームだけを縮める（/home/ab が /home/abc を縮めない）。
+// 記録の字には、JSON の字のまま入った物（スクリプトの出力など）があるので、JSON の中の形（\ が \\ になる）も縮める。Windows のホーム（\ を含む）は、/ で書いた形も縮める。ホームが空か区切りだけなら、何もしない。
 export function tilde<T>(value: T, home: string): T {
-  const walk = (x: unknown): unknown => {
-    if (typeof x === "string") {
-      let out = "";
-      let from = 0;
-      for (let at = x.indexOf(home); at >= 0; at = x.indexOf(home, at + home.length)) {
-        const next = x[at + home.length];
-        if (next !== undefined && /[\w.-]/.test(next)) continue;
-        out += `${x.slice(from, at)}~`;
-        from = at + home.length;
-      }
-      return out + x.slice(from);
+  if (home.replace(/[\\/]/g, "") === "") return value;
+  const forms = [...new Set([home, JSON.stringify(home).slice(1, -1), ...(home.includes("\\") ? [home.replaceAll("\\", "/")] : [])])].sort((a, b) => b.length - a.length);
+  const shrink = (x: string, form: string) => {
+    let out = "";
+    let from = 0;
+    for (let at = x.indexOf(form); at >= 0; at = x.indexOf(form, at + form.length)) {
+      const next = x[at + form.length];
+      if (next !== undefined && /[\w.-]/.test(next)) continue;
+      out += `${x.slice(from, at)}~`;
+      from = at + form.length;
     }
+    return out + x.slice(from);
+  };
+  const walk = (x: unknown): unknown => {
+    if (typeof x === "string") return forms.reduce(shrink, x);
     if (Array.isArray(x)) return x.map(walk);
     if (typeof x === "object" && x !== null) return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v)]));
     return x;
@@ -39,12 +45,11 @@ export function tilde<T>(value: T, home: string): T {
 export function page(figure: Figure, timeline: Timeline): string {
   const data: Data = {
     timeline: tilde(timeline, homedir()),
-    boxes: figure.boxes.map(({ id, x, y, w, h }) => ({ id, x, y, w, h })),
-    edges: figure.edges.map(({ from, to, points }) => ({ from, to, points })),
+    boxes: figure.boxes.map(spot),
+    edges: figure.edges,
   };
   // データは、スクリプトとして動かない JSON の入れ物に入れる。< を逃がして、記録の字が入れ物を閉じないようにする。
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
-  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
   return [
     "<!doctype html>",
     '<html lang="en">',
@@ -75,10 +80,10 @@ export function page(figure: Figure, timeline: Timeline): string {
 
 // ページの CSS。1 行に 1 つの決まりを書く。
 const STYLE = [
-  // 色と字体は、流れの図と同じ物を引く（INK と FONT）。再生にだけ要る色（地、済み、注意）と、等幅の字体は、ここに足す。
+  // 色と字体は、流れの図と同じ物を引く（INK と FONT）。再生にだけ要る色（済み、注意）と、等幅の字体は、ここに足す。
   `:root{${Object.entries(INK)
     .map(([name, color]) => `--${name}:${color}`)
-    .join(";")};--bg:#f8fafc;--ok:#059669;--warn:#b45309;--mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,"Noto Sans Mono",monospace}`,
+    .join(";")};--ok:#059669;--warn:#b45309;--mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,"Noto Sans Mono",monospace}`,
   "*{box-sizing:border-box}",
   "html,body{margin:0;overflow:hidden}",
   `body{font-family:${FONT};color:var(--strong);background:var(--bg)}`,
@@ -100,7 +105,7 @@ const STYLE = [
   "#stage.drag{cursor:grabbing}",
   "#world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}",
   "#world svg{display:block}",
-  ".veil{fill:#f8fafc;opacity:.62;transition:opacity .6s;pointer-events:none}",
+  ".veil{fill:var(--bg);opacity:.62;transition:opacity .6s;pointer-events:none}",
   ".veil.off{opacity:0}",
   ".glow{fill:none;stroke:var(--accent);stroke-width:3;vector-effect:non-scaling-stroke;opacity:0;pointer-events:none;transition:opacity .3s}",
   ".glow.run{opacity:1;animation:pulse 1.6s ease-in-out infinite}",

@@ -1,22 +1,22 @@
 // 実行の再生の、出来事の並び（timeline）のテスト。一時のリポジトリに小さなワークフローを置き、Archon の実行の要約と記録の小さな見本を手で作って渡す。
 // 見本の形は、Archon v0.18.0 の workflow get --json --verbose と workflow logs の実物から、読む所だけを残した物（検証記録の検証 26）。
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { type Row, type Run, timeline } from "./timeline";
+import { type Row, type Run, readRows, readRun, timeline } from "./timeline";
 
 let repo: string;
 const put = (file: string, body: string) => {
   mkdirSync(dirname(join(repo, file)), { recursive: true });
   writeFileSync(join(repo, file), body);
 };
-// スクリプト collect の後に、ステップ step-a を取り込んだ look が動く。look は、collect の出力とワークフローの入力 goal を、入力 input で受け取る。
+// スクリプト collect の後に、ステップ step-a を取り込んだ look が動く。look は、collect の出力とワークフローの入力 goal を、入力 input で受け取る。入力 goal の既定の値は "by default"。
 beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), "timeline-"));
   put(
     "weapons/w.yaml",
-    'name: w\ninputs: { goal: {} }\nnodes:\n  - id: collect\n    script: collect\n  - id: look\n    include: step-a\n    depends_on: [collect]\n    with: { input: "goal $INPUTS.goal\\ndiff $collect.output" }\n',
+    'name: w\ninputs: { goal: { default: "by default" } }\nnodes:\n  - id: collect\n    script: collect\n  - id: look\n    include: step-a\n    depends_on: [collect]\n    with: { input: "goal $INPUTS.goal\\ndiff $collect.output" }\n',
   );
   put(
     "components/step-a.yaml",
@@ -58,7 +58,8 @@ const answer = (s: number, value: unknown) => event(s, "look__run", { type: "too
 
 test("成功した実行: 箱ごとに出来事を並べ、AI に渡した文を、実行の値で切らずに組み直す", () => {
   const tl = timeline(repo, "r1", run(), rows([event(3, "look__run", { type: "agent_message_chunk", text: "reading" }), answer(8, ANSWER)]));
-  expect(tl).toMatchObject({ workflow: "w", run: "r1", status: "completed", total: 9000, cost: 0.5, inputs: { goal: "fix it" } });
+  expect(tl).toMatchObject({ workflow: "w", run: "r1", status: "completed", total: 9000, cost: 0.5 });
+  expect(Object.hasOwn(tl, "inputs")).toBe(false); // 実行に渡した入力は、文に入った所のほかには、ページに入れない
   const [collect, look] = tl.steps;
   expect(collect).toMatchObject({ id: "collect", kind: "exec", state: "done", from: 0, to: 1000 });
   expect(collect?.items).toEqual([{ t: 1000, k: "out", text: LONG }]); // 記録の行ではなく、実行の要約の全文
@@ -69,25 +70,54 @@ test("成功した実行: 箱ごとに出来事を並べ、AI に渡した文を
     t: 2000,
     k: "prompt",
     parts: [
-      { text: "do B", ref: "$assemble.output.prompt" },
+      { ref: "$assemble.output.prompt", text: "do B" },
       { text: "\n# input\n" },
       { text: "goal " },
-      { text: "fix it", ref: "$INPUTS.goal" },
+      { ref: "$INPUTS.goal", text: "fix it" },
       { text: "\ndiff " },
-      { text: LONG, ref: "$collect.output" },
+      { ref: "$collect.output", text: LONG },
       { text: "\n" },
     ],
   });
   expect(look?.items.at(-1)).toEqual({ t: 8000, k: "answer", value: ANSWER, used: true });
 });
 
-test("記録の側で切れた値と、記録に無い値には、印を付ける", () => {
+const refs = (tl: ReturnType<typeof timeline>, step = 1) => {
+  const prompt = tl.steps[step]?.items.find((item) => item.k === "prompt");
+  return prompt?.k === "prompt" ? prompt.parts.filter((p) => "ref" in p && p.ref !== "$assemble.output.prompt") : [];
+};
+test("記録の側で切れた値には印を付け、渡されなかった入力には、定義の既定の値を入れる", () => {
   const cut = run({ metadata: {}, nodes: [{ nodeId: "collect", state: "completed", output: "tail", outputTruncated: true }, ...run().nodes.slice(1)] });
-  const prompt = timeline(repo, "r", cut, rows([])).steps[1]?.items.find((item) => item.k === "prompt");
-  expect(prompt?.k === "prompt" && prompt.parts.filter((p) => p.ref !== undefined && p.ref !== "$assemble.output.prompt")).toEqual([
-    { text: "$INPUTS.goal", ref: "$INPUTS.goal", missing: true },
-    { text: "tail", ref: "$collect.output", truncated: true },
+  expect(refs(timeline(repo, "r", cut, rows([])))).toEqual([
+    { ref: "$INPUTS.goal", text: "by default" },
+    { ref: "$collect.output", text: "tail", truncated: true },
   ]);
+});
+
+test("記録から分からない物は、空や「使わなかった」にせず、分からないと印を付ける", () => {
+  put(
+    "weapons/w.yaml",
+    readFileSync(join(repo, "weapons/w.yaml"), "utf8").replace(' { default: "by default" }', " {}").replace("diff $collect.output", "diff $collect.output.files in $ARTIFACTS_DIR"),
+  );
+  const cut = run({ metadata: {}, nodes: [{ nodeId: "collect", state: "completed", output: '{"fi', outputTruncated: true }] }); // look__run の出力も無い
+  const tl = timeline(repo, "r", cut, rows([answer(8, ANSWER)]));
+  expect(refs(tl)).toEqual([
+    { ref: "$INPUTS.goal", missing: true },
+    { ref: "$collect.output.files", missing: true, truncated: true },
+    { ref: "$ARTIFACTS_DIR", missing: true },
+  ]);
+  expect(tl.steps[1]?.items.at(-1)).toEqual({ t: 8000, k: "answer", value: ANSWER }); // 使ったかは決められない
+  const none = timeline(repo, "r", run({ nodes: [] }), rows([]));
+  expect(none.steps[0]?.items).toEqual([{ t: 1000, k: "out", missing: true }]);
+  expect(timeline(repo, "r", run(), []).started).toBeUndefined();
+});
+
+test("取り込んだステップは、返すノードが済んだときに済み、返すノードが飛ばされたら飛ばしになる", () => {
+  const head = rows([]).slice(0, 7); // look__assemble が済むまで
+  const look = (more: Row[]) => timeline(repo, "r", run({ status: "running" }), [...head, ...more]).steps[1];
+  expect(look([])).toMatchObject({ state: "running", from: 1000 });
+  expect(look([{ type: "node_skipped", ts: at(2), step: "look__run", cause: { kind: "when" } }])).toMatchObject({ state: "skipped", from: 1000 });
+  expect(look([{ type: "node_error", ts: at(2), step: "look__run", error: "boom" }])).toMatchObject({ state: "failed", from: 1000, to: 2000 });
 });
 
 test("失敗した実行: 失敗した箱と、飛ばされた箱と、失敗の訳を出す", () => {
@@ -118,26 +148,26 @@ test("答えを 2 回出した AI: どちらも出し、ワークフローが使
   ]);
 });
 
-test("下請けのある実行: 頼みと返事を対にし、返事は 1 度だけ出し、ツールの呼び出しの持ち主を付ける", () => {
+test("サブエージェントのある実行: 頼みと返事を対にし、返事は 1 度だけ出し、ツールの呼び出しの持ち主を付ける", () => {
   const middle = [
     event(3, "look__run", { type: "tool_call", toolCallId: "a1", name: "Agent", rawInput: { description: "hunt", subagent_type: "x:hunter", run_in_background: false, prompt: "look at it" } }),
     event(3, "look__run", { type: "subtask", status: "started", parentToolCallId: "a1" }),
-    event(4, "look__run", { type: "tool_call", toolCallId: "t1", name: "Read", rawInput: { file_path: "/a.ts" } }), // 返るまで待つ下請けの間の呼び出し
+    event(4, "look__run", { type: "tool_call", toolCallId: "t1", name: "Read", rawInput: { file_path: "/a.ts" } }), // 返るまで待つサブエージェントの間の呼び出し
     event(5, "look__run", { type: "tool_call", toolCallId: "a2", name: "Agent", rawInput: { description: "second", subagent_type: "general-purpose", prompt: "more" } }),
     event(5, "look__run", { type: "subtask", status: "started", parentToolCallId: "a2" }),
     event(6, "look__run", { type: "tool_call", toolCallId: "t2", name: "Grep", rawInput: { pattern: "foo" } }), // 2 つ動いていて、決められない
     event(6, "look__run", { type: "tool_call", toolCallId: "t3", name: "Glob", rawInput: { pattern: "*.ts" } }),
     event(6, "look__run", { type: "subtask", status: "running", parentToolCallId: "a2", lastToolName: "Glob" }), // 直前の Glob は a2 の物
-    event(7, "look__run", { type: "agent_message_chunk", text: "found two" }), // 下請けの返事が、頼んだ AI の発言にも入る
+    event(7, "look__run", { type: "agent_message_chunk", text: "found two" }), // サブエージェントの返事が、頼んだ AI の発言にも入る
     event(7, "look__run", { type: "subtask", status: "completed", parentToolCallId: "a1", summary: "found two" }),
   ];
   const items = timeline(repo, "r", run(), rows([...middle, answer(8, ANSWER)])).steps[1]?.items ?? [];
   expect(items.filter((item) => ["ask", "reply", "tool", "say"].includes(item.k))).toEqual([
     { t: 3000, k: "ask", id: "a1", to: "hunt", type: "x:hunter", text: "look at it" },
-    { t: 4000, k: "tool", name: "Read", line: "/a.ts", by: "a1" },
+    { t: 4000, k: "tool", name: "Read", line: "/a.ts", who: { sub: "a1" } },
     { t: 5000, k: "ask", id: "a2", to: "second", type: "general-purpose", text: "more" },
-    { t: 6000, k: "tool", name: "Grep", line: "foo", unsure: true },
-    { t: 6000, k: "tool", name: "Glob", line: "*.ts", by: "a2" },
+    { t: 6000, k: "tool", name: "Grep", line: "foo", who: "unsure" },
+    { t: 6000, k: "tool", name: "Glob", line: "*.ts", who: { sub: "a2" } },
     { t: 7000, k: "reply", id: "a1", text: "found two" },
   ]);
 });
@@ -149,9 +179,71 @@ test("記録の長い空白を 1 行にまとめる", () => {
   expect(long.at(-1)).toEqual({ t: 2001, k: "wait", d: 28000 });
 });
 
-test("今の定義に無いノードの記録と、繰り返しの記録は、黙って落とさずに止める", () => {
-  expect(() => timeline(repo, "r", run(), [{ type: "node_start", ts: at(0), step: "gone" }])).toThrow("node gone, which the current definition (weapons/w.yaml) does not have");
-  expect(() => timeline(repo, "r", run(), [{ type: "node_start", ts: at(0), step: "collect", execution: { invocation: { loopPath: [{ group: "g" }] } } }])).toThrow(
-    "node collect ran in a loop or a fan-out",
-  );
+test("やり直しと、ツールの失敗と、知らない AI のツールを、行にする", () => {
+  const middle = [
+    event(3, "look__run", { type: "tool_call", toolCallId: "t1", name: "Bash", rawInput: { command: "false" } }),
+    event(3, "look__run", { type: "tool_call_update", toolCallId: "t1", status: "failed", output: "exit 1" }),
+    { type: "node_error", ts: at(4), step: "look__run", error: "transient" },
+    { type: "node_start", ts: at(5), step: "look__run" },
+    event(6, "look__run", { type: "tool_call", toolCallId: "t2", name: "shell", rawInput: { cmd: ["ls"] } }), // ほかの AI の名前と欄
+  ];
+  const items = timeline(repo, "r", run(), rows([...middle, answer(8, ANSWER)])).steps[1]?.items ?? [];
+  expect(items.filter((item) => ["tool", "fail", "round", "error"].includes(item.k))).toEqual([
+    { t: 3000, k: "tool", name: "Bash", line: "false", who: "ai" },
+    { t: 3000, k: "fail", text: "exit 1" },
+    { t: 4000, k: "error", text: "look__run: transient" },
+    { t: 5000, k: "round", text: "look__run: attempt 2" },
+    { t: 6000, k: "tool", name: "shell", line: '{"cmd":["ls"]}', who: "ai" },
+  ]);
+  expect(timeline(repo, "r", run(), rows([...middle, answer(8, ANSWER)])).steps[1]?.state).toBe("done");
+});
+
+// 止める所。定義を変える物（define）は、一時のリポジトリの YAML を書き換える。
+const STOPS: { name: string; define?: () => void; rows: Row[]; status?: string; error: string }[] = [
+  { name: "今の定義に無いノードの記録", rows: [{ type: "node_start", ts: at(0), step: "gone" }], error: "node gone, which the current definition (weapons/w.yaml) does not have" },
+  {
+    name: "繰り返しの中の記録",
+    rows: [{ type: "node_start", ts: at(0), step: "collect", execution: { invocation: { loopPath: [{ group: "g" }] } } }],
+    error: "node collect ran in a loop or a fan-out",
+  },
+  {
+    name: "fan-out の中の記録",
+    rows: [{ type: "node_start", ts: at(0), step: "collect", execution: { invocation: { fanOutPath: [{ index: 0 }] } } }],
+    error: "node collect ran in a loop or a fan-out",
+  },
+  {
+    name: "ほかのワークフローを呼ぶノード",
+    define: () => put("weapons/w.yaml", "name: w\nnodes:\n  - id: call\n    workflow: other\n"),
+    rows: [],
+    error: "w: node call calls another workflow",
+  },
+  {
+    name: "繰り返しのノード",
+    define: () => put("weapons/w.yaml", "name: w\nnodes:\n  - id: again\n    loop_group: { nodes: [] }\n"),
+    rows: [],
+    error: "w: node again is a loop (loop_group:)",
+  },
+  {
+    name: "済んだ実行の記録に無い、定義のノード",
+    define: () => put("weapons/w.yaml", `${readFileSync(join(repo, "weapons/w.yaml"), "utf8")}  - id: added\n    script: added\n`),
+    rows: rows([]),
+    error: "the current definition (weapons/w.yaml) has node added, which the run's records do not name",
+  },
+];
+for (const stop of STOPS)
+  test(`黙って落とさずに止める: ${stop.name}`, () => {
+    stop.define?.();
+    expect(() => timeline(repo, "r", run(), stop.rows)).toThrow(stop.error);
+  });
+
+test("Archon の出力は、境目で形を確かめて読み、違えば止める", () => {
+  const changed = "Archon's output changed";
+  expect(readRun(JSON.stringify({ ...run(), extra: 1 }))).toMatchObject(run());
+  expect(() => readRun("not json")).toThrow(changed);
+  expect(() => readRun(JSON.stringify({ workflow_name: "w", status: "completed", nodes: [{ id: "x" }] }))).toThrow(changed);
+  const lines = rows([]).map((row) => JSON.stringify({ ...row, seq: 0 }));
+  expect(readRows(lines.join("\n"))).toEqual(rows([]));
+  expect(() => readRows("")).toThrow(changed); // 空の記録を、済んだ実行に見せない
+  expect(() => readRows(lines.slice(1).join("\n"))).toThrow(changed);
+  expect(() => readRows(`${lines[0]}\n{"type":"node_start"}`)).toThrow(changed);
 });

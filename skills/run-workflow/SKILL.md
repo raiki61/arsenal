@@ -1,14 +1,14 @@
 ---
 
 name: run-workflow
-description: arsenal のワークフローで済む作業（例: 「arsenal で、この変更をレビューして」）を頼まれたときに使う。ワークフローを動かし、結果を会話に返す。
+description: arsenal のワークフローで済む作業（例: 「arsenal で、この変更をレビューして」）を頼まれたときに使う。ワークフローを動かし、結果を会話に返す。arsenal のワークフローの実行の再生を見たいと頼まれたとき（例: 「さっきの実行の再生を見せて」）も使い、再生の HTML を書き出して場所を返す。
 ---
 
 # arsenal のワークフローを動かす
 
 arsenal のワークフローは、起動スクリプトを通してだけ動かす。`archon` を直接は打たない。
 
-以下のコマンドは、作業の対象のリポジトリの中で打つ。起動スクリプトは `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts"` で、どのコマンドも、これに続けて書く。
+以下のコマンドは、作業の対象のリポジトリの中で打つ。起動スクリプトは `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts"` で、1〜4 のコマンドは、これに続けて書く。5 の再生は、自分のコマンド（`engine/replay/replay.ts`）を打つ。
 
 ## 1. ワークフローを選ぶ
 
@@ -70,16 +70,16 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow result <実行 ID>
 - 結果の JSON の中身を、使う人に分かる形にまとめて返す。指摘の一覧を返すワークフローなら、指摘ごとに、ファイル、箇所、問題、その理由を返す。
 - 結果のうち、見ていない物や、まだ決まっていない物を表す値は、省かずに返す。省くと、見ていないことが問題の無いことに読まれる。
 - 結果を外へ出す操作（push、PR の作成、コメントの投稿）は、頼まれない限りしない。
-- 結果を返すときに、実行の再生の見方を 1 行添える（例: 「この実行を流れの図の上で見るなら、『さっきの実行の再生を見せて』と頼むか、`bun "${CLAUDE_PLUGIN_ROOT}/engine/replay/replay.ts" <実行 ID> > replay.html` を打つ」）。
+- 結果を返すときに、実行の再生の頼み方を 1 行添える（例: 「この実行を流れの図の上で見るなら、『さっきの実行の再生を見せて』と頼む」）。コマンドは添えない（`${CLAUDE_PLUGIN_ROOT}` は、使う人の端末では空になる）。
 
 ## 5. 実行の再生を書き出す
 
 「さっきの実行の再生を見せて」のように、実行の中身を見たいと頼まれたら、再生の HTML を書き出して、その場所を返す。対象のリポジトリの中で打つ。
 
 ```sh
-mkdir -p ~/.arsenal/replays && bun "${CLAUDE_PLUGIN_ROOT}/engine/replay/replay.ts" <実行 ID> > ~/.arsenal/replays/<実行 ID>.html
+mkdir -p ~/.arsenal/replays && t=$(mktemp ~/.arsenal/replays/.writing-XXXXXX) && echo "$t" && { bun "${CLAUDE_PLUGIN_ROOT}/engine/replay/replay.ts" <実行 ID> > "$t" || { rm -f "$t"; false; }; }
 ```
 
-- 実行 ID は、会話の中で動かした実行の物を使う。分からなければ、先に `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow runs --json --limit 1` を打ち、出力の `runs[0].id`（いまの場所のプロジェクトの直近の実行）を使う。
-- 書き出した HTML の絶対パスを返す。1 枚で完結していて、ほかのファイルを読まずに開ける。
+- 実行 ID は、会話の中で動かした実行の物を使う。分からなければ、`<実行 ID>` を省いて打つ（いまの場所のプロジェクトの直近の実行になる）。そのときは、標準エラーの `replay: the latest run of this project, <実行 ID>` の行から実行 ID を取る。
+- 成功したら、1 行目に出た一時のファイルを、`mv <一時のファイル> ~/.arsenal/replays/<実行 ID>.html` で置き、その絶対パスを返す。HTML は 1 枚で完結していて、ほかのファイルを読まずに開ける。書き出しが失敗したときは、一時のファイルは消え、前に書き出した物は残る。
 - 失敗したら、出力の文をそのまま使う人に見せて止まる。実行が終わってから日が経った物（既定で 14 日）は、Archon が記録を消しているので作れない。

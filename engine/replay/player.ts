@@ -2,13 +2,13 @@
 // ここに書く訳: 文字列の中に書くと、整形も、静的検査も、型の検査も当たらないため。関数の外の物（読み込んだ物、このファイルのほかの値）は、字にしたときに付いて来ないので、使わない（型だけは使ってよい。字にすると消える）。
 // 左は流れの図で、上に載せるのは状態だけ（待ち・動いている・済みの枠、経過の札、出力が線を渡る札）。右は、選んだステップの出来事を時刻の順に、文を切らずに並べる。
 // 右の通は、左の欄の印で送り手を分ける（W はワークフロー、AI、番号の丸は sub-agent）。頭の行は「誰が・何をした」の 1 つの言い方にし、ステップの名前は出さない（右の列の見出しにある）。
-// 再生は時刻に比例させず、出来事ごとに進める。記録の無い間は縮め、発言の所では字数に応じて止まる。箱の位置と線の道筋は、ページに埋めたデータ（流れの図を組む関数の返す値）から引き、図の SVG の形を読まない。
+// 再生は時刻に比例させず、出来事ごとに進める。記録の無い間は縮め、発言の所では字数に応じて止まる。箱の位置と線の道筋は、ページに埋めたデータ（流れの図を組む関数の返す値）から引く。図の SVG から読むのは、大きさ（viewBox）だけである。
 // 入れた日: 2026-12-10
-// 外す条件: 実行の再生（engine/replay/）を外すとき。
+// 外す条件: replay.ts の頭と同じ。
+import type { Edge, Placed, Point } from "../figure/figure";
 import type { Item, Piece, Step, Timeline } from "./timeline";
 
-type Point = { x: number; y: number };
-export type Data = { timeline: Timeline; boxes: { id: string; x: number; y: number; w: number; h: number }[]; edges: { from: string; to: string; points: Point[] }[] };
+export type Data = { timeline: Timeline; boxes: Placed["boxes"]; edges: Edge[] };
 
 export function player(): void {
   // ---- 再生の速さ。1 か所にまとめる ----
@@ -206,18 +206,18 @@ export function player(): void {
           .join(" · ")
       : "";
 
-  // ---- 下請け: 頼んだ順に番号を付け、頼みの id で引く ----
+  // ---- サブエージェント: 頼んだ順に番号を付け、頼みの id で引く ----
   const NUM = "123456789";
-  // 下請けの色は、ほかの意味の色（藍はワークフロー、緑は答え、琥珀は入れた値）を避ける
-  const HUES = ["#0891b2", "#c026d3", "#be123c", "#475569", "#0284c7", "#db2777"];
+  // サブエージェントの色は、ほかの意味の色（藍はワークフロー、緑は答え、琥珀は入れた値、灰青は AI）を避ける
+  const HUES = ["#0891b2", "#c026d3", "#be123c", "#0284c7", "#db2777"];
   type Agent = { num: string; c: string; name: string };
   const sub = (n: View, id: string): Agent => {
     const i = n.asks.findIndex((it) => it.id === id);
     const it = n.asks[i];
     if (it === undefined) return { num: "?", c: "#94a3b8", name: "unknown sub-agent" };
-    return { num: NUM[i] ?? `#${i + 1}`, c: HUES[i % HUES.length] ?? "#94a3b8", name: it.to + (it.type !== "" && it.type !== "general-purpose" ? ` (${it.type})` : "") };
+    return { num: NUM[i] ?? `#${i + 1}`, c: HUES[i % HUES.length] ?? "#94a3b8", name: it.to + (it.type !== undefined && it.type !== "general-purpose" ? ` (${it.type})` : "") };
   };
-  // 時刻 t に、頼んで返事の来ていない下請け
+  // 時刻 t に、頼んで返事の来ていないサブエージェント
   const pending = (n: View, t: number) => {
     const open: string[] = [];
     for (const it of n.items) {
@@ -234,7 +234,7 @@ export function player(): void {
     if (it.k === "skill") return `→ skill ${it.name}`;
     if (it.k === "reply") return `← reply ${sub(n, it.id).num}`;
     if (it.k === "answer") return `answer${count(it.value) === "" ? "" : `: ${count(it.value)}`}`;
-    if (it.k === "tool") return `${it.by === undefined ? "" : `${sub(n, it.by).num} `}tool ${it.name}`;
+    if (it.k === "tool") return `${typeof it.who === "string" ? "" : `${sub(n, it.who.sub).num} `}tool ${it.name}`;
     if (it.k === "wait") return pending(n, it.t).length > 0 ? `waiting for ${pending(n, it.t).join("")}` : "no log entries";
     if (it.k === "out") return "output";
     if (it.k === "error") return "failed";
@@ -247,9 +247,10 @@ export function player(): void {
     const box = make("div", "parts");
     let lead = "";
     list.forEach((p, i) => {
-      if (p.ref === undefined) {
+      if (!("ref" in p)) {
         let text = p.text;
-        const cut = list[i + 1]?.ref === undefined ? null : text.match(/(?:^|\n)((?:#{1,6} .*\n?)\s*)$/);
+        const next = list[i + 1];
+        const cut = next === undefined || !("ref" in next) ? null : text.match(/(?:^|\n)((?:#{1,6} .*\n?)\s*)$/);
         if (cut) {
           lead = cut[1] ?? "";
           text = text.slice(0, text.length - cut[0].length);
@@ -260,17 +261,17 @@ export function player(): void {
         box.append(d);
         return;
       }
-      const d = make("div", `part${p.value === undefined ? "" : " data"}`);
+      const d = make("div", `part${"value" in p ? " data" : ""}`);
       const h = make("div", "ph");
-      const note = p.missing
-        ? " — no value in the run's records"
-        : `${p.value !== undefined && count(p.value) !== "" ? ` — ${count(p.value)}` : ""}${p.truncated ? " — cut short in the run's records" : ""}`;
+      const cut = p.truncated ? " — cut short in the run's records" : "";
+      const note = "missing" in p ? (cut === "" ? " — no value in the run's records" : `${cut}, before this value`) : `${"value" in p && count(p.value) !== "" ? ` — ${count(p.value)}` : ""}${cut}`;
       h.append(make("span", "", p.ref), note);
       d.append(h);
       if (lead.trim() !== "") d.append(md(lead.trim()));
       lead = "";
-      if (p.value !== undefined) jump?.(p.ref, d);
-      if (!p.missing) d.append(p.value !== undefined ? value(p.value) : md(p.text));
+      if ("value" in p) jump?.(p.ref, d);
+      if ("value" in p) d.append(value(p.value));
+      else if ("text" in p) d.append(md(p.text));
       box.append(d);
     });
     return box;
@@ -309,7 +310,7 @@ export function player(): void {
       return b;
     };
     const jump = (name: (typeof GROUPS)[number], text: string, node: Element, cls = "") => group(name).append(link(text, node, cls));
-    // 下請けは 1 つの札にまとめる: 番号の丸、名前、頼み（ask）と返事（reply）への飛び先
+    // サブエージェントは 1 つの札にまとめる: 番号の丸、名前、頼み（ask）と返事（reply）への飛び先
     const agentJump = (s: Agent, what: string, node: Element) => {
       const items = group("Sub-agents");
       let e = [...items.children].find((x) => x instanceof HTMLElement && x.dataset.num === s.num);
@@ -324,7 +325,7 @@ export function player(): void {
       e.append(link(what, node));
     };
     const txt = (cls: string, text: string) => make("span", cls, text);
-    // 通: 左の欄に送り手の印（W、AI、下請けの番号の丸）、カードの頭の行に「誰が（title）・役（role）・何をした（meta）」と、始まりからの時刻。
+    // 通: 左の欄に送り手の印（W、AI、サブエージェントの番号の丸）、カードの頭の行に「誰が（title）・役（role）・何をした（meta）」と、始まりからの時刻。
     // 何をした（meta）は 1 つの塊にする。会話の列が狭いときは、この塊を 2 行目へ送る
     const msg = (cls: string, by: "W" | "AI" | Agent, title: string, role: string, meta: (string | Element)[], body: Element) => {
       const m = make("div", `msg${cls === "" ? "" : ` ${cls}`}`);
@@ -353,12 +354,12 @@ export function player(): void {
         // 表の 1 行: 呼んだ者の印、道具、引数、時刻。引数がパスなら、フォルダを薄く、ファイル名を濃く
         const row = make("div");
         let who: HTMLElement;
-        if (it.by !== undefined) {
-          const s = sub(n, it.by);
+        if (typeof it.who !== "string") {
+          const s = sub(n, it.who.sub);
           who = make("span", "disc", s.num);
           who.style.setProperty("--c", s.c);
           who.title = s.name;
-        } else if (it.unsure) {
+        } else if (it.who === "unsure") {
           who = make("span", "disc", "?");
           who.style.setProperty("--c", "#94a3b8");
           who.title = "A sub-agent was running. The log does not say whose call this is.";
@@ -367,7 +368,7 @@ export function player(): void {
           who.title = n.id;
         }
         // 同じ者が続く行は、丸の代わりに縦の線にする
-        const key = it.by ?? (it.unsure ? "?" : "AI");
+        const key = typeof it.who !== "string" ? it.who.sub : it.who === "unsure" ? "?" : "AI";
         if (g.dataset.last === key) who.classList.add("rep");
         g.dataset.last = key;
         const arg = make("span", "arg");
@@ -428,8 +429,9 @@ export function player(): void {
           "W",
           "Workflow",
           "OUTPUT",
-          [`${handed()}${it.truncated ? " (cut short in the run's records)" : ""}`],
-          it.value !== undefined || it.text === "" ? value(it.value ?? it.text) : md(`\`\`\`\n${it.text}\n\`\`\``), // 空の出力は、空の塊にせず「—」
+          [`${handed()}${"truncated" in it && it.truncated ? " (cut short in the run's records)" : ""}`],
+          // 空の出力は、空の塊にせず「—」。実行の要約に出力が無ければ、無いと書く
+          "value" in it ? value(it.value) : "missing" in it ? make("span", "empty", "no output in the run's records") : it.text === "" ? value("") : md(`\`\`\`\n${it.text}\n\`\`\``),
         );
         group("Answer").prepend(link("output", m, "ans"));
         return m;
@@ -443,14 +445,20 @@ export function player(): void {
         // 答えを 2 回出した AI では、ワークフローが使わなかった答えを灰にし、渡した先を書かない。頭の行は短く「1 of 2 · replaced」とし、正確な言い方は札の説明（title）に置く
         const all = n.items.filter((x) => x.k === "answer");
         const nth = all.indexOf(it) + 1;
-        const old = all.length > 1 && !it.used;
-        const which = all.length > 1 ? `${nth} of ${all.length} · ${it.used ? "used" : "replaced"}` : "";
+        const old = all.length > 1 && it.used === false;
+        const which = all.length > 1 ? `${nth} of ${all.length}${it.used === undefined ? "" : ` · ${it.used ? "used" : "replaced"}`}` : "";
         const to = old || n.state === "failed" ? "" : handed() === "" ? "→ returned by the workflow" : handed();
         const text = [[which, count(it.value)].filter((x) => x !== "").join(" · "), to].filter((x) => x !== "").join(" ");
         const m = msg(`answer${old ? " replaced" : ""}`, "AI", "AI", "ANSWER", [text], value(it.value));
         if (all.length > 1) {
           const head = m.querySelector<HTMLElement>(".who .meta");
-          if (head !== null) head.title = it.used ? "The answer the workflow used" : "Not the answer the workflow used: the AI answered again, and the workflow used another answer";
+          if (head !== null)
+            head.title =
+              it.used === undefined
+                ? "The run's records do not say which answer the workflow used"
+                : it.used
+                  ? "The answer the workflow used"
+                  : "Not the answer the workflow used: the AI answered again, and the workflow used another answer";
         }
         if (old) group("Answer").append(link(`answer ${nth} (replaced)`, m, "old"));
         else group("Answer").prepend(link("answer", m, "ans"));
@@ -604,7 +612,7 @@ export function player(): void {
     newer.hidden = true;
     paint();
   };
-  // 飛び先の一覧で、いま読んでいる所（列の上の端を越えた、一番下の飛び先）の札に輪を付ける
+  // 飛び先の一覧で、いま読んでいる所（列の上の端を越えた、一番下の飛び先）の札を、藍の地にする
   const here = () => {
     const top = thread.getBoundingClientRect().top + 60;
     let at: { b: Element; y: number } | undefined;
@@ -827,7 +835,6 @@ export function player(): void {
     if (follow && !paused) setFollow(false);
     else {
       setFollow(true);
-      paint();
       toBottom();
       newer.hidden = true;
     }
@@ -1051,7 +1058,7 @@ export function player(): void {
   need("#status").textContent = TL.status;
   need("#status").classList.toggle("bad", TL.status !== "completed");
   need("#failure").textContent = TL.failure ?? "";
-  need("#when").textContent = `started ${TL.started.replace("T", " ").replace(/\.\d+Z$/, " UTC")}`;
+  need("#when").textContent = TL.started === undefined ? "start time not in the run's records" : `started ${TL.started.replace("T", " ").replace(/\.\d+Z$/, " UTC")}`;
   fit();
   seek(0, "open");
   setPlaying(true);

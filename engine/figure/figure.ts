@@ -6,7 +6,7 @@
 // ここが持つのは、描き方（色、形、並べ方）だけである。ほかの知識は、持ち主から引く: 置き場のフォルダの名前と部品の種類の呼び方（KINDS）は展開（engine/expand/）、
 // モデルの値は aliases.yaml。AI に渡る文と、その中の部品ごとの範囲は、つなぐコード（engine/assemble/assemble.ts の parts）を呼んで作る（つなぎ方を、ここに写さない）。
 // 箱の位置と線の道筋は、配置の道具（ELK の layered。elkjs を dev/package.json で版を固定）に任せ、ここは計算せずに描くだけにする。見た目は、オーナーが選んだ試作を下限にした。
-// 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。同じ図の上に別の物を重ねて描く側は、Figure を引き、HTML を読まない。使う人の手元で動く側は、配置の道具を使わない load（位置を控えから引く）で Figure を得る。
+// 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。図の上に別の物を重ねて描く物は、Figure を受け取り、HTML を読まない。配置の道具の無い所で図を組むときは、位置を控えから引く load で Figure を得る。
 // 入れた日: 2026-12-09
 // 外す条件: Archon が、1 本のワークフローの中の段を図にして出せるようになったら（いまの archon pack graph は、ワークフロー同士のつながりだけを出す）。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -20,9 +20,12 @@ import { viewer } from "./viewer";
 
 export const FLOWS = "docs/flows"; // 図の置き場。中身は全部ここで作るので、ワークフローの無い図は消す
 
-type Node = Record<string, unknown> & { id: string; depends_on?: string[] };
-type Doc = { inputs?: Record<string, unknown>; returns?: string; nodes: Node[] }; // returns は、結果を返すワークフローだけが書く
-export type Card = { w: number; h: number; draw: (x: number, y: number, h: number) => string; dialog?: { id: string; html: string } }; // draw の h は、配置で決まった高さ（揃えて伸ばしたカードが使う）。dialog は、HTML 版でカードを押すと開く中身と、その名前
+// ワークフローかステップの YAML 1 枚のうち、読む所。inputs は、入力の名前と宣言（default は、渡されなかったときの値）。returns は、結果を返すワークフローとステップだけが書く。
+export type Node = Record<string, unknown> & { id: string; depends_on?: string[]; include?: string; workflow?: string; with?: Record<string, unknown> };
+export type Doc = { inputs?: Record<string, { default?: unknown } | null>; returns?: string; nodes: Node[] };
+// 定義の YAML を 1 枚読む。file は、repo の根からのパス。
+export const readDoc = (repo: string, file: string): Doc => Bun.YAML.parse(readFileSync(join(repo, file), "utf8")) as Doc;
+type Card = { w: number; h: number; draw: (x: number, y: number, h: number) => string; dialog?: { id: string; html: string } }; // draw の h は、配置で決まった高さ（揃えて伸ばしたカードが使う）。dialog は、HTML 版でカードを押すと開く中身と、その名前
 export type Point = { x: number; y: number };
 type Aliases = Record<string, Record<string, string>>;
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when:、loop_group: など）が来たら、黙って落とさずに止め、ここを広げる。
@@ -40,7 +43,7 @@ const COLOR: Record<keyof typeof KINDS, { tint: string; deep: string }> = {
   "runtime-notes": { tint: "#64748b", deep: "#475569" },
 };
 // 色の決まり。図と HTML で同じ物を使う。
-export const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5" };
+export const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5", bg: "#f8fafc" }; // bg は、図の地の色
 export const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
 const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
@@ -232,14 +235,14 @@ const PAD = 28; // 図の本体の周りの余白
 // 位置は、図の本体の左上を原点にした値（描くときに足す余白と見出しを含まない）。id は、ワークフローのノードの id を、呼んだワークフローの枠の id と / でつないだ物。
 // 入口の札と返す物の札の id は、(入力) と (返す)。
 export type Frame = { id: string; workflow: string; x: number; y: number; w: number; h: number }; // 呼んだワークフローの枠。workflow は、呼んだワークフローの名前
-export type Box = { id: string; x: number; y: number; w: number; h: number; card: Card }; // カード 1 枚。h は配置で決まった高さ（同じ段で揃えて伸ばすと、card.h より高い）
+export type Box = { id: string; x: number; y: number; h: number; card: Card }; // カード 1 枚。幅は card.w。h は配置で決まった高さ（同じ段で揃えて伸ばすと、card.h より高い）
 export type Edge = { from: string; to: string; points: Point[] }; // 線 1 本。from と to は、箱か枠の id。points は、始めから終わりまでの折れ目
 export type Figure = { workflow: string; w: number; h: number; frames: Frame[]; boxes: Box[]; edges: Edge[] }; // 枠と箱の並びは、YAML に書いた順（呼んだワークフローの中の物は、枠の位置に入る。入口と返す物の札は最後）
 
 // repo のワークフロー 1 本の、カードと、配置の道具に渡す箱と線（位置はまだ無い）。
 // ワークフローとステップの YAML に、図にしていないキーや、無い物の名指しがあれば、止める。
 function compose(repo: string, workflow: string): { cards: Map<string, Card>; frames: Map<string, string>; steps: ElkNode[]; laid: ElkNode } {
-  const read = (file: string) => Bun.YAML.parse(readFileSync(join(repo, file), "utf8")) as Doc;
+  const read = (file: string) => readDoc(repo, file);
   const aliases = (Bun.YAML.parse(readFileSync(join(repo, "aliases.yaml"), "utf8")) as { aliases: Aliases }).aliases;
   const cards = new Map<string, Card>();
   const frames = new Map<string, string>(); // 枠の id と、呼んだワークフローの名前
@@ -342,7 +345,7 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
       else {
         const card = cards.get(child.id);
         if (card === undefined) throw new Error(`${workflow}: ${child.id} のカードが無い`);
-        boxes.push({ id: child.id, x: p.x, y: p.y, w: card.w, h: child.height ?? card.h, card });
+        boxes.push({ id: child.id, x: p.x, y: p.y, h: child.height ?? card.h, card });
       }
       walk(child, p);
     }
@@ -358,33 +361,70 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
   return { workflow, w: graph.width ?? 0, h: graph.height ?? 0, frames: shapes, boxes, edges: lines };
 }
 
-// 組んだ位置の控え（docs/flows/<名前>.json）。組んだ図から、カードの中身を除いた物。fix が書き、check が作り直して比べる。
-// 置く訳: 配置の道具は dev/ にしか無く、プラグインで入れただけの環境（dev/ の bun install をしていない）では組めない。図の上に重ねる物（実行の再生）は、使う人の手元で動くので、位置はここから読む。
-type Placed = Omit<Figure, "boxes"> & { boxes: Omit<Box, "card">[] };
-const placed = (figure: Figure): string => `${JSON.stringify({ ...figure, boxes: figure.boxes.map(({ card: _, ...box }) => box) } satisfies Placed, null, 2)}\n`;
+// 組んだ位置の控え（docs/flows/<名前>.json）。組んだ図から、カードの中身を除き、箱の幅を足した物。fix が書き、check が作り直して比べる。
+// 置く訳: 配置の道具は dev/ にしか無く、プラグインで入れただけの環境（dev/ の bun install をしていない）では組めない。図の上に重ねて描く物のうち、配置の道具の無い所で動く物は、位置をここから読む。
+// 外す条件: 図を使う所でも配置の道具が動くようになったとき（配置の道具を dev/ の外で入れる決定をしたときなど）か、控えから位置を読む物が無くなったとき。
+export type Placed = Omit<Figure, "boxes"> & { boxes: Spot[] };
+type Spot = Omit<Box, "card"> & { w: number }; // 箱 1 つの位置と大きさ
+// 箱から、カードの中身を除き、幅を足す（控えと、図の上に重ねる物に渡す形）。
+export const spot = ({ id, x, y, h, card }: Box): Spot => ({ id, x, y, w: card.w, h });
+const placed = (figure: Figure): string => `${JSON.stringify({ ...figure, boxes: figure.boxes.map(spot) } satisfies Placed, null, 2)}\n`;
 
 // repo のワークフロー 1 本を、組んだ位置の控えから組む。カードは YAML から作り、位置は控えから引く（配置の道具を使わない）。
-// 控えが YAML と合わなければ（箱か線が違う、カードの幅が違う）、止める。読むのは使う人の手元なので、止める文は英語にする。
+// 控えは、YAML から組む物と 1 対 1 で合うときだけ使う（箱の id が重なりなく同じ、幅が同じで高さが下回らない、呼んだワークフローの枠が同じ、線が数も含めて同じ）。合わなければ止める。
+// 読むのは配置の道具の無い所（使う人の手元）なので、止める文は英語にする。YAML から組めないとき（図にしていないキーなど）も、組む所の日本語の文を、英語の文で包んで止める。
 export function load(repo: string, workflow: string): Figure {
-  const { cards, laid } = compose(repo, workflow);
+  let composed: ReturnType<typeof compose>;
+  try {
+    composed = compose(repo, workflow);
+  } catch (error) {
+    throw new Error(
+      `the flow figure of ${workflow} cannot be built from its current definition: the definition uses something the figure does not draw yet, or it is broken (bun run --cwd dev check in arsenal names the cause)`,
+      { cause: error },
+    );
+  }
+  const { cards, frames, laid } = composed;
   const file = `${FLOWS}/${workflow}.json`;
   const stale = `${file} does not match the workflow definition; regenerate it with bun run --cwd dev fix`;
   if (!existsSync(join(repo, file))) throw new Error(`${file} is missing; generate it with bun run --cwd dev fix`);
-  const stored = JSON.parse(readFileSync(join(repo, file), "utf8")) as Placed;
-  const boxes = stored.boxes.map((box) => {
-    const card = cards.get(box.id);
-    if (card === undefined || card.w !== box.w) throw new Error(stale);
-    return { ...box, card };
+  let stored: Placed;
+  try {
+    stored = JSON.parse(readFileSync(join(repo, file), "utf8")) as Placed;
+  } catch {
+    throw new Error(stale);
+  }
+  const same = (have: string[], want: string[]) => have.length === want.length && new Set(have).size === have.length && have.every((x) => want.includes(x));
+  if (
+    !same(
+      stored.boxes.map((b) => b.id),
+      [...cards.keys()],
+    )
+  )
+    throw new Error(stale);
+  if (
+    !same(
+      stored.frames.map((f) => `${f.id} ${f.workflow}`),
+      [...frames].map(([id, called]) => `${id} ${called}`),
+    )
+  )
+    throw new Error(stale);
+  const links = (list: { from: string; to: string }[]) =>
+    list
+      .map((e) => `${e.from} ${e.to}`)
+      .sort()
+      .join("\n");
+  if (links(stored.edges) !== links((laid.edges ?? []).map((e) => ({ from: e.sources[0] ?? "", to: e.targets[0] ?? "" })))) throw new Error(stale);
+  const boxes = stored.boxes.map(({ id, x, y, w, h }) => {
+    const card = cards.get(id);
+    if (card === undefined || card.w !== w || h < card.h) throw new Error(stale);
+    return { id, x, y, h, card };
   });
-  const links = (list: { from: string; to: string }[]) => [...new Set(list.map((e) => `${e.from} ${e.to}`))].sort().join("\n");
-  const want = (laid.edges ?? []).map((e) => ({ from: e.sources[0] ?? "", to: e.targets[0] ?? "" }));
-  if (boxes.length !== cards.size || links(stored.edges) !== links(want)) throw new Error(stale);
-  return { ...stored, boxes };
+  return { workflow: stored.workflow, w: stored.w, h: stored.h, frames: stored.frames, boxes, edges: stored.edges };
 }
 
 // 図の本体（枠、線、カード）の字。位置は Figure の値のまま描く。
 // SVG 版は静的な図なので、カードを押せる形と、載せた箱の線を濃くするための目印（箱の data-node、線の class と data-from・data-to）を付けるのは、HTML 版（linked）だけ。
-// data-node は、箱の id（載せた箱の線を探すのと、図の外のスクリプトが箱を探すのに使う）。カードを包む a の href は、押すと開く文の名前。
+// data-node は、箱の id（ページの中のスクリプトが、載せた箱の線を探すのに使う）。カードを包む a の href は、押すと開く文の名前。
 function body(figure: Figure, linked: boolean): string {
   // カードを、見た目の順（上の段から、段の中は左から）に並べる。Tab で選ぶ順と、開いた文から隣へ移る順になる。上端が 40 より近い物は、同じ段と見る。
   const boxes = [...figure.boxes].sort((a, b) => (Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x));
@@ -415,19 +455,18 @@ export const stage = (figure: Figure, over: string): string => plate(figure, "",
 // 図の本体（枠、線、カード）は 1 度だけ描き、SVG 版は見出しと地の色を足して包み、HTML 版は本体だけを入れて、見出しは HTML で出す。
 export function draw(figure: Figure): { svg: string; html: string } {
   const { workflow } = figure;
-  const [gw, gh] = [figure.w, figure.h];
 
   // SVG 版: 見出しと地の色を足し、本体を見出しの下の、横の真ん中に置く。
-  const w = Math.max(gw + PAD * 2, width(workflow, 26) + PAD * 2);
-  const h = gh + HEAD + PAD;
+  const w = Math.max(figure.w + PAD * 2, width(workflow, 26) + PAD * 2);
+  const h = figure.h + HEAD + PAD;
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${FONT}">`,
     title(workflow),
     `<defs>${DEFS}</defs>`,
-    '<rect width="100%" height="100%" fill="#f8fafc"/>',
+    `<rect width="100%" height="100%" fill="${INK.bg}"/>`,
     text(PAD, 34, "WORKFLOW", `font-size="10.5" font-weight="700" letter-spacing="2.5" fill="${INK.accent}"`),
     text(PAD, 64, workflow, `font-size="26" font-weight="800" letter-spacing="-0.5" fill="${INK.strong}"`),
-    `<g transform="translate(${(w - gw) / 2},${HEAD})">`,
+    `<g transform="translate(${(w - figure.w) / 2},${HEAD})">`,
     body(figure, false),
     "</g>",
     "</svg>",
