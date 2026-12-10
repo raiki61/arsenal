@@ -79,7 +79,7 @@ test("段を箱に、depends_on を線にし、呼んだワークフローの段
   const figure = await build(repo, "outer");
   expect(figure.workflow).toBe("outer");
   expect(ids(figure)).toEqual({ frames: ["call"], boxes: ["collect", "side", "call/first", "call/second", "last", "(入力)", "(返す)"] });
-  expect(figure.frames[0]?.workflow).toBe("inner");
+  expect(figure.frames[0]).toMatchObject({ kind: "workflow", workflow: "inner" });
   // 呼んだワークフローへの線は枠に入り、親へ返す線は、呼んだワークフローの returns の段から出る。入口の札から、前を待たない段へ線を引く。
   expect(links(figure)).toEqual(["(入力) → collect", "(入力) → side", "call/first → call/second", "call/second → last", "collect → call", "last → (返す)", "side → last"]);
 });
@@ -139,4 +139,36 @@ test("check は書かずに作るだけにし、fix は図を書いて、ワー�
 test("check は、作れない図があれば失敗する", async () => {
   put("weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    when: "true"\n'));
   await expect(figures(repo, true)).rejects.toThrow("図にしていないキー（when）");
+});
+
+// 繰り返すワークフロー。rounds の中で work と check を回し、抜けた後に after へ進む。
+const LOOPED = `name: looped
+nodes:
+  - id: rounds
+    loop_group:
+      max_iterations: 3
+      until_bash: 'n=$check.output.n; [ "$n" = 0 ]'
+      nodes:
+        - id: work
+          include: step-a
+        - id: check
+          script: count
+          depends_on: [work]
+  - id: after
+    script: tally
+    depends_on: [rounds]
+`;
+
+test("繰り返しは枠にし、中の段を枠の id を頭に付けて枠の中に置き、抜ける条件と上限を YAML の値のまま持つ", async () => {
+  put("weapons/looped.yaml", LOOPED);
+  const figure = await build(repo, "looped");
+  expect(ids(figure)).toEqual({ frames: ["rounds"], boxes: ["rounds/work", "rounds/check", "after", "(入力)"] });
+  expect(figure.frames[0]).toMatchObject({ kind: "loop", loop: ['until_bash: n=$check.output.n; [ "$n" = 0 ]', "max_iterations: 3"] });
+  // 外の段は、枠から出る線で、最後の回の出力を読む。
+  expect(links(figure)).toEqual(["(入力) → rounds", "rounds → after", "rounds/work → rounds/check"]);
+});
+
+test("繰り返しの、図にしていないキーが来たら止める", async () => {
+  put("weapons/looped.yaml", LOOPED.replace("      max_iterations: 3\n", "      max_iterations: 3\n      retry: 2\n"));
+  await expect(build(repo, "looped")).rejects.toThrow("looped の rounds: 繰り返しの図にしていないキー（retry）");
 });

@@ -1,0 +1,9 @@
+# 回の直しの後に、対象のリポジトリの検査が通らなければ、その回で繰り返しごと失敗し、集計まで進まない。ゲートだけを動かし、ほかは差し替える。
+collect: { diff_path: /artifacts/collect/change.diff }
+fix__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+fix__run: { status: done, reason: "", substantive: 1, trivial: 0, fixed: ["a.ts: stub fix"] }
+fixture:
+  expect: failed
+  fail-node: [gate, rounds]
+  inputs: { gate: "false" }
+exec-code: true

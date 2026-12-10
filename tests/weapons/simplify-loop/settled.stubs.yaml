@@ -1,0 +1,11 @@
+# 直すステップの回ごとの出力が、札で集まって、回の集計のスクリプトに届く。集計のスクリプトだけを動かし、ほかは差し替える。
+# 何回まわるかは、答えの例では確かめられない（Archon の dry run は until_bash を動かさず、1 回で抜けたとみなす）。止まった訳の決め方は、スクリプトのテストが確かめる。
+collect: { diff_path: /artifacts/collect/change.diff }
+fix__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+fix__run: { status: done, reason: "", substantive: 0, trivial: 2, fixed: ["a.ts: stub fix"] }
+gate: { command: "stub" }
+fixture:
+  expect: completed
+  inputs: { gate: "true" }
+  reached: [collect, fix__assemble, fix__run, gate, report]
+exec-code: true

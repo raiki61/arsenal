@@ -1,0 +1,69 @@
+# ワークフロー「簡素化を繰り返す」。変更に簡素化の道具をかけて、採った指摘を直すのを、実のある指摘が 0 になるまで繰り返す。
+# 1 回 = 差分を集める → 直す → 対象のリポジトリの検査（ゲート）。回ごとに、差分を集め直し、直すステップは新しい会話で始まる。前の回の経緯は渡さない（開発ルール 3.2）。
+# 入力は作業ツリーの変更と、検査のコマンドだけで、単独で起動できる（開発ルール 3.4）。外へ出す操作も、commit もしない（開発ルール 3.5。commit しない訳は、方式設計書の 5.1）。
+# 繰り返しは loop_group で書き、中でステップを include: する（開発ルール 3.4）。
+name: simplify-loop
+description: >-
+  Run the bundled simplify skill on the change of the current branch and let it fix what it takes,
+  again and again until a round finds no substantive problem, up to 3 rounds.
+  Runs the target repository's own checks after each round and fails when they fail.
+  Writes to the working tree and commits nothing; the fixes stay as uncommitted changes.
+  Returns, per round, how many findings were substantive and trivial and what was fixed, and why it stopped (settled or limit).
+  Run it with --no-worktree. Pass the checks with --input gate='<command that runs the checks, such as bun run check>'.
+inputs:
+  gate:
+    required: true
+    description: "Shell command that runs the target repository's own checks, run from the repository root after each round, such as 'bun run check'."
+returns: report
+nodes:
+  - id: rounds
+    loop_group:
+      # 上限を 3 回にした訳: 1 回目で採った指摘を直し、2 回目で直しが新しく生んだ指摘を直し、3 回目で収まったかを見る。
+      # 3 回目でも実のある指摘が出るなら、同じ所を言い換えて直し続けている見込みが高く、回を足すより人が見るほうが早い。収まらずに尽きた回数が積もったら見直す。
+      max_iterations: 3
+      # 上限に届くのも、終わり方の 1 つにする。止まった訳は、後のスクリプトが、最後の回の数から決める。
+      on_exhausted: complete
+      fresh_context: true
+      until_bash: 'n=$fix.output.substantive; [ "$n" = 0 ]'
+      nodes:
+        - id: collect
+          script: collect
+          runtime: bun
+          output_format:
+            type: object
+            properties:
+              diff_path: { type: string, description: "Absolute path of the file holding the change as a unified diff. The file starts with lines that say what it covers." }
+            required: [diff_path]
+        - id: fix
+          include: step-simplify-fix
+          depends_on: [collect]
+          with: { input: $collect.output }
+        - id: gate
+          script: gate
+          runtime: bun
+          depends_on: [fix]
+          with: { command: $INPUTS.gate }
+          output_format: { type: object, properties: { command: { type: string } }, required: [command] }
+
+  - id: report
+    script: tally-rounds
+    runtime: bun
+    depends_on: [rounds]
+    # 直すステップの全部の回の出力を、札で集めて受け取る（Archon の文書の「Binding every output of a type」）。$rounds.output は最後の回の物だけなので。
+    with:
+      rounds: { outputs: simplify-round }
+    output_format:
+      type: object
+      properties:
+        stopped: { type: string, enum: [settled, limit], description: "settled when the last round found no substantive problem; limit when the rounds ran out." }
+        rounds:
+          type: array
+          items:
+            type: object
+            properties:
+              round: { type: integer }
+              substantive: { type: integer }
+              trivial: { type: integer }
+              fixed: { type: array, items: { type: string } }
+            required: [round, substantive, trivial, fixed]
+      required: [stopped, rounds]

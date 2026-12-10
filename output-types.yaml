@@ -32,3 +32,21 @@ lens:
             description: "Why it is wrong, in English on one line: the rule it breaks with the path of its document, or how it leads to a wrong result."
         required: [path, problem, reason]
   required: [status, reason, scope, findings]
+# 簡素化の指摘を直す 1 回分。繰り返しの全部の回の出力を、後のスクリプトが札で集めて読む（Archon の文書 reference/workflow-language.md の「Binding every output of a type」）。
+# 札を書くステップは 1 つだが、札で読むために、Archon の output_type が要る。
+simplify-round:
+  type: object
+  properties:
+    # 道具を呼べなくても、ノードは失敗しない（検証 22）。そのため、呼べたかを返させる。呼べなかった回は、指摘が 0 件に見えるので、収まったと読まない。
+    status:
+      type: string
+      enum: [done, tool-not-called]
+      description: "done when the skill looked at the change; tool-not-called when it could not be called. Nothing is fixed then."
+    reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
+    substantive: { type: integer, minimum: 0, description: "How many of the skill's findings in this round are substantive, fixed or not." }
+    trivial: { type: integer, minimum: 0, description: "How many of the skill's findings in this round are trivial, fixed or not." }
+    fixed:
+      type: array
+      description: "One entry per changed file: the path relative to the repository root and what was changed, in one English line. Empty when nothing was changed."
+      items: { type: string, pattern: "^[^\\n]*$" }
+  required: [status, reason, substantive, trivial, fixed]
