@@ -23,7 +23,7 @@
 
 - [Archon](https://github.com/coleam00/Archon): ワークフローを動かす。版は、`ARCHON_VERSION` が正本である。入れ方は、下の手順に従う。
 
-- Claude の認証: ワークフローの中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.8）。認証は、arsenal が決めずに呼び出し元の物をそのまま使い、どの形なら起動スクリプトまで届くか（会話から打つときを含む）は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。会話から認証を届ける仕組みの例に、[launch-auth@raiki61](https://github.com/raiki61/claude-plugins/tree/main/launch-auth) がある（ほかの仕組みでもよい）。
+- Claude の認証: ワークフローの中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.8）。認証は、arsenal が決めずに呼び出し元の物をそのまま使い、どの形なら起動スクリプトまで届くか（会話から打つときを含む）は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。会話から認証を届ける仕組みの例に、[launch-auth@raiki61](https://github.com/raiki61/claude-plugins/tree/main/launch-auth) がある（ほかの仕組みでもよい）。使うなら、「使い方」の手順 1 の後に `claude plugin install launch-auth@raiki61` で入れる。
 
 - pr-review-toolkit（Anthropic の公式の一覧にある、ほかの人の Claude Code のプラグイン）: `deep-review` の目の一部が使う。次の 2 行で入れる。ステップは `pr-review-toolkit@claude-plugins-official` の名前で名指しするので、一覧はこの名前で足す（環境によって、既定の一覧の名前が違う）。入っていないと、ワークフローが失敗する（下の「動かないとき」）。
 
@@ -36,7 +36,7 @@
 
 bun、Archon、pr-review-toolkit、ブラウザは、自動では入れない。
 
-Archon は、次の 1 行で入れる。`<arsenal>` は arsenal の場所である（clone か、プラグインの入った場所。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に入る）。パスを探さなくても、Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まり、パスを埋めたこの 1 行を出す。
+Archon は、次の 1 行で入れる。`<arsenal>` は arsenal の場所である（clone か、プラグインの入った場所。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/raiki61/arsenal/<commit の先頭 12 桁>/` に入る）。パスを探さなくても、Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まり、パスを埋めたこの 1 行を出す。
 
 ```sh
 bun "<arsenal>/engine/launch/install-archon.ts"
@@ -48,17 +48,18 @@ bun "<arsenal>/engine/launch/install-archon.ts"
 
 arsenal は、Claude Code のプラグインとして入れて、会話から使う。arsenal を clone する必要も、対象のリポジトリに arsenal を入れる必要もない。bun は先に入れておく。Archon は、手順 1 の後に、「必要なもの」の 1 行で入れる。
 
-1. 入れる。端末で次を打つ。
+1. 入れる。端末で次の 2 行を打つ。arsenal は、プラグインの一覧 [raiki61/claude-plugins](https://github.com/raiki61/claude-plugins) に載っていて、1 行目でその一覧を `raiki61` の名前で足し、2 行目で入れる。
 
    ```sh
-   claude plugin install arsenal --marketplace raiki61/arsenal
+   claude plugin marketplace add raiki61/claude-plugins
+   claude plugin install arsenal@raiki61
    ```
 
 2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「arsenal で、この変更をレビューして」（名前で呼ぶなら `/arsenal:deep-review`）。「arsenal で」を付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](docs/trials.md) の検証 23）。レビューするのは、いまのブランチが基準のブランチ（比べる元のブランチ。Archon が、リモート `origin` の既定のブランチ（`origin` の `HEAD` の指す先。ふつうは `main`）にする）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。そのため、`origin` があり、その `HEAD` が実在するブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。レビューは、目を 7 つ並べるワークフローで動くので重い。記録の実測（目が 6 つのとき）では、このワークフローを 12 回動かして 5.5〜21 分、3.8〜37 ドル（中央は約 14 分・約 18 ドル）で、変更が大きいほど伸びる。
 
 会話からの入口は、ワークフローと同じ名前のスキルである（例: `/arsenal:deep-review`）。会話で頼むと、頼み方に合うスキルを会話の AI が選ぶ。名前を打って呼んでもよい。どのスキルも、ワークフローの定義の説明と、共通の手順（`skills/run-workflow/SKILL.md`。スキルの一覧には出ない）から作ってある。会話から使うには、会話から打つコマンドに認証が届く必要がある。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、届かない。届く形は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。届く仕組みが無ければ、下の「会話を使わずに動かす」で動かす。初めて使うときは、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）の導入（`provider add claude`）も、スキルが打つ。スキルは、起動した後、終わりを裏で待つ（Claude Code の Bash のツールの裏の実行）。待つ間も、同じ会話でほかの事を頼め、終わるか質問で止まると、会話の AI が結果か質問を返す。
 
-新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で Archon も入れ直す。
+新しい版に上げるときは、`claude plugin update arsenal@raiki61` を打つ。自動では上がらない。上げた版で `ARCHON_VERSION` が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で Archon も入れ直す。
 
 起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。ワークフローは、push、PR の作成、コメントの投稿をしない。対象のリポジトリのファイルを書き換えるのは、定義の `description` で、作業ツリーのファイルを書き換えると書いた物だけで、書き換えた所は commit せずに作業ツリーに残す（何を見てから取り込むかは、使う人が決める）。ほかのワークフローは、読むだけである。ただし、変更をレビューするワークフロー（`deep-review`）が並べる 6 つの目（観点ごとのレビュー）のうち、セキュリティの目だけは、コマンドを実行する道具を持ち、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく形である（守られない物と訳は、[方式設計書](docs/design.md) の 2.8）。また、`design-review` では、UX の役が書いた操作（押す、キーを送るなど）が、渡したページ（ファイルでも URL でも）の上で実際に動く。押した先の通信は止めないので、押すとデータが変わるページは渡さない（守られない物と訳は、[方式設計書](docs/design.md) の 2.8）。
 
