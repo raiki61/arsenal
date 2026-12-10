@@ -14,7 +14,7 @@ for (const s of scenes?.length ? scenes : fail("the scenes file holds no scene."
   if (!/^[a-z0-9-]+$/.test(String(s.name)) || !(s.width > 0 && s.height > 0)) fail(`bad scene ${JSON.stringify(s)}: give name (a-z, 0-9, -), width and height.`);
 const into = /^[a-z0-9-]+$/.test(env("INPUTS_INTO")) ? env("INPUTS_INTO") : fail("INPUTS_INTO must be a-z, 0-9 and -.");
 mkdirSync(join(env("ARTIFACTS_DIR"), "shoot"), { recursive: true });
-const dir = mkdtempSync(join(env("ARTIFACTS_DIR"), "shoot", `${into}-`)); // 繰り返しの回ごとの画像を上書きしない
+const dir = mkdtempSync(join(env("ARTIFACTS_DIR"), "shoot", `${into}-`)); // 同じ実行で 2 回撮っても上書きしない
 const { send, event, close } = await open(join(dir, ".profile"));
 try {
   await send("Page.enable");

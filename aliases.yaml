@@ -10,7 +10,3 @@ aliases:
   "@critique": { provider: claude, model: opus, effort: high }
   # 指摘を束ねる役。当否と重さは決めないので @judge と分ける。値は下のモデルと比べていない。
   "@merge": { provider: claude, model: opus, effort: medium }
-  # 画面の指摘を、元のファイルへの直しにする役。値は下のモデルと比べていない。
-  "@fix": { provider: claude, model: opus, effort: high }
-  # 画面の仕様を書く役。返す物がコードでなく要件なので @fix と分ける。値は下のモデルと比べていない。
-  "@spec": { provider: claude, model: opus, effort: high }

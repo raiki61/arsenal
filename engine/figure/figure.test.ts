@@ -79,7 +79,7 @@ test("段を箱に、depends_on を線にし、呼んだワークフローの段
   const figure = await build(repo, "outer");
   expect(figure.workflow).toBe("outer");
   expect(ids(figure)).toEqual({ frames: ["call"], boxes: ["collect", "side", "call/first", "call/second", "last", "(入力)", "(返す)"] });
-  expect(figure.frames[0]?.title).toBe("ワークフロー inner を呼ぶ");
+  expect(figure.frames[0]?.workflow).toBe("inner");
   // 呼んだワークフローへの線は枠に入り、親へ返す線は、呼んだワークフローの returns の段から出る。入口の札から、前を待たない段へ線を引く。
   expect(links(figure)).toEqual(["(入力) → collect", "(入力) → side", "call/first → call/second", "call/second → last", "collect → call", "last → (返す)", "side → last"]);
 });
@@ -112,8 +112,8 @@ test("ステップのカードだけが、押すと開く文を持つ", async ()
 });
 
 test("図にしていないキーが来たら、黙って落とさずに止める", async () => {
-  put("weapons/outer.yaml", OUTER.replace("    script: collect\n", "    script: collect\n    retry: { max_attempts: 2 }\n"));
-  await expect(build(repo, "outer")).rejects.toThrow("outer の collect: 図にしていないキー（retry）");
+  put("weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    when: "true"\n'));
+  await expect(build(repo, "outer")).rejects.toThrow("outer の collect: 図にしていないキー（when）");
   put("components/step-a.yaml", STEP.replace("    context: fresh\n", "    context: fresh\n    hooks: {}\n"));
   await expect(build(repo, "inner")).rejects.toThrow("step-a の run: 図にしていないキー（hooks）");
 });
@@ -137,6 +137,6 @@ test("check は書かずに作るだけにし、fix は図を書いて、ワー�
 });
 
 test("check は、作れない図があれば失敗する", async () => {
-  put("weapons/outer.yaml", OUTER.replace("    script: collect\n", "    script: collect\n    retry: { max_attempts: 2 }\n"));
-  await expect(figures(repo, true)).rejects.toThrow("図にしていないキー（retry）");
+  put("weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    when: "true"\n'));
+  await expect(figures(repo, true)).rejects.toThrow("図にしていないキー（when）");
 });

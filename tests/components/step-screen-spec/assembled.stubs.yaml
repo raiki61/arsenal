@@ -1,9 +1,0 @@
-# 部品の文が AI のノードのプロンプトに届く。
-run: { spec: "> stub notice\n" }
-fixture:
-  expect: completed
-  reached: [assemble, run]
-  inputs: { input: "stub input: /work/page.html" }
-  resolved-text-contains:
-    run: "# 仕様を書くときの方針"
-exec-code: true

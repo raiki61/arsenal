@@ -1,9 +1,0 @@
-# 部品の文が AI のノードのプロンプトに届く。
-run: { edits: [], skipped: [] }
-fixture:
-  expect: completed
-  reached: [assemble, run]
-  inputs: { input: "stub input: /work/page.html" }
-  resolved-text-contains:
-    run: "# 画面を直すときの方針"
-exec-code: true
