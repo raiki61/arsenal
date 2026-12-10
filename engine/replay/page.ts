@@ -9,11 +9,11 @@
 // 外す条件: replay.ts の頭と同じ。
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { isObj } from "../common/json";
 import { onePage } from "../common/one-page";
 import { type Figure, toStage } from "../figure/figure";
 import { ROOT } from "../figure/stage";
 import type { Data } from "./template/state";
-import { isObj } from "./template/words";
 import type { Timeline } from "./timeline";
 
 // 記録の字の中の、ホームのパスを ~ に縮める（例: /home/<名前>/.arsenal/… → ~/.arsenal/…）。HTML は人に渡せる 1 枚なので、使う人の名前を出さない。

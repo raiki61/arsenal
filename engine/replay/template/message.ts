@@ -5,11 +5,12 @@
 // 試作に無い、同じ会話を続ける 2 つ目の AI のノード（ステップの続きの問い。開発ルール 3.6）は、新しい形を作らず、試作の部品で見せる: 代わられた答えは、試作の 2 回答えた AI の灰の答え（replaced）、続けたことは、送った文の頭の行と飛び先の札の字。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
+import { isObj } from "../../common/json";
 import { esc } from "../../figure/spans";
 import type { Item, Piece, Resumes, Step } from "../timeline";
 import { make } from "./dom";
 import { delivers, hands } from "./state";
-import { type Agent, count, dedent, flat, isObj, looks, short, sub, UNKNOWN } from "./words";
+import { type Agent, count, dedent, flat, looks, short, sub, UNKNOWN } from "./words";
 
 // 飛び先の一覧の組。この順に並べる
 export const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;

@@ -2,11 +2,11 @@
 // 答えの中の字の値は、欄の名前を見ずに値の形で見せ方を決める: 空白の無い 1 語で / か「.字」を含む値はパス、字下げか // か /* で始まるか、; { } で終わる値はコード、ほかは Markdown の文（looks）。見せ方は、使う側が決める。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
+import { isObj } from "../../common/json";
 import type { Item, Step } from "../timeline";
 
 export type Agent = { num: string; c: string; name: string };
 
-export const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 // 経過の長さ（秒か、分と秒）
 export const span = (ms: number) => {
   const s = Math.round(ms / 1000);

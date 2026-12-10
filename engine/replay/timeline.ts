@@ -12,10 +12,10 @@
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 
+import { isObj } from "../common/json";
 import { Stop } from "../common/stop";
 import { type Chunk, type Figure, type Work, workflowFile } from "../figure/figure";
 import { RETURNS } from "../figure/stage";
-import { isObj } from "./template/words";
 
 // 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 31）。
 // status は、実行の状態（Archon の文書 reference/cli.md の workflow status に書かれた 6 つ）。

@@ -19,6 +19,7 @@
 // 並べ忘れた種類の書き方がすり抜けるためである。構文を見る道具を使っていたときに、実際に起きた。
 import { lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { isObj } from "../common/json";
 import { PLACE } from "../expand/expand"; // 置き場のフォルダの名前
 
 type Meta = { id: string; message: string; note: string; fact: string; premise: string; added: string };
@@ -108,7 +109,6 @@ type Check = ((value: unknown, at: string) => string[]) & { blank: unknown; opti
 const byHand = (placeholder: unknown, of: (value: unknown, at: string) => string[]): Check => Object.assign(of, { blank: placeholder });
 const optional = (check: Check): Check => Object.assign((value: unknown, at: string) => check(value, at), { blank: check.blank, optional: true as const });
 const isOptional = (form: unknown) => typeof form === "function" && (form as Check).optional === true;
-const isMap = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const show = (value: unknown) => JSON.stringify(value);
 function differ(form: unknown, value: unknown, at: string): string[] {
   if (typeof form === "function") return (form as Check)(value, at);
@@ -116,8 +116,8 @@ function differ(form: unknown, value: unknown, at: string): string[] {
     if (!Array.isArray(value) || value.length !== form.length) return [`${at}: ${form.length} 個の並びでない（${show(value)}）`];
     return form.flatMap((item, i) => differ(item, value[i], `${at}.${i}`));
   }
-  if (isMap(form)) {
-    if (!isMap(value)) return [`${at || "全体"}: キーと値の対応表でない（${show(value)}）`];
+  if (isObj(form)) {
+    if (!isObj(value)) return [`${at || "全体"}: キーと値の対応表でない（${show(value)}）`];
     const key = (name: string) => (at === "" ? name : `${at}.${name}`);
     const extra = Object.keys(value)
       .filter((name) => !Object.hasOwn(form, name))
@@ -129,7 +129,7 @@ function differ(form: unknown, value: unknown, at: string): string[] {
 const string = byHand("TODO", (value, at) => (typeof value === "string" ? [] : [`${at}: 文字列でない（${show(value)}）`]));
 const strings = byHand([], (value, at) => (Array.isArray(value) ? value.flatMap((item, i) => string(item, `${at}.${i}`)) : [`${at}: 並びでない（${show(value)}）`]));
 // ひな形の output_format は、項目の無い object にする。答えの例の AI の答えは、空の対応表（{}）で合う。
-const map = byHand({ type: "object", properties: {} }, (value, at) => (isMap(value) ? [] : [`${at}: キーと値の対応表でない（${show(value)}）`]));
+const map = byHand({ type: "object", properties: {} }, (value, at) => (isObj(value) ? [] : [`${at}: キーと値の対応表でない（${show(value)}）`]));
 const alias = byHand("@TODO", (value, at) => (typeof value === "string" && value.startsWith("@") ? [] : [`${at}: モデルの別名（@ で始まる）でない（${show(value)}）`]));
 
 // ひな形。型の、決まった値の所はその値を、関数の所は blank を置く。fill は、関数の所（人が書く所）の場所の並びで、違いと同じ書き方にする。
@@ -142,7 +142,7 @@ export function blank(form: unknown, at = "", fill: string[] = []): { value: unk
     return { value: structuredClone((form as Check).blank), fill }; // 写す。同じ物を 2 か所に置くと、YAML の参照（&）になる
   }
   if (Array.isArray(form)) return { value: form.map((item, i) => blank(item, place(String(i)), fill).value), fill };
-  if (isMap(form))
+  if (isObj(form))
     return {
       value: Object.fromEntries(
         Object.entries(form)
@@ -158,18 +158,18 @@ export function blank(form: unknown, at = "", fill: string[] = []): { value: unk
 export const OUTPUT_TYPES = "output-types.yaml";
 // 札（output_type）を書いた AI のノードの output_format が、正本の、その札の形と同じかを見る。札を書かないステップは見ない。
 function sameOutput(doc: unknown, load: (path: string) => unknown): string[] {
-  const run = isMap(doc) && Array.isArray(doc.nodes) ? doc.nodes[1] : undefined;
-  if (!isMap(run) || typeof run.output_type !== "string") return [];
+  const run = isObj(doc) && Array.isArray(doc.nodes) ? doc.nodes[1] : undefined;
+  if (!isObj(run) || typeof run.output_type !== "string") return [];
   const at = "nodes.1.output_format";
   const types = load(OUTPUT_TYPES);
-  if (!isMap(types) || !Object.hasOwn(types, run.output_type)) return [`${at}: 札 ${show(run.output_type)} の形が、${OUTPUT_TYPES} に無い`];
+  if (!isObj(types) || !Object.hasOwn(types, run.output_type)) return [`${at}: 札 ${show(run.output_type)} の形が、${OUTPUT_TYPES} に無い`];
   return Bun.deepEquals(run.output_format, types[run.output_type], true) ? [] : [`${at}: ${OUTPUT_TYPES} の ${show(run.output_type)} の形と同じでない`];
 }
 
 // ステップの型。この形が正本である。docs/specs/prompt-assembly.md の 2 章は、型の例と、型にした理由を持つ。
 // doc は、調べるステップ。followup は、続きの問いの形を足すか。渡さなければ、doc が 3 つ目のノードを持つかで決まる。ひな形は doc を渡さず、followup を選ぶ。
 export const stepForm = (file: string, has: (path: string) => boolean, doc?: unknown, followup?: boolean): unknown => {
-  const nodes = isMap(doc) && Array.isArray(doc.nodes) ? doc.nodes : [];
+  const nodes = isObj(doc) && Array.isArray(doc.nodes) ? doc.nodes : [];
   const follows = followup ?? nodes.length > 2;
   // 部品が在るかも見る。無い部品は、つなぐコードを実際に動かす答えの例（exec-code）が無いステップでは、AI を呼ぶまで分からないため。
   const materials = byHand([], (value, at) => {
@@ -214,7 +214,7 @@ export const stepForm = (file: string, has: (path: string) => boolean, doc?: unk
         ? [
             {
               // 写す run は、調べるときは doc の run の値（同じ値かを見る）、ひな形では run の型（同じ仮の値を置く）。
-              ...(isMap(nodes[1]) ? nodes[1] : runForm),
+              ...(isObj(nodes[1]) ? nodes[1] : runForm),
               id: "followup",
               depends_on: ["run"],
               context: { resume: "run" },
@@ -281,7 +281,7 @@ function namesOf(kind: Kind, files: string[], read: Read): string[] {
     throw new Error(`aliases.yaml を YAML として読めない: ${error instanceof Error ? error.message : String(error)}`);
   }
   // 形が違うときに空の一覧を返すと、黙って別名を見なくなる。
-  if (!isMap(doc) || !isMap(doc.aliases)) throw new Error("aliases.yaml に、aliases: の対応表が無い（別名が無いときは aliases: {}）");
+  if (!isObj(doc) || !isObj(doc.aliases)) throw new Error("aliases.yaml に、aliases: の対応表が無い（別名が無いときは aliases: {}）");
   return Object.keys(doc.aliases);
 }
 // 1 語の名前（ハイフンも / も @ も無い。run、ok など）は、ふつうの語やコードの識別子と区別できないので、置き場のパスの形（scripts/ok）でだけ当てる。
