@@ -1,7 +1,7 @@
 ---
 
 name: deep-review
-description: "arsenal のワークフロー deep-review。「arsenal で、…して」と頼まれて下の説明に合うときか、deep-review を名指しされたときに使う。Review the change on the current branch with several lenses in parallel (the repository's own rules, defects, simplification, security, silent failures, type design) and group the findings by root cause, dropping the findings shown to be wrong. Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look. Needs the pr-review-toolkit plugin. Returns the judged units (label, ways to fix, questions) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>. Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>, taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change."
+description: "arsenal のワークフロー deep-review。Review the change on the current branch with several lenses in parallel (the repository's own rules, defects, simplification, security, silent failures, type design) and group the findings by root cause, dropping the findings shown to be wrong. Use it when asked to review the change with arsenal (for example 「arsenal で、この変更をレビューして」), or when deep-review is named. Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look. Needs the pr-review-toolkit plugin. Returns the judged units (label, ways to fix, questions) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>. Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>, taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change."
 
 # 作った物: bun run --cwd dev fix が、weapons/deep-review.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
 
@@ -17,7 +17,7 @@ arsenal のワークフローは、起動スクリプトを通してだけ動か
 
 ## 1. ワークフローを確かめる
 
-動かすワークフローは、この手順の頭に書いた物である。その定義の `description` を読む。`description` に、起動のときに付けるオプションが書いてあれば、それに従う。
+動かすワークフローは、この手順を本文に入れた入口のスキルが、頭に書いた物である（この手順は、入口のスキルを作る元で、単独では使わない）。その定義の `description` を読む。`description` に、起動のときに付けるオプションが書いてあれば、それに従う。
 
 動かす場所は、`description` が選択肢を示していても、いつも `--no-worktree`（いまの作業ツリー）にする。横の作業ツリーを作ると、対象のリポジトリにブランチができる。
 
