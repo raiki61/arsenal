@@ -204,8 +204,8 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
 // HTML 版の、ページの中のスクリプト。viewer.ts の関数を字にして、その場で呼ぶ形で埋める（中身の説明は、viewer.ts の頭）。
 // 字にした物は、bun が型を外して整えた形になる。bun の版（.bun-version）を上げて形が変わったら、図を作り直す。
 const VIEWER = `(${viewer.toString()})();`;
-// 線の折れ目を丸める。
-function path(points: Point[]): string {
+// 線の折れ目を丸める。実行の再生も、同じ線を引くのに使う。
+export function path(points: Point[]): string {
   const far = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y); // 線は縦か横なので、これが長さ
   return points
     .map((p, i) => {

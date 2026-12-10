@@ -1,14 +1,14 @@
-// 実行の再生のページ。流れの形（流れの図の位置の控えから引いた、ステップの点の位置と、渡す向き）と、ステップごとの出来事の並び（timeline.ts）と、ページの中のスクリプト（player.ts）を、1 枚の HTML にする。
+// 実行の再生のページ。流れの形（流れの図の位置の控えから引いた、ステップの箱の位置と大きさと、配置の道具が引いた線の道筋）と、ステップごとの出来事の並び（timeline.ts）と、ページの中のスクリプト（player.ts）を、1 枚の HTML にする。
 // HTML は 1 枚で完結させる（ほかのファイルを読まない）。VS Code のビューアは body の中身を div で包み、body に左右の余白を持つので、画面の枠（#app）は、body の高さにも 100vw × 100vh にも頼らず、窓に固定する（100vw にすると、余白の分だけ右が切れた）。
 // 会話の列は 1 列にし、送り手は左の欄の印で分ける（W はワークフロー、AI は AI、番号の丸は sub-agent）。色は 1 つの意味に 1 つにする: ワークフローが送った物は薄い藍、ほかのステップから入れた値は琥珀、AI は灰青（slate）、答えは緑（緑は答えと済みと、差分の足した行にだけ使う）。
-// 左は、図を上に寄せ、その下にステップの一覧を置く。図は、どの幅でも 1 つの出し方にする: ステップは点（色で状態）と名前の札、線は点の中心から中心への矢印。図だけが持つのは、流れの形と、いま動いている所なので、時間は実行中の点の経過だけを出す（名前・結果・かかった時間は一覧、中身は会話の列が持つ。オーナーの決め）。
+// 左は、図を上に寄せ、その下にステップの一覧を置く。図は、どの幅でも 1 つの出し方にする: 流れの図の箱と線を、図の欄に一様に縮め、箱は中身を描かずに状態の色で塗った四角、線は配置の道具が引いた道筋のまま、それに名前の札を重ねる。図だけが持つのは、流れの形と、いま動いている所なので、時間は実行中の四角の経過だけを出す（名前・結果・かかった時間は一覧、中身は会話の列が持つ。オーナーの決め）。
 // 字は切らず、畳まない（オーナーの決め）。狭い所では、折り返すか、次の行へ送る。
 // ページの操作と説明の字は英語にする（skill、sub-agent などの語はそのまま）。埋めた流れの図は、図の日本語の字のまま。
 // HTML に入る物: 組み直した実行の記録の全部（AI に渡した文、答え、スクリプトの出力、サブエージェントへの頼みと返事、ツールの失敗の文、ツールの呼び出しごとに引数 1 つ）。ホームのパスは ~ に縮める（tilde）。実行に渡した入力の値は、文に入った所のほかには入れない。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import { homedir } from "node:os";
-import { type Figure, FONT, toPlaced, VARS } from "../figure/figure";
+import { type Figure, FONT, path, toPlaced, VARS } from "../figure/figure";
 import { esc } from "../figure/spans";
 import { type Data, player } from "./player";
 import type { Timeline } from "./timeline";
@@ -45,11 +45,17 @@ export function tilde<T>(value: T, home: string): T {
 }
 
 export function page(figure: Figure, timeline: Timeline): string {
-  // 図に渡すのは、ステップの箱の中心と、ステップからステップへの線の向きだけ（入口と返す物の札は、ステップでないので出さない）
+  // 図に渡すのは、ステップの箱と、ステップからステップへの線の道筋と、その全体の範囲だけ。
+  // 入口と返す物の札と、その線は出さない: 状態を持たない物で、淡い灰の四角も破線の四角も、まだと飛ばしの色に重なる（色は 1 つの意味に 1 つ）。残る線は、どれもステップの箱から箱へつながる
   const ids = new Set(timeline.steps.map((s) => s.id));
   const { boxes, edges } = toPlaced(figure);
-  const dots = boxes.filter((b) => ids.has(b.id)).map((b) => ({ id: b.id, x: b.x + b.w / 2, y: b.y + b.h / 2 }));
-  const data: Data = { timeline: tilde(timeline, homedir()), figure: { dots, edges: edges.filter((e) => ids.has(e.from) && ids.has(e.to)).map(({ from, to }) => ({ from, to })) } };
+  const shown = boxes.filter((b) => ids.has(b.id));
+  const lines = edges.filter((e) => ids.has(e.from) && ids.has(e.to));
+  const xs = [...shown.flatMap((b) => [b.x, b.x + b.w]), ...lines.flatMap((e) => e.points.map((p) => p.x))];
+  const ys = [...shown.flatMap((b) => [b.y, b.y + b.h]), ...lines.flatMap((e) => e.points.map((p) => p.y))];
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  const area = shown.length === 0 ? { x: 0, y: 0, w: 0, h: 0 } : { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+  const data: Data = { timeline: tilde(timeline, homedir()), figure: { area, boxes: shown, edges: lines.map((e) => ({ from: e.from, to: e.to, d: path(e.points) })) } };
   // データは、スクリプトとして動かない JSON の入れ物に入れる。< を逃がして、記録の字が入れ物を閉じないようにする。
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
   return [
@@ -62,8 +68,8 @@ export function page(figure: Figure, timeline: Timeline): string {
     '<header><span class="tag">REPLAY</span><h1 id="title"></h1><div class="meta"><span>final status <b id="status"></b></span><span>running now <b id="live">0</b></span><span>cost <b id="cost">—</b></span><span id="when"></span></div></header>',
     '<div id="failure"></div>',
     '<div id="main">',
-    // 矢じりは、線の太さに寄らない大きさ（userSpaceOnUse）。先が線の端に着く
-    '<div id="left"><div id="stage"><svg id="map"><defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0.5 L7,4 L0,7.5 z"/></marker></defs><g id="wires"></g><g id="dots"></g></svg></div><div id="roster"></div></div>',
+    // 図は、#plot を縮めて描く。矢じりは、縮めた図の座標で測る（userSpaceOnUse）ので、大きさはスクリプトが縮めた分だけ戻す。先が線の端（箱の縁）に着く
+    '<div id="left"><div id="stage"><svg id="map"><defs><marker id="ar" viewBox="0 0 8 8" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0.5 L7,4 L0,7.5 z"/></marker></defs><g id="plot"><g id="wires"></g><g id="dots"></g></g></svg></div><div id="roster"></div></div>',
     '<div id="side">',
     '<div id="thead"><b id="tName"></b><span id="tState"></span><span class="sp"></span><button type="button" class="b on" id="follow" title="On: the conversation switches to the step that is running and stays at its newest message. Picking a step turns it off.">Following the run</button></div>',
     '<p class="about">What each AI received is rebuilt from the workflow and step definitions in this repository, filled with the values from the run\'s records. Archon does not keep the text as sent.</p>',
@@ -107,10 +113,13 @@ const STYLE = [
   // 左: 図の高さは、図を組んだ大きさに合わせてスクリプトが決め、残りをステップの一覧にする
   "#left{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}",
   "#stage{position:relative;overflow:hidden;min-width:0;border-bottom:1px solid var(--line)}",
-  // 図: 線は薄い灰、矢じりは濃い灰（向きが読める濃さ）。点の色は一覧の行の点と同じ（まだは灰、実行中は藍で明滅、済みは緑、失敗は赤、飛ばしは灰の破線の輪）。選んだ点は藍の輪、乗った点は薄い藍の輪
+  // 図: 線は薄い灰、矢じりは濃い灰（向きが読める濃さ）。線と縁の太さは、縮めずに画面の px で保つ（non-scaling-stroke）。
+  // 四角の色は一覧の行の点と同じ（まだは灰、実行中は藍で明滅、済みは緑、失敗は赤、飛ばしは灰の破線の縁）。選んだ四角は藍の輪、乗った四角は薄い藍の輪
   "#map{position:absolute;inset:0;width:100%;height:100%;overflow:visible}",
-  "#wires line{stroke:#94a3b8;stroke-width:1.25;marker-end:url(#ar)}",
+  "#wires path{fill:none;stroke:#94a3b8;stroke-width:1.25;vector-effect:non-scaling-stroke;marker-end:url(#ar)}",
   "#ar path{fill:#64748b}",
+  ".node{cursor:pointer}",
+  ".node rect{vector-effect:non-scaling-stroke}",
   ".node .d{fill:var(--line);stroke:#cbd5e1;stroke-width:1}",
   ".node.run .d{fill:var(--accent);stroke:none;animation:pulse2 1.2s infinite}",
   ".node.done .d{fill:var(--ok);stroke:none}",
@@ -119,7 +128,6 @@ const STYLE = [
   ".node .ring{fill:none;stroke:none;stroke-width:2}",
   ".node.hot .ring{stroke:#a5b4fc}",
   ".node.sel .ring{stroke:var(--accent)}",
-  ".hit{fill:transparent;cursor:pointer}",
   // 名前の札。字の色は一覧の行の名前と同じ決まり（まだは薄く、飛ばしは消し線）。実行中は、名前の横に経過を藍で出す。選んだ・乗った札は、一覧の行と同じ薄い藍の地
   ".nl{position:absolute;left:0;top:0;white-space:nowrap;font:600 11px/1.35 system-ui,sans-serif;color:var(--strong);background:rgba(248,250,252,.92);padding:0 3px;border-radius:3px;cursor:pointer}",
   ".nl.off{visibility:hidden}",
