@@ -112,7 +112,7 @@ test("ステップのカードだけが、押すと開く文を持つ", async ()
 });
 
 test("図にしていないキーが来たら、黙って落とさずに止める", async () => {
-  put("weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    retry: { max_attempts: 2 }\n'));
+  put("weapons/outer.yaml", OUTER.replace("    script: collect\n", "    script: collect\n    retry: { max_attempts: 2 }\n"));
   await expect(build(repo, "outer")).rejects.toThrow("outer の collect: 図にしていないキー（retry）");
   put("components/step-a.yaml", STEP.replace("    context: fresh\n", "    context: fresh\n    hooks: {}\n"));
   await expect(build(repo, "inner")).rejects.toThrow("step-a の run: 図にしていないキー（hooks）");
@@ -137,6 +137,6 @@ test("check は書かずに作るだけにし、fix は図を書いて、ワー�
 });
 
 test("check は、作れない図があれば失敗する", async () => {
-  put("weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    retry: { max_attempts: 2 }\n'));
+  put("weapons/outer.yaml", OUTER.replace("    script: collect\n", "    script: collect\n    retry: { max_attempts: 2 }\n"));
   await expect(figures(repo, true)).rejects.toThrow("図にしていないキー（retry）");
 });
