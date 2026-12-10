@@ -27,10 +27,10 @@ const restated = {
   ],
 };
 const checked = { status: { "c1/x1": { state: "kept" }, "c1/x2": { state: "dropped" }, "c1/x3": { state: "unchecked" } }, offline: false };
-function run(items: object[]) {
+function run(items: object[], pairs: object[] = paired) {
   const env = {
     PATH: process.env.PATH ?? "",
-    INPUTS_PAIRED: JSON.stringify(paired),
+    INPUTS_PAIRED: JSON.stringify(pairs),
     INPUTS_COMPARED: JSON.stringify({ items }),
     INPUTS_NAMES: JSON.stringify(names),
     INPUTS_RESTATED: JSON.stringify(restated),
@@ -78,10 +78,20 @@ test("答えの無い組、2 つある組、当てはまらない判定、短い
   expect([short.differs, short.none]).toEqual([[], 1]);
   const twice = run([item("R1", "same"), item("R2", "same"), item("G", "same"), item("G", "same")]).out;
   expect(twice.invalid.map((i: { row: string; why: string }) => [i.row, i.why])).toEqual([
-    ["R2", "verdict same does not fit (none only when the line has no means or the row found nothing)"],
+    ["R2", "verdict same does not fit (none when the line has no means or the row found nothing)"],
     ["G", "more than one entry"],
   ]);
   expect(twice.same).toBe(1);
+});
+
+test("別の行の手段から生まれる問題の行（origin）は、見つけた相手にも none を許し、ふつうの行は許さない", () => {
+  const members = [
+    { n: 1, proposed: "a queue", level: "line" },
+    { n: 2, proposed: "tests for it", level: "origin" },
+  ];
+  const out = run([item("R1", "none"), { ...item("R1", "none"), n: 2 }], [{ id: "c1", members, rows: [r("R1")], missing: "" }]).out;
+  expect(out.invalid).toEqual([{ class: "c1", row: "R1", n: 1, why: "verdict none does not fit (the line has means and the row found something)" }]);
+  expect(out.none).toBe(1);
 });
 
 test("比べた組が 1 つも無ければ、組ごとの訳を付けて失敗する", () => {

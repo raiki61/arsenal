@@ -45,7 +45,12 @@ nodes:
               class: { type: string, description: "The id of the problem class." }
               row: { type: string, description: "The id of the row (R1, G, ...)." }
               n: { type: integer, description: "The number of the request line." }
-              verdict: { type: string, enum: [same, differs, none], description: "same: 同じ; differs: 違う; none: 比べる物が無い." }
+              verdict:
+                {
+                  type: string,
+                  enum: [same, differs, none],
+                  description: "same: 同じ; differs: 違う; none: 比べる物が無い (the line has no means, the row found nothing, or, for a line compared in the class of the line its problem arises from, the row says nothing about it).",
+                }
               challenge:
                 type: string
                 pattern: "^[^\\n]*$"
