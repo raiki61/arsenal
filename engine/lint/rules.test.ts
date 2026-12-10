@@ -27,6 +27,8 @@ const cases: Example[] = [
   { file: "materials/bad.sh", text: "# コード\n", errors: ["materials/bad.sh: error[content-is-not-code]"] },
   { file: "engine/bad.sh", text: "# TypeScript 以外\n", errors: ["engine/bad.sh: error[code-is-typescript]"] },
   { file: "engine/launch/arsenal.test.ts", text: "export {};\n", errors: [] },
+  // 通る例（直し方で置いてよいと約束した物）: 再生のページの殻
+  { file: "engine/replay/template/style.css", text: "a { color: red; }\n", errors: [] },
   { file: "scripts/pkg.ts", text: 'import { z } from "zod";\n', errors: ['scripts/pkg.ts:1（from "）: error[script-node-no-packages]'] },
   // 見落とした書き方（展開すると、スクリプトの置き場の外は写らない）
   { file: "engine/assemble/up.ts", text: 'import { b } from "./../b";\n', errors: ['engine/assemble/up.ts:1（from "）: error[script-node-no-packages]'] },

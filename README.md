@@ -15,7 +15,7 @@
 - `tests/`: 答えの例（AI を呼ばずに配線を確かめる）
 - `aliases.yaml`: モデルの別名（ステップの `model` が指す、モデルと effort（推論の強さ）の組）
 
-`engine/`（展開、起動、つなぐコード、検査、ひな形、流れの図の仕組み）は、読まなくてよい。
+`engine/`（展開、起動、つなぐコード、検査、ひな形、流れの図と実行の再生の仕組み）は、読まなくてよい。使う人が打つ `engine/` の中のコマンドは、下の「必要なもの」と「使い方」に挙げた物だけである。
 
 ## 必要なもの
 
@@ -96,6 +96,19 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
    ```
+
+### 実行を流れの図の上で見る
+
+終わった実行（会話から動かした物も）の中身を、流れの図の上で再生する 1 枚の HTML にできる。どのステップに何が渡り、AI が何をして、何を返したかを、時刻の順に、文を切らずに見せる。プラグインで入れただけでも動く（`dev/` の `bun install` は要らない）。
+
+```sh
+bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.tmp && mv replay.tmp replay.html
+```
+
+- 失敗すると、理由を標準エラーに出して、終了コードが 0 以外になる（上の形なら、前の `replay.html` は残る）。実行 ID は、上の手順 1 の起動の出力にある。ワークフローを動かした会話からは、「さっきの実行の再生を見せて」と頼めば、`~/.arsenal/replays/` に書き出して場所を返す（別の会話から頼んで入口のスキルが選ばれるかは、確かめていない。方式設計書の「決めていない事項」）。
+- HTML には、組み直した実行の記録の全部（AI に渡した文、AI の発言、答え、スクリプトの出力、サブエージェントへの頼みと返事、ツールの呼び出しの引数など。ツールの呼び出しのどの引数が入るかは、`engine/replay/claude.ts` にある）が、切らずに入る。ホームのパスは `~` に縮めるが、ほかの字はそのままなので、人に渡すときは相手を選ぶ。
+- Archon の記録は、実行が終わってから既定で 14 日で消える（Archon の設定 `retention.days`）ので、その後は作れない。書き出した HTML は消えない。
+- 何を読むかは `engine/replay/archon.ts` の頭に、どこで止まるかは `engine/replay/timeline.ts` と `archon.ts` の頭に、まだ再生できない実行は [方式設計書](docs/design.md) の「決めていない事項」にある。
 
 ## 足し方
 

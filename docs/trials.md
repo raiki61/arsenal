@@ -364,3 +364,23 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 | 7   | 5      | 74               | 21                   | 通った（番号をスクリプトが振る形） |
 
 - **位置を数える形の 6 回のうち 1 回、無い番号を指し、選ぶスクリプトが失敗させた**。指摘が 35 件（番号は 0 から 34）の目に、35 番を指した。その目は、ページを動かして総当たりで測った UX の目で、1 つの目の指摘の数が、ほかの回の倍近くあった。
+
+## 検証 31: 実行の記録から、ステップごとの出来事と、AI に渡した文を引けるか
+
+変わる決定: 方式設計書の「置き場と依存の向き」の、実行の再生（`engine/replay/`）が、Archon の内部の置き場（実行ごとのフォルダの `.archon/`、データベース、定義の写し）と Claude Code の会話の記録を読まずに、`workflow get --json --verbose` と `workflow logs` だけを読む決定と、AI に渡した文を定義から組み直す決定。
+
+目的: 実行の再生が読む物を、Archon の文書にあるコマンドの出力だけにできるか。組み直した文が、実際に渡った文と合うか。2026-12-10。
+
+方法（結果を変えうる条件）:
+
+- 呼び出し元の HOME と設定フォルダ。起動スクリプトから、終わった実行に `workflow get <実行 ID> --json --verbose` と `workflow logs <実行 ID>` を打った。実行は、この機械の専用フォルダにあった物（ワークフロー `group-findings` と `review-change`。成功と失敗）。
+- 組み直した文の突き合わせ: 5 本の実行（`group-findings` 4 本、`review-change` 1 本。AI のノードは合わせて 29）の、組み直した `prompt` を、その実行の作業ツリーの Claude Code の会話の記録の、最初の利用者の発言と比べた。
+
+### 結果（実機で確かめた事実）
+
+- **`workflow get --json --verbose` の `nodes` は、AI のノードの出力（構造化した答えの JSON）を全文で持っていた**（判定の答えの 59,057 字が、`outputTruncated: false` で入っていた）。スクリプトの出力の行（`workflow logs` の `exec_output`）がどこまで持つかは、Archon の文書 `guides/script-nodes.md` にある。頼っている所: `engine/replay/timeline.ts`。
+- **実行に渡した入力の値は、`workflow get --json` の `metadata.inputs` にあった**。文書に書かれた欄ではない（開発ルール 4.4）。
+- **`workflow logs` の `provider_event` の `event` の欄**: ツールの呼び出しは `tool_call`（`toolCallId`、`name`、`rawInput`）、失敗は `tool_call_update`（`status: failed`、`output`）、発言は `agent_message_chunk`（`text`）、サブエージェントは `subtask`（`status` が `started`・`running`・`completed`、`parentToolCallId`、`running` に `lastToolName`、`completed` に `summary`）、Archon の注意は `warning`（`code`、`message`）だった。構造化した答えは、`name` が `StructuredOutput` の呼び出しの `rawInput` に入る。
+- **サブエージェントの返事は、記録に 2 度入った**。頼んだ AI の発言（`agent_message_chunk`）と、`subtask` の `completed` の `summary` に、同じ字で入る。
+- **答えを 2 度出した AI のノードがあった**（`simplify__run`。PR #61 の前のワークフロー）。`workflow get` の出力は、後の答えと同じだった。
+- **組み直した `prompt` は、5 本の実行の 29 か所のすべてで、会話の記録の最初の発言と一致した**（末尾の改行の違いを除く）。組み直しに使ったのは、今の定義の YAML と、`workflow get` の、部品をつなぐノードの出力と前のノードの出力と `metadata.inputs` である。
