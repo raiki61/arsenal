@@ -170,7 +170,7 @@ test("繰り返しは枠にし、中の段を枠の id を頭に付けて枠の�
   if (frame === undefined) throw new Error("枠が無い");
   for (const box of figure.boxes.filter((b) => b.id.startsWith("rounds/"))) {
     expect(box.x).toBeGreaterThanOrEqual(frame.x);
-    expect(box.y).toBeGreaterThanOrEqual(frame.y);
+    expect(box.y).toBeGreaterThanOrEqual(frame.y + 48 + 2 * 16); // 中の箱は、見出しと値の 2 行の下から始まる
     expect(box.x + box.w).toBeLessThanOrEqual(frame.x + frame.w);
     expect(box.y + box.h).toBeLessThanOrEqual(frame.y + frame.h);
   }
@@ -179,4 +179,8 @@ test("繰り返しは枠にし、中の段を枠の id を頭に付けて枠の�
 test("繰り返しの、図にしていないキーが来たら止める", async () => {
   put("weapons/looped.yaml", LOOPED.replace("      max_iterations: 3\n", "      max_iterations: 3\n      retry: 2\n"));
   await expect(build(repo, "looped")).rejects.toThrow("looped の rounds: 繰り返しの図にしていないキー（retry）");
+  put("weapons/looped.yaml", LOOPED.replace(/ {6}nodes:\n[\s\S]*? {2}- id: after/, "  - id: after"));
+  await expect(build(repo, "looped")).rejects.toThrow("looped の rounds: 繰り返しの図にしていないキー（nodes が無い）");
+  put("weapons/looped.yaml", "name: looped\nnodes:\n  - id: rounds\n    loop_group: 3\n");
+  await expect(build(repo, "looped")).rejects.toThrow("looped の rounds: 繰り返しの図にしていない形");
 });

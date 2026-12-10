@@ -52,7 +52,8 @@ nodes:
               place: { type: string, enum: [core, edge], description: "Where the finding is in the change: core for 中心, edge for 端, as the prompt defines them." }
               weight: { type: string, enum: [substantive, trivial], description: "How much the finding matters: substantive for 実のある, trivial for ささい, as the prompt defines them." }
               problem: { type: string, pattern: "^[^\\n]*$", description: "What the finding says, in one English line." }
-            required: [path, place, weight, problem]
+              applied: { type: boolean, description: "true when this finding was fixed in this round; false when it was left as it is." }
+            required: [path, place, weight, problem, applied]
         core_substantive: { type: integer, minimum: 0, description: "How many of the findings above are substantive and on the core. 0 when none is." }
         fixed:
           type: array

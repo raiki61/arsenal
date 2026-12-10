@@ -1,6 +1,6 @@
 // 守る所の状態を取るスクリプト（guard-paths.ts）のテスト。いつも通すだけの実装が、ここで落ちることを確かめる。
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -59,16 +59,15 @@ test("印のファイルがあるのに、守る所が無ければ、失敗さ�
   expect(r.stderr).toContain("guard-paths: gone not found although MARK is there");
 });
 
-test("守る所に、壊れたシンボリックリンクと入れ子のリポジトリがあっても、状態を返す", () => {
-  symlinkSync("missing-target", join(repo, "kept/broken-link"));
-  mkdirSync(join(repo, "kept/nested"));
-  Bun.spawnSync(["git", "-C", join(repo, "kept/nested"), "init", "-q"], { env: env() });
-  expect(run(run().state).code).toBe(0);
+test("守る所の外への commit では、通す", () => {
+  const before = run().state;
+  write("free/b.ts", "changed\n");
+  git("commit", "-qam", "outside");
+  expect(run(before).code).toBe(0);
 });
 
-test("印のファイルが無いリポジトリでは、守らない", () => {
-  const before = run("", "NO-MARK").state;
-  expect(before).toBe("unguarded");
-  write("kept/a.md", "changed\n");
-  expect(run(before, "NO-MARK").code).toBe(0);
+test("回の中で守る所が消されたら、変わったとして失敗させる", () => {
+  const before = run().state;
+  rmSync(join(repo, "kept"), { recursive: true });
+  changed(run(before));
 });

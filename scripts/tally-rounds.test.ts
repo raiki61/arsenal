@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 
-const finding = (place: string, weight: string) => ({ path: "a.ts", place, weight, problem: "p" });
+const finding = (place: string, weight: string) => ({ path: "a.ts", place, weight, problem: "p", applied: true });
 const round = (iteration: number, findings: ReturnType<typeof finding>[], options: { status?: string; core?: number } = {}) => ({
   loop: [{ group: "rounds", iteration }],
   value: {
@@ -40,18 +40,25 @@ test("最後の回の実のある指摘が端だけなら edge、中心に残れ
 });
 
 test("再開で同じ回が 2 度記録されたら、後の記録を 1 件として数える", () => {
-  const out = run([round(1, [finding("core", "substantive")]), round(1, []), round(2, [])]).out;
+  const out = run([round(1, []), round(1, [finding("core", "substantive")]), round(2, [])]).out;
   expect(out.rounds.map((r: { round: number; substantive: number }) => [r.round, r.substantive])).toEqual([
-    [1, 0],
+    [1, 1],
     [2, 0],
   ]);
 });
 
-test("回が申告した中心の実のある指摘の数が、指摘と合わなければ、失敗させ、前の回の直しを挙げる", () => {
+test("回が申告した中心の実のある指摘の数が、指摘と合わなければ、失敗させ、全部の回の直しを挙げる", () => {
   fails(
-    run([round(1, []), round(2, [finding("core", "substantive")], { core: 0 })]),
-    "tally-rounds: round 2 reported 0 substantive findings on the core, but its findings have 1. Fixes of earlier rounds stay in the working tree: f1.",
+    run([round(1, [finding("core", "substantive")]), round(2, [finding("core", "substantive")], { core: 0 })]),
+    "tally-rounds: round 2 reported 0 substantive findings on the core, but its findings have 1. Fixes of all rounds stay in the working tree: f1; f2.",
   );
+});
+
+test("中心の実のある指摘が 0 の回の後に回があるか、済んだ回が理由を持てば、失敗させる", () => {
+  fails(run([round(1, []), round(2, [])]), "tally-rounds: round 1 had no substantive finding on the core, but the loop went on.");
+  const odd = round(1, []);
+  odd.value.reason = "x";
+  fails(run([odd]), "tally-rounds: round 1 is done but gives a reason (x).");
 });
 
 test("道具を呼べなかった回があるか、回が 1 つも無いか、回の番号が無ければ、失敗させる", () => {

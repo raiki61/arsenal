@@ -1,0 +1,12 @@
+# 回の直しの後に、対象のリポジトリの検査が通らなければ、その回で繰り返しごと失敗し、守る所の確かめにも集計にも進まない。
+# 直す前の検査は通ったとして差し替え、回の中の検査に false を渡して、実際に動かす。
+guard-before: { state: "unguarded", paths: "weapons", marker: "MARK" }
+gate-before: { command: "stub" }
+collect: { diff_path: /artifacts/collect/change.diff }
+fix__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+fix__run: { status: done, reason: "", findings: [], core_substantive: 0, fixed: [] }
+fixture:
+  expect: failed
+  fail-node: [gate, rounds]
+  inputs: { gate: "false" }
+exec-code: true

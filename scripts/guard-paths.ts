@@ -16,13 +16,16 @@ const marker = process.env.INPUTS_MARKER ?? "";
 const list = paths.split(/\s+/).filter(Boolean);
 if (list.length === 0 || marker === "") fail("paths and marker must be given.");
 const guarded = existsSync(join(root, marker));
-const missing = guarded ? list.filter((path) => !existsSync(join(root, path))) : [];
-if (missing.length > 0) fail(`${missing.join(", ")} not found although ${marker} is there. Fix the paths given to this node.`);
-const state = guarded ? treeHash(list) : "unguarded";
 const before = process.env.INPUTS_BEFORE ?? "";
-if (before !== "" && before !== state)
+const changed = (): never =>
   fail(
     `files under ${list.join(", ")} changed during the run. People maintain them, not the workflow. The changes stay in the working tree: check them with git status and git diff, put them back, and run again.`,
   );
+const missing = guarded ? list.filter((path) => !existsSync(join(root, path))) : [];
+// 始めの状態を取るときに無いのは、渡したパスの誤り。回の中で無くなったのは、実行中に消されたので、変わったとして扱う。
+if (missing.length > 0 && before !== "") changed();
+if (missing.length > 0) fail(`${missing.join(", ")} not found although ${marker} is there. Fix the paths given to this node.`);
+const state = guarded ? treeHash(list) : "unguarded";
+if (before !== "" && before !== state) changed();
 // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
 process.stdout.write(JSON.stringify({ state, paths, marker }));

@@ -1,5 +1,5 @@
 # ワークフロー「簡素化を繰り返す」。変更に簡素化の道具をかけて、採った指摘を直すのを繰り返す。対象のリポジトリの作業ツリーを書き換える。
-# 始めに、守る所の状態を取り、検査が直す前から通るかを確かめる。1 回 = 差分を集める → 直す → 守る所の確かめ → 対象のリポジトリの検査（ゲート）。回ごとに差分を集め直し、直すステップは新しい会話で始まる。前の回の経緯は渡さない（開発ルール 3.2）。
+# 始めに、守る所の状態を取り、検査が直す前から通るかを確かめる。1 回 = 差分を集める → 直す → 対象のリポジトリの検査（ゲート）→ 守る所の確かめ。回ごとに差分を集め直し、直すステップは新しい会話で始まる。前の回の経緯は渡さない（開発ルール 3.2）。
 # 止めるのは、変更の中心に当たった実のある指摘が 0 になった回である（オーナーの判断）。指摘がささいな物だけの回と、実のある指摘が端にしか無い回の両方がこれに当たる。
 #   前の回の指摘の場所と比べるスクリプトを置く形より軽いので、こちらを採った（違うのは、1 回目から端だけの回でも止まる点だけ）。
 # このワークフローが選んだ守り方:
@@ -15,14 +15,14 @@ name: simplify-loop
 description: >-
   Simplifies the change on the current branch by editing the files in your working tree, and leaves the edits uncommitted for you to review.
   Use it when asked to simplify the change with arsenal until little is left (for example 「arsenal で、この変更を簡素化して」), or when simplify-loop is named.
-  Each round, Claude Code's bundled simplify skill reviews the change and fixes what it agrees with, then your repository's checks run.
+  Your repository's checks run before the first round and after each round. Each round, Claude Code's bundled simplify skill reviews the change and fixes what it agrees with.
   It stops when a round finds nothing worth fixing in the main logic of the change (only cosmetic problems, or real problems only in tests, docs and other surrounding code),
   or after 3 rounds.
   Returns, for each round, the problems found (file, whether it is in the main logic or around it, whether it matters or is cosmetic, and what it says) and what was fixed,
-  and why it stopped: trivial (only cosmetic problems), edge (real problems only around the main logic) or limit (3 rounds ran out).
+  and why it stopped: trivial (no real problem in the last round), edge (real problems only around the main logic) or limit (3 rounds ran out).
   The run fails, leaving the fixes made so far in the working tree, when the checks fail (before the first round as well),
-  when the simplify skill cannot be called, or, on arsenal itself, when files that people maintain (workflows, steps, prompt parts, scripts, tests, engine/) were changed.
-  Run it with --no-worktree and pass the command that runs your repository's checks with --input gate='<command>'.
+  when the simplify skill cannot be called, when a round's report contradicts itself, or, on arsenal itself, when files that people maintain were changed.
+  Run it with --no-worktree, so that the fixes land in the working tree you are on, and pass the command that runs your repository's checks with --input gate='<command>'.
   Ask the user for that command when the repository's own documents do not say it; do not guess it.
 inputs:
   gate:
@@ -48,6 +48,7 @@ nodes:
   - id: gate-before
     script: gate
     runtime: bun
+    depends_on: [guard-before]
     with: { command: $INPUTS.gate }
     output_format: { type: object, properties: { command: { type: string } }, required: [command] }
 
@@ -74,21 +75,22 @@ nodes:
           include: step-simplify-fix
           depends_on: [collect]
           with: { input: $collect.output }
+        - id: gate
+          script: gate
+          runtime: bun
+          depends_on: [fix]
+          with: { command: $INPUTS.gate }
+          output_format: { type: object, properties: { command: { type: string } }, required: [command] }
+        # 検査の後に比べる。直す AI の書き込みに加えて、検査のコマンドが書いた物も、その回のうちに見つけるため。
         - id: guard
           script: guard-paths
           runtime: bun
-          depends_on: [fix]
+          depends_on: [gate]
           with: { paths: $guard-before.output.paths, marker: $guard-before.output.marker, before: $guard-before.output.state }
           output_format:
             type: object
             properties: { state: { type: string }, paths: { type: string }, marker: { type: string } }
             required: [state, paths, marker]
-        - id: gate
-          script: gate
-          runtime: bun
-          depends_on: [guard]
-          with: { command: $INPUTS.gate }
-          output_format: { type: object, properties: { command: { type: string } }, required: [command] }
 
   - id: report
     script: tally-rounds
@@ -123,7 +125,8 @@ nodes:
                     place: { type: string, enum: [core, edge] }
                     weight: { type: string, enum: [substantive, trivial] }
                     problem: { type: string }
-                  required: [path, place, weight, problem]
+                    applied: { type: boolean }
+                  required: [path, place, weight, problem, applied]
               fixed: { type: array, items: { type: string } }
             required: [round, substantive, trivial, findings, fixed]
       required: [stopped, rounds]

@@ -52,7 +52,7 @@ const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
 const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
 const HEAD = 92; // SVG 版の、頭の見出しの高さ
-const FRAME = { top: 48, side: 18 }; // 呼んだワークフローの枠の、見出しと余白
+const FRAME = { top: 48, side: 18 }; // 枠（呼んだワークフローか繰り返し）の、見出しと余白
 const card = (x: number, y: number, w: number, h: number) => `<rect class="card" x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#fff" stroke="${INK.line}" filter="url(#lift)"/>`;
 const chipWidth = (label: string, px = 10) => width(label, px) + 14;
 const chip = (x: number, y: number, label: string, fill: string, color: string, px = 10, stroke?: string) => {
@@ -243,7 +243,7 @@ const LAYOUT = {
   "elk.algorithm": "layered",
   "elk.direction": "DOWN",
   "elk.edgeRouting": "ORTHOGONAL",
-  "elk.hierarchyHandling": "INCLUDE_CHILDREN", // 呼んだワークフローの枠をまたぐ線も、まとめて引かせる
+  "elk.hierarchyHandling": "INCLUDE_CHILDREN", // 枠（呼んだワークフローか繰り返し）をまたぐ線も、まとめて引かせる
   "elk.spacing.nodeNode": "28",
   "elk.layered.spacing.nodeNodeBetweenLayers": "48",
   "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
@@ -263,7 +263,7 @@ const LIT = marker("ar-on", INK.accent);
 const PAD = 28; // 図の本体の周りの余白
 
 // 組んだ図。ワークフロー 1 本を、箱と線と、その位置にした物。描く関数（draw）と、同じ図の上に重ねて描く物が引く。
-// 位置は、図の本体の左上を原点にした値（描くときに足す余白と見出しを含まない）。id は、ワークフローのノードの id を、呼んだワークフローの枠の id と / でつないだ物。
+// 位置は、図の本体の左上を原点にした値（描くときに足す余白と見出しを含まない）。id は、ワークフローのノードの id を、それを囲む枠（呼んだワークフローか繰り返し）の id と / でつないだ物。
 // 入口の札と返す物の札の id は、(入力) と (返す)。
 // 枠。呼んだワークフローの枠（workflow は、呼んだワークフローの名前）か、繰り返しの枠（loop は、見出しの下に出す YAML の値の行）。
 type Framed = { kind: "workflow"; workflow: string } | { kind: "loop"; loop: string[] }; // 枠の中身
@@ -307,6 +307,8 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
         continue;
       }
       if (node.loop_group !== undefined) {
+        if (typeof node.loop_group !== "object" || node.loop_group === null || Array.isArray(node.loop_group))
+          throw new Error(`${name} の ${node.id}: 繰り返しの図にしていない形（loop_group がキーと値の対応表でない）。engine/figure/figure.ts を広げる`);
         const group = node.loop_group as Record<string, unknown> & { nodes?: Node[] };
         const extra = Object.keys(group).filter((key) => key !== "nodes" && !LOOP.includes(key));
         if (extra.length > 0 || !Array.isArray(group.nodes))
@@ -314,7 +316,7 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
         const lines = LOOP.filter((key) => group[key] !== undefined).map((key) => `${key}: ${typeof group[key] === "string" ? group[key] : JSON.stringify(group[key])}`);
         const inner = place(name, group.nodes, `${id}/`, calling);
         frames.set(id, { kind: "loop", loop: lines });
-        // 中の段は外の段を depends_on に書けない（Archon の文書 guides/loop-nodes.md の「sealed」）ので、外からの線は枠に入れ、外への線は枠から出す（外が読むのは、最後の回の出力）。
+        // 中の段は外の段を depends_on に書けない（Archon の文書 guides/loop-nodes.md の「sealed」）ので、外からの線は枠に入れ、外への線は枠から出す（外が $<id>.output で読むのは最後の回の出力で、出力の札で集めて読めば全部の回の出力）。
         const wide = Math.max(...lines.map((line) => width(line, 10.5))) + FRAME.side * 2 + 24;
         nodes.push({
           id,
