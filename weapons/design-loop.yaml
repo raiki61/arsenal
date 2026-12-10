@@ -1,0 +1,89 @@
+# ワークフロー「画面の見た目を、講評して直す繰り返し」。画面を講評し、直す物を画面の元のファイルに当て、撮り直して講評し直す。blocker と high が無くなるか、5 回で止まる。
+# 書き換えるのは、渡された画面のファイルだけで、当てるのはスクリプト（apply）。AI には書くツールを渡さない（方式設計書の 2.8）。外へ出す操作はしない（開発ルール 3.5）。
+# 講評は、ワークフロー design-review を include で取り込む。Archon は、繰り返し（loop_group）の中に workflow: を置けず、include: は置ける（Archon の文書 guides/loop-nodes.md の「Reusing a block in the body」）。
+# 直した回は、必ず次の講評を通る（開発ルール 5.2）。そのため、最初に 1 回講評してから繰り返しに入り、繰り返しの中は「直す物を選ぶ → 直す → 当てる → 講評」の順にする。最後の講評の判定が、このワークフローの結果である。
+# 直す物は、前の回の講評の判定を使う（1 回目は、繰り返しに入る前の判定）。前の回に当てた直しを、直す役に渡し、逆に戻す直しをさせない（戻す指摘は直さずに返す）。
+# 回数の上限を起動のときに変える指定は、まだ置かない。上限で困った事実が出たら足す（開発ルール 1.1）。
+name: design-loop
+description: >-
+  Improve how a screen looks, in rounds: review it with design-review, apply the fixes it picks to the HTML file,
+  shoot again and review again, until no blocker or high is left or five rounds have run.
+  Changes only the given HTML file; the AI returns edits as exact text replacements and a script applies them.
+  Needs a Chrome-family browser on PATH. Pass --input page=<absolute path of an HTML file> and --input scenes=<absolute path of a JSON file, as for design-review>.
+  Optional: --input constraints=<absolute path of a document listing what must not change>, --input reference=<absolute path of an image to match>.
+  Returns the last review's judgement (done, the groups still to fix, the other groups, the lenses that did not see every image).
+inputs:
+  page: { description: "Absolute path of the HTML file to improve. It is changed in place." }
+  scenes: { description: "Absolute path of a JSON file listing the scenes to shoot, as for design-review." }
+  constraints: { default: "", description: "Absolute path of a document listing the constraints the changes must keep. Empty when there is none." }
+  reference: { default: "", description: "Absolute path of an image to compare with. Empty when there is none." }
+returns: result
+nodes:
+  - id: first
+    include: design-review
+    with: &review { page: $INPUTS.page, scenes: $INPUTS.scenes, constraints: $INPUTS.constraints, reference: $INPUTS.reference }
+
+  - id: rounds
+    depends_on: [first]
+    when: "$first.output.done == 'false'"
+    loop_group:
+      until_bash: 'done=$review.output.done; [ "$done" = true ]'
+      max_iterations: 5
+      # 上限に達しても、最後の講評の判定を結果として返す（失敗にしない）。終わったかは、判定の done で分かる。
+      on_exhausted: complete
+      nodes:
+        - id: verdict
+          script: latest
+          runtime: bun
+          with: { later: $LOOP_PREV.review.output, earlier: $first.output }
+          output_format: &verdict
+            type: object
+            properties:
+              done: { type: boolean }
+              fix: { type: array, items: { type: object } }
+              rest: { type: array, items: { type: object } }
+              not_seen: { type: array, items: { type: object } }
+            required: [done, fix, rest, not_seen]
+        - id: fix
+          include: step-screen-fix
+          depends_on: [verdict]
+          with:
+            input: |
+              ## 画面の元のファイル
+              $INPUTS.page
+
+              ## 直す指摘
+              $verdict.output.fix
+
+              ## 制約
+              $INPUTS.constraints
+
+              ## 前の回に当てた直し
+              $LOOP_PREV.apply.output
+        - id: apply
+          script: apply-edits
+          runtime: bun
+          depends_on: [fix]
+          with: { file: $INPUTS.page, edits: $fix.output }
+          output_format:
+            type: object
+            properties:
+              file: { type: string }
+              applied: { type: array, items: { type: object } }
+              skipped: { type: array, items: { type: object } }
+            required: [file, applied, skipped]
+        - id: review
+          include: design-review
+          depends_on: [apply]
+          with: *review
+
+  # 繰り返しに入らなかった（最初の講評で終わっていた）ときは、最初の判定を返す。
+  - id: result
+    script: latest
+    runtime: bun
+    depends_on: [first, rounds]
+    trigger_rule: none_failed_min_one_success
+    with:
+      later: { from: $rounds.output, if_skipped: "" }
+      earlier: $first.output
+    output_format: *verdict

@@ -1,0 +1,80 @@
+# 最初の講評に high が残れば、繰り返しに入り、直して、当てて、講評し直す。講評し直した判定に blocker と high が無ければ、1 回で止まり、その判定を返す。
+# 新しい方の判定を選ぶスクリプトと、選ぶスクリプトを実際に動かす。直しを当てるスクリプトは、例の中に当てるファイルが無いので差し替える。直す役の入力に、最初の判定の直す物が届く。
+first__shoot: { images: [{ scene: top, path: /artifacts/shoot/top.png }] }
+first__information-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+first__information-designer__run:
+  { status: done, reason: "", scope: "stub scope", findings: [{ severity: high, scene: top, where: "header", problem: "Numbers sit on the wrong label.", change: "Move the number." }] }
+first__typographer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+first__typographer__run:
+  {
+    status: done,
+    reason: "",
+    scope: "stub scope",
+    findings:
+      [
+        { severity: medium, scene: top, where: "header", problem: "The number belongs to the next label.", change: "Move the number." },
+        { severity: medium, scene: top, where: "footer", problem: "Uneven gap.", change: "Use 8px." },
+      ],
+  }
+first__consistency-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+first__consistency-designer__run: { status: done, reason: "", scope: "stub scope", findings: [] }
+first__first-time-user__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+first__first-time-user__run: { status: done, reason: "", scope: "stub scope", findings: [] }
+first__ux-scenes__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+first__ux-scenes__run: { scenes: [{ name: play, width: 1500, height: 950, run: "document.body.click()", check: "The run plays." }] }
+first__shoot-ux: { images: [{ scene: play, path: /artifacts/shoot/ux/play.png }] }
+first__ux-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+first__ux-designer__run: { status: done, reason: "", scope: "stub scope", findings: [] }
+first__merge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+first__merge__run:
+  {
+    groups:
+      [
+        { key: "header number", problem: "The number sits on the wrong label.", members: [{ lens: information-designer, index: 0 }, { lens: typographer, index: 0 }] },
+        { key: "footer gap", problem: "Uneven gap.", members: [{ lens: typographer, index: 1 }] },
+      ],
+  }
+fix__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+fix__run: { edits: [{ key: "header number", old: "a", new: "b" }], skipped: [] }
+apply: { file: /work/page.html, applied: [{ key: "header number", old: "a", new: "b" }], skipped: [] }
+review__shoot: { images: [{ scene: top, path: /artifacts/shoot/top.png }] }
+review__information-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+review__information-designer__run:
+  { status: done, reason: "", scope: "stub scope", findings: [{ severity: medium, scene: top, where: "header", problem: "Numbers sit on the wrong label.", change: "Move the number." }] }
+review__typographer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+review__typographer__run:
+  {
+    status: done,
+    reason: "",
+    scope: "stub scope",
+    findings:
+      [
+        { severity: medium, scene: top, where: "header", problem: "The number belongs to the next label.", change: "Move the number." },
+        { severity: medium, scene: top, where: "footer", problem: "Uneven gap.", change: "Use 8px." },
+      ],
+  }
+review__consistency-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+review__consistency-designer__run: { status: done, reason: "", scope: "stub scope", findings: [] }
+review__first-time-user__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+review__first-time-user__run: { status: done, reason: "", scope: "stub scope", findings: [] }
+review__ux-scenes__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+review__ux-scenes__run: { scenes: [{ name: play, width: 1500, height: 950, run: "document.body.click()", check: "The run plays." }] }
+review__shoot-ux: { images: [{ scene: play, path: /artifacts/shoot/ux/play.png }] }
+review__ux-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+review__ux-designer__run: { status: done, reason: "", scope: "stub scope", findings: [] }
+review__merge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+review__merge__run:
+  {
+    groups:
+      [
+        { key: "header number", problem: "The number sits on the wrong label.", members: [{ lens: information-designer, index: 0 }, { lens: typographer, index: 0 }] },
+        { key: "footer gap", problem: "Uneven gap.", members: [{ lens: typographer, index: 1 }] },
+      ],
+  }
+fixture:
+  expect: completed
+  inputs: { page: /work/page.html, scenes: /work/scenes.json }
+  reached: [first__pick, verdict, fix__run, apply, review__pick, result]
+  resolved-text-contains:
+    fix__run: "## 直す指摘\n[{\"key\":\"header number\""
+exec-code: true

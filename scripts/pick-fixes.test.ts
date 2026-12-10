@@ -43,3 +43,13 @@ test("束ねから落ちた指摘、2 つに入った指摘、無い指摘を指
   ).toContain("in more than one group");
   expect(run({ a: lens() }, [{ key: "x", problem: "p", members: [member("a", 0)] }]).stderr).toContain("does not exist");
 });
+
+test("2 つの目が言った medium だけのまとまりは直す物に入り、blocker だけでも終わらない（決まりを消すと落ちる）", () => {
+  const medium = run({ a: lens("medium"), b: lens("medium") }, [{ key: "m", problem: "p", members: [member("a", 0), member("b", 0)] }]);
+  expect(medium.out).toMatchObject({ done: true, fix: [{ key: "m", severity: "medium" }], rest: [] });
+  const blocker = run({ a: lens("blocker") }, [{ key: "b", problem: "p", members: [member("a", 0)] }]);
+  expect(blocker.out).toMatchObject({ done: false, fix: [{ key: "b", severity: "blocker" }] });
+  const failed = run({ a: lens("nit") }, []);
+  expect(failed.code).not.toBe(0);
+  expect(failed.out).toBeUndefined();
+});
