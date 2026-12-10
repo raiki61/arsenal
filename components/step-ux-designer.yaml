@@ -27,7 +27,7 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # screen-lens に basis を足し、scope から手本を外した形なので、札（output_type）は書かない。
+    output_type: screen-lens
     output_format:
       type: object
       properties:
@@ -36,7 +36,7 @@ nodes:
           enum: [done, not-seen]
           description: "done when every image was opened and looked at; not-seen when one or more could not be opened."
         reason: { type: string, pattern: "^[^\\n]*$", description: "For not-seen: which images could not be opened and why, in one English line. Empty for done." }
-        scope: { type: string, pattern: "^[^\\n]*$", description: "Which images were looked at, and whether the page source was read, in one English line." }
+        scope: { type: string, pattern: "^[^\\n]*$", description: "Which images were looked at, and whether the page source and the reference were read, in one English line." }
         findings:
           type: array
           description: "One finding per problem per image. An empty array when there is no problem to raise."
@@ -53,11 +53,5 @@ nodes:
                   pattern: "^[^\\n]*$",
                   description: "The concrete change (sizes, colours, spacing, structure, what to remove), in English on one line; or the constraint that stops the change.",
                 }
-              basis:
-                {
-                  type: string,
-                  enum: [ran, inferred],
-                  description: "ran when seen on an image or a measured value of a scene where the page was operated; inferred when read from the page source or a still image.",
-                }
-            required: [severity, scene, where, problem, change, basis]
+            required: [severity, scene, where, problem, change]
       required: [status, reason, scope, findings]

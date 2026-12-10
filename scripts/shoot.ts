@@ -1,5 +1,5 @@
-// 見る物（INPUTS_PAGE。ファイルの絶対パスか URL）を、場面の一覧の JSON（INPUTS_SCENES。そのパス）の場面ごとに新しいブラウザで開いて撮り、ARTIFACTS_DIR/shoot/<INPUTS_INTO>-*/ に画像を置き、{ images: [{ scene, path, result | error }] } を返す。run が投げた誤りは止めずに撮って error に入れる（押しても変わらないことを見分けるため）。ほかの失敗（開けない、ブラウザの誤り）は、全体を失敗させる。
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+// 見る物（INPUTS_PAGE。ファイルの絶対パスか URL）を、場面の一覧の JSON（INPUTS_SCENES。そのパス）の場面ごとに新しいブラウザで開いて撮り、ARTIFACTS_DIR/shoot-<INPUTS_INTO>-*/ に画像を置き、{ images: [{ scene, path, result | error }] } を返す。run が投げた誤りは止めずに撮って error に入れる（押しても変わらないことを見分けるため）。ほかの失敗（開けない、HTTP のエラー〔Chrome は errorText に出さない〕、ブラウザの誤り）は、全体を失敗させる。
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { open } from "./cdp";
 
@@ -11,12 +11,10 @@ const page = env("INPUTS_PAGE");
 const url = isAbsolute(page) ? Bun.pathToFileURL(page).href : new URL(page).href;
 const { scenes }: { scenes: { name: string; width: number; height: number; run?: string }[] } = JSON.parse(readFileSync(env("INPUTS_SCENES"), "utf8"));
 for (const s of scenes?.length ? scenes : fail("the scenes file holds no scene."))
-  if (typeof s.name !== "string" || !/^[a-z0-9-]+$/.test(s.name) || ![s.width, s.height].every((n) => Number.isInteger(n) && n > 0))
-    fail(`bad scene ${JSON.stringify(s)}: give name (a-z, 0-9, -), width and height.`);
-if (new Set(scenes.map((s) => s.name)).size < scenes.length) fail("two scenes have the same name.");
+  if (typeof s.name !== "string" || !/^[a-z0-9-]+$/.test(s.name) || scenes.filter((o) => o.name === s.name).length > 1 || ![s.width, s.height].every((n) => Number.isInteger(n) && n > 0))
+    fail(`bad scene ${JSON.stringify(s)}: give a unique name (a-z, 0-9, -), width and height.`);
 const into = /^[a-z0-9-]+$/.test(env("INPUTS_INTO")) ? env("INPUTS_INTO") : fail("INPUTS_INTO must be a-z, 0-9 and -.");
-mkdirSync(join(env("ARTIFACTS_DIR"), "shoot"), { recursive: true });
-const dir = mkdtempSync(join(env("ARTIFACTS_DIR"), "shoot", `${into}-`)); // 同じ実行で 2 回撮っても上書きしない
+const dir = mkdtempSync(join(env("ARTIFACTS_DIR"), `shoot-${into}-`)); // 同じ実行で 2 回撮っても上書きしない
 const images = [];
 for (const s of scenes) {
   const { send, event, close } = await open(join(dir, ".profile")); // 場面ごとに開き直し、前の場面の操作と保存した状態を持ち越さない
@@ -28,6 +26,8 @@ for (const s of scenes) {
     if (errorText) fail(`could not open ${url}: ${errorText}.`);
     await loaded;
     type Ran = { result?: { value?: unknown }; exceptionDetails?: { exception?: { description?: string }; text?: string } };
+    if (Number(((await send("Runtime.evaluate", { expression: "performance.getEntries()[0]?.responseStatus", returnByValue: true })) as Ran).result?.value) >= 400)
+      fail(`${url} answered with an HTTP error.`);
     const { result, exceptionDetails: thrown }: Ran = s.run ? await send("Runtime.evaluate", { expression: `(async () => {\n${s.run}\n})()`, awaitPromise: true, returnByValue: true }) : {};
     await send("Runtime.evaluate", { expression: "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))", awaitPromise: true });
     const path = join(dir, `${s.name}.png`);
