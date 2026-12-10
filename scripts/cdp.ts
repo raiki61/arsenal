@@ -2,7 +2,7 @@
 // 返すのは、1 つのページに命令を送る send、出来事を待つ event、閉じる close（命令は CDP の文書 https://chromedevtools.github.io/devtools-protocol/ のとおり）。ブラウザは、PATH にある物を BROWSERS の順に探し、無ければ失敗する。
 import { rmSync } from "node:fs";
 
-const BROWSERS = ["chrome-headless-shell", "chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"];
+const BROWSERS = ["chrome-headless-shell", "chromium", "chromium-browser", "google-chrome", "google-chrome-stable"];
 
 export async function open(profile: string) {
   const browser = BROWSERS.map((name) => Bun.which(name)).find(Boolean);

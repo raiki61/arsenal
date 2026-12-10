@@ -1,5 +1,5 @@
 # ステップ「UX の動かす場面を決める」。見る物の元の文と画像を読み、読む人の用事を確かめるために、ページの上で行う操作の場面を返す。
-# 場面を撮るのは、このステップの外のスクリプトのノードで、AI にはコマンドを打たせない（方式設計書の 2.8、最小の権限）。
+# 返すのは場面だけで、ページを自分では動かさず、撮らない（コマンドを実行するツールを渡さない。方式設計書の 2.8、最小の権限）。
 name: step-ux-scenes
 description: One planning step for the UX lens. Reads the page source and the screenshots and returns the scenes to shoot after operating the page (JavaScript run in the page), each with what to check. Reads only; changes no file.
 inputs:

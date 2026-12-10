@@ -3,21 +3,22 @@
 # 入力は、見る物と場面の一覧などの実物だけで、単独で起動できる（開発ルール 3.4）。
 # 目は、このワークフローの中に直に並べる（include:）。束ねは目ごとの出力を読み、直す物の選びは目ごとの出力と束ねの両方を読むので、同じ実行の中に置く。
 # 役を足す・減らすときは、役の部品とステップを足し引きし、ここで目のノードと、number の対応表と depends_on を足し引きする。
-# 役ごとに、渡す物が違う。止まった画像を見る役は画像だけを受け取る。UX の役は、動かす場面を自分で決め（ux-scenes）、スクリプトがその場面でページを動かして撮った画像も受け取る。
+# 役ごとに、渡す物が違う。止まった画像を見る役は、画像と、見る物、制約、手本の画像を受け取る。UX の役は、動かす場面を自分で決め（ux-scenes）、スクリプトがその場面でページを動かして撮った画像も受け取る。
 # AI にはコマンドを打たせず、ページを動かすのは撮るスクリプトにする（方式設計書の 2.8、最小の権限）。AI が返した場面は、スクリプトのノードがファイルに書いて渡す（開発ルール 2.2）。
 # 束ねた後の重さ（一番重い指摘に合わせる）、言った目の数、直す物、終わりかは、AI ではなくスクリプトが決める（開発ルール 5.2）。
-# 前の回に当てた直しを逆に戻す指摘の扱いは、繰り返しを作るときに足す（1 回分には、前の回が無い）。
 name: design-review
 description: >-
-  Review how a screen looks: take screenshots of an HTML page or URL in the given scenes, have four designer lenses
-  (information design, typography, visual consistency, first-time user) grade what they see without seeing each other's findings,
+  Review how a screen looks: take screenshots of an HTML page or URL in the given scenes, have four lenses
+  (three designers for information design, typography and visual consistency, and a first-time user) grade what they see without seeing each other's findings,
   plus a UX lens that picks scenes, has the page operated (JavaScript run in the page) and shot, and judges whether the reader's tasks work,
   group the findings that name the same problem, and pick what to fix: every blocker and high group, and medium groups raised by two or more lenses.
-  Done when no blocker or high is left and every lens saw every image. Changes no file. Needs a Chrome-family browser on PATH.
-  Pass --input page=<absolute path of an HTML file, or a URL> and --input scenes=<absolute path of a JSON file:
+  Done when no blocker or high is left and every lens reported that it saw every image. Changes no file. Needs a Chrome-family browser on PATH.
+  Pass --input page=<absolute path of an HTML file, or a URL> and --input scenes=<absolute path of a JSON file, each scene with its own name:
   {"scenes": [{"name": "top", "width": 1500, "height": 950, "run": "optional body of an async JavaScript function run after the page loads"}]}>.
+  Ask the user the width they usually view the screen at and include a scene at that width; other widths alone miss what breaks there.
+  Write that width in the constraints document too, so that the UX lens picks its scene widths from it.
   Optional: --input constraints=<absolute path of a document listing what must not change>, --input reference=<absolute path of an image to match>.
-  Returns the groups to fix, the other groups, whether it is done, and the lenses that did not see every image, as JSON.
+  Returns the groups to fix, the other groups, whether it is done, and the lenses that reported not seeing every image, as JSON.
 inputs:
   page: { description: "Absolute path of the HTML file to look at, or its URL." }
   scenes: { description: "Absolute path of a JSON file listing the scenes to shoot." }
@@ -29,7 +30,7 @@ nodes:
     script: shoot
     runtime: bun
     with: { page: $INPUTS.page, scenes: $INPUTS.scenes, into: given }
-    output_format:
+    output_format: &images
       type: object
       properties:
         images:
@@ -90,13 +91,7 @@ nodes:
     runtime: bun
     depends_on: [save-ux-scenes]
     with: { page: $INPUTS.page, scenes: $save-ux-scenes.output.path, into: ux }
-    output_format:
-      type: object
-      properties:
-        images:
-          type: array
-          items: { type: object, properties: { scene: { type: string }, path: { type: string }, result: {}, error: { type: string } }, required: [scene, path] }
-      required: [images]
+    output_format: *images
   - id: ux-designer
     include: step-ux-designer
     depends_on: [shoot, shoot-ux]
@@ -117,7 +112,7 @@ nodes:
         ## 制約
         $INPUTS.constraints
 
-  # 目ごとの出力の対応表は、ここに 1 回だけ書き、番号を付ける所と選ぶ所が同じ物を読む（&lenses）。役を足し引きしたら、この表と depends_on を直す。
+  # 目ごとの出力の対応表は、ここに 1 回だけ書き、番号を付ける所と選ぶ所が同じ物を読む（&lenses）。
   - id: number
     script: number-findings
     runtime: bun

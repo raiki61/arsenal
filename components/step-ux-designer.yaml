@@ -1,5 +1,5 @@
 # ステップ「UX のデザイナーの目」。ページを動かして撮った画像と、止まった画像と、元の文で、読む人が用事を果たせるかを見て、指摘を重さ付きで返す。ほかの目の指摘は知らずに見る（開発ルール 3.1 の 4）。
-# 動かす場面を決めるステップとは、ページを動かして撮るスクリプトのノードを間に挟むので分ける。AI にコマンドを打たせずにページを動かすため（方式設計書の 2.8、最小の権限）。
+# 動かした場面の画像は、受け取った物を見るだけで、ページを自分では動かさない（コマンドを実行するツールを渡さない。方式設計書の 2.8、最小の権限）。
 name: step-ux-designer
 description: One screen lens as a UX designer. Looks at screenshots of operated scenes and still screens, with the page source, and returns graded findings, each saying whether it was seen by operating the page. Reads only; changes no file.
 inputs:
@@ -42,7 +42,7 @@ nodes:
           enum: [done, not-seen]
           description: "done when every image was opened and looked at; not-seen when one or more could not be opened."
         reason: { type: string, pattern: "^[^\\n]*$", description: "For not-seen: which images could not be opened and why, in one English line. Empty for done." }
-        scope: { type: string, pattern: "^[^\\n]*$", description: "Which images were looked at, and whether the page source and the reference were read, in one English line." }
+        scope: { type: string, pattern: "^[^\\n]*$", description: "Which images were looked at, and whether the page source was read, in one English line." }
         findings:
           type: array
           description: "One finding per problem per image. An empty array when there is no problem to raise."

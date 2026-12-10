@@ -1,5 +1,5 @@
 # ステップ「指摘を束ねる」。複数の目の指摘を、同じ所の同じ問題ごとに束ねる。指摘の当否と重さは決めず、数えない。
-# 指摘を出した会話とは別の会話で束ねる（開発ルール 3.1 の 2）。目の出力は、束ねる対象そのものなので渡す（開発ルール 3.2 の例外。step-judge と同じ訳）。
+# 指摘を出した会話とは別の会話で束ねる（開発ルール 3.1 の 2）。目の出力は、束ねる対象そのもので、要約や判定ではないので渡す（開発ルール 3.2 の例外）。
 name: step-merge-findings
 description: One merging step. Groups the findings of several lenses that name the same problem at the same place. Does not judge or grade them. Reads only; changes no file.
 inputs:

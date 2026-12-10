@@ -11,7 +11,7 @@ function run(lenses: unknown, groups: unknown) {
   return { code: child.exitCode, out: child.exitCode === 0 ? JSON.parse(child.stdout.toString()) : undefined, stderr: child.stderr.toString() };
 }
 
-test("まとまりの重さは一番重い指摘に合わせ、2 つ以上の目が言った medium と high を直す。high があれば終わらない", () => {
+test("まとまりの重さは一番重い指摘に合わせ、high を直し、1 つの目だけの medium は直さない。high があれば終わらない", () => {
   const r = run({ a: lens("medium", "nit"), b: lens("high", "medium") }, [
     { key: "same", problem: "p", members: [member("a", 0), member("b", 0)] },
     { key: "nit", problem: "p", members: [member("a", 1)] },

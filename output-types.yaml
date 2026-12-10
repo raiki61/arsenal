@@ -32,11 +32,11 @@ lens:
             description: "Why it is wrong, in English on one line: the rule it breaks with the path of its document, or how it leads to a wrong result."
         required: [path, problem, reason]
   required: [status, reason, scope, findings]
-# 画面の画像を 1 つの役の観点で見た目の出力。重さの段の名前と意味は、知識の部品（画面の指摘の重さ）にある。
+# 画面の画像を 1 つの役の観点で見た、目の出力。重さの段の意味は知識の部品（画面の指摘の重さ）にあり、段の名前との対応は severity の説明にある。
 screen-lens:
   type: object
   properties:
-    # 画像を開けなくても、ノードは失敗しない。そのため、見たかを目に返させる。
+    # 画像を開けなかったときにノードが失敗するかは、確かめていない。見ていない画像を問題の無い画像と扱わせないため、見たかを目に返させる。
     status:
       type: string
       enum: [done, not-seen]
