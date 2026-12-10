@@ -50,7 +50,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
   for (const a of svg.querySelectorAll("a")) a.addEventListener("click", (e) => e.preventDefault());
 
   let view: View = { k: 1, ox: 0, oy: 0 };
-  let fitting = false; // 見え方が、全体が入る値か（読み手が動かしたら、欄の大きさが変わっても合わせ直さない）
+  let touched = false; // 読み手が図を動かしたか。動かしていなければ、欄の大きさが変わるたびに全体が入る値に合わせ直す（開いたときに欄が小さすぎて合わせられなかったときも）
   let dots = false;
   let moved = false; // つかんで動かした（押したのに数えない）
 
@@ -162,7 +162,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
     if (fitted === undefined) return;
     stage.style.height = `${fitted.height}px`;
     view = fitted.view;
-    fitting = true;
+    touched = false;
     dots = false;
     place();
     if (view.k < FAR && crowded(room.w)) {
@@ -173,7 +173,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
   // 読み手が動かした値にする
   const move = (next: View) => {
     view = next;
-    fitting = false;
+    touched = true;
     place();
   };
 
@@ -226,7 +226,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
     fit,
     // 欄の大きさが変わったとき: 読み手が動かしていなければ、全体が入る値に合わせ直す
     refit(room: { w: number; h: number }) {
-      if (fitting) fit(room);
+      if (!touched) fit(room);
     },
     // 出力が、線の上を from から to へ渡る札を出す。線が無ければ出さない。線の上の点は、描いた線の形からしか分からないので、描いた線に聞く
     fly(from: string, to: string) {
