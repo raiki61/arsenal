@@ -1,5 +1,5 @@
 # 最初の講評に high が残れば、繰り返しに入り、直して、当てて、講評し直す。講評し直した判定に blocker と high が無ければ、1 回で止まり、その判定を返す。
-# 新しい方の判定を選ぶスクリプトと、選ぶスクリプトと、仕様を書くスクリプトを実際に動かす。写すスクリプト、直しを当てるスクリプト、撮るスクリプトは、例の中に元のファイルが無いので差し替える。
+# 新しい方の判定を選ぶスクリプトと、選ぶスクリプトと、ファイルに書くスクリプトを実際に動かす。写すスクリプト、直しを当てるスクリプト、撮るスクリプトは、例の中に元のファイルが無いので差し替える。
 # 直す役の入力に、最初の判定の直す物と、使う人のファイルでなく写しのパスが届く。仕様を書く役に、直す前のファイルと写しの両方が届く。写しに当たって元が変わらないことは、スクリプトのテスト（scripts/copy-file.test.ts）で確かめる。
 copy: { path: /artifacts/copy/page.html }
 first__shoot: { images: [{ scene: top, path: /artifacts/shoot/top.png }] }
@@ -75,7 +75,7 @@ review__merge__run:
   }
 final-shoot: { images: [{ scene: top, path: /artifacts/shoot/final/top.png }] }
 spec__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-spec__run: { rules: [{ where: "header", rule: "Each number sits under its own label.", why: "Numbers read as the next label's." }] }
+spec__run: { spec: "> stub notice\n\n## 決まり\n\n- header: each number sits under its own label.\n" }
 fixture:
   expect: completed
   inputs: { page: /work/page.html, scenes: /work/scenes.json }

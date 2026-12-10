@@ -1,5 +1,5 @@
 # ワークフロー「画面の見た目を、講評して直す繰り返し」。画面を講評し、直す物を画面の写しに当て、撮り直して講評し直す。blocker と high が無くなるか、5 回で止まる。
-# 返すのは、直した HTML ではなく、画面の見た目と動きの仕様（決まりの一覧、最後の画、試作として写しの HTML の置き場）である。直しを積み重ねた HTML は、例外の上書きが積もり、土台にすると汚れが本番に移る（持ち主の考え: AI のデザイナーが作るのは土台のコードではなく、見た目だけ）。本番のコードは、仕様を要件として組み直す。渡す相手への断りは、仕様を書くスクリプト（scripts/spec-sheet.ts）の 1 か所だけに持つ。
+# 返すのは、直した HTML ではなく、画面の見た目と動きの仕様（決まりの一覧、最後の画、試作として写しの HTML の置き場）である。直しを積み重ねた HTML は、例外の上書きが積もり、土台にすると汚れが本番に移る（持ち主の考え: AI のデザイナーが作るのは土台のコードではなく、見た目だけ）。本番のコードは、仕様を要件として組み直す。仕様の文は AI が書き、ファイルにするのはスクリプトである。渡す相手への断りは、仕様を書くステップ（step-screen-spec）が並べる部品の 1 か所だけに持つ。
 # 使う人のファイルは書き換えない。直しは、実行の成果物の置き場に写した HTML に当てる。当てるのはスクリプト（apply）で、AI には書くツールを渡さない（方式設計書の 2.8）。外へ出す操作はしない（開発ルール 3.5）。
 # 写すのは HTML の 1 枚だけで、隣のファイル（CSS、スクリプト、画像）は写さない。1 枚で完結した HTML を渡す。
 # 講評は、ワークフロー design-review を include で取り込む。Archon は、繰り返し（loop_group）の中に workflow: を置けず、include: は置ける（Archon の文書 guides/loop-nodes.md の「Reusing a block in the body」）。
@@ -13,7 +13,7 @@ description: >-
   Returns a look-and-behaviour spec (rules, last screenshots, the prototype copy) to rebuild the screen from, not fixed code.
   Needs a Chrome-family browser on PATH. Pass --input page=<absolute path of an HTML file> and --input scenes=<absolute path of a JSON file, as for design-review>.
   Optional: --input constraints=<absolute path of a document listing what must not change>, --input reference=<absolute path of an image to match>.
-  Returns the path of the spec file, whether the last review found no blocker or high (done), and the path of the prototype copy.
+  Returns the path of the spec file (Markdown: the rules, the heavy problems still left, the last screenshots and the prototype copy).
 inputs:
   page: { description: "Absolute path of a self-contained HTML file. It is not changed; the fixes go to a copy." }
   scenes: { description: "Absolute path of a JSON file listing the scenes to shoot, as for design-review." }
@@ -125,15 +125,15 @@ nodes:
         ## 最後の画像
         $final-shoot.output
 
+        ## 最後の講評の判定
+        $result.output
+
         ## 制約
         $INPUTS.constraints
 
   - id: hand
-    script: spec-sheet
+    script: save-text
     runtime: bun
     depends_on: [spec]
-    with: { rules: $spec.output, verdict: $result.output, images: $final-shoot.output, prototype: $copy.output.path }
-    output_format:
-      type: object
-      properties: { spec: { type: string }, done: { type: boolean }, prototype: { type: string } }
-      required: [spec, done, prototype]
+    with: { name: spec.md, text: $spec.output.spec }
+    output_format: { type: object, properties: { path: { type: string } }, required: [path] }

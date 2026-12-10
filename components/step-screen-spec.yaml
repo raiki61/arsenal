@@ -1,9 +1,10 @@
-# ステップ「画面の仕様を書く」。直す前のファイルと、直しを積み重ねた試作のファイルと、最後の画像を読み、画面の見た目と動きの決まりの一覧を返す。ファイルは書き換えない。
+# ステップ「画面の仕様を書く」。直す前のファイルと、直しを積み重ねた試作のファイルと、最後の画像と、最後の講評の判定を読み、画面の見た目と動きの仕様を Markdown の 1 枚の文で返す。ファイルは書き換えない（ファイルにするのは、このステップの外のスクリプト。方式設計書の 2 章、開発ルール 2.2）。
+# 受け取る側への断り（試作を土台にしない）は、手順の部品（instructions/screen-spec）の 1 か所だけに持つ。
 # 返すのは、組み直す人が読む要件で、コードの直し方ではない（持ち主の考え: AI のデザイナーが作るのは土台のコードではなく、見た目だけ）。
 name: step-screen-spec
-description: One step that writes a screen's look-and-behaviour spec. Reads the page before fixing, the prototype after fixing and the last screenshots, and returns rules a person can rebuild the screen from. Reads only; changes no file.
+description: One step that writes a screen's look-and-behaviour spec. Reads the page before fixing, the prototype after fixing and the last screenshots, and returns, as one Markdown text, the rules a person can rebuild the screen from. Reads only; changes no file.
 inputs:
-  input: { description: "The page before fixing, the prototype after fixing, the last screenshots and the constraints, each under a heading." }
+  input: { description: "The page before fixing, the prototype after fixing, the last screenshots, the last review's judgement and the constraints, each under a heading." }
 returns: run
 nodes:
   - id: assemble
@@ -32,16 +33,9 @@ nodes:
 
       # 入力
       $INPUTS.input
+    # 仕様は Markdown の 1 枚なので、1 行に縛らない。
     output_format:
       type: object
       properties:
-        rules:
-          type: array
-          items:
-            type: object
-            properties:
-              where: { type: string, pattern: "^[^\\n]*$", description: "Which part of the screen, and at which widths or states." }
-              rule: { type: string, pattern: "^[^\\n]*$", description: "What the screen must look like or do, checkable on screen. No selectors or code." }
-              why: { type: string, pattern: "^[^\\n]*$", description: "The problem this rule prevents, in one line." }
-            required: [where, rule, why]
-      required: [rules]
+        spec: { type: string, description: "The whole spec as one Markdown document, starting with the quoted notice from the instructions." }
+      required: [spec]
