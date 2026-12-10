@@ -39,6 +39,11 @@ test("with: に書いた順に部品を後ろへ足し、本文を変えずに s
   });
 });
 
+test("with: に followup があるときだけ、続きの問いの欄も返す", () => {
+  expect(JSON.parse(assemble({ SYSTEM: [], PROMPT: [], FOLLOWUP: ["instructions/c"] }).stdout)).toEqual({ system: "", prompt: "", followup: MATERIALS["instructions/c"] });
+  expect(Object.keys(JSON.parse(assemble({ SYSTEM: [], PROMPT: [] }).stdout))).toEqual(["system", "prompt"]);
+});
+
 test("部品ごとの範囲（parts）は、順につなぐと、返す文と同じになる", () => {
   const list = parts(pack, ["instructions/c", "policies/b"]);
   expect(list).toEqual([{ path: "instructions/c", text: MATERIALS["instructions/c"] ?? "" }, { text: "\n" }, { path: "policies/b", text: MATERIALS["policies/b"] ?? "" }]);

@@ -14,8 +14,9 @@ silent-failures__assemble: { system: "stub persona", prompt: "stub assembled pro
 silent-failures__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
-judge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-judge__run: { purpose: missing, not_covered: [], units: [], leverage: "", questions: [], dropped: [] }
+judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+judge__run: { purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+judge__followup: { purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
 fixture:
   expect: completed
   reached:
@@ -37,6 +38,7 @@ fixture:
       tree-after,
       judge__assemble,
       judge__run,
+      judge__followup,
     ]
   resolved-text-contains:
     judge__run: "## 目的\n\n\n## 変更\n"
