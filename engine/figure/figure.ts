@@ -21,29 +21,7 @@ import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/
 import { FIELDS, parts } from "../assemble/assemble";
 import { KINDS, NAME, PLACE } from "../expand/expand";
 import { esc, fields, layers, render as renderSpans, spans } from "./spans";
-import {
-  body,
-  DEFS,
-  type Edge,
-  type Face,
-  FONT,
-  FRAME,
-  type Frame,
-  type Framed,
-  INK,
-  loopTop,
-  measure,
-  PAD,
-  type Point,
-  RETURNS,
-  ROOT,
-  START,
-  type Stage,
-  stageSvg,
-  text,
-  title,
-  width,
-} from "./stage";
+import { body, DEFS, type Edge, type Face, FONT, FRAME, type Frame, type Framed, INK, loopTop, measure, PAD, type Point, RETURNS, ROOT, START, type Stage, stageSvg, text, width } from "./stage";
 import { STYLE } from "./style";
 
 export const FLOWS = "docs/flows"; // 図と位置の控えの置き場。SVG、HTML、JSON は全部ここで作るので、ワークフローの無い物は消す（ほかのファイルには触らない）
@@ -211,7 +189,7 @@ const LAYOUT = {
 const CSS = `${ROOT}${STYLE}`;
 
 // 組んだ図。ワークフロー 1 本を、箱と線と、その位置にした物。描く関数（draw）と、同じ図の上に重ねて描く物が引く。位置と id の決まりは、描く図（stage.ts の Stage）と同じ。
-export type Box = { id: string; x: number; y: number; h: number; card: Card; work?: Work }; // カード 1 枚。幅は card.w。h は配置で決まった高さ（同じ段で揃えて伸ばすと、card.h より高い）
+type Box = { id: string; x: number; y: number; h: number; card: Card; work?: Work }; // カード 1 枚。幅は card.w。h は配置で決まった高さ（同じ段で揃えて伸ばすと、card.h より高い）
 export type Figure = { workflow: string; w: number; h: number; frames: Frame[]; boxes: Box[]; edges: Edge[] }; // 枠と箱の並びは、YAML に書いた順（呼んだワークフローの中の物は、枠の位置に入る。入口と返す物の札は最後）
 type Spot = { id: string; x: number; y: number; w: number; h: number }; // 箱 1 つの位置と大きさ
 // 箱の、動かしたときの形。図の上に重ねる物が、実行の記録を箱に結び、AI に渡った文を実行の値で埋めるのに使う。図の本体のワークフローのノードの箱にだけ付く（呼んだワークフローの中の箱と、入口と返す物の札には無い）。
@@ -355,12 +333,10 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
 // 配置の道具が返した図の、箱と枠の位置（根からの位置）と、線の折れ目。位置は、親の箱からの相対で返るので、根からの位置に直す。線の位置は、線を置いた箱（container）からの相対で返る。
 function flatten(graph: ElkNode, workflow: string): { at: Map<string, Spot>; edges: Edge[] } {
   const root = { x: 0, y: 0 };
-  const origin = new Map<string, Point>([["root", root]]);
   const at = new Map<string, Spot>();
   const walk = (node: ElkNode, from: Point) => {
     for (const child of node.children ?? []) {
       const p = { x: from.x + (child.x ?? 0), y: from.y + (child.y ?? 0) };
-      origin.set(child.id, p);
       at.set(child.id, { id: child.id, x: p.x, y: p.y, w: child.width ?? 0, h: child.height ?? 0 });
       walk(child, p);
     }
@@ -368,7 +344,7 @@ function flatten(graph: ElkNode, workflow: string): { at: Map<string, Spot>; edg
   walk(graph, root);
   const edges = (graph.edges ?? []).flatMap((edge) => {
     const container = edge.container ?? "root"; // container が無い線は、根に置いた線
-    const base = origin.get(container);
+    const base = container === "root" ? root : at.get(container);
     if (base === undefined) throw new Error(`${workflow}: 線 ${edge.id} を置いた箱 ${container} の位置が無い`);
     const shift = (p: Point) => ({ x: p.x + base.x, y: p.y + base.y });
     return (edge.sections ?? []).map((s) => ({ from: edge.sources[0] ?? "", to: edge.targets[0] ?? "", points: [s.startPoint, ...(s.bendPoints ?? []), s.endPoint].map(shift) }));
@@ -485,7 +461,7 @@ export async function draw(figure: Figure): Promise<{ svg: string; html: string 
   const h = figure.h + HEAD + PAD;
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${FONT}">`,
-    title(workflow),
+    `<title>${esc(`${workflow} の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）`)}</title>`,
     `<defs>${DEFS}</defs>`,
     `<rect width="100%" height="100%" fill="${INK.bg}"/>`,
     text(PAD, 34, "WORKFLOW", `font-size="10.5" font-weight="700" letter-spacing="2.5" fill="${INK.accent}"`),

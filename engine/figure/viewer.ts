@@ -44,8 +44,9 @@ const dialog = (id: string) => {
   return d;
 };
 // カードが開く文の名前。図の見た目の順（カードの並び）。
-const order = [...svg.querySelectorAll("a")].map((a) => (a.getAttribute("href") ?? "").slice(1));
-for (const [i, a] of [...svg.querySelectorAll("a")].entries())
+const links = [...svg.querySelectorAll("a")];
+const order = links.map((a) => (a.getAttribute("href") ?? "").slice(1));
+for (const [i, a] of links.entries())
   a.addEventListener("click", (e) => {
     e.preventDefault();
     show(dialog(order[i] ?? ""));

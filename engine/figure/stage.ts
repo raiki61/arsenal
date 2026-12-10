@@ -1,6 +1,6 @@
 // 流れの図の、描く所。組んだ図のデータ（Stage。箱ごとのカードの中身と位置、線の折れ目、呼んだワークフローの枠）を、SVG の字にする。
 // ファイルも配置の道具も読まず、字を返すだけなので、ブラウザの中でも動く（図の上に物を重ねる側が、ページの中で図を描ける）。
-// ここが持つのは、描き方（色、形、大きさ）だけである。カードの中身（名前、部品、モデル）は、組む側（figure.ts）が YAML から決めて、Face に入れて渡す。
+// ここが持つのは、描き方（色、形、大きさ）だけである。カードの中身（名前、部品、モデル）は、組む側が決めて、Face に入れて渡す。
 // 入れた日: 2026-12-10
 // 外す条件: 組んだ図（Stage）を SVG にする物が要らなくなったとき（ここを読み込む物が無くなったとき）。
 import { esc } from "./spans";
@@ -191,12 +191,11 @@ export function body(stage: Stage, linked: boolean): string {
     }),
   ].join("\n");
 }
-export const title = (workflow: string) => `<title>${esc(`${workflow} の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）`)}</title>`;
 // HTML 版の図の本体だけの SVG の、見える範囲。座標は Stage の値のまま、周りに PAD の余白を取る。
 export const viewBox = (stage: Stage) => ({ x: -PAD, y: -PAD, w: stage.w + PAD * 2, h: stage.h + PAD * 2 });
 // HTML 版の図の本体だけの SVG。見出しを付けず、余白は viewBox でずらす。
 // 箱と線に、HTML 版の目印（箱の data-node、線の class と data-from・data-to）が付く。図の上に状態を重ねて描く物は、目印で箱と線を探す。
 export const stageSvg = (stage: Stage) => {
   const v = viewBox(stage);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${v.w}" height="${v.h}" viewBox="${v.x} ${v.y} ${v.w} ${v.h}" font-family="${FONT}">\n${title(stage.workflow)}\n<defs>${DEFS}${LIT}</defs>\n${body(stage, true)}\n</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${v.w}" height="${v.h}" viewBox="${v.x} ${v.y} ${v.w} ${v.h}" font-family="${FONT}">\n<defs>${DEFS}${LIT}</defs>\n${body(stage, true)}\n</svg>`;
 };

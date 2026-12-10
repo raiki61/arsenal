@@ -28,7 +28,7 @@ const read = (ref: string): Ref => {
 // 記号が、ノード node（つなぐコードのノード）の出力の欄を指していれば、その欄の名前。
 const fieldOf = (at: Ref, node: string) => ("node" in at && at.node === node && at.path.length > 0 ? at.path.join(".") : undefined);
 
-// 文を、書いた YAML ごとの字と、記号に分ける（部品の範囲には、まだ分けない）。記号には、読んだ出どころ（at）を付ける。下の spans と fields と、記号に値の出どころを付けた文（figure.ts の Work）が、この切り方を使う。
+// 文を、書いた YAML ごとの字と、記号に分ける（部品の範囲には、まだ分けない）。記号には、読んだ出どころ（at）を付ける。下の spans と fields と、記号に値の出どころを付ける側が、この切り方を使う。
 // template は、AI のノードの文。passed は、ワークフローの YAML が、ステップの入力（$INPUTS.<名前>）に渡す値。渡していれば、記号の代わりにその値を出す（値の中の記号は、動かすときに入る値なので、記号のまま）。
 type Layer = Extract<Span, { from: "step" | "workflow" }> | (Extract<Span, { from: "input" }> & { at: Ref });
 export function layers(template: string, passed: (name: string) => string | undefined): Layer[] {
