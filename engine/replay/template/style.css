@@ -170,7 +170,8 @@ header .meta > span {
 header b {
   color: var(--ink);
 }
-#status.bad {
+/* 実行が完了で終わらなかったときの、終わりの状態の字 */
+.bad {
   color: var(--red-700);
 }
 #failure {
@@ -290,6 +291,47 @@ header b {
   }
 }
 
+/* 押すボタン（右の欄の見出しの Follow と、下の帯の操作）。on は入っている、paused は Follow を止めている間 */
+button.b {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--paper);
+  cursor: pointer;
+}
+button.b:hover {
+  background: var(--soft);
+}
+button.b.on {
+  color: var(--indigo-700);
+  background: var(--indigo-50);
+  border-color: var(--indigo-200);
+}
+button.b.paused {
+  color: var(--amber-800);
+  background: var(--paper);
+  border-color: var(--amber-300);
+}
+button.b.paused::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--amber-500);
+}
+button.b:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* 右の欄: 見出し、飛び先の一覧、会話の列 */
 #side {
   position: relative;
@@ -316,7 +358,7 @@ header b {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-#thead .sp {
+.sp {
   margin-left: auto;
 }
 #jump {
@@ -327,56 +369,60 @@ header b {
 #jump:empty {
   display: none;
 }
-#jump .grp {
+.grp {
   display: grid;
   grid-template-columns: 82px minmax(0, 1fr);
   gap: 2px 4px;
   align-items: baseline;
   margin-top: 3px;
 }
-#jump .gl {
+.gl {
   font-size: var(--text-tiny);
   font-weight: 700;
   letter-spacing: 0.6px;
   text-transform: uppercase;
   color: var(--faint);
 }
-#jump .gi {
+.gi {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 10px;
   align-items: center;
 }
-#jump button,
-#jump .ent {
+/* 飛び先の札（button）と、サブエージェントの札の束（.ent。丸と名前と札） */
+.gi button,
+.ent {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 1px 8px;
   border: 0;
   border-radius: 4px;
   font: 500 var(--text-small) / 1.5 var(--ui);
   color: var(--body);
   background: var(--soft);
 }
-#jump button {
+.gi button {
   flex: none;
+  padding: 1px 8px;
   white-space: nowrap;
   cursor: pointer;
 }
-#jump button.ans {
+.ent {
+  padding: 1px 4px 1px 6px;
+}
+.gi .ans {
   font-weight: 600;
   color: var(--emerald-800);
   background: var(--emerald-100);
 }
-#jump button.old {
+.gi .old {
   color: var(--muted);
 }
-#jump button.amb {
+.gi .amb {
   font-family: var(--mono-short);
   font-size: var(--text-note);
 }
-#jump button.amb::before {
+.gi .amb::before {
   content: "";
   display: inline-block;
   width: 6px;
@@ -386,17 +432,14 @@ header b {
   vertical-align: 1px;
   background: var(--amber-500);
 }
-#jump .ent {
-  padding: 1px 4px 1px 6px;
-}
-#jump .ent button.sm {
+.gi .sm {
   padding: 0 4px;
   font-size: var(--text-note);
   color: var(--indigo-700);
   background: none;
 }
-#jump button.here,
-#jump .ent button.here {
+/* いま読んでいる所の札。サブエージェントの札（.sm）にも重なる */
+.gi .here {
   font-weight: 600;
   color: var(--indigo-800);
   background: var(--indigo-100);
@@ -433,7 +476,7 @@ header b {
   text-align: center;
   color: var(--faint);
 }
-.hint .linkish {
+.linkish {
   padding: 0;
   border: 0;
   font: inherit;
@@ -466,7 +509,7 @@ header b {
   grid-template-columns: 1.4em minmax(0, 1fr);
   margin: 2px 0;
 }
-.md .li .mk {
+.md .mk {
   color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
@@ -490,10 +533,10 @@ header b {
   color: var(--ink);
   background: var(--soft);
 }
-.md pre .add {
+.md .add {
   color: var(--emerald-700);
 }
-.md pre .del {
+.md .del {
   color: var(--red-700);
 }
 .md .tbl {
@@ -544,12 +587,12 @@ header b {
   display: block;
   margin-top: 14px;
 }
-.f > .k {
+.k {
   font-size: var(--text-ui);
   font-weight: 500;
   color: var(--muted);
 }
-.f > .k.sec {
+.k.sec {
   margin: 16px 0 4px;
   font-weight: 600;
   color: var(--body);
@@ -721,14 +764,14 @@ header b {
   margin-left: 3px;
   font-size: var(--text-tiny);
 }
-.tools .disc.ai {
+.disc.ai {
   width: 20px;
   margin-left: 2px;
   border-radius: 6px;
   font-size: var(--text-ai-disc);
   background: var(--body);
 }
-.tools .disc.rep {
+.disc.rep {
   align-self: stretch;
   width: 2px;
   height: 100%;
@@ -849,7 +892,7 @@ header b {
   background: var(--bg);
   box-shadow: 0 1px 0 var(--line);
 }
-.who .ttl {
+.ttl {
   font-size: var(--text-name);
   font-weight: 600;
   color: var(--ink);
@@ -858,11 +901,11 @@ header b {
 .who .meta {
   min-width: 0;
 }
-.who .meta.to {
+.meta.to {
   font-weight: 500;
   color: var(--ink);
 }
-.who .role {
+.role {
   flex: none;
   padding: 1px 6px;
   border-radius: 4px;
@@ -871,15 +914,15 @@ header b {
   letter-spacing: 0.3px;
   white-space: nowrap;
 }
-.who .role.ans {
+.role.ans {
   color: var(--emerald-700);
   background: var(--emerald-100);
 }
-.who .role.old {
+.role.old {
   color: var(--muted);
   background: var(--soft);
 }
-.who .when {
+.when {
   margin-left: auto;
   padding-left: 8px;
   font-size: var(--text-note);
@@ -896,7 +939,7 @@ header b {
   .msg.wf .who {
     row-gap: 8px;
   }
-  .who .ttl {
+  .ttl {
     min-width: 0;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -931,12 +974,12 @@ header b {
   color: var(--muted);
 }
 /* 送った文の塊。値の記号の札（.ph）は右に浮かせ、形のある値の塊（data）は琥珀にする */
-.msg.wf .part {
+.part {
   padding: 12px 16px;
   border-radius: 10px;
   background: var(--sent);
 }
-.msg.wf .part.data {
+.part.data {
   background: var(--data);
 }
 .ph {
@@ -969,45 +1012,6 @@ footer {
   gap: 6px;
   align-items: center;
 }
-button.b {
-  padding: 5px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font: inherit;
-  font-size: var(--text-ui);
-  font-weight: 700;
-  white-space: nowrap;
-  color: var(--ink);
-  background: var(--paper);
-  cursor: pointer;
-}
-button.b:hover {
-  background: var(--soft);
-}
-button.b.on {
-  color: var(--indigo-700);
-  background: var(--indigo-50);
-  border-color: var(--indigo-200);
-}
-button.b.paused {
-  color: var(--amber-800);
-  background: var(--paper);
-  border-color: var(--amber-300);
-}
-button.b.paused::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 6px;
-  border-radius: 50%;
-  vertical-align: 1px;
-  background: var(--amber-500);
-}
-button.b:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
 #play {
   width: 84px;
   color: var(--paper);
@@ -1030,13 +1034,13 @@ button.b:disabled {
   background: var(--bg);
   cursor: pointer;
 }
-#lanes .bar {
+.bar {
   position: absolute;
   height: 3px;
   border-radius: 2px;
   background: var(--faint);
 }
-#lanes .bar.sel {
+.bar.sel {
   height: 4px;
   background: var(--sel-mark);
 }
@@ -1072,7 +1076,7 @@ button.b:disabled {
     grid-template-columns: auto minmax(0, 1fr);
     row-gap: 8px;
   }
-  footer #lanes {
+  #lanes {
     grid-column: 1 / -1;
     grid-row: 1;
   }
@@ -1190,11 +1194,9 @@ button.b:disabled {
   pointer-events: none;
 }
 /* 縮めた図（far）: カードの中身を隠し、線と名前の札を見せる。札は、広い箱では箱の大きさ（fill）、狭い箱では箱の真ん中に置く */
-#stage.far svg * {
+/* 線（.edge）は svg の直の子で、ほかの子は隠し、その中身は隠れを継ぐ */
+.far svg > :not(.edge) {
   visibility: hidden;
-}
-#stage.far svg .edge {
-  visibility: visible;
 }
 .ntag {
   position: absolute;
@@ -1215,7 +1217,7 @@ button.b:disabled {
     0 0 0 1px rgba(var(--shade), 0.06);
   cursor: pointer;
 }
-#stage.far .ntag {
+.far .ntag {
   display: flex;
 }
 .ntag.fill {
@@ -1268,7 +1270,7 @@ button.b:disabled {
   color: var(--state-ink);
 }
 /* 点だけの図（dots）: 札を点にし、選んだ箱の名前だけを、ほかの点にかからない向き（side、lside、under。無ければ上）に出す */
-#stage.dots .ntag {
+.dots .ntag {
   width: 12px;
   height: 12px;
   min-width: 0;
@@ -1276,13 +1278,13 @@ button.b:disabled {
   border-radius: 50%;
   background: var(--paper);
 }
-#stage.dots .ntag b {
+.dots .ntag b {
   display: none;
 }
-#stage.dots .ntag.sel {
+.dots .ntag.sel {
   z-index: 3;
 }
-#stage.dots .ntag.sel b {
+.dots .ntag.sel b {
   display: block;
   position: absolute;
   left: 50%;
@@ -1295,17 +1297,18 @@ button.b:disabled {
   color: var(--ink);
   background: rgba(var(--paper-rgb), 0.9);
 }
-#stage.dots .ntag.sel.side b {
+/* 向きの class は、選んだ札にだけ付く */
+.dots .ntag.side b {
   left: 14px;
   top: 50%;
   transform: translateY(-50%);
 }
-#stage.dots .ntag.sel.lside b {
+.dots .ntag.lside b {
   left: auto;
   right: 14px;
   top: 50%;
   transform: translateY(-50%);
 }
-#stage.dots .ntag.sel.under b {
+.dots .ntag.under b {
   top: 14px;
 }
