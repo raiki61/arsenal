@@ -10,11 +10,11 @@ const stage: Stage = {
   frames: [],
   boxes: [
     { id: "gather", x: 10, y: 20, h: 90, face: script },
-    { id: "(入力)", x: 10, y: 300, h: 32, face: { kind: "pill", label: "開始" } },
+    { id: "(start)", x: 10, y: 300, h: 32, face: { kind: "pill", label: "start" } },
   ],
   edges: [
     {
-      from: "(入力)",
+      from: "(start)",
       to: "gather",
       points: [
         { x: 40, y: 300 },
@@ -36,7 +36,7 @@ test("カードの外形は、描いたカードの枠と同じで、スクリ�
   };
   expect(drawn(script, 90)?.height).toBeLessThan(90);
   expect(drawn(step, measure(step).h + 40)?.height).toBe(measure(step).h + 40);
-  expect(outlineOf({ kind: "pill", label: "開始" }, 0, 0, 32)).toBeUndefined();
+  expect(outlineOf({ kind: "pill", label: "start" }, 0, 0, 32)).toBeUndefined();
   const v = viewBox(stage);
   expect(stageSvg(stage)).toContain(`viewBox="${v.x} ${v.y} ${v.w} ${v.h}"`);
 });
