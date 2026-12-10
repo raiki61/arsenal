@@ -1,7 +1,7 @@
 // 再生のページの、時刻とステップの状態の計算（state.ts）のテスト。画面は、ブラウザを動かす道具を入れていないので見ない（page.test.ts と同じ訳）。
 import { expect, test } from "bun:test";
 import type { Step } from "../timeline";
-import { clockOf, followed, followState, modeOf, PLAY, type Played, pace, pill, playLabel, stateText, toPlayed } from "./state";
+import { arrived, clockOf, followed, followState, modeOf, PLAY, type Played, pace, pill, playLabel, stateText, toPlayed } from "./state";
 
 const step = (over: Partial<Step> & { id: string }): Step => ({ deps: [], kind: "exec", state: "done", items: [], ...over });
 
@@ -31,13 +31,13 @@ test("ステップの状態は時刻で決まり、追っているときは動�
   const byId = new Map(steps.map((n) => [n.id, n]));
   const [a, b, c] = steps as [Played, Played, Played];
   expect(at(500)).toEqual(["run", "wait", "wait"]);
-  expect(pill(c, 500, clock, byId)).toBe("0/2");
+  expect(pill(c, 500, clock, arrived(c, 500, byId))).toBe("0/2");
   expect(at(1500)).toEqual(["done", "run", "wait"]);
-  expect([pill(c, 1500, clock, byId), pill(a, 1500, clock, byId)]).toEqual(["1/2", "✓"]); // a は出力を渡した
+  expect([pill(c, 1500, clock, arrived(c, 1500, byId)), pill(a, 1500, clock, arrived(a, 1500, byId))]).toEqual(["1/2", "✓"]); // a は出力を渡した
   expect(followed(steps, a)).toBe(b);
   expect(stateText(b, 1500, clock)).toBe("● 0.5s"); // 10 秒に満たない実行は、秒を小数 1 桁で
   expect(at(3000)).toEqual(["done", "fail", "skip"]);
-  expect([pill(b, 3000, clock, byId), pill(c, 3000, clock, byId)]).toEqual(["✕", "skip"]);
+  expect([pill(b, 3000, clock, arrived(b, 3000, byId)), pill(c, 3000, clock, arrived(c, 3000, byId))]).toEqual(["✕", "skip"]);
   expect([stateText(b, 3000, clock), stateText(c, 3000, clock)]).toEqual(["✕ 2s", "skipped"]);
   expect(followed(steps, c)).toBe(c); // 待ちでなければ、見せているステップのまま
 });

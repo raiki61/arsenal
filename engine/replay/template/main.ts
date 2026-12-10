@@ -47,32 +47,26 @@ const thread = new Thread(need<HTMLElement>("#thread"), need<HTMLElement>("#jump
 const column = thread.column;
 const newer = need<HTMLElement>("#newer");
 const left = need<HTMLElement>("#left");
-const figure = map(
-  need<HTMLElement>("#stage"),
-  DATA.figure,
-  TL.steps.map((s) => s.id),
-  {
-    pick: (id) => {
-      const n = byId.get(id);
-      if (n !== undefined) pick(n);
-    },
-    hover: (id) => hovering(byId.get(id ?? "") ?? null),
+// 部品から返る id を、ステップに引く
+const stepOf = (id: string | null) => (id === null ? null : (byId.get(id) ?? null));
+const ids = steps.map((s) => s.id);
+const figure = map(need<HTMLElement>("#stage"), DATA.figure, ids, {
+  pick: (id) => {
+    const n = stepOf(id);
+    if (n !== null) pick(n);
   },
-);
+  hover: (id) => hovering(stepOf(id)),
+});
 // マウスで選んだら、キーの入力（Space、矢印）を会話の列へ移す。キーボードで選んだとき（Enter、Space）は、行に残す
-const rows = roster(
-  need<HTMLElement>("#roster"),
-  TL.steps.map((s) => s.id),
-  {
-    pick: (id, byMouse) => {
-      const n = byId.get(id);
-      if (n === undefined) return;
-      pick(n);
-      if (byMouse) column.focus({ preventScroll: true });
-    },
-    hover: (id) => hovering(id === null ? null : (byId.get(id) ?? null)),
+const rows = roster(need<HTMLElement>("#roster"), ids, {
+  pick: (id, byMouse) => {
+    const n = stepOf(id);
+    if (n === null) return;
+    pick(n);
+    if (byMouse) column.focus({ preventScroll: true });
   },
-);
+  hover: (id) => hovering(stepOf(id)),
+});
 const line = lanes({ lanes: need("#lanes"), past: need("#past"), headline: need("#headline"), clock: need("#clock") }, TL.steps, paced, TL.total, clock, (v) => seek(v, false));
 // 図の欄に使える大きさ: 左の欄の幅と、左の欄の高さから一覧の行の高さと、一覧の上下の余白と線の分（試作の値）を引いた物
 const room = () => ({ w: left.clientWidth, h: left.clientHeight - rows.height() - 14 });
@@ -143,7 +137,8 @@ const paint = () => {
   for (const n of steps) {
     const sel = n === ui.shown;
     const hov = n === ui.hover;
-    figure.paint(n.id, { mode: n.mode, sel, hot: hov, pill: pill(n, T, clock, byId), got: arrived(n, T, byId) > 0 });
+    const ready = arrived(n, T, byId);
+    figure.paint(n.id, { mode: n.mode, sel, hot: hov, pill: pill(n, T, clock, ready), got: ready > 0 });
     rows.draw(n.id, { mode: n.mode, kind: n.kind, line: n.line, state: stateText(n, T, clock), sel, hov });
   }
   figure.place();
@@ -198,10 +193,7 @@ const seek = (to: number, fresh: boolean) => {
   }
   ui.V = v;
   ui.T = t;
-  while (ui.applied < queue.length && (queue[ui.applied]?.it.t ?? Number.POSITIVE_INFINITY) <= t) {
-    const q = queue[ui.applied++];
-    if (q !== undefined) apply(q, fresh && !back);
-  }
+  for (let q = queue[ui.applied]; q !== undefined && q.it.t <= t; q = queue[++ui.applied]) apply(q, fresh && !back);
   if (back && keep !== null) show(keep);
   paint();
   label();
@@ -217,7 +209,6 @@ const setFollow = (on: boolean) => {
     shown.settled = true;
     ui.holdUntil = 0;
   }
-  drawFollow();
 };
 // 済んだ（か失敗した）ステップ。会話の中の位置で、次と前の通を探す
 const over = (n: Played | null) => n !== null && (n.mode === "done" || n.mode === "fail");
@@ -234,7 +225,6 @@ newer.onclick = () => {
   thread.toBottom();
   ui.paused = false;
   newer.hidden = true;
-  drawFollow();
   paint();
 };
 // 読み手が上へ戻したら、Follow を止め（paused）、一番下まで戻したら続ける。スクリプトが動かした分（mine）では止めない

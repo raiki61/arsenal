@@ -40,6 +40,6 @@ try {
   process.stdout.write(await page(figure, timeline(figure, id, run, readRows(archon("workflow", "logs", id)))));
 } catch (error) {
   // 止める所で投げた物（Error）は、その文だけを出す。ほかの失敗（コードの誤り）は、どこで起きたかが要るので、スタックも出す
-  console.error(`replay: ${error instanceof Error && error.constructor === Error ? error.message : error instanceof Error ? error.stack : String(error)}`);
+  console.error(`replay: ${!(error instanceof Error) ? String(error) : error.constructor === Error ? error.message : error.stack}`);
   process.exitCode = 1;
 }

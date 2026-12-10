@@ -23,12 +23,14 @@ import { STYLE } from "./style";
 import { viewer } from "./viewer";
 
 export const FLOWS = "docs/flows"; // 図の置き場。SVG と HTML は全部ここで作るので、ワークフローの無い図は消す（ほかのファイルには触らない）
+const flowFile = (workflow: string, ext: "svg" | "html" | "json") => `${FLOWS}/${workflow}.${ext}`; // ワークフロー 1 本の、図と控えのファイル
 
 // ワークフローかステップの YAML 1 枚のうち、読む所。inputs は、入力の名前と宣言（default は、渡されなかったときの値）。returns は、結果を返すワークフローとステップだけが書く。
 type Node = Record<string, unknown> & { id: string; depends_on?: string[]; include?: string; workflow?: string; with?: Record<string, unknown> };
 type Doc = { inputs?: Record<string, { default?: unknown } | null>; returns?: string; nodes: Node[] };
 // 定義の YAML を 1 枚読む。file は、repo の根からのパス。ワークフローとステップの置き場のパスは、ここだけで組む。
-const readDoc = (repo: string, file: string): Doc => Bun.YAML.parse(readFileSync(join(repo, file), "utf8")) as Doc;
+const readYaml = <T>(repo: string, file: string): T => Bun.YAML.parse(readFileSync(join(repo, file), "utf8")) as T;
+const readDoc = (repo: string, file: string) => readYaml<Doc>(repo, file);
 export const workflowFile = (name: string) => `${PLACE.workflow}/${name}.yaml`;
 const readStep = (repo: string, include: string): Doc => readDoc(repo, `${PLACE.step}/${include}.yaml`);
 // AI のノード（prompt: を持つ物）か。
@@ -166,7 +168,7 @@ export type Chunk = { text: string } | { ref: string; node: string; path: string
 // repo のワークフロー 1 本の、カードと、配置の道具に渡す箱と線（位置はまだ無い）。
 // ワークフローとステップの YAML に、図にしていないキーや、無い物の名指しがあれば、止める。
 function compose(repo: string, workflow: string): { cards: Map<string, Card>; frames: Map<string, string>; steps: ElkNode[]; laid: ElkNode; works: Map<string, Work> } {
-  const aliases = (Bun.YAML.parse(readFileSync(join(repo, "aliases.yaml"), "utf8")) as { aliases: Aliases }).aliases;
+  const aliases = readYaml<{ aliases: Aliases }>(repo, "aliases.yaml").aliases;
   const cards = new Map<string, Card>();
   const frames = new Map<string, string>(); // 枠の id と、呼んだワークフローの名前
   const steps: ElkNode[] = []; // ステップのカードの箱（呼んだワークフローの中の物も）。配置の後で、同じ段の物の高さを揃える
@@ -337,7 +339,7 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
 // 置く訳: 配置の道具は dev/ にしか無く、プラグインで入れただけの環境（dev/ の bun install をしていない）では組めない。図の上に重ねて描く物のうち、配置の道具の無い所で動く物は、位置をここから読む。
 // 外す条件: 図を使う所でも配置の道具が動くようになったとき（配置の道具を dev/ の外で入れる決定をしたときなど）か、控えから位置を読む物が無くなったとき。
 export type Placed = Omit<Figure, "boxes"> & { boxes: Spot[] };
-// 組んだ図から、箱のカードの中身を除き、幅を足す（控えと、図の上に重ねる物に渡す形）。
+// 組んだ図から、箱のカードの中身を除き、幅を足す（控えに書く形）。
 export const toPlaced = (figure: Figure): Placed => ({ ...figure, boxes: figure.boxes.map(({ id, x, y, h, card }) => ({ id, x, y, w: card.w, h })) });
 const placed = (figure: Figure): string => `${JSON.stringify(toPlaced(figure), null, 2)}\n`;
 
@@ -355,7 +357,7 @@ export function load(repo: string, workflow: string): Figure {
     );
   }
   const { cards, frames, laid, works } = composed;
-  const file = `${FLOWS}/${workflow}.json`;
+  const file = flowFile(workflow, "json");
   const stale = `${file} does not match the workflow definition; regenerate it with bun run --cwd dev fix`;
   if (!existsSync(join(repo, file))) throw new Error(`${file} is missing; generate it with bun run --cwd dev fix`);
   let stored: Placed;
@@ -419,7 +421,7 @@ export function draw(figure: Figure): { svg: string; html: string } {
     `<head><meta charset="utf-8"><title>${esc(workflow)} の流れの図</title>`,
     `<style>${CSS}</style></head>`,
     "<body>",
-    `<!-- ${FLOWS}/${workflow}.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
+    `<!-- ${flowFile(workflow, "html")} は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
     `<header class="top"><div><p>WORKFLOW</p><h1>${esc(workflow)}</h1></div></header>`,
     `<main id="stage">\n${stageSvg(stage)}\n</main>`,
     '<div class="zoom" title="つかむかホイールで動かす · Ctrl か ⌘ とホイールで拡大と縮小"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one" title="100% に戻す">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>',
@@ -440,7 +442,7 @@ export async function figures(repo: string, check: boolean): Promise<string[]> {
   for (const name of workflows) {
     const figure = await build(repo, name);
     const { svg, html } = draw(figure);
-    want.set(`${FLOWS}/${name}.svg`, svg).set(`${FLOWS}/${name}.html`, html).set(`${FLOWS}/${name}.json`, placed(figure));
+    want.set(flowFile(name, "svg"), svg).set(flowFile(name, "html"), html).set(flowFile(name, "json"), placed(figure));
   }
   // 書く物（図と控え）のうち、置き場にある物。置き場のほかのファイル（README、OS やエディターが作るファイル）には触らない
   const have = existsSync(join(repo, FLOWS))

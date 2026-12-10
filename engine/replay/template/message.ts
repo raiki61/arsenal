@@ -6,12 +6,14 @@
 // 外す条件: replay.ts の頭と同じ。
 import { esc } from "../../figure/spans";
 import type { Item, Piece, Step } from "../timeline";
-import { type Agent, count, dedent, flat, isObj, looks, short, sub } from "./words";
+import { type Agent, count, dedent, flat, isObj, looks, short, sub, UNKNOWN } from "./words";
 
 // 飛び先の一覧の札 1 つ。group は組、at は飛び先。cls は札の形: ans はワークフローの使った答え（か出力）で組の先頭に置く、old は使わなかった答え、amb はほかのステップから入れた値、sm はサブエージェントの札。agent は、サブエージェントの札の束ね先
-export type Jump = { group: "Answer" | "Sent" | "Sub-agents" | "Calls"; text: string; at: Element; cls: "" | "ans" | "old" | "amb" | "sm"; agent?: Agent };
+// 飛び先の一覧の組。この順に並べる
+export const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
+export type Jump = { group: (typeof GROUPS)[number]; text: string; at: Element; cls: "" | "ans" | "old" | "amb" | "sm"; agent?: Agent };
 // 出来事 1 件を作った物。kind は、通（msg）、道具の行（tool。続く道具の行は 1 つの表にまとめる）、記録の無い間（lull。字は時刻で変わるので、使う側が書き直す）、ほか（other）
-export type Drawn = { node: HTMLElement; kind: "msg" | "tool" | "lull" | "other"; jumps: Jump[] };
+export type Drawn = { node: HTMLElement; jumps: Jump[] } & ({ kind: "msg" | "tool" | "other" } | { kind: "lull"; it: Extract<Item, { k: "wait" }> });
 // 作るのに要る、ステップの外の事。to は、答えか出力を渡した先のステップ（渡していなければ空）。delivers は、渡したか（失敗したステップは渡さない）。prev は、同じステップの 1 つ前の出来事
 export type Context = { to: string[]; delivers: boolean; clock: (ms: number) => string; prev?: Item };
 // AI に渡した文は、Archon の記録に残らないので、今の定義に実行の値を入れて組み直した物だと、prompt の頭の行で断る（systemPrompt の頭の行には付けていない）
@@ -180,7 +182,7 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
         who = disc(s);
         who.title = s.name;
       } else if (it.who === "unsure") {
-        who = disc({ num: "?", c: "#94a3b8" });
+        who = disc({ num: "?", c: UNKNOWN });
         who.title = "A sub-agent was running. The log does not say whose call this is.";
       } else {
         who = make("span", "disc ai", "AI");
@@ -246,7 +248,7 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
       return drawn(m);
     }
     case "wait":
-      return { node: make("div", "lull"), kind: "lull", jumps };
+      return { node: make("div", "lull"), kind: "lull", it, jumps };
     case "answer": {
       // 答えを 2 回出した AI では、ワークフローが使わなかった答えを灰にし、渡した先を書かない
       const all = n.items.filter((x) => x.k === "answer");

@@ -87,7 +87,8 @@ export function outlineOf(face: Face, x: number, y: number, h: number): Outline 
   if (face.kind === "pill") return undefined;
   return { x, y, width: measure(face).w, height: face.kind === "script" ? CARD.script : h, rx: CARD.rx };
 }
-type Outline = { x: number; y: number; width: number; height: number; rx: number };
+// カードの外形（図の座標）
+export type Outline = { x: number; y: number; width: number; height: number; rx: number };
 const outline = (o: Outline | undefined) =>
   o === undefined ? "" : `<rect class="card" x="${o.x}" y="${o.y}" width="${o.width}" height="${o.height}" rx="${o.rx}" fill="#fff" stroke="${INK.line}" filter="url(#lift)"/>`;
 

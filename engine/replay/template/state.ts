@@ -78,7 +78,7 @@ export const delivers = (n: Step) => n.state !== "failed";
 // いまの時刻までに、受け取るステップへ答えか出力を渡したか
 const answered = (n: Played | undefined, T: number) => n !== undefined && delivers(n) && n.outAt <= T;
 // 追っているときに見せるステップ: 見せているステップが動いていればそのまま。ほかは、動いている AI のステップ、動いているステップ、見せているステップ（待ちでなければ）、定義の順で最後の済んだステップ、最初のステップの順
-export function followed<R extends Played>(steps: R[], shown: R | null): R | undefined {
+export function followed(steps: Played[], shown: Played | null): Played | undefined {
   if (shown?.mode === "run") return shown;
   const run = steps.filter((n) => n.mode === "run");
   const ended = steps.filter((n) => n.mode === "done" || n.mode === "fail");
@@ -90,12 +90,13 @@ export const stateText = (n: Played, T: number, clock: (ms: number) => string) =
   n.mode === "wait" ? "waiting" : n.mode === "skip" ? "skipped" : n.mode === "run" ? `● ${clock(T - (n.from ?? 0))}` : `${mark(n)} ${span((n.to ?? 0) - (n.from ?? 0))}`;
 // 入力の数は、依存するステップの数。届いたのは、そのうち、いまの時刻までに答えか出力を渡した物
 export const arrived = (n: Played, T: number, byId: Map<string, Played>) => n.deps.filter((d) => answered(byId.get(d), T)).length;
-export const pill = (n: Played, T: number, clock: (ms: number) => string, byId: Map<string, Played>) =>
-  n.mode === "wait" ? `${arrived(n, T, byId)}/${n.deps.length}` : n.mode === "run" ? clock(T - (n.from ?? 0)) : n.mode === "skip" ? "skip" : mark(n);
-// 動いているステップで、次か前の発言の時刻（‹ msg と msg › の行き先）。前は、いま出ている最後の発言の、1 つ前
+// ready は、届いた入力の数（arrived）
+export const pill = (n: Played, T: number, clock: (ms: number) => string, ready: number) =>
+  n.mode === "wait" ? `${ready}/${n.deps.length}` : n.mode === "run" ? clock(T - (n.from ?? 0)) : n.mode === "skip" ? "skip" : mark(n);
 // 次（1）か前（-1）
 export type Dir = 1 | -1;
 const SPOKEN = new Set<Item["k"]>(["say", "reply", "ask", "skill", "answer", "out", "prompt", "system", "error"]);
+// 動いているステップで、次か前の発言の時刻（‹ msg と msg › の行き先）。前は、いま出ている最後の発言の、1 つ前
 export const spokenAt = (items: Item[], T: number, dir: Dir) => {
   const ts = items.filter((it) => SPOKEN.has(it.k)).map((it) => it.t);
   if (dir > 0) return ts.find((x) => x > T);

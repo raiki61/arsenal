@@ -9,10 +9,10 @@
 // 見え方の計算は zoom.ts にある。ここは、計算した値を画面に当て、操作を受ける。札の字の大きさは置いた後にしか分からないので、重なりとはみ出しは、置いてから測る（crowded と aside の 2 か所）。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
-import { outlineOf, type Stage, stageSvg, viewBox } from "../../figure/stage";
+import { type Outline, outlineOf, type Stage, stageSvg, viewBox } from "../../figure/stage";
 import { make } from "./message";
 import type { Mode } from "./state";
-import { FAR, fitView, type Outline, PILL, pillPlace, tagPlace, type View, zoomAt } from "./zoom";
+import { FAR, fitView, PILL, pillPlace, tagPlace, type View, zoomAt } from "./zoom";
 
 // 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ（一覧の行か、名前の札）、pill は右上の札の字、got は、待っている間に入力が 1 つでも届いたか（届くまで札を出さない）
 export type Look = { mode: Mode; sel: boolean; hot: boolean; pill: string; got: boolean };
@@ -55,39 +55,36 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
   let moved = false; // つかんで動かした（押したのに数えない）
 
   // 箱ごとの、カードの外形、重ねる部品、名前の札
-  const cards = new Map(
-    ids.flatMap((id) => {
-      const placed = figure.boxes.find((b) => b.id === id);
-      const g = svg.querySelector(`[data-node="${CSS.escape(id)}"]`);
-      const outline = placed === undefined ? undefined : outlineOf(placed.face, placed.x, placed.y, placed.h);
-      if (g === null || outline === undefined) return [];
-      const box: Outline = outline;
-      const layer = shape("g", {}, g);
-      const veil = shape("rect", { ...outline, class: "veil" }, layer);
-      const glow = shape("rect", { ...outline, class: "glow" }, layer);
-      const pill = shape("g", { class: "pill" }, layer);
-      const pillBox = shape("rect", { height: PILL.height, rx: PILL.height / 2 }, pill);
-      const pillText = shape("text", { y: 15.5, "text-anchor": "middle" }, pill); // 字の縦の真ん中
-      const hit = shape("rect", { ...outline, class: "hit" }, layer);
-      shape("title", {}, hit).textContent = id;
-      hit.addEventListener("click", () => {
-        if (!moved) on.pick(id);
-      });
-      const tag = make("div", "ntag");
-      tag.title = id;
-      const name = make("b", "", id);
-      const small = make("small");
-      tag.append(name, small);
-      tag.onclick = () => on.pick(id);
-      tag.onmouseenter = () => on.hover(id);
-      tag.onmouseleave = () => on.hover(null);
-      stage.append(tag);
-      const look: Look = { mode: "wait", sel: false, hot: false, pill: "", got: false };
-      const card = { box, veil, glow, pill, pillBox, pillText, tag, name, small, look };
-      return [[id, card] as [string, typeof card]];
-    }),
-  );
-  type Card = typeof cards extends Map<string, infer C> ? C : never;
+  type Card = { box: Outline; veil: SVGElement; glow: SVGElement; pill: SVGElement; pillBox: SVGElement; pillText: SVGElement; tag: HTMLElement; name: HTMLElement; small: HTMLElement; look: Look };
+  const cards = new Map<string, Card>();
+  const boxes = new Map(figure.boxes.map((b) => [b.id, b]));
+  for (const id of ids) {
+    const placed = boxes.get(id);
+    const g = svg.querySelector(`[data-node="${CSS.escape(id)}"]`);
+    const box = placed === undefined ? undefined : outlineOf(placed.face, placed.x, placed.y, placed.h);
+    if (g === null || box === undefined) continue;
+    const layer = shape("g", {}, g);
+    const veil = shape("rect", { ...box, class: "veil" }, layer);
+    const glow = shape("rect", { ...box, class: "glow" }, layer);
+    const pill = shape("g", { class: "pill" }, layer);
+    const pillBox = shape("rect", { height: PILL.height, rx: PILL.height / 2 }, pill);
+    const pillText = shape("text", { y: 15.5, "text-anchor": "middle" }, pill); // 字の縦の真ん中
+    const hit = shape("rect", { ...box, class: "hit" }, layer);
+    shape("title", {}, hit).textContent = id;
+    hit.addEventListener("click", () => {
+      if (!moved) on.pick(id);
+    });
+    const tag = make("div", "ntag");
+    tag.title = id;
+    const name = make("b", "", id);
+    const small = make("small");
+    tag.append(name, small);
+    tag.onclick = () => on.pick(id);
+    tag.onmouseenter = () => on.hover(id);
+    tag.onmouseleave = () => on.hover(null);
+    stage.append(tag);
+    cards.set(id, { box, veil, glow, pill, pillBox, pillText, tag, name, small, look: { mode: "wait", sel: false, hot: false, pill: "", got: false } });
+  }
 
   // 名前の札と、右上の札を、いまの view と状態で置く
   const placeTag = (c: Card) => {

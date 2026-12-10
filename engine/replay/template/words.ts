@@ -46,13 +46,15 @@ export const count = (v: unknown) =>
 // ---- サブエージェント: 頼んだ順に番号を付け、頼みの id で引く ----
 const NUM = "123456789";
 // サブエージェントの色は、ほかの意味の色（藍はワークフロー、緑は答え、琥珀は入れた値、灰青は AI）を避ける
+// 誰か分からないサブエージェントの丸の色
+export const UNKNOWN = "#94a3b8";
 const HUES = ["#0891b2", "#c026d3", "#be123c", "#0284c7", "#db2777"];
 export const sub = (n: Step, id: string): Agent => {
   const asks = n.items.filter((it) => it.k === "ask");
   const i = asks.findIndex((it) => it.id === id);
   const it = asks[i];
-  if (it === undefined) return { num: "?", c: "#94a3b8", name: "unknown sub-agent" };
-  return { num: NUM[i] ?? `#${i + 1}`, c: HUES[i % HUES.length] ?? "#94a3b8", name: it.to + (it.type !== undefined && it.type !== "general-purpose" ? ` (${it.type})` : "") };
+  if (it === undefined) return { num: "?", c: UNKNOWN, name: "unknown sub-agent" };
+  return { num: NUM[i] ?? `#${i + 1}`, c: HUES[i % HUES.length] ?? UNKNOWN, name: it.to + (it.type !== undefined && it.type !== "general-purpose" ? ` (${it.type})` : "") };
 };
 // 時刻 t に、頼んで返事の来ていないサブエージェント
 const pending = (n: Step, t: number) => {
@@ -60,7 +62,8 @@ const pending = (n: Step, t: number) => {
   for (const it of n.items) {
     if (it.t > t) break;
     if (it.k === "ask") open.push(it.id);
-    if (it.k === "reply" && open.includes(it.id)) open.splice(open.indexOf(it.id), 1);
+    const at = it.k === "reply" ? open.indexOf(it.id) : -1;
+    if (at >= 0) open.splice(at, 1);
   }
   return open.map((id) => sub(n, id));
 };

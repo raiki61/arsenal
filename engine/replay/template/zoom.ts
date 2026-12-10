@@ -2,12 +2,11 @@
 // 数は、オーナーが選んだデザイナーの試作の値。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
+import type { Outline } from "../../figure/stage";
 import type { Mode } from "./state";
 
 // 図の欄の見え方: 倍率 k と、図の左上を置く欄の中の位置
 export type View = { k: number; ox: number; oy: number };
-// カードの外形（図の座標）
-export type Outline = { x: number; y: number; width: number; height: number };
 
 export const FAR = 0.6; // これより小さい倍率では、カードの中身の代わりに名前の札を見せる
 const ZOOM = {

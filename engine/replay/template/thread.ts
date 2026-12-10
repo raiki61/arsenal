@@ -4,11 +4,10 @@
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Item, Step } from "../timeline";
-import { disc, type Jump, make, render } from "./message";
+import { disc, GROUPS, type Jump, make, render } from "./message";
 import type { Dir } from "./state";
 import { lull } from "./words";
 
-const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
 type Seen = Step & { seen: Item[] };
 
 export class Thread {
@@ -124,7 +123,7 @@ export class Thread {
       this.tools.append(d.node);
     } else add(d.node);
     if (d.kind === "msg") this.lastMsg = d.node;
-    if (d.kind === "lull" && it.k === "wait") this.lulls.push({ node: d.node, n, it });
+    if (d.kind === "lull") this.lulls.push({ node: d.node, n, it: d.it });
     for (const j of d.jumps) {
       this.addJump(j);
       if (j.cls === "ans") this.answerAt = j.at;
