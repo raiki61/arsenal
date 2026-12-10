@@ -53,8 +53,11 @@ export class Thread {
     if (this.pinned) this.below.hidden = true;
     return Math.abs(this.column.scrollTop - this.mine) >= 2;
   }
+  // node の頭を、列の上の端に合わせる。通の中の物（送った文の値の塊）なら、その通の頭の行の下に合わせる（頭の行は列の上に止まるので、上の端に合わせると、着いた物の頭が隠れた）
   reveal(node: Element) {
-    this.column.scrollTop += node.getBoundingClientRect().top - this.column.getBoundingClientRect().top;
+    const who = node.classList.contains("msg") ? null : node.closest(".msg")?.querySelector(".who");
+    const over = who ? who.getBoundingClientRect().height + Number.parseFloat(getComputedStyle(who).marginBottom) : 0;
+    this.column.scrollTop += node.getBoundingClientRect().top - this.column.getBoundingClientRect().top - over;
   }
   // 着いた所を見せる: 列の上の端に合わせ、下へは送らない
   land(node: Element) {
