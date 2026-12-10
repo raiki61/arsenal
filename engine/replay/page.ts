@@ -9,7 +9,7 @@
 // 外す条件: replay.ts の頭と同じ。
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { type Figure, toStage } from "../figure/figure";
+import { type Figure, onePage, toStage } from "../figure/figure";
 import { ROOT } from "../figure/stage";
 import type { Data } from "./template/state";
 import { isObj } from "./template/words";
@@ -54,11 +54,8 @@ export async function page(figure: Figure, timeline: Timeline): Promise<string> 
   return html.replace("</head>", () => `<style>${ROOT}</style><script type="application/json" id="data">${json}</script></head>`);
 }
 
-// 殻の HTML を、読むファイル（CSS と、template/main.ts から読むスクリプト）を中に入れた 1 枚にまとめる。node_modules も、書き込める置き場も要らない（ファイルに書かない）。
-// minify の whitespace は外さない: 外すと、まとめた物にソースのファイルの場所が注記で残り、使う人のホームのパスが出る。
+// 殻の HTML を、読むファイル（CSS と、template/main.ts から読むスクリプト）を中に入れた 1 枚にまとめる（まとめ方は、流れの図の onePage）。
 async function shell(): Promise<string> {
-  const built = await Bun.build({ entrypoints: [join(import.meta.dir, "template/index.html")], compile: true, target: "browser", minify: { whitespace: true } });
-  const [out] = built.outputs;
-  if (out === undefined) throw new Error("bundling the page gave no output");
-  return out.text();
+  const entry = join(import.meta.dir, "template/index.html");
+  return onePage(entry, await Bun.file(entry).text());
 }

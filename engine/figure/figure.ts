@@ -45,7 +45,6 @@ import {
   width,
 } from "./stage";
 import { STYLE } from "./style";
-import { viewer } from "./viewer";
 
 export const FLOWS = "docs/flows"; // 図と位置の控えの置き場。SVG、HTML、JSON は全部ここで作るので、ワークフローの無い物は消す（ほかのファイルには触らない）
 const flowFile = (workflow: string, ext: "svg" | "html" | "json") => `${FLOWS}/${workflow}.${ext}`; // ワークフロー 1 本の、図と控えのファイル
@@ -187,9 +186,16 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   });
 }
 
-// HTML 版の、ページの中のスクリプト。viewer.ts の関数を字にして、その場で呼ぶ形で埋める（中身の説明は、viewer.ts の頭）。
-// 字にした物は、bun が型を外して整えた形になる。bun の版（.bun-version）を上げて形が変わったら、図を作り直す。
-const VIEWER = `(${viewer.toString()})();`;
+// ページ 1 枚の HTML（html）を、そこから読むスクリプトと CSS（script の src と link の href）を中に入れた 1 枚にまとめる。node_modules も、書き込める置き場も要らない（ファイルに書かない）。
+// entry は、その HTML を置いたことにする場所で、読むファイルの相対パスは、ここから引く。読むファイルは、ブラウザの中で動く物だけにする。
+// まとめるのは Bun（.bun-version）で、版を上げると、まとめた字が変わる。まとめた物は、git に入れない物（作り直す物）にだけ使う。
+// minify の whitespace は外さない: 外すと、まとめた物にソースのファイルの場所が注記で残り、使う人のホームのパスが出る。
+export async function onePage(entry: string, html: string): Promise<string> {
+  const built = await Bun.build({ entrypoints: [entry], files: { [entry]: html }, compile: true, target: "browser", minify: { whitespace: true } });
+  const [out] = built.outputs;
+  if (out === undefined) throw new Error(`bundling ${entry} gave no output`);
+  return out.text();
+}
 
 const LAYOUT = {
   "elk.algorithm": "layered",
@@ -514,7 +520,7 @@ export const toStage = (figure: Figure): Stage => ({
 
 // 組んだ図を、SVG と HTML の字にする。
 // 図の本体（枠、線、カード）は 1 度だけ描き、SVG 版は見出しと地の色を足して包み、HTML 版は本体だけを入れて、見出しは HTML で出す。
-export function draw(figure: Figure): { svg: string; html: string } {
+export async function draw(figure: Figure): Promise<{ svg: string; html: string }> {
   const { workflow } = figure;
   const stage = toStage(figure);
 
@@ -537,22 +543,25 @@ export function draw(figure: Figure): { svg: string; html: string } {
 
   // HTML 版: 本体だけの SVG を入れ、見出しと操作の帯は HTML で出す。
   const dialogs = figure.boxes.flatMap((box) => (box.card.dialog === undefined ? [] : [box.card.dialog.html])); // 開く文は、YAML に書いた順
-  const html = [
-    "<!doctype html>",
-    '<html lang="ja">',
-    `<head><meta charset="utf-8"><title>${esc(workflow)} の流れの図</title>`,
-    `<style>${CSS}</style></head>`,
-    "<body>",
-    `<!-- ${flowFile(workflow, "html")} は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
-    `<header class="top"><div><p>WORKFLOW</p><h1>${esc(workflow)}</h1></div></header>`,
-    `<main id="stage">\n${stageSvg(stage)}\n</main>`,
-    '<div class="zoom" title="つかむかホイールで動かす · Ctrl か ⌘ とホイールで拡大と縮小"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one" title="100% に戻す">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>',
-    ...dialogs,
-    `<script>${VIEWER}</script>`,
-    "</body>",
-    "</html>",
-    "",
-  ].join("\n");
+  const html = await onePage(
+    join(import.meta.dir, "flow.html"),
+    [
+      "<!doctype html>",
+      '<html lang="ja">',
+      `<head><meta charset="utf-8"><title>${esc(workflow)} の流れの図</title>`,
+      `<style>${CSS}</style></head>`,
+      "<body>",
+      `<!-- ${flowFile(workflow, "html")} は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
+      `<header class="top"><div><p>WORKFLOW</p><h1>${esc(workflow)}</h1></div></header>`,
+      `<main id="stage">\n${stageSvg(stage)}\n</main>`,
+      '<div class="zoom" title="つかむかホイールで動かす · Ctrl か ⌘ とホイールで拡大と縮小"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one" title="100% に戻す">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>',
+      ...dialogs,
+      '<script type="module" src="./viewer.ts"></script>',
+      "</body>",
+      "</html>",
+      "",
+    ].join("\n"),
+  );
   return { svg, html };
 }
 
@@ -562,7 +571,7 @@ async function figures(repo: string) {
   const want = new Map<string, string>();
   for (const name of workflows) {
     const figure = await build(repo, name);
-    const { svg, html } = draw(figure);
+    const { svg, html } = await draw(figure);
     want.set(flowFile(name, "svg"), svg).set(flowFile(name, "html"), html).set(flowFile(name, "json"), placed(figure));
   }
   // 書く物（図と控え）のうち、置き場にある物。置き場のほかのファイル（README、OS やエディターが作るファイル）には触らない
