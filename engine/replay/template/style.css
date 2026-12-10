@@ -67,6 +67,35 @@
   --turn: 840px; /* 会話の 1 通の幅の上限 */
 }
 
+/* 状態の色。状態の class（.run 実行中、.done 済み、.fail 失敗）を重ねた部品（一覧の行、図の縁と右上の札、名前の札）は、ここの値を引く。
+   待ち（wait）と飛ばし（skip）は色を持たず、部品ごとの灰で見せる。選んだ（.sel）は、ほかの状態と重なるので、別の名前の値にする */
+.run {
+  --state: var(--accent); /* 一覧の点と、図の縁 */
+  --state-light: var(--indigo-500); /* 名前の札の点 */
+  --state-tint: var(--indigo-50); /* 右上の札の地 */
+  --state-edge: var(--indigo-200); /* 右上の札の縁 */
+  --state-ink: var(--indigo-700); /* 右上の札と、名前の札の小さな字 */
+}
+.done {
+  --state: var(--ok);
+  --state-light: var(--emerald-500);
+  --state-tint: var(--emerald-50);
+  --state-edge: var(--emerald-200);
+  --state-ink: var(--emerald-700);
+}
+.fail {
+  --state: var(--red-600);
+  --state-light: var(--red-500);
+  --state-tint: var(--red-100);
+  --state-edge: var(--red-300);
+  --state-ink: var(--red-700);
+}
+.sel {
+  --sel-fill: var(--indigo-50); /* 一覧の行の地 */
+  --sel-ring: var(--indigo-500); /* 名前の札の枠 */
+  --sel-mark: var(--accent); /* 時間の線の棒 */
+}
+
 /* 色は全部ページの側で決め、見る側の既定に任せない。VS Code のビューアは、暗いテーマのとき、ページの前に暗い画面の色（字、code、a、blockquote、kbd）を足し、地を透明にするので、
    配色を明るい物と宣言し（ボタン、スクロールバーなどの既定の色）、根の地と字を決め、ビューアが色を足す要素は、親の字の色を継いで地を持たない形に戻す（地の要る物は、後の決まりが地を持つ） */
 * {
@@ -193,7 +222,7 @@ header b {
   background: var(--soft);
 }
 .row.sel {
-  background: var(--indigo-50);
+  background: var(--sel-fill);
 }
 .row.hov {
   background: var(--soft);
@@ -205,17 +234,10 @@ header b {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--line);
+  background: var(--state, var(--line));
 }
 .row.run .dot {
-  background: var(--accent);
   animation: blink 1.2s infinite;
-}
-.row.done .dot {
-  background: var(--ok);
-}
-.row.fail .dot {
-  background: var(--red-600);
 }
 @keyframes blink {
   50% {
@@ -1016,7 +1038,7 @@ button.b:disabled {
 }
 #lanes .bar.sel {
   height: 4px;
-  background: var(--accent);
+  background: var(--sel-mark);
 }
 /* 縮めた間の札。帯の右の方の札は、ページの中のスクリプトが、点線と字を左に向ける */
 #lanes .gap {
@@ -1098,7 +1120,7 @@ button.b:disabled {
 }
 .glow {
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--state, var(--accent));
   stroke-width: 3;
   vector-effect: non-scaling-stroke;
   opacity: 0;
@@ -1111,12 +1133,10 @@ button.b:disabled {
 }
 .glow.done {
   opacity: 0.9;
-  stroke: var(--ok);
   stroke-width: 2;
 }
 .glow.fail {
   opacity: 1;
-  stroke: var(--red-600);
 }
 .glow.skip {
   opacity: 0.7;
@@ -1139,40 +1159,19 @@ button.b:disabled {
   cursor: pointer;
 }
 .pill rect {
-  fill: var(--paper);
-  stroke: var(--line);
+  fill: var(--state-tint, var(--paper));
+  stroke: var(--state-edge, var(--line));
 }
 .pill text {
   font-size: var(--text-ui);
   font-weight: 700;
-  fill: var(--muted);
+  fill: var(--state-ink, var(--muted));
 }
 .pill.wait {
   display: none;
 }
 .pill.wait.got {
   display: inline;
-}
-.pill.run rect {
-  fill: var(--indigo-50);
-  stroke: var(--indigo-200);
-}
-.pill.run text {
-  fill: var(--indigo-700);
-}
-.pill.done rect {
-  fill: var(--emerald-50);
-  stroke: var(--emerald-200);
-}
-.pill.done text {
-  fill: var(--emerald-700);
-}
-.pill.fail rect {
-  fill: var(--red-100);
-  stroke: var(--red-300);
-}
-.pill.fail text {
-  fill: var(--red-700);
 }
 .pill.skip text {
   fill: var(--faint);
@@ -1232,7 +1231,7 @@ button.b:disabled {
   background: var(--bg);
 }
 .ntag.sel {
-  outline: 1.5px solid var(--indigo-500);
+  outline: 1.5px solid var(--sel-ring);
 }
 /* 失敗した箱の札は、試作のまま 10px 下げる（試作では、記録の失敗の行の決まりが、同じ名前の札にも当たっていた） */
 .ntag.fail {
@@ -1245,21 +1244,12 @@ button.b:disabled {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--slate-300);
+  background: var(--state-light, var(--slate-300));
 }
 .ntag.fill::before {
   position: absolute;
   top: 6px;
   left: 6px;
-}
-.ntag.done::before {
-  background: var(--emerald-500);
-}
-.ntag.run::before {
-  background: var(--indigo-500);
-}
-.ntag.fail::before {
-  background: var(--red-500);
 }
 .ntag b {
   min-width: 0;
@@ -1275,7 +1265,7 @@ button.b:disabled {
   display: none;
 }
 .ntag.run small {
-  color: var(--indigo-700);
+  color: var(--state-ink);
 }
 /* 点だけの図（dots）: 札を点にし、選んだ箱の名前だけを、ほかの点にかからない向き（side、lside、under。無ければ上）に出す */
 #stage.dots .ntag {
