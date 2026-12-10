@@ -71,13 +71,16 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   if (unknown.length > 0) throw new Error(`${step} の ${ai.id}: 図にしていないキー（${unknown.join(", ")}）。engine/figure/figure.ts を広げる`);
   // 部品の並びの見出し。その並びが入る、AI のノードの欄の名前（開いた文の見出しと同じ字）にする。入る先が無ければ、with: の欄の名前のまま。
   const into = (key: string) => (["systemPrompt", "prompt"] as const).find((name) => fields(ai[name] ?? "", assemble.id).includes(key)) ?? key;
+  // 部品の札（字と色）。カードの並びと、開いた文の範囲の札が引く。開いた文の札は、部品のパスで引く
+  const tags = new Map<string, { label: string; color: string; deep: string }>();
   const groups = Object.entries(assemble.with).map(([key, names]) => ({
     title: into(key),
     materials: names.map((name) => {
       const [kind = "", ...rest] = name.split("/");
       if (!Object.hasOwn(KINDS, kind)) throw new Error(`${step}: 部品 ${name} の種類（${kind}）が engine/expand/expand.ts の KINDS に無い`);
       const known = kind as keyof typeof KINDS;
-      return { label: KINDS[known], color: COLOR[known].tint, deep: COLOR[known].deep, name: rest.join("/"), path: name };
+      tags.set(name, { label: `${KINDS[known]}  ${name}`, color: COLOR[known].tint, deep: COLOR[known].deep });
+      return { label: KINDS[known], color: COLOR[known].tint, deep: COLOR[known].deep, name: rest.join("/") };
     }),
   }));
   const alias = aliases[ai.model];
@@ -93,7 +96,6 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   ];
   // AI に渡る文。スクリプトの出力（$<id>.output.<欄>）は、動かした結果で埋め、部品ごとの範囲に分けて出す。ほかの $ の記号は、動かすときに入る値なので、置き札にする。
   // 範囲の並べ方と HTML の形は、spans.ts にある。ここは、つなぐコードの返す範囲と、札の字と色を渡すだけ。
-  const tags = new Map(groups.flatMap((group) => group.materials.map((m) => [m.path, { label: `${m.label}  ${m.path}`, color: m.color, deep: m.deep }])));
   const fill = (template: string) => {
     try {
       // つなぐコードが返す欄（FIELDS）のうち、with: に並びのある欄だけが、範囲を持つ
@@ -121,7 +123,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
     kind: "step",
     id,
     step,
-    groups: groups.map(({ title, materials }) => ({ title, materials: materials.map(({ label, color, deep, name }) => ({ label, color, deep, name })) })),
+    groups,
     model,
     detail,
     tools,
@@ -158,7 +160,7 @@ type Spot = { id: string; x: number; y: number; w: number; h: number }; // 箱 1
 // exit は、箱の済みと出力を決めるノードの名前（取り込んだステップなら returns のノード。returns が無ければ、最後のノード）。種類（AI のステップかスクリプトか）と依存は、使う側が nodes と、箱どうしの線から出す。
 type Work = { exit: string; nodes: { name: string; ai?: { system?: Chunk[]; prompt: Chunk[] } }[] };
 // AI に渡る文の、ひと続き。text は、定義に書いた字。ほかは $ の記号（ref）で、値の出どころを付ける: node は、記録のノードの出力（path は、出力の JSON の中の欄の道）。
-// input は、実行に渡す入力の名前。value は、定義が決めた値（入力の既定の値か、ワークフローがステップの入力に渡す、字でない値。無ければ undefined）。出どころの無い記号（$ARTIFACTS_DIR など、Archon が動かすときに入れる値）は、ref だけ。
+// input は、実行に渡す入力の名前。value は、定義が決めた値（入力の既定の値か、ワークフローがステップの入力に渡す、字でない値。無ければ undefined）。出どころの無い記号（$ARTIFACTS_DIR など、Archon が動かすときに入れる値）は、value が undefined。
 export type Chunk = { text: string } | { ref: string; node: string; path: string[] } | { ref: string; input?: string; value: unknown };
 
 // repo のワークフロー 1 本の、カードと、配置の道具に渡す箱と線（位置はまだ無い）。

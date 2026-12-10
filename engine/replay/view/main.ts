@@ -9,7 +9,7 @@ import { lanes } from "./lanes";
 import { map } from "./map";
 import { make } from "./message";
 import { roster } from "./roster";
-import { arrived, clockOf, type Data, delivers, followed, followState, modeOf, PLAY, pace, pill, playLabel, type Run, spokenAt, stateText, toRun } from "./state";
+import { arrived, clockOf, type Data, type Dir, delivers, followed, followState, modeOf, PLAY, pace, pill, playLabel, type Run, spokenAt, stateText, toRun } from "./state";
 import { Thread } from "./thread";
 import { notYet, summary } from "./words";
 
@@ -256,8 +256,8 @@ document.addEventListener("click", (e) => {
 const playButton = need<HTMLElement>("#play");
 // 見ているステップの、次か前の通。済んだステップでは、時刻を変えず、会話の中の位置で探す。動いているステップでは、次か前の発言の時刻
 const moves = [
-  { dir: 1, b: need<HTMLButtonElement>("#next"), none: ["No later message in", "This is the last message of"] },
-  { dir: -1, b: need<HTMLButtonElement>("#prev"), none: ["No earlier message in", "This is the first message of"] },
+  { dir: 1 as const, b: need<HTMLButtonElement>("#next"), none: ["No later message in", "This is the last message of"] },
+  { dir: -1 as const, b: need<HTMLButtonElement>("#prev"), none: ["No earlier message in", "This is the first message of"] },
 ].map((x) => ({ ...x, tip: x.b.title }));
 // 再生のボタンの字は、動かした後にも直す（終わりから戻したのに Restart のままだった）。‹ msg と msg › は、行く先が無ければ押せなくする
 function label() {
@@ -294,7 +294,7 @@ const tick = (at: number) => {
   requestAnimationFrame(tick);
 };
 // 見ているステップの、次か前の通へ飛ぶ。着いた通の頭に合わせ、一瞬だけ光らせる
-const step = (dir: number) => {
+const step = (dir: Dir) => {
   if (over(ui.shown)) {
     const to = thread.neighbour(dir);
     if (to !== undefined) {

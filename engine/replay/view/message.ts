@@ -4,6 +4,7 @@
 // 試作と違うのは、答えの値の見せ方だけ: 試作は欄の名前（problem、path など）で見出しと等幅を決めたが、欄の名前は答えの形の側の知識なので、ここでは値の形で決める（words.ts の looks）。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
+import { esc } from "../../figure/spans";
 import type { Item, Piece, Step } from "../timeline";
 import { type Agent, count, dedent, flat, isObj, looks, short, sub } from "./words";
 
@@ -13,7 +14,7 @@ export type Jump = { group: "Answer" | "Sent" | "Sub-agents" | "Calls"; text: st
 export type Drawn = { node: HTMLElement; kind: "msg" | "tool" | "lull" | "other"; jumps: Jump[] };
 // 作るのに要る、ステップの外の事。to は、答えか出力を渡した先のステップ（渡していなければ空）。delivers は、渡したか（失敗したステップは渡さない）。prev は、同じステップの 1 つ前の出来事
 export type Context = { to: string[]; delivers: boolean; clock: (ms: number) => string; prev?: Item };
-// AI に渡した文は、Archon の記録に残らないので、今の定義に実行の値を入れて組み直した物だと、送った文の頭の行で断る
+// AI に渡した文は、Archon の記録に残らないので、今の定義に実行の値を入れて組み直した物だと、prompt の頭の行で断る（systemPrompt の頭の行には付けていない）
 const REBUILT = "What the AI received is rebuilt from the workflow and step definitions in this repository, filled with the values from the run's records. Archon does not keep the text as sent.";
 
 export const make = (tag: string, cls = "", text?: string) => {
@@ -22,7 +23,6 @@ export const make = (tag: string, cls = "", text?: string) => {
   if (text !== undefined) n.textContent = text;
   return n;
 };
-const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] ?? c);
 // Markdown の小さな一部だけを形にする: 囲んだコード（差分の行に色）、表（揃えたまま）、箇条と番号の並び、見出し、太字、`コード`。先に全部を無害な字にしてから、この形だけを戻す。ほかは書いたまま。
 const md = (text: string) => {
   const d = make("div", "md");
@@ -102,7 +102,7 @@ export const disc = (a: { num: string; c: string }) => {
   return d;
 };
 // 組み直した文: 定義に書いた字はそのまま、値の記号は、その名前の札の下に中身を出す。空の塊は作らない。値の直前の、見出しだけの字は、その値の塊へ移す。
-// ほかのステップから入れた形のある値（data）だけ、色を変える。refs は、その値の塊（飛び先に足す物）と、その記号。
+// 形のある値（data）の塊だけ、色を変える。refs は、その値の塊（飛び先に足す物）と、その記号。
 const parts = (list: Piece[]) => {
   const box = make("div");
   const refs: [string, Element][] = [];
@@ -147,13 +147,12 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
   const jump = (group: Jump["group"], text: string, at: Element, cls: Jump["cls"] = "", agent?: Agent) => jumps.push({ group, text, at, cls, ...(agent === undefined ? {} : { agent }) });
   const txt = (cls: string, text: string) => make("span", cls, text);
   const other = (node: HTMLElement): Drawn => ({ node, kind: "other", jumps });
-  // 通: 左の欄に送り手の印、カードの頭の行に「誰が（title）・役（role）・何をした（meta）」と、始まりからの時刻。
-  // 送り手の印は、ワークフローとスクリプトの出力が W、サブエージェントの返事がその番号の丸、ほかは AI。asked は、サブエージェントへの頼み（何をしたの所に、頼んだ先の丸と名前を出す）
-  const msg = (cls: string, title: string, meta: string, body: Element, opt: { agent?: Agent; asked?: boolean; role?: [string, string]; tag?: HTMLElement } = {}) => {
+  // 通: 左の欄に送り手の印（from。ワークフローとスクリプトの出力が W、AI、サブエージェントの返事がその番号の丸）、カードの頭の行に「誰が（title）・役（role）・何をした（meta）」と、始まりからの時刻。
+  // agent は、通の色を決めるサブエージェント。asked は、サブエージェントへの頼み（何をしたの所に、頼んだ先の丸と名前を出す）
+  const msg = (cls: string, from: "W" | "AI" | Agent, title: string, meta: string, body: Element, opt: { agent?: Agent; asked?: boolean; role?: [string, string]; tag?: HTMLElement } = {}) => {
     const { agent, asked = false, role } = opt;
     const m = make("div", `msg ${cls}`);
-    const wf = cls.includes("wf") || role?.[1] === "OUTPUT";
-    const av = wf ? make("div", "av wfav", "W") : agent !== undefined && !asked ? make("div", "av sav", agent.num) : make("div", "av aiav", "AI");
+    const av = from === "W" ? make("div", "av wfav", "W") : from === "AI" ? make("div", "av aiav", "AI") : make("div", "av sav", from.num);
     if (agent !== undefined) m.style.setProperty("--c", agent.c);
     const w = make("div", "who");
     w.append(txt("ttl", title));
@@ -206,7 +205,7 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
     case "fail":
       return other(make("div", "fail", `tool failed: ${it.text}`));
     case "system": {
-      const m = msg("quiet wf", "Workflow", "sent systemPrompt", parts(it.parts).box);
+      const m = msg("quiet wf", "W", "Workflow", "sent systemPrompt", parts(it.parts).box);
       jump("Sent", "systemPrompt", m);
       return drawn(m);
     }
@@ -215,34 +214,34 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
       const { box, refs } = parts(it.parts);
       const tag = txt("meta", "rebuilt from the definitions");
       tag.title = REBUILT;
-      const m = msg("input wf", "Workflow", "sent prompt", box, { tag });
+      const m = msg("input wf", "W", "Workflow", "sent prompt", box, { tag });
       jump("Sent", "prompt", m);
       for (const [ref, d] of refs) jump("Sent", ref, d, "amb");
       return drawn(m);
     }
     case "say":
-      return drawn(msg("me", "AI", "said", md(it.text)));
+      return drawn(msg("me", "AI", "AI", "said", md(it.text)));
     case "skill": {
-      const m = msg("out", "AI", `calls skill ${it.name}`, md(it.text === "" ? "(no arguments)" : it.text));
+      const m = msg("out", "AI", "AI", `calls skill ${it.name}`, md(it.text === "" ? "(no arguments)" : it.text));
       jump("Calls", "skill call", m);
       return drawn(m);
     }
     case "ask": {
       const s = sub(n, it.id);
-      const m = msg("out sub", "AI", s.name, md(it.text), { agent: s, asked: true });
+      const m = msg("out sub", "AI", "AI", s.name, md(it.text), { agent: s, asked: true });
       jump("Sub-agents", "ask", m, "sm", s);
       return drawn(m);
     }
     case "reply": {
       const s = sub(n, it.id);
-      const m = msg("in sub", s.name, "replied", md(it.text), { agent: s });
+      const m = msg("in sub", s, s.name, "replied", md(it.text), { agent: s });
       jump("Sub-agents", "reply", m, "sm", s);
       return drawn(m);
     }
     case "out": {
       // スクリプトのステップの出力。頭の行は、ステップの名前と、渡した先
       const body = "value" in it ? value(it.value) : "missing" in it ? make("span", "empty", "no output in the run's records") : it.text === "" ? value("") : md(`\`\`\`\n${it.text}\n\`\`\``);
-      const m = msg("answer", n.id, `${handed}${"truncated" in it && it.truncated ? " (cut short in the run's records)" : ""}`, body, { role: ["ans", "OUTPUT"] });
+      const m = msg("answer", "W", n.id, `${handed}${"truncated" in it && it.truncated ? " (cut short in the run's records)" : ""}`, body, { role: ["ans", "OUTPUT"] });
       jump("Answer", "output", m, "ans");
       return drawn(m);
     }
@@ -255,7 +254,7 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
       const old = all.length > 1 && it.used === false;
       const which = all.length > 1 ? `${nth} of ${all.length}${it.used === undefined ? "" : ` · ${it.used ? "used" : "replaced"}`}` : "";
       const to = old || !ctx.delivers ? "" : handed === "" ? " → returned by the workflow" : ` ${handed}`;
-      const m = msg("answer", "AI", `${[which, count(it.value)].filter((x) => x !== "").join(" · ")}${to}`, value(it.value), { role: old ? ["old", "ANSWER"] : ["ans", "ANSWER"] });
+      const m = msg("answer", "AI", "AI", `${[which, count(it.value)].filter((x) => x !== "").join(" · ")}${to}`, value(it.value), { role: old ? ["old", "ANSWER"] : ["ans", "ANSWER"] });
       if (old) jump("Answer", `answer ${nth} (replaced)`, m, "old");
       else jump("Answer", "answer", m, "ans");
       return drawn(m);

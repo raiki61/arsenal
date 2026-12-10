@@ -76,8 +76,8 @@ export const modeOf = (n: Run, T: number): Mode =>
 // 失敗したステップは、何も渡していない（渡した先を書かず、入力が届いた数に数えず、線の上も渡らない）
 export const delivers = (n: Step) => n.state !== "failed";
 // いまの時刻までに、受け取るステップへ答えか出力を渡したか
-export const answered = (n: Run | undefined, T: number) => n !== undefined && delivers(n) && n.outAt <= T;
-// 追っているときに見せるステップ: 見せているステップが動いていればそのまま。ほかは、動いている AI のステップ、動いているステップ、見せているステップ（待ちでなければ）、最後に済んだステップ、最初のステップの順
+const answered = (n: Run | undefined, T: number) => n !== undefined && delivers(n) && n.outAt <= T;
+// 追っているときに見せるステップ: 見せているステップが動いていればそのまま。ほかは、動いている AI のステップ、動いているステップ、見せているステップ（待ちでなければ）、定義の順で最後の済んだステップ、最初のステップの順
 export function followed<R extends Run>(steps: R[], shown: R | null): R | undefined {
   if (shown?.mode === "run") return shown;
   const run = steps.filter((n) => n.mode === "run");
@@ -93,8 +93,10 @@ export const arrived = (n: Run, T: number, byId: Map<string, Run>) => n.deps.fil
 export const pill = (n: Run, T: number, clock: (ms: number) => string, byId: Map<string, Run>) =>
   n.mode === "wait" ? `${arrived(n, T, byId)}/${n.deps.length}` : n.mode === "run" ? clock(T - (n.from ?? 0)) : n.mode === "skip" ? "skip" : mark(n);
 // 動いているステップで、次か前の発言の時刻（‹ msg と msg › の行き先）。前は、いま出ている最後の発言の、1 つ前
-const SPOKEN = new Set(["say", "reply", "ask", "skill", "answer", "out", "prompt", "system", "error"]);
-export const spokenAt = (items: Item[], T: number, dir: number) => {
+// 次（1）か前（-1）
+export type Dir = 1 | -1;
+const SPOKEN = new Set<Item["k"]>(["say", "reply", "ask", "skill", "answer", "out", "prompt", "system", "error"]);
+export const spokenAt = (items: Item[], T: number, dir: Dir) => {
   const ts = items.filter((it) => SPOKEN.has(it.k)).map((it) => it.t);
   if (dir > 0) return ts.find((x) => x > T);
   const at = ts.findLast((x) => x <= T) ?? T;

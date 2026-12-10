@@ -5,6 +5,7 @@
 // 外す条件: replay.ts の頭と同じ。
 import type { Item, Step } from "../timeline";
 import { disc, type Jump, make, render } from "./message";
+import type { Dir } from "./state";
 import { lull } from "./words";
 
 const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
@@ -162,7 +163,7 @@ export class Thread {
     at?.b.classList.add("here");
   }
   // 次か前の通。列の上の端から 24px までに頭がある通は、もう見えているので飛ばす。次の通は、列の一番下まで送ってあれば無い
-  neighbour(dir: number) {
+  neighbour(dir: Dir) {
     const top = this.column.getBoundingClientRect().top;
     const all = [...this.column.querySelectorAll(".msg")];
     if (dir < 0) return all.findLast((x) => x.getBoundingClientRect().top < top - 24);

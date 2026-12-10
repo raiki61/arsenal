@@ -1,5 +1,5 @@
 // 流れの図の、描く所。組んだ図のデータ（Stage。箱ごとのカードの中身と位置、線の折れ目、呼んだワークフローの枠）を、SVG の字にする。
-// ファイルも配置の道具も読まず、字を返すだけなので、ブラウザの中でも動く（実行の再生のページが、まとめて、ページの中で図を描く）。
+// ファイルも配置の道具も読まず、字を返すだけなので、ブラウザの中でも動く（図の上に物を重ねる側が、ページの中で図を描ける）。
 // ここが持つのは、描き方（色、形、大きさ）だけである。カードの中身（名前、部品、モデル）は、組む側（figure.ts）が YAML から決めて、Face に入れて渡す。
 // 入れた日: 2026-12-10
 // 外す条件: 流れの図（figure.ts）を外すとき。
@@ -54,8 +54,6 @@ function path(points: Point[]): string {
 export const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 export const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
 const CARD = { rx: 14, script: 54 }; // カードの角の丸みと、スクリプトのカードの高さ
-const outline = (x: number, y: number, w: number, h: number) =>
-  `<rect class="card" x="${x}" y="${y}" width="${w}" height="${h}" rx="${CARD.rx}" fill="#fff" stroke="${INK.line}" filter="url(#lift)"/>`;
 const chipWidth = (label: string, px = 10) => width(label, px) + 14;
 const chip = (x: number, y: number, label: string, fill: string, color: string, px = 10, stroke?: string) => {
   const w = chipWidth(label, px);
@@ -85,10 +83,13 @@ export function measure(face: Face): { w: number; h: number } {
   return { w, h };
 }
 // カードの外形（rect.card）。入口と返す物の札には無い。h は配置で決まった高さ（スクリプトのカードは伸ばさない）。
-export function outlineOf(face: Face, x: number, y: number, h: number): { x: number; y: number; width: number; height: number; rx: number } | undefined {
+export function outlineOf(face: Face, x: number, y: number, h: number): Outline | undefined {
   if (face.kind === "pill") return undefined;
   return { x, y, width: measure(face).w, height: face.kind === "script" ? CARD.script : h, rx: CARD.rx };
 }
+type Outline = { x: number; y: number; width: number; height: number; rx: number };
+const outline = (o: Outline | undefined) =>
+  o === undefined ? "" : `<rect class="card" x="${o.x}" y="${o.y}" width="${o.width}" height="${o.height}" rx="${o.rx}" fill="#fff" stroke="${INK.line}" filter="url(#lift)"/>`;
 
 // カード 1 枚を描く。h は配置で決まった高さ（ステップのカードが伸ばされたら、AI の箱を下の端に置く）。
 function drawFace(face: Face, x: number, y: number, h: number): string {
@@ -97,9 +98,8 @@ function drawFace(face: Face, x: number, y: number, h: number): string {
     return `<rect x="${x}" y="${y}" width="${w}" height="32" rx="16" fill="${INK.accent}"/>${text(x + w / 2, y + 20.5, face.label, 'text-anchor="middle" fill="#fff" font-size="12.5" font-weight="600"')}`;
   }
   if (face.kind === "script") {
-    const { w } = measure(face);
     return (
-      outline(x, y, w, CARD.script) +
+      outline(outlineOf(face, x, y, h)) +
       `<rect x="${x + 14}" y="${y + 13}" width="28" height="28" rx="8" fill="${INK.soft}"/>` +
       text(x + 28, y + 31, "{ }", `text-anchor="middle" font-size="11" font-weight="700" fill="${INK.muted}"`) +
       text(x + 54, y + 24, face.id, `font-size="13" font-weight="700" fill="${INK.strong}"`) +
@@ -108,7 +108,7 @@ function drawFace(face: Face, x: number, y: number, h: number): string {
   }
   const { col, w, box } = stepLayout(face);
   const out = [
-    outline(x, y, w, h),
+    outline(outlineOf(face, x, y, h)),
     text(x + 16, y + 28, face.id, `font-size="15" font-weight="700" fill="${INK.strong}"`),
     chip(x + w - 14 - chipWidth(face.step), y + 14, face.step, INK.soft, INK.muted),
     `<line x1="${x + 16}" y1="${y + 44}" x2="${x + w - 16}" y2="${y + 44}" stroke="${INK.soft}"/>`,
@@ -162,7 +162,7 @@ export const title = (workflow: string) => `<title>${esc(`${workflow} の流れ�
 // HTML 版の図の本体だけの SVG の、見える範囲。座標は Stage の値のまま、周りに PAD の余白を取る。
 export const viewBox = (stage: Stage) => ({ x: -PAD, y: -PAD, w: stage.w + PAD * 2, h: stage.h + PAD * 2 });
 // HTML 版の図の本体だけの SVG。見出しを付けず、余白は viewBox でずらす。
-// 箱と線に、HTML 版の目印（箱の data-node、線の class と data-from・data-to）が付く。図の上に状態を重ねて描く物（実行の再生のページ）も、これをそのまま置き、目印で箱と線を探す。
+// 箱と線に、HTML 版の目印（箱の data-node、線の class と data-from・data-to）が付く。図の上に状態を重ねて描く物は、目印で箱と線を探す。
 export const stageSvg = (stage: Stage) => {
   const v = viewBox(stage);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${v.w}" height="${v.h}" viewBox="${v.x} ${v.y} ${v.w} ${v.h}" font-family="${FONT}">\n${title(stage.workflow)}\n<defs>${DEFS}${LIT}</defs>\n${body(stage, true)}\n</svg>`;

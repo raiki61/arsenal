@@ -908,7 +908,7 @@ header b {
 .msg.answer:has(.role.old) .body {
   color: var(--muted);
 }
-/* 送った文の塊。値の記号の塊（ref）は、記号の札を右に浮かせ、ほかのステップから入れた形のある値（data）は琥珀にする */
+/* 送った文の塊。値の記号の札（.ph）は右に浮かせ、形のある値の塊（data）は琥珀にする */
 .msg.wf .part {
   padding: 12px 16px;
   border-radius: 10px;

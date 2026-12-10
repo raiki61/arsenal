@@ -17,6 +17,9 @@ import { FAR, fitView, type Outline, PILL, pillPlace, tagPlace, type View, zoomA
 // 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ（一覧の行か、名前の札）、pill は右上の札の字、got は、待っている間に入力が 1 つでも届いたか（届くまで札を出さない）
 export type Look = { mode: Mode; sel: boolean; hot: boolean; pill: string; got: boolean };
 
+// 点だけのとき、選んだ箱の名前を出す向き: 上（""）、右、左、下の順に試す
+const SIDES = ["", "side", "lside", "under"] as const;
+type Side = (typeof SIDES)[number];
 const DRAG = 4; // 押してから、縦と横に合わせてこれより多く動いたら、つかんで動かしたと見る（押したのに数えない）
 const CLEAR = { gap: 2, edge: 2, top: 1 }; // 札どうしの間に空ける幅と、選んだ箱の名前を欄の横と上の端から離す幅
 const CHIP_PX = 12; // 線を渡る札の、画面の上の字の大きさ
@@ -105,7 +108,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
     if (s === undefined || !dots) return;
     const pane = stage.getBoundingClientRect();
     const others = [...cards.values()].filter((c) => c !== s).map((c) => c.tag.getBoundingClientRect());
-    const put = (side: string) => {
+    const put = (side: Side) => {
       s.tag.classList.remove("side", "lside", "under");
       if (side !== "") s.tag.classList.add(side);
       s.name.style.translate = "";
@@ -115,7 +118,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
       if (dx !== 0 || dy !== 0) s.name.style.translate = `${dx}px ${dy}px`;
       return s.name.getBoundingClientRect();
     };
-    for (const side of ["", "side", "lside", "under"]) if (!others.some((o) => overlaps(put(side), o))) return;
+    for (const side of SIDES) if (!others.some((o) => overlaps(put(side), o))) return;
     put("");
   };
   const place = () => {

@@ -13,6 +13,7 @@
 // 外す条件: replay.ts の頭と同じ。
 
 import { type Box, type Chunk, type Figure, workflowFile } from "../figure/figure";
+import { isObj } from "./view/words";
 
 // 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 27）。
 export type Run = { workflow_name: string; status: string; inputs?: Record<string, unknown>; nodes: RunNode[] };
@@ -47,7 +48,6 @@ const QUIET = 15000; // AI のステップで、記録がこれより長く無�
 
 // ---- Archon の出力を、境目で 1 回だけ読む ----
 const changed = (what: string) => new Error(`Archon's output changed (${what}); the replay cannot read it. Check that Archon is the version in ARCHON_VERSION`);
-const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const json = (text: string, what: string): unknown => {
   const x = parse(text);
   if (x === undefined) throw changed(`${what} is not JSON`);
