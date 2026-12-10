@@ -167,26 +167,32 @@ function sameOutput(doc: unknown, load: (path: string) => unknown): string[] {
 }
 
 // ステップの型。この形が正本である。docs/specs/prompt-assembly.md の 2 章は、型の例と、型にした理由を持つ。
-export const stepForm = (file: string, has: (path: string) => boolean): unknown => {
+// doc は、調べるステップ。3 つ目のノード（続きの問い）を持つときだけ、その形を足す。ひな形は doc を渡さないので、続きの問いを置かない。
+export const stepForm = (file: string, has: (path: string) => boolean, doc?: unknown): unknown => {
   // 部品が在るかも見る。無い部品は、つなぐコードを実際に動かす答えの例（exec-code）が無いステップでは、AI を呼ぶまで分からないため。
   const materials = byHand([], (value, at) => {
     const wrong = strings(value, at);
     if (wrong.length > 0) return wrong;
     return (value as string[]).flatMap((name, i) => (has(`${PLACE.material}/${name}.md`) ? [] : [`${at}.${i}: ${PLACE.material}/${name}.md が無い`]));
   });
+  const nodes = isMap(doc) && Array.isArray(doc.nodes) ? doc.nodes : [];
+  const run = isMap(nodes[1]) ? nodes[1] : {};
+  const follows = nodes.length > 2;
+  const fields = follows ? ["system", "prompt", "followup"] : ["system", "prompt"];
+  const assembled = Object.fromEntries(fields.map((field) => [field, { type: "string" }]));
   return {
     // 名前は、ファイル名と同じにする（決まった値なので、ひな形はファイル名から置く）。step- で始めることは、展開が止める（docs/specs/launch.md の 3 章）。
     name: basename(file, ".yaml"),
     description: string,
     inputs: { input: { description: string } },
-    returns: "run",
+    returns: follows ? "followup" : "run",
     nodes: [
       {
         id: "assemble",
         script: "assemble",
         runtime: "bun",
-        with: { system: materials, prompt: materials },
-        output_format: { type: "object", properties: { system: { type: "string" }, prompt: { type: "string" } }, required: ["system", "prompt"] },
+        with: Object.fromEntries(fields.map((field) => [field, materials])),
+        output_format: { type: "object", properties: assembled, required: fields },
       },
       {
         id: "run",
@@ -203,6 +209,18 @@ export const stepForm = (file: string, has: (path: string) => boolean): unknown 
         prompt: "$assemble.output.prompt\n\n# 入力\n$INPUTS.input\n",
         output_format: map,
       },
+      // 続きの問い。run の会話を分岐して続ける。問いの文のほかは、run と同じ値にする。違うと、要求の頭（道具の定義とシステムプロンプト）が変わり、run の会話をキャッシュから読めない（出力の形だけを替えた実行で、約 21 万トークンを読み直した。docs/trials.md の検証 29）。
+      ...(follows
+        ? [
+            {
+              ...Object.fromEntries(Object.entries(run).filter(([key]) => !["id", "depends_on", "context", "prompt"].includes(key))),
+              id: "followup",
+              depends_on: ["run"],
+              context: { resume: "run" },
+              prompt: "$assemble.output.followup\n",
+            },
+          ]
+        : []),
     ],
   };
 };
@@ -212,7 +230,7 @@ const structural: Rule[] = [
     id: "step-has-the-shape",
     dir: PLACE.step,
     files: /./,
-    yaml: (doc, file, has) => differ(stepForm(file, has), doc, ""),
+    yaml: (doc, file, has) => differ(stepForm(file, has, doc), doc, ""),
     message: "ステップが、決めた型（このファイルの stepForm）と違う。理由: 型から外れたステップは、ステップごとに読み方が変わり、誤りの一部は動かすまで分からない。",
     note: `直し方: 括弧の中の場所を、組み立ての仕様の 2 章の例に合わせる。部品が無いときは、${PLACE.material}/ に足すか、名前を直す。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。`,
     fact: "型が文書にだけあったとき、ステップ（当時の steps/review.yaml）の入力の説明が引用符なしのカンマで切れ、残りが別のキーになっていた。bun run workflow-test は通り、この検査を入れて初めて見つかった（issue #26）。",

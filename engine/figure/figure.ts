@@ -46,6 +46,7 @@ type Aliases = Record<string, Record<string, string>>;
 const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "runtime", "with", "output_format"]);
 // ステップの AI のノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、同じく止める（skills: と plugins: を黙って落とし、渡した道具が図から読めなかった。issue #56）。
 const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools", "skills", "plugins", "systemPrompt", "prompt", "output_type", "output_format"]);
+const FOLLOW = "続きの問い（prompt）"; // 続きの問いの文の見出し。部品の並びの見出しと、開いた文の見出しに使う
 
 // ---- 描き方 ----
 // 部品の種類の色。tint は札と範囲の薄い地の元の色、deep はその地の上で読める字の色。SVG の札も、開いた文の札も、ここから引く。
@@ -66,14 +67,21 @@ const cardOf = (face: Face, dialog?: Card["dialog"]): Card => ({ face, ...measur
 // ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚に描く。
 // AI に渡る文は、つなぐコードを呼んで作る。repo は、部品を読む根。passed は、ワークフローの YAML が、このステップの入力に渡す値（取り込むノードの with:）。
 function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: string, passed: Record<string, unknown>): Card {
-  const ai = doc.nodes.find(isAi) as (Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: string; skills?: string[]; plugins?: string[] }) | undefined;
+  type Ai = Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: unknown; skills?: string[]; plugins?: string[] };
+  // 1 つ目の AI のノードと、続きの問い（同じ会話を続ける 2 つ目の AI のノード。ステップの型が、問いの文のほかを 1 つ目と同じ値にする）。
+  const [ai, follow, ...rest] = doc.nodes.filter(isAi) as Ai[];
+  if (rest.length > 0) throw new Error(`${step}: AI のノードが 3 つ以上ある。engine/figure/figure.ts を広げる`);
   const assemble = doc.nodes.find((node) => typeof node.script === "string") as (Node & { script: string; with: Record<string, string[]> }) | undefined;
   if (ai === undefined || assemble === undefined) throw new Error(`${step}: AI のノードと、部品を並べるスクリプトのノードが無い`);
   if (assemble.script !== "assemble") throw new Error(`${step}: 部品を並べるスクリプトが ${assemble.script}。図が範囲を出せるのは、つなぐコード（assemble）だけ。engine/figure/figure.ts を広げる`);
-  const unknown = Object.keys(ai).filter((key) => !KNOWN_AI.has(key));
-  if (unknown.length > 0) throw new Error(`${step} の ${ai.id}: 図にしていないキー（${unknown.join(", ")}）。engine/figure/figure.ts を広げる`);
+  for (const node of [ai, ...(follow === undefined ? [] : [follow])]) {
+    const unknown = Object.keys(node).filter((key) => !KNOWN_AI.has(key));
+    if (unknown.length > 0) throw new Error(`${step} の ${node.id}: 図にしていないキー（${unknown.join(", ")}）。engine/figure/figure.ts を広げる`);
+  }
   // 部品の並びの見出し。その並びが入る、AI のノードの欄の名前（開いた文の見出しと同じ字）にする。入る先が無ければ、with: の欄の名前のまま。
-  const into = (key: string) => (["systemPrompt", "prompt"] as const).find((name) => fields(ai[name] ?? "", assemble.id).includes(key)) ?? key;
+  const into = (key: string) =>
+    (["systemPrompt", "prompt"] as const).find((name) => fields(ai[name] ?? "", assemble.id).includes(key)) ??
+    (follow !== undefined && fields(follow.prompt, assemble.id).includes(key) ? FOLLOW : key);
   // 部品の札（字と色）。カードの並びと、開いた文の範囲の札が引く。開いた文の札は、部品のパスで引く
   const tags = new Map<string, { label: string; color: string; deep: string }>();
   const groups = Object.entries(assemble.with).map(([key, names]) => ({
@@ -89,7 +97,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   const alias = aliases[ai.model];
   if (alias === undefined) throw new Error(`${step}: モデルの別名 ${ai.model} が aliases.yaml に無い`);
   const model = `${alias.model} · effort ${alias.effort ?? "-"}`;
-  const detail = [ai.model, ...(ai.context === "fresh" ? ["新しい会話"] : [])].join("  ·  ");
+  const detail = [ai.model, ...(ai.context === "fresh" ? ["新しい会話"] : []), ...(follow === undefined ? [] : ["続けて同じ会話に続きの問い"])].join("  ·  ");
   // 渡す道具（使えるツール、スキル、プラグイン）。YAML の値をそのまま、AI の箱の中に、札を付けた行で出す（ツールは 1 行にまとめ、スキルとプラグインは 1 つ 1 行）。書いていない物の行は出さない。
   const allowed = ai.allowed_tools ?? [];
   const tools = [
@@ -118,7 +126,10 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
       throw new Error(`${step}: ${error instanceof Error ? error.message : error}`);
     }
   };
-  const shown = [...(ai.systemPrompt === undefined ? [] : [["systemPrompt", ai.systemPrompt]]), ["prompt", ai.prompt]] as [string, string][];
+  const shown = [...(ai.systemPrompt === undefined ? [] : [["systemPrompt", ai.systemPrompt]]), ["prompt", ai.prompt], ...(follow === undefined ? [] : [[FOLLOW, follow.prompt]])] as [
+    string,
+    string,
+  ][];
   const body = shown.map(([key, template]) => `<h3>${key}</h3>\n<div class="text">${fill(template)}</div>`).join("\n");
   const head = `<header><h2>${esc(id)}<small>${esc(step)}</small></h2><form method="dialog"><button type="button" class="close" data-go="-1" title="前のステップ（←）" aria-label="前のステップ">‹</button><button type="button" class="close" data-go="1" title="次のステップ（→）" aria-label="次のステップ">›</button><button type="submit" class="close" aria-label="閉じる">×</button></form></header>`;
   const name = esc(`step-${id}`); // id の字をそのまま使う（/ を替えると、別の id と重なりうる）
