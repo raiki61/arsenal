@@ -25,6 +25,7 @@ async function check(x: Excerpt): Promise<{ why: string; unreached?: boolean }> 
   if (got.code < 200 || got.code >= 300) return { why: `the fetch answered ${got.code}` };
   return { why: got.body.includes(normalize(x.excerpt)) ? "" : "the excerpt is not in the fetched text word for word (a summary or a paraphrase)" };
 }
+for (const c of found.classes) if (new Set(c.excerpts.map((x) => x.id)).size < c.excerpts.length) fail(`class ${c.id} has two excerpts with the same id, so a source cannot be told apart.`);
 const items = found.classes.flatMap((c) => c.excerpts.map((x, i) => ({ key: `${c.id}/${x.id}`, got: i < 6 ? check(x) : null })));
 const results = await Promise.all(items.map(async ({ key, got }) => ({ key, got: got && (await got) })));
 const settled = await Promise.all(pages.values());

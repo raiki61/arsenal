@@ -118,7 +118,14 @@ nodes:
           include: step-world-leak
           depends_on: [lines]
           with:
+            # 言い直した役が自分で写した手段だけでなく、元の依頼の行と手段も渡す。手段をぼかして写されても、漏れを見られるようにするため。
             input: |
+              ## 依頼の行
+              $mark-names.output.lines
+
+              ## 手段
+              $mark-names.output.means
+
               ## 言い直し
               $lines.output
         - id: check

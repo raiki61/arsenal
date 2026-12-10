@@ -4,7 +4,10 @@
 name: step-world-leak
 description: One step that checks, for each restated problem class, whether it presupposes the means the request chose. No tools.
 inputs:
-  input: { description: "The restated problem classes, each with the means its request line chose and the line whose means it arises from, under a heading." }
+  input:
+    {
+      description: "The request lines, the means the request chose, and the restated problem classes (each with the means its line chose and the line whose means it arises from), each under a heading.",
+    }
 returns: run
 nodes:
   - id: assemble

@@ -1,4 +1,4 @@
-// 比べる役の答えを、組んだ相手の行と依頼の行の組に当てて確かめる関数。比べた結果をまとめるスクリプトが読み込む、共有の物である。Archon が script: で呼ぶ物ではない。
+// 比べる役の答えを、組んだ相手の行と依頼の行の組に当てて確かめる関数。Archon が script: で呼ぶ物ではない（共有の関数）。
 // 組ごとに、ちょうど 1 つの答えがあるか、none が当てはまるときだけ none か（依頼の行が手段を持たないか、行が何も見つけていない）、differs に 20 字以上の問い直しがあるかを見る。
 // 合う組は valid に、合わない組は訳と一緒に invalid に返す。答えを直して合わせることはしない（AI の答えの欠けを、コードで吸わない）。
 export type Row = { id: string; kind: string; name: string; version: string; layer: string; practice: string; found: boolean; basis: string; sources: { url: string }[] };

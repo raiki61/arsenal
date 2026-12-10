@@ -8,8 +8,8 @@ import { type Dep, type Names, type Problem, problems, type Restated } from "./r
 type Soft = { c: Restated; problems: string[] };
 type State = { round: number; clean: Record<string, Restated>; soft: Record<string, Soft>; rejection: string[] };
 const read = (name: string) => JSON.parse(process.env[name] || "null");
-const restated: { classes: Restated[] } = read("INPUTS_RESTATED") ?? { classes: [] };
-const leak: { items: { n: number; presupposes: boolean; why: string }[] } = read("INPUTS_LEAK") ?? { items: [] };
+const restated: { classes: Restated[] } = read("INPUTS_RESTATED") ?? fail("INPUTS_RESTATED is not set.");
+const leak: { items: { n: number; presupposes: boolean; why: string }[] } = read("INPUTS_LEAK") ?? fail("INPUTS_LEAK is not set.");
 const names: Names = read("INPUTS_NAMES") ?? fail("INPUTS_NAMES is not set.");
 const deps: Dep[] = (read("INPUTS_DEPS") ?? fail("INPUTS_DEPS is not set.")).deps;
 const prev: State = read("INPUTS_PREV") ?? { round: 0, clean: {}, soft: {}, rejection: [] };

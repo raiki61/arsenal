@@ -42,3 +42,14 @@ test("マニフェストが 1 つも無ければ、空の一覧と、その訳�
   expect(out.deps).toEqual([]);
   expect(out.notes[0]).toContain("No manifest");
 });
+
+test("版がローカル、VCS、workspace の形の依存と、追跡しているマニフェスト自身の名前の依存は、外に出さずに外した数を書く", () => {
+  write(
+    "package.json",
+    JSON.stringify({ name: "@acme/app", dependencies: { "@acme/core": "workspace:*", "@acme/app": "1.0.0", lib: "file:../lib", priv: "git+ssh://git@example.com/x.git", hono: "^4.0.0" } }),
+  );
+  Bun.spawnSync(["git", "add", "-A"], { cwd: repo, env: env() });
+  const { out } = run("");
+  expect(out.deps.map((d: { name: string }) => d.name)).toEqual(["hono"]);
+  expect(out.notes).toEqual(["4 local, VCS or own dependencies are left out."]);
+});

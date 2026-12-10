@@ -1,4 +1,4 @@
-// URL の本文を取り直し、照合の形（excerpt-text.ts の normalize）にして返す関数。抜き書きを取り直して照合するスクリプトが読み込む、共有の物である。Archon が script: で呼ぶ物ではない。
+// URL の本文を取り直し、照合の形（excerpt-text.ts の normalize）にして返す関数。Archon が script: で呼ぶ物ではない（共有の関数）。
 // 転送は、網に出してよい URL（safeUrl）にだけ、5 回まで付いていく。ほかの転送は、3xx の答えのまま返す。本文は頭の 2 MiB まで読む。網に届かなければ、例外のまま投げる。
 import { normalize, safeUrl } from "./excerpt-text";
 

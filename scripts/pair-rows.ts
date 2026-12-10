@@ -1,7 +1,7 @@
 // 問題の種類（INPUTS_CLASSES の classes）ごとに、比べる相手の行を組む: 探す役の行（INPUTS_FOUND）に R1 から番号を付け、照合（INPUTS_CHECKED）に残った抜き書きだけを出どころに残し、
 // 一般の構造を描く役の答え（INPUTS_GENERAL）を G の行にして足す。出どころが残った行は web、残らない行は knowledge の印を付ける。
 // 合わない事のある行は、印を付けて残す: 合わない事を言う行の抜き書きが 1 つも残らなければ not_applies_unchecked。探す役が答えなかった種類は、missing に訳を書く。
-// 返す物: classes（後で数える所が読む、出どころの URL と抜き書きを持つ全部）、compare（比べる役に渡す、出どころの字を除いた物）、notes（依存か製品の行が無い種類）。
+// 返す物: classes（出どころの URL と抜き書きを持つ全部）、compare（同じ物から、種類の id、問題、依頼の行、行の欄だけを残し、出どころと検索語を除いた物）、notes（依存か製品か一般の構造の行が無い種類）。
 type Row = { kind: string; name: string; version: string; layer: string; practice: string; sources: string[]; applies: string; not_applies: string; found: boolean; searched: string[] };
 type Found = { id: string; excerpts: { id: string; url: string; excerpt: string }[]; rows: Row[] };
 const read = (name: string) => JSON.parse(process.env[name] || "null") ?? fail(`${name} is not set.`);
@@ -26,6 +26,7 @@ const paired = classes.map((c) => {
   for (const dep of c.deps) if (!f.rows.some((w) => w.kind === "dependency" && w.name.toLowerCase() === dep.name.toLowerCase())) notes.push(`${c.id}: no row for the dependency ${dep.name}`);
   if (!f.rows.some((w) => w.kind === "product")) notes.push(`${c.id}: no product row`);
   const g = general.find((x) => x.id === c.id);
+  if (!g || g.general.trim() === "") notes.push(`${c.id}: no general structure was drawn`);
   const blind = g && g.general.trim() !== "" ? [{ ...BLIND, layer: g.layer, practice: g.general, found: !g.not_found }] : [];
   return { ...c, rows: [...rows, ...blind], missing: "" };
 });

@@ -43,3 +43,7 @@ test("照合の形は、HTML の札と文字の参照と飾りの字の違いを
     false,
   ]);
 });
+
+test("1 つの種類の中で抜き書きの id が重なると、どれが出どころか分からないので失敗する", () => {
+  expect(() => run([{ id: "c1", excerpts: [x("x1", "https://a.example.invalid/"), x("x1", "https://b.example.invalid/")] }])).toThrow("class c1 has two excerpts with the same id");
+});
