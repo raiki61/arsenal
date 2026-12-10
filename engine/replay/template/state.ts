@@ -72,8 +72,9 @@ export const modeOf = (n: Step, T: number): Mode => {
 };
 // 動き出してから時刻 T までの長さ（済んだステップは、かかった長さ）。記録にまだ出ていないステップは 0
 const elapsed = (n: Step, T: number) => (n.state === "waiting" ? 0 : ("to" in n ? Math.min(T, n.to) : T) - n.from);
-// 受け取るステップへ渡す出来事か（AI の答えか、スクリプトの出力）。箱の出力を決めるノードより前のノードの答え（midway）は、渡らない
-export const hands = (it: Item) => (it.k === "answer" && it.midway === undefined) || it.k === "out";
+// 受け取るステップへ渡す出来事か: スクリプトの出力と、ワークフローが使わなかった（used が false）と決まっていない AI の答え。
+// 渡したかは、ここだけで決める（図の上を渡る札、届いた入力の数、会話の列の「渡した先」と答えの札の色、ステップを選んだときに着く答え）
+export const hands = (it: Item) => it.k === "out" || (it.k === "answer" && it.used !== false);
 // 失敗したステップは、何も渡していない（渡した先を書かず、入力が届いた数に数えず、線の上も渡らない）
 export const delivers = (n: Step) => n.state !== "failed";
 // いまの時刻までに、受け取るステップへ答えか出力を渡したか

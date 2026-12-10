@@ -7,10 +7,10 @@
 // 外す条件: replay.ts の頭と同じ。
 import { esc } from "../../figure/spans";
 import type { Item, Piece, Resumes, Step } from "../timeline";
-import { delivers } from "./state";
+import { delivers, hands } from "./state";
 import { type Agent, count, dedent, flat, isObj, looks, short, sub, UNKNOWN } from "./words";
 
-// 飛び先の一覧の札 1 つ。group は組、at は飛び先。cls は札の形: ans はワークフローの使った答え（か出力）で組の先頭に置く、old は使わなかった答え、amb はほかのステップから入れた値、sm はサブエージェントの札。agent は、サブエージェントの札の束ね先
+// 飛び先の一覧の札 1 つ。group は組、at は飛び先。cls は札の形: ans は渡した答え（か出力）で組の先頭に置く、old は渡さなかった答え、amb はほかのステップから入れた値、sm はサブエージェントの札。agent は、サブエージェントの札の束ね先
 // 飛び先の一覧の組。この順に並べる
 export const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
 export type Jump = { group: (typeof GROUPS)[number]; text: string; at: Element; cls: "" | "ans" | "old" | "amb" | "sm"; agent?: Agent };
@@ -260,12 +260,12 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
     case "wait":
       return { node: make("div", "lull"), kind: "lull", it, jumps };
     case "answer": {
-      // 答えを 2 回出した AI と、同じ会話を続ける 2 つ目の AI のノードのある箱では、ワークフローが使わなかった答えを灰にし、渡した先を書かない。箱の出力を決めるノードより前のノードの答え（midway）にも、渡した先を書かない
+      // 渡さなかった答え（state.ts の hands。答えを 2 回出した AI の 1 回目と、同じ会話を続ける 2 つ目の AI のノードに代わられた答え）は、灰にし、渡した先を書かない
       const all = n.items.filter((x) => x.k === "answer");
       const nth = all.indexOf(it) + 1;
-      const old = all.length > 1 && it.used === false;
+      const old = !hands(it);
       const which = all.length > 1 ? `${nth} of ${all.length}${it.used === undefined ? "" : ` · ${it.used ? "used" : "replaced"}`}` : "";
-      const to = old || it.midway || !delivers(n) ? "" : handed === "" ? " → returned by the workflow" : ` ${handed}`;
+      const to = old || !delivers(n) ? "" : handed === "" ? " → returned by the workflow" : ` ${handed}`;
       const m = msg(old ? "answer old" : "answer", "AI", "AI", `${[which, count(it.value)].filter((x) => x !== "").join(" · ")}${to}`, value(it.value), {
         role: old ? ["old", "ANSWER"] : ["ans", "ANSWER"],
       });

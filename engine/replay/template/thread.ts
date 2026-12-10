@@ -17,7 +17,7 @@ export class Thread {
   private hinted: HTMLElement | null = null; // まだ何も出ていないステップの、列の真ん中の 1 行
   private lock = Number.NEGATIVE_INFINITY; // 飛び先の札を押した時刻（実時間）。押した札の印を、送った後のスクロールで動かさない間の始まり
   lastMsg: Element | undefined; // 列の最後の通
-  answerAt: Element | undefined; // ワークフローが使った答え（スクリプトなら出力）の通
+  answerAt: Element | undefined; // 受け取るステップへ渡した答え（スクリプトなら出力。state.ts の hands）の通
   pinned = true; // 読み手が会話の列の一番下に居るか。居れば、新しい通が来たら下へ送る
   // 列を、スクリプトが動かした所。読み手のスクロールと分けるのに使う（読み手が上へ戻したときだけ、Follow を止める）
   private mine = -1;

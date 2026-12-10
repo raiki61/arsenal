@@ -46,7 +46,11 @@ test("ステップの状態は時刻で決まり、追っているときは動�
   expect(followed(steps, c)).toBe(c); // 待ちでなければ、見せているステップのまま
 });
 
-test("箱の出力を決めるノードより前のノードの答えは、受け取るステップへ渡らず、入力が届いた数に数えない", () => {
+// 使わなかった答えは、同じ会話を続ける 2 つ目の AI のノードに代わられた答えと、答えを 2 回出した AI の 1 回目（timeline.ts は、どちらも used: false にする）。決められない答え（used が無い）は渡した物にする
+test.each([
+  ["使わなかった答えは、受け取るステップへ渡らず、入力が届いた数に数えない", false, 2000],
+  ["使ったか決められない答えは、渡した物にする", undefined, 1000],
+])("%s", (_, used, out) => {
   const player = new Player(
     [
       {
@@ -57,7 +61,7 @@ test("箱の出力を決めるノードより前のノードの答えは、受�
         from: 0,
         to: 3000,
         items: [
-          { t: 1000, k: "answer", value: {}, midway: true, used: false },
+          { t: 1000, k: "answer", value: {}, ...(used === undefined ? {} : { used }) },
           { t: 2000, k: "answer", value: {}, used: true },
         ],
       },
@@ -66,8 +70,8 @@ test("箱の出力を決めるノードより前のノードの答えは、受�
     3000,
   );
   const [a, b] = player.steps as [Played, Played];
-  expect(a.outAt).toBe(2000);
-  expect([arrived(b, 1500, player.byId), arrived(b, 2000, player.byId)]).toEqual([0, 1]);
+  expect(a.outAt).toBe(out);
+  expect([arrived(b, 1500, player.byId), arrived(b, 2000, player.byId)]).toEqual([out <= 1500 ? 1 : 0, 1]);
 });
 
 test("Follow のボタンは、済んだ実行では押せず、追っている間に上へ戻すと止め、再生のボタンは終わりで始めからにする", () => {

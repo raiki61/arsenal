@@ -37,9 +37,10 @@ export type Item = { t: number } & (
   | { k: "ask"; id: string; to: string; type?: string; text: string } // サブエージェントへの頼み。type は、記録に無ければ省く
   | { k: "reply"; id: string; text: string } // サブエージェントの返事
   | { k: "skill"; name: string; text: string }
-  // AI の答え。used は、ワークフローが使った物か（答えを 2 回出した AI と、同じ会話を続ける 2 つ目の AI のノードがある）。記録に出力が無いか、出力が JSON として読めず、決められなければ省く。
-  // midway は、箱の出力を決めるノード（exit）より前の AI のノードの答え。箱は exit の出力を渡すので、受け取るステップへは渡らない
-  | { k: "answer"; value: unknown; used?: boolean; midway?: true }
+  // AI の答え。used は、ワークフローが、この答えを箱の出力として使ったか。受け取るステップへ渡すのは、used が false でない答えだけ（決めるのは、ページの state.ts の hands）。
+  // 箱は、出力を決めるノード（exit）の出力を渡すので、exit より前の AI のノードの答え（同じ会話を続ける 2 つ目の AI のノードに代わられる答え）は false。
+  // exit の答えは、exit の出力と同じなら true、違えば false（答えを 2 回出した AI の 1 回目）。exit の出力が記録に無いか、JSON として読めず、決められなければ省く。
+  | { k: "answer"; value: unknown; used?: boolean }
   | ({ k: "out" } & (Got | { missing: true })) // スクリプトの出力。missing は、実行の要約に出力が無い物
   | { k: "error"; node: string; error: string } // ノードの失敗。node は記録のノードの名前
   | { k: "skipped"; cause: unknown } // 飛ばし。cause は、記録にある飛ばした訳のまま
@@ -263,12 +264,10 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
         items.push({ t, k: "ask", id, to: call.to, ...(call.type === undefined ? {} : { type: call.type }), text: call.text });
       } else if (call.k === "skill") items.push({ t, k: "skill", name: call.name, text: call.text });
       else if (call.k === "answer") {
-        // 箱が渡すのは、exit のノードの出力（実行の要約）。exit の答えは、その出力と同じ物を使った物にする。出力が JSON として読めなければ（切れた出力など）、どの答えを使ったかは決められない。
-        // exit より前のノードの答えは、exit が出力を出していれば、それに代わられた物にする（出していなければ、決められない）
+        // 箱が渡すのは、exit のノードの出力（実行の要約）。exit より前のノードの答えは、使われない。exit の答えは、その出力と同じ物を使った物にする。出力が JSON として読めなければ（切れた出力など）、どの答えを使ったかは決められない。
         const exit = owner.get(path)?.exit ?? path;
-        const final = outputs.get(exit);
-        if (exit !== path) items.push({ t, k: "answer", value: raw, midway: true, ...(final === undefined ? {} : { used: false }) });
-        else items.push({ t, k: "answer", value: raw, ...(final?.value === undefined ? {} : { used: Bun.deepEquals(final.value, raw) }) });
+        const final = outputs.get(exit)?.value;
+        items.push({ t, k: "answer", value: raw, ...(exit !== path ? { used: false } : final === undefined ? {} : { used: Bun.deepEquals(final, raw) }) });
       } else {
         const [only] = live;
         // 下の subtask の running で、持ち主が分かれば付け直す
