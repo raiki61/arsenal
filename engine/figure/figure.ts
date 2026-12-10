@@ -427,49 +427,6 @@ export type Placed = Omit<Figure, "boxes"> & { boxes: Spot[] };
 // 組んだ図から、箱のカードの中身を除き、幅を足す（控えに書く形）。
 export const toPlaced = (figure: Figure): Placed => ({ ...figure, boxes: figure.boxes.map(({ id, x, y, h, card }) => ({ id, x, y, w: card.w, h })) });
 const placed = (figure: Figure): string => `${JSON.stringify(toPlaced(figure), null, 2)}\n`;
-// 控えの字を読む。書く形（Placed）と同じ形の物だけを、確かめた欄から組み直して返し、JSON として読めないか、形が違えば undefined（控えは手で直さない物なので、違えば作り直させる）。
-function readPlaced(text: string): Placed | undefined {
-  const obj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
-  const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
-  const str = (x: unknown): x is string => typeof x === "string";
-  // 並びの全部が読めたときだけ、読んだ物の並び
-  const all = <T>(x: unknown, each: (y: unknown) => T | undefined): T[] | undefined => {
-    if (!Array.isArray(x)) return undefined;
-    const out: T[] = [];
-    for (const y of x) {
-      const got = each(y);
-      if (got === undefined) return undefined;
-      out.push(got);
-    }
-    return out;
-  };
-  const spot = (x: unknown): Spot | undefined => (obj(x) && str(x.id) && num(x.x) && num(x.y) && num(x.w) && num(x.h) ? { id: x.id, x: x.x, y: x.y, w: x.w, h: x.h } : undefined);
-  const framed = (x: Record<string, unknown>): Framed | undefined => {
-    if (x.kind === "workflow" && str(x.workflow)) return { kind: "workflow", workflow: x.workflow };
-    const loop = x.kind === "loop" ? all(x.loop, (line) => (str(line) ? line : undefined)) : undefined;
-    return loop === undefined ? undefined : { kind: "loop", loop };
-  };
-  const frame = (x: unknown): Frame | undefined => {
-    const at = spot(x);
-    const inside = obj(x) ? framed(x) : undefined;
-    return at === undefined || inside === undefined ? undefined : { id: at.id, ...inside, x: at.x, y: at.y, w: at.w, h: at.h };
-  };
-  const point = (x: unknown): Point | undefined => (obj(x) && num(x.x) && num(x.y) ? { x: x.x, y: x.y } : undefined);
-  const edge = (x: unknown): Edge | undefined => {
-    const points = obj(x) ? all(x.points, point) : undefined;
-    return obj(x) && str(x.from) && str(x.to) && points !== undefined ? { from: x.from, to: x.to, points } : undefined;
-  };
-  let x: unknown;
-  try {
-    x = JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-  if (!obj(x) || !str(x.workflow) || !num(x.w) || !num(x.h)) return undefined;
-  const [frames, boxes, edges] = [all(x.frames, frame), all(x.boxes, spot), all(x.edges, edge)];
-  return frames !== undefined && boxes !== undefined && edges !== undefined ? { workflow: x.workflow, w: x.w, h: x.h, frames, boxes, edges } : undefined;
-}
-
 // 使う人の画面に出す、止める訳（英語）。図を使う物は、これを投げた所を止める所として文だけを出し、ほかの失敗（コードの誤り）と分ける。
 export class Stop extends Error {}
 
@@ -492,8 +449,7 @@ export function load(repo: string, workflow: string): Figure {
   const file = flowFile(workflow, "json");
   const stale = `${file} does not match the workflow definition; regenerate it with bun run --cwd dev fix`;
   if (!existsSync(join(repo, file))) throw new Stop(`${file} is missing; generate it with bun run --cwd dev fix`);
-  const stored = readPlaced(readFileSync(join(repo, file), "utf8"));
-  if (stored === undefined) throw new Stop(`${file} is not in the shape the figure writes; regenerate it with bun run --cwd dev fix`);
+  const stored = JSON.parse(readFileSync(join(repo, file), "utf8")) as Placed; // 控えは fix が書き、check が毎回作り直して比べるので、形は確かめない
   // 箱、枠、線を、並べ替えてつないだ字で比べる（YAML から組む側の箱と枠の id は重ならないので、控えの側の重なりも、ここで違いになる）
   const key = (xs: Iterable<string>) => [...xs].sort().join("\n");
   const lines = (edges: { from: string; to: string }[]) => key(edges.map((e) => `${e.from} ${e.to}`));
