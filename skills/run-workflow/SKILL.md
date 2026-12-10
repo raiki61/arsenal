@@ -56,17 +56,21 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
 
 ## 3. 待つ
 
+待つ間も会話を止めないように、次のコマンドを、Bash のツールの裏の実行（`run_in_background` を `true`）で打つ。ツールの `timeout` は 7200000（2 時間）にする。
+
 ```sh
-bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow wait <実行 ID> --json --timeout 540
+bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow wait <実行 ID> --json
 ```
 
-Bash のツールの時間の上限を 10 分（600000 ミリ秒）にして打つ。
+- 打った直後に、実行 ID と、裏で終わりを待っている事を、使う人に 1 行で伝え、ほかの頼みを受ける。終わるか質問で止まると、裏の実行が終わった知らせが会話に来る。来るまで、出力のファイルを読みに行かない。
+- 待つコマンドに `--timeout` は付けない。付けないと、終わるか質問で止まるまで待つ（Archon の文書 `reference/cli.md` の `workflow wait`）。
+- ツールの `timeout` は、裏の実行に時間の上限がある会話（`-p` で開いた会話など）で、上限を、上げられる最大にするためである。上限の無い会話（端末から開いた会話など）では効かない（Claude Code の文書 tools-reference の「Time limit for background commands」）。
 
-戻ったら、出力の JSON で見分ける。
+知らせが来たら、出力の最後の JSON で見分ける。実行がまだ動いているうちに打つと、待つコマンドは、先に `result` が `waiting` の 1 行を出す。この行は、まだ待っているという意味で、見分けには使わない（検証 27）。
 
 - 実行が終わった（`result` が `attention`、`attention.kind` が `terminal`）: 4 に進む。
-- 人の回答を待っている（質問）: `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow attention --json` で質問を取り、実行 ID が一致する物だけを使う人に見せて回答を聞く。回答を自分で選ばない。回答を `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow respond <実行 ID> <選択肢の ID> "<コメント>" --detach --json` で返し、3 に戻る。`--detach` を付けないと、続きの処理が終わるまで戻らない。
-- `--timeout` の時間が過ぎた: 同じコマンドをもう一度打つ。
+- 人の回答を待っている（質問）: `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow attention --json` で質問を取り、実行 ID が一致する物だけを使う人に見せて回答を聞く。回答を自分で選ばない。回答を `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow respond <実行 ID> <選択肢の ID> "<コメント>" --detach --json` で返し、3 に戻る（もう一度、裏で待つ）。`--detach` を付けないと、続きの処理が終わるまで戻らない。
+- 知らせが、裏の実行の時間の上限で止めたと言う（`was stopped after reaching its background time limit`）: 止まったのは待つコマンドだけで、実行は続いている（検証 27）。同じコマンドを、同じく裏でもう一度打つ。
 - それ以外（実行が止まった、見つからない、など）: 出力をそのまま使う人に見せて止まる。
 
 ## 4. 結果を取る
