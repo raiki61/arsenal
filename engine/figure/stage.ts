@@ -9,8 +9,10 @@ import { esc } from "./spans";
 export const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5", bg: "#f8fafc" }; // bg は、図の地の色
 export const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
 // 色（INK）と字体（FONT）を、CSS の変数（--strong などと --font）にした :root の宣言。図を HTML に入れるページが、SVG と同じ色と字体を CSS から引けるように入れる。
+// --<名前>-rgb は、同じ色の成分（15, 23, 42 の形。透かす rgba() の中で使う）。
+const rgb = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(", ");
 export const ROOT = `:root{${Object.entries(INK)
-  .map(([name, color]) => `--${name}:${color}`)
+  .map(([name, color]) => `--${name}:${color};--${name}-rgb:${rgb(color)}`)
   .join(";")};--font:${FONT}}`;
 // 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。
 export const DEFS =

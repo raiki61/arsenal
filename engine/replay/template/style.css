@@ -5,7 +5,7 @@
    - 先の決まりを後で消すだけの決まりは書かず、当たる所だけに書く。
    試作のまま残した癖は、その決まりの所に訳を書く。 */
 
-/* 名前の付いた値。流れの図と同じ色（--strong、--body、--muted、--faint、--line、--soft、--bg、--accent）と字体（--font）は、ここに書かず、
+/* 名前の付いた値。流れの図と同じ色（--strong、--body、--muted、--faint、--line、--soft、--bg、--accent と、その成分の --strong-rgb など）と字体（--font）は、ここに書かず、
    ページを作る engine/replay/page.ts が、流れの図の値（engine/figure/stage.ts の ROOT）を :root に入れる。ほかの色は、試作が使った Tailwind の色の段の名前で呼ぶ */
 :root {
   --slate-600: #475569;
@@ -40,8 +40,6 @@
   --red-500: #ef4444;
   --red-600: #dc2626;
   --red-700: #b91c1c;
-  --shade: 15, 23, 42; /* 影と薄い地の色（--strong）の成分。透かして使う */
-  --accent-rgb: 79, 70, 229;
   --ok-rgb: 5, 150, 105;
   --paper-rgb: 255, 255, 255;
   --ui: system-ui, sans-serif;
@@ -64,7 +62,7 @@
   --measure: 720px; /* 会話の文の、1 行の長さの上限 */
   --turn: 840px; /* 会話の 1 通の幅の上限 */
   --text-sent: 13.5px;
-  --card-shadow: 0 1px 3px rgba(var(--shade), 0.08), 0 0 0 1px rgba(var(--shade), 0.05); /* カードの影 */
+  --card-shadow: 0 1px 3px rgba(var(--strong-rgb), 0.08), 0 0 0 1px rgba(var(--strong-rgb), 0.05); /* カードの影 */
 }
 
 /* 状態の色。状態の class（.run 実行中、.done 済み、.fail 失敗）を重ねた部品（一覧の行、図の縁と右上の札、名前の札）は、ここの値を引く。
@@ -465,7 +463,7 @@ button.b:disabled {
   font: 600 var(--text-ui) / 1 var(--ui);
   color: var(--paper);
   background: var(--accent);
-  box-shadow: 0 4px 12px rgba(var(--shade), 0.18);
+  box-shadow: 0 4px 12px rgba(var(--strong-rgb), 0.18);
   cursor: pointer;
 }
 .hint {
@@ -520,7 +518,7 @@ button.b:disabled {
   border-radius: 4px;
   font-family: var(--mono-plain);
   font-size: 0.88em;
-  background: rgba(var(--shade), 0.06);
+  background: rgba(var(--strong-rgb), 0.06);
 }
 .md pre {
   margin: 8px 0;
@@ -931,7 +929,7 @@ button.b:disabled {
 .msg.me .who {
   box-shadow:
     0 1px 0 var(--line),
-    0 8px 10px -8px rgba(var(--shade), 0.18);
+    0 8px 10px -8px rgba(var(--strong-rgb), 0.18);
 }
 /* 答え: 左の縁を緑にする。使わなかった答えは、縁を付けず、字を灰にする */
 .msg.answer .bub {
@@ -940,7 +938,7 @@ button.b:disabled {
     var(--card-shadow);
 }
 .msg.answer.old .bub {
-  box-shadow: 0 0 0 1px rgba(var(--shade), 0.06);
+  box-shadow: 0 0 0 1px rgba(var(--strong-rgb), 0.06);
 }
 .msg.answer.old .body {
   color: var(--muted);
@@ -1208,8 +1206,8 @@ footer {
   white-space: nowrap;
   background: var(--paper);
   box-shadow:
-    0 1px 3px rgba(var(--shade), 0.1),
-    0 0 0 1px rgba(var(--shade), 0.06);
+    0 1px 3px rgba(var(--strong-rgb), 0.1),
+    0 0 0 1px rgba(var(--strong-rgb), 0.06);
   cursor: pointer;
 }
 .far .ntag {
