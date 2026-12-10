@@ -74,7 +74,7 @@ nodes:
 
 ## 5. ワークフローからの使い方
 
-ワークフローに書ける物は、開発ルール 4.2 にある。繰り返し、分岐、並列は、ワークフローに Archon の書き方で書く。例は `weapons/` の実物で、ノードのつながりは、その流れの図（`docs/flows/<名前>.svg`）で見る。
+ワークフローに書ける物は、開発ルール 4.2 にある。繰り返し、分岐、並列は、ワークフローに Archon の書き方で書く。例は `weapons/` の実物で、ノードのつながりは、その流れの図（`docs/flows/<名前>.svg`。`bun run --cwd dev fix` で作る）で見る。
 
 - 置き場所は `weapons/<名前>.yaml` とする。AI を呼ばないスクリプト（`script:` で呼ぶ物）は、`scripts/` に置く（`<名前>.ts`。展開で、つなぐコードと同じ所に写るので、`assemble` という名前は使えない）。スクリプトは、ノードの `with:` の値を、環境変数 `INPUTS_<名前>` で受け取る（Archon の文書の `guides/script-nodes.md`）。取り込むステップとスクリプトが無いと、Archon が読み込みで止める（`bun run --cwd dev workflow-test` が失敗する）。
 - `returns:` には、ワークフローの結果として返すノードの id を書く（流れの図では、「返す」の札へ線が出る段）。無い id を書くと、Archon が読み込みで止める（`bun run --cwd dev workflow-test` が失敗する）。

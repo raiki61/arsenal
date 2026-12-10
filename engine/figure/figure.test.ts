@@ -1,10 +1,10 @@
-// 流れの図の、組む関数（build）のテスト。一時のリポジトリに小さなワークフローを置いて組み、箱と線の数と対応、呼んだワークフローの枠、止まる所を見る。
-// 位置の値（配置の道具が決める物）と、描いた字（docs/flows/ の図と check の突き合わせが見る）は、ここでは見ない。
+// 流れの図の、組む関数（build）と、全部の図を作る関数（figures）のテスト。一時のリポジトリに小さなワークフローを置いて組み、箱と線の数と対応、呼んだワークフローの枠、止まる所、書くファイルと消すファイルを見る。
+// 位置の値（配置の道具が決める物）と、描いた字は、ここでは見ない。描いた字は、見る人が手元で作って目で見る。
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { build, type Figure } from "./figure";
+import { build, type Figure, FLOWS, figures } from "./figure";
 
 let repo: string;
 
@@ -123,4 +123,20 @@ test("呼んだワークフローが無いときと、呼び出しが輪のと�
   await expect(build(repo, "outer")).rejects.toThrow("outer → inner → outer: ワークフローの呼び出しが輪になっている");
   rmSync(join(repo, "weapons/inner.yaml"));
   await expect(build(repo, "outer")).rejects.toThrow("outer: 呼んだワークフロー inner（weapons/inner.yaml）が無い");
+});
+
+test("check は書かずに作るだけにし、fix は図を書いて、ワークフローの無い図だけを消す", async () => {
+  put(`${FLOWS}/gone.svg`, "");
+  put(`${FLOWS}/gone.html`, "");
+  put(`${FLOWS}/outer.json`, "{}"); // 図のほかのファイル（PR #66 の配置の保存など）には触らない
+  put(`${FLOWS}/README.md`, "");
+  expect(await figures(repo, true)).toEqual([]);
+  expect(existsSync(join(repo, FLOWS, "outer.svg"))).toBe(false);
+  await figures(repo, false);
+  expect(readdirSync(join(repo, FLOWS)).sort()).toEqual(["README.md", "inner.html", "inner.svg", "outer.html", "outer.json", "outer.svg"]);
+});
+
+test("check は、作れない図があれば失敗する", async () => {
+  put("weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    when: "true"\n'));
+  await expect(figures(repo, true)).rejects.toThrow("図にしていないキー（when）");
 });
