@@ -1,0 +1,9 @@
+# つなぐコードを実際に動かし、部品の文が AI のノードのプロンプトに届く。見出しの確かめは、このステップの手順で代表させる。AI のノードだけを差し替える。
+run: { status: done, reason: "", findings: [], fixed: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input: /artifacts/collect/change.diff" }
+  resolved-text-contains:
+    run: "\n# 簡素化の指摘を直す手順\n"
+exec-code: true

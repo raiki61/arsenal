@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/reviewer]
-      prompt: [policies/lens, policies/tool-lens, runtime-notes/call-lens-tool, instructions/type-design]
+      prompt: [policies/lens, policies/tool, runtime-notes/call-lens-tool, instructions/type-design]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
