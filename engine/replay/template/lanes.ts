@@ -3,7 +3,7 @@
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Step } from "../timeline";
-import { make } from "./message";
+import { make } from "./dom";
 import type { pace } from "./state";
 import { gapLabel } from "./words";
 

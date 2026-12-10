@@ -2,7 +2,7 @@
 // 行を押すか、キーボードで選ぶ（Tab で移り、Enter か Space）と、そのステップを選ぶ。行の上にマウスが乗ると、図の箱も光らせる（使う側が決める）。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
-import { make } from "./message";
+import { make } from "./dom";
 import type { Played } from "./state";
 import { keepPairs } from "./words";
 

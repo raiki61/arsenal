@@ -4,9 +4,10 @@
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Item, Step } from "../timeline";
-import { disc, GROUPS, type Jump, make, render } from "./message";
+import { make } from "./dom";
+import { disc, GROUPS, type Jump, render } from "./message";
 import type { Dir } from "./state";
-import { lull } from "./words";
+import { lull, waiting } from "./words";
 
 export class Thread {
   private rows = new Map<string, { row: HTMLElement; items: HTMLElement }>(); // 飛び先の一覧の組の行
@@ -45,7 +46,7 @@ export class Thread {
   // 着いた通の頭に合わせ、スクリプトが動かした所として覚える（読み手のスクロールに数えない）
   align(node: Element) {
     this.reveal(node);
-    this.scrollTo(this.column.scrollTop);
+    this.mine = this.column.scrollTop;
   }
   // 列がスクロールされたとき: 一番下に居るかを決め直し、読み手が動かしたか（スクリプトが動かした所から離れたか）を返す
   scrolled() {
@@ -54,7 +55,7 @@ export class Thread {
     return Math.abs(this.column.scrollTop - this.mine) >= 2;
   }
   // node の頭を、列の上の端に合わせる。通の中の物（送った文の値の塊）なら、その通の頭の行の下に合わせる（頭の行は列の上に止まるので、上の端に合わせると、着いた物の頭が隠れた）
-  reveal(node: Element) {
+  private reveal(node: Element) {
     const who = node.classList.contains("msg") ? null : node.closest(".msg")?.querySelector(".who");
     const over = who ? who.getBoundingClientRect().height + Number.parseFloat(getComputedStyle(who).marginBottom) : 0;
     this.column.scrollTop += node.getBoundingClientRect().top - this.column.getBoundingClientRect().top - over;
@@ -135,7 +136,7 @@ export class Thread {
       this.tools.append(d.node);
     } else add(d.node);
     if (d.kind === "msg") this.lastMsg = d.node;
-    if (d.kind === "lull") this.lulls.push({ node: d.node, n, it: d.it });
+    if (it.k === "wait") this.lulls.push({ node: d.node, n, it });
     for (const j of d.jumps) {
       this.addJump(j);
       if (j.cls === "ans") this.answerAt = j.at;
@@ -151,12 +152,8 @@ export class Thread {
   retime(T: number) {
     for (const w of this.lulls) {
       const { who, tail } = lull(w.n, w.it, T);
-      w.node.textContent = "";
-      if (who.length === 0) w.node.append("no log entries ");
-      else {
-        w.node.append("waiting for ");
-        for (const a of who) w.node.append(disc(a), " ");
-      }
+      w.node.textContent = `${waiting(who)} `;
+      for (const a of who) w.node.append(disc(a), " ");
       w.node.append(tail);
     }
   }

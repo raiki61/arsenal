@@ -14,7 +14,7 @@ export const span = (ms: number) => {
 };
 // 形のある値（答えと、渡した値）の中で、札にする短い値か
 export const short = (x: unknown) => x === null || x === undefined || typeof x === "number" || typeof x === "boolean" || (typeof x === "string" && x.length <= 40 && !x.includes("\n"));
-// 並びの項目が、形のある値 1 つと、短い値だけなら、包みを開いて 1 つの項目にする（判定の lens と finding のように、包んだ物の横に札が付いた形）。
+// 並びの項目が、形のある値 1 つと、短い値だけなら、包みを開いて 1 つの項目にする（包んだ物の横に、短い値の札が付いた形）。
 // 短い値は、包んだ物の短い値と一緒に、#番号の行の札になる。欄の名前は見ない。同じ名前の欄があるときは、消さないように開かない
 export const flat = (x: unknown) => {
   if (!isObj(x)) return x;
@@ -78,13 +78,15 @@ export const summary = (n: Step, it: Item): string | null => {
   if (it.k === "tool") return `${typeof it.who === "string" ? "" : `${sub(n, it.who.sub).num} `}tool ${it.name}`;
   if (it.k === "wait") {
     const who = pending(n, it.t);
-    return who.length === 0 ? "no log entries" : `waiting for ${who.map((a) => a.num).join(", ")}`;
+    return who.length === 0 ? waiting(who) : `${waiting(who)} ${who.map((a) => a.num).join(", ")}`;
   }
   if (it.k === "out") return "output";
   if (it.k === "error") return "failed";
   if (it.k === "skipped") return "skipped";
   return null;
 };
+// 記録の無い間の頭の字。who は、返事を待っているサブエージェント（居なければ、記録が無いだけ）
+export const waiting = (who: Agent[]) => (who.length === 0 ? "no log entries" : "waiting for");
 // 記録の無い間。who は、返事を待っているサブエージェント（居なければ、記録が無いだけ）。いまの時刻 T がその間の中なら、続いている長さを、済んでいれば間の長さを、tail に出す
 export const lull = (n: Step, it: Extract<Item, { k: "wait" }>, T: number) => {
   return { who: pending(n, it.t), tail: T < it.t + it.d ? `… ${span(T - it.t)}` : `for ${span(it.d)}` };

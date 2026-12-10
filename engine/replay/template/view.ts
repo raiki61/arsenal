@@ -4,20 +4,15 @@
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Item } from "../timeline";
+import { make, need } from "./dom";
 import { lanes } from "./lanes";
 import { map } from "./map";
-import { make } from "./message";
 import type { Arrival, Player } from "./player";
 import { roster } from "./roster";
 import { arrived, type Data, followState, hands, over, type Played, pill, playLabel, spokenAt, stateText } from "./state";
 import { Thread } from "./thread";
 import { notYet } from "./words";
 
-export const need = <T extends Element>(selector: string): T => {
-  const found = document.querySelector<T>(selector);
-  if (found === null) throw new Error(`replay: ${selector} is missing`);
-  return found;
-};
 const FOLLOW = {
   on: ["Following the run", "On: shows the running step and keeps its newest message in view. Click to stop; picking a step also stops it."],
   paused: ["Resume following", "Paused because you scrolled up. Click to go back to the running step and its newest message."],
@@ -58,8 +53,9 @@ export function view(
   };
   // 変わらない見出し: 実行の名前、終わりの状態、失敗の字、始めた時刻
   need("#title").textContent = timeline.workflow;
-  need("#status").textContent = timeline.status;
-  need("#status").classList.toggle("bad", timeline.status === "failed" || timeline.status === "cancelled");
+  const status = need("#status");
+  status.textContent = timeline.status;
+  status.classList.toggle("bad", timeline.status === "failed" || timeline.status === "cancelled");
   need("#failure").textContent = timeline.failure ?? "";
   need("#when").textContent = `started ${timeline.started.replace("T", " ").replace(/\.\d+Z$/, " UTC")}`;
   // 図の欄に使える大きさ: 左の欄の幅と、左の欄の高さから一覧の行の高さと、一覧の上下の余白と線の分（試作の値）を引いた物

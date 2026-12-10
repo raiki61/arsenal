@@ -2,9 +2,10 @@
 // ページに埋めたデータ（state.ts の Data）を読み、再生の状態（player.ts）と描く所（view.ts）を作り、操作をつなぐ。操作は、状態を変えてから描かせる。見た目と動きは、オーナーが選んだデザイナーの試作のまま。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
+import { need } from "./dom";
 import { Player } from "./player";
 import { clockOf, type Data, type Dir, over, type Played, spokenAt } from "./state";
-import { need, view } from "./view";
+import { view } from "./view";
 
 const DATA = JSON.parse(need("#data").textContent ?? "") as Data;
 const TL = DATA.timeline;

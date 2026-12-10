@@ -2,11 +2,12 @@
 // 画面の状態（いまの時刻、選んだステップ、追従しているか）を持たず、受け取ったステップと出来事だけから作る。会話の列のどこに置くか、飛び先の一覧にどう並べるかは、使う側が決める。
 // 形と字は、オーナーが選んだデザイナーの試作のまま（左の欄の印で送り手を分ける: W はワークフロー、AI、番号の丸は sub-agent）。
 // 試作と違うのは、答えの値の見せ方だけ: 試作は欄の名前（problem、path など）で見出しと等幅を決めたが、欄の名前は答えの形の側の知識なので、ここでは値の形で決める（words.ts の looks）。
-// 試作に無い、同じ会話を続ける 2 つ目の AI のノード（判定のステップの続きの問い。#88）は、新しい形を作らず、試作の部品で見せる: 代わられた答えは、試作の 2 回答えた AI の灰の答え（replaced）、続けたことは、送った文の頭の行と飛び先の札の字。
+// 試作に無い、同じ会話を続ける 2 つ目の AI のノード（ステップの続きの問い。開発ルール 3.6）は、新しい形を作らず、試作の部品で見せる: 代わられた答えは、試作の 2 回答えた AI の灰の答え（replaced）、続けたことは、送った文の頭の行と飛び先の札の字。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import { esc } from "../../figure/spans";
 import type { Item, Piece, Resumes, Step } from "../timeline";
+import { make } from "./dom";
 import { delivers, hands } from "./state";
 import { type Agent, count, dedent, flat, isObj, looks, short, sub, UNKNOWN } from "./words";
 
@@ -14,19 +15,13 @@ import { type Agent, count, dedent, flat, isObj, looks, short, sub, UNKNOWN } fr
 export const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
 // 飛び先の一覧の札 1 つ。group は組、at は飛び先。cls は札の形: ans は渡した答え（か出力）で組の先頭に置く、old は渡さなかった答え、amb は文に入れた形のある値（実行の入力、既定の値、ほかのステップの出力）、sm はサブエージェントの札。agent は、サブエージェントの札の束ね先
 export type Jump = { group: (typeof GROUPS)[number]; text: string; at: Element; cls: "" | "ans" | "old" | "amb" | "sm"; agent?: Agent };
-// 出来事 1 件を作った物。kind は、通（msg）、道具の行（tool。続く道具の行は 1 つの表にまとめる）、記録の無い間（lull。字は時刻で変わるので、使う側が書き直す）、ほか（other）
-type Drawn = { node: HTMLElement; jumps: Jump[] } & ({ kind: "msg" | "tool" | "other" } | { kind: "lull"; it: Extract<Item, { k: "wait" }> });
+// 出来事 1 件を作った物。kind は、通（msg）、道具の行（tool。続く道具の行は 1 つの表にまとめる）、ほか（other。記録の無い間は、字は時刻で変わるので、空の行を作り、使う側が書く）
+type Drawn = { node: HTMLElement; jumps: Jump[]; kind: "msg" | "tool" | "other" };
 // 作るのに要る、ステップの外の事。to は、答えか出力を渡した先のステップ（渡していなければ空）。prev は、同じステップの 1 つ前の出来事
 type Context = { to: string[]; clock: (ms: number) => string; prev?: Item };
 // AI に渡した文は、Archon の記録に残らないので、今の定義に実行の値を入れて組み直した物だと、prompt の頭の行で断る（systemPrompt の頭の行には付けていない）
 const REBUILT = "What the AI received is rebuilt from the workflow and step definitions in this repository, filled with the values from the run's records. Archon does not keep the text as sent.";
 
-export const make = (tag: string, cls = "", text?: string) => {
-  const n = document.createElement(tag);
-  if (cls !== "") n.className = cls;
-  if (text !== undefined) n.textContent = text;
-  return n;
-};
 // Markdown の小さな一部だけを形にする: 囲んだコード（差分の行に色）、表（揃えたまま）、箇条と番号の並び、見出し、太字、`コード`。先に全部を無害な字にしてから、この形だけを戻す。ほかは書いたまま。
 const md = (text: string) => {
   const d = make("div", "md");
@@ -258,7 +253,7 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
       return drawn(m);
     }
     case "wait":
-      return { node: make("div", "lull"), kind: "lull", it, jumps };
+      return other(make("div", "lull"));
     case "answer": {
       // 渡さなかった答え（state.ts の hands。答えを 2 回出した AI の 1 回目と、同じ会話を続ける 2 つ目の AI のノードに代わられた答え）は、灰にし、渡した先を書かない
       const all = n.items.filter((x) => x.k === "answer");

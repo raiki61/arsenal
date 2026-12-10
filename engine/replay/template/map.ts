@@ -11,7 +11,7 @@
 // 外す条件: replay.ts の頭と同じ。
 import { fitView, panZoom } from "../../figure/panzoom";
 import { type Outline, outlineOf, type Stage, stageSvg, viewBox } from "../../figure/stage";
-import { make } from "./message";
+import { make } from "./dom";
 import { type Mode, PLAY } from "./state";
 import { FAR, FIT, PILL, pillPlace, tagPlace } from "./zoom";
 
@@ -142,8 +142,10 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
   const place = () => {
     stage.classList.toggle("far", zoom.view().k < FAR);
     stage.classList.toggle("dots", dots);
-    for (const c of cards.values()) placeTag(c);
-    for (const c of cards.values()) placePill(c);
+    for (const c of cards.values()) {
+      placeTag(c);
+      placePill(c);
+    }
     aside();
   };
   // 名前の札が、重なるか、欄の横からはみ出るか
