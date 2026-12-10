@@ -79,7 +79,7 @@ test("成功した実行: 箱ごとに出来事を並べ、AI に渡した文を
   expect(tl).toMatchObject({ workflow: "w", status: "completed", total: 9000, cost: 0.5 });
   expect(Object.hasOwn(tl, "inputs")).toBe(false); // 実行に渡した入力は、文に入った所のほかには、ページに入れない
   const [collect, look] = tl.steps;
-  expect(collect).toMatchObject({ id: "collect", kind: "exec", state: "done", from: 0, to: 1000 });
+  expect(collect).toMatchObject({ id: "collect", kind: "exec", state: "done", from: 0, to: 1000, deps: [] }); // 入口の札からの線は、依存に数えない
   expect(collect?.items).toEqual([{ t: 1000, k: "out", text: LONG }]); // 記録の行ではなく、実行の要約の全文
   expect(look).toMatchObject({ id: "look", kind: "agent", state: "done", from: 1000, to: 9000, deps: ["collect"] });
   expect(look?.items.map((item) => item.k)).toEqual(["system", "prompt", "say", "answer"]);
@@ -269,12 +269,7 @@ test("やり直しと、ツールの失敗と、知らない AI のツールを�
 const STOPS: { name: string; define?: () => void; rows: Line[]; status?: string; error: string }[] = [
   { name: "今の定義に無いノードの記録", rows: [{ type: "node_start", ts: at(0), step: "gone" }], error: "node gone, which the current definition (weapons/w.yaml) does not have" },
   {
-    name: "繰り返しの中の記録",
-    rows: [{ type: "node_start", ts: at(0), step: "collect", nested: true }],
-    error: "node collect ran in a loop or a fan-out",
-  },
-  {
-    name: "fan-out の中の記録",
+    name: "繰り返しか fan-out の中の記録（どちらで nested になるかは、下の境目のテスト）",
     rows: [{ type: "node_start", ts: at(0), step: "collect", nested: true }],
     error: "node collect ran in a loop or a fan-out",
   },

@@ -133,7 +133,7 @@ test("呼んだワークフローが無いときと、呼び出しが輪のと�
   await expect(build(repo, "outer")).rejects.toThrow("outer: 呼んだワークフロー inner（weapons/inner.yaml）が無い");
 });
 
-test("組んだ位置の控えから、配置の道具を使わずに、同じ図を組む", async () => {
+test("組んだ位置の控えから、YAML と配置の道具で組む物と同じ図を組む", async () => {
   await figures(repo, false); // 控え（docs/flows/<名前>.json）を書く
   const strip = (figure: Figure) => ({ ...figure, boxes: figure.boxes.map(({ card: _, ...box }) => box) });
   expect(strip(load(repo, "outer"))).toEqual(strip(await build(repo, "outer")));
@@ -163,7 +163,7 @@ const STOPS: { name: string; change: () => void; error: string }[] = [
   { name: "線が 1 本多い", change: edit((p) => p.edges.push(p.edges[0] ?? { from: "", to: "", points: [] })), error: STALE },
   { name: "箱の幅が違う", change: edit((p) => (box(p, "side").w += 1)), error: STALE },
   { name: "箱の高さが、カードの中身より低い", change: edit((p) => (box(p, "side").h = 1)), error: STALE },
-  { name: "箱の id が重なる", change: edit((p) => p.boxes.splice(0, 1, { ...box(p, "side") })), error: STALE },
+  { name: "箱の id が重なる", change: edit((p) => p.boxes.push({ ...box(p, "side") })), error: STALE },
   { name: "呼んだワークフローの枠が違う", change: edit((p) => (p.frames[0] = { ...(p.frames[0] ?? { id: "", x: 0, y: 0, w: 0, h: 0 }), workflow: "other" })), error: STALE },
   {
     name: "YAML に、図にしていないキーがある",

@@ -22,7 +22,7 @@ test("ステップの状態は時刻で決まり、追っているときは動�
   const { steps } = new Player(
     [
       { ...base, id: "a", state: "done", from: 0, to: 1000, items: [{ t: 1000, k: "out", text: "x" }] },
-      { ...base, id: "b", deps: ["a"], kind: "agent", state: "failed", from: 1000, to: 3000 },
+      { ...base, id: "b", deps: ["a"], kind: "agent", state: "failed", from: 1000, to: 3000, items: [{ t: 2000, k: "answer", value: {} }] },
       { ...base, id: "c", deps: ["a", "b"], state: "skipped", from: 3000 },
     ],
     3000,
@@ -44,6 +44,32 @@ test("ステップの状態は時刻で決まり、追っているときは動�
   expect([pill(b, 3000, clock, arrived(b, 3000, byId)), pill(c, 3000, clock, arrived(c, 3000, byId))]).toEqual(["✕", "skip"]);
   expect([stateText(b, 3000, clock), stateText(c, 3000, clock)]).toEqual(["✕ 2s", "skipped"]);
   expect(followed(steps, c)).toBe(c); // 待ちでなければ、見せているステップのまま
+  expect(arrived(c, 3000, byId)).toBe(1); // 失敗したステップ（b）は、答えを出していても、渡していない
+});
+
+test("時刻を戻したら、出た出来事を空にしてから、戻した時刻までを出し直す", () => {
+  const player = new Player(
+    [
+      {
+        ...base,
+        id: "a",
+        kind: "agent",
+        state: "done",
+        from: 0,
+        to: 2000,
+        items: [
+          { t: 500, k: "say", text: "one" },
+          { t: 1500, k: "say", text: "two" },
+        ],
+      },
+    ],
+    2000,
+  );
+  const [a] = player.steps as [Played];
+  player.seek(player.paced.VT, false);
+  expect(a.seen.length).toBe(2);
+  const back = player.seek(player.paced.toV(1000), false);
+  expect([back.back, a.seen.map((it) => it.t), back.arrived.length]).toEqual([true, [500], 1]);
 });
 
 // 使わなかった答えは、同じ会話を続ける 2 つ目の AI のノードに代わられた答えと、答えを 2 回出した AI の 1 回目（timeline.ts は、どちらも used: false にする）。決められない答え（used が無い）は渡した物にする
