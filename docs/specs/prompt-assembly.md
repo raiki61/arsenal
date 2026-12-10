@@ -54,7 +54,7 @@ nodes:
 - `assemble` に `system` と `prompt` の `output_format` を書くのは、`run` が `$assemble.output.system` を読むためである。
 - 入力は `input` の 1 つである。2 つ以上を渡すときは、ワークフローの `with:` の `input` に、見出しを付けて 1 つの文にまとめる。書くのは見出しと値だけで、AI にさせる事は書かない（させる事は部品が持つ）。決めたことは、方式設計書の 2.2 の 2 にある。
 - `run` を `context: fresh` にするのは、新しい会話で始めるためである。取り込んだステップの `context: fresh` のノードが、取り込んだ側のワークフローの前のノードの会話を引き継がないことは、実機で確かめた（検証 13）。
-- 続きの問い（開発ルール 3.6）を出すステップは、3 つ目のノード `followup` を置く。`depends_on: [run]`、`context: { resume: run }` で `run` の会話を分岐して続け、`prompt` は `$assemble.output.followup` だけにする。ほかの値（`model`、`allowed_tools`、`systemPrompt`、`output_format` など）は、`run` と同じにする。違うと、要求の頭（道具の定義とシステムプロンプト）が変わり、`run` の会話をプロンプトのキャッシュから読めない（検証 29）。`output_format` は、YAML の参照（`&` と `*`）で 1 つを 2 か所から引く。`assemble` の `with:` と `output_format` に `followup` の欄を足し、`returns:` を `followup` にする。どれも検査が見る。
+- 続きの問い（開発ルール 3.6）を出すステップは、3 つ目のノード `followup` を置く。`depends_on: [run]`、`context: { resume: run }` で `run` の会話を分岐して続け、`prompt` は `$assemble.output.followup` だけにする。ほかの値（`model`、`allowed_tools`、`systemPrompt`、`output_format` など）は、`run` と同じにする。違うと、要求の頭（道具の定義とシステムプロンプト）が変わり、`run` の会話をプロンプトのキャッシュから読めない（検証 29）。`output_format` は、YAML の参照（`&` と `*`）で 1 つを 2 か所から引く。`assemble` の `with:` と `output_format` に `followup` の欄を足し、`returns:` を `followup` にする。どれも検査が見る。新しいステップなら、`bun run --cwd dev new-step step-<名前> --followup` で、この形のひな形から作れる（`output_format` は参照で置かれ、`run` の 1 か所を埋めれば済む）。
 - `systemPrompt` に入る物、モデルを別名で書いて effort を書かない訳、出力の書き方の文の置き場は、方式設計書の 2.2 の 4 と 7、2.8 にある。
 - ステップの答えの例（Archon の `workflow test` の fixtures）の置き先は、起動スクリプトの仕様の 3 章にある。
 
