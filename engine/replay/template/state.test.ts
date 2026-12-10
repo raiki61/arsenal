@@ -1,15 +1,16 @@
 // 再生のページの、時刻とステップの状態の計算（state.ts）のテスト。画面は、ブラウザを動かす道具を入れていないので見ない（page.test.ts と同じ訳）。
 import { expect, test } from "bun:test";
 import type { Step } from "../timeline";
-import { arrived, clockOf, followed, followState, modeOf, PLAY, type Played, pace, pill, playLabel, stateText, toPlayed } from "./state";
+import { type Played, Player } from "./player";
+import { arrived, clockOf, followed, followState, modeOf, PLAY, pace, pill, playLabel, stateText } from "./state";
 
-const step = (over: Partial<Step> & { id: string }): Step => ({ deps: [], kind: "exec", state: "done", items: [], ...over });
+const base: Pick<Step, "deps" | "kind" | "items"> = { deps: [], kind: "exec", items: [] };
 
 test("記録の無い長い間は縮め、発言の所では読む時間を取り、縮めた時刻と実行の時刻を行き来できる", () => {
   const steps = [
-    step({ id: "a", from: 0, to: 60000, items: [{ t: 60000, k: "out", text: "x" }] }),
-    step({ id: "b", kind: "agent", from: 60000, to: 61000, items: [{ t: 61000, k: "say", text: "hi" }] }),
-  ];
+    { ...base, id: "a", state: "done", from: 0, to: 60000, items: [{ t: 60000, k: "out", text: "x" }] },
+    { ...base, id: "b", kind: "agent", state: "done", from: 60000, to: 61000, items: [{ t: 61000, k: "say", text: "hi" }] },
+  ] satisfies Step[];
   const { VT, toV, toT, squeezed } = pace(steps, 61000);
   expect(toV(60000)).toBe(PLAY.maxGapMs); // 60 秒の間は、PLAY.maxGapMs に縮む
   expect(VT).toBe(PLAY.maxGapMs + 1000); // 最後の発言の読む時間は、その後に間が無いので足さない
@@ -18,11 +19,14 @@ test("記録の無い長い間は縮め、発言の所では読む時間を取�
 });
 
 test("ステップの状態は時刻で決まり、追っているときは動いている AI のステップを見せる", () => {
-  const steps: Played[] = [
-    step({ id: "a", from: 0, to: 1000, items: [{ t: 1000, k: "out", text: "x" }] }),
-    step({ id: "b", deps: ["a"], kind: "agent", state: "failed", from: 1000, to: 3000 }),
-    step({ id: "c", deps: ["a", "b"], state: "skipped", from: 3000 }),
-  ].map(toPlayed);
+  const { steps } = new Player(
+    [
+      { ...base, id: "a", state: "done", from: 0, to: 1000, items: [{ t: 1000, k: "out", text: "x" }] },
+      { ...base, id: "b", deps: ["a"], kind: "agent", state: "failed", from: 1000, to: 3000 },
+      { ...base, id: "c", deps: ["a", "b"], state: "skipped", from: 3000 },
+    ],
+    3000,
+  );
   const at = (T: number) => {
     for (const n of steps) n.mode = modeOf(n, T);
     return steps.map((n) => n.mode);

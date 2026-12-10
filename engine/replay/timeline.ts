@@ -17,7 +17,8 @@ import { isObj } from "./template/words";
 
 // 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 27）。
 export type Run = { workflow_name: string; status: string; inputs?: Record<string, unknown>; nodes: RunNode[] };
-type RunNode = { nodeId: string; state: string; output?: string; outputTruncated?: boolean };
+// output は、ノードの出力の全文と、記録の側で切れたか（Archon の印 outputTruncated）。出力の無いノードは持たない。
+type RunNode = { nodeId: string; state: string; output?: { text: string; truncated: boolean } };
 // 実行の記録の 1 行のうち、読む所。event は、AI のツール（プロバイダー）の出来事を、そのまま入れた物（Archon の文書 reference/cli.md の workflow logs）。
 // nested は、繰り返しか fan-out の中の行（execution.invocation の loopPath か fanOutPath が空でない）。
 export type Row = { type: string; ts: string; step?: string; error?: string; cause?: unknown; cost_usd?: number; nested: boolean; event?: Record<string, unknown> };
@@ -44,8 +45,13 @@ export type Item = { t: number } & (
   | { k: "round"; node: string; attempt: number } // やり直し。attempt は、何回めか
   | { k: "wait"; d: number } // 記録の無い間（QUIET より長い物）
 );
-// 図の箱 1 つ（ワークフローのノード 1 つ）の出来事。
-export type Step = { id: string; deps: string[]; kind: "agent" | "exec"; state: "waiting" | "running" | "done" | "failed" | "skipped"; from?: number; to?: number; items: Item[] };
+// 図の箱 1 つ（ワークフローのノード 1 つ）の出来事。状態ごとに、持つ時刻が決まる: from は動き出した時刻（飛ばしは、飛ばされた時刻か、中のノードが動き出した時刻）、to は済んだか失敗した時刻。
+export type Step = { id: string; deps: string[]; kind: "agent" | "exec"; items: Item[] } & (
+  | { state: "waiting" } // 記録にまだ出ていない
+  | { state: "running"; from: number }
+  | { state: "skipped"; from: number }
+  | { state: "done" | "failed"; from: number; to: number }
+);
 export type Timeline = { workflow: string; run: string; status: string; started: string; total: number; cost?: number; failure?: string; steps: Step[] };
 
 const QUIET = 15000; // AI のステップで、記録がこれより長く無い間は、1 行の「記録なし」にする
@@ -64,7 +70,7 @@ export function readRun(text: string): Run {
   const nodes = x.nodes.map((n): RunNode => {
     if (!isObj(n) || typeof n.nodeId !== "string" || typeof n.state !== "string" || (n.output !== undefined && typeof n.output !== "string"))
       throw changed("a node of workflow get has no nodeId or state");
-    return { nodeId: n.nodeId, state: n.state, ...(typeof n.output === "string" ? { output: n.output, outputTruncated: n.outputTruncated === true } : {}) };
+    return { nodeId: n.nodeId, state: n.state, ...(typeof n.output === "string" ? { output: { text: n.output, truncated: n.outputTruncated === true } } : {}) };
   });
   const inputs = isObj(x.metadata) && isObj(x.metadata.inputs) ? x.metadata.inputs : undefined;
   return { workflow_name: x.workflow_name, status: x.status, ...(inputs === undefined ? {} : { inputs }), nodes };
@@ -128,23 +134,22 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   const changedAfter = "the definition changed after the run";
   const call = figure.frames[0];
   if (call !== undefined) throw new Error(`${run.workflow_name}: node ${call.id} calls another workflow; replaying a run with such a node is not supported yet`);
-  const steps: Step[] = []; // 図の箱ごとの出来事。定義の順
-  const owner = new Map<string, { step: Step; node: NonNullable<Box["work"]>["nodes"][number]; final: boolean }>(); // 記録のノードの名前と、そのノードと、それが属する図の箱。final は、箱の済みを決めるノード
+  const steps = new Map<string, Step>(); // 図の箱の id ごとの、いまの出来事と状態。定義の順
+  const owner = new Map<string, { box: string; node: NonNullable<Box["work"]>["nodes"][number]; final: boolean }>(); // 記録のノードの名前と、そのノードと、それが属する図の箱の id。final は、箱の済みを決めるノード
   const ids = new Set(figure.boxes.flatMap((box) => (box.work === undefined ? [] : [box.id]))); // ワークフローのノードの箱（入口と返す物の札は、work を持たない）
   for (const box of figure.boxes) {
     if (box.work === undefined) continue;
     const { exit, nodes } = box.work;
     // 依存は、ほかの箱から入る線（入口の札からの線は除く）。種類は、中に AI のノードがあれば AI のステップ
     const deps = [...new Set(figure.edges.flatMap((edge) => (edge.to === box.id && ids.has(edge.from) ? [edge.from] : [])))];
-    const step: Step = { id: box.id, deps, kind: nodes.some((node) => node.ai !== undefined) ? "agent" : "exec", state: "waiting", items: [] };
-    steps.push(step);
-    for (const node of nodes) owner.set(node.name, { step, node, final: node.name === exit });
+    steps.set(box.id, { id: box.id, deps, kind: nodes.some((node) => node.ai !== undefined) ? "agent" : "exec", state: "waiting", items: [] });
+    for (const node of nodes) owner.set(node.name, { box: box.id, node, final: node.name === exit });
   }
   // ノードごとの出力を、1 度だけ読んだ形。text は全文、value は JSON として読んだ値（読めなければ undefined）、truncated は記録の側で切れた印。出力の無いノードは入れない
   type Output = { text: string; value: unknown; truncated?: true };
   const outputs = new Map(
     run.nodes.flatMap((node): [string, Output][] =>
-      node.output === undefined ? [] : [[node.nodeId, { text: node.output, value: parse(node.output), ...(node.outputTruncated ? { truncated: true as const } : {}) }]],
+      node.output === undefined ? [] : [[node.nodeId, { text: node.output.text, value: parse(node.output.text), ...(node.output.truncated ? { truncated: true as const } : {}) }]],
     ),
   );
   const given = run.inputs ?? {};
@@ -173,13 +178,13 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   let total = 0;
   let cost: number | undefined;
   let failure: string | undefined;
-  const named = new Set<Step>(); // 記録（行か、実行の要約のノード）が名指した箱
+  const named = new Set<string>(); // 記録（行か、実行の要約のノード）が名指した箱の id
   const calls = new Map<string, string[]>(); // 記録のノードごとの、動いているサブエージェント（頼みの呼び出しの id）
   const sole = new Set<string>(); // 返るまで、頼んだ AI が待つサブエージェント。その間のツールの呼び出しは、そのサブエージェントの物
   const starts = new Map<string, number>();
   for (const node of run.nodes) {
     const at = owner.get(node.nodeId);
-    if (at !== undefined) named.add(at.step);
+    if (at !== undefined) named.add(at.box);
   }
   for (const row of rows) {
     const t = Date.parse(row.ts) - start;
@@ -190,13 +195,16 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     const at = owner.get(row.step);
     if (at === undefined) throw new Error(`the run's records name node ${row.step}, which the current definition (${file}) does not have; ${changedAfter}`);
     if (row.nested) throw new Error(`node ${row.step} ran in a loop or a fan-out; replaying those is not supported yet`);
-    const { step } = at;
-    named.add(step);
-    const items = step.items;
+    named.add(at.box);
+    const step = steps.get(at.box);
+    if (step === undefined) continue; // owner の箱は、どれも steps にある
+    // 箱の状態を替える。出来事の並び（items）は、同じ物を引き継ぐ
+    const { id: box, deps, kind, items } = step;
+    const become = (next: { state: "running" | "skipped"; from: number } | { state: "done" | "failed"; from: number; to: number }) => steps.set(box, { id: box, deps, kind, items, ...next });
+    const from = step.state === "waiting" ? t : step.from;
     const push = (item: Item) => items.push(item);
     if (row.type === "node_start") {
-      step.from ??= t;
-      step.state = "running";
+      become({ state: "running", from });
       const count = (starts.get(row.step) ?? 0) + 1;
       starts.set(row.step, count);
       if (count > 1) push({ t, k: "round", node: row.step, attempt: count });
@@ -208,21 +216,17 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     } else if (row.type === "node_complete") {
       // 取り込んだステップは、返すノードが済んだときに済む（部品を並べるノードが済んでも、まだ動いている）
       if (!at.final) continue;
-      if (step.state !== "failed") step.state = "done";
-      step.to = t;
+      become({ state: step.state === "failed" ? "failed" : "done", from, to: t });
     } else if (row.type === "node_error") {
-      step.state = "failed";
-      step.from ??= t;
-      step.to = t;
+      become({ state: "failed", from, to: t });
       push({ t, k: "error", node: row.step, error: row.error ?? "" });
     } else if (row.type === "node_skipped") {
       // 待っている箱か、中のノードが済んだ後に、返すノードが飛ばされた箱を、飛ばしにする
       if (step.state === "waiting" || (at.final && step.state === "running")) {
-        step.state = "skipped";
-        step.from ??= t;
+        become({ state: "skipped", from });
         push({ t, k: "skipped", cause: row.cause ?? null });
       }
-    } else if (row.type === "exec_output" && row.step === step.id) {
+    } else if (row.type === "exec_output" && row.step === box) {
       // スクリプトの出力は、記録の行では末尾 2,000 字に切れているので、実行の要約から全文を引く
       const found = outputs.get(row.step);
       if (found === undefined) push({ t, k: "out", missing: true });
@@ -236,7 +240,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   }
   // 済んだ実行では、定義のノードはどれも、動いたか飛ばされたかで記録に残る。どちらにも無いノードは、実行の後で足された物
   if (run.status === "completed")
-    for (const step of steps) if (!named.has(step)) throw new Error(`the current definition (${file}) has node ${step.id}, which the run's records do not name; ${changedAfter}`);
+    for (const id of steps.keys()) if (!named.has(id)) throw new Error(`the current definition (${file}) has node ${id}, which the run's records do not name; ${changedAfter}`);
 
   // AI のツールの出来事 1 つを、箱の出来事にする。ツールの名前と引数は、AI ごとの読み替え（claude）を通して読む。
   function event(path: string, e: Record<string, unknown>, t: number, items: Item[]) {
@@ -285,18 +289,18 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   }
 
   // 記録の無い長い間を、1 行にする。
-  for (const step of steps) {
-    if (step.kind !== "agent") continue;
+  const quiet = (step: Step): Step => {
+    if (step.kind !== "agent") return step;
     const out: Item[] = [];
     let prev: number | undefined;
-    for (const item of [...step.items, ...(step.to === undefined ? [] : [{ t: step.to, k: "end" as const }])]) {
+    for (const item of [...step.items, ...("to" in step ? [{ t: step.to, k: "end" as const }] : [])]) {
       if (prev !== undefined && item.t - prev > QUIET) out.push({ t: prev + 1, k: "wait", d: item.t - prev });
       prev = item.t;
       if (item.k !== "end") out.push(item);
     }
-    step.items = out;
-  }
-  return { workflow: run.workflow_name, run: id, status: run.status, started, total, cost, failure, steps };
+    return { ...step, items: out };
+  };
+  return { workflow: run.workflow_name, run: id, status: run.status, started, total, cost, failure, steps: [...steps.values()].map(quiet) };
 }
 
 // 値の記号 1 つの中身。文字の値は、JSON として読めて形があれば形のある値に、ほかは文のまま。文字でない値は、形のある値。value は、文字の値を JSON として読んだ物（読んだ物があれば渡す）。

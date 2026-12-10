@@ -24,7 +24,8 @@ test("一覧の行の字と、記録の無い間は、返事を待っている�
     id: "s",
     deps: [],
     kind: "agent",
-    state: "done",
+    state: "running",
+    from: 0,
     items: [
       { t: 0, k: "ask", id: "x", to: "reader", text: "read" },
       { t: 1000, k: "ask", id: "y", to: "judge", type: "judge", text: "judge" },

@@ -14,8 +14,8 @@ export function lanes(el: Parts, steps: Step[], paced: ReturnType<typeof pace>, 
   const { VT, toV, squeezed } = paced;
   const bars = new Map<string, HTMLElement>();
   steps.forEach((n, i) => {
-    if (n.from === undefined) return;
-    const [a, b] = [toV(n.from), toV(n.to ?? total)];
+    if (n.state === "waiting") return;
+    const [a, b] = [toV(n.from), toV("to" in n ? n.to : total)];
     const bar = make("div", "bar");
     bar.title = n.id;
     bar.style.cssText = `left:${(a / VT) * 100}%;width:max(3px,${((b - a) / VT) * 100}%);top:${5 + i * (38 / steps.length)}px`;

@@ -44,9 +44,9 @@ const run = (over: Partial<Run> = {}): Run => ({
   status: "completed",
   inputs: { goal: "fix it" },
   nodes: [
-    { nodeId: "collect", state: "completed", output: LONG, outputTruncated: false },
-    { nodeId: "look__assemble", state: "completed", output: ASSEMBLED },
-    { nodeId: "look__run", state: "completed", output: JSON.stringify(ANSWER) },
+    { nodeId: "collect", state: "completed", output: { text: LONG, truncated: false } },
+    { nodeId: "look__assemble", state: "completed", output: { text: ASSEMBLED, truncated: false } },
+    { nodeId: "look__run", state: "completed", output: { text: JSON.stringify(ANSWER), truncated: false } },
   ],
   ...over,
 });
@@ -101,7 +101,7 @@ const refs = (tl: Timeline, step = 1) => {
   return prompt?.k === "prompt" ? prompt.parts.filter((p) => "ref" in p && p.ref !== "$assemble.output.prompt") : [];
 };
 test("記録の側で切れた値には印を付け、渡されなかった入力には、定義の既定の値を入れる", async () => {
-  const cut = run({ inputs: undefined, nodes: [{ nodeId: "collect", state: "completed", output: "tail", outputTruncated: true }, ...run().nodes.slice(1)] });
+  const cut = run({ inputs: undefined, nodes: [{ nodeId: "collect", state: "completed", output: { text: "tail", truncated: true } }, ...run().nodes.slice(1)] });
   expect(refs(await play("r", cut, rows([])))).toEqual([
     { ref: "$INPUTS.goal", text: "by default" },
     { ref: "$collect.output", text: "tail", truncated: true },
@@ -113,7 +113,7 @@ test("記録から分からない物は、空や「使わなかった」にせ�
     "weapons/w.yaml",
     readFileSync(join(repo, "weapons/w.yaml"), "utf8").replace(' { default: "by default" }', " {}").replace("diff $collect.output", "diff $collect.output.files in $ARTIFACTS_DIR"),
   );
-  const cut = run({ inputs: undefined, nodes: [{ nodeId: "collect", state: "completed", output: '{"fi', outputTruncated: true }] }); // look__run の出力も無い
+  const cut = run({ inputs: undefined, nodes: [{ nodeId: "collect", state: "completed", output: { text: '{"fi', truncated: true } }] }); // look__run の出力も無い
   const tl = await play("r", cut, rows([answer(8, ANSWER)]));
   expect(refs(tl)).toEqual([
     { ref: "$INPUTS.goal", missing: true },
@@ -122,7 +122,7 @@ test("記録から分からない物は、空や「使わなかった」にせ�
   ]);
   expect(tl.steps[1]?.items.at(-1)).toEqual({ t: 8000, k: "answer", value: ANSWER }); // 使ったかは決められない
   // 出力が JSON として読めなければ、答えを 2 回出しても、どちらも「使わなかった」にしない
-  const unread = run({ nodes: [{ nodeId: "look__run", state: "completed", output: '{"findings": [', outputTruncated: true }] });
+  const unread = run({ nodes: [{ nodeId: "look__run", state: "completed", output: { text: '{"findings": [', truncated: true } }] });
   const twice = (await play("r", unread, rows([answer(4, {}), answer(8, ANSWER)]))).steps[1]?.items.filter((item) => item.k === "answer");
   expect(twice?.map((item) => "used" in item)).toEqual([false, false]);
   const none = await play("r", run({ nodes: [] }), rows([]));
@@ -252,8 +252,10 @@ for (const stop of STOPS)
 
 test("Archon の出力は、境目で形を確かめて読み、違えば止める", () => {
   const changed = "Archon's output changed";
-  const { inputs, ...rest } = run();
-  expect(readRun(JSON.stringify({ ...rest, metadata: { inputs }, extra: 1 }))).toMatchObject(run()); // 実行に渡した入力は、metadata.inputs から平らにする
+  const { inputs, nodes, ...rest } = run();
+  // Archon の形: 出力は字の欄と、切れた印の欄
+  const archon = nodes.map(({ output, ...node }) => ({ ...node, ...(output === undefined ? {} : { output: output.text, outputTruncated: output.truncated }) }));
+  expect(readRun(JSON.stringify({ ...rest, nodes: archon, metadata: { inputs }, extra: 1 }))).toEqual(run()); // 実行に渡した入力は、metadata.inputs から平らにする
   expect(() => readRun("not json")).toThrow(changed);
   expect(() => readRun(JSON.stringify({ workflow_name: "w", status: "completed", nodes: [{ id: "x" }] }))).toThrow(changed);
   const raw = (list: Row[]) => list.map(({ nested: _, ...row }) => JSON.stringify({ ...row, seq: 0 }));

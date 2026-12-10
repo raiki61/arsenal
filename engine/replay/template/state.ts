@@ -4,6 +4,7 @@
 // 外す条件: replay.ts の頭と同じ。
 import type { Stage } from "../../figure/stage";
 import type { Item, Step, Timeline } from "../timeline";
+import type { Played } from "./player";
 import { span } from "./words";
 
 // ページに埋めるデータ。ページを作る側が JSON にして埋め、ページの中のスクリプトが読む。figure は、流れの図の描く図（カードの中身と位置。描くのはページの中）
@@ -30,7 +31,7 @@ export const clockOf = (total: number) => (ms: number) => {
 // ---- 時刻: 時計ではなく出来事ごとに進める。marks は出来事とステップの始まりと終わりの時刻、vAt は、その縮めた時刻 ----
 export function pace(steps: Step[], total: number) {
   const items = steps.flatMap((n) => n.items);
-  const marks = [...new Set([0, total, ...items.map((it) => it.t), ...steps.flatMap((n) => [n.from, n.to]).filter((t): t is number => t !== undefined)])].sort((a, b) => a - b);
+  const marks = [...new Set([0, total, ...items.map((it) => it.t), ...steps.flatMap((n) => [...("from" in n ? [n.from] : []), ...("to" in n ? [n.to] : [])])])].sort((a, b) => a - b);
   const dwell = new Map<number, number>();
   for (const it of items)
     if (it.k === "say" || it.k === "reply" || it.k === "answer")
@@ -54,25 +55,16 @@ export function pace(steps: Step[], total: number) {
   return { VT, toV: (t: number) => lerp(marks, vAt, t), toT: (v: number) => lerp(vAt, marks, v), squeezed };
 }
 
-// ---- ステップ: 記録（Step）に、時刻から決まる状態を足した物 ----
+// ---- ステップの、時刻から決まる状態 ----
 export type Mode = "wait" | "run" | "done" | "fail" | "skip";
-export type Played = Step & {
-  seen: Item[]; // いまの時刻までに出た出来事
-  line: string; // 一覧の行の、最後の出来事
-  outAt: number; // 答えか出力が出た時刻。出さないステップは Infinity
-  mode: Mode;
-  settled: boolean; // 追っているときに、済んだのを見届けたか（見届けたら、答えを見せて止まるのを、もうしない）
+export const modeOf = (n: Step, T: number): Mode => {
+  if (n.state === "waiting" || T < n.from) return "wait";
+  if (n.state === "skipped") return "skip";
+  if (n.state === "running" || T < n.to) return "run";
+  return n.state === "failed" ? "fail" : "done";
 };
-export const toPlayed = (s: Step): Played => ({
-  ...s,
-  seen: [],
-  line: "",
-  outAt: Math.min(...s.items.flatMap((it) => (it.k === "answer" || it.k === "out" ? [it.t] : []))),
-  mode: "wait",
-  settled: false,
-});
-export const modeOf = (n: Played, T: number): Mode =>
-  n.state === "skipped" ? (T >= (n.from ?? 0) ? "skip" : "wait") : n.from === undefined || T < n.from ? "wait" : n.to === undefined || T < n.to ? "run" : n.state === "failed" ? "fail" : "done";
+// 動き出してから時刻 T までの長さ（済んだステップは、かかった長さ）。記録にまだ出ていないステップは 0
+const elapsed = (n: Step, T: number) => (n.state === "waiting" ? 0 : ("to" in n ? Math.min(T, n.to) : T) - n.from);
 // 失敗したステップは、何も渡していない（渡した先を書かず、入力が届いた数に数えず、線の上も渡らない）
 export const delivers = (n: Step) => n.state !== "failed";
 // いまの時刻までに、受け取るステップへ答えか出力を渡したか
@@ -87,12 +79,12 @@ export function followed(steps: Played[], shown: Played | null): Played | undefi
 // 状態の字。一覧の行と右の列の見出しは stateText、図の箱の右上の札と、縮めた図の名前の札の下の行は pill（待っている間は「届いた入力の数/入力の数」、動いている間は経過の時間）
 const mark = (n: Played) => (n.mode === "fail" ? "✕" : "✓");
 export const stateText = (n: Played, T: number, clock: (ms: number) => string) =>
-  n.mode === "wait" ? "waiting" : n.mode === "skip" ? "skipped" : n.mode === "run" ? `● ${clock(T - (n.from ?? 0))}` : `${mark(n)} ${span((n.to ?? 0) - (n.from ?? 0))}`;
+  n.mode === "wait" ? "waiting" : n.mode === "skip" ? "skipped" : n.mode === "run" ? `● ${clock(elapsed(n, T))}` : `${mark(n)} ${span(elapsed(n, T))}`;
 // 入力の数は、依存するステップの数。届いたのは、そのうち、いまの時刻までに答えか出力を渡した物
 export const arrived = (n: Played, T: number, byId: Map<string, Played>) => n.deps.filter((d) => answered(byId.get(d), T)).length;
 // ready は、届いた入力の数（arrived）
 export const pill = (n: Played, T: number, clock: (ms: number) => string, ready: number) =>
-  n.mode === "wait" ? `${ready}/${n.deps.length}` : n.mode === "run" ? clock(T - (n.from ?? 0)) : n.mode === "skip" ? "skip" : mark(n);
+  n.mode === "wait" ? `${ready}/${n.deps.length}` : n.mode === "run" ? clock(elapsed(n, T)) : n.mode === "skip" ? "skip" : mark(n);
 // 次（1）か前（-1）
 export type Dir = 1 | -1;
 const SPOKEN = new Set<Item["k"]>(["say", "reply", "ask", "skill", "answer", "out", "prompt", "system", "error"]);
@@ -103,6 +95,8 @@ export const spokenAt = (items: Item[], T: number, dir: Dir) => {
   const at = ts.findLast((x) => x <= T) ?? T;
   return ts.findLast((x) => x < at - 1);
 };
+// 済んだ（か失敗した）ステップか。会話の中の位置で、次と前の通を探す
+export const over = (n: Played | null) => n !== null && (n.mode === "done" || n.mode === "fail");
 // Follow のボタンの状態: 追っている（on）、読み手が上へ戻して止めている（paused）、追っていない（off）、実行が済んだ（over）
 export const followState = (T: number, total: number, follow: boolean, paused: boolean) => (T >= total ? "over" : !follow ? "off" : paused ? "paused" : "on");
 // 再生のボタンの字。終わりまで来たら、始めから見直す字にする
