@@ -30,7 +30,7 @@ test("ページのデータは、記録の字が入れ物を閉じず、ホー�
     total: 0,
     steps: [{ id: "s", deps: [], kind: "exec", state: "done", from: 0, to: 0, items: [{ t: 0, k: "out", text: `</script><b>${homedir()}/x` }] }],
   };
-  const html = page({ workflow: "w", w: 10, h: 10, frames: [], boxes: [], edges: [] }, timeline);
+  const html = page({ workflow: "w", w: 10, h: 10, frames: [], boxes: [], edges: [], compact: { w: 10, h: 10, boxes: [], edges: [] } }, timeline);
   const data = html.match(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/)?.[1] ?? "";
   expect(data).not.toContain("<");
   expect(data).not.toContain(homedir());

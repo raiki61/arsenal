@@ -95,16 +95,29 @@ test("箱は枠の中に、線の端は箱の縁に収まる", async () => {
     expect(box.x + box.card.w).toBeLessThanOrEqual(frame.x + frame.w);
     expect(box.y + box.h).toBeLessThanOrEqual(frame.y + frame.h);
   }
-  const area = new Map([...toPlaced(figure).boxes, ...figure.frames].map((b) => [b.id, b]));
-  const near = (id: string, p: { x: number; y: number }) => {
-    const b = area.get(id);
-    if (b === undefined) throw new Error(`${id} が無い`);
-    return p.x >= b.x - 1 && p.x <= b.x + b.w + 1 && p.y >= b.y - 1 && p.y <= b.y + b.h + 1;
+  // 線の端は、箱の縁から 2px より内にある（カードの図と、名前の箱の図の両方）
+  const ends = (boxes: { id: string; x: number; y: number; w: number; h: number }[], edges: Figure["edges"]) => {
+    const area = new Map(boxes.map((b) => [b.id, b]));
+    const near = (id: string, p: { x: number; y: number }) => {
+      const b = area.get(id);
+      if (b === undefined) throw new Error(`${id} が無い`);
+      const out = Math.max(b.x - p.x, p.x - b.x - b.w, b.y - p.y, p.y - b.y - b.h); // 箱の外への距離（内なら負）
+      const edge = Math.min(p.x - b.x, b.x + b.w - p.x, p.y - b.y, b.y + b.h - p.y); // 箱の中なら、いちばん近い縁までの距離
+      return out <= 2 && (out > 0 || edge <= 2);
+    };
+    for (const edge of edges) {
+      expect([edge.from, near(edge.from, edge.points[0] ?? { x: -1e9, y: 0 })]).toEqual([edge.from, true]);
+      expect([edge.to, near(edge.to, edge.points.at(-1) ?? { x: -1e9, y: 0 })]).toEqual([edge.to, true]);
+    }
   };
-  for (const edge of figure.edges) {
-    expect([edge.from, near(edge.from, edge.points[0] ?? { x: -1e9, y: 0 })]).toEqual([edge.from, true]);
-    expect([edge.to, near(edge.to, edge.points.at(-1) ?? { x: -1e9, y: 0 })]).toEqual([edge.to, true]);
-  }
+  ends([...toPlaced(figure).boxes, ...figure.frames], figure.edges);
+  ends(figure.compact.boxes, figure.compact.edges);
+});
+
+test("名前の箱の図は、図の本体のワークフローのノードの箱と、その間の線だけを持つ", async () => {
+  const figure = await build(repo, "outer");
+  expect(figure.compact.boxes.map((b) => b.id)).toEqual(["collect", "side", "last"]);
+  expect(figure.compact.edges.map((e) => `${e.from} → ${e.to}`)).toEqual(["side → last"]);
 });
 
 test("ステップのカードだけが、押すと開く文を持つ", async () => {
@@ -153,6 +166,8 @@ const STOPS: { name: string; change: () => void; error: string }[] = [
   { name: "箱の幅が違う", change: edit((p) => (box(p, "side").w += 1)), error: STALE },
   { name: "箱の高さが、カードの中身より低い", change: edit((p) => (box(p, "side").h = 1)), error: STALE },
   { name: "箱の id が重なる", change: edit((p) => p.boxes.splice(0, 1, { ...box(p, "side") })), error: STALE },
+  { name: "名前の箱の幅が違う", change: edit((p) => (p.compact.boxes[0] = { ...(p.compact.boxes[0] ?? { id: "", x: 0, y: 0, w: 0, h: 0 }), w: 1 })), error: STALE },
+  { name: "名前の箱の図が無い", change: edit((p) => Reflect.deleteProperty(p, "compact")), error: STALE },
   { name: "呼んだワークフローの枠が違う", change: edit((p) => (p.frames[0] = { ...(p.frames[0] ?? { id: "", x: 0, y: 0, w: 0, h: 0 }), workflow: "other" })), error: STALE },
   {
     name: "YAML に、図にしていないキーがある",

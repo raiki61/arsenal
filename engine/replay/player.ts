@@ -1,15 +1,15 @@
 // 実行の再生のページの中のスクリプト。ブラウザの中で動く。page.ts が、この関数を字にして、HTML の script に埋める（HTML は 1 枚で完結させる）。
 // ここに書く訳: 文字列の中に書くと、整形も、静的検査も、型の検査も当たらないため。関数の外の物（読み込んだ物、このファイルのほかの値）は、字にしたときに付いて来ないので、使わない（型だけは使ってよい。字にすると消える）。
-// 左は流れの図で、上に載せるのは状態だけ（待ち・動いている・済みの枠、経過の札、出力が線を渡る札）。右は、選んだステップの出来事を時刻の順に、文を切らずに並べる。
+// 左は名前の箱の図（page.ts が描く）で、ここが書くのは状態だけ（箱の状態の色と、名前の下の行、出力が線を渡る札）。右は、選んだステップの出来事を時刻の順に、文を切らずに並べる。
 // 右の通は、左の欄の印で送り手を分ける（W はワークフロー、AI、番号の丸は sub-agent）。頭の行は「誰が・何をした」の 1 つの言い方にし、ステップの名前は出さない（右の列の見出しにある）。
 // 答えの中の字の値は、欄の名前を見ずに値の形で見せ方を決める: 空白の無い 1 語で / か「.字」を含む値はパス（等幅の札）、字下げか // か /* で始まるか、; { } で終わる値はコード（等幅の塊）、ほかは Markdown の文。入れ子の値の見出しは、濃い字にする。
-// 再生は時刻に比例させず、出来事ごとに進める。記録の無い間は縮め、発言の所では字数に応じて止まる。箱の位置と線の道筋は、ページに埋めたデータ（流れの図を組む関数の返す値）から引く。図の SVG から読むのは、大きさ（viewBox）だけである。
+// 再生は時刻に比例させず、出来事ごとに進める。記録の無い間は縮め、発言の所では字数に応じて止まる。出力が渡る線の道筋は、ページに埋めたデータ（流れの図を組む関数の返す値）から引く。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
-import type { Placed, Point } from "../figure/figure";
+import type { Edge, Point } from "../figure/figure";
 import type { Item, Piece, Step, Timeline } from "./timeline";
 
-export type Data = { timeline: Timeline; figure: Pick<Placed, "boxes" | "edges"> };
+export type Data = { timeline: Timeline; edges: Edge[] }; // edges は、名前の箱の図の線
 
 export function player(): void {
   // ---- 再生の速さ。1 か所にまとめる ----
@@ -53,26 +53,17 @@ export function player(): void {
     const s = Math.round(ms / 1000);
     return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m${String(s % 60).padStart(2, "0")}s`;
   };
-  const stage = need<HTMLElement>("#stage");
-  const world = need<HTMLElement>("#world");
-  const svg = need<SVGSVGElement>("#world svg");
-  const over = need<SVGGElement>("#over");
+  const flying = need<SVGGElement>("#flights");
   const thread = need<HTMLElement>("#thread");
   const jumps = need<HTMLElement>("#jump");
   const newer = need<HTMLElement>("#newer");
   const roster = need<HTMLElement>("#roster");
-  const VB = svg.viewBox.baseVal;
-  const [W, H] = [VB.width, VB.height];
-  world.style.width = `${W}px`;
-  world.style.height = `${H}px`;
 
   // ---- ステップの、画面の上の状態 ----
   type Mode = "wait" | "run" | "done" | "fail" | "skip";
   type View = Step & {
-    fig: { box: Placed["boxes"][number]; veil: Element; glow: Element; pill: Element; pillBox: Element; pillText: Element }; // 図の上の部品
-    tag: HTMLElement; // 縮めたときに箱に重ねる名前の札
-    tagName: HTMLElement; // 札の名前と、状態の字
-    tagSt: HTMLElement;
+    box: SVGGElement; // 図の箱と、その名前の下の行
+    sub: Element;
     row: HTMLElement; // 一覧の行と、その最後の出来事と状態の字
     last: HTMLElement;
     st: HTMLElement;
@@ -84,23 +75,13 @@ export function player(): void {
     asks: Extract<Item, { k: "ask" }>[];
     doneAt?: number; // Follow が、このステップの済んだのを見た実時間。0 は、答えを見せて止まらない（読み手が済んだ後へ飛んだ）
   };
-  // 図: 箱の位置はデータから引き、状態の層を、図の上に重ねる
-  const boxes = new Map(DATA.figure.boxes.map((b) => [b.id, b]));
+  // 図の箱は、ステップの id で引く
+  const boxes = new Map([...document.querySelectorAll<SVGGElement>("#map .box")].map((g) => [g.dataset.step, g]));
   const steps: View[] = TL.steps.map((s) => {
-    const b = boxes.get(s.id);
-    if (b === undefined) throw new Error(`replay: the box of ${s.id} is missing`);
-    const box = { x: b.x, y: b.y, width: b.w, height: b.h, rx: 14 };
-    const veil = shape("rect", { ...box, class: "veil" }, over);
-    const glow = shape("rect", { ...box, class: "glow" }, over);
-    const pill = shape("g", { class: "pill" }, over);
-    const fig = { box: b, veil, glow, pill, pillBox: shape("rect", { height: 22, rx: 11 }, pill), pillText: shape("text", { y: 15.5, "text-anchor": "middle" }, pill) };
-    const hit = shape("rect", { ...box, class: "hit" }, over);
-    shape("title", {}, hit).textContent = s.id;
-    const tag = make("div", "ntag");
-    tag.title = s.id;
-    const [tagName, tagSt] = [make("b", "", s.id), make("small")];
-    tag.append(tagName, tagSt);
-    stage.append(tag);
+    const box = boxes.get(s.id);
+    if (box === undefined) throw new Error(`replay: the box of ${s.id} is missing`);
+    const sub = box.querySelector(".sub");
+    if (sub === null) throw new Error(`replay: the box of ${s.id} has no second line`);
     const row = make("div", "row wait");
     // 一覧の行は、キーボードでも選べる（Tab で移り、Enter で選ぶ）
     row.tabIndex = 0;
@@ -112,17 +93,10 @@ export function player(): void {
     row.append(make("span", "dot"), name, last, st);
     roster.append(row);
     const outAt = Math.min(...s.items.flatMap((it) => (it.k === "answer" || it.k === "out" ? [it.t] : [])));
-    const n: View = { ...s, fig, tag, tagName, tagSt, row, last, st, seen: [], line: "", outAt, mode: "wait", asks: s.items.filter((it) => it.k === "ask") };
-    hit.addEventListener("click", () => {
-      if (!moved) pick(n);
-    });
-    hit.addEventListener("mouseenter", () => hovering(n));
-    hit.addEventListener("mouseleave", () => hovering(null));
-    tag.onclick = () => {
-      if (!moved) pick(n);
-    };
-    tag.onmouseenter = () => hovering(n);
-    tag.onmouseleave = () => hovering(null);
+    const n: View = { ...s, box, sub, row, last, st, seen: [], line: "", outAt, mode: "wait", asks: s.items.filter((it) => it.k === "ask") };
+    box.addEventListener("click", () => pick(n));
+    box.addEventListener("mouseenter", () => hovering(n));
+    box.addEventListener("mouseleave", () => hovering(null));
     row.addEventListener("keydown", (e) => {
       if (e.key === "Enter") pick(n);
     });
@@ -140,7 +114,6 @@ export function player(): void {
   // 失敗したステップは、何も渡していない（渡した先を書かず、入力が届いた数に数えず、線の上も渡らない）
   const delivers = (n: View) => n.state !== "failed";
   const SPOKEN = new Set(["say", "reply", "ask", "skill", "answer", "out", "prompt", "system", "error"]);
-  let moved = false;
   let hover: View | null = null; // 一覧の行か図の点の上にマウスがあるステップ。行と点の両方を光らせる
 
   // ---- 文 ----
@@ -540,7 +513,7 @@ export function player(): void {
   let shown: View | null = null;
   let follow = true;
   let paused = false; // Follow のまま、読み手が上へ戻して読んでいる間。ステップを移らない
-  let flights: { c: HTMLElement; points: Point[]; len: number; p: number }[] = [];
+  let flights: { c: SVGGElement; points: Point[]; len: number; p: number }[] = [];
   // 列を、スクリプトが動かした所。読み手のスクロールと分けるのに使う（読み手が上へ戻したときだけ、Follow を止める）
   let mine = -1;
   const toBottom = () => {
@@ -550,7 +523,7 @@ export function player(): void {
   };
   // いまの時刻までに、受け取るステップへ答えか出力を渡したか
   const answered = (n: View | undefined) => n !== undefined && delivers(n) && n.outAt <= T;
-  // 選んだ・マウスが乗ったステップの印の class。一覧の行、図の光る枠、縮めたときの名前の札で使う
+  // 選んだ・マウスが乗ったステップの印の class。一覧の行と、図の箱で使う
   const lit = (n: View) => `${n === shown ? " sel" : ""}${n === hover ? " hot" : ""}`;
   const finished = (n: View | null) => n !== null && (n.mode === "done" || n.mode === "fail" || n.mode === "skip");
   const hovering = (n: View | null) => {
@@ -587,10 +560,11 @@ export function player(): void {
   };
   const fly = (n: View) => {
     for (const to of receivers(n)) {
-      const edge = DATA.figure.edges.find((e) => e.from === n.id && e.to === to.id);
+      const edge = DATA.edges.find((e) => e.from === n.id && e.to === to.id);
       if (edge === undefined) continue;
-      const c = make("div", "chip", "output");
-      world.append(c);
+      const c = shape("g", { class: "flight" }, flying) as SVGGElement;
+      shape("rect", { x: -26, y: -10, width: 52, height: 20, rx: 10 }, c);
+      shape("text", { y: 4 }, c).textContent = "output";
       flights.push({ c, points: edge.points, len: length(edge.points), p: 0 });
     }
   };
@@ -602,13 +576,11 @@ export function player(): void {
         return false;
       }
       const pt = along(f.points, f.len * f.p);
-      f.c.style.left = `${pt.x - VB.x}px`;
-      f.c.style.top = `${pt.y - VB.y}px`;
-      f.c.style.fontSize = `${12 / k}px`;
+      f.c.setAttribute("transform", `translate(${pt.x},${pt.y})`);
       return true;
     });
   };
-  // 状態の字。一覧の行と右の列の見出しは stateText、図の箱の札と縮めた図の名前の札は badge（待っている間は、届いた入力の数）
+  // 状態の字。一覧の行と右の列の見出しは stateText、図の箱の名前の下の行は badge（待っている間は、届いた入力の数）
   const elapsed = (n: View) => clock(T - (n.from ?? 0));
   const mark = (n: View) => (n.mode === "fail" ? "✕" : "✓");
   const stateText = (n: View) => (n.mode === "wait" ? "waiting" : n.mode === "skip" ? "skipped" : n.mode === "run" ? `● ${elapsed(n)}` : `${mark(n)} ${span((n.to ?? 0) - (n.from ?? 0))}`);
@@ -628,6 +600,7 @@ export function player(): void {
     toBottom();
     newer.hidden = true;
     for (const m of steps) m.bar?.classList.toggle("sel", m === n);
+    n.box.scrollIntoView({ block: "nearest", inline: "nearest" }); // 図が欄に入らず送れるときは、見せているステップの箱を欄の中へ送る
   };
   // 一瞬だけ光らせる。続けて同じ通に着いたときも、光らせ直す
   function flash(m: Element) {
@@ -736,13 +709,9 @@ export function player(): void {
               .map((x) => x.replace(/ /g, "\u00a0"))
               .join(" · ");
       n.st.textContent = n.mode === "wait" ? "" : stateText(n);
-      const { veil, glow, pill, pillText } = n.fig;
-      veil.classList.toggle("off", n.mode !== "wait" && n.mode !== "skip");
-      glow.setAttribute("class", `glow ${n.mode === "wait" ? "" : n.mode}${lit(n)}`);
-      pill.setAttribute("class", `pill ${n.mode}${n.mode === "wait" && n.deps.some((d) => answered(byId.get(d))) ? " got" : ""}`);
-      pillText.textContent = badge(n);
+      n.box.setAttribute("class", `box ${n.mode}${lit(n)}`);
+      n.sub.textContent = n.mode === "done" ? "" : badge(n);
     }
-    place();
     for (const w of lulls) {
       const on = T < w.it.t + w.it.d;
       const what = waiting(w.who);
@@ -944,138 +913,11 @@ export function player(): void {
     if (e.code === "ArrowLeft") step(-1);
   });
 
-  // ---- 図を動かす: つかむかホイールで動かし、Ctrl か ⌘ とホイールで拡大と縮小 ----
-  const PILL = { run: 50, other: 30, maxScreenPx: 0.8, maxOfCard: 0.45 };
-  // 縮めて図の字が読めないとき（倍率が scale より小さい）は、箱に名前の札を重ねる。箱の幅が fillPx 以上なら札で箱を覆い、狭ければ箱の真ん中に置く
-  const FAR = { scale: 0.6, fillPx: 56 };
-  const DOT = 6; // 点だけの図の、点の半径（CSS の #stage.dots .ntag の大きさの半分）
-  // 一覧の上下の余白と、図の下の線。図に使える高さを、左の列の高さから引いて出す
-  const ROSTER_EDGE = 14;
-  let k = 1;
-  let ox = 0;
-  let oy = 0;
-  let grab: { x: number; y: number; sx: number; sy: number } | null = null;
-  let touched = false;
-  function place() {
-    world.style.transform = `translate(${ox}px,${oy}px) scale(${k})`;
-    stage.classList.toggle("far", k < FAR.scale);
-    const dots = stage.classList.contains("dots");
-    for (const n of steps) {
-      const { box, pill, pillBox, pillText } = n.fig;
-      // 札の中には、済んでいなければ、図の札と同じ字（経過の時間か、届いた入力の数）を出す
-      const [x, y, w, h] = [ox + (box.x - VB.x) * k, oy + (box.y - VB.y) * k, box.w * k, box.h * k];
-      const fill = w >= FAR.fillPx && !dots;
-      n.tag.className = `ntag ${n.mode}${fill ? " fill" : ""}${lit(n)}`;
-      n.tagSt.textContent = n.mode === "done" ? "" : badge(n);
-      n.tag.style.cssText = fill ? `left:${x}px;top:${y}px;width:${w}px;height:${h}px` : `left:${x + w / 2}px;top:${y + h / 2}px`;
-      if (!dots || n !== shown) n.tagName.removeAttribute("style");
-      // 箱の札（経過の時間か、届いた入力の数）は、箱の右上に、縮めても読める大きさで置く
-      const pw = n.mode === "run" ? PILL.run : PILL.other;
-      const s = Math.max(1, Math.min(PILL.maxScreenPx / k, (box.w * PILL.maxOfCard) / PILL.run));
-      pillBox.setAttribute("width", String(pw));
-      pillText.setAttribute("x", String(pw / 2));
-      pill.setAttribute("transform", `translate(${box.x + box.w - pw * s - 4},${box.y - 11 * s}) scale(${s})`);
-    }
-    if (dots) nameDot();
-  }
-  // 点だけの図で、選んだステップの点に名前を添える。上、右、左、下の順に、ほかの点を覆わない最初の所に置き、図の枠の内へ押し戻す
-  function nameDot() {
-    if (shown === null) return;
-    const name = shown.tagName;
-    const at = (b: Placed["boxes"][number]) => ({ x: ox + (b.x - VB.x + b.w / 2) * k, y: oy + (b.y - VB.y + b.h / 2) * k });
-    const c = at(shown.fig.box);
-    const [w, h] = [name.offsetWidth, name.offsetHeight];
-    const others = steps.flatMap((n) => (n === shown ? [] : [at(n.fig.box)]));
-    const covers = (x: number, y: number) => others.some((o) => x < o.x + DOT + 2 && o.x - DOT < x + w + 2 && y < o.y + DOT + 2 && o.y - DOT < y + h + 2);
-    const inside = ([x, y]: number[]) => [Math.min(Math.max(x ?? 0, 2), stage.clientWidth - w - 2), Math.min(Math.max(y ?? 0, 1), stage.clientHeight - h - 1)];
-    const ways = [
-      [c.x - w / 2, c.y - DOT - 3 - h],
-      [c.x + DOT + 4, c.y - h / 2],
-      [c.x - DOT - 4 - w, c.y - h / 2],
-      [c.x - w / 2, c.y + DOT + 3],
-    ].map(inside);
-    const [x, y] = ways.find(([x, y]) => !covers(x ?? 0, y ?? 0)) ?? ways[0] ?? [0, 0];
-    // 名前は点の中に置いた要素なので、点の左上（中心から DOT 戻した所）からの位置にする
-    name.style.cssText = `left:${(x ?? 0) - (c.x - DOT)}px;top:${(y ?? 0) - (c.y - DOT)}px`;
-  }
-  // 図を左の列の幅に合わせ、上に寄せる。図の高さは、組んだ図の大きさまでにし、残りを一覧に回す。
-  // 名前の札が重なるか、列からはみ出すほど狭いときは、図をしまわずに、点だけの図（dots）にする。名前は、選んだステップの点にだけ添える
-  const left = need<HTMLElement>("#left");
-  const fit = () => {
-    const avail = left.clientHeight - [...roster.children].reduce((h, e) => h + (e as HTMLElement).offsetHeight, ROSTER_EDGE);
-    const w = left.clientWidth;
-    if (w < 50 || avail < 50) return;
-    k = Math.max(0.1, Math.min((w - 24) / W, (avail - 24) / H, 1.4));
-    stage.style.height = `${Math.min(avail, H * k + 24)}px`;
-    ox = (w - W * k) / 2;
-    oy = 12;
-    stage.classList.remove("dots");
-    place();
-    if (k >= FAR.scale) return;
-    const box = stage.getBoundingClientRect();
-    const rs = steps.map((n) => n.tag.getBoundingClientRect());
-    const near = (a: DOMRect, b: DOMRect) => a.left < b.right + 2 && b.left < a.right + 2 && a.top < b.bottom + 2 && b.top < a.bottom + 2;
-    if (rs.some((a, i) => a.left < box.left || a.right > box.right || rs.slice(i + 1).some((b) => near(a, b)))) {
-      stage.classList.add("dots");
-      place();
-    }
-  };
-  stage.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    grab = { x: e.clientX - ox, y: e.clientY - oy, sx: e.clientX, sy: e.clientY };
-    moved = false;
-  });
-  window.addEventListener("pointermove", (e) => {
-    if (grab === null) return;
-    if (Math.abs(e.clientX - grab.sx) + Math.abs(e.clientY - grab.sy) > 4) {
-      moved = true;
-      stage.classList.add("drag");
-    }
-    if (moved) {
-      touched = true;
-      ox = e.clientX - grab.x;
-      oy = e.clientY - grab.y;
-      place();
-    }
-  });
-  window.addEventListener("pointerup", () => {
-    grab = null;
-    stage.classList.remove("drag");
-  });
-  stage.addEventListener(
-    "wheel",
-    (e) => {
-      e.preventDefault();
-      if (e.ctrlKey || e.metaKey) {
-        const r = stage.getBoundingClientRect();
-        const [px, py] = [e.clientX - r.left, e.clientY - r.top];
-        const nk = Math.max(0.1, Math.min(3, k * Math.exp(-e.deltaY * 0.004)));
-        ox = px - ((px - ox) * nk) / k;
-        oy = py - ((py - oy) * nk) / k;
-        k = nk;
-      } else {
-        ox -= e.deltaX;
-        oy -= e.deltaY;
-      }
-      touched = true;
-      place();
-    },
-    { passive: false },
-  );
-  need<HTMLElement>("#fit").onclick = () => {
-    touched = false;
-    fit();
-  };
-  new ResizeObserver(() => {
-    if (!touched) fit(); // 開いたときに、ビューアの大きさがまだ決まっていないことがある
-  }).observe(left);
-
   need("#title").textContent = TL.workflow;
   need("#status").textContent = TL.status;
   need("#status").classList.toggle("bad", TL.status !== "completed");
   need("#failure").textContent = TL.failure ?? "";
   need("#when").textContent = `started ${TL.started.replace("T", " ").replace(/\.\d+Z$/, " UTC")}`;
-  fit();
   seek(0, "open");
   setPlaying(true);
   // リンクで、時刻とステップを指して開ける: #t=<秒>&node=<id>
