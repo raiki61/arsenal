@@ -1,5 +1,7 @@
 # 最初の講評に high が残れば、繰り返しに入り、直して、当てて、講評し直す。講評し直した判定に blocker と high が無ければ、1 回で止まり、その判定を返す。
-# 新しい方の判定を選ぶスクリプトと、選ぶスクリプトを実際に動かす。直しを当てるスクリプトは、例の中に当てるファイルが無いので差し替える。直す役の入力に、最初の判定の直す物が届く。
+# 新しい方の判定を選ぶスクリプトと、選ぶスクリプトと、仕様を書くスクリプトを実際に動かす。写すスクリプト、直しを当てるスクリプト、撮るスクリプトは、例の中に元のファイルが無いので差し替える。
+# 直す役の入力に、最初の判定の直す物と、使う人のファイルでなく写しのパスが届く。仕様を書く役に、直す前のファイルと写しの両方が届く。写しに当たって元が変わらないことは、スクリプトのテスト（scripts/copy-file.test.ts）で確かめる。
+copy: { path: /artifacts/copy/page.html }
 first__shoot: { images: [{ scene: top, path: /artifacts/shoot/top.png }] }
 first__information-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 first__information-designer__run:
@@ -71,10 +73,14 @@ review__merge__run:
         { key: "footer gap", problem: "Uneven gap.", members: [{ lens: typographer, index: 1 }] },
       ],
   }
+final-shoot: { images: [{ scene: top, path: /artifacts/shoot/final/top.png }] }
+spec__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+spec__run: { rules: [{ where: "header", rule: "Each number sits under its own label.", why: "Numbers read as the next label's." }] }
 fixture:
   expect: completed
   inputs: { page: /work/page.html, scenes: /work/scenes.json }
-  reached: [first__pick, verdict, fix__run, apply, review__pick, result]
+  reached: [copy, first__pick, verdict, fix__run, apply, review__pick, result, final-shoot, spec__run, hand]
   resolved-text-contains:
-    fix__run: "## 直す指摘\n[{\"key\":\"header number\""
+    fix__run: "## 画面の元のファイル\n/artifacts/copy/page.html\n\n## 直す指摘\n[{\"key\":\"header number\""
+    spec__run: "## 直す前の元のファイル\n/work/page.html\n\n## 直した後の試作のファイル\n/artifacts/copy/page.html"
 exec-code: true

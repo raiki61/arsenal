@@ -1,27 +1,36 @@
-# ワークフロー「画面の見た目を、講評して直す繰り返し」。画面を講評し、直す物を画面の元のファイルに当て、撮り直して講評し直す。blocker と high が無くなるか、5 回で止まる。
-# 書き換えるのは、渡された画面のファイルだけで、当てるのはスクリプト（apply）。AI には書くツールを渡さない（方式設計書の 2.8）。外へ出す操作はしない（開発ルール 3.5）。
+# ワークフロー「画面の見た目を、講評して直す繰り返し」。画面を講評し、直す物を画面の写しに当て、撮り直して講評し直す。blocker と high が無くなるか、5 回で止まる。
+# 返すのは、直した HTML ではなく、画面の見た目と動きの仕様（決まりの一覧、最後の画、試作として写しの HTML の置き場）である。直しを積み重ねた HTML は、例外の上書きが積もり、土台にすると汚れが本番に移る（持ち主の考え: AI のデザイナーが作るのは土台のコードではなく、見た目だけ）。本番のコードは、仕様を要件として組み直す。渡す相手への断りは、仕様を書くスクリプト（scripts/spec-sheet.ts）の 1 か所だけに持つ。
+# 使う人のファイルは書き換えない。直しは、実行の成果物の置き場に写した HTML に当てる。当てるのはスクリプト（apply）で、AI には書くツールを渡さない（方式設計書の 2.8）。外へ出す操作はしない（開発ルール 3.5）。
+# 写すのは HTML の 1 枚だけで、隣のファイル（CSS、スクリプト、画像）は写さない。1 枚で完結した HTML を渡す。
 # 講評は、ワークフロー design-review を include で取り込む。Archon は、繰り返し（loop_group）の中に workflow: を置けず、include: は置ける（Archon の文書 guides/loop-nodes.md の「Reusing a block in the body」）。
-# 直した回は、必ず次の講評を通る（開発ルール 5.2）。そのため、最初に 1 回講評してから繰り返しに入り、繰り返しの中は「直す物を選ぶ → 直す → 当てる → 講評」の順にする。最後の講評の判定が、このワークフローの結果である。
+# 直した回は、必ず次の講評を通る（開発ルール 5.2）。そのため、最初に 1 回講評してから繰り返しに入り、繰り返しの中は「直す物を選ぶ → 直す → 当てる → 講評」の順にする。
 # 直す物は、前の回の講評の判定を使う（1 回目は、繰り返しに入る前の判定）。前の回に当てた直しを、直す役に渡し、逆に戻す直しをさせない（戻す指摘は直さずに返す）。
 # 回数の上限を起動のときに変える指定は、まだ置かない。上限で困った事実が出たら足す（開発ルール 1.1）。
 name: design-loop
 description: >-
-  Improve how a screen looks, in rounds: review it with design-review, apply the fixes it picks to the HTML file,
-  shoot again and review again, until no blocker or high is left or five rounds have run.
-  Changes only the given HTML file; the AI returns edits as exact text replacements and a script applies them.
+  Work out how a screen should look and behave, in rounds: review it with design-review, apply the fixes it picks to a copy of the HTML file,
+  shoot again and review again, until no blocker or high is left or five rounds have run. Does not change the given file.
+  Returns a look-and-behaviour spec (rules, last screenshots, the prototype copy) to rebuild the screen from, not fixed code.
   Needs a Chrome-family browser on PATH. Pass --input page=<absolute path of an HTML file> and --input scenes=<absolute path of a JSON file, as for design-review>.
   Optional: --input constraints=<absolute path of a document listing what must not change>, --input reference=<absolute path of an image to match>.
-  Returns the last review's judgement (done, the groups still to fix, the other groups, the lenses that did not see every image).
+  Returns the path of the spec file, whether the last review found no blocker or high (done), and the path of the prototype copy.
 inputs:
-  page: { description: "Absolute path of the HTML file to improve. It is changed in place." }
+  page: { description: "Absolute path of a self-contained HTML file. It is not changed; the fixes go to a copy." }
   scenes: { description: "Absolute path of a JSON file listing the scenes to shoot, as for design-review." }
   constraints: { default: "", description: "Absolute path of a document listing the constraints the changes must keep. Empty when there is none." }
   reference: { default: "", description: "Absolute path of an image to compare with. Empty when there is none." }
-returns: result
+returns: hand
 nodes:
+  - id: copy
+    script: copy-file
+    runtime: bun
+    with: { file: $INPUTS.page }
+    output_format: { type: object, properties: { path: { type: string } }, required: [path] }
+
   - id: first
     include: design-review
-    with: &review { page: $INPUTS.page, scenes: $INPUTS.scenes, constraints: $INPUTS.constraints, reference: $INPUTS.reference }
+    depends_on: [copy]
+    with: &review { page: $copy.output.path, scenes: $INPUTS.scenes, constraints: $INPUTS.constraints, reference: $INPUTS.reference }
 
   - id: rounds
     depends_on: [first]
@@ -50,7 +59,7 @@ nodes:
           with:
             input: |
               ## 画面の元のファイル
-              $INPUTS.page
+              $copy.output.path
 
               ## 直す指摘
               $verdict.output.fix
@@ -64,7 +73,7 @@ nodes:
           script: apply-edits
           runtime: bun
           depends_on: [fix]
-          with: { file: $INPUTS.page, edits: $fix.output }
+          with: { file: $copy.output.path, edits: $fix.output }
           output_format:
             type: object
             properties:
@@ -87,3 +96,44 @@ nodes:
       later: { from: $rounds.output, if_skipped: "" }
       earlier: $first.output
     output_format: *verdict
+
+  # 最後の写しを撮り直し、仕様に添える画にする（繰り返しの中の画は、繰り返しの外から指せないため）。
+  - id: final-shoot
+    script: shoot
+    runtime: bun
+    depends_on: [result]
+    with: { page: $copy.output.path, scenes: $INPUTS.scenes, into: final }
+    output_format:
+      type: object
+      properties:
+        images:
+          type: array
+          items: { type: object, properties: { scene: { type: string }, path: { type: string }, result: {}, error: { type: string } }, required: [scene, path] }
+      required: [images]
+
+  - id: spec
+    include: step-screen-spec
+    depends_on: [final-shoot]
+    with:
+      input: |
+        ## 直す前の元のファイル
+        $INPUTS.page
+
+        ## 直した後の試作のファイル
+        $copy.output.path
+
+        ## 最後の画像
+        $final-shoot.output
+
+        ## 制約
+        $INPUTS.constraints
+
+  - id: hand
+    script: spec-sheet
+    runtime: bun
+    depends_on: [spec]
+    with: { rules: $spec.output, verdict: $result.output, images: $final-shoot.output, prototype: $copy.output.path }
+    output_format:
+      type: object
+      properties: { spec: { type: string }, done: { type: boolean }, prototype: { type: string } }
+      required: [spec, done, prototype]

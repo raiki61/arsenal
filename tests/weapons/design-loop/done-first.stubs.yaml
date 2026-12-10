@@ -1,5 +1,6 @@
-# 最初の講評で終わっていれば（blocker と high が無い）、繰り返しに入らず、最初の判定をそのまま返す。選ぶスクリプトと、新しい方の判定を選ぶスクリプトを実際に動かす。
+# 最初の講評で終わっていれば（blocker と high が無い）、繰り返しに入らず、最初の判定から仕様を書く。選ぶスクリプトと、新しい方の判定を選ぶスクリプトと、仕様を書くスクリプトを実際に動かす。
 # 講評の中身は design-review の答えの例と同じ値で、選ぶスクリプトは high のまとまりを直す物に入れる。ここでは、最初の判定を done にするため、high の指摘を medium に下げた。
+copy: { path: /artifacts/copy/page.html }
 first__shoot: { images: [{ scene: top, path: /artifacts/shoot/top.png }] }
 first__information-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 first__information-designer__run:
@@ -34,8 +35,11 @@ first__merge__run:
         { key: "footer gap", problem: "Uneven gap.", members: [{ lens: typographer, index: 1 }] },
       ],
   }
+final-shoot: { images: [{ scene: top, path: /artifacts/shoot/final/top.png }] }
+spec__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+spec__run: { rules: [{ where: "header", rule: "Each number sits under its own label.", why: "Numbers read as the next label's." }] }
 fixture:
   expect: completed
   inputs: { page: /work/page.html, scenes: /work/scenes.json }
-  reached: [first__pick, result]
+  reached: [copy, first__pick, result, final-shoot, spec__run, hand]
 exec-code: true
