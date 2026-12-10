@@ -6,7 +6,7 @@
 
 ワークフローを読んだり足したりするときに触るのは、次の置き場である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
 
-- `weapons/`: ワークフロー（ノードのつながりは、流れの図（`docs/flows/<名前>.svg`。AI に渡る文まで見るなら、同じ名前の `.html`）で見る）
+- `weapons/`: ワークフロー（ノードのつながりは、`bun run --cwd dev fix` で作る流れの図（`docs/flows/<名前>.svg`。AI に渡る文まで見るなら、同じ名前の `.html`）で見る。作り方は [流れの図](docs/flows/README.md)）
 - `components/`: ステップ（AI に 1 回仕事をさせる単位。Claude Code のプラグインの中身ではない）
 - `materials/`: 部品
 - `scripts/`: スクリプト（AI を呼ばない処理。例: 差分を集める `collect.ts`）
@@ -92,7 +92,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 ## 足し方
 
-ワークフローを足すときに書くのは、次の置き場（答えの例を含む）である。例は、`weapons/` の今あるワークフローを写して直すと早い。ノードのつながりは、そのワークフローの流れの図（`docs/flows/<名前>.svg`）で見る。足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする（会話から使うプラグインとして入った写しは、書き換えない。merge は arsenal のオーナーが決める）。先に `bun install --cwd dev` を 1 回打つ（検査の道具が `dev/` に入る）。
+ワークフローを足すときに書くのは、次の置き場（答えの例を含む）である。例は、`weapons/` の今あるワークフローを写して直すと早い。ノードのつながりは、そのワークフローの流れの図（`docs/flows/<名前>.svg`。git に入れていないので、下の `fix` で作る）で見る。足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする（会話から使うプラグインとして入った写しは、書き換えない。merge は arsenal のオーナーが決める）。先に `bun install --cwd dev` を 1 回打つ（検査の道具が `dev/` に入る）。
 
 1. 部品を足す。AI に渡す文を、`materials/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
 2. ステップを足す。AI に 1 回仕事をさせる単位（`components/step-<名前>.yaml`）と、その答えの例（`tests/components/step-<名前>/assembled.stubs.yaml`）を、`bun run --cwd dev new-step step-<名前>` で作る。形は決まっているので、人が書く所（説明の文、並べる部品、`model`、`allowed_tools`、`output_format`）だけが `TODO` や空の値になっていて、その場所の一覧は、作られた各ファイルの 1 行目のコメントにある。そこを埋める（書き方は組み立ての仕様の 2 章。埋めた例は `components/step-review.yaml`）。`output_format` を埋めたら、答えの例（`assembled.stubs.yaml`）の `run:` の行（AI の答えの代わりの値）も、`output_format` に書いた項目の形の値に直す（例: 項目が `findings` の並びなら `run: { findings: [] }`。直さないと `workflow-test` が失敗する）。新しいモデルの別名が要るときは、`aliases.yaml` に、今ある別名の行を写して足す（`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない。[検証記録](docs/trials.md) の検証 13）。

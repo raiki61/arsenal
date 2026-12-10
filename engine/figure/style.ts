@@ -1,6 +1,6 @@
 // 流れの図の HTML 版の CSS。engine/figure/figure.ts が、HTML の style に埋める。1 行に 1 つの決まりを書く。
 // 色（--strong など）と字体（--font）の変数は、figure.ts が INK と FONT から渡す（SVG と同じ値を使うため）。
-// CSS のファイルにしない訳: engine/ のコードは TypeScript だけにする決まり（検査 code-is-typescript）。CSS の静的検査は、作った HTML（docs/flows/）に Biome が当てる。
+// CSS のファイルにしない訳: engine/ のコードは TypeScript だけにする決まり（検査 code-is-typescript）。CSS の静的検査はしていない（作った HTML は git に入れず、Biome は git が無視するファイルを見ない）。
 // 入れた日: 2026-12-10
 // 外す条件: 流れの図（figure.ts）を外すとき。
 export const STYLE = `
