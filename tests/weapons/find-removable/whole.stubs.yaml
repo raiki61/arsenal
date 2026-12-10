@@ -1,8 +1,9 @@
-# 見る範囲と目的を渡さずに起動すると、見る範囲は既定の根（.。リポジトリ全体）、目的は空（既定の空の字）のまま、目の入力に入る。
+# 見る範囲と目的を渡さずに起動すると、見る範囲は既定の根（.。リポジトリ全体）のまま、目的は目的を決めるスクリプトが返したパス（ここでは差し替えた値）で、目の入力に入る。
+pick-purpose: { path: /work/README.md }
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 prune__run: { status: done, reason: "", scope: "stub scope", findings: [] }
 fixture:
   expect: completed
-  reached: [prune__assemble, prune__run]
+  reached: [pick-purpose, prune__assemble, prune__run]
   resolved-text-contains:
-    prune__run: "## 目的\n\n\n## 見る範囲\n."
+    prune__run: "## 目的\n/work/README.md\n\n## 見る範囲\n."

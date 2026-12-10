@@ -32,6 +32,14 @@ nodes:
         diff_path: { type: string, description: "Absolute path of the file holding the change as a unified diff. The file starts with lines that say what it covers." }
       required: [diff_path]
 
+  # 目的の文書を決める。変更の目的は対象の文書からは読めないので、渡された物だけを見る（fallback は空）。
+  # 目的を受け取るノード（丸ごと消す目と判定）が、同じ決め方の同じ値を受け取る。渡された文書が読めなければ、目を動かす前に失敗する。
+  - id: pick-purpose
+    script: pick-purpose
+    runtime: bun
+    with: { given: $INPUTS.purpose, fallback: "" }
+    output_format: { type: object, properties: { path: { type: string } }, required: [path] }
+
   - id: tree-before
     script: tree-state
     runtime: bun
@@ -66,11 +74,11 @@ nodes:
   # 丸ごと消す目だけは、目的も受け取る（訳は、ステップ step-prune の定義の頭）。
   - id: prune
     include: step-prune
-    depends_on: [collect, tree-before]
+    depends_on: [collect, tree-before, pick-purpose]
     with:
       input: |
         ## 目的
-        $INPUTS.purpose
+        $pick-purpose.output.path
 
         ## 見る範囲
         $collect.output
@@ -84,11 +92,11 @@ nodes:
 
   - id: judge
     include: step-judge
-    depends_on: [collect, tree-after, review, defects, simplify, security, silent-failures, type-design, prune]
+    depends_on: [collect, pick-purpose, tree-after, review, defects, simplify, security, silent-failures, type-design, prune]
     with:
       input: |
         ## 目的
-        $INPUTS.purpose
+        $pick-purpose.output.path
 
         ## 変更
         $collect.output

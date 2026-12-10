@@ -10,9 +10,9 @@ description: >-
   (as far as it was read) and what goes away with it; what was not checked is said to be not checked.
   Run it with --no-worktree or --from <branch>.
   Pass the paths to look at with --input paths="<path> <path> ..." (relative to the repository root; leave it out for the whole repository, which is the default .),
-  and the purpose with --input purpose=<absolute path of a document stating what those paths are for>; without it, the purpose is read
-  from the repository's own documents and the scope field says where it was read from.
-# 目的を任意にする訳: 変更の無い対象には、PR の説明のような目的の文が無いことが多い。無ければ、目が対象自身の文書から読む（訳はステップ step-prune の定義の頭）。
+  and the purpose with --input purpose=<absolute path of a document stating what those paths are for>; without it, the README.md at the
+  repository root is taken as the purpose. The scope field says which document the purpose was read from.
+# 目的を任意にする訳: 変更の無い対象には、PR の説明のような目的の文が無いことが多い。無ければ、対象の根の README.md を目的にする（今ある物の目的は、対象自身の文書から読める）。決めるのはスクリプト pick-purpose で、レビューのワークフローと同じ決め方を使う。
 inputs:
   paths:
     # 既定は根の 1 つ（リポジトリ全体）。空を「全体」と読ませると、入力の並べ方を目の手順が知ることになる（方式設計書の「設計の考え方」の 1）。
@@ -23,12 +23,19 @@ inputs:
     description: "Absolute path of a document that states what the paths are for. Empty to read it from the repository's own documents."
 returns: prune
 nodes:
+  - id: pick-purpose
+    script: pick-purpose
+    runtime: bun
+    with: { given: $INPUTS.purpose, fallback: README.md }
+    output_format: { type: object, properties: { path: { type: string } }, required: [path] }
+
   - id: prune
     include: step-prune
+    depends_on: [pick-purpose]
     with:
       input: |
         ## 目的
-        $INPUTS.purpose
+        $pick-purpose.output.path
 
         ## 見る範囲
         $INPUTS.paths

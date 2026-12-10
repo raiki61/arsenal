@@ -1,4 +1,5 @@
 # 見る範囲のパスと目的の文書のパスが、見出しを付けて目の入力に入り、AI のノードに届き、目の出力を返して完了する。
+pick-purpose: { path: /work/purpose.md }
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 prune__run:
   status: done
@@ -8,6 +9,6 @@ prune__run:
 fixture:
   expect: completed
   inputs: { paths: "src docs", purpose: /work/purpose.md }
-  reached: [prune__assemble, prune__run]
+  reached: [pick-purpose, prune__assemble, prune__run]
   resolved-text-contains:
     prune__run: "## 目的\n/work/purpose.md\n\n## 見る範囲\nsrc docs"
