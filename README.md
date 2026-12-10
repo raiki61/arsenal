@@ -2,7 +2,7 @@
 
 仕事をワークフローにして AI に回させ、使うほど貯まる武器庫
 
-ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更をレビューして指摘を原因ごとにまとめる `group-findings`）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。`materials/` の Markdown）。
+ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更をレビューして指摘を原因ごとにまとめる `deep-review`）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。`materials/` の Markdown）。
 
 ワークフローを読んだり足したりするときに触るのは、次の置き場である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
 
@@ -23,7 +23,7 @@
 
 - Claude の認証: ワークフローの中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.8）。認証は、arsenal が決めずに呼び出し元の物をそのまま使い、どの形なら起動スクリプトまで届くか（会話から打つときを含む）は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。
 
-- pr-review-toolkit（Anthropic の公式の一覧にある、ほかの人の Claude Code のプラグイン）: `group-findings` の目の一部が使う。次の 2 行で入れる。ステップは `pr-review-toolkit@claude-plugins-official` の名前で名指しするので、一覧はこの名前で足す（環境によって、既定の一覧の名前が違う）。入っていないと、ワークフローが失敗する（下の「動かないとき」）。
+- pr-review-toolkit（Anthropic の公式の一覧にある、ほかの人の Claude Code のプラグイン）: `deep-review` の目の一部が使う。次の 2 行で入れる。ステップは `pr-review-toolkit@claude-plugins-official` の名前で名指しするので、一覧はこの名前で足す（環境によって、既定の一覧の名前が違う）。入っていないと、ワークフローが失敗する（下の「動かないとき」）。
 
   ```sh
   claude plugin marketplace add anthropics/claude-plugins-official
@@ -50,13 +50,13 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
    claude plugin install arsenal --marketplace raiki61/arsenal
    ```
 
-2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「arsenal で、この変更をレビューして」。「arsenal で」を付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](docs/trials.md) の検証 23）。レビューするのは、いまのブランチが基準のブランチ（比べる元のブランチ。Archon が、リモート `origin` の既定のブランチ（`origin` の `HEAD` の指す先。ふつうは `main`）にする）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。そのため、`origin` があり、その `HEAD` が実在するブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。レビューは、目を 6 つ並べる `group-findings` で動くので重い。記録の実測では、12 回で 5.5〜21 分、3.8〜37 ドル（中央は約 14 分・約 18 ドル）で、変更が大きいほど伸びる。
+2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「arsenal で、この変更をレビューして」。「arsenal で」を付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](docs/trials.md) の検証 23）。レビューするのは、いまのブランチが基準のブランチ（比べる元のブランチ。Archon が、リモート `origin` の既定のブランチ（`origin` の `HEAD` の指す先。ふつうは `main`）にする）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。そのため、`origin` があり、その `HEAD` が実在するブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。レビューは、目を 6 つ並べる `deep-review` で動くので重い。記録の実測では、12 回で 5.5〜21 分、3.8〜37 ドル（中央は約 14 分・約 18 ドル）で、変更が大きいほど伸びる。
 
 会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。会話から使うには、会話から打つコマンドに認証が届く必要がある。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、届かない。届く形は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。届く仕組みが無ければ、下の「会話を使わずに動かす」で動かす。初めて使うときは、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）の導入（`provider add claude`）も、スキルが打つ。
 
 新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で Archon も入れ直す。
 
-起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。いまあるワークフロー（`weapons/`）は、どれも読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。ただし、`group-findings` のセキュリティの目は、道具が差分を集めるために、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく形である（守られない物と訳は、[方式設計書](docs/design.md) の 2.8）。
+起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。いまあるワークフロー（`weapons/`）は、どれも読むだけで、対象のリポジトリのファイルを書き換えない。push、PR の作成、コメントの投稿もしない。ただし、`deep-review` のセキュリティの目は、道具が差分を集めるために、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく形である（守られない物と訳は、[方式設計書](docs/design.md) の 2.8）。
 
 ### 会話を使わずに動かす
 
@@ -70,12 +70,12 @@ Claude Code の会話を通さず、端末から起動スクリプトを直接�
 bun <arsenal>/engine/launch/arsenal.ts provider add claude
 ```
 
-例として、いまのブランチの変更をレビューして、指摘を原因ごとにまとめる（`group-findings`。かかる時間と費用は、上の手順 2）。レビューする対象のリポジトリの中で、次を順に打つ。
+例として、いまのブランチの変更をレビューして、指摘を原因ごとにまとめる（`deep-review`。かかる時間と費用は、上の手順 2）。レビューする対象のリポジトリの中で、次を順に打つ。
 
 1. 起動する。裏で動かし、出力の JSON から実行 ID を取る。`--no-worktree` は、いまの作業ツリーをそのまま読む指定である（「その場」で動かす。commit していない変更も入る）。
 
    ```sh
-   bun <arsenal>/engine/launch/arsenal.ts workflow run group-findings --no-worktree --detach --json
+   bun <arsenal>/engine/launch/arsenal.ts workflow run deep-review --no-worktree --detach --json
    ```
 
 2. 終わるまで待つ。
