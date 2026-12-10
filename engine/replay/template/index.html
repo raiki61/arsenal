@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Replay</title><link rel="stylesheet" href="./style.css"></head>
+<body>
+<div id="app">
+<header><span class="tag">REPLAY</span><h1 id="title">Replay</h1><div class="meta"><span>final status <b id="status"></b></span><span>running now <b id="live">0</b></span><span>cost <b id="cost">—</b></span><span id="when"></span></div></header>
+<div id="failure"></div>
+<div id="main">
+<div id="left"><div id="stage"></div><div id="roster"></div></div>
+<div id="side">
+<div id="thead"><b id="tName"></b><span id="tState"></span><span class="sp"></span><button type="button" class="b on" id="follow" title="On: the conversation switches to the step that is running and stays at its newest message. Picking a step turns it off.">Following the run</button></div>
+<div id="jump"></div><div id="thread"></div><button type="button" class="newer" id="newer" hidden>↓ Newest</button></div>
+</div>
+<footer><div class="ctl"><button type="button" class="b" id="play">▶ Play</button><button type="button" class="b" id="prev" title="Back to the previous message of this step (←). In a running step, later messages leave the conversation, as they had not happened yet.">‹ msg</button><button type="button" class="b" id="next" title="Forward to the next message of this step (→)">msg ›</button><button type="button" class="b" data-sp="1">1×</button><button type="button" class="b on" data-sp="2">2×</button><button type="button" class="b" data-sp="5">5×</button></div>
+<div id="lanes"><div id="past"></div><div id="headline"></div></div>
+<div class="ctl"><span id="clock"></span><button type="button" class="b" id="fit" title="Fit the map to its pane">Fit map</button></div></footer>
+</div>
+<script type="module" src="./main.ts"></script></body>
+</html>
+

@@ -1,10 +1,12 @@
-// 流れの図の、組む関数（build）と、全部の図を作る関数（figures）のテスト。一時のリポジトリに小さなワークフローを置いて組み、箱と線の数と対応、呼んだワークフローの枠、止まる所、書くファイルと消すファイルを見る。
+// 流れの図の、組む関数（build）と、位置の控えから組む関数（load）と、全部の図の控えを比べる関数（staleFigures）と書く関数（writeFigures）のテスト。一時のリポジトリに小さなワークフローを置いて組み、箱と線の数と対応、呼んだワークフローの枠、止まる所、書くファイルと消すファイルを見る。
+// 控えのファイル（docs/flows/<名前>.json）は、書いた物から load が同じ図を組むことと、止まる所と、check が違う控えを見つけることを見る。
 // 位置の値（配置の道具が決める物）と、描いた字は、ここでは見ない。描いた字は、見る人が手元で作って目で見る。
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { build, type Figure, FLOWS, figures } from "./figure";
+import { build, type Figure, FLOWS, type Placed, staleFigures, toPlaced, writeFigures } from "./figure";
+import { load } from "./load";
 
 let repo: string;
 
@@ -78,10 +80,10 @@ const links = (figure: Figure) => figure.edges.map((e) => `${e.from} → ${e.to}
 test("段を箱に、depends_on を線にし、呼んだワークフローの段は枠の id を頭に付けて、枠の中に置く", async () => {
   const figure = await build(repo, "outer");
   expect(figure.workflow).toBe("outer");
-  expect(ids(figure)).toEqual({ frames: ["call"], boxes: ["collect", "side", "call/first", "call/second", "last", "(入力)", "(返す)"] });
+  expect(ids(figure)).toEqual({ frames: ["call"], boxes: ["collect", "side", "call/first", "call/second", "last", "(start)", "(returns)"] });
   expect(figure.frames[0]).toMatchObject({ kind: "workflow", workflow: "inner" });
   // 呼んだワークフローへの線は枠に入り、親へ返す線は、呼んだワークフローの returns の段から出る。入口の札から、前を待たない段へ線を引く。
-  expect(links(figure)).toEqual(["(入力) → collect", "(入力) → side", "call/first → call/second", "call/second → last", "collect → call", "last → (返す)", "side → last"]);
+  expect(links(figure)).toEqual(["(start) → collect", "(start) → side", "call/first → call/second", "call/second → last", "collect → call", "last → (returns)", "side → last"]);
 });
 
 test("箱は枠の中に、線の端は箱の縁に収まる", async () => {
@@ -91,19 +93,25 @@ test("箱は枠の中に、線の端は箱の縁に収まる", async () => {
   for (const box of figure.boxes.filter((b) => b.id.startsWith("call/"))) {
     expect(box.x).toBeGreaterThanOrEqual(frame.x);
     expect(box.y).toBeGreaterThanOrEqual(frame.y);
-    expect(box.x + box.w).toBeLessThanOrEqual(frame.x + frame.w);
+    expect(box.x + box.card.w).toBeLessThanOrEqual(frame.x + frame.w);
     expect(box.y + box.h).toBeLessThanOrEqual(frame.y + frame.h);
   }
-  const area = new Map([...figure.boxes, ...figure.frames].map((b) => [b.id, b]));
-  const near = (id: string, p: { x: number; y: number }) => {
-    const b = area.get(id);
-    if (b === undefined) throw new Error(`${id} が無い`);
-    return p.x >= b.x - 1 && p.x <= b.x + b.w + 1 && p.y >= b.y - 1 && p.y <= b.y + b.h + 1;
+  // 線の端は、箱の縁から内か外へ 2px 以内にある
+  const ends = (boxes: { id: string; x: number; y: number; w: number; h: number }[], edges: Figure["edges"]) => {
+    const area = new Map(boxes.map((b) => [b.id, b]));
+    const near = (id: string, p: { x: number; y: number }) => {
+      const b = area.get(id);
+      if (b === undefined) throw new Error(`${id} が無い`);
+      const out = Math.max(b.x - p.x, p.x - b.x - b.w, b.y - p.y, p.y - b.y - b.h); // 箱の外への距離（内なら負）
+      const edge = Math.min(p.x - b.x, b.x + b.w - p.x, p.y - b.y, b.y + b.h - p.y); // 箱の中なら、いちばん近い縁までの距離
+      return out <= 2 && (out > 0 || edge <= 2);
+    };
+    for (const edge of edges) {
+      expect([edge.from, near(edge.from, edge.points[0] ?? { x: -1e9, y: 0 })]).toEqual([edge.from, true]);
+      expect([edge.to, near(edge.to, edge.points.at(-1) ?? { x: -1e9, y: 0 })]).toEqual([edge.to, true]);
+    }
   };
-  for (const edge of figure.edges) {
-    expect([edge.from, near(edge.from, edge.points[0] ?? { x: -1e9, y: 0 })]).toEqual([edge.from, true]);
-    expect([edge.to, near(edge.to, edge.points.at(-1) ?? { x: -1e9, y: 0 })]).toEqual([edge.to, true]);
-  }
+  ends([...toPlaced(figure).boxes, ...figure.frames], figure.edges);
 });
 
 test("ステップのカードだけが、押すと開く文を持つ", async () => {
@@ -125,20 +133,64 @@ test("呼んだワークフローが無いときと、呼び出しが輪のと�
   await expect(build(repo, "outer")).rejects.toThrow("outer: 呼んだワークフロー inner（weapons/inner.yaml）が無い");
 });
 
-test("check は書かずに作るだけにし、fix は図を書いて、ワークフローの無い図だけを消す", async () => {
+test("組んだ位置の控えから、YAML と配置の道具で組む物と同じ図を組む", async () => {
+  await writeFigures(repo); // 控え（docs/flows/<名前>.json）を書く
+  const strip = (figure: Figure) => ({ ...figure, boxes: figure.boxes.map(({ card: _, ...box }) => box) });
+  expect(strip(load(repo, "outer"))).toEqual(strip(await build(repo, "outer")));
+  expect(readFileSync(join(repo, "docs/flows/inner.json"), "utf8").endsWith("\n")).toBe(true);
+});
+
+// 控えが YAML から組む物と 1 対 1 で合わないときと、YAML から組めないときは、止める。change は、控えを書いた後の一時のリポジトリを変える。
+const STALE = "docs/flows/outer.json does not match the workflow definition";
+const edit = (change: (placed: Placed) => void) => () => {
+  const file = join(repo, "docs/flows/outer.json");
+  const placed = JSON.parse(readFileSync(file, "utf8")) as Placed;
+  change(placed);
+  writeFileSync(file, JSON.stringify(placed));
+};
+const box = (placed: Placed, id: string) => {
+  const found = placed.boxes.find((b) => b.id === id);
+  if (found === undefined) throw new Error(`${id} が無い`);
+  return found;
+};
+const STOPS: { name: string; change: () => void; error: string }[] = [
+  { name: "ワークフローの定義が無い", change: () => rmSync(join(repo, "weapons/outer.yaml")), error: "the workflow outer has no definition (weapons/outer.yaml) in this repository" },
+  { name: "控えが無い", change: () => rmSync(join(repo, "docs/flows/outer.json")), error: "docs/flows/outer.json is missing" },
+  { name: "線が YAML と違う", change: () => put("weapons/outer.yaml", OUTER.replace("    depends_on: [call, side]\n", "    depends_on: [call]\n")), error: STALE },
+  { name: "線が 1 本多い", change: edit((p) => p.edges.push(p.edges[0] ?? { from: "", to: "", points: [] })), error: STALE },
+  { name: "箱の幅が違う", change: edit((p) => (box(p, "side").w += 1)), error: STALE },
+  { name: "箱の高さが、カードの中身より低い", change: edit((p) => (box(p, "side").h = 1)), error: STALE },
+  { name: "箱の id が重なる", change: edit((p) => p.boxes.push({ ...box(p, "side") })), error: STALE },
+  { name: "呼んだワークフローの枠が違う", change: edit((p) => (p.frames[0] = { ...(p.frames[0] ?? { id: "", x: 0, y: 0, w: 0, h: 0 }), kind: "workflow", workflow: "other" })), error: STALE },
+  {
+    name: "YAML に、図にしていないキーがある",
+    change: () => put("weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    when: "true"\n')),
+    error: "the flow figure of outer cannot be built from its current definition",
+  },
+];
+for (const { name, change, error } of STOPS)
+  test(`控えから組めないときは止める: ${name}`, async () => {
+    await writeFigures(repo);
+    change();
+    expect(() => load(repo, "outer")).toThrow(error);
+  });
+
+test("check は書かずに作り、控えだけを入れた物と比べ、fix は図と控えを書いて、ワークフローの無い図と控えだけを消す", async () => {
   put(`${FLOWS}/gone.svg`, "");
   put(`${FLOWS}/gone.html`, "");
-  put(`${FLOWS}/outer.json`, "{}"); // 図のほかのファイル（PR #66 の配置の保存など）には触らない
+  put(`${FLOWS}/gone.json`, "{}\n");
+  put(`${FLOWS}/outer.json`, "{}\n");
   put(`${FLOWS}/README.md`, "");
-  expect(await figures(repo, true)).toEqual([]);
+  expect(await staleFigures(repo)).toEqual([`${FLOWS}/gone.json`, `${FLOWS}/inner.json`, `${FLOWS}/outer.json`]);
   expect(existsSync(join(repo, FLOWS, "outer.svg"))).toBe(false);
-  await figures(repo, false);
-  expect(readdirSync(join(repo, FLOWS)).sort()).toEqual(["README.md", "inner.html", "inner.svg", "outer.html", "outer.json", "outer.svg"]);
+  await writeFigures(repo);
+  expect(readdirSync(join(repo, FLOWS)).sort()).toEqual(["README.md", "inner.html", "inner.json", "inner.svg", "outer.html", "outer.json", "outer.svg"]);
+  expect(await staleFigures(repo)).toEqual([]);
 });
 
 test("check は、作れない図があれば失敗する", async () => {
   put("weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    when: "true"\n'));
-  await expect(figures(repo, true)).rejects.toThrow("図にしていないキー（when）");
+  await expect(staleFigures(repo)).rejects.toThrow("図にしていないキー（when）");
 });
 
 // 繰り返すワークフロー。rounds の中で work と check を回し、抜けた後に after へ進む。
@@ -162,16 +214,16 @@ nodes:
 test("繰り返しは枠にし、中の段を枠の id を頭に付けて枠の中に置き、抜ける条件と上限を YAML の値のまま持つ", async () => {
   put("weapons/looped.yaml", LOOPED);
   const figure = await build(repo, "looped");
-  expect(ids(figure)).toEqual({ frames: ["rounds"], boxes: ["rounds/work", "rounds/check", "after", "(入力)"] });
+  expect(ids(figure)).toEqual({ frames: ["rounds"], boxes: ["rounds/work", "rounds/check", "after", "(start)"] });
   expect(figure.frames[0]).toMatchObject({ kind: "loop", loop: ['until_bash: n=$check.output.n; [ "$n" = 0 ]', "max_iterations: 3"] });
   // 外の段は、枠から出る線で、最後の回の出力を読む。
-  expect(links(figure)).toEqual(["(入力) → rounds", "rounds → after", "rounds/work → rounds/check"]);
+  expect(links(figure)).toEqual(["(start) → rounds", "rounds → after", "rounds/work → rounds/check"]);
   const frame = figure.frames[0];
   if (frame === undefined) throw new Error("枠が無い");
   for (const box of figure.boxes.filter((b) => b.id.startsWith("rounds/"))) {
     expect(box.x).toBeGreaterThanOrEqual(frame.x);
     expect(box.y).toBeGreaterThanOrEqual(frame.y + 48 + 2 * 16); // 中の箱は、見出しと値の 2 行の下から始まる
-    expect(box.x + box.w).toBeLessThanOrEqual(frame.x + frame.w);
+    expect(box.x + box.card.w).toBeLessThanOrEqual(frame.x + frame.w);
     expect(box.y + box.h).toBeLessThanOrEqual(frame.y + frame.h);
   }
 });

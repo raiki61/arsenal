@@ -364,3 +364,42 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 | 7   | 5      | 74               | 21                   | 通った（番号をスクリプトが振る形） |
 
 - **位置を数える形の 6 回のうち 1 回、無い番号を指し、選ぶスクリプトが失敗させた**。指摘が 35 件（番号は 0 から 34）の目に、35 番を指した。その目は、ページを動かして総当たりで測った UX の目で、1 つの目の指摘の数が、ほかの回の倍近くあった。
+
+## 検証 31: 実行の記録から、ステップごとの出来事と、AI に渡した文を引けるか
+
+変わる決定: 方式設計書の「置き場と依存の向き」の、実行の再生（`engine/replay/`）が、Archon の内部の置き場（実行ごとのフォルダの `.archon/`、データベース、定義の写し）と Claude Code の会話の記録を読まずに、`workflow get --json --verbose` と `workflow logs` だけを読む決定と、AI に渡した文を定義から組み直す決定。
+
+目的: 実行の再生が読む物を、Archon の文書にあるコマンドの出力だけにできるか。組み直した文が、実際に渡った文と合うか。2026-12-10。
+
+方法（結果を変えうる条件）:
+
+- 呼び出し元の HOME と設定フォルダ。起動スクリプトから、終わった実行に `workflow get <実行 ID> --json --verbose` と `workflow logs <実行 ID>` を打った。実行は、この機械の専用フォルダにあった物（ワークフロー `group-findings` と `review-change`。成功と失敗）。
+- 組み直した文の突き合わせ: 5 本の実行（`group-findings` 4 本、`review-change` 1 本。AI のノードは合わせて 29）の、組み直した `prompt` を、その実行の作業ツリーの Claude Code の会話の記録の、最初の利用者の発言と比べた。
+
+### 結果（実機で確かめた事実）
+
+- **`workflow get --json --verbose` の `nodes` は、AI のノードの出力（構造化した答えの JSON）を全文で持っていた**（判定の答えの 59,057 字が、`outputTruncated: false` で入っていた）。スクリプトの出力の行（`workflow logs` の `exec_output`）がどこまで持つかは、Archon の文書 `guides/script-nodes.md` にある。頼っている所: `engine/replay/timeline.ts`。
+- **実行に渡した入力の値は、`workflow get --json` の `metadata.inputs` にあった**。文書に書かれた欄ではない（開発ルール 4.4）。
+- **`workflow logs` の `provider_event` の `event` の欄**: ツールの呼び出しは `tool_call`（`toolCallId`、`name`、`rawInput`）、失敗は `tool_call_update`（`status: failed`、`output`）、発言は `agent_message_chunk`（`text`）、サブエージェントは `subtask`（`status` が `started`・`running`・`completed`、`parentToolCallId`、`running` に `lastToolName`、`completed` に `summary`）、Archon の注意は `warning`（`code`、`message`）だった。構造化した答えは、`name` が `StructuredOutput` の呼び出しの `rawInput` に入る。
+- **サブエージェントの返事は、記録に 2 度入った**。頼んだ AI の発言（`agent_message_chunk`）と、`subtask` の `completed` の `summary` に、同じ字で入る。
+- **答えを 2 度出した AI のノードがあった**（`simplify__run`。PR #61 の前のワークフロー）。`workflow get` の出力は、後の答えと同じだった。
+- **組み直した `prompt` は、5 本の実行の 29 か所のすべてで、会話の記録の最初の発言と一致した**（末尾の改行の違いを除く）。組み直しに使ったのは、今の定義の YAML と、`workflow get` の、部品をつなぐノードの出力と前のノードの出力と `metadata.inputs` である。
+
+## 検証 32: 入口のスキルの説明を最初の段落だけにしても、頼み方で選ばれ、細かい事は本文から読まれるか
+
+変わる決定: 方式設計書の 3.3 の、入口のスキルの説明を、ワークフローの定義の `description` の最初の段落（何をするかと、いつ使うか）だけから作り、起動のオプション、返す物、失敗する条件、使う人に聞く事を、スキルの本文に入れる `description` の全文で読ませる形。選ばれないか、本文の指示が守られないなら、説明に入れる物を決め直す。
+
+目的: 説明を短くしたスキルが、「arsenal で、…して」の頼みで選ばれるか。説明から外した指示（推測せずに聞く、など）が、呼ばれた後に守られるか。直す前の説明が、スキルの一覧で切れていたか。2026-12-11。
+
+方法（結果を変えうる条件）:
+
+- Claude Code は 2.1.345。会話は `claude -p "<頼み>"` で開いた。会話のモデルは指定しない既定（一覧を書き出させる問いだけ sonnet）。
+- 使い捨ての設定フォルダ（`CLAUDE_CONFIG_DIR`）に、ほかのプラグインを入れず、arsenal を `--plugin-dir` で読ませた。会話の認証は、OAuth トークンの環境変数で渡した。
+- 対象は、`main` から分かれたブランチに小さな変更（使われない関数を足す）を持ち、リモートがあり、その `HEAD` が `main` の使い捨てのリポジトリ。検査のコマンドは、どの文書にも書いていない。
+- 選ばれるかと、付けるオプションは、権限の確かめで起動のコマンドが止まる既定の権限で見た。起動まで見る 1 回（`find-removable`）だけ、権限を飛ばした。
+
+### 結果（実機で確かめた事実）
+
+- **直す前は、スキルの一覧で説明が切れていた**: `simplify-loop` は「Ask the user for that…」、`design-review` は「Optional: --input cons…」で切れ、その先が会話の AI に見えなかった。直した後は、4 つとも最後まで見えた。
+- **頼み方で選ばれた**: 「arsenal で、この変更をレビューして」で `arsenal:deep-review`、「arsenal で、この変更を簡素化して」で `arsenal:simplify-loop`、「arsenal で、add.ts の中にごっそり消せる所がないか探して」で `arsenal:find-removable` が選ばれた。説明の書き出しを三人称（`Reviews …`、`Looks for …`）に直した後も、レビューと、消せる所を探す頼みで、同じスキルが選ばれた。
+- **説明から外した指示は、本文から読まれて守られた**: `simplify-loop` では、検査のコマンドを文書から探し、無いので推測せずに使う人に聞いて、起動しなかった。`deep-review` では、目的の文書を推測で書かずに聞いた。`find-removable` では、`--no-worktree --input paths="add.ts"` を付けて起動した（認証が会話から打つコマンドに届かず、手順どおり止まった。検証 17 と同じ）。

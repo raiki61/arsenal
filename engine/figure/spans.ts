@@ -1,8 +1,8 @@
 // 流れの図の、AI に渡る文の範囲。AI のノードの文（systemPrompt と prompt）の 1 本を、出どころごとの範囲に分け（spans）、範囲ごとに印を付けた HTML にする（render）。
-// 範囲のデータと、その見た目を、別の関数に分けて持つ。配置の道具（elkjs）を読み込まないので、テストから単独で呼べる。
+// 範囲のデータと、その見た目を、別の関数に分けて持つ。文を YAML ごとの字と記号に分ける所（layers）は、範囲に分ける前の段で、単独でも呼べる。配置の道具（elkjs）を読み込まないので、テストから単独で呼べる。
 // 部品の範囲は、つなぐコード（engine/assemble/assemble.ts の parts）が返す物をそのまま受ける。つなぎ方は、ここに写さない。
 // 入れた日: 2026-12-10
-// 外す条件: 流れの図（figure.ts）を外すとき。
+// 外す条件: AI に渡る文を出どころごとの範囲に分ける物が要らなくなったとき（ここを読み込む物が無くなったとき）。
 
 // 範囲 1 つ。text を順につなぐと、AI に渡る文（動かすときに入る値は、$ の記号のまま）と一字も違わない。
 export type Span =
@@ -14,31 +14,55 @@ export type Span =
 
 export const esc = (body: string) => body.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-// 文を、$ の記号とそのほかの字に切る。偶数番めが字、奇数番めが記号。
+// 文を、$ の記号（Archon が動かすときに値を入れる記号。$INPUTS.<名前>、$<ノード>.output.<欄>、$ARTIFACTS_DIR など）とそのほかの字に切る。偶数番めが字、奇数番めが記号。
 const tokens = (template: string) => template.split(/(\$[A-Za-z_][\w-]*(?:\.[\w-]+)*)/);
-// template が指している、つなぐコードの出力の欄の名前。output は、その出力を指す記号の頭（$<つなぐノードの id>.output.）。
-export const fields = (template: string, output: string): string[] => tokens(template).flatMap((part, i) => (i % 2 === 1 && part.startsWith(output) ? [part.slice(output.length)] : []));
+// $ の記号 1 つと、その値の出どころ。input は、$INPUTS.<名前> の名前。node と path は、$<ノード>.output.<欄>… のノードの id と、出力の中の欄の道（欄の無い記号は、空の並び）。
+// ほかの記号（$ARTIFACTS_DIR など）は、ref だけ。記号は、ここで 1 度だけ読む。
+type Ref = { ref: string; input?: string } | { ref: string; node: string; path: string[] };
+const read = (ref: string): Ref => {
+  const input = ref.match(/^\$INPUTS\.([\w-]+)$/)?.[1];
+  if (input !== undefined) return { ref, input };
+  const [, node, path = ""] = ref.match(/^\$([\w-]+)\.output((?:\.[\w-]+)*)$/) ?? [];
+  return node === undefined ? { ref } : { ref, node, path: path.split(".").slice(1) };
+};
+// 記号が、ノード node（つなぐコードのノード）の出力の欄を指していれば、その欄の名前。
+const fieldOf = (at: Ref, node: string) => ("node" in at && at.node === node && at.path.length > 0 ? at.path.join(".") : undefined);
 
-// template は、AI のノードの文。parts は、つなぐコードの出力の欄の、部品ごとの範囲（path の無い範囲は、部品の間の字。欄が無ければ undefined）。
-// passed は、ワークフローの YAML が、ステップの入力（$INPUTS.<名前>）に渡す値。渡していれば、記号の代わりにその値を出す（値の中の記号は、動かすときに入る値なので、記号のまま）。
-// 壊れた配線を、範囲でそれらしく見せないように、つなぐコードが返さない欄を指す記号では止める。
-export function spans(template: string, output: string, parts: (field: string) => { path?: string; text: string }[] | undefined, passed: (name: string) => string | undefined): Span[] {
-  const out: Span[] = [];
+// 文を、書いた YAML ごとの字と、記号に分ける（部品の範囲には、まだ分けない）。記号には、読んだ出どころ（at）を付ける。下の spans と fields と、記号に値の出どころを付ける側が、この切り方を使う。
+// template は、AI のノードの文。passed は、ワークフローの YAML が、ステップの入力（$INPUTS.<名前>）に渡す値。渡していれば、記号の代わりにその値を出す（値の中の記号は、動かすときに入る値なので、記号のまま）。
+type Layer = Extract<Span, { from: "step" | "workflow" }> | (Extract<Span, { from: "input" }> & { at: Ref });
+export function layers(template: string, passed: (name: string) => string | undefined): Layer[] {
+  const out: Layer[] = [];
   for (const [i, part] of tokens(template).entries()) {
     if (part === "") continue;
-    const value = i % 2 === 1 ? passed(part.match(/^\$INPUTS\.([\w-]+)$/)?.[1] ?? "") : undefined;
-    if (i % 2 === 0) out.push({ from: "step", text: part });
-    else if (value !== undefined) {
-      for (const [k, piece] of tokens(value).entries()) if (piece !== "") out.push(k % 2 === 0 ? { from: "workflow", text: piece } : { from: "input", text: piece, within: "workflow" });
-    } else if (!part.startsWith(output)) out.push({ from: "input", text: part, within: "step" });
-    else {
-      const field = part.slice(output.length);
-      const found = parts(field);
-      if (found === undefined) throw new Error(`${part} の欄 ${field} を、つなぐコードが返さない`);
-      for (const { path, text } of found) out.push(path === undefined ? { from: "join", text } : { from: "material", path, text });
+    if (i % 2 === 0) {
+      out.push({ from: "step", text: part });
+      continue;
     }
+    const at = read(part);
+    const value = "node" in at || at.input === undefined ? undefined : passed(at.input);
+    if (value !== undefined) {
+      for (const [k, piece] of tokens(value).entries())
+        if (piece !== "") out.push(k % 2 === 0 ? { from: "workflow", text: piece } : { from: "input", text: piece, within: "workflow", at: read(piece) });
+    } else out.push({ from: "input", text: part, within: "step", at });
   }
   return out;
+}
+// template が指している、つなぐコードの出力の欄の名前。node は、つなぐノードの id。
+export const fields = (template: string, node: string): string[] => layers(template, () => undefined).flatMap((layer) => (layer.from === "input" ? (fieldOf(layer.at, node) ?? []) : []));
+// layers の範囲のうち、つなぐコードの出力を指す記号（ステップの文の、$<node>.output.<欄> の記号）を、部品ごとの範囲に替える。node は、つなぐノードの id。
+// parts は、つなぐコードの出力の欄の、部品ごとの範囲（path の無い範囲は、部品の間の字。欄が無ければ undefined）。
+// 壊れた配線を、範囲でそれらしく見せないように、つなぐコードが返さない欄を指す記号では止める。
+export function spans(template: string, node: string, parts: (field: string) => { path?: string; text: string }[] | undefined, passed: (name: string) => string | undefined): Span[] {
+  return layers(template, passed).flatMap((layer): Span[] => {
+    if (layer.from !== "input") return [layer];
+    const { at, ...span } = layer;
+    const field = span.within === "step" ? fieldOf(at, node) : undefined;
+    if (field === undefined) return [span];
+    const found = parts(field);
+    if (found === undefined) throw new Error(`${span.text} の欄 ${field} を、つなぐコードが返さない`);
+    return found.map(({ path, text }) => (path === undefined ? { from: "join", text } : { from: "material", path, text }));
+  });
 }
 
 // 範囲の並びを HTML にする。部品は、種類の色の薄い地と札の付いた入れ物にする。ステップの字と、ワークフローが渡す値は、それぞれ続く分を 1 つの入れ物にする（中の記号は印にする）。
@@ -66,7 +90,7 @@ export function render(list: Span[], tag: (path: string) => Tag, own: Tag, flow:
     const next = span.from === "input" ? span.within : span.from;
     if (next !== within) flush();
     within = next;
-    pending += span.from === "input" ? `<mark title="動かすときに入る値">${esc(span.text)}</mark>` : esc(span.text);
+    pending += span.from === "input" ? `<mark title="filled in at run time">${esc(span.text)}</mark>` : esc(span.text);
   }
   flush();
   return out.join("");

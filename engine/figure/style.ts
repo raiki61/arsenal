@@ -1,12 +1,16 @@
-// 流れの図の HTML 版の CSS。engine/figure/figure.ts が、HTML の style に埋める。1 行に 1 つの決まりを書く。
-// 色（--strong など）と字体（--font）の変数は、figure.ts が INK と FONT から渡す（SVG と同じ値を使うため）。
-// CSS のファイルにしない訳: engine/ のコードは TypeScript だけにする決まり（検査 code-is-typescript）。CSS の静的検査はしていない（作った HTML は git に入れず、Biome は git が無視するファイルを見ない）。
+// 流れの図の HTML 版の CSS。HTML の style に埋める字で、1 行に 1 つの決まりを書く。
+// 色（--strong など）と字体（--font）は、CSS の変数で引く（変数の宣言は stage.ts の ROOT。SVG と同じ値を使うため）。
+// 色は全部ページの側で決め、見る側の既定に任せない（頭の 2 行と、dialog の地）。VS Code のビューアは、暗いテーマのとき、ページの前に暗い画面の色（字、code、a、blockquote、kbd）を足し、地を透明にするため。
+// CSS のファイルにしない訳: engine/figure/ には、TypeScript のほかのファイルを置けない（検査 code-is-typescript）。
+// TS の字の中なので、Biome の CSS の検査は、ここを見ない（作った HTML も git に入れないので、Biome は見ない）。
 // 入れた日: 2026-12-10
-// 外す条件: 流れの図（figure.ts）を外すとき。
+// 外す条件: 流れの図の HTML 版を作らなくなったとき。
 export const STYLE = `
+html{color-scheme:light;color:var(--strong);background:var(--bg)}
+a,code,kbd,blockquote{color:inherit;background:none}
 html,body{height:100%;overflow:hidden}
 body{font-family:var(--font);margin:0;color:var(--strong)}
-#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(#eceff3 1px,transparent 1.5px) 0 0/24px 24px #f8fafc}
+#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(#eceff3 1px,transparent 1.5px) 0 0/24px 24px var(--bg)}
 #stage.drag,#stage.drag *{cursor:grabbing}
 #stage svg{position:absolute;left:0;top:0;transform-origin:0 0}
 .top{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;align-items:flex-end;padding:18px 28px 14px;background:#f8fafcd9;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
@@ -25,12 +29,12 @@ svg a{cursor:pointer;outline:none}
 .card{transition:stroke .15s}
 svg a:hover .card{stroke:var(--accent);stroke-width:1.5}
 svg a:focus-visible .card{stroke:var(--accent);stroke-width:2.5}
-dialog{width:min(740px,92vw);max-height:86vh;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}
+dialog{width:min(740px,92vw);max-height:86vh;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong);background:#fff}
 dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}
 dialog[open]{display:flex;flex-direction:column}
 dialog header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 dialog header h2{margin:0;font-size:17px;font-weight:700}
-dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}
+dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--body);font-size:12px;font-weight:600}
 dialog header form{display:flex;gap:6px}
 .close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}
 .z:hover{background:var(--soft)}
@@ -41,11 +45,10 @@ dialog section{overflow:auto;padding:6px 24px 24px}
 dialog h3{font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--muted);margin:22px 0 10px}
 dialog section:focus{outline:none}
 .text+h3{padding-top:20px;border-top:1px solid var(--line)}
-.text{white-space:pre-wrap;font:14px/1.85 var(--font);color:var(--body)}
+.text{white-space:pre-wrap;font:16px/1.85 var(--font);color:var(--body)}
 .part{margin:0 -12px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--c) 4%,transparent)}
 .part.own{background:none}
 .part:hover{background:color-mix(in srgb,var(--c) 7%,transparent)}
-.tag{float:right;margin-left:12px;color:var(--d);opacity:.55;transition:opacity .15s;font:500 11.5px/2 var(--font);white-space:normal;user-select:none}
-.part:hover .tag{opacity:1}
+.tag{float:right;margin-left:12px;color:var(--d);font:500 11.5px/2 var(--font);white-space:normal;user-select:none}
 mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px;font:12.5px ui-monospace,'SF Mono',Menlo,monospace}
 `;

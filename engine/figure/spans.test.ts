@@ -16,12 +16,12 @@ const tag = (path: string): Tag => ({ label: `札 <t> & "u" ${path}`, color: "#1
 const text = (list: Span[]) => list.map((span) => span.text).join("");
 
 test("範囲の字を順につなぐと、つないだ文を入れた元の文と一字も違わない", () => {
-  const list = spans(TEMPLATE, "$assemble.output.", parts, none);
+  const list = spans(TEMPLATE, "assemble", parts, none);
   expect(text(list)).toBe('# 方針\n\n- <b> & "c"\n\n手順 C\n\n\n# 入力 <i> & "j"\n$INPUTS.input\n');
 });
 
 test("部品、つなぎの字、ステップの字、入力の記号を、出どころごとに分ける", () => {
-  expect(spans(TEMPLATE, "$assemble.output.", parts, none)).toEqual([
+  expect(spans(TEMPLATE, "assemble", parts, none)).toEqual([
     { from: "material", path: "policies/b", text: '# 方針\n\n- <b> & "c"\n' },
     { from: "join", text: "\n" },
     { from: "material", path: "instructions/c", text: "手順 C\n" },
@@ -35,7 +35,7 @@ test("部品、つなぎの字、ステップの字、入力の記号を、出�
 const passed = (name: string) => (name === "input" ? "## 目的 <k>\n$INPUTS.purpose\n\n$collect.output\n" : undefined);
 
 test("ワークフローが入力に渡す値は、記号の代わりに出し、値の中の記号は記号のまま残す", () => {
-  const list = spans(TEMPLATE, "$assemble.output.", parts, passed);
+  const list = spans(TEMPLATE, "assemble", parts, passed);
   expect(list.slice(3)).toEqual([
     { from: "step", text: '\n\n# 入力 <i> & "j"\n' },
     { from: "workflow", text: "## 目的 <k>\n" },
@@ -47,20 +47,20 @@ test("ワークフローが入力に渡す値は、記号の代わりに出し�
   ]);
   const html = render(list, tag, OWN, FLOW);
   expect(html).toContain(
-    '</div><div class="part flow" style="--c:#888;--d:#555"><div class="tag">ワークフローが渡す値</div>## 目的 &lt;k&gt;\n<mark title="動かすときに入る値">$INPUTS.purpose</mark>',
+    '</div><div class="part flow" style="--c:#888;--d:#555"><div class="tag">ワークフローが渡す値</div>## 目的 &lt;k&gt;\n<mark title="filled in at run time">$INPUTS.purpose</mark>',
   );
 });
 
 test("つなぐコードが返さない欄を指す記号は、止める", () => {
-  expect(() => spans("$assemble.output.nothing", "$assemble.output.", parts, none)).toThrow("nothing");
+  expect(() => spans("$assemble.output.nothing", "assemble", parts, none)).toThrow("nothing");
 });
 
 test("文が指している、つなぐコードの出力の欄を挙げる", () => {
-  expect(fields("$assemble.output.system と $INPUTS.input と $assemble.output.prompt", "$assemble.output.")).toEqual(["system", "prompt"]);
+  expect(fields("$assemble.output.system と $INPUTS.input と $assemble.output.prompt", "assemble")).toEqual(["system", "prompt"]);
 });
 
 test("HTML にしても、札の字のほかは 1 字も落とさず、足さない", () => {
-  const list = spans(`$assemble.output.system\n${TEMPLATE}`, "$assemble.output.", parts, passed);
+  const list = spans(`$assemble.output.system\n${TEMPLATE}`, "assemble", parts, passed);
   const shown = render(list, tag, OWN, FLOW)
     .replace(/<div class="tag">[^<]*<\/div>/g, "")
     .replace(/<[^>]*>/g, "")
@@ -72,10 +72,10 @@ test("HTML にしても、札の字のほかは 1 字も落とさず、足さな
 });
 
 test("HTML は、部品を札の付いた入れ物に、入力の記号を印にし、入れ物の頭の改行は外に出す", () => {
-  const html = render(spans(TEMPLATE, "$assemble.output.", parts, none), tag, OWN, FLOW);
+  const html = render(spans(TEMPLATE, "assemble", parts, none), tag, OWN, FLOW);
   expect(html).toContain('<div class="part" style="--c:#123456;--d:#654321"><div class="tag">札 &lt;t&gt; &amp; &quot;u&quot; policies/b</div># 方針');
   expect(html).toContain("&lt;b&gt; &amp; &quot;c&quot;");
   expect(html).toContain(
-    '\n\n<div class="part own" style="--c:#999;--d:#666&quot;&gt;&lt;x"><div class="tag">ステップの字 &lt;o&gt; &amp; &quot;p&quot;</div># 入力 &lt;i&gt; &amp; &quot;j&quot;\n<mark title="動かすときに入る値">$INPUTS.input</mark>\n</div>',
+    '\n\n<div class="part own" style="--c:#999;--d:#666&quot;&gt;&lt;x"><div class="tag">ステップの字 &lt;o&gt; &amp; &quot;p&quot;</div># 入力 &lt;i&gt; &amp; &quot;j&quot;\n<mark title="filled in at run time">$INPUTS.input</mark>\n</div>',
   );
 });
