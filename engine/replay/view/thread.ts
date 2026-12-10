@@ -49,7 +49,7 @@ export class Thread {
   }
   // 一瞬だけ光らせる。続けて同じ通に着いたときも、光らせ直す
   flash(node: Element) {
-    node.animate([{ background: "#eef2ff" }, { background: "transparent" }], { duration: 1200, easing: "ease-out" });
+    node.animate([{ background: "var(--indigo-50)" }, { background: "transparent" }], { duration: 1200, easing: "ease-out" });
   }
   private link(text: string, at: Element, cls: string) {
     const b = make("button", cls, text);
