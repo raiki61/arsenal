@@ -28,7 +28,7 @@ test("場面が無いとき、名前・幅・高さが欠けたか誤った場�
       { name: "top", width: 800, height: 600 },
       { name: "top", width: 640, height: 600 },
     ]).stderr,
-  ).toContain("same name");
+  ).toContain("unique name");
 });
 
 test("場面が正しく、ブラウザが無いときは、探した名前を出して失敗させる", () => {
