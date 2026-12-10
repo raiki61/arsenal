@@ -4,6 +4,8 @@
 
 ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更をレビューして、指摘を原因ごとにまとめる）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。`materials/` の Markdown）。
 
+いま対応している AI のツールは、Claude Code だけである。ワークフローの中の AI は Archon の Claude 用のプロバイダー（Claude Code を呼ぶ）で動き、レビューの観点の一部は Claude Code に同梱のスキル（`simplify`、`security-review`）とほかの人の Claude Code のプラグイン（`pr-review-toolkit`）に乗り、会話からの入口も Claude Code のスキルとプラグインである。Codex などほかの AI のツール向けの物は無い（Claude Code に頼る所の一覧は、[方式設計書](docs/design.md) の 2.8）。
+
 ワークフローを読んだり足したりするときに触るのは、次の置き場である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
 
 - `weapons/`: ワークフロー（ノードのつながりは、`bun run --cwd dev fix` で作る流れの図（`docs/flows/<名前>.svg`。AI に渡る文まで見るなら、同じ名前の `.html`）で見る。作り方は [流れの図](docs/flows/README.md)）
