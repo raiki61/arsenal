@@ -23,12 +23,12 @@ const base = git(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${nam
 const fork = git(["merge-base", base, "HEAD"]).trim();
 const untracked = git(["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean);
 const diff = [git(["diff", "--no-ext-diff", fork]), ...untracked.map((file) => git(["diff", "--no-ext-diff", "--no-index", "--", "/dev/null", file], [0, 1]))].join("");
-// 変更が無いときは、失敗させる。空の差分をレビューさせると、「指摘 0 件」として正常に終わり、問題が無いと受け取られるため。
+// 変更が無いときは、失敗させる。空の差分を返すと、受け取る側が見る物の無いまま正常に終わり、問題が無いと読まれうるため（方式設計書の「設計の考え方」の 3）。
 if (diff === "")
-  throw new Error(`collect: no change to review: the working tree is the same as ${base} (${fork}). Start from a branch with changes (--from <branch>) or run on the working tree (--no-worktree).`);
+  throw new Error(`collect: no change: the working tree is the same as ${base} (${fork}). Start from a branch with changes (--from <branch>) or run on the working tree (--no-worktree).`);
 // 何の差分かを、ファイルの頭に書く。git の diff と patch は、最初の diff の行より前の文を読み飛ばすので、差分として読める形は壊れない。
 const about = [
-  "This file is the change under review, as a unified diff.",
+  "This file is the change, as a unified diff.",
   `It is the diff from commit ${fork}, where the current branch forked off ${base}, to the working tree.`,
   "Uncommitted changes and new files that git does not track are included.",
 ];

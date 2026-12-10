@@ -14,8 +14,8 @@ AI のノードに渡す文を、ためておける部品から作る。やる�
 ステップは、Archon の書式の YAML 1 枚で、ワークフローから取り込む（`include:`）。どのステップも、次の形だけにする。
 
 ```yaml
-name: step-review
-description: One review step. Assembles the materials and asks the AI for findings.
+name: step-<名前>
+description: <何をするステップか>
 inputs:
   input: { description: このステップに渡す物 }
 returns: run
@@ -24,8 +24,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/reviewer]
-      prompt: [policies/review, instructions/read-rules, instructions/review]
+      system: [personas/<役>]
+      prompt: [policies/<方針>, instructions/<手順>]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -33,7 +33,7 @@ nodes:
   - id: run
     depends_on: [assemble]
     context: fresh
-    model: "@review"
+    model: "@<別名>"
     allowed_tools: [Read, Grep, Glob]
     systemPrompt: $assemble.output.system
     prompt: |
