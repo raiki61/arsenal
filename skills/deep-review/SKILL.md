@@ -94,6 +94,6 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow result <実行 ID>
 mkdir -p ~/.arsenal/replays && t=$(mktemp ~/.arsenal/replays/.writing-XXXXXX) && echo "$t" && { bun "${CLAUDE_PLUGIN_ROOT}/engine/replay/replay.ts" <実行 ID> > "$t" || { rm -f "$t"; false; }; }
 ```
 
-- 実行 ID は、2 で起動した実行の物を使う。分からなければ、`<実行 ID>` を省いて打つ（いまの場所のプロジェクトの直近の実行になる）。そのときは、標準エラーの `replay: the latest run of this project, <実行 ID>` の行から実行 ID を取る。
+- 実行 ID は、2 で起動した実行の物を使う。
 - 成功したら、1 行目に出た一時のファイルを、`mv <一時のファイル> ~/.arsenal/replays/<実行 ID>.html` で置き、その絶対パスを返す。HTML は 1 枚で完結していて、ほかのファイルを読まずに開ける。書き出しが失敗したときは、一時のファイルは消え、前に書き出した物は残る。
 - 失敗したら、出力の文をそのまま使う人に見せて止まる。実行が終わってから日が経った物（既定で 14 日）は、Archon が記録を消しているので作れない。実行の後でワークフローの名前を替えたか消したときも、今の定義から図を組めないので作れない。

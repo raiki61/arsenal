@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { build } from "../figure/figure";
-import { type Origin, type Row, type Run, readEvent, readLatest, readRows, readRun, type Timeline, timeline } from "./timeline";
+import { type Origin, type Row, type Run, readEvent, readRows, readRun, type Timeline, timeline } from "./timeline";
 
 let repo: string;
 const put = (file: string, body: string) => {
@@ -360,8 +360,4 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   expect(() => readEvent({ type: "subtask", status: "completed", parentToolCallId: "a1" })).toThrow(changed);
   expect(readEvent({ type: "warning", code: "c", message: "m" })).toEqual({ k: "warning", code: "c", message: "m" });
   for (const passed of [{ type: "heartbeat" }, { type: "tool_call_update", status: "completed" }, { type: "subtask", status: "started", taskId: "x" }]) expect(readEvent(passed)).toBeUndefined();
-  // 直近の実行: いまの場所が Archon に登録されていなくて、全部のプロジェクトの実行が返ったら止める
-  expect(readLatest(JSON.stringify({ runs: [{ id: "r1" }, { id: "r0" }], scopeFallback: false }))).toBe("r1");
-  expect(readLatest(JSON.stringify({ runs: [], scopeFallback: false }))).toBeUndefined();
-  expect(() => readLatest(JSON.stringify({ runs: [{ id: "r1" }], scopeFallback: true }))).toThrow("pass a run id");
 });

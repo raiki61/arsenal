@@ -367,7 +367,7 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 
 ## 検証 31: 実行の記録から、ステップごとの出来事と、AI に渡した文を引けるか
 
-変わる決定: 方式設計書の「置き場と依存の向き」の、実行の再生（`engine/replay/`）が、Archon の内部の置き場（実行ごとのフォルダの `.archon/`、データベース、定義の写し）と Claude Code の会話の記録を読まずに、`workflow get --json --verbose` と `workflow logs` だけを読む決定と、AI に渡した文を定義から組み直す決定。実行 ID を省いたときに、`workflow runs` の最初の行を直近の実行とする決定（`engine/replay/replay.ts`）。
+変わる決定: 方式設計書の「置き場と依存の向き」の、実行の再生（`engine/replay/`）が、Archon の内部の置き場（実行ごとのフォルダの `.archon/`、データベース、定義の写し）と Claude Code の会話の記録を読まずに、`workflow get --json --verbose` と `workflow logs` だけを読む決定と、AI に渡した文を定義から組み直す決定。
 
 目的: 実行の再生が読む物を、Archon の文書にあるコマンドの出力だけにできるか。組み直した文が、実際に渡った文と合うか。2026-12-10。
 

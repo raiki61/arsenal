@@ -2,7 +2,7 @@
 // 読む物は 3 つ: 実行の要約（archon workflow get <run-id> --json --verbose。ノードごとの出力の全文と、切れたかの印）、
 // 実行の記録（archon workflow logs <run-id>。JSON の行。ノードの始まりと終わり、AI の発言、ツール、サブエージェント）、流れの図が今の定義から組んだ図（箱ごとの、記録のノードと、AI に渡す文。engine/figure/figure.ts の Work）。
 // 定義の YAML は、ここでは読まない（読み方と、文の中の記号の切り方は、図の側の 1 か所にだけある）。
-// Archon の出力は、境目（readRun、readRows とその中の readEvent、readLatest）で 1 回だけ読み、読む欄の形を確かめた型にする。形が違えば、Archon の出力が変わったとして止める（開発ルールの参考資料 8）。
+// Archon の出力は、境目（readRun、readRows とその中の readEvent）で 1 回だけ読み、読む欄の形を確かめた型にする。形が違えば、Archon の出力が変わったとして止める（開発ルールの参考資料 8）。
 // 文は切らない。記録の側で切れている物（Archon が出力の印 outputTruncated を立てた物）は、そのまま出して、切れていると印を付ける。
 // AI に実際に渡った文は、Archon の記録に残らないので、図が付けた文の記号に、実行の記録の値を入れて組み直す（組み直した物だと、ページに出す）。渡されなかった入力は、定義の既定の値（default）を入れる。
 // 記録から分からない物（値の無い記号、記録に無い出力、どの答えを使ったか）は、空や「使わなかった」にせず、分からないと印を付ける。
@@ -153,17 +153,6 @@ export function readEvent(e: unknown): Event | undefined {
   if (e.status === "running") return { k: "sub", id, status: "running", ...(typeof e.lastToolName === "string" ? { last: e.lastToolName } : {}) };
   if (e.status === "completed") return { k: "sub", id, status: "completed", summary: str("summary") };
   return undefined;
-}
-// workflow runs --json --limit 1 の、直近の実行の ID。実行が無ければ undefined。
-// いまの場所が Archon に登録されていない git の作業ツリーだと、Archon は全部のプロジェクトの実行を返し、scopeFallback を true にする（Archon の文書 reference/cli.md の workflow runs）。そのときは、別のプロジェクトの実行を選ばないように止める。
-export function readLatest(text: string): string | undefined {
-  const x = json(text, "workflow runs");
-  if (!isObj(x) || !Array.isArray(x.runs)) throw changed("workflow runs has no runs");
-  if (x.scopeFallback === true) throw new Stop("Archon does not know this folder as a project, so it listed the runs of every project; pass a run id");
-  const first: unknown = x.runs[0];
-  if (first === undefined) return undefined;
-  if (!isObj(first) || typeof first.id !== "string") throw changed("a run of workflow runs has no id");
-  return first.id;
 }
 
 // ---- AI ごとの読み替え（いまは Claude Code の 1 つ） ----
