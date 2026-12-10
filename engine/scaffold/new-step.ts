@@ -20,8 +20,9 @@ export function newStep(root: string, name: string, followup = false): string[] 
   const { value, fill } = blank(stepForm(step, () => true, undefined, followup));
   const form = value as { inputs: Record<string, unknown>; nodes: { id: string; script?: string; output_format?: unknown }[] };
   const ai = form.nodes.filter((node) => node.script === undefined);
-  for (const node of ai.slice(1)) node.output_format = ai[0]?.output_format; // 同じ物を置き、YAML の参照（& と *）にする
-  const shared = ai.slice(1).map((node) => `nodes.${form.nodes.indexOf(node)}.output_format`);
+  const [run, ...later] = ai;
+  for (const node of later) node.output_format = run?.output_format; // 同じ物を置き、YAML の参照（& と *）にする
+  const shared = later.map((node) => `nodes.${form.nodes.indexOf(node)}.output_format`); // 埋めるのは run の 1 か所
   // 答えの例の形は、Archon の workflow test の fixtures（組み立ての仕様の 6 章）。AI のノードの答えは、型の output_format の仮の値（rules.ts の map）に合う {} にする。
   const example = {
     ...Object.fromEntries(ai.map((node) => [node.id, {}])),
@@ -51,10 +52,11 @@ export function newStep(root: string, name: string, followup = false): string[] 
 
 if (import.meta.main) {
   try {
+    const flag = "--followup";
     const args = process.argv.slice(2);
-    const names = args.filter((arg) => arg !== "--followup");
-    if (names.length !== 1) throw new Error("使い方: bun run --cwd dev new-step step-<名前> [--followup]（名前は 1 つ。--followup で続きの問いのノードも置く）");
-    const files = newStep(join(import.meta.dir, "../.."), names[0] ?? "", args.includes("--followup"));
+    const names = args.filter((arg) => arg !== flag);
+    if (names.length !== 1) throw new Error(`使い方: bun run --cwd dev new-step step-<名前> [${flag}]（名前は 1 つ。${flag} で続きの問いのノードも置く）`);
+    const files = newStep(join(import.meta.dir, "../.."), names[0] ?? "", args.includes(flag));
     console.log(`作った: ${files.join(", ")}\n次に: 埋める所を埋め、git add してから、bun run --cwd dev check と bun run --cwd dev workflow-test を通す。`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

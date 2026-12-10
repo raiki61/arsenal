@@ -165,8 +165,10 @@ function sameOutput(doc: unknown, load: (path: string) => unknown): string[] {
 }
 
 // ステップの型。この形が正本である。docs/specs/prompt-assembly.md の 2 章は、型の例と、型にした理由を持つ。
-// doc は、調べるステップ。follows は、続きの問いの形を足すか。調べるときは、doc が 3 つ目のノードを持つかで決まる。ひな形は doc を渡さず、follows を選ぶ。
-export const stepForm = (file: string, has: (path: string) => boolean, doc?: unknown, follows = isMap(doc) && Array.isArray(doc.nodes) && doc.nodes.length > 2): unknown => {
+// doc は、調べるステップ。followup は、続きの問いの形を足すか。渡さなければ、doc が 3 つ目のノードを持つかで決まる。ひな形は doc を渡さず、followup を選ぶ。
+export const stepForm = (file: string, has: (path: string) => boolean, doc?: unknown, followup?: boolean): unknown => {
+  const nodes = isMap(doc) && Array.isArray(doc.nodes) ? doc.nodes : [];
+  const follows = followup ?? nodes.length > 2;
   // 部品が在るかも見る。無い部品は、つなぐコードを実際に動かす答えの例（exec-code）が無いステップでは、AI を呼ぶまで分からないため。
   const materials = byHand([], (value, at) => {
     const wrong = strings(value, at);
@@ -190,9 +192,6 @@ export const stepForm = (file: string, has: (path: string) => boolean, doc?: unk
     prompt: "$assemble.output.prompt\n\n# 入力\n$INPUTS.input\n",
     output_format: map,
   };
-  // 続きのノードが写す run。調べるときは doc の run の値（同じ値かを見る）、ひな形では run の型（同じ仮の値を置く）。
-  const nodes = isMap(doc) && Array.isArray(doc.nodes) ? doc.nodes : [];
-  const run = isMap(nodes[1]) ? nodes[1] : runForm;
   return {
     // 名前は、ファイル名と同じにする（決まった値なので、ひな形はファイル名から置く）。step- で始めることは、展開が止める（docs/specs/launch.md の 3 章）。
     name: basename(file, ".yaml"),
@@ -211,12 +210,14 @@ export const stepForm = (file: string, has: (path: string) => boolean, doc?: unk
       // 続きの問い。run の会話を分岐して続ける。問いの文のほかは、run と同じ値にする。違うと、要求の頭（道具の定義とシステムプロンプト）が変わり、run の会話をキャッシュから読めない（出力の形だけを替えた実行で、約 21 万トークンを読み直した。docs/trials.md の検証 29）。
       ...(follows
         ? [
-            Object.assign(Object.fromEntries(Object.entries(run)), {
+            {
+              // 写す run は、調べるときは doc の run の値（同じ値かを見る）、ひな形では run の型（同じ仮の値を置く）。
+              ...(isMap(nodes[1]) ? nodes[1] : runForm),
               id: "followup",
               depends_on: ["run"],
               context: { resume: "run" },
               prompt: "$assemble.output.followup\n",
-            }),
+            },
           ]
         : []),
     ],
