@@ -23,7 +23,7 @@ nodes:
     # 変更を直す役の別名。値と理由は aliases.yaml にある。
     model: "@fix"
     # 書くツール（Edit、Write）を渡し、コマンドを実行するツール（Bash）は渡さない。書けるのは、ファイルの書き換えだけで、git の操作と、検査のコマンドは打てない。
-    # ツールの制限は、スキルとサブエージェントにも効く（検証 22）。人が保守する所への書き込みの止め方は、方式設計書の 4 章。
+    # ツールの制限は、スキルとサブエージェントにも効く（検証 22）。
     allowed_tools: [Read, Grep, Glob, Edit, Write, Agent]
     skills: [simplify]
     systemPrompt: $assemble.output.system

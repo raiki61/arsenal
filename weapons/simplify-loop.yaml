@@ -1,8 +1,15 @@
-# ワークフロー「簡素化を繰り返す」。変更に簡素化の道具をかけて、採った指摘を直すのを、指摘がささいな物だけになるか、指摘の場所が変更の中心から端へ移るまで繰り返す。
-# 1 回 = 差分を集める → 直す → 対象のリポジトリの検査（ゲート）。止めるのは、変更の中心に当たった実のある指摘が 0 になった回である（オーナーの判断）。
-# これで、指摘がささいな物だけになった回と、実のある指摘が端にしか無くなった回の両方で止まる。前の回と比べるスクリプトを置く形より軽いので、こちらを採った（1 回目から端だけの回でも止まる点だけが違う）。
-# 回ごとに、差分を集め直し、直すステップは新しい会話で始まる。前の回の経緯は渡さない（開発ルール 3.2）。
-# 入力は作業ツリーの変更と、検査のコマンドだけで、単独で起動できる（開発ルール 3.4）。外へ出す操作も、commit もしない（開発ルール 3.5。commit しない訳は、方式設計書の 5.1）。
+# ワークフロー「簡素化を繰り返す」。変更に簡素化の道具をかけて、採った指摘を直すのを繰り返す。対象のリポジトリの作業ツリーを書き換える。
+# 1 回 = 差分を集める → 直す → 守る所の確かめ → 対象のリポジトリの検査（ゲート）。回ごとに差分を集め直し、直すステップは新しい会話で始まる。前の回の経緯は渡さない（開発ルール 3.2）。
+# 止めるのは、変更の中心に当たった実のある指摘が 0 になった回である（オーナーの判断）。指摘がささいな物だけの回と、実のある指摘が端にしか無い回の両方がこれに当たる。
+#   前の回の指摘の場所と比べるスクリプトを置く形より軽いので、こちらを採った（違うのは、1 回目から端だけの回でも止まる点だけ）。
+# このワークフローが選んだ守り方:
+#   - 人が保守する所（開発ルール 5.1。方式設計書 4 章の表）への書き込みは、guard-before と guard で止める。対象が arsenal 自身のとき（印のファイルが在るとき）だけ、
+#     守る所の状態を始めに取り、回ごとに比べて、変わっていたらその回で失敗させる。書き込みそのものは防げず、書いた所は作業ツリーに残るので、人が戻す。
+#     パスで書き込みを止める書き方（Edit(パス)）は設定ファイルの物で配れず、フォルダの名前だけで止めると、ほかのリポジトリのふつうの scripts/ や components/ まで書けなくなるため、印で見分ける。
+#   - 直すステップには、コマンドを実行するツールを渡さない（ステップの定義）。commit もしない。その場（--no-worktree）で動かすと、使う人の commit していない変更と AI の直しが混ざるため。
+#     回ごとの差分は作業ツリーまでを集めるので、commit が無くても、次の回は前の回の直しを見る。
+#   - 直した後に、対象のリポジトリ自身の検査を回ごとに通し、通らなければその回で失敗させる（開発ルール 5.2）。通らない直しの上に次の回を重ねると、どの回が壊したか分からなくなる。
+# 入力は作業ツリーの変更と、検査のコマンドだけで、単独で起動できる（開発ルール 3.4）。外へ出す操作はしない（開発ルール 3.5）。
 # 繰り返しは loop_group で書き、中でステップを include: する（開発ルール 3.4）。
 name: simplify-loop
 description: >-
@@ -20,7 +27,18 @@ inputs:
     description: "Shell command that runs the target repository's own checks, run from the repository root after each round, such as 'bun run check'."
 returns: report
 nodes:
+  # 守る所の状態を、始めに 1 回取る。paths は方式設計書 4 章の表の「人が保守する」所、marker は arsenal の起動スクリプト（arsenal だけが持つ、ただ 1 つの入口）。
+  - id: guard-before
+    script: guard-paths
+    runtime: bun
+    with:
+      paths: "weapons components materials scripts tests engine aliases.yaml output-types.yaml"
+      marker: engine/launch/arsenal.ts
+      before: ""
+    output_format: { type: object, properties: { state: { type: string } }, required: [state] }
+
   - id: rounds
+    depends_on: [guard-before]
     loop_group:
       # 上限は、上の止める訳がどちらも出ないときの保険である。3 回にした訳: 1 回目で採った指摘を直し、2 回目で直しが新しく生んだ指摘を直し、3 回目で収まったかを見る。
       # 3 回目でも中心に実のある指摘が出るなら、同じ所を言い換えて直し続けている見込みが高く、回を足すより人が見るほうが早い。上限で止まった回数が積もったら見直す。
@@ -42,10 +60,19 @@ nodes:
           include: step-simplify-fix
           depends_on: [collect]
           with: { input: $collect.output }
+        - id: guard
+          script: guard-paths
+          runtime: bun
+          depends_on: [fix]
+          with:
+            paths: "weapons components materials scripts tests engine aliases.yaml output-types.yaml"
+            marker: engine/launch/arsenal.ts
+            before: $guard-before.output.state
+          output_format: { type: object, properties: { state: { type: string } }, required: [state] }
         - id: gate
           script: gate
           runtime: bun
-          depends_on: [fix]
+          depends_on: [guard]
           with: { command: $INPUTS.gate }
           output_format: { type: object, properties: { command: { type: string } }, required: [command] }
 

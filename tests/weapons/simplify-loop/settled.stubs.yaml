@@ -7,5 +7,5 @@ gate: { command: "stub" }
 fixture:
   expect: completed
   inputs: { gate: "true" }
-  reached: [collect, fix__assemble, fix__run, gate, report]
+  reached: [guard-before, collect, fix__assemble, fix__run, guard, gate, report]
 exec-code: true
