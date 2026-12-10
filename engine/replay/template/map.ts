@@ -151,10 +151,11 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
     for (const c of cards.values()) placePill(c);
     aside();
   };
-  // 名前の札が、重なるか、欄の横からはみ出るか（欄は、画面の左の端から始まる）
-  const crowded = (width: number) => {
+  // 名前の札が、重なるか、欄の横からはみ出るか
+  const crowded = () => {
+    const pane = stage.getBoundingClientRect();
     const rs = [...cards.values()].map((c) => c.tag.getBoundingClientRect());
-    return rs.some((a, i) => a.left < 0 || a.right > width || rs.some((b, j) => j > i && overlaps(a, b)));
+    return rs.some((a, i) => a.left < pane.left || a.right > pane.right || rs.some((b, j) => j > i && overlaps(a, b)));
   };
   // 全体が入る値にする。room は、図の欄に使える幅と高さ
   const fit = (room: { w: number; h: number }) => {
@@ -165,7 +166,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
     touched = false;
     dots = false;
     place();
-    if (view.k < FAR && crowded(room.w)) {
+    if (view.k < FAR && crowded()) {
       dots = true;
       place();
     }
