@@ -50,7 +50,7 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
    claude plugin install arsenal --marketplace raiki61/arsenal
    ```
 
-2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「arsenal で、この変更をレビューして」。「arsenal で」を付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](docs/trials.md) の検証 23）。レビューするのは、いまのブランチが基準のブランチ（比べる元のブランチ。Archon が、リモート `origin` の `HEAD`（リモートの既定のブランチを指す印）の指す先から決める。ふつうは `main`）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。対象のリポジトリにリモート（`origin`）があり、`origin` の `HEAD` が実在するブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。レビューは、目を 6 つ並べる `group-findings` で動くので重い。記録の実測では、12 回で 5.5〜21 分、3.8〜37 ドル（中央は約 14 分・約 18 ドル）で、変更が大きいほど伸びる。
+2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「arsenal で、この変更をレビューして」。「arsenal で」を付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](docs/trials.md) の検証 23）。レビューするのは、いまのブランチが基準のブランチ（比べる元のブランチ。Archon が、リモート `origin` の既定のブランチ（`origin` の `HEAD` の指す先。ふつうは `main`）にする）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。そのため、`origin` があり、その `HEAD` が実在するブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。レビューは、目を 6 つ並べる `group-findings` で動くので重い。記録の実測では、12 回で 5.5〜21 分、3.8〜37 ドル（中央は約 14 分・約 18 ドル）で、変更が大きいほど伸びる。
 
 会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。会話から使うには、会話から打つコマンドに認証が届く必要がある。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、届かない。届く形は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。届く仕組みが無ければ、下の「会話を使わずに動かす」で動かす。初めて使うときは、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）の導入（`provider add claude`）も、スキルが打つ。
 
