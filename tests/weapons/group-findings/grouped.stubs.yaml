@@ -1,5 +1,6 @@
 # 目的の文書のパス、集めた変更、目の出力が、判定のステップの入力に入り、AI のノードに届き、判定を返して完了する。
 # 確かめる字は、目的のパスから目の出力の頭までで、3 つの値が見出しを付けて 1 つの入力に入り、目の名前が見出しに付き、目の出力が JSON のまま届くことを見る。
+# 集めた変更が、目のステップの入力に入り、組み立てた部品と一緒に目の AI のノードに届くことも見る（目の 1 つ、review で）。
 collect: { diff_path: /artifacts/collect/change.diff }
 tree-before: { state: s }
 tree-after: { state: s }
@@ -42,4 +43,5 @@ fixture:
       judge__run,
     ]
   resolved-text-contains:
+    review__run: /artifacts/collect/change.diff
     judge__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## 指摘\n\n### review\n{\"status\":\"done\""

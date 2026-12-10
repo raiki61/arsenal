@@ -2,7 +2,7 @@
 
 仕事をワークフローにして AI に回させ、使うほど貯まる武器庫
 
-ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更のレビューをする `review-change`）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。`materials/` の Markdown）。
+ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更をレビューして指摘を原因ごとにまとめる `group-findings`）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。`materials/` の Markdown）。
 
 ワークフローを読んだり足したりするときに触るのは、次の置き場である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
 
@@ -68,12 +68,12 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
 bun <arsenal>/engine/launch/arsenal.ts provider add claude
 ```
 
-例として、いまのブランチの変更をレビューする（`review-change`）。レビューする対象のリポジトリの中で、次を順に打つ。
+例として、いまのブランチの変更をレビューして、指摘を原因ごとにまとめる（`group-findings`）。レビューする対象のリポジトリの中で、次を順に打つ。
 
 1. 起動する。裏で動かし、出力の JSON から実行 ID を取る。`--no-worktree` は、いまの作業ツリーをそのまま読む指定である（「その場」で動かす。commit していない変更も入る）。
 
    ```sh
-   bun <arsenal>/engine/launch/arsenal.ts workflow run review-change --no-worktree --detach --json
+   bun <arsenal>/engine/launch/arsenal.ts workflow run group-findings --no-worktree --detach --json
    ```
 
 2. 終わるまで待つ。
@@ -84,7 +84,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
    質問で止まるワークフローでは、このコマンドが質問で戻る。`workflow attention --json` で質問を取り、`workflow respond <実行 ID> <選択肢の ID> "<コメント>"` で回答して、もう一度待つ（どちらも起動スクリプトに続けて打つ）。
 
-3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。指摘は `result.value.findings` の配列に入る（形は `components/step-review.yaml` の `output_format`）。ほかのワークフロー（指摘を原因ごとにまとめる `group-findings` など）も同じ手順で動かす。足すオプション（`--input` など）と、返す物は、そのワークフローの定義の `description` にある。`--project-of` は、実行 ID からその実行のプロジェクトを引く指定で、付けないと失敗する。そのため、同じ実行 ID を 2 か所に渡す。
+3. 結果を JSON で取る。まず `status` で成否を見る。成功なら `completed`、失敗なら `failed` である（終了コードでは分からない。失敗でも 0 になる）。失敗の理由は、結果の JSON には出ない（下の「動かないとき」）。原因ごとにまとめた指摘は `result.value.units` の配列に、誤りと分かって外した指摘は `result.value.dropped` に入る（形は `components/step-judge.yaml` の `output_format`）。ほかのワークフローも同じ手順で動かす。足すオプション（`--input` など）と、返す物は、そのワークフローの定義の `description` にある。`--project-of` は、実行 ID からその実行のプロジェクトを引く指定で、付けないと失敗する。そのため、同じ実行 ID を 2 か所に渡す。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
@@ -137,7 +137,7 @@ bun run --cwd dev workflow-test  # Archon（上の「必要なもの」で入れ
 
 - 失敗の理由に `tree-state: the working tree of the target repository changed` が出る: 目が見ている間に、対象の作業ツリー（HEAD を含む）が変わった。理由の文の直し方に従う。
 
-- `review-change` が失敗で終わる: 対象のブランチに変更が無いと、指摘 0 件ではなく失敗になる。リモートが無いか、その `HEAD` が無いブランチを指していると、基準のブランチが決まらずに失敗する。理由の文に直し方が続く（「使い方」の手順 2）。どちらかは、上の `workflow get --verbose` か `workflow logs` で理由を見ると分かる。
+- `group-findings` が失敗で終わる: 対象のブランチに変更が無いと、指摘 0 件ではなく失敗になる。リモートが無いか、その `HEAD` が無いブランチを指していると、基準のブランチが決まらずに失敗する。理由の文に直し方が続く（「使い方」の手順 2）。どちらかは、上の `workflow get --verbose` か `workflow logs` で理由を見ると分かる。
 
 ## 文書
 
