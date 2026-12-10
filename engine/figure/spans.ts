@@ -16,6 +16,8 @@ export const esc = (body: string) => body.replaceAll("&", "&amp;").replaceAll("<
 
 // 文を、$ の記号（Archon が動かすときに値を入れる記号。$INPUTS.<名前>、$<ノード>.output.<欄>、$ARTIFACTS_DIR など）とそのほかの字に切る。偶数番めが字、奇数番めが記号。
 export const tokens = (template: string) => template.split(/(\$[A-Za-z_][\w-]*(?:\.[\w-]+)*)/);
+// $INPUTS.<名前> の記号の、名前。ほかの記号なら undefined。
+export const inputName = (ref: string) => ref.match(/^\$INPUTS\.([\w-]+)$/)?.[1];
 // template が指している、つなぐコードの出力の欄の名前。output は、その出力を指す記号の頭（$<つなぐノードの id>.output.）。
 export const fields = (template: string, output: string): string[] => tokens(template).flatMap((part, i) => (i % 2 === 1 && part.startsWith(output) ? [part.slice(output.length)] : []));
 
@@ -26,7 +28,7 @@ export function spans(template: string, output: string, parts: (field: string) =
   const out: Span[] = [];
   for (const [i, part] of tokens(template).entries()) {
     if (part === "") continue;
-    const value = i % 2 === 1 ? passed(part.match(/^\$INPUTS\.([\w-]+)$/)?.[1] ?? "") : undefined;
+    const value = i % 2 === 1 ? passed(inputName(part) ?? "") : undefined;
     if (i % 2 === 0) out.push({ from: "step", text: part });
     else if (value !== undefined) {
       for (const [k, piece] of tokens(value).entries()) if (piece !== "") out.push(k % 2 === 0 ? { from: "workflow", text: piece } : { from: "input", text: piece, within: "workflow" });

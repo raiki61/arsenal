@@ -8,7 +8,7 @@
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import { homedir } from "node:os";
-import { type Figure, FONT, INK, spot, stage } from "../figure/figure";
+import { type Figure, FONT, stage, toPlaced, VARS } from "../figure/figure";
 import { esc } from "../figure/spans";
 import { type Data, player } from "./player";
 import type { Timeline } from "./timeline";
@@ -43,11 +43,7 @@ export function tilde<T>(value: T, home: string): T {
 }
 
 export function page(figure: Figure, timeline: Timeline): string {
-  const data: Data = {
-    timeline: tilde(timeline, homedir()),
-    boxes: figure.boxes.map(spot),
-    edges: figure.edges,
-  };
+  const data: Data = { timeline: tilde(timeline, homedir()), figure: toPlaced(figure) };
   // データは、スクリプトとして動かない JSON の入れ物に入れる。< を逃がして、記録の字が入れ物を閉じないようにする。
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
   return [
@@ -80,10 +76,8 @@ export function page(figure: Figure, timeline: Timeline): string {
 
 // ページの CSS。1 行に 1 つの決まりを書く。
 const STYLE = [
-  // 色と字体は、流れの図と同じ物を引く（INK と FONT）。再生にだけ要る色（済み、注意）と、等幅の字体は、ここに足す。
-  `:root{${Object.entries(INK)
-    .map(([name, color]) => `--${name}:${color}`)
-    .join(";")};--ok:#059669;--warn:#b45309;--mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,"Noto Sans Mono",monospace}`,
+  // 色と字体は、流れの図と同じ物を引く（VARS と FONT）。再生にだけ要る色（済み、注意）と、等幅の字体は、ここに足す。
+  `:root{${VARS};--ok:#059669;--warn:#b45309;--mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,"Noto Sans Mono",monospace}`,
   "*{box-sizing:border-box}",
   "html,body{margin:0;overflow:hidden}",
   `body{font-family:${FONT};color:var(--strong);background:var(--bg)}`,

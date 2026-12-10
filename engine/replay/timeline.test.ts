@@ -32,7 +32,7 @@ const ANSWER = { findings: [{ problem: "p" }] };
 const run = (over: Partial<Run> = {}): Run => ({
   workflow_name: "w",
   status: "completed",
-  metadata: { inputs: { goal: "fix it" } },
+  inputs: { goal: "fix it" },
   nodes: [
     { nodeId: "collect", state: "completed", output: LONG, outputTruncated: false },
     { nodeId: "look__assemble", state: "completed", output: ASSEMBLED },
@@ -40,20 +40,24 @@ const run = (over: Partial<Run> = {}): Run => ({
   ],
   ...over,
 });
-const event = (s: number, step: string, e: Record<string, unknown>): Row => ({ type: "provider_event", ts: at(s), step, event: e });
-const rows = (middle: Row[]): Row[] => [
-  { type: "workflow_start", ts: at(0) },
-  { type: "node_start", ts: at(0), step: "collect" },
-  { type: "exec_output", ts: at(1), step: "collect" },
-  { type: "node_complete", ts: at(1), step: "collect" },
-  { type: "node_start", ts: at(1), step: "look__assemble" },
-  { type: "exec_output", ts: at(1), step: "look__assemble" },
-  { type: "node_complete", ts: at(1), step: "look__assemble" },
-  { type: "node_start", ts: at(2), step: "look__run" },
-  ...middle,
-  { type: "node_complete", ts: at(9), step: "look__run" },
-  { type: "workflow_complete", ts: at(9), cost_usd: 0.5 },
-];
+// 見本の記録の行。nested を書かない行は、繰り返しと fan-out の外の行。
+type Line = Omit<Row, "nested"> & { nested?: boolean };
+const lines = (list: Line[]): Row[] => list.map((row) => ({ nested: false, ...row }));
+const event = (s: number, step: string, e: Record<string, unknown>): Line => ({ type: "provider_event", ts: at(s), step, event: e });
+const rows = (middle: Line[]): Row[] =>
+  lines([
+    { type: "workflow_start", ts: at(0) },
+    { type: "node_start", ts: at(0), step: "collect" },
+    { type: "exec_output", ts: at(1), step: "collect" },
+    { type: "node_complete", ts: at(1), step: "collect" },
+    { type: "node_start", ts: at(1), step: "look__assemble" },
+    { type: "exec_output", ts: at(1), step: "look__assemble" },
+    { type: "node_complete", ts: at(1), step: "look__assemble" },
+    { type: "node_start", ts: at(2), step: "look__run" },
+    ...middle,
+    { type: "node_complete", ts: at(9), step: "look__run" },
+    { type: "workflow_complete", ts: at(9), cost_usd: 0.5 },
+  ]);
 const answer = (s: number, value: unknown) => event(s, "look__run", { type: "tool_call", toolCallId: `so${s}`, name: "StructuredOutput", rawInput: value });
 
 test("成功した実行: 箱ごとに出来事を並べ、AI に渡した文を、実行の値で切らずに組み直す", () => {
@@ -87,7 +91,7 @@ const refs = (tl: ReturnType<typeof timeline>, step = 1) => {
   return prompt?.k === "prompt" ? prompt.parts.filter((p) => "ref" in p && p.ref !== "$assemble.output.prompt") : [];
 };
 test("記録の側で切れた値には印を付け、渡されなかった入力には、定義の既定の値を入れる", () => {
-  const cut = run({ metadata: {}, nodes: [{ nodeId: "collect", state: "completed", output: "tail", outputTruncated: true }, ...run().nodes.slice(1)] });
+  const cut = run({ inputs: undefined, nodes: [{ nodeId: "collect", state: "completed", output: "tail", outputTruncated: true }, ...run().nodes.slice(1)] });
   expect(refs(timeline(repo, "r", cut, rows([])))).toEqual([
     { ref: "$INPUTS.goal", text: "by default" },
     { ref: "$collect.output", text: "tail", truncated: true },
@@ -99,7 +103,7 @@ test("記録から分からない物は、空や「使わなかった」にせ�
     "weapons/w.yaml",
     readFileSync(join(repo, "weapons/w.yaml"), "utf8").replace(' { default: "by default" }', " {}").replace("diff $collect.output", "diff $collect.output.files in $ARTIFACTS_DIR"),
   );
-  const cut = run({ metadata: {}, nodes: [{ nodeId: "collect", state: "completed", output: '{"fi', outputTruncated: true }] }); // look__run の出力も無い
+  const cut = run({ inputs: undefined, nodes: [{ nodeId: "collect", state: "completed", output: '{"fi', outputTruncated: true }] }); // look__run の出力も無い
   const tl = timeline(repo, "r", cut, rows([answer(8, ANSWER)]));
   expect(refs(tl)).toEqual([
     { ref: "$INPUTS.goal", missing: true },
@@ -109,26 +113,25 @@ test("記録から分からない物は、空や「使わなかった」にせ�
   expect(tl.steps[1]?.items.at(-1)).toEqual({ t: 8000, k: "answer", value: ANSWER }); // 使ったかは決められない
   const none = timeline(repo, "r", run({ nodes: [] }), rows([]));
   expect(none.steps[0]?.items).toEqual([{ t: 1000, k: "out", missing: true }]);
-  expect(timeline(repo, "r", run(), []).started).toBeUndefined();
 });
 
 test("取り込んだステップは、返すノードが済んだときに済み、返すノードが飛ばされたら飛ばしになる", () => {
   const head = rows([]).slice(0, 7); // look__assemble が済むまで
-  const look = (more: Row[]) => timeline(repo, "r", run({ status: "running" }), [...head, ...more]).steps[1];
+  const look = (more: Line[]) => timeline(repo, "r", run({ status: "running" }), lines([...head, ...more])).steps[1];
   expect(look([])).toMatchObject({ state: "running", from: 1000 });
   expect(look([{ type: "node_skipped", ts: at(2), step: "look__run", cause: { kind: "when" } }])).toMatchObject({ state: "skipped", from: 1000 });
   expect(look([{ type: "node_error", ts: at(2), step: "look__run", error: "boom" }])).toMatchObject({ state: "failed", from: 1000, to: 2000 });
 });
 
 test("失敗した実行: 失敗した箱と、飛ばされた箱と、失敗の訳を出す", () => {
-  const failed: Row[] = [
+  const failed = lines([
     { type: "workflow_start", ts: at(0) },
     { type: "node_start", ts: at(0), step: "collect" },
     { type: "node_error", ts: at(1), step: "collect", error: "exit 1: BASE_BRANCH is not set" },
     { type: "node_skipped", ts: at(1), step: "look__assemble", cause: { kind: "upstream_failed", origin: "collect" } },
     { type: "node_skipped", ts: at(1), step: "look__run", cause: { kind: "upstream_failed", origin: "collect" } },
     { type: "workflow_error", ts: at(1), error: "node collect failed" },
-  ];
+  ]);
   const tl = timeline(repo, "r2", run({ status: "failed", nodes: [{ nodeId: "collect", state: "failed" }] }), failed);
   expect(tl.failure).toBe("node collect failed");
   expect(tl.steps.map((s) => [s.id, s.state])).toEqual([
@@ -175,7 +178,7 @@ test("サブエージェントのある実行: 頼みと返事を対にし、返
 test("記録の長い空白を 1 行にまとめる", () => {
   const items = timeline(repo, "r", run(), rows([answer(8, ANSWER)])).steps[1]?.items ?? [];
   expect(items.map((item) => item.k)).toEqual(["system", "prompt", "answer"]);
-  const long = timeline(repo, "r", run(), [...rows([]).slice(0, -2), { type: "node_complete", ts: at(30), step: "look__run" }]).steps[1]?.items ?? [];
+  const long = timeline(repo, "r", run(), lines([...rows([]).slice(0, -2), { type: "node_complete", ts: at(30), step: "look__run" }])).steps[1]?.items ?? [];
   expect(long.at(-1)).toEqual({ t: 2001, k: "wait", d: 28000 });
 });
 
@@ -199,16 +202,16 @@ test("やり直しと、ツールの失敗と、知らない AI のツールを�
 });
 
 // 止める所。定義を変える物（define）は、一時のリポジトリの YAML を書き換える。
-const STOPS: { name: string; define?: () => void; rows: Row[]; status?: string; error: string }[] = [
+const STOPS: { name: string; define?: () => void; rows: Line[]; status?: string; error: string }[] = [
   { name: "今の定義に無いノードの記録", rows: [{ type: "node_start", ts: at(0), step: "gone" }], error: "node gone, which the current definition (weapons/w.yaml) does not have" },
   {
     name: "繰り返しの中の記録",
-    rows: [{ type: "node_start", ts: at(0), step: "collect", execution: { invocation: { loopPath: [{ group: "g" }] } } }],
+    rows: [{ type: "node_start", ts: at(0), step: "collect", nested: true }],
     error: "node collect ran in a loop or a fan-out",
   },
   {
     name: "fan-out の中の記録",
-    rows: [{ type: "node_start", ts: at(0), step: "collect", execution: { invocation: { fanOutPath: [{ index: 0 }] } } }],
+    rows: [{ type: "node_start", ts: at(0), step: "collect", nested: true }],
     error: "node collect ran in a loop or a fan-out",
   },
   {
@@ -233,17 +236,23 @@ const STOPS: { name: string; define?: () => void; rows: Row[]; status?: string; 
 for (const stop of STOPS)
   test(`黙って落とさずに止める: ${stop.name}`, () => {
     stop.define?.();
-    expect(() => timeline(repo, "r", run(), stop.rows)).toThrow(stop.error);
+    expect(() => timeline(repo, "r", run(), lines(stop.rows))).toThrow(stop.error);
   });
 
 test("Archon の出力は、境目で形を確かめて読み、違えば止める", () => {
   const changed = "Archon's output changed";
-  expect(readRun(JSON.stringify({ ...run(), extra: 1 }))).toMatchObject(run());
+  const { inputs, ...rest } = run();
+  expect(readRun(JSON.stringify({ ...rest, metadata: { inputs }, extra: 1 }))).toMatchObject(run()); // 実行に渡した入力は、metadata.inputs から平らにする
   expect(() => readRun("not json")).toThrow(changed);
   expect(() => readRun(JSON.stringify({ workflow_name: "w", status: "completed", nodes: [{ id: "x" }] }))).toThrow(changed);
-  const lines = rows([]).map((row) => JSON.stringify({ ...row, seq: 0 }));
-  expect(readRows(lines.join("\n"))).toEqual(rows([]));
-  expect(() => readRows("")).toThrow(changed); // 空の記録を、済んだ実行に見せない
-  expect(() => readRows(lines.slice(1).join("\n"))).toThrow(changed);
-  expect(() => readRows(`${lines[0]}\n{"type":"node_start"}`)).toThrow(changed);
+  const raw = (list: Row[]) => list.map(({ nested: _, ...row }) => JSON.stringify({ ...row, seq: 0 }));
+  const text = raw(rows([]));
+  expect(readRows(text.join("\n"))).toEqual(rows([]));
+  // 繰り返しか fan-out の中の行は、nested にする（空の並びは、外の行）
+  const inner = (invocation: unknown) => readRows(raw(rows([{ type: "node_start", ts: at(2), step: "look__run", execution: { invocation } } as Line])).join("\n"))[8]?.nested;
+  expect([inner({ loopPath: [{ group: "g" }] }), inner({ fanOutPath: [{ index: 0 }] }), inner({ loopPath: [], fanOutPath: [] })]).toEqual([true, true, false]);
+  // 始まりの行の無い記録は読まない（空の記録を、済んだ実行に見せない。再生の始まりの時刻は、この行から引く）
+  expect(() => readRows("")).toThrow(changed);
+  expect(() => readRows(text.slice(1).join("\n"))).toThrow(changed);
+  expect(() => readRows(`${text[0]}\n{"type":"node_start"}`)).toThrow(changed);
 });

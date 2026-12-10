@@ -24,6 +24,7 @@ test("ページのデータは、記録の字が入れ物を閉じず、ホー�
     workflow: "w",
     run: "r",
     status: "completed",
+    started: "2026-12-09T00:00:00.000Z",
     total: 0,
     steps: [{ id: "s", deps: [], kind: "exec", state: "done", from: 0, to: 0, items: [{ t: 0, k: "out", text: `</script><b>${homedir()}/x` }] }],
   };

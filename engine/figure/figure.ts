@@ -23,8 +23,13 @@ export const FLOWS = "docs/flows"; // 図の置き場。中身は全部ここで
 // ワークフローかステップの YAML 1 枚のうち、読む所。inputs は、入力の名前と宣言（default は、渡されなかったときの値）。returns は、結果を返すワークフローとステップだけが書く。
 export type Node = Record<string, unknown> & { id: string; depends_on?: string[]; include?: string; workflow?: string; with?: Record<string, unknown> };
 export type Doc = { inputs?: Record<string, { default?: unknown } | null>; returns?: string; nodes: Node[] };
-// 定義の YAML を 1 枚読む。file は、repo の根からのパス。
-export const readDoc = (repo: string, file: string): Doc => Bun.YAML.parse(readFileSync(join(repo, file), "utf8")) as Doc;
+// 定義の YAML を 1 枚読む。file は、repo の根からのパス。ワークフローとステップの置き場のパスは、ここだけで組む。
+const readDoc = (repo: string, file: string): Doc => Bun.YAML.parse(readFileSync(join(repo, file), "utf8")) as Doc;
+export const workflowFile = (name: string) => `${PLACE.workflow}/${name}.yaml`;
+export const readWorkflow = (repo: string, name: string): Doc => readDoc(repo, workflowFile(name));
+export const readStep = (repo: string, include: string): Doc => readDoc(repo, `${PLACE.step}/${include}.yaml`);
+// AI のノード（prompt: を持つ物）か。
+export const isAi = (node: Node): node is Node & { prompt: string } => typeof node.prompt === "string";
 type Card = { w: number; h: number; draw: (x: number, y: number, h: number) => string; dialog?: { id: string; html: string } }; // draw の h は、配置で決まった高さ（揃えて伸ばしたカードが使う）。dialog は、HTML 版でカードを押すと開く中身と、その名前
 export type Point = { x: number; y: number };
 type Aliases = Record<string, Record<string, string>>;
@@ -45,6 +50,10 @@ const COLOR: Record<keyof typeof KINDS, { tint: string; deep: string }> = {
 // 色の決まり。図と HTML で同じ物を使う。
 export const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5", bg: "#f8fafc" }; // bg は、図の地の色
 export const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
+// 色（INK）を CSS の変数にした宣言。流れの図の HTML と、再生のページが、:root に入れる。
+export const VARS = Object.entries(INK)
+  .map(([name, color]) => `--${name}:${color}`)
+  .join(";");
 const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
 const HEAD = 92; // SVG 版の、頭の見出しの高さ
@@ -84,9 +93,7 @@ const frame = (x: number, y: number, w: number, h: number, id: string, workflow:
 // ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚に描く。
 // AI に渡る文は、つなぐコードを呼んで作る。repo は、部品を読む根。passed は、ワークフローの YAML が、このステップの入力に渡す値（取り込むノードの with:）。
 function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: string, passed: Record<string, unknown>): Card {
-  const ai = doc.nodes.find((node) => typeof node.prompt === "string") as
-    | (Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: string; skills?: string[]; plugins?: string[] })
-    | undefined;
+  const ai = doc.nodes.find(isAi) as (Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: string; skills?: string[]; plugins?: string[] }) | undefined;
   const assemble = doc.nodes.find((node) => typeof node.script === "string") as (Node & { script: string; with: Record<string, string[]> }) | undefined;
   if (ai === undefined || assemble === undefined) throw new Error(`${step}: AI のノードと、部品を並べるスクリプトのノードが無い`);
   if (assemble.script !== "assemble") throw new Error(`${step}: 部品を並べるスクリプトが ${assemble.script}。図が範囲を出せるのは、つなぐコード（assemble）だけ。engine/figure/figure.ts を広げる`);
@@ -221,9 +228,7 @@ const LAYOUT = {
 };
 
 // HTML 版の CSS。決まりは style.ts に書き、ここは、色（INK）と字体（FONT）を変数にして 1 度だけ渡す。
-const CSS = `:root{${Object.entries(INK)
-  .map(([name, color]) => `--${name}:${color}`)
-  .join(";")};--font:${FONT}}${STYLE}`;
+const CSS = `:root{${VARS};--font:${FONT}}${STYLE}`;
 // 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。載せた箱の線の矢じり（LIT）は、HTML 版だけに入れる。
 const DEFS =
   `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#cbd5e1"/></marker>` +
@@ -242,7 +247,6 @@ export type Figure = { workflow: string; w: number; h: number; frames: Frame[]; 
 // repo のワークフロー 1 本の、カードと、配置の道具に渡す箱と線（位置はまだ無い）。
 // ワークフローとステップの YAML に、図にしていないキーや、無い物の名指しがあれば、止める。
 function compose(repo: string, workflow: string): { cards: Map<string, Card>; frames: Map<string, string>; steps: ElkNode[]; laid: ElkNode } {
-  const read = (file: string) => readDoc(repo, file);
   const aliases = (Bun.YAML.parse(readFileSync(join(repo, "aliases.yaml"), "utf8")) as { aliases: Aliases }).aliases;
   const cards = new Map<string, Card>();
   const frames = new Map<string, string>(); // 枠の id と、呼んだワークフローの名前
@@ -251,9 +255,9 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
   // 1 本のワークフローの段を足し、入口の段と、親へ返す段（returns）を返す。呼んだワークフローは、枠の中に同じく足す。
   const add = (name: string, prefix: string, calling: string[]): { nodes: ElkNode[]; entries: string[]; exit?: string } => {
     if (calling.includes(name)) throw new Error(`${[...calling, name].join(" → ")}: ワークフローの呼び出しが輪になっている`);
-    const file = `${PLACE.workflow}/${name}.yaml`;
+    const file = workflowFile(name);
     if (!existsSync(join(repo, file))) throw new Error(`${calling.at(-1)}: 呼んだワークフロー ${name}（${file}）が無い`);
-    const doc = read(file);
+    const doc = readWorkflow(repo, name);
     const nodes: ElkNode[] = [];
     const exits: Record<string, string> = {}; // 段の id と、そこから線が出る箱。箱に入る線は、いつもその段の箱（prefix + id）に入る
     for (const node of doc.nodes) {
@@ -269,7 +273,7 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
       }
       let card: Card;
       if (typeof node.include === "string") {
-        card = stepCard(id, node.include, read(`${PLACE.step}/${node.include}.yaml`), aliases, repo, (node.with ?? {}) as Record<string, unknown>);
+        card = stepCard(id, node.include, readStep(repo, node.include), aliases, repo, (node.with ?? {}) as Record<string, unknown>);
       } else if (typeof node.script === "string") {
         card = scriptCard(id, node.script);
       } else throw new Error(`${name} の ${node.id}: 図にしていない種類のノード。engine/figure/figure.ts を広げる`);
@@ -288,7 +292,7 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
     const entries = doc.nodes.filter((node) => (node.depends_on ?? []).length === 0).map((node) => `${prefix}${node.id}`);
     return { nodes, entries, exit: doc.returns === undefined ? undefined : exit(doc.returns, "returns") };
   };
-  const doc = read(`${PLACE.workflow}/${workflow}.yaml`);
+  const doc = readWorkflow(repo, workflow);
   const top = add(workflow, "", []);
   // 入力と、返す物のラベル。返す物は、returns を書いたワークフローにだけ出す。
   // 頭の札は「開始」。線は、前を待たずに動き出す段へ引く（入力の値の行き先ではない。値をどの段が使うかは、段の開いた文に $INPUTS.<名前> で出る）。入力の名前は、札に添える。
@@ -366,9 +370,9 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
 // 外す条件: 図を使う所でも配置の道具が動くようになったとき（配置の道具を dev/ の外で入れる決定をしたときなど）か、控えから位置を読む物が無くなったとき。
 export type Placed = Omit<Figure, "boxes"> & { boxes: Spot[] };
 type Spot = Omit<Box, "card"> & { w: number }; // 箱 1 つの位置と大きさ
-// 箱から、カードの中身を除き、幅を足す（控えと、図の上に重ねる物に渡す形）。
-export const spot = ({ id, x, y, h, card }: Box): Spot => ({ id, x, y, w: card.w, h });
-const placed = (figure: Figure): string => `${JSON.stringify({ ...figure, boxes: figure.boxes.map(spot) } satisfies Placed, null, 2)}\n`;
+// 組んだ図から、箱のカードの中身を除き、幅を足す（控えと、図の上に重ねる物に渡す形）。
+export const toPlaced = (figure: Figure): Placed => ({ ...figure, boxes: figure.boxes.map(({ id, x, y, h, card }) => ({ id, x, y, w: card.w, h })) });
+const placed = (figure: Figure): string => `${JSON.stringify(toPlaced(figure), null, 2)}\n`;
 
 // repo のワークフロー 1 本を、組んだ位置の控えから組む。カードは YAML から作り、位置は控えから引く（配置の道具を使わない）。
 // 控えは、YAML から組む物と 1 対 1 で合うときだけ使う（箱の id が重なりなく同じ、幅が同じで高さが下回らない、呼んだワークフローの枠が同じ、線が数も含めて同じ）。合わなければ止める。
@@ -393,27 +397,14 @@ export function load(repo: string, workflow: string): Figure {
   } catch {
     throw new Error(stale);
   }
-  const same = (have: string[], want: string[]) => have.length === want.length && new Set(have).size === have.length && have.every((x) => want.includes(x));
+  // 箱、枠、線を、並べ替えてつないだ字で比べる（YAML から組む側の箱と枠の id は重ならないので、控えの側の重なりも、ここで違いになる）
+  const key = (xs: Iterable<string>) => [...xs].sort().join("\n");
   if (
-    !same(
-      stored.boxes.map((b) => b.id),
-      [...cards.keys()],
-    )
+    key(stored.boxes.map((b) => b.id)) !== key(cards.keys()) ||
+    key(stored.frames.map((f) => `${f.id} ${f.workflow}`)) !== key([...frames].map(([id, called]) => `${id} ${called}`)) ||
+    key(stored.edges.map((e) => `${e.from} ${e.to}`)) !== key((laid.edges ?? []).map((e) => `${e.sources[0] ?? ""} ${e.targets[0] ?? ""}`))
   )
     throw new Error(stale);
-  if (
-    !same(
-      stored.frames.map((f) => `${f.id} ${f.workflow}`),
-      [...frames].map(([id, called]) => `${id} ${called}`),
-    )
-  )
-    throw new Error(stale);
-  const links = (list: { from: string; to: string }[]) =>
-    list
-      .map((e) => `${e.from} ${e.to}`)
-      .sort()
-      .join("\n");
-  if (links(stored.edges) !== links((laid.edges ?? []).map((e) => ({ from: e.sources[0] ?? "", to: e.targets[0] ?? "" })))) throw new Error(stale);
   const boxes = stored.boxes.map(({ id, x, y, w, h }) => {
     const card = cards.get(id);
     if (card === undefined || card.w !== w || h < card.h) throw new Error(stale);

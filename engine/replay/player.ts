@@ -5,10 +5,10 @@
 // 再生は時刻に比例させず、出来事ごとに進める。記録の無い間は縮め、発言の所では字数に応じて止まる。箱の位置と線の道筋は、ページに埋めたデータ（流れの図を組む関数の返す値）から引く。図の SVG から読むのは、大きさ（viewBox）だけである。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
-import type { Edge, Placed, Point } from "../figure/figure";
+import type { Placed, Point } from "../figure/figure";
 import type { Item, Piece, Step, Timeline } from "./timeline";
 
-export type Data = { timeline: Timeline; boxes: Placed["boxes"]; edges: Edge[] };
+export type Data = { timeline: Timeline; figure: Placed };
 
 export function player(): void {
   // ---- 再生の速さ。1 か所にまとめる ----
@@ -66,12 +66,7 @@ export function player(): void {
   // ---- ステップの、画面の上の状態 ----
   type Mode = "wait" | "run" | "done" | "fail" | "skip";
   type View = Step & {
-    box?: { x: number; y: number; w: number; h: number };
-    veil?: Element;
-    glow?: Element;
-    pill?: Element;
-    pillBox?: Element;
-    pillText?: Element;
+    fig?: { box: { x: number; y: number; w: number; h: number }; veil: Element; glow: Element; pill: Element; pillBox: Element; pillText: Element }; // 図の上の部品。図に箱の無いステップには無い
     tag?: HTMLElement; // 縮めたときに箱に重ねる名前の札
     row: HTMLElement;
     bar?: HTMLElement;
@@ -85,21 +80,21 @@ export function player(): void {
   const steps: View[] = TL.steps.map((s) => ({ ...s, row: make("div"), seen: [], line: "", answered: false, mode: "wait", asks: s.items.filter((it) => it.k === "ask") }));
   const byId = new Map(steps.map((s) => [s.id, s]));
   const receivers = (n: View) => steps.filter((m) => m.deps.includes(n.id));
+  // 失敗したステップは、何も渡していない（渡した先を書かず、入力が届いた数に数えず、線の上も渡らない）
+  const delivers = (n: View) => n.state !== "failed";
   const SPOKEN = new Set(["say", "reply", "ask", "skill", "answer", "out", "prompt", "system", "error"]);
   let moved = false;
   let hover: View | null = null; // 一覧の行か図の点の上にマウスがあるステップ。行と点の両方を光らせる
 
   // ---- 図: 箱の位置はデータから引き、状態の層を、図の上に重ねる ----
-  for (const b of DATA.boxes) {
+  for (const b of DATA.figure.boxes) {
     const n = byId.get(b.id);
     if (n === undefined) continue;
     const box = { x: b.x, y: b.y, width: b.w, height: b.h, rx: 14 };
-    n.box = b;
-    n.veil = shape("rect", { ...box, class: "veil" }, over);
-    n.glow = shape("rect", { ...box, class: "glow" }, over);
-    n.pill = shape("g", { class: "pill" }, over);
-    n.pillBox = shape("rect", { height: 22, rx: 11 }, n.pill);
-    n.pillText = shape("text", { y: 15.5, "text-anchor": "middle" }, n.pill);
+    const veil = shape("rect", { ...box, class: "veil" }, over);
+    const glow = shape("rect", { ...box, class: "glow" }, over);
+    const pill = shape("g", { class: "pill" }, over);
+    n.fig = { box: b, veil, glow, pill, pillBox: shape("rect", { height: 22, rx: 11 }, pill), pillText: shape("text", { y: 15.5, "text-anchor": "middle" }, pill) };
     const hit = shape("rect", { ...box, class: "hit" }, over);
     shape("title", {}, hit).textContent = n.id;
     hit.addEventListener("click", () => {
@@ -211,6 +206,12 @@ export function player(): void {
   // サブエージェントの色は、ほかの意味の色（藍はワークフロー、緑は答え、琥珀は入れた値、灰青は AI）を避ける
   const HUES = ["#0891b2", "#c026d3", "#be123c", "#0284c7", "#db2777"];
   type Agent = { num: string; c: string; name: string };
+  // 番号の丸。色（--c）は、丸に置く
+  const disc = (a: { num: string; c: string }) => {
+    const d = make("span", "disc", a.num);
+    d.style.setProperty("--c", a.c);
+    return d;
+  };
   const sub = (n: View, id: string): Agent => {
     const i = n.asks.findIndex((it) => it.id === id);
     const it = n.asks[i];
@@ -227,6 +228,8 @@ export function player(): void {
     }
     return open.map((id) => sub(n, id).num);
   };
+  // 記録の無い間の字。who は、返事を待っているサブエージェントの番号
+  const waiting = (who: string) => (who === "" ? "no log entries" : `waiting for ${who}`);
   const oneLine = (n: View, it: Item): string | null => {
     if (it.k === "say") return "message";
     if (it.k === "system" || it.k === "prompt") return `received its ${it.k}`;
@@ -235,16 +238,17 @@ export function player(): void {
     if (it.k === "reply") return `← reply ${sub(n, it.id).num}`;
     if (it.k === "answer") return `answer${count(it.value) === "" ? "" : `: ${count(it.value)}`}`;
     if (it.k === "tool") return `${typeof it.who === "string" ? "" : `${sub(n, it.who.sub).num} `}tool ${it.name}`;
-    if (it.k === "wait") return pending(n, it.t).length > 0 ? `waiting for ${pending(n, it.t).join("")}` : "no log entries";
+    if (it.k === "wait") return waiting(pending(n, it.t).join(""));
     if (it.k === "out") return "output";
     if (it.k === "error") return "failed";
     if (it.k === "skipped") return "skipped";
     return null;
   };
   // 組み直した文: 定義に書いた字はそのまま、値の記号は、その名前の札の下に中身を出す。空の塊は作らない。値の直前の、見出しだけの字は、その値の塊へ移す。
-  // ほかのステップから入れた形のある値（data）だけ、色を変える。jump は、その値の塊を飛び先に足す。
-  const parts = (list: Piece[], jump?: (ref: string, node: Element) => void) => {
+  // ほかのステップから入れた形のある値（data）だけ、色を変える。refs は、その値の塊（飛び先に足す物）と、その記号。
+  const parts = (list: Piece[]) => {
     const box = make("div", "parts");
+    const refs: [string, Element][] = [];
     let lead = "";
     list.forEach((p, i) => {
       if (!("ref" in p)) {
@@ -269,12 +273,13 @@ export function player(): void {
       d.append(h);
       if (lead.trim() !== "") d.append(md(lead.trim()));
       lead = "";
-      if ("value" in p) jump?.(p.ref, d);
-      if ("value" in p) d.append(value(p.value));
-      else if ("text" in p) d.append(md(p.text));
+      if ("value" in p) {
+        refs.push([p.ref, d]);
+        d.append(value(p.value));
+      } else if ("text" in p) d.append(md(p.text));
       box.append(d);
     });
-    return box;
+    return { box, refs };
   };
   // 飛び先の一覧の札と、その飛び先。いま読んでいる所の札を探すのに使う
   const targets = new WeakMap<Element, Element>();
@@ -284,7 +289,7 @@ export function player(): void {
   const bubble = (n: View, it: Item, fresh: boolean): Element | undefined => {
     const add = <T extends Element>(node: T) => {
       if (fresh) node.classList.add("new");
-      thread.querySelector(".hint")?.remove();
+      if (thread.firstElementChild?.classList.contains("hint")) thread.firstElementChild.remove(); // show が、空の列にだけ出す
       thread.append(node);
       return node;
     };
@@ -317,8 +322,7 @@ export function player(): void {
       if (e === undefined) {
         const made = make("span", "ent");
         made.dataset.num = s.num;
-        made.style.setProperty("--c", s.c);
-        made.append(make("span", "disc", s.num), make("span", "", s.name));
+        made.append(disc(s), make("span", "", s.name));
         items.append(made);
         e = made;
       }
@@ -342,9 +346,8 @@ export function player(): void {
       m.append(av, b);
       return add(m);
     };
-    // 失敗したステップは、何も渡していないので、渡した先を書かない
     const handed = () => {
-      const to = n.state === "failed" ? [] : receivers(n).map((m) => m.id);
+      const to = delivers(n) ? receivers(n).map((m) => m.id) : [];
       return to.length > 0 ? `→ handed to ${to.join(", ")}` : "";
     };
     switch (it.k) {
@@ -353,22 +356,23 @@ export function player(): void {
         const g = last instanceof HTMLElement && last.classList.contains("tools") ? last : add(make("div", "tools"));
         // 表の 1 行: 呼んだ者の印、道具、引数、時刻。引数がパスなら、フォルダを薄く、ファイル名を濃く
         const row = make("div");
+        // key は、呼んだ者を見分ける字。同じ者が続く行は、丸の代わりに縦の線にする
         let who: HTMLElement;
+        let key: string;
         if (typeof it.who !== "string") {
           const s = sub(n, it.who.sub);
-          who = make("span", "disc", s.num);
-          who.style.setProperty("--c", s.c);
+          who = disc(s);
           who.title = s.name;
+          key = it.who.sub;
         } else if (it.who === "unsure") {
-          who = make("span", "disc", "?");
-          who.style.setProperty("--c", "#94a3b8");
+          who = disc({ num: "?", c: "#94a3b8" });
           who.title = "A sub-agent was running. The log does not say whose call this is.";
+          key = "?";
         } else {
           who = make("span", "disc ai", "AI");
           who.title = n.id;
+          key = "AI";
         }
-        // 同じ者が続く行は、丸の代わりに縦の線にする
-        const key = typeof it.who !== "string" ? it.who.sub : it.who === "unsure" ? "?" : "AI";
         if (g.dataset.last === key) who.classList.add("rep");
         g.dataset.last = key;
         const arg = make("span", "arg");
@@ -390,15 +394,16 @@ export function player(): void {
       case "fail":
         return add(make("div", "notice", `tool failed: ${it.text}`));
       case "system": {
-        const m = msg("wf", "W", "Workflow", "", ["sent systemPrompt (rebuilt)"], parts(it.parts));
+        const m = msg("wf", "W", "Workflow", "", ["sent systemPrompt (rebuilt)"], parts(it.parts).box);
         jump("Sent", "systemPrompt", m);
         return m;
       }
       case "prompt": {
-        // 値の塊の札は、prompt の札の後ろに並べるので、通を先に作ってから中身を入れる
-        const m = msg("wf", "W", "Workflow", "", ["sent prompt (rebuilt)"], make("div"));
+        // 値の塊の札は、prompt の札の後ろに並べる
+        const { box, refs } = parts(it.parts);
+        const m = msg("wf", "W", "Workflow", "", ["sent prompt (rebuilt)"], box);
         jump("Sent", "prompt", m);
-        m.querySelector(".body")?.replaceChildren(parts(it.parts, (ref, d) => jump("Sent", ref, d, "ref")));
+        for (const [ref, d] of refs) jump("Sent", ref, d, "ref");
         return m;
       }
       case "say":
@@ -410,9 +415,7 @@ export function player(): void {
       }
       case "ask": {
         const s = sub(n, it.id);
-        const disc = make("span", "disc", s.num);
-        disc.style.setProperty("--c", s.c);
-        const m = msg("call", "AI", "AI", "", ["asks ", disc, " ", txt("to", s.name)], md(it.text));
+        const m = msg("call", "AI", "AI", "", ["asks ", disc(s), " ", txt("to", s.name)], md(it.text));
         agentJump(s, "ask", m);
         return m;
       }
@@ -447,7 +450,8 @@ export function player(): void {
         const nth = all.indexOf(it) + 1;
         const old = all.length > 1 && it.used === false;
         const which = all.length > 1 ? `${nth} of ${all.length}${it.used === undefined ? "" : ` · ${it.used ? "used" : "replaced"}`}` : "";
-        const to = old || n.state === "failed" ? "" : handed() === "" ? "→ returned by the workflow" : handed();
+        const given = handed();
+        const to = old || !delivers(n) ? "" : given === "" ? "→ returned by the workflow" : given;
         const text = [[which, count(it.value)].filter((x) => x !== "").join(" · "), to].filter((x) => x !== "").join(" ");
         const m = msg(`answer${old ? " replaced" : ""}`, "AI", "AI", "ANSWER", [text], value(it.value));
         if (all.length > 1) {
@@ -534,8 +538,7 @@ export function player(): void {
   const apply = ({ n, it }: { n: View; it: Item }, fresh: boolean) => {
     n.seen.push(it);
     n.line = oneLine(n, it) ?? n.line;
-    // 失敗したステップは、何も渡していないので、入力が届いた数に数えず、線の上も渡らない
-    if ((it.k === "answer" || it.k === "out") && n.state !== "failed") {
+    if ((it.k === "answer" || it.k === "out") && delivers(n)) {
       n.answered = true;
       if (fresh && playing) fly(n);
     }
@@ -565,7 +568,7 @@ export function player(): void {
   };
   const fly = (n: View) => {
     for (const to of receivers(n)) {
-      const edge = DATA.edges.find((e) => e.from === n.id && e.to === to.id);
+      const edge = DATA.figure.edges.find((e) => e.from === n.id && e.to === to.id);
       if (edge === undefined) continue;
       const c = make("div", "chip", "output");
       world.append(c);
@@ -586,13 +589,20 @@ export function player(): void {
       return true;
     });
   };
-  const stateText = (n: View) =>
-    n.mode === "wait" ? "waiting" : n.mode === "skip" ? "skipped" : n.mode === "run" ? `● ${clock(T - (n.from ?? 0))}` : `${n.mode === "fail" ? "✕" : "✓"} ${span((n.to ?? 0) - (n.from ?? 0))}`;
-  const show = (n: View) => {
-    shown = n;
+  // 状態の字。一覧の行と右の列の見出しは stateText、図の箱の札と縮めた図の名前の札は badge（待っている間は、届いた入力の数）
+  const elapsed = (n: View) => clock(T - (n.from ?? 0));
+  const mark = (n: View) => (n.mode === "fail" ? "✕" : "✓");
+  const stateText = (n: View) => (n.mode === "wait" ? "waiting" : n.mode === "skip" ? "skipped" : n.mode === "run" ? `● ${elapsed(n)}` : `${mark(n)} ${span((n.to ?? 0) - (n.from ?? 0))}`);
+  const badge = (n: View) => (n.mode === "wait" ? `${n.deps.filter((d) => byId.get(d)?.answered).length}/${n.deps.length}` : n.mode === "run" ? elapsed(n) : n.mode === "skip" ? "skip" : mark(n));
+  // 会話の列と、飛び先の一覧を空にする
+  const clear = () => {
     thread.textContent = "";
     jumps.textContent = "";
     lulls.length = 0;
+  };
+  const show = (n: View) => {
+    shown = n;
+    clear();
     need("#tName").textContent = n.id;
     for (const it of n.seen) bubble(n, it, false);
     if (n.seen.length === 0) thread.append(make("div", "hint", "Nothing from this step yet."));
@@ -671,6 +681,15 @@ export function player(): void {
     if (answer !== undefined && n.mode !== "run") land(answer);
     label();
   };
+  // paint が毎回書く所
+  const out = {
+    state: need("#tState"),
+    live: need("#live"),
+    cost: need("#cost"),
+    clock: need("#clock"),
+    headline: need<HTMLElement>("#headline"),
+    past: need<HTMLElement>("#past"),
+  };
   const paint = () => {
     let live = 0;
     for (const n of steps) {
@@ -701,29 +720,28 @@ export function player(): void {
                 .map((x) => x.replace(/ /g, "\u00a0"))
                 .join(" · ");
       if (state !== undefined) state.textContent = n.mode === "wait" ? "" : stateText(n);
-      if (n.veil === undefined) continue;
-      n.veil.classList.toggle("off", n.mode !== "wait" && n.mode !== "skip");
-      n.glow?.setAttribute("class", `glow ${n.mode === "wait" ? "" : n.mode}${n === shown ? " sel" : ""}${n === hover ? " hot" : ""}`);
-      const have = n.deps.filter((d) => byId.get(d)?.answered).length;
-      n.pill?.setAttribute("class", `pill ${n.mode}${n.mode === "wait" && have > 0 ? " got" : ""}`);
-      if (n.pillText !== undefined)
-        n.pillText.textContent = n.mode === "wait" ? `${have}/${n.deps.length}` : n.mode === "run" ? clock(T - (n.from ?? 0)) : n.mode === "done" ? "✓" : n.mode === "fail" ? "✕" : "skip";
+      if (n.fig === undefined) continue;
+      const { veil, glow, pill, pillText } = n.fig;
+      veil.classList.toggle("off", n.mode !== "wait" && n.mode !== "skip");
+      glow.setAttribute("class", `glow ${n.mode === "wait" ? "" : n.mode}${n === shown ? " sel" : ""}${n === hover ? " hot" : ""}`);
+      pill.setAttribute("class", `pill ${n.mode}${n.mode === "wait" && n.deps.some((d) => byId.get(d)?.answered) ? " got" : ""}`);
+      pillText.textContent = badge(n);
     }
     place();
     for (const w of lulls) {
       const on = T < w.it.t + w.it.d;
-      const what = w.who === "" ? "no log entries" : `waiting for ${w.who}`;
+      const what = waiting(w.who);
       w.node.classList.toggle("live", on);
       w.node.textContent = on ? `${what} … ${span(T - w.it.t)}` : `${what} for ${span(w.it.d)}`;
     }
     // 見ているステップに、まだ出ていない通があれば、いつまでを出しているかを書く
-    need("#tState").textContent = shown === null ? "" : `${stateText(shown)}${shown.items.some((it) => it.t > T) ? `  ·  showing up to +${clock(T)}` : ""}`;
-    need("#live").textContent = String(live);
-    need("#cost").textContent = TL.cost !== undefined && T >= TL.total ? `$${TL.cost.toFixed(2)}` : "—";
-    need("#clock").textContent = `${clock(T)} / ${clock(TL.total)}`;
+    out.state.textContent = shown === null ? "" : `${stateText(shown)}${shown.seen.length < shown.items.length ? `  ·  showing up to +${clock(T)}` : ""}`;
+    out.live.textContent = String(live);
+    out.cost.textContent = TL.cost !== undefined && T >= TL.total ? `$${TL.cost.toFixed(2)}` : "—";
+    out.clock.textContent = `${clock(T)} / ${clock(TL.total)}`;
     const p = `${(V / VT) * 100}%`;
-    need<HTMLElement>("#headline").style.left = p;
-    need<HTMLElement>("#past").style.width = p;
+    out.headline.style.left = p;
+    out.past.style.width = p;
     followLabel();
   };
   // 時刻を動かす。how は、誰が動かしたか: 再生（play）、‹ msg と msg ›（step）、読み手が帯で飛んだ（jump）、ページを開いた（open）。
@@ -745,9 +763,7 @@ export function player(): void {
       for (const f of flights) f.c.remove();
       flights = [];
       shown = null;
-      thread.textContent = "";
-      jumps.textContent = "";
-      lulls.length = 0;
+      clear();
     }
     if (how === "step" || how === "jump") for (const n of steps) n.doneAt = n.to !== undefined && n.to <= t ? 0 : undefined;
     V = v;
@@ -932,7 +948,8 @@ export function player(): void {
     stage.classList.toggle("far", k < FAR.scale);
     const dots = stage.classList.contains("dots");
     for (const n of steps) {
-      if (n.box === undefined) continue;
+      if (n.fig === undefined) continue;
+      const { box, pill, pillBox, pillText } = n.fig;
       if (n.tag === undefined) {
         n.tag = make("div", "ntag");
         n.tag.title = n.id;
@@ -945,31 +962,29 @@ export function player(): void {
         stage.append(n.tag);
       }
       // 札の中には、済んでいなければ、図の札と同じ字（経過の時間か、届いた入力の数）を出す
-      const [x, y, w, h] = [ox + (n.box.x - VB.x) * k, oy + (n.box.y - VB.y) * k, n.box.w * k, n.box.h * k];
+      const [x, y, w, h] = [ox + (box.x - VB.x) * k, oy + (box.y - VB.y) * k, box.w * k, box.h * k];
       const fill = w >= FAR.fillPx && !dots;
       n.tag.className = `ntag ${n.mode}${fill ? " fill" : ""}${n === shown ? " sel" : ""}${n === hover ? " hot" : ""}`;
-      if (n.tag.lastChild !== null) n.tag.lastChild.textContent = n.mode === "done" ? "" : (n.pillText?.textContent ?? "");
+      if (n.tag.lastChild !== null) n.tag.lastChild.textContent = n.mode === "done" ? "" : badge(n);
       n.tag.style.cssText = fill ? `left:${x}px;top:${y}px;width:${w}px;height:${h}px` : `left:${x + w / 2}px;top:${y + h / 2}px`;
       if (!dots || n !== shown) n.tag.firstElementChild?.removeAttribute("style");
+      // 箱の札（経過の時間か、届いた入力の数）は、箱の右上に、縮めても読める大きさで置く
+      const pw = n.mode === "run" ? PILL.run : PILL.other;
+      const s = Math.max(1, Math.min(PILL.maxScreenPx / k, (box.w * PILL.maxOfCard) / PILL.run));
+      pillBox.setAttribute("width", String(pw));
+      pillText.setAttribute("x", String(pw / 2));
+      pill.setAttribute("transform", `translate(${box.x + box.w - pw * s - 4},${box.y - 11 * s}) scale(${s})`);
     }
     if (dots) nameDot();
-    for (const n of steps) {
-      if (n.pill === undefined || n.box === undefined) continue;
-      const w = n.mode === "run" ? PILL.run : PILL.other;
-      const s = Math.max(1, Math.min(PILL.maxScreenPx / k, (n.box.w * PILL.maxOfCard) / PILL.run));
-      n.pillBox?.setAttribute("width", String(w));
-      n.pillText?.setAttribute("x", String(w / 2));
-      n.pill.setAttribute("transform", `translate(${n.box.x + n.box.w - w * s - 4},${n.box.y - 11 * s}) scale(${s})`);
-    }
   }
   // 点だけの図で、選んだステップの点に名前を添える。上、右、左、下の順に、ほかの点を覆わない最初の所に置き、図の枠の内へ押し戻す
   function nameDot() {
     const name = shown?.tag?.firstElementChild;
-    if (shown?.box === undefined || !(name instanceof HTMLElement)) return;
-    const at = (n: View) => (n.box === undefined ? { x: 0, y: 0 } : { x: ox + (n.box.x - VB.x + n.box.w / 2) * k, y: oy + (n.box.y - VB.y + n.box.h / 2) * k });
-    const c = at(shown);
+    if (shown?.fig === undefined || !(name instanceof HTMLElement)) return;
+    const at = (b: { x: number; y: number; w: number; h: number }) => ({ x: ox + (b.x - VB.x + b.w / 2) * k, y: oy + (b.y - VB.y + b.h / 2) * k });
+    const c = at(shown.fig.box);
     const [w, h] = [name.offsetWidth, name.offsetHeight];
-    const others = steps.filter((n) => n !== shown && n.box !== undefined).map(at);
+    const others = steps.flatMap((n) => (n === shown || n.fig === undefined ? [] : [at(n.fig.box)]));
     const covers = (x: number, y: number) => others.some((o) => x < o.x + DOT + 2 && o.x - DOT < x + w + 2 && y < o.y + DOT + 2 && o.y - DOT < y + h + 2);
     const inside = ([x, y]: number[]) => [Math.min(Math.max(x ?? 0, 2), stage.clientWidth - w - 2), Math.min(Math.max(y ?? 0, 1), stage.clientHeight - h - 1)];
     const ways = [
@@ -1058,7 +1073,7 @@ export function player(): void {
   need("#status").textContent = TL.status;
   need("#status").classList.toggle("bad", TL.status !== "completed");
   need("#failure").textContent = TL.failure ?? "";
-  need("#when").textContent = TL.started === undefined ? "start time not in the run's records" : `started ${TL.started.replace("T", " ").replace(/\.\d+Z$/, " UTC")}`;
+  need("#when").textContent = `started ${TL.started.replace("T", " ").replace(/\.\d+Z$/, " UTC")}`;
   fit();
   seek(0, "open");
   setPlaying(true);
