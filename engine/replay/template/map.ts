@@ -1,18 +1,19 @@
 // 実行の再生のページの、図の部品。流れの図のカードの図を、流れの図の描く所（engine/figure/stage.ts の stageSvg）で描いて置き、箱ごとに状態を重ね、欄に合わせて縮める。ブラウザの中で動く。
 // 見た目と動きは、オーナーが選んだデザイナーの試作のまま:
 // - 箱ごとに、カードの上へ部品を重ねる: 待っている間の薄い覆い（.veil）、状態の色の縁（.glow）、右上の札（.pill。待っている間は「届いた入力の数/入力の数」、動いている間は経過の時間）、押せる所（.hit）。
-// - 図の欄の見え方は、倍率と位置の 1 組（view）だけで決め、図全体（#world）に掛けた 1 つの transform で描く。開いたときと欄の大きさが変わったときは、全体が入る値（fit）にする。
+// - 図の欄の見え方は、倍率と位置の 1 組（view）だけで決め、図全体（#world）に掛けた 1 つの transform で描く（流れの図の部品 panzoom.ts）。開いたときと欄の大きさが変わったときは、全体が入る値（fit）にする。
 //   読み手がつかむかホイールで動かしたら、その値を保ち、Fit map で全体が入る値に戻す。
 // - 縮めたとき（far）は、カードの中身を隠し、線と、箱ごとの名前の札（.ntag）を見せる。全体が入る値で、札どうしが重なるか欄からはみ出るなら、札を点だけにする（dots）。
 //   点だけのときは、選んだ箱の名前だけを、ほかの点にかからない向きに出す（aside）。
 // - 出力は、図の線の上を、渡す先の箱へ札（.chip）が渡る。
-// 見え方の計算は zoom.ts にある。ここは、計算した値を画面に当て、操作を受ける。札の字の大きさは置いた後にしか分からないので、重なりとはみ出しは、置いてから測る（crowded と aside の 2 か所）。
+// 図をつかんで動かす所と、拡大と縮小をする所は、流れの図の部品（engine/figure/panzoom.ts）に任せる。見え方の計算は zoom.ts にある。ここは、見え方が変わるたびに、図の上に重ねた物を置き直す。札の字の大きさは置いた後にしか分からないので、重なりとはみ出しは、置いてから測る（crowded と aside の 2 か所）。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
+import { fitView, panZoom } from "../../figure/panzoom";
 import { type Outline, outlineOf, type Stage, stageSvg, viewBox } from "../../figure/stage";
 import { make } from "./message";
 import { type Mode, PLAY } from "./state";
-import { FAR, fitView, PILL, pillPlace, tagPlace, type View, zoomAt } from "./zoom";
+import { FAR, FIT, PILL, pillPlace, tagPlace } from "./zoom";
 
 // 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ（一覧の行か、名前の札）、pill は右上の札の字、got は、待っている間に入力が 1 つでも届いたか（届くまで札を出さない）
 type Look = { mode: Mode; sel: boolean; hot: boolean; pill: string; got: boolean };
@@ -20,7 +21,6 @@ type Look = { mode: Mode; sel: boolean; hot: boolean; pill: string; got: boolean
 // 点だけのとき、選んだ箱の名前を出す向き: 上（""）、右、左、下の順に試す
 const SIDES = ["", "side", "lside", "under"] as const;
 type Side = (typeof SIDES)[number];
-const DRAG = 4; // 押してから、縦と横に合わせてこれより多く動いたら、つかんで動かしたと見る（押したのに数えない）
 const CLEAR = { gap: 2, edge: 2, top: 1 }; // 札どうしの間に空ける幅と、選んだ箱の名前を欄の横と上の端から離す幅
 const CHIP_PX = 12; // 線を渡る札の、画面の上の字の大きさ
 const NS = "http://www.w3.org/2000/svg";
@@ -50,10 +50,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
   // カードを包むリンク（流れの図で、押すと文が開く所）は、ここでは開かない
   for (const a of svg.querySelectorAll("a")) a.addEventListener("click", (e) => e.preventDefault());
 
-  let view: View = { k: 1, ox: 0, oy: 0 };
-  let touched = false; // 読み手が図を動かしたか。動かしていなければ、欄の大きさが変わるたびに全体が入る値に合わせ直す（開いたときに欄が小さすぎて合わせられなかったときも）
   let dots = false;
-  let moved = false; // つかんで動かした（押したのに数えない）
 
   // 箱ごとの、カードの外形、重ねる部品、名前の札
   type Card = {
@@ -84,9 +81,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
     const pillText = shape("text", { y: 15.5, "text-anchor": "middle" }, pill); // 字の縦の真ん中
     const hit = shape("rect", { ...box, class: "hit" }, layer);
     shape("title", {}, hit).textContent = id;
-    hit.addEventListener("click", () => {
-      if (!moved) on.pick(id);
-    });
+    hit.addEventListener("click", () => on.pick(id));
     const tag = make("div", "ntag");
     tag.title = id;
     const name = make("b", "", id);
@@ -113,13 +108,13 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
 
   // 名前の札と、右上の札を、いまの view と状態で置く
   const placeTag = (c: Card) => {
-    const { fill, css } = tagPlace(c.spot, view, dots);
+    const { fill, css } = tagPlace(c.spot, zoom.view(), dots);
     c.tag.className = `ntag ${c.look.mode}${fill ? " fill" : ""}${c.look.sel ? " sel" : ""}`;
     c.small.textContent = c.look.mode === "done" ? "" : c.look.pill;
     c.tag.style.cssText = css;
   };
   const placePill = (c: Card) => {
-    const { w, transform } = pillPlace(c.box, c.look.mode, view.k);
+    const { w, transform } = pillPlace(c.box, c.look.mode, zoom.view().k);
     c.pillBox.setAttribute("width", String(w));
     c.pillText.setAttribute("x", String(w / 2));
     c.pill.setAttribute("transform", transform);
@@ -143,11 +138,11 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
     for (const side of SIDES) if (!others.some((o) => overlaps(put(side), o))) return;
     put("");
   };
+  // 図（#world）は、部品が見え方の transform で置く
   const place = () => {
-    stage.classList.toggle("far", view.k < FAR);
+    stage.classList.toggle("far", zoom.view().k < FAR);
     stage.classList.toggle("dots", dots);
     for (const c of cards.values()) placeTag(c);
-    world.style.transform = `translate(${view.ox}px,${view.oy}px) scale(${view.k})`;
     for (const c of cards.values()) placePill(c);
     aside();
   };
@@ -157,57 +152,20 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
     const rs = [...cards.values()].map((c) => c.tag.getBoundingClientRect());
     return rs.some((a, i) => a.left < pane.left || a.right > pane.right || rs.some((b, j) => j > i && overlaps(a, b)));
   };
-  // 全体が入る値にする。room は、図の欄に使える幅と高さ
+  // 図を動かす所。見え方が変わるたびに、重ねた物を置き直す
+  const zoom = panZoom(stage, world, place);
+  // 全体が入る値にする。room は、図の欄に使える幅と高さ。欄の高さは、図の高さまで縮める
   const fit = (room: { w: number; h: number }) => {
-    const fitted = fitView(room, W, H);
-    if (fitted === undefined) return;
-    stage.style.height = `${fitted.height}px`;
-    view = fitted.view;
-    touched = false;
+    const view = fitView({ x: 0, y: 0, ...room }, { w: W, h: H }, FIT);
+    if (view === undefined) return;
+    stage.style.height = `${Math.min(room.h, H * view.k + FIT.margin * 2)}px`;
     dots = false;
-    place();
+    zoom.fit(view);
     if (view.k < FAR && crowded()) {
       dots = true;
       place();
     }
   };
-  // 読み手が動かした値にする
-  const move = (next: View) => {
-    view = next;
-    touched = true;
-    place();
-  };
-
-  // つかむと動かし、ホイールで動かし、Ctrl（Mac は ⌘）を押しながらのホイールで、指した所を中心に拡大と縮小
-  let grab: { x: number; y: number; sx: number; sy: number } | null = null;
-  stage.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    grab = { x: e.clientX - view.ox, y: e.clientY - view.oy, sx: e.clientX, sy: e.clientY };
-    moved = false;
-  });
-  window.addEventListener("pointermove", (e) => {
-    if (grab === null) return;
-    if (Math.abs(e.clientX - grab.sx) + Math.abs(e.clientY - grab.sy) > DRAG) {
-      moved = true;
-      stage.classList.add("drag");
-    }
-    if (moved) move({ k: view.k, ox: e.clientX - grab.x, oy: e.clientY - grab.y });
-  });
-  window.addEventListener("pointerup", () => {
-    grab = null;
-    stage.classList.remove("drag");
-  });
-  stage.addEventListener(
-    "wheel",
-    (e) => {
-      e.preventDefault();
-      const { k, ox, oy } = view;
-      if (!e.ctrlKey && !e.metaKey) return move({ k, ox: ox - e.deltaX, oy: oy - e.deltaY });
-      const r = stage.getBoundingClientRect();
-      move(zoomAt(view, e.clientX - r.left, e.clientY - r.top, e.deltaY));
-    },
-    { passive: false },
-  );
 
   // 出力が線を渡る札
   let flights: { c: HTMLElement; path: SVGPathElement; len: number; p: number }[] = [];
@@ -227,7 +185,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
     fit,
     // 欄の大きさが変わったとき: 読み手が動かしていなければ、全体が入る値に合わせ直す
     refit(room: { w: number; h: number }) {
-      if (!touched) fit(room);
+      if (!zoom.touched()) fit(room);
     },
     // 出力が、線の上を from から to へ渡る札を出す。渡す先は依存（箱どうしの線）から決まるので、線は必ずある。線の上の点は、描いた線の形からしか分からないので、描いた線に聞く
     fly(from: string, to: string) {
@@ -249,7 +207,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
         const at = onWorld(pt);
         f.c.style.left = `${at.x}px`;
         f.c.style.top = `${at.y}px`;
-        f.c.style.fontSize = `${CHIP_PX / view.k}px`;
+        f.c.style.fontSize = `${CHIP_PX / zoom.view().k}px`;
         return true;
       });
     },
