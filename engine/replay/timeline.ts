@@ -6,7 +6,7 @@
 // 文は切らない。記録の側で切れている物（Archon が出力の印 outputTruncated を立てた物）は、そのまま出して、切れていると印を付ける。
 // AI に実際に渡った文は、Archon の記録に残らないので、図が付けた文の記号に、実行の記録の値を入れて組み直す（組み直した物だと、ページに出す）。渡されなかった入力は、定義の既定の値（default）を入れる。
 // 記録から分からない物（値の無い記号、記録に無い出力、どの答えを使ったか）は、空や「使わなかった」にせず、分からないと印を付ける。
-// 止める所: 定義に workflow: のノードがある（図の枠（figure.frames）で、記録を並べる前に止める。loop_group: のノードは、図が組めないので、その前に図を組む所で止まる）、記録の行が繰り返しか fan-out の中の物（loopPath、fanOutPath）、記録のノードが今の定義に無い、
+// 止める所: 定義に workflow: か loop_group: のノードがある（どちらも図の枠 figure.frames になる。記録を並べる前に止める）、記録の行が繰り返しか fan-out の中の物（loopPath、fanOutPath）、記録のノードが今の定義に無い、
 // 済んだ実行で、定義のノードが記録に無い（どちらも、定義が実行の後で変わった）。実行のワークフローの定義が無い（実行の後で名前を替えたか消した）ときは、その前に図を組む所で止まる。扱えない実行を、いつどう見せるかは、方式設計書の「決めていない事項」にある。
 // 止めるときは、英語の文で Stop（engine/figure/figure.ts）を投げる（再生を使う人の画面に出る。開発ルールの「定義に書くこと」）。
 // 入れた日: 2026-12-10
@@ -188,8 +188,11 @@ function claude(name: string, raw: Record<string, unknown>): Call {
 export function timeline(figure: Figure, run: Run, rows: Row[]): Timeline {
   const file = workflowFile(run.workflow_name);
   const changedAfter = "the definition changed after the run";
-  const call = figure.frames[0];
-  if (call !== undefined) throw new Stop(`${run.workflow_name}: node ${call.id} calls another workflow; replaying a run with such a node is not supported yet`);
+  const frame = figure.frames[0];
+  if (frame !== undefined) {
+    const what = frame.kind === "loop" ? "repeats its nodes in a loop" : "calls another workflow";
+    throw new Stop(`${run.workflow_name}: node ${frame.id} ${what}; replaying a run with such a node is not supported yet`);
+  }
   const slots: { step: Step }[] = []; // 図の箱ごとの、いまの出来事と状態。定義の順。状態が替わったら、step を替える
   const owner = new Map<string, { slot: { step: Step }; node: Work["nodes"][number]; exit: string }>(); // 記録のノードの名前と、そのノードと、それが属する図の箱と、箱の済みと出力を決めるノード
   const ids = new Set(figure.boxes.flatMap((box) => (box.work === undefined ? [] : [box.id]))); // ワークフローのノードの箱（入口と返す物の札は、work を持たない）

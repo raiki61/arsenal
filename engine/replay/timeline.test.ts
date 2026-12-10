@@ -294,6 +294,13 @@ const STOPS: { name: string; define?: () => void; rows: Line[]; status?: Run["st
     error: "w: node call calls another workflow",
   },
   {
+    name: "繰り返すノード",
+    define: () =>
+      put("weapons/w.yaml", "name: w\nnodes:\n  - id: rounds\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: only\n          script: only\n"),
+    rows: [],
+    error: "w: node rounds repeats its nodes in a loop",
+  },
+  {
     name: "済んだ実行の記録に無い、定義のノード",
     define: () => put("weapons/w.yaml", `${readFileSync(join(repo, "weapons/w.yaml"), "utf8")}  - id: added\n    script: added\n`),
     rows: rows([]),
