@@ -39,14 +39,14 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
 - 出力が `Credential preflight failed` を含むときは、起動スクリプトに認証が届いていない。代わりに直さず、出力の全文と次を使う人に伝えて止まる。
   - 訳: 環境変数 `CLAUDE_CODE_OAUTH_TOKEN` は、会話から打つコマンドに届かない（確かめた）。ほかの認証の環境変数も届かないかは、確かめていない。ログインしていないときも、同じ文になる。
   - 直し方: 端末から起動スクリプトを打つ（`${CLAUDE_PLUGIN_ROOT}/README.md` の「会話を使わずに動かす」）。会話から使い続けるなら、使う人の側の仕組みが認証を自分の子の環境に入れ、起動スクリプトをその子として呼ぶ形にする（HOME の `.bashrc` で `export` しても消える。`${CLAUDE_PLUGIN_ROOT}/docs/specs/launch.md` の 5 章）。
-- 出力が `Project "<名前>" is already registered at <パス>, a different clone of the same remote` を含むときは、Archon の登録先が、いまの作業場所と違う。出力が勧める `/update-project`（いまの作業ツリーへの付け替え）は打たない。いまのリポジトリで `git worktree list` を打ち、`<パス>` で分ける（訳は `${CLAUDE_PLUGIN_ROOT}/README.md` の「動かないとき」のこの文面の項）。Archon が作業ツリーから起動したときに本体を登録するようになったら（coleam00/Archon#7404）、この項は消す。
+- 出力が `Project "<名前>" is already registered at <パス>, a different clone of the same remote` を含むときは、Archon の登録先（`<パス>`）が、いまの作業場所と違うので、起動が断られた。出力の末尾が勧める `/update-project`（いまの作業ツリーのパスを渡す形）は打たない。付け替える先は、いまの作業ツリーではなく本体（作業ツリーを作った元の clone）である。いまのリポジトリで `git worktree list` を打ち、`<パス>` で分ける（訳は `${CLAUDE_PLUGIN_ROOT}/README.md` の「動かないとき」のこの文面の項）。Archon が作業ツリーから起動したときに本体を登録するようになったら（coleam00/Archon#7404）、この項は消す。
   - `<パス>` が `git worktree list` に出るか、`test -e <パス>` で無いと分かったとき（同じ本体の作業ツリーか、消えた場所）: 使う人に問わずに、本体へ付け替える。`<本体のパス>` は `git worktree list` の 1 行目のパスである。打った事は、結果と一緒に使う人に 1 行で伝える。
 
     ```sh
     bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" chat '/update-project "<名前>" <本体のパス>'
     ```
 
-    このコマンドは、付け替えに失敗しても終了コードが 0 になる。成否は、出力の `Project "<名前>" updated.` と `New path: <本体のパス>` の 2 行で見る（検証 26。`${CLAUDE_PLUGIN_ROOT}/docs/trials.md`）。2 行が出たら、同じ起動を 1 回だけ打ち直す。2 行が出ないときと、打ち直しても同じ断りが出たときは、打ち直しを重ねず、両方の出力を使う人に見せて止まる。
+    このコマンドは、付け替えに失敗しても終了コードが 0 になる。成否は、出力の `Project "<名前>" updated.` と `New path: <本体のパス>` の 2 行で見る（検証 26。`${CLAUDE_PLUGIN_ROOT}/docs/trials.md`）。2 行が出たら付け替えは済んでいるので、断られた `workflow run` を同じ形で 1 回だけ打ち直す。2 行が出ないとき（付け替えの失敗）と、打ち直しても同じ断りが出たときは、打ち直しを重ねず、両方の出力を使う人に見せて止まる。
 
   - それ以外（`<パス>` が残っていて、`git worktree list` に出ない。別の clone）: 打たずに、出力の全文と README のこの文面の項を、使う人に伝えて止まる。付け替えると、そちらの clone から動かせなくなる。
 - 直し方が分からないときと、直しても同じ失敗になるときは、出力をそのまま使う人に見せて止まる。
