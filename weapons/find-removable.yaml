@@ -6,6 +6,7 @@ name: find-removable
 description: >-
   Look for whole parts (files, mechanisms, options, document sections) of the repository, or of some paths in it,
   that its purpose does not need and that can be removed. Removes nothing and changes no file.
+  Use it when asked to look for what can be removed whole with arsenal, without a change to review (for example 「arsenal で、ごっそり消せる所がないか探して」), or when find-removable is named.
   Returns them as JSON (the lens shape: status, scope, findings), largest first, each with the evidence that it is not needed
   (as far as it was read) and what goes away with it; what was not checked is said to be not checked.
   Run it with --no-worktree or --from <branch>.
