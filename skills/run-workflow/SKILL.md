@@ -1,7 +1,14 @@
 ---
 
 name: run-workflow
-description: arsenal のワークフローで済む作業（例: 「arsenal で、この変更をレビューして」）を頼まれたときに使う。ワークフローを動かし、結果を会話に返す。arsenal のワークフローの実行の再生を見たいと頼まれたとき（例: 「さっきの実行の再生を見せて」）も使い、再生の HTML を書き出して場所を返す。
+description: arsenal のワークフローを会話から動かす共通の手順。会話の入口のスキルは、これとワークフローの定義から作る。
+
+# 会話の入口は、ワークフローごとのスキル（skills/<名前>/SKILL.md）で、bun run --cwd dev fix が、この手順の本文とワークフローの定義から作る（engine/entry/entry.ts）。
+
+# この手順は、作る元の正本で、自分は入口にしないので、/ の一覧にも、AI が自分で選ぶ候補にも出さない（Claude Code の文書 skills の「Control who invokes a skill」）。作る元をスキルでない所へ移したら、この 2 行を外す。
+
+disable-model-invocation: true
+user-invocable: false
 ---
 
 # arsenal のワークフローを動かす
@@ -10,13 +17,11 @@ arsenal のワークフローは、起動スクリプトを通してだけ動か
 
 以下のコマンドは、作業の対象のリポジトリの中で打つ。起動スクリプトは `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts"` で、1〜4 のコマンドは、これに続けて書く。5 の再生は、自分のコマンド（`engine/replay/replay.ts`）を打つ。
 
-## 1. ワークフローを選ぶ
+## 1. ワークフローを確かめる
 
-ワークフローの一覧は、`${CLAUDE_PLUGIN_ROOT}/weapons/` にある（1 本が 1 つの `<名前>.yaml`）。頼まれた作業に合う物を、各ファイルの `name` と `description` で選ぶ。`description` に、起動のときに付けるオプションが書いてあれば、それに従う。
+動かすワークフローは、この手順を本文に入れた入口のスキルが、頭に書いた物である（この手順は、入口のスキルを作る元で、単独では使わない）。その定義の `description` を読む。`description` に、起動のときに付けるオプションが書いてあれば、それに従う。
 
 動かす場所は、`description` が選択肢を示していても、いつも `--no-worktree`（いまの作業ツリー）にする。横の作業ツリーを作ると、対象のリポジトリにブランチができる。
-
-合う物が無ければ、起動せず、無いと答える。
 
 ## 2. 起動する
 
@@ -51,17 +56,21 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
 
 ## 3. 待つ
 
+待つ間も会話を止めないように、次のコマンドを、Bash のツールの裏の実行（`run_in_background` を `true`）で打つ。ツールの `timeout` は 7200000（2 時間）にする。
+
 ```sh
-bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow wait <実行 ID> --json --timeout 540
+bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow wait <実行 ID> --json
 ```
 
-Bash のツールの時間の上限を 10 分（600000 ミリ秒）にして打つ。
+- 打った直後に、実行 ID と、裏で終わりを待っている事を、使う人に 1 行で伝え、ほかの頼みを受ける。終わるか質問で止まると、裏の実行が終わった知らせが会話に来る。来るまで、出力のファイルを読みに行かない。
+- 待つコマンドに `--timeout` は付けない。付けないと、終わるか質問で止まるまで待つ（Archon の文書 `reference/cli.md` の `workflow wait`）。
+- ツールの `timeout` は、裏の実行に時間の上限がある会話（`-p` で開いた会話など）で、上限を、上げられる最大にするためである。上限の無い会話（端末から開いた会話など）では効かない（Claude Code の文書 tools-reference の「Time limit for background commands」）。
 
-戻ったら、出力の JSON で見分ける。
+知らせが来たら、出力の最後の JSON で見分ける。実行がまだ動いているうちに打つと、待つコマンドは、先に `result` が `waiting` の 1 行を出す。この行は、まだ待っているという意味で、見分けには使わない（検証 27）。
 
 - 実行が終わった（`result` が `attention`、`attention.kind` が `terminal`）: 4 に進む。
-- 人の回答を待っている（質問）: `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow attention --json` で質問を取り、実行 ID が一致する物だけを使う人に見せて回答を聞く。回答を自分で選ばない。回答を `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow respond <実行 ID> <選択肢の ID> "<コメント>" --detach --json` で返し、3 に戻る。`--detach` を付けないと、続きの処理が終わるまで戻らない。
-- `--timeout` の時間が過ぎた: 同じコマンドをもう一度打つ。
+- 人の回答を待っている（質問）: `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow attention --json` で質問を取り、実行 ID が一致する物だけを使う人に見せて回答を聞く。回答を自分で選ばない。回答を `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow respond <実行 ID> <選択肢の ID> "<コメント>" --detach --json` で返し、3 に戻る（もう一度、裏で待つ）。`--detach` を付けないと、続きの処理が終わるまで戻らない。
+- 知らせが、裏の実行の時間の上限で止めたと言う（`was stopped after reaching its background time limit`）: 止まったのは待つコマンドだけで、実行は続いている（検証 27）。同じコマンドを、同じく裏でもう一度打つ。
 - それ以外（実行が止まった、見つからない、など）: 出力をそのまま使う人に見せて止まる。
 
 ## 4. 結果を取る
@@ -87,6 +96,6 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow result <実行 ID>
 mkdir -p ~/.arsenal/replays && t=$(mktemp ~/.arsenal/replays/.writing-XXXXXX) && echo "$t" && { bun "${CLAUDE_PLUGIN_ROOT}/engine/replay/replay.ts" <実行 ID> > "$t" || { rm -f "$t"; false; }; }
 ```
 
-- 実行 ID は、会話の中で動かした実行の物を使う。分からなければ、`<実行 ID>` を省いて打つ（いまの場所のプロジェクトの直近の実行になる）。そのときは、標準エラーの `replay: the latest run of this project, <実行 ID>` の行から実行 ID を取る。
+- 実行 ID は、2 で起動した実行の物を使う。分からなければ、`<実行 ID>` を省いて打つ（いまの場所のプロジェクトの直近の実行になる）。そのときは、標準エラーの `replay: the latest run of this project, <実行 ID>` の行から実行 ID を取る。
 - 成功したら、1 行目に出た一時のファイルを、`mv <一時のファイル> ~/.arsenal/replays/<実行 ID>.html` で置き、その絶対パスを返す。HTML は 1 枚で完結していて、ほかのファイルを読まずに開ける。書き出しが失敗したときは、一時のファイルは消え、前に書き出した物は残る。
-- 失敗したら、出力の文をそのまま使う人に見せて止まる。実行が終わってから日が経った物（既定で 14 日）は、Archon が記録を消しているので作れない。
+- 失敗したら、出力の文をそのまま使う人に見せて止まる。実行が終わってから日が経った物（既定で 14 日）は、Archon が記録を消しているので作れない。実行の後でワークフローの名前を替えたか消したときも、今の定義から図を組めないので作れない。

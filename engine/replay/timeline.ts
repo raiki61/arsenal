@@ -15,7 +15,7 @@
 import { type Box, type Chunk, type Figure, workflowFile } from "../figure/figure";
 import { isObj } from "./template/words";
 
-// 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 27）。
+// 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 28）。
 export type Run = { workflow_name: string; status: string; inputs?: Record<string, unknown>; nodes: RunNode[] };
 // output は、ノードの出力の全文と、記録の側で切れたか（Archon の印 outputTruncated）。出力の無いノードは持たない。
 type RunNode = { nodeId: string; state: string; output?: { text: string; truncated?: true } };

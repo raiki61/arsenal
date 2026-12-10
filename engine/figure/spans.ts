@@ -10,7 +10,7 @@ export type Span =
   | { from: "join"; text: string } // 部品の間の、つなぐコードが挟んだ字
   | { from: "step"; text: string } // ステップの YAML が直に書いた字
   | { from: "workflow"; text: string } // ワークフローの YAML が、ステップの入力に渡す値として書いた字
-  | { from: "input"; text: string; within: "step" | "workflow" }; // 動かすときに入る値の記号（$collect.output など）。within は、その記号を書いた YAML
+  | { from: "input"; text: string; within: "step" | "workflow" }; // 動かすときに入る値の記号（$<ノードの id>.output など）。within は、その記号を書いた YAML
 
 export const esc = (body: string) => body.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 

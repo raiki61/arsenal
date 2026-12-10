@@ -1,5 +1,5 @@
 // 実行の再生の、出来事の並び（timeline）のテスト。一時のリポジトリに小さなワークフローを置いて流れの図を組み、Archon の実行の要約と記録の小さな見本を手で作って渡す。
-// 見本の形は、Archon v0.18.0 の workflow get --json --verbose と workflow logs の実物から、読む所だけを残した物（検証記録の検証 27）。
+// 見本の形は、Archon v0.18.0 の workflow get --json --verbose と workflow logs の実物から、読む所だけを残した物（検証記録の検証 28）。
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

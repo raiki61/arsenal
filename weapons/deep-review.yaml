@@ -1,14 +1,15 @@
-# ワークフロー「指摘を原因ごとにまとめる」。変更を目（方式設計書の用語）で見て、指摘を判定して原因ごとにまとめる。読むだけで、対象のリポジトリを書き換えない。
+# ワークフロー「変更を深くレビューする」。変更を目（方式設計書の用語）で見て、指摘を判定して原因ごとにまとめる。読むだけで、対象のリポジトリを書き換えない。
 # 入力は作業ツリーの変更と、目的の文書のパスだけで、単独で起動できる（開発ルール 3.4）。外へ出す操作はしない（開発ルール 3.5）。
 # 目は、このワークフローの中に直に並べる（include:。決定は方式設計書の 5.1）。別のワークフローを workflow: で呼ぶと、親から読めるのは子の returns の 1 つだけで、目ごとの出力をまとめる物が要る（Archon の文書の「Limits of include:」と「Workflow Signature」）。直に並べれば、同じ実行の中で、目ごとの出力と差分を読める（開発ルール 4.3 の 1）。
 # 判定のステップは、目的、差分、目ごとの出力を、見出しを付けて 1 つの入力にして受け取る（方式設計書の 2.2 の 2）。目の名前は、「## 指摘」の下の見出しで付ける。
 # 目の前後で、対象の作業ツリーが変わっていないことを確かめる（tree-before と tree-after）。変わっていたら、判定の前に失敗させる。
 # 目の出力は JSON（文の欄は 1 行に縛ってある）で、複数行の文章ではないので、そのまま渡す（開発ルール 2.2）。
-name: group-findings
+name: deep-review
 description: >-
   Review the change on the current branch with several lenses in parallel
   (the repository's own rules, defects, simplification, security, silent failures, type design)
   and group the findings by root cause, dropping the findings shown to be wrong.
+  Use it when asked to review the change with arsenal (for example 「arsenal で、この変更をレビューして」), or when deep-review is named.
   Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look.
   Needs the pr-review-toolkit plugin.
   Returns the judged units (label, ways to fix, questions) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>.

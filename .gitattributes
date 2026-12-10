@@ -1,4 +1,7 @@
 # 取り出すときの改行を、OS によらず LF にする。Windows の git は、既定で CRLF に替えて取り出し、ARCHON_VERSION の版が読めなくなった（CI の other-os で起きた）。
 * text=auto eol=lf
+# 会話の入口のスキルは、engine/entry/entry.ts がワークフローの定義から作る物なので、GitHub の差分で畳む（生成物の印）。プラグインで入れた人の手元では作れないので、git には入れておく。作る元の共通の手順は、人が書く。
+skills/*/SKILL.md linguist-generated
+skills/run-workflow/SKILL.md -linguist-generated
 # 流れの図の位置の控えは、engine/figure/figure.ts が作る物なので、GitHub の差分で畳む（生成物の印）。再生が使う人の手元で読むので、git には入れておく。
 docs/flows/*.json linguist-generated

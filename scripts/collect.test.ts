@@ -42,7 +42,7 @@ test("commit した変更、commit していない変更、追跡していない
   write("a.txt", "a\ncommitted\nuncommitted\n");
   write("new.md", "new line\n");
   const text = diff();
-  expect(text).toStartWith("This file is the change under review, as a unified diff.\n");
+  expect(text).toStartWith("This file is the change, as a unified diff.\n");
   for (const line of ["+committed", "+uncommitted", "+new line"]) expect(text).toContain(line);
 });
 
@@ -89,7 +89,7 @@ test("変更が無いと、レビューする変更が無いと言って失敗�
   const r = collect();
   expect(r.code).not.toBe(0);
   expect(r.stdout).toBe("");
-  expect(r.stderr).toContain("collect: no change to review: ");
+  expect(r.stderr).toContain("collect: no change: ");
 });
 
 test("Archon が基準のブランチを渡さないと、訳と直し方を言って失敗し、何も返さない", () => {
