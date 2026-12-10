@@ -32,7 +32,7 @@ export function zoomAt({ k, ox, oy }: View, px: number, py: number, deltaY: numb
   const nk = Math.max(ZOOM.min, Math.min(ZOOM.max, k * Math.exp(-deltaY * ZOOM.wheel)));
   return { k: nk, ox: px - ((px - ox) * nk) / k, oy: py - ((py - oy) * nk) / k };
 }
-// 名前の札の置き場（欄の中の CSS）。広い箱（fill）では箱と同じ所と大きさ、狭い箱と点だけの図では箱の真ん中
+// 名前の札の置き場（欄の中の CSS）。box は、view の位置に左上を置く物（#world）の中の座標。広い箱（fill）では箱と同じ所と大きさ、狭い箱と点だけの図では箱の真ん中
 export function tagPlace(box: Outline, { k, ox, oy }: View, dots: boolean): { fill: boolean; css: string } {
   const w = box.width * k;
   const fill = w >= FILL && !dots;

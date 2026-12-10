@@ -55,7 +55,20 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
   let moved = false; // つかんで動かした（押したのに数えない）
 
   // 箱ごとの、カードの外形、重ねる部品、名前の札
-  type Card = { box: Outline; veil: SVGElement; glow: SVGElement; pill: SVGElement; pillBox: SVGElement; pillText: SVGElement; tag: HTMLElement; name: HTMLElement; small: HTMLElement; look: Look };
+  // box は図の座標（SVG の中に重ねる物が使う）、spot は #world の中の座標（名前の札が使う。図の座標の viewBox の左上が、#world の左上に来る）
+  type Card = {
+    box: Outline;
+    spot: Outline;
+    veil: SVGElement;
+    glow: SVGElement;
+    pill: SVGElement;
+    pillBox: SVGElement;
+    pillText: SVGElement;
+    tag: HTMLElement;
+    name: HTMLElement;
+    small: HTMLElement;
+    look: Look;
+  };
   const cards = new Map<string, Card>();
   const boxes = new Map(figure.boxes.map((b) => [b.id, b]));
   for (const id of ids) {
@@ -83,12 +96,24 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
     tag.onmouseenter = () => on.hover(id);
     tag.onmouseleave = () => on.hover(null);
     stage.append(tag);
-    cards.set(id, { box, veil, glow, pill, pillBox, pillText, tag, name, small, look: { mode: "wait", sel: false, hot: false, pill: "", got: false } });
+    cards.set(id, {
+      box,
+      spot: { ...box, x: box.x - VB.x, y: box.y - VB.y },
+      veil,
+      glow,
+      pill,
+      pillBox,
+      pillText,
+      tag,
+      name,
+      small,
+      look: { mode: "wait", sel: false, hot: false, pill: "", got: false },
+    });
   }
 
   // 名前の札と、右上の札を、いまの view と状態で置く
   const placeTag = (c: Card) => {
-    const { fill, css } = tagPlace(c.box, view, dots);
+    const { fill, css } = tagPlace(c.spot, view, dots);
     c.tag.className = `ntag ${c.look.mode}${fill ? " fill" : ""}${c.look.sel ? " sel" : ""}`;
     c.small.textContent = c.look.mode === "done" ? "" : c.look.pill;
     c.tag.style.cssText = css;
