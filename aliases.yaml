@@ -1,16 +1,27 @@
 # モデルと effort の別名。ステップの model: には別名だけを書き、値はここで替える（方式設計書の 2.8）。
 # このファイルには aliases: だけを書く。展開が、後ろに仕組みの設定をつなげて、Archon に渡す 1 つの設定を作る。同じキーは後ろが丸ごと勝つので、ほかのキーは書いても効かない（起動スクリプトの仕様の 3 章）。
+#
+# 値の決め方（どの別名にも共通）。後ろで誤りが止まらない役は上位のモデル（opus。いまは Opus 5.5）の effort medium に、止まる役は下位のモデル（sonnet。いまは Sonnet 5.5）の effort high にした。
+# - モデル: 役の誤りを後ろの段が止めるなら下位のモデル（sonnet）の effort high、止めないなら上位のモデル、と分ける。役ごとの止める段の有無は、各別名の上に書いた。
+# - effort: Opus 5.5 は medium を既定にし、前のモデルの段を持ち越さず medium から始めるよう書かれている（Claude Code の文書「Model configuration」: "When you move from Opus 5 to Opus 5.5, start at medium rather than carrying over the level you used on Opus 5."）。
+#   Opus 5.5 の medium は、コーディングと知識の仕事の評価で Opus 5 の high と同じか上回り、前のモデルの effort のままだと、回が長く、出力のトークンが増える（Claude API の文書の、Opus 5.5 の「What's new」と移行の手引き: "Claude Opus 5.5 at medium matches or exceeds Claude Opus 5 at high on coding and knowledge-work evaluations"、"If you keep the effort value you set for Claude Opus 5, expect longer turns and more output tokens."）。
+# - 費用か時間で困ったら、モデルを替える前に effort を動かす。手を抜いて誤った（ファイルを読み飛ばした、確かめを飛ばした）なら effort を、文脈が揃っていても誤ったならモデルを上げる（claude.com のブログの、Claude Code のモデルと effort の選び方の記事: "If Claude got it wrong by skipping a file, not running the tests, or bailing on a refactor partway through, pick a higher effort level."）。
 aliases:
-  # 変更を読んで指摘を集める役（変更を受け取り、指摘を返す）。見落としが後の修正の質を決めるので、上位のモデルで深く考えさせる。費用か時間で困ったら下げる。
-  "@review": { provider: claude, model: opus, effort: high }
+  # 変更を読んで指摘を集める役（変更を受け取り、指摘を返す）。後ろに判定の役（@judge）を置くと誤った指摘は落ちるが、見落としは後ろのどの段も拾わず、判定の役を置かずに指摘をそのまま返す使い方もある。そのため上位のモデルにする。
+  # コードレビューで Opus 5.5 は Sonnet 5.5 より難しい既知の欠陥を多く、高い精度で見つけた（CodeRabbit のブログ「Claude Sonnet 5.5 for code review」、13 件で 8〜10 件対 6 件。測ったのはレビューの製品を売る会社）。
+  "@review": { provider: claude, model: opus, effort: medium }
   # レビューの指摘を確かめて、原因ごとにまとめる判定の役（変更と指摘を受け取り、根本の原因ごとのまとまりを返す）。素材を集める役（@review）とは別の役なので分ける（方式設計書の 2.8）。
-  # 値は @review と同じにした。誤りを落とす判定と原因を遡る深さが、後の修正の範囲を決める、という見込みによる（下のモデルとは比べていない）。費用か時間で困ったら、片方ずつ下げて比べる。
-  "@judge": { provider: claude, model: opus, effort: high }
-  # 変更を見て、採った指摘を直す役（変更を受け取り、作業ツリーを書き換え、指摘ごとの重さと場所、中心の実のある指摘の数、直した所を返す）。直しの質が、繰り返しが収まるまでの回数を決めるので、@review と同じ上位のモデルにした（下のモデルとは比べていない）。費用か時間で困ったら下げて比べる。
-  "@fix": { provider: claude, model: opus, effort: high }
-  # 画面を読む役（画面の画像と見る物を受け取り、1 つの観点の指摘か、動かして確かめる場面を返す）。値は @review と同じにした（下のモデルとは比べていない）。費用か時間で困ったら、下げて比べる。
-  "@critique": { provider: claude, model: opus, effort: high }
-  # 指摘を束ねる役（指摘を受け取り、同じ問題のまとまりを返す）。当否と重さは決めないので @judge と分ける。値は下のモデルと比べていない。束ね誤りか費用で困ったら、effort を上げ下げして比べる。
+  # 判定の誤り（正しい指摘を落とす、原因を取り違える）は、後ろの段が無く、そのまま使う人に渡るので、上位のモデルにする。
+  "@judge": { provider: claude, model: opus, effort: medium }
+  # 変更を見て、採った指摘を直す役（変更を受け取り、作業ツリーを書き換え、指摘ごとの重さと場所、中心の実のある指摘の数、直した所を返す）。
+  # 直しの誤りは後ろで止まる。直すたびに対象のリポジトリの検査が走って、通らなければ止まり、直しは commit せずに作業ツリーに残して人が見る。そのため下位のモデルを effort high で使う。
+  # Sonnet 5.5 は low の effort では、頼まれない限り確かめずに済んだと言うことがある（Anthropic の手引きを引いた CodeRabbit のブログ: "at low effort it can report a code change as done without running a check unless the prompt asks for one"）。そのため effort は下げない。
+  # 検査を通るが直しの質が足りないなら、モデルを上げる。
+  "@fix": { provider: claude, model: sonnet, effort: high }
+  # 画面を読む役（画面の画像と見る物を受け取り、1 つの観点の指摘か、動かして確かめる場面を返す）。後ろの束ねる役（@merge）は当否を決めないので、誤りを止める段が無い。そのため上位のモデルにする。
+  "@critique": { provider: claude, model: opus, effort: medium }
+  # 指摘を束ねる役（指摘を受け取り、同じ問題のまとまりを返す）。当否と重さは決めないので @judge と分ける。
+  # 束ね誤りは、後ろで直す物を選ぶ処理（AI を呼ばない）がそのまま数えるので止まらない。そのため上位のモデルにする。束ね誤りか費用で困ったら、effort を上げ下げして比べる。
   "@merge": { provider: claude, model: opus, effort: medium }
   # 以下の 5 つは、変更が選んだ手段を世の中の解き方と比べる役である。値は、移す元（オーナーが使っていた同じ仕組み）の段ごとのモデルと effort をそのまま写した（下のモデルとは比べていない）。費用か時間で困ったら、役ごとに下げて比べる。
   # 変更を読み、作る仕組みとそれが補う前提、目的と手段を書き出す役（変更と目的の文書を受け取り、仕組みの一覧を返す）。

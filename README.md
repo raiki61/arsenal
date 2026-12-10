@@ -23,7 +23,7 @@
 
 - [Archon](https://github.com/coleam00/Archon): ワークフローを動かす。版は、`ARCHON_VERSION` が正本である。入れ方は、下の手順に従う。
 
-- Claude の認証: ワークフローの中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.8）。認証は、arsenal が決めずに呼び出し元の物をそのまま使い、どの形なら起動スクリプトまで届くか（会話から打つときを含む）は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。会話から認証を届ける仕組みの例に、[launch-auth@raiki61](https://github.com/raiki61/claude-plugins/tree/main/launch-auth) がある（ほかの仕組みでもよい）。
+- Claude の認証: ワークフローの中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.8）。認証は、arsenal が決めずに呼び出し元の物をそのまま使い、どの形なら起動スクリプトまで届くか（会話から打つときを含む）は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。会話から認証を届ける仕組みの例に、[launch-auth@raiki61](https://github.com/raiki61/claude-plugins/tree/main/launch-auth) がある（ほかの仕組みでもよい）。使うなら、「使い方」の手順 1 の後に `claude plugin install launch-auth@raiki61` で入れる。
 
 - pr-review-toolkit（Anthropic の公式の一覧にある、ほかの人の Claude Code のプラグイン）: `deep-review` の目の一部が使う。次の 2 行で入れる。ステップは `pr-review-toolkit@claude-plugins-official` の名前で名指しするので、一覧はこの名前で足す（環境によって、既定の一覧の名前が違う）。入っていないと、ワークフローが失敗する（下の「動かないとき」）。
 
@@ -36,7 +36,7 @@
 
 bun、Archon、pr-review-toolkit、ブラウザは、自動では入れない。
 
-Archon は、次の 1 行で入れる。`<arsenal>` は arsenal の場所である（clone か、プラグインの入った場所。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に入る）。パスを探さなくても、Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まり、パスを埋めたこの 1 行を出す。
+Archon は、次の 1 行で入れる。`<arsenal>` は arsenal の場所である（clone か、プラグインの入った場所。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/raiki61/arsenal/<commit の先頭 12 桁>/` に入る）。パスを探さなくても、Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まり、パスを埋めたこの 1 行を出す。
 
 ```sh
 bun "<arsenal>/engine/launch/install-archon.ts"
@@ -48,17 +48,18 @@ bun "<arsenal>/engine/launch/install-archon.ts"
 
 arsenal は、Claude Code のプラグインとして入れて、会話から使う。arsenal を clone する必要も、対象のリポジトリに arsenal を入れる必要もない。bun は先に入れておく。Archon は、手順 1 の後に、「必要なもの」の 1 行で入れる。
 
-1. 入れる。端末で次を打つ。
+1. 入れる。端末で次の 2 行を打つ。arsenal は、プラグインの一覧 [raiki61/claude-plugins](https://github.com/raiki61/claude-plugins) に載っていて、1 行目でその一覧を `raiki61` の名前で足し、2 行目で入れる。
 
    ```sh
-   claude plugin install arsenal --marketplace raiki61/arsenal
+   claude plugin marketplace add raiki61/claude-plugins
+   claude plugin install arsenal@raiki61
    ```
 
 2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「arsenal で、この変更をレビューして」（名前で呼ぶなら `/arsenal:deep-review`）。「arsenal で」を付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](docs/trials.md) の検証 23）。レビューするのは、いまのブランチが基準のブランチ（比べる元のブランチ。Archon が、リモート `origin` の既定のブランチ（`origin` の `HEAD` の指す先。ふつうは `main`）にする）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。そのため、`origin` があり、その `HEAD` が実在するブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。レビューは、目を 7 つ並べるワークフローで動くので重い。記録の実測（目が 6 つのとき）では、このワークフローを 12 回動かして 5.5〜21 分、3.8〜37 ドル（中央は約 14 分・約 18 ドル）で、変更が大きいほど伸びる。
 
 会話からの入口は、ワークフローと同じ名前のスキルである（例: `/arsenal:deep-review`）。会話で頼むと、頼み方に合うスキルを会話の AI が選ぶ。名前を打って呼んでもよい。どのスキルも、ワークフローの定義の説明と、共通の手順（`skills/run-workflow/SKILL.md`。スキルの一覧には出ない）から作ってある。会話から使うには、会話から打つコマンドに認証が届く必要がある。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、届かない。届く形は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。届く仕組みが無ければ、下の「会話を使わずに動かす」で動かす。初めて使うときは、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）の導入（`provider add claude`）も、スキルが打つ。スキルは、起動した後、終わりを裏で待つ（Claude Code の Bash のツールの裏の実行）。待つ間も、同じ会話でほかの事を頼め、終わるか質問で止まると、会話の AI が結果か質問を返す。
 
-新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で Archon も入れ直す。
+新しい版に上げるときは、`claude plugin update arsenal@raiki61` を打つ。自動では上がらない。前に、このリポジトリを直に指す一覧から入れた（`arsenal@arsenal`）なら、`claude plugin uninstall arsenal@arsenal` で外す（両方が入っていると、同じ名前のプラグインが 2 つ読まれる）。上げた版で `ARCHON_VERSION` が変わっていれば、起動が `launch: version-mismatch` で止まり、「必要なもの」の入れる 1 行にパスを埋めた物を出すので、それを打って Archon を入れ直す。
 
 起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。ワークフローは、push、PR の作成、コメントの投稿をしない。対象のリポジトリのファイルを書き換えるのは、定義の `description` で、作業ツリーのファイルを書き換えると書いた物だけで、書き換えた所は commit せずに作業ツリーに残す（何を見てから取り込むかは、使う人が決める）。ほかのワークフローは、読むだけである。ただし、`compare-world`（変更の解き方を世の中の解き方と比べる）は、言い直した問題の種類で外の検索のサービスに問い合わせ、出どころのページを取り直す。対象のリポジトリと差分は、問い合わせる AI に渡さない（守られない物と訳は、[方式設計書](docs/design.md) の 5.3）。ただし、変更をレビューするワークフロー（`deep-review`）が並べる 6 つの目（観点ごとのレビュー）のうち、セキュリティの目だけは、コマンドを実行する道具を持ち、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく形である（守られない物と訳は、[方式設計書](docs/design.md) の 2.8）。また、`design-review` では、UX の役が書いた操作（押す、キーを送るなど）が、渡したページ（ファイルでも URL でも）の上で実際に動く。押した先の通信は止めないので、押すとデータが変わるページは渡さない（守られない物と訳は、[方式設計書](docs/design.md) の 2.8）。
 
@@ -101,7 +102,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 ワークフローを足すときに書くのは、次の置き場（答えの例を含む）である。例は、`weapons/` の今あるワークフローを写して直すと早い。ノードのつながりは、そのワークフローの流れの図（`docs/flows/<名前>.svg`。git に入れていないので、下の `fix` で作る）で見る。足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする（会話から使うプラグインとして入った写しは、書き換えない。merge は arsenal のオーナーが決める）。先に `bun install --cwd dev` を 1 回打つ（検査の道具が `dev/` に入る）。
 
 1. 部品を足す。AI に渡す文を、`materials/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
-2. ステップを足す。AI に 1 回仕事をさせる単位（`components/step-<名前>.yaml`）と、その答えの例（`tests/components/step-<名前>/assembled.stubs.yaml`）を、`bun run --cwd dev new-step step-<名前>` で作る。形は決まっているので、人が書く所（説明の文、並べる部品、`model`、`allowed_tools`、`output_format`）だけが `TODO` や空の値になっていて、その場所の一覧は、作られた各ファイルの 1 行目のコメントにある。そこを埋める（書き方は組み立ての仕様の 2 章。埋めた例は `components/` の今あるステップ）。`output_format` を埋めたら、答えの例（`assembled.stubs.yaml`）の `run:` の行（AI の答えの代わりの値）も、`output_format` に書いた項目の形の値に直す（例: 項目が `findings` の並びなら `run: { findings: [] }`。直さないと `workflow-test` が失敗する）。新しいモデルの別名が要るときは、`aliases.yaml` に、今ある別名の行を写して足す（`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない。[検証記録](docs/trials.md) の検証 13）。
+2. ステップを足す。AI に 1 回仕事をさせる単位（`components/step-<名前>.yaml`）と、その答えの例（`tests/components/step-<名前>/assembled.stubs.yaml`）を、`bun run --cwd dev new-step step-<名前>` で作る（同じ AI に続きの問いを出すステップは、`--followup` を付ける。組み立ての仕様の 2 章）。形は決まっているので、人が書く所（説明の文、並べる部品、`model`、`allowed_tools`、`output_format`）だけが `TODO` や空の値になっていて、その場所の一覧は、作られた各ファイルの 1 行目のコメントにある。そこを埋める（書き方は組み立ての仕様の 2 章。埋めた例は `components/` の今あるステップ）。`output_format` を埋めたら、答えの例（`assembled.stubs.yaml`）の `run:` の行（AI の答えの代わりの値）も、`output_format` に書いた項目の形の値に直す（例: 項目が `findings` の並びなら `run: { findings: [] }`。直さないと `workflow-test` が失敗する）。新しいモデルの別名が要るときは、`aliases.yaml` に、今ある別名の行を写して足す（`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない。[検証記録](docs/trials.md) の検証 13）。
 3. ワークフローを足す。`weapons/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。今あるワークフローを写して直す（組み立ての仕様の 5 章）。流れの図は、`bun run --cwd dev fix` が作る（手で描かない）。AI を呼ばない処理（差分を集める、合否を判定する）は、`scripts/<名前>.ts` に書き、`script: <名前>` で呼ぶ。そのテストは、スクリプトの隣に置く（`scripts/<名前>.test.ts`）。会話からの入口のスキル（`skills/<名前>/SKILL.md`）は、下の `fix` が定義から作るので、手で書かない。
 4. ワークフローの答えの例を足す。AI の答えの代わりの値を、`tests/weapons/<名前>/` に置く。`tests/weapons/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章。ステップの答えの例は、手順 2 で作ってある）。
 
