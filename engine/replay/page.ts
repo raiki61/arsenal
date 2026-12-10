@@ -11,11 +11,12 @@
 import { homedir } from "node:os";
 import { DEFS, type Figure, FONT, NAMEBOX, path, VARS } from "../figure/figure";
 import { esc } from "../figure/spans";
+import { message } from "./message";
 import { type Data, player } from "./player";
 import type { Timeline } from "./timeline";
 
-// 字にした物は、bun が型を外して整えた形になる（流れの図の viewer.ts と同じ）。
-const PLAYER = `(${player.toString()})();`;
+// 字にした物は、bun が型を外して整えた形になる（流れの図の viewer.ts と同じ）。記録の出来事を部品にする所（message）を呼んで、その返す物を player に渡す。
+const PLAYER = `(${player.toString()})((${message.toString()})());`;
 
 // 記録の字の中の、ホームのパスを ~ に縮める（例: /home/<名前>/.arsenal/… → ~/.arsenal/…）。HTML は人に渡せる 1 枚なので、使う人の名前を出さない。
 // 縮めるのは表示のためだけで、記録の字を置き換えるのはこれだけにする（ほかの字は変えない）。パスの区切りの前か、パスに使う字の続かない所にあるホームだけを縮める（/home/ab が /home/abc を縮めない）。
@@ -191,9 +192,8 @@ const STYLE = [
   ".msg{align-self:flex-start;width:100%;max-width:840px;margin:16px 0 0;display:grid;grid-template-columns:36px minmax(0,1fr);font-size:14px;line-height:1.8}",
   ".msg.new{animation:rise .35s ease both}",
   "@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}",
-  // ‹ msg と msg › で着いた通を、一瞬だけ光らせる
-  ".msg.flash{animation:flash 1.2s ease-out;border-radius:8px}",
-  "@keyframes flash{from{background:#eef2ff}to{background:transparent}}",
+  // ‹ msg と msg › で着いた通を、一瞬だけ光らせる（光らせるのはスクリプト。光る地の角）
+  ".msg{border-radius:8px}",
   // 読み手が上へ戻して読んでいる間は、下へ送らず、このボタンを出す
   ".newer{position:absolute;right:28px;bottom:16px;z-index:5;border:0;border-radius:999px;padding:6px 14px;background:var(--accent);color:#fff;font:600 12px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(15,23,42,.18)}",
   ".newer[hidden]{display:none}",
@@ -278,7 +278,8 @@ const STYLE = [
   ".round{align-self:stretch;margin-top:14px;font-size:11px;font-weight:800;letter-spacing:1px;color:var(--muted);border-top:2px solid var(--line);padding-top:4px;text-transform:uppercase}",
   ".err{align-self:stretch;margin-top:10px;font:12px/1.5 var(--mono);white-space:pre-wrap;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:6px 10px;overflow-wrap:anywhere}",
   ".notice{align-self:stretch;margin-top:10px;font-size:12px;color:var(--warn);background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:5px 10px;overflow-wrap:anywhere;white-space:pre-wrap}",
-  ".hint{color:var(--faint);font-size:12.5px;text-align:center;margin-top:30px}",
+  // 見せているステップに、まだ何も出ていないとき
+  '#thread:empty::before{content:"Nothing from this step yet.";color:var(--faint);font-size:12.5px;text-align:center;margin-top:30px}',
   // 下: 再生の操作と帯。選んだボタン（速さ、Follow）は薄い藍にする
   "footer{background:#fff;border-top:1px solid var(--line);padding:9px 20px 11px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center}",
   // 窓が 760px 以下では、時刻の帯を、下の帯の 1 行目に全部の幅で置く
@@ -296,8 +297,9 @@ const STYLE = [
   "#lanes{position:relative;height:46px;cursor:pointer;border-radius:8px;background:var(--bg);border:1px solid var(--line);overflow:hidden}",
   "#lanes .bar{position:absolute;height:3px;border-radius:2px;background:var(--faint)}",
   "#lanes .bar.sel{background:var(--accent);height:4px}",
-  "#lanes .gap{position:absolute;top:0;bottom:0;border-left:1px dashed #cbd5e1;font-size:9.5px;color:var(--faint);padding:1px 0 0 3px;white-space:nowrap;pointer-events:none}",
-  "#lanes .gap.left{border-left:0;border-right:1px dashed #cbd5e1;padding:1px 3px 0 0}",
+  // 縮めた間の印: 点線。長さは、マウスを乗せると説明（title）で出る。乗せやすいように、線の左右 4px も印に含める
+  "#lanes .gap{position:absolute;top:0;bottom:0;width:9px;margin-left:-4px}",
+  '#lanes .gap::before{content:"";position:absolute;top:0;bottom:0;left:4px;border-left:1px dashed #cbd5e1}',
   "#past{position:absolute;top:0;bottom:0;left:0;background:rgba(79,70,229,.07)}",
   "#headline{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);box-shadow:0 0 6px rgba(79,70,229,.6)}",
 ].join("\n");

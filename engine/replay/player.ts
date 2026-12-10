@@ -1,17 +1,19 @@
 // 実行の再生のページの中のスクリプト。ブラウザの中で動く。page.ts が、この関数を字にして、HTML の script に埋める（HTML は 1 枚で完結させる）。
 // ここに書く訳: 文字列の中に書くと、整形も、静的検査も、型の検査も当たらないため。関数の外の物（読み込んだ物、このファイルのほかの値）は、字にしたときに付いて来ないので、使わない（型だけは使ってよい。字にすると消える）。
+// 記録の出来事 1 件を会話の列の部品にする所は message.ts にあり、page.ts が、その返す物を引数 m として渡す。
+// 作り: 画面の状態（いまの時刻、再生中か、見せているステップ、追従しているか）を 1 か所に持ち、paint が、状態からステップごとの状態を決めてから、部品ごとに描く（図、一覧、上の帯、下の時間の線）。
+// 会話の列は、見せているステップを替えたときに作り直し、時刻が進んだときは、出た出来事を足す。
 // 左は名前の箱の図（page.ts が描く）で、ここが書くのは状態だけ（箱の状態の色と、名前の下の行、出力が線を渡る札）。右は、選んだステップの出来事を時刻の順に、文を切らずに並べる。
-// 右の通は、左の欄の印で送り手を分ける（W はワークフロー、AI、番号の丸は sub-agent）。頭の行は「誰が・何をした」の 1 つの言い方にし、ステップの名前は出さない（右の列の見出しにある）。
-// 答えの中の字の値は、欄の名前を見ずに値の形で見せ方を決める: 空白の無い 1 語で / か「.字」を含む値はパス（等幅の札）、字下げか // か /* で始まるか、; { } で終わる値はコード（等幅の塊）、ほかは Markdown の文。入れ子の値の見出しは、濃い字にする。
 // 再生は時刻に比例させず、出来事ごとに進める。記録の無い間は縮め、発言の所では字数に応じて止まる。出力が渡る線の道筋は、ページに埋めたデータ（流れの図を組む関数の返す値）から引く。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Edge, Point } from "../figure/figure";
-import type { Item, Piece, Step, Timeline } from "./timeline";
+import type { Message } from "./message";
+import type { Item, Step, Timeline } from "./timeline";
 
 export type Data = { timeline: Timeline; edges: Edge[] }; // edges は、名前の箱の図の線
 
-export function player(): void {
+export function player(m: Message): void {
   // ---- 再生の速さ。1 か所にまとめる ----
   const PLAY = {
     maxGapMs: 2500, // 記録の無い間は、長くてもこれだけにして流す
@@ -19,9 +21,10 @@ export function player(): void {
     readPerCharMs: 1.2, // 字数 1 つにつき、これだけ足す。上限は
     readMaxMs: 5000,
     flightMs: 1400, // 出力が線を渡る時間（1×）
-    squeezedLabelMs: 20000, // これより長く縮めた間には、帯に札を付ける
+    squeezedLabelMs: 20000, // これより長く縮めた間には、帯に印を付ける
     holdMs: 3500, // 追っているステップが再生の中で済んだら、答えを、これだけ（実時間）見せてから次へ移る
   };
+  const { make } = m;
   const need = <T extends Element>(selector: string): T => {
     const found = document.querySelector<T>(selector);
     if (found === null) throw new Error(`replay: ${selector} is missing`);
@@ -29,16 +32,8 @@ export function player(): void {
   };
   const DATA = JSON.parse(need("#data").textContent ?? "") as Data;
   const TL = DATA.timeline;
-  const NS = "http://www.w3.org/2000/svg";
-  const make = (tag: string, cls = "", text?: string) => {
-    const n = document.createElement(tag);
-    if (cls !== "") n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
-  const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
   const shape = (name: string, attrs: Record<string, string | number>, parent: Element) => {
-    const n = document.createElementNS(NS, name);
+    const n = document.createElementNS("http://www.w3.org/2000/svg", name);
     for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
     parent.append(n);
     return n;
@@ -49,17 +44,12 @@ export function player(): void {
     const s = Math.max(0, Math.floor(ms / 1000));
     return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   };
-  const span = (ms: number) => {
-    const s = Math.round(ms / 1000);
-    return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m${String(s % 60).padStart(2, "0")}s`;
-  };
-  const flying = need<SVGGElement>("#flights");
   const thread = need<HTMLElement>("#thread");
   const jumps = need<HTMLElement>("#jump");
   const newer = need<HTMLElement>("#newer");
-  const roster = need<HTMLElement>("#roster");
+  const lanes = need<HTMLElement>("#lanes");
 
-  // ---- ステップの、画面の上の状態 ----
+  // ---- ステップ: 記録（Step）に、画面の部品と、時刻から決まる状態を足した物 ----
   type Mode = "wait" | "run" | "done" | "fail" | "skip";
   type View = Step & {
     box: SVGGElement; // 図の箱と、その名前の下の行
@@ -67,16 +57,15 @@ export function player(): void {
     row: HTMLElement; // 一覧の行と、その最後の出来事と状態の字
     last: HTMLElement;
     st: HTMLElement;
-    bar?: HTMLElement;
-    seen: Item[];
-    line: string;
+    bar?: HTMLElement; // 下の時間の線の棒
+    seen: Item[]; // いまの時刻までに出た出来事
+    line: string; // 一覧の行の、最後の出来事
     outAt: number; // 答えか出力が出た時刻。出さないステップは Infinity
     mode: Mode;
-    asks: Extract<Item, { k: "ask" }>[];
-    doneAt?: number; // Follow が、このステップの済んだのを見た実時間。0 は、答えを見せて止まらない（読み手が済んだ後へ飛んだ）
+    settled: boolean; // 追っているときに、済んだのを見届けたか（見届けたら、答えを見せて止まるのを、もうしない）
   };
-  // 図の箱は、ステップの id で引く
   const boxes = new Map([...document.querySelectorAll<SVGGElement>("#map .box")].map((g) => [g.dataset.step, g]));
+  const roster = need<HTMLElement>("#roster");
   const steps: View[] = TL.steps.map((s) => {
     const box = boxes.get(s.id);
     if (box === undefined) throw new Error(`replay: the box of ${s.id} is missing`);
@@ -93,7 +82,7 @@ export function player(): void {
     row.append(make("span", "dot"), name, last, st);
     roster.append(row);
     const outAt = Math.min(...s.items.flatMap((it) => (it.k === "answer" || it.k === "out" ? [it.t] : [])));
-    const n: View = { ...s, box, sub, row, last, st, seen: [], line: "", outAt, mode: "wait", asks: s.items.filter((it) => it.k === "ask") };
+    const n: View = { ...s, box, sub, row, last, st, seen: [], line: "", outAt, mode: "wait", settled: false };
     box.addEventListener("click", () => pick(n));
     box.addEventListener("mouseenter", () => hovering(n));
     box.addEventListener("mouseleave", () => hovering(null));
@@ -110,381 +99,12 @@ export function player(): void {
     return n;
   });
   const byId = new Map(steps.map((s) => [s.id, s]));
-  const receivers = (n: View) => steps.filter((m) => m.deps.includes(n.id));
+  const receivers = (n: View) => steps.filter((x) => x.deps.includes(n.id));
   // 失敗したステップは、何も渡していない（渡した先を書かず、入力が届いた数に数えず、線の上も渡らない）
   const delivers = (n: View) => n.state !== "failed";
   const SPOKEN = new Set(["say", "reply", "ask", "skill", "answer", "out", "prompt", "system", "error"]);
-  let hover: View | null = null; // 一覧の行か図の点の上にマウスがあるステップ。行と点の両方を光らせる
 
-  // ---- 文 ----
-  const reveal = (node: Element) => {
-    thread.scrollTop += node.getBoundingClientRect().top - thread.getBoundingClientRect().top;
-  };
-  const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] ?? c);
-  // Markdown の小さな一部だけを形にする: 囲んだコード（差分の行に色）、表（揃えたまま）、箇条と番号の並び（印を自分の欄に置く。箇条の印は、- も * も、薄い • にする）、見出し、太字、`コード`。先に全部を無害な字にしてから、この形だけを戻す。ほかは書いたまま。
-  const md = (text: string) => {
-    const d = make("div", "md");
-    d.innerHTML = text
-      .split(/```[\w-]*\n?/)
-      .map((part, i) => {
-        if (i % 2 === 1)
-          return `<pre>${part
-            .replace(/\n$/, "")
-            .split("\n")
-            .map((l) => (/^\+(?!\+\+)/.test(l) ? `<span class="add">${esc(l)}</span>` : /^-(?!--)/.test(l) ? `<span class="del">${esc(l)}</span>` : esc(l)))
-            .join("\n")}</pre>`;
-        return esc(part)
-          .replace(/((?:^\|.*\|[ \t]*\n?){2,})/gm, (t) => `<span class="tbl">${t.replace(/\n$/, "")}</span>\n`)
-          .replace(
-            /^( *)((?:[-*]|\d+\.) )(.*)$\n?/gm,
-            (_, sp: string, mark: string, t: string) =>
-              `<span class="li" style="margin-left:${sp.length * 0.55}em"><span class="mk">${/^[-*] $/.test(mark) ? "•" : mark}</span><span>${t}</span></span>`,
-          )
-          .replace(/\n*^(#{1,6}) +(.*)$\n*/gm, '<span class="h">$2</span>')
-          .replace(/\n{2,}/g, '<span class="blank"></span>')
-          .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
-          .replace(/`([^`\n]+)`/g, "<code>$1</code>");
-      })
-      .join("");
-    return d;
-  };
-  // 形のある値（答えと、渡した値）。形を知らずに、全部の欄を出す。どの欄も目立たせない。
-  const short = (x: unknown) => x === null || x === undefined || typeof x === "number" || typeof x === "boolean" || (typeof x === "string" && x.length <= 40 && !x.includes("\n"));
-  // 並びの項目が、形のある値 1 つと、短い値だけなら、包みを開いて 1 つの項目にする（判定の lens と finding のように、包んだ物の横に札が付いた形）。
-  // 短い値は、包んだ物の短い値と一緒に、#番号の行の札になる。欄の名前は見ない。同じ名前の欄があるときは、消さないように開かない
-  const flat = (x: unknown) => {
-    if (!isObj(x)) return x;
-    const all = Object.entries(x);
-    const inner = all.filter(([, y]) => isObj(y));
-    const rest = all.filter(([, y]) => !isObj(y));
-    const body = inner[0]?.[1];
-    if (inner.length !== 1 || !isObj(body) || !rest.every(([, y]) => short(y)) || rest.some(([k]) => k in body)) return x;
-    return { ...Object.fromEntries(rest), ...body };
-  };
-  // 字の値の形（頭のコメントの決まり）。
-  const looks = (s: string) => (/^\S+$/.test(s) && /\/|\.\w/.test(s) && !s.endsWith(".") ? "path" : /^[ \t]|^\/[/*]|[;{}]\s*$/.test(s) ? "code" : "text");
-  const str = (s: string) => (looks(s) === "text" ? md(s) : make("div", "code", s));
-  const chip = (k: string, text: string, mono: boolean) => {
-    const c = make("span", "chip2");
-    c.append(make("b", "", k), mono ? make("span", "mono", text) : text);
-    return c;
-  };
-  const value = (v: unknown): HTMLElement => {
-    if (v === null || v === undefined || v === "") return make("span", "empty", "—");
-    if (Array.isArray(v)) {
-      if (v.length === 0) return make("span", "empty", "none");
-      if (v.every((x) => typeof x !== "object" || x === null)) {
-        const list = make("ul", "sl");
-        for (const x of v) {
-          const li = make("li");
-          li.append(typeof x === "string" ? str(x) : md(String(x)));
-          list.append(li);
-        }
-        return list;
-      }
-      const box = make("div", "cards");
-      v.forEach((x, i) => {
-        const c = make("div", "entry");
-        c.append(make("div", "n", `#${i + 1}`), value(flat(x)));
-        box.append(c);
-      });
-      return box;
-    }
-    if (!isObj(v)) return typeof v === "string" ? str(v) : md(String(v));
-    const o = make("div", "obj");
-    const chips = make("div", "chips");
-    o.append(chips);
-    for (const [k, x] of Object.entries(v)) {
-      const shape = typeof x === "string" ? looks(x) : "text";
-      if (short(x) && shape !== "code") {
-        chips.append(chip(k, x === null || x === undefined || x === "" ? "—" : String(x), shape === "path"));
-        continue;
-      }
-      const f = make("div", `f${typeof x === "object" ? " nest" : ""}`);
-      f.append(make("div", `k${typeof x === "object" ? " sec" : ""}`, k + (Array.isArray(x) ? ` (${x.length})` : "")), value(x));
-      o.append(f);
-    }
-    if (chips.children.length === 0) chips.remove();
-    return o;
-  };
-  // 値が何を持つかを、形を知らずに 1 行で: 上の段の並びの名前と数。
-  const count = (v: unknown) =>
-    isObj(v)
-      ? Object.entries(v)
-          .filter(([, x]) => Array.isArray(x))
-          .map(([k, x]) => `${k} ${(x as unknown[]).length}`)
-          .join(" · ")
-      : "";
-
-  // ---- サブエージェント: 頼んだ順に番号を付け、頼みの id で引く ----
-  const NUM = "123456789";
-  // サブエージェントの色は、ほかの意味の色（藍はワークフロー、緑は答え、琥珀は入れた値、灰青は AI）を避ける
-  const HUES = ["#0891b2", "#c026d3", "#be123c", "#0284c7", "#db2777"];
-  type Agent = { num: string; c: string; name: string };
-  // 番号の丸。色（--c）は、丸に置く
-  const disc = (a: { num: string; c: string }) => {
-    const d = make("span", "disc", a.num);
-    d.style.setProperty("--c", a.c);
-    return d;
-  };
-  const sub = (n: View, id: string): Agent => {
-    const i = n.asks.findIndex((it) => it.id === id);
-    const it = n.asks[i];
-    if (it === undefined) return { num: "?", c: "#94a3b8", name: "unknown sub-agent" };
-    return { num: NUM[i] ?? `#${i + 1}`, c: HUES[i % HUES.length] ?? "#94a3b8", name: it.to + (it.type !== undefined && it.type !== "general-purpose" ? ` (${it.type})` : "") };
-  };
-  // 時刻 t に、頼んで返事の来ていないサブエージェント
-  const pending = (n: View, t: number) => {
-    const open: string[] = [];
-    for (const it of n.items) {
-      if (it.t > t) break;
-      if (it.k === "ask") open.push(it.id);
-      if (it.k === "reply" && open.includes(it.id)) open.splice(open.indexOf(it.id), 1);
-    }
-    return open.map((id) => sub(n, id).num);
-  };
-  // 記録の無い間の字。who は、返事を待っているサブエージェントの番号
-  const waiting = (who: string) => (who === "" ? "no log entries" : `waiting for ${who}`);
-  const oneLine = (n: View, it: Item): string | null => {
-    if (it.k === "say") return "message";
-    if (it.k === "system" || it.k === "prompt") return `received its ${it.k}`;
-    if (it.k === "ask") return `→ sub-agent ${sub(n, it.id).num}`;
-    if (it.k === "skill") return `→ skill ${it.name}`;
-    if (it.k === "reply") return `← reply ${sub(n, it.id).num}`;
-    if (it.k === "answer") return count(it.value) || "answer"; // 一覧の行に出す形: 並びの数があれば数だけ
-    if (it.k === "tool") return `${typeof it.who === "string" ? "" : `${sub(n, it.who.sub).num} `}tool ${it.name}`;
-    if (it.k === "wait") return waiting(pending(n, it.t).join(""));
-    if (it.k === "out") return "output";
-    if (it.k === "error") return "failed";
-    if (it.k === "skipped") return "skipped";
-    return null;
-  };
-  // 組み直した文: 定義に書いた字はそのまま、値の記号は、その名前の札の下に中身を出す。空の塊は作らない。値の直前の、見出しだけの字は、その値の塊へ移す。
-  // ほかのステップから入れた形のある値（data）だけ、色を変える。refs は、その値の塊（飛び先に足す物）と、その記号。
-  const parts = (list: Piece[]) => {
-    const box = make("div", "parts");
-    const refs: [string, Element][] = [];
-    let lead = "";
-    list.forEach((p, i) => {
-      if (!("ref" in p)) {
-        let text = p.text;
-        const next = list[i + 1];
-        const cut = next === undefined || !("ref" in next) ? null : text.match(/(?:^|\n)((?:#{1,6} .*\n?)\s*)$/);
-        if (cut) {
-          lead = cut[1] ?? "";
-          text = text.slice(0, text.length - cut[0].length);
-        }
-        if (text.trim() === "") return;
-        const d = make("div", "part");
-        d.append(md(text.replace(/^\n+|\n+$/g, "")));
-        box.append(d);
-        return;
-      }
-      const d = make("div", `part${"value" in p ? " data" : ""}`);
-      const h = make("div", "ph");
-      const cut = p.truncated ? " — cut short in the run's records" : "";
-      const note = "missing" in p ? (cut === "" ? " — no value in the run's records" : `${cut}, before this value`) : `${"value" in p && count(p.value) !== "" ? ` — ${count(p.value)}` : ""}${cut}`;
-      h.append(make("span", "", p.ref), note);
-      d.append(h);
-      if (lead.trim() !== "") d.append(md(lead.trim()));
-      lead = "";
-      if ("value" in p) {
-        refs.push([p.ref, d]);
-        d.append(value(p.value));
-      } else if ("text" in p) d.append(md(p.text));
-      box.append(d);
-    });
-    return { box, refs };
-  };
-  // 飛び先の一覧の札と、その飛び先。いま読んでいる所の札を探すのに使う
-  const targets = new WeakMap<Element, Element>();
-  const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
-  const lulls: { node: HTMLElement; it: Extract<Item, { k: "wait" }>; who: string }[] = [];
-  let pinned = true; // 読み手が一番下に居るか。居れば、新しい通が来たら下へ送る
-  const bubble = (n: View, it: Item, fresh: boolean): Element | undefined => {
-    const add = <T extends Element>(node: T) => {
-      if (fresh) node.classList.add("new");
-      if (thread.firstElementChild?.classList.contains("hint")) thread.firstElementChild.remove(); // show が、空の列にだけ出す
-      thread.append(node);
-      return node;
-    };
-    // 飛び先の一覧: 組（Answer、Sent、Sub-agents、Calls）ごとの行に札を足す。組の行は、使うときに作り、GROUPS の順に並べる
-    const group = (name: (typeof GROUPS)[number]) => {
-      const rows = [...jumps.querySelectorAll<HTMLElement>(".grp")];
-      const found = rows.find((g) => g.dataset.g === name)?.lastElementChild;
-      if (found instanceof HTMLElement) return found;
-      const g = make("div", "grp");
-      const items = make("span", "gi");
-      g.dataset.g = name;
-      g.append(make("span", "gl", name), items);
-      jumps.insertBefore(g, rows.find((r) => GROUPS.indexOf(r.dataset.g as (typeof GROUPS)[number]) > GROUPS.indexOf(name)) ?? null);
-      return items;
-    };
-    const link = (text: string, node: Element, cls = "") => {
-      const b = make("button", cls, text);
-      targets.set(b, node);
-      b.onclick = () => {
-        reveal(node);
-        pinned = false;
-      };
-      return b;
-    };
-    const jump = (name: (typeof GROUPS)[number], text: string, node: Element, cls = "") => group(name).append(link(text, node, cls));
-    // サブエージェントは 1 つの札にまとめる: 番号の丸、名前、頼み（ask）と返事（reply）への飛び先
-    const agentJump = (s: Agent, what: string, node: Element) => {
-      const items = group("Sub-agents");
-      let e = [...items.children].find((x) => x instanceof HTMLElement && x.dataset.num === s.num);
-      if (e === undefined) {
-        const made = make("span", "ent");
-        made.dataset.num = s.num;
-        made.append(disc(s), make("span", "", s.name));
-        items.append(made);
-        e = made;
-      }
-      e.append(link(what, node));
-    };
-    const txt = (cls: string, text: string) => make("span", cls, text);
-    // 通: 左の欄に送り手の印（W、AI、サブエージェントの番号の丸）、カードの頭の行に「誰が（送り手から決める）・役（role）・何をした（meta）」と、始まりからの時刻。
-    // 何をした（meta）は 1 つの塊にする。会話の列が狭いときは、この塊を 2 行目へ送る。tip は、何をしたの塊の説明（title）
-    const msg = (cls: string, by: "W" | "AI" | Agent, role: string, meta: (string | Element)[], body: Element, tip?: string) => {
-      const m = make("div", `msg${cls === "" ? "" : ` ${cls}`}`);
-      const av = typeof by === "string" ? make("div", `av ${by === "W" ? "wfav" : "aiav"}`, by) : make("div", "av sav", by.num);
-      if (typeof by !== "string") m.style.setProperty("--c", by.c);
-      const w = make("div", "who");
-      const what = make("span", "meta");
-      what.append(...meta);
-      if (tip !== undefined) what.title = tip;
-      w.append(txt("ttl", by === "W" ? "Workflow" : by === "AI" ? "AI" : by.name), ...(role === "" ? [] : [txt("role", role)]), what, txt("when", `+${clock(it.t)}`));
-      const bd = make("div", "body");
-      bd.append(body);
-      const b = make("div", "bub");
-      b.append(w, bd);
-      m.append(av, b);
-      return add(m);
-    };
-    const handed = () => {
-      const to = delivers(n) ? receivers(n).map((m) => m.id) : [];
-      return to.length > 0 ? `→ handed to ${to.join(", ")}` : "";
-    };
-    switch (it.k) {
-      case "tool": {
-        const last = thread.lastElementChild;
-        const g = last instanceof HTMLElement && last.classList.contains("tools") ? last : add(make("div", "tools"));
-        // 表の 1 行: 呼んだ者の印、道具、引数、時刻。引数がパスなら、フォルダを薄く、ファイル名を濃く
-        const row = make("div");
-        // key は、呼んだ者を見分ける字。同じ者が続く行は、丸の代わりに縦の線にする
-        let who: HTMLElement;
-        let key: string;
-        if (typeof it.who !== "string") {
-          const s = sub(n, it.who.sub);
-          who = disc(s);
-          who.title = s.name;
-          key = it.who.sub;
-        } else if (it.who === "unsure") {
-          who = disc({ num: "?", c: "#94a3b8" });
-          who.title = "A sub-agent was running. The log does not say whose call this is.";
-          key = "?";
-        } else {
-          who = make("span", "disc ai", "AI");
-          who.title = n.id;
-          key = "AI";
-        }
-        if (g.dataset.last === key) who.classList.add("rep");
-        g.dataset.last = key;
-        const arg = make("span", "arg");
-        const cut = /^[~/.][^\s]*\/[^\s/]+$/.test(it.line) ? it.line.lastIndexOf("/") + 1 : 0;
-        if (cut > 0) arg.append(make("span", "dir", it.line.slice(0, cut)), make("span", "base", it.line.slice(cut)));
-        else arg.append(it.line);
-        row.append(who, make("span", "tn", it.name), arg, make("span", "at", `+${clock(it.t)}`));
-        g.append(row);
-        return undefined;
-      }
-      case "round":
-        return add(make("div", "round", it.text));
-      case "error":
-        return add(make("div", "err", `node failed\n${it.text}`));
-      case "skipped":
-        return add(make("div", "notice", `skipped: ${it.text}`));
-      case "warning":
-        return add(make("div", "notice", `warning from the provider: ${it.text}`));
-      case "fail":
-        return add(make("div", "notice", `tool failed: ${it.text}`));
-      case "system": {
-        const m = msg("wf", "W", "", ["sent systemPrompt (rebuilt)"], parts(it.parts).box);
-        jump("Sent", "systemPrompt", m);
-        return m;
-      }
-      case "prompt": {
-        // 値の塊の札は、prompt の札の後ろに並べる
-        const { box, refs } = parts(it.parts);
-        const m = msg("wf", "W", "", ["sent prompt (rebuilt)"], box);
-        jump("Sent", "prompt", m);
-        for (const [ref, d] of refs) jump("Sent", ref, d, "ref");
-        return m;
-      }
-      case "say":
-        return msg("", "AI", "", ["said"], md(it.text));
-      case "skill": {
-        const m = msg("", "AI", "", [`calls skill ${it.name}`], md(it.text === "" ? "(no arguments)" : it.text));
-        jump("Calls", "skill call", m);
-        return m;
-      }
-      case "ask": {
-        const s = sub(n, it.id);
-        const m = msg("", "AI", "", ["asks ", disc(s), " ", txt("to", s.name)], md(it.text));
-        agentJump(s, "ask", m);
-        return m;
-      }
-      case "reply": {
-        const s = sub(n, it.id);
-        const m = msg("", s, "", ["replied"], md(it.text));
-        agentJump(s, "reply", m);
-        return m;
-      }
-      case "out": {
-        // スクリプトのステップの出力。送り手は、ワークフロー（W）
-        const m = msg(
-          "answer",
-          "W",
-          "OUTPUT",
-          [`${handed()}${"truncated" in it && it.truncated ? " (cut short in the run's records)" : ""}`],
-          // 空の出力は、空の塊にせず「—」。実行の要約に出力が無ければ、無いと書く
-          "value" in it ? value(it.value) : "missing" in it ? make("span", "empty", "no output in the run's records") : it.text === "" ? value("") : md(`\`\`\`\n${it.text}\n\`\`\``),
-        );
-        group("Answer").prepend(link("output", m, "ans"));
-        return m;
-      }
-      case "wait": {
-        const w = add(make("div", "lull"));
-        lulls.push({ node: w, it, who: pending(n, it.t).join("") });
-        return w;
-      }
-      case "answer": {
-        // 答えを 2 回出した AI では、ワークフローが使わなかった答えを灰にし、渡した先を書かない。頭の行は短く「1 of 2 · replaced」とし、正確な言い方は札の説明（title）に置く
-        const all = n.items.filter((x) => x.k === "answer");
-        const nth = all.indexOf(it) + 1;
-        const old = all.length > 1 && it.used === false;
-        const which = all.length > 1 ? `${nth} of ${all.length}${it.used === undefined ? "" : ` · ${it.used ? "used" : "replaced"}`}` : "";
-        const given = handed();
-        const to = old || !delivers(n) ? "" : given === "" ? "→ returned by the workflow" : given;
-        const text = [[which, count(it.value)].filter((x) => x !== "").join(" · "), to].filter((x) => x !== "").join(" ");
-        const tip =
-          all.length < 2
-            ? undefined
-            : it.used === undefined
-              ? "The run's records do not say which answer the workflow used"
-              : it.used
-                ? "The answer the workflow used"
-                : "Not the answer the workflow used: the AI answered again, and the workflow used another answer";
-        const m = msg(`answer${old ? " replaced" : ""}`, "AI", "ANSWER", [text], value(it.value), tip);
-        if (old) group("Answer").append(link(`answer ${nth} (replaced)`, m, "old"));
-        else group("Answer").prepend(link("answer", m, "ans"));
-        return m;
-      }
-    }
-  };
-
-  // ---- 時刻: 時計ではなく出来事ごとに進める。記録の無い間は縮め、発言には読む時間を取る ----
+  // ---- 時刻: 時計ではなく出来事ごとに進める。記録の無い間は縮め、発言には読む時間を取る。V は縮めた時刻、T は実行の時刻 ----
   const queue = steps.flatMap((n) => n.items.map((it) => ({ n, it }))).sort((a, b) => a.it.t - b.it.t);
   const marks = [...new Set([0, TL.total, ...queue.map((q) => q.it.t), ...steps.flatMap((n) => [n.from, n.to]).filter((t): t is number => t !== undefined)])].sort((a, b) => a - b);
   const dwell = new Map<number, number>();
@@ -504,50 +124,166 @@ export function player(): void {
   const toV = (t: number) => lerp(marks, vAt, t);
   const toT = (v: number) => lerp(vAt, marks, v);
 
+  // ---- 画面の状態 ----
   let T = 0;
   let V = 0;
-  let applied = 0;
+  let applied = 0; // queue のうち、出した出来事の数
   let playing = false;
   let speed = 2;
-  let last = 0;
-  let shown: View | null = null;
+  let shown: View | null = null; // 会話の列に見せているステップ
+  let hover: View | null = null; // 一覧の行か図の箱の上にマウスがあるステップ。行と箱の両方を光らせる
   let follow = true;
   let paused = false; // Follow のまま、読み手が上へ戻して読んでいる間。ステップを移らない
+  let holdUntil = 0; // 追っているステップが済んだ後、答えを見せている間の終わり（実時間）
+  let pinned = true; // 読み手が会話の列の一番下に居るか。居れば、新しい通が来たら下へ送る
   let flights: { c: SVGGElement; points: Point[]; len: number; p: number }[] = [];
-  // 列を、スクリプトが動かした所。読み手のスクロールと分けるのに使う（読み手が上へ戻したときだけ、Follow を止める）
-  let mine = -1;
-  const toBottom = () => {
-    thread.scrollTop = thread.scrollHeight;
-    mine = thread.scrollTop;
-    pinned = true;
-  };
+
+  // ---- 状態から決まる物 ----
+  const modeOf = (n: View): Mode =>
+    n.state === "skipped" ? (T >= (n.from ?? 0) ? "skip" : "wait") : n.from === undefined || T < n.from ? "wait" : n.to === undefined || T < n.to ? "run" : n.state === "failed" ? "fail" : "done";
+  const finished = (n: View | null) => n !== null && (n.mode === "done" || n.mode === "fail" || n.mode === "skip");
   // いまの時刻までに、受け取るステップへ答えか出力を渡したか
   const answered = (n: View | undefined) => n !== undefined && delivers(n) && n.outAt <= T;
+  // 追っているときに見せるステップ: 見せているステップが動いていればそのまま。ほかは、動いている AI のステップ、動いているステップ、見せているステップ（待ちでなければ）、最後に済んだステップ、最初のステップの順
+  const followed = () => {
+    if (shown?.mode === "run") return shown;
+    const run = steps.filter((n) => n.mode === "run");
+    const ended = steps.filter((n) => n.mode === "done" || n.mode === "fail");
+    return run.find((n) => n.kind === "agent") ?? run[0] ?? (shown !== null && shown.mode !== "wait" ? shown : ended.at(-1)) ?? steps[0];
+  };
   // 選んだ・マウスが乗ったステップの印の class。一覧の行と、図の箱で使う
   const lit = (n: View) => `${n === shown ? " sel" : ""}${n === hover ? " hot" : ""}`;
-  const finished = (n: View | null) => n !== null && (n.mode === "done" || n.mode === "fail" || n.mode === "skip");
-  const hovering = (n: View | null) => {
-    hover = n;
-    paint();
+  // 状態の字。一覧の行と右の列の見出しは stateText、図の箱の名前の下の行は badge（待っている間は、届いた入力の数）
+  const elapsed = (n: View) => clock(T - (n.from ?? 0));
+  const mark = (n: View) => (n.mode === "fail" ? "✕" : "✓");
+  const stateText = (n: View) => (n.mode === "wait" ? "waiting" : n.mode === "skip" ? "skipped" : n.mode === "run" ? `● ${elapsed(n)}` : `${mark(n)} ${m.span((n.to ?? 0) - (n.from ?? 0))}`);
+  const badge = (n: View) => (n.mode === "wait" ? `${n.deps.filter((d) => answered(byId.get(d))).length}/${n.deps.length}` : n.mode === "run" ? elapsed(n) : n.mode === "skip" ? "skip" : mark(n));
+
+  // ---- 会話の列と、飛び先の一覧 ----
+  const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
+  const rows = new Map<string, { row: HTMLElement; items: HTMLElement }>(); // 飛び先の一覧の組の行
+  const agents = new Map<string, HTMLElement>(); // サブエージェントの番号と、その札
+  const targets = new WeakMap<Element, Element>(); // 飛び先の一覧の札と、その飛び先。いま読んでいる所の札を探すのに使う
+  const lulls: { node: HTMLElement; n: View; it: Extract<Item, { k: "wait" }> }[] = [];
+  let tools: HTMLElement | null = null; // 続く道具の行をまとめる表
+  let lastMsg: Element | undefined; // 列の最後の通
+  let answerAt: Element | undefined; // ワークフローが使った答え（スクリプトなら出力）の通
+  // 列を、スクリプトが動かした所。読み手のスクロールと分けるのに使う（読み手が上へ戻したときだけ、Follow を止める）
+  let mine = -1;
+  const scrollTo = (top: number) => {
+    thread.scrollTop = top;
+    mine = thread.scrollTop;
   };
-  const apply = ({ n, it }: { n: View; it: Item }, fresh: boolean) => {
-    n.seen.push(it);
-    n.line = oneLine(n, it) ?? n.line;
-    if ((it.k === "answer" || it.k === "out") && delivers(n) && fresh && playing) fly(n);
-    if (shown === n) {
-      // 一番下に居る読み手だけを、新しい通へ送る。上へ戻して読んでいる人は動かさず、「↓ Newest」を出す（読んでいる所から引きはがすと、読めなかった）
-      // Follow で見ている AI が答えたら、答えの頭に合わせる（済んだ後、答えを PLAY.holdMs だけ見せる）
-      const was = pinned;
-      const m = bubble(n, it, fresh);
-      if (was && follow && fresh && it.k === "answer" && m !== undefined) {
-        reveal(m);
-        mine = thread.scrollTop;
-        flash(m);
-      } else if (was) toBottom();
-      else if (fresh) newer.hidden = false;
+  const toBottom = () => {
+    scrollTo(thread.scrollHeight);
+    pinned = true;
+  };
+  const reveal = (node: Element) => {
+    thread.scrollTop += node.getBoundingClientRect().top - thread.getBoundingClientRect().top;
+  };
+  // 着いた所を見せる: 列の上の端に合わせ、下へは送らない
+  const land = (node: Element) => {
+    reveal(node);
+    pinned = false;
+    here();
+  };
+  // 一瞬だけ光らせる。続けて同じ通に着いたときも、光らせ直す
+  const flash = (node: Element) => node.animate([{ background: "#eef2ff" }, { background: "transparent" }], { duration: 1200, easing: "ease-out" });
+  const link = (text: string, at: Element, cls: string) => {
+    const b = make("button", cls, text);
+    targets.set(b, at);
+    b.onclick = () => {
+      reveal(at);
+      pinned = false;
+    };
+    return b;
+  };
+  // 飛び先の一覧: 組ごとの行に札を足す。組の行は、使うときに作り、GROUPS の順に並べる。ans の札は組の先頭に置く。サブエージェントは、番号ごとに 1 つの札にまとめる
+  const addJump = (j: ReturnType<Message["render"]>["jumps"][number]) => {
+    let found = rows.get(j.group);
+    if (found === undefined) {
+      const row = make("div", "grp");
+      const items = make("span", "gi");
+      row.append(make("span", "gl", j.group), items);
+      const after = GROUPS.slice(GROUPS.indexOf(j.group) + 1).find((g) => rows.has(g));
+      jumps.insertBefore(row, after === undefined ? null : (rows.get(after)?.row ?? null));
+      found = { row, items };
+      rows.set(j.group, found);
     }
+    const b = link(j.text, j.at, j.cls);
+    if (j.agent !== undefined) {
+      let e = agents.get(j.agent.num);
+      if (e === undefined) {
+        e = make("span", "ent");
+        e.append(m.disc(j.agent), make("span", "", j.agent.name));
+        found.items.append(e);
+        agents.set(j.agent.num, e);
+      }
+      e.append(b);
+    } else if (j.cls === "ans") found.items.prepend(b);
+    else found.items.append(b);
   };
-  // 出力が、図の線の上を、受け取るステップへ渡る。線の折れ目は、データから引く。
+  // 会話の列と、飛び先の一覧を空にする
+  const clear = () => {
+    thread.textContent = "";
+    jumps.textContent = "";
+    rows.clear();
+    agents.clear();
+    lulls.length = 0;
+    tools = null;
+    lastMsg = undefined;
+    answerAt = undefined;
+  };
+  // n の i 番目に出た出来事を、列に足す。fresh は、いま出た物（出てくる動きを付ける）
+  const put = (n: View, i: number, fresh: boolean) => {
+    const it = n.seen[i];
+    if (it === undefined) return undefined;
+    const prev = n.seen[i - 1];
+    const d = m.render(n, it, { to: delivers(n) ? receivers(n).map((x) => x.id) : [], delivers: delivers(n), clock, prev });
+    const add = (node: HTMLElement) => {
+      if (fresh) node.classList.add("new");
+      thread.append(node);
+    };
+    if (d.kind === "tool") {
+      if (prev?.k !== "tool" || tools === null) {
+        tools = make("div", "tools");
+        add(tools);
+      }
+      tools.append(d.node);
+    } else add(d.node);
+    if (d.kind === "msg") lastMsg = d.node;
+    if (d.kind === "lull" && it.k === "wait") lulls.push({ node: d.node, n, it });
+    for (const j of d.jumps) {
+      addJump(j);
+      if (j.cls === "ans") answerAt = j.at;
+    }
+    return d.node;
+  };
+  // 見せるステップを替え、会話の列を作り直す
+  const show = (n: View) => {
+    shown = n;
+    clear();
+    need("#tName").textContent = n.id;
+    for (let i = 0; i < n.seen.length; i++) put(n, i, false);
+    toBottom();
+    newer.hidden = true;
+    for (const x of steps) x.bar?.classList.toggle("sel", x === n);
+    n.box.scrollIntoView({ block: "nearest", inline: "nearest" }); // 図が欄に入らず送れるときは、見せているステップの箱を欄の中へ送る
+  };
+  // 飛び先の一覧で、いま読んでいる所（列の上の端を越えた、一番下の飛び先）の札を、藍の地にする
+  const here = () => {
+    const top = thread.getBoundingClientRect().top + 60;
+    let at: { b: Element; y: number } | undefined;
+    for (const b of jumps.querySelectorAll("button")) {
+      b.classList.remove("here");
+      const y = targets.get(b)?.getBoundingClientRect().top;
+      if (y !== undefined && y <= top && (at === undefined || y >= at.y)) at = { b, y };
+    }
+    at?.b.classList.add("here");
+  };
+
+  // ---- 図: 箱の状態と、出力が線の上を受け取るステップへ渡る札（線の折れ目は、データから引く） ----
+  const flying = need<SVGGElement>("#flights");
   const length = (points: Point[]) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - (points[i]?.x ?? 0), p.y - (points[i]?.y ?? 0)), 0);
   const along = (points: Point[], d: number): Point => {
     for (let i = 1; i < points.length; i++) {
@@ -580,124 +316,15 @@ export function player(): void {
       return true;
     });
   };
-  // 状態の字。一覧の行と右の列の見出しは stateText、図の箱の名前の下の行は badge（待っている間は、届いた入力の数）
-  const elapsed = (n: View) => clock(T - (n.from ?? 0));
-  const mark = (n: View) => (n.mode === "fail" ? "✕" : "✓");
-  const stateText = (n: View) => (n.mode === "wait" ? "waiting" : n.mode === "skip" ? "skipped" : n.mode === "run" ? `● ${elapsed(n)}` : `${mark(n)} ${span((n.to ?? 0) - (n.from ?? 0))}`);
-  const badge = (n: View) => (n.mode === "wait" ? `${n.deps.filter((d) => answered(byId.get(d))).length}/${n.deps.length}` : n.mode === "run" ? elapsed(n) : n.mode === "skip" ? "skip" : mark(n));
-  // 会話の列と、飛び先の一覧を空にする
-  const clear = () => {
-    thread.textContent = "";
-    jumps.textContent = "";
-    lulls.length = 0;
-  };
-  const show = (n: View) => {
-    shown = n;
-    clear();
-    need("#tName").textContent = n.id;
-    for (const it of n.seen) bubble(n, it, false);
-    if (n.seen.length === 0) thread.append(make("div", "hint", "Nothing from this step yet."));
-    toBottom();
-    newer.hidden = true;
-    for (const m of steps) m.bar?.classList.toggle("sel", m === n);
-    n.box.scrollIntoView({ block: "nearest", inline: "nearest" }); // 図が欄に入らず送れるときは、見せているステップの箱を欄の中へ送る
-  };
-  // 一瞬だけ光らせる。続けて同じ通に着いたときも、光らせ直す
-  function flash(m: Element) {
-    m.classList.remove("flash");
-    void (m as HTMLElement).offsetWidth;
-    m.classList.add("flash");
-  }
-  newer.onclick = () => {
-    toBottom();
-    paused = false;
-    newer.hidden = true;
-    paint();
-  };
-  // 飛び先の一覧で、いま読んでいる所（列の上の端を越えた、一番下の飛び先）の札を、藍の地にする
-  const here = () => {
-    const top = thread.getBoundingClientRect().top + 60;
-    let at: { b: Element; y: number } | undefined;
-    for (const b of jumps.querySelectorAll("button")) {
-      b.classList.remove("here");
-      const y = targets.get(b)?.getBoundingClientRect().top;
-      if (y !== undefined && y <= top && (at === undefined || y >= at.y)) at = { b, y };
-    }
-    at?.b.classList.add("here");
-  };
-  // 読み手が上へ戻したら、Follow を止め（paused）、一番下まで戻したら続ける。スクリプトが動かした分（mine）では止めない
-  thread.addEventListener("scroll", () => {
-    pinned = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 48;
-    if (Math.abs(thread.scrollTop - mine) >= 2) paused = follow && !pinned;
-    if (pinned) newer.hidden = true;
-    here();
-    label();
-    followLabel();
-  });
-  // 会話の列は、押すとキーの入力を受ける（Space と矢印を、ほかの所に取られない）
-  thread.tabIndex = -1;
-  thread.addEventListener("mousedown", () => thread.focus({ preventScroll: true }));
-  // 着いた所を見せる: 列の上の端に合わせ、下へは送らない
-  const land = (node: Element) => {
-    reveal(node);
-    pinned = false;
-    here();
-  };
-  // Follow のボタン: 追っている（on）、読み手が上へ戻して止めている（paused、琥珀の点）、追っていない（off）、実行が済んだ（押せない）
-  const followButton = need<HTMLButtonElement>("#follow");
-  const FOLLOW = {
-    on: ["Following the run", "On: shows the running step and keeps its newest message in view. Click to stop; picking a step also stops it."],
-    paused: ["Resume following", "Paused because you scrolled up. Click to go back to the running step and its newest message."],
-    off: ["Follow the run", "Off. Click to show the running step and keep its newest message in view."],
-    over: ["Run finished", "The run has finished, so there is nothing to follow. Use Restart or the timeline to watch it again."],
-  } as const;
-  function followLabel() {
-    const st = T >= TL.total ? "over" : !follow ? "off" : paused ? "paused" : "on";
-    followButton.disabled = st === "over";
-    followButton.className = `b${st === "on" || st === "paused" ? ` ${st}` : ""}`;
-    [followButton.textContent, followButton.title] = FOLLOW[st];
-  }
-  // 読み手が Follow を入れたときは、見ているステップが済んでいても、答えを見せて止まらずに移る
-  const setFollow = (on: boolean) => {
-    follow = on;
-    paused = false;
-    if (on && finished(shown) && shown !== null) shown.doneAt = 0;
-    followLabel();
-  };
-  // ステップを選ぶ。済んだステップなら、ワークフローが使った答え（スクリプトなら出力）の頭に着く
-  const pick = (n: View) => {
-    setFollow(false);
-    show(n);
-    paint();
-    const answer = [...thread.querySelectorAll(".msg.answer:not(.replaced)")].at(-1);
-    if (answer !== undefined && n.mode !== "run") land(answer);
-    label();
-  };
-  // paint が毎回書く所
-  const out = {
-    state: need("#tState"),
-    live: need("#live"),
-    cost: need("#cost"),
-    clock: need("#clock"),
-    headline: need<HTMLElement>("#headline"),
-    past: need<HTMLElement>("#past"),
-  };
-  const paint = () => {
-    let live = 0;
+  const drawFigure = () => {
     for (const n of steps) {
-      n.mode =
-        n.state === "skipped" ? (T >= (n.from ?? 0) ? "skip" : "wait") : n.from === undefined || T < n.from ? "wait" : n.to === undefined || T < n.to ? "run" : n.state === "failed" ? "fail" : "done";
-      if (n.mode === "run") live++;
+      n.box.setAttribute("class", `box ${n.mode}${lit(n)}`);
+      n.sub.textContent = n.mode === "done" ? "" : badge(n);
     }
-    // Follow で見ているステップが再生の中で済んだら、答えを PLAY.holdMs だけ見せてから移る
-    if (follow && shown !== null && finished(shown) && shown.doneAt === undefined) shown.doneAt = playing ? performance.now() : 0;
-    const holding = shown?.doneAt !== undefined && shown.doneAt > 0 && performance.now() - shown.doneAt < PLAY.holdMs;
-    if (follow && !paused && !holding) {
-      const run = steps.filter((n) => n.mode === "run");
-      const ended = steps.filter((n) => n.mode === "done" || n.mode === "fail");
-      const want = shown?.mode === "run" ? shown : (run.find((n) => n.kind === "agent") ?? run[0] ?? (shown !== null && shown.mode !== "wait" ? shown : ended.at(-1)) ?? steps[0]);
-      if (want !== undefined && want !== shown) show(want);
-    }
+  };
+
+  // ---- 一覧 ----
+  const drawRoster = () => {
     for (const n of steps) {
       n.row.className = `row ${n.mode} ${n.kind}${lit(n)}`;
       // 一覧の行の、最後の出来事。「名前 数」の組の中では折り返さず、「 · 」でだけ折り返す
@@ -706,27 +333,104 @@ export function player(): void {
           ? ""
           : n.line
               .split(" · ")
-              .map((x) => x.replace(/ /g, "\u00a0"))
+              .map((x) => x.replace(/ /g, " "))
               .join(" · ");
       n.st.textContent = n.mode === "wait" ? "" : stateText(n);
-      n.box.setAttribute("class", `box ${n.mode}${lit(n)}`);
-      n.sub.textContent = n.mode === "done" ? "" : badge(n);
     }
-    for (const w of lulls) {
-      const on = T < w.it.t + w.it.d;
-      const what = waiting(w.who);
-      w.node.classList.toggle("live", on);
-      w.node.textContent = on ? `${what} … ${span(T - w.it.t)}` : `${what} for ${span(w.it.d)}`;
-    }
+  };
+
+  // ---- 上の帯と、右の列の見出しと、Follow のボタン ----
+  const out = { state: need("#tState"), live: need("#live"), cost: need("#cost") };
+  const followButton = need<HTMLButtonElement>("#follow");
+  // Follow のボタン: 追っている（on）、読み手が上へ戻して止めている（paused、琥珀の点）、追っていない（off）、実行が済んだ（押せない）
+  const FOLLOW = {
+    on: ["Following the run", "On: shows the running step and keeps its newest message in view. Click to stop; picking a step also stops it."],
+    paused: ["Resume following", "Paused because you scrolled up. Click to go back to the running step and its newest message."],
+    off: ["Follow the run", "Off. Click to show the running step and keep its newest message in view."],
+    over: ["Run finished", "The run has finished, so there is nothing to follow. Use Restart or the timeline to watch it again."],
+  } as const;
+  const drawFollow = () => {
+    const st = T >= TL.total ? "over" : !follow ? "off" : paused ? "paused" : "on";
+    followButton.disabled = st === "over";
+    followButton.className = `b${st === "on" || st === "paused" ? ` ${st}` : ""}`;
+    [followButton.textContent, followButton.title] = FOLLOW[st];
+  };
+  const drawHeader = () => {
     // 見ているステップに、まだ出ていない通があれば、いつまでを出しているかを書く
     out.state.textContent = shown === null ? "" : `${stateText(shown)}${shown.seen.length < shown.items.length ? `  ·  showing up to +${clock(T)}` : ""}`;
-    out.live.textContent = String(live);
+    out.live.textContent = String(steps.filter((n) => n.mode === "run").length);
     out.cost.textContent = TL.cost !== undefined && T >= TL.total ? `$${TL.cost.toFixed(2)}` : "—";
-    out.clock.textContent = `${clock(T)} / ${clock(TL.total)}`;
+    for (const w of lulls) {
+      const { on, text } = m.lull(w.n, w.it, T);
+      w.node.classList.toggle("live", on);
+      w.node.textContent = text;
+    }
+    drawFollow();
+  };
+
+  // ---- 下の時間の線: ステップごとの棒、縮めた間の印、いまの時刻 ----
+  steps.forEach((n, i) => {
+    if (n.from === undefined) return;
+    const [a, b] = [toV(n.from), toV(n.to ?? TL.total)];
+    n.bar = make("div", "bar");
+    n.bar.title = n.id;
+    n.bar.style.cssText = `left:${(a / VT) * 100}%;width:max(3px,${((b - a) / VT) * 100}%);top:${5 + i * (38 / steps.length)}px`;
+    lanes.append(n.bar);
+  });
+  // 縮めた間は、点線だけを引き、長さは説明（title）に置く
+  for (let i = 1; i < marks.length; i++) {
+    const gap = (marks[i] ?? 0) - (marks[i - 1] ?? 0);
+    if (gap <= PLAY.squeezedLabelMs) continue;
+    const g = make("div", "gap");
+    g.title = `${m.span(gap)} of silence squeezed`;
+    g.style.left = `${(((vAt[i - 1] ?? 0) + ((vAt[i] ?? 0) - (vAt[i - 1] ?? 0)) / 2) / VT) * 100}%`;
+    lanes.append(g);
+  }
+  const now = { clock: need("#clock"), headline: need<HTMLElement>("#headline"), past: need<HTMLElement>("#past") };
+  const drawTimeline = () => {
+    now.clock.textContent = `${clock(T)} / ${clock(TL.total)}`;
     const p = `${(V / VT) * 100}%`;
-    out.headline.style.left = p;
-    out.past.style.width = p;
-    followLabel();
+    now.headline.style.left = p;
+    now.past.style.width = p;
+  };
+
+  // ---- 状態を決めてから、部品ごとに描く ----
+  const paint = () => {
+    for (const n of steps) n.mode = modeOf(n);
+    // Follow で見ているステップが再生の中で済んだら、答えを PLAY.holdMs だけ見せてから移る
+    if (follow && shown !== null && finished(shown) && !shown.settled) {
+      shown.settled = true;
+      holdUntil = playing ? performance.now() + PLAY.holdMs : 0;
+    }
+    if (follow && !paused && performance.now() >= holdUntil) {
+      const want = followed();
+      if (want !== undefined && want !== shown) show(want);
+    }
+    drawFigure();
+    drawRoster();
+    drawHeader();
+    drawTimeline();
+  };
+  const hovering = (n: View | null) => {
+    hover = n;
+    paint();
+  };
+  // 時刻 T までに出た出来事を 1 つ足す
+  const apply = ({ n, it }: { n: View; it: Item }, fresh: boolean) => {
+    n.seen.push(it);
+    n.line = m.summary(n, it) ?? n.line;
+    if ((it.k === "answer" || it.k === "out") && delivers(n) && fresh && playing) fly(n);
+    if (shown !== n) return;
+    // 一番下に居る読み手だけを、新しい通へ送る。上へ戻して読んでいる人は動かさず、「↓ Newest」を出す（読んでいる所から引きはがすと、読めなかった）
+    // Follow で見ている AI が答えたら、答えの頭に合わせる（済んだ後、答えを PLAY.holdMs だけ見せる）
+    const was = pinned;
+    const node = put(n, n.seen.length - 1, fresh);
+    if (was && follow && fresh && it.k === "answer" && node !== undefined) {
+      reveal(node);
+      scrollTo(thread.scrollTop);
+      flash(node);
+    } else if (was) toBottom();
+    else if (fresh) newer.hidden = false;
   };
   // 時刻を動かす。how は、誰が動かしたか: 再生（play）、‹ msg と msg ›（step）、読み手が帯で飛んだ（jump）、ページを開いた（open）。
   // 読み手が動かしたときは、飛んだ先の時刻で済んでいるステップだけ、答えを見せて止まるのを省く。ページを開いたときの分は、飛んだに数えない
@@ -741,14 +445,18 @@ export function player(): void {
       for (const n of steps) {
         n.seen = [];
         n.line = "";
-        n.doneAt = undefined;
+        n.settled = false;
       }
       for (const f of flights) f.c.remove();
       flights = [];
+      holdUntil = 0;
       shown = null;
       clear();
     }
-    if (how === "step" || how === "jump") for (const n of steps) n.doneAt = n.to !== undefined && n.to <= t ? 0 : undefined;
+    if (how === "step" || how === "jump") {
+      for (const n of steps) n.settled = n.to !== undefined && n.to <= t;
+      holdUntil = 0;
+    }
     V = v;
     T = t;
     while (applied < queue.length && (queue[applied]?.it.t ?? Number.POSITIVE_INFINITY) <= T) {
@@ -759,15 +467,53 @@ export function player(): void {
     paint();
     label();
   };
+
+  // ---- 操作 ----
+  // 読み手が Follow を入れたときは、見ているステップが済んでいても、答えを見せて止まらずに移る
+  const setFollow = (on: boolean) => {
+    follow = on;
+    paused = false;
+    if (on && shown !== null && finished(shown)) {
+      shown.settled = true;
+      holdUntil = 0;
+    }
+    drawFollow();
+  };
+  // ステップを選ぶ。済んだステップなら、ワークフローが使った答え（スクリプトなら出力）の頭に着く
+  function pick(n: View) {
+    setFollow(false);
+    show(n);
+    paint();
+    if (answerAt !== undefined && n.mode !== "run") land(answerAt);
+    label();
+  }
+  newer.onclick = () => {
+    toBottom();
+    paused = false;
+    newer.hidden = true;
+    paint();
+  };
+  // 読み手が上へ戻したら、Follow を止め（paused）、一番下まで戻したら続ける。スクリプトが動かした分（mine）では止めない
+  thread.addEventListener("scroll", () => {
+    pinned = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 48;
+    if (Math.abs(thread.scrollTop - mine) >= 2) paused = follow && !pinned;
+    if (pinned) newer.hidden = true;
+    here();
+    label();
+    drawFollow();
+  });
+  // 会話の列は、押すとキーの入力を受ける（Space と矢印を、ほかの所に取られない）
+  thread.tabIndex = -1;
+  thread.addEventListener("mousedown", () => thread.focus({ preventScroll: true }));
   const playButton = need<HTMLElement>("#play");
   // 見ているステップの、次か前の通。済んだステップでは、時刻を変えず、会話の中の位置で探す。
   // 列の上の端から 24px までに頭がある通は、もう見えているので飛ばす
   const neighbour = (dir: number) => {
     const top = thread.getBoundingClientRect().top;
     const all = [...thread.querySelectorAll(".msg")];
-    if (dir < 0) return all.findLast((m) => m.getBoundingClientRect().top < top - 24);
+    if (dir < 0) return all.findLast((x) => x.getBoundingClientRect().top < top - 24);
     if (thread.scrollHeight - thread.scrollTop - thread.clientHeight < 4) return undefined;
-    return all.find((m) => m.getBoundingClientRect().top > top + 24);
+    return all.find((x) => x.getBoundingClientRect().top > top + 24);
   };
   // 動いているステップでは、次か前の発言の時刻
   const spokenAt = (dir: number) => {
@@ -790,14 +536,15 @@ export function player(): void {
     playing = on;
     label();
   };
-  const tick = (now: number) => {
-    const dt = Math.min(100, now - last);
+  let last = 0;
+  const tick = (at: number) => {
+    const dt = Math.min(100, at - last);
     if (playing) {
       seek(V + dt * speed, "play");
       moveFlights(dt);
       if (V >= VT) setPlaying(false);
     }
-    last = now;
+    last = at;
     requestAnimationFrame(tick);
   };
   playButton.onclick = () => {
@@ -811,10 +558,10 @@ export function player(): void {
   // 見ているステップの、次か前の通へ飛ぶ。着いた通の頭に合わせ、一瞬だけ光らせる
   const step = (dir: number) => {
     if (finished(shown)) {
-      const m = neighbour(dir);
-      if (m !== undefined) {
-        land(m);
-        flash(m);
+      const to = neighbour(dir);
+      if (to !== undefined) {
+        land(to);
+        flash(to);
       }
       label();
       return;
@@ -823,10 +570,9 @@ export function player(): void {
     if (t === undefined) return;
     setPlaying(false);
     seek(toV(t) + 0.001, "step");
-    const m = [...thread.querySelectorAll(".msg")].at(-1);
-    if (m === undefined) return;
-    land(m);
-    flash(m);
+    if (lastMsg === undefined) return;
+    land(lastMsg);
+    flash(lastMsg);
   };
   for (const { dir, b } of moves) b.onclick = () => step(dir);
   followButton.onclick = () => {
@@ -844,46 +590,7 @@ export function player(): void {
       speed = Number(b.dataset.sp);
       for (const x of speeds) x.classList.toggle("on", x === b);
     };
-  // 下の帯: ステップごとの棒と、縮めた間の札。押すか引くと、その時刻へ動く
-  const lanes = need<HTMLElement>("#lanes");
-  steps.forEach((n, i) => {
-    if (n.from === undefined) return;
-    const [a, b] = [toV(n.from), toV(n.to ?? TL.total)];
-    n.bar = make("div", "bar");
-    n.bar.title = n.id;
-    n.bar.style.cssText = `left:${(a / VT) * 100}%;width:max(3px,${((b - a) / VT) * 100}%);top:${5 + i * (38 / steps.length)}px`;
-    lanes.append(n.bar);
-  });
-  // 縮めた間の札。帯に収まらないか、前の札に重なるなら、短い字（… squeezed）にし、それでも重なるなら、字を出さずに線だけ引く。全部の字は、説明（title）に置く
-  const squeezed: { g: HTMLElement; long: string; short: string }[] = [];
-  for (let i = 1; i < marks.length; i++) {
-    const gap = (marks[i] ?? 0) - (marks[i - 1] ?? 0);
-    if (gap <= PLAY.squeezedLabelMs) continue;
-    const at = ((vAt[i - 1] ?? 0) + ((vAt[i] ?? 0) - (vAt[i - 1] ?? 0)) / 2) / VT;
-    const g = make("div", "gap");
-    g.title = `${span(gap)} of silence squeezed`;
-    squeezed.push({ g, long: g.title, short: `${span(gap)} squeezed` });
-    if (at > 0.7) {
-      g.style.right = `${(1 - at) * 100}%`;
-      g.classList.add("left");
-    } else g.style.left = `${at * 100}%`;
-    lanes.append(g);
-  }
-  const fitSqueezed = () => {
-    const box = lanes.getBoundingClientRect();
-    let before: DOMRect | undefined; // 字を出した前の札
-    for (const { g, long, short } of squeezed) {
-      const fits = () => {
-        const r = g.getBoundingClientRect();
-        return r.left >= box.left && r.right <= box.right && (before === undefined || r.left >= before.right + 4 || r.right <= before.left - 4);
-      };
-      g.textContent = long;
-      if (!fits()) g.textContent = short;
-      if (!fits()) g.textContent = "";
-      if (g.textContent !== "") before = g.getBoundingClientRect();
-    }
-  };
-  new ResizeObserver(fitSqueezed).observe(lanes);
+  // 下の時間の線を押すか引くと、その時刻へ動く
   let scrub = false;
   const scrubTo = (e: PointerEvent) => {
     const r = lanes.getBoundingClientRect();
@@ -913,6 +620,7 @@ export function player(): void {
     if (e.code === "ArrowLeft") step(-1);
   });
 
+  // ---- 始め ----
   need("#title").textContent = TL.workflow;
   need("#status").textContent = TL.status;
   need("#status").classList.toggle("bad", TL.status !== "completed");
@@ -921,15 +629,15 @@ export function player(): void {
   seek(0, "open");
   setPlaying(true);
   // リンクで、時刻とステップを指して開ける: #t=<秒>&node=<id>
-  const link = new URLSearchParams(location.hash.slice(1));
-  if (link.has("t") || link.has("node")) {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.has("t") || hash.has("node")) {
     setPlaying(false);
-    seek(toV(Number(link.get("t") ?? 0) * 1000), "open");
-    const n = byId.get(link.get("node") ?? "");
+    seek(toV(Number(hash.get("t") ?? 0) * 1000), "open");
+    const n = byId.get(hash.get("node") ?? "");
     if (n !== undefined) pick(n);
   }
-  requestAnimationFrame((now) => {
-    last = now;
+  requestAnimationFrame((at) => {
+    last = at;
     requestAnimationFrame(tick);
   });
 }
