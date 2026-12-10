@@ -94,7 +94,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
     const unknown = Object.keys(node).filter((key) => !KNOWN_AI.has(key));
     if (unknown.length > 0) throw new Error(`${step} の ${node.id}: 図にしていないキー（${unknown.join(", ")}）。engine/figure/figure.ts を広げる`);
   }
-  const followTitle = `${follow?.id} prompt`; // 続きの問いの文の見出し。部品の並びの見出しと、開いた文の見出しに使う
+  const followTitle = `${follow?.id}.prompt`; // 続きの問いの文の見出し。部品の並びの見出しと、開いた文の見出しに使う
   // 部品の並びの見出し。その並びが入る、AI のノードの欄の名前（開いた文の見出しと同じ字）にする。入る先が無ければ、with: の欄の名前のまま。
   const into = (key: string) =>
     (["systemPrompt", "prompt"] as const).find((name) => fields(ai[name] ?? "", assemble.id).includes(key)) ??
@@ -161,7 +161,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   };
   return cardOf(face, {
     id: name,
-    html: `<dialog id="${name}">\n${head}\n<section tabindex="-1">\n<p class="legend">The tag on the right of each span says where its text comes from (a material, the step YAML or the workflow YAML). <mark>$…</mark> is a value filled in at run time.</p>\n${body}\n</section>\n</dialog>`,
+    html: `<dialog id="${name}">\n${head}\n<section tabindex="-1">\n<p class="legend">Each block's tag on the right names its source: a file in materials/, the step YAML or the workflow YAML.<br><mark>$…</mark> is a value filled in at run time.</p>\n${body}\n</section>\n</dialog>`,
   });
 }
 
