@@ -1,14 +1,14 @@
-// 実行の再生のページ。流れの形（流れの図の位置の控えから引いた、ステップの箱の位置と大きさと、配置の道具が引いた線の道筋）と、ステップごとの出来事の並び（timeline.ts）と、ページの中のスクリプト（player.ts）を、1 枚の HTML にする。
+// 実行の再生のページ。流れの図（組んだ図の本体の SVG）と、ステップごとの出来事の並び（timeline.ts）と、ページの中のスクリプト（player.ts）を、1 枚の HTML にする。
 // HTML は 1 枚で完結させる（ほかのファイルを読まない）。VS Code のビューアは body の中身を div で包み、body に左右の余白を持つので、画面の枠（#app）は、body の高さにも 100vw × 100vh にも頼らず、窓に固定する（100vw にすると、余白の分だけ右が切れた）。
 // 会話の列は 1 列にし、送り手は左の欄の印で分ける（W はワークフロー、AI は AI、番号の丸は sub-agent）。色は 1 つの意味に 1 つにする: ワークフローが送った物は薄い藍、ほかのステップから入れた値は琥珀、AI は灰青（slate）、答えは緑（緑は答えと済みと、差分の足した行にだけ使う）。
-// 左は、図を上に寄せ、その下にステップの一覧を置く。図は、どの幅でも 1 つの出し方にする: 流れの図の箱と線を、図の欄に一様に縮め、箱は中身を描かずに状態の色で塗った四角、線は配置の道具が引いた道筋のまま、それに名前の札を重ねる。図だけが持つのは、流れの形と、いま動いている所なので、時間は実行中の四角の経過だけを出す（名前・結果・かかった時間は一覧、中身は会話の列が持つ。オーナーの決め）。
+// 左は、図を上に寄せ、その下にステップの一覧を置く。縮めて図の字が読めないときは、箱に名前の札を重ね（箱が広ければ、札に経過の時間か届いた入力の数も出す）、札が重なるときは、図をしまわずに点だけにする（どれもオーナーが試作を見て決めた）。
 // 字は切らず、畳まない（オーナーの決め）。狭い所では、折り返すか、次の行へ送る。
 // ページの操作と説明の字は英語にする（skill、sub-agent などの語はそのまま）。埋めた流れの図は、図の日本語の字のまま。
 // HTML に入る物: 組み直した実行の記録の全部（AI に渡した文、答え、スクリプトの出力、サブエージェントへの頼みと返事、ツールの失敗の文、ツールの呼び出しごとに引数 1 つ）。ホームのパスは ~ に縮める（tilde）。実行に渡した入力の値は、文に入った所のほかには入れない。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import { homedir } from "node:os";
-import { type Figure, FONT, path, toPlaced, VARS } from "../figure/figure";
+import { type Figure, FONT, stage, toPlaced, VARS } from "../figure/figure";
 import { esc } from "../figure/spans";
 import { type Data, player } from "./player";
 import type { Timeline } from "./timeline";
@@ -45,17 +45,8 @@ export function tilde<T>(value: T, home: string): T {
 }
 
 export function page(figure: Figure, timeline: Timeline): string {
-  // 図に渡すのは、ステップの箱と、ステップからステップへの線の道筋と、その全体の範囲だけ。
-  // 入口と返す物の札と、その線は出さない: 状態を持たない物で、淡い灰の四角も破線の四角も、まだと飛ばしの色に重なる（色は 1 つの意味に 1 つ）。残る線は、どれもステップの箱から箱へつながる
-  const ids = new Set(timeline.steps.map((s) => s.id));
   const { boxes, edges } = toPlaced(figure);
-  const shown = boxes.filter((b) => ids.has(b.id));
-  const lines = edges.filter((e) => ids.has(e.from) && ids.has(e.to));
-  const xs = [...shown.flatMap((b) => [b.x, b.x + b.w]), ...lines.flatMap((e) => e.points.map((p) => p.x))];
-  const ys = [...shown.flatMap((b) => [b.y, b.y + b.h]), ...lines.flatMap((e) => e.points.map((p) => p.y))];
-  const [x, y] = [Math.min(...xs), Math.min(...ys)];
-  const area = shown.length === 0 ? { x: 0, y: 0, w: 0, h: 0 } : { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
-  const data: Data = { timeline: tilde(timeline, homedir()), figure: { area, boxes: shown, edges: lines.map((e) => ({ from: e.from, to: e.to, d: path(e.points) })) } };
+  const data: Data = { timeline: tilde(timeline, homedir()), figure: { boxes, edges } };
   // データは、スクリプトとして動かない JSON の入れ物に入れる。< を逃がして、記録の字が入れ物を閉じないようにする。
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
   return [
@@ -68,8 +59,7 @@ export function page(figure: Figure, timeline: Timeline): string {
     '<header><span class="tag">REPLAY</span><h1 id="title"></h1><div class="meta"><span>final status <b id="status"></b></span><span>running now <b id="live">0</b></span><span>cost <b id="cost">—</b></span><span id="when"></span></div></header>',
     '<div id="failure"></div>',
     '<div id="main">',
-    // 図は、#plot を縮めて描く。矢じりは、縮めた図の座標で測る（userSpaceOnUse）ので、大きさはスクリプトが縮めた分だけ戻す。先が線の端（箱の縁）に着く
-    '<div id="left"><div id="stage"><svg id="map"><defs><marker id="ar" viewBox="0 0 8 8" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0.5 L7,4 L0,7.5 z"/></marker></defs><g id="plot"><g id="wires"></g><g id="dots"></g></g></svg></div><div id="roster"></div></div>',
+    `<div id="left"><div id="stage"><div id="world">${stage(figure, '<g id="over"></g>')}</div></div><div id="roster"></div></div>`,
     '<div id="side">',
     '<div id="thead"><b id="tName"></b><span id="tState"></span><span class="sp"></span><button type="button" class="b on" id="follow" title="On: the conversation switches to the step that is running and stays at its newest message. Picking a step turns it off.">Following the run</button></div>',
     '<p class="about">What each AI received is rebuilt from the workflow and step definitions in this repository, filled with the values from the run\'s records. Archon does not keep the text as sent.</p>',
@@ -77,7 +67,7 @@ export function page(figure: Figure, timeline: Timeline): string {
     "</div>",
     '<footer><div class="ctl"><button type="button" class="b" id="play">▶ Play</button><button type="button" class="b" id="prev" title="Back to the previous message of this step (←). Later messages leave the conversation, as they had not happened yet.">‹ msg</button><button type="button" class="b" id="next" title="Forward to the next message of this step (→)">msg ›</button><button type="button" class="b" data-sp="1">1×</button><button type="button" class="b on" data-sp="2">2×</button><button type="button" class="b" data-sp="5">5×</button></div>',
     '<div id="lanes"><div id="past"></div><div id="headline"></div></div>',
-    '<div class="ctl"><span id="clock"></span></div></footer>',
+    '<div class="ctl"><span id="clock"></span><button type="button" class="b" id="fit" title="Fit the map to its pane">Fit map</button></div></footer>',
     "</div>",
     `<script type="application/json" id="data">${json}</script>`,
     `<script>${PLAYER}</script>`,
@@ -112,31 +102,54 @@ const STYLE = [
   "#main{display:grid;grid-template-columns:minmax(0,1fr) clamp(440px,64vw,1100px);min-height:0}",
   // 左: 図の高さは、図を組んだ大きさに合わせてスクリプトが決め、残りをステップの一覧にする
   "#left{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}",
-  "#stage{position:relative;overflow:hidden;min-width:0;border-bottom:1px solid var(--line)}",
-  // 図: 線は薄い灰、矢じりは濃い灰（向きが読める濃さ）。線と縁の太さは、縮めずに画面の px で保つ（non-scaling-stroke）。
-  // 四角の色は一覧の行の点と同じ（まだは灰、実行中は藍で明滅、済みは緑、失敗は赤、飛ばしは灰の破線の縁）。選んだ四角は藍の輪、乗った四角は薄い藍の輪
-  "#map{position:absolute;inset:0;width:100%;height:100%;overflow:visible}",
-  "#wires path{fill:none;stroke:#94a3b8;stroke-width:1.25;vector-effect:non-scaling-stroke;marker-end:url(#ar)}",
-  "#ar path{fill:#64748b}",
-  ".node{cursor:pointer}",
-  ".node rect{vector-effect:non-scaling-stroke}",
-  ".node .d{fill:var(--line);stroke:#cbd5e1;stroke-width:1}",
-  ".node.run .d{fill:var(--accent);stroke:none;animation:pulse2 1.2s infinite}",
-  ".node.done .d{fill:var(--ok);stroke:none}",
-  ".node.fail .d{fill:#dc2626;stroke:none}",
-  ".node.skip .d{fill:#fff;stroke:var(--faint);stroke-dasharray:2 2}",
-  ".node .ring{fill:none;stroke:none;stroke-width:2}",
-  ".node.hot .ring{stroke:#a5b4fc}",
-  ".node.sel .ring{stroke:var(--accent)}",
-  // 名前の札。字の色は一覧の行の名前と同じ決まり（まだは薄く、飛ばしは消し線）。実行中は、名前の横に経過を藍で出す。選んだ・乗った札は、一覧の行と同じ薄い藍の地
-  ".nl{position:absolute;left:0;top:0;white-space:nowrap;font:600 11px/1.35 system-ui,sans-serif;color:var(--strong);background:rgba(248,250,252,.92);padding:0 3px;border-radius:3px;cursor:pointer}",
-  ".nl.off{visibility:hidden}",
-  ".nl.wait{color:var(--muted)}",
-  ".nl.skip{color:var(--faint);text-decoration:line-through}",
-  ".nl .t{margin-left:4px;color:#4338ca;font-variant-numeric:tabular-nums}",
-  ".nl .t:empty{display:none}",
-  ".nl.sel,.nl.hot{background:#eef2ff}",
-  ".chip{position:absolute;transform:translate(-50%,-50%);background:var(--ok);color:#fff;font:700 11px/1.4 system-ui,sans-serif;border-radius:999px;padding:.1em .7em;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(5,150,105,.4)}",
+  "#stage{position:relative;overflow:hidden;cursor:grab;min-width:0;border-bottom:1px solid var(--line)}",
+  "#stage.drag{cursor:grabbing}",
+  "#world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}",
+  "#world svg{display:block}",
+  ".veil{fill:var(--bg);opacity:.62;transition:opacity .6s;pointer-events:none}",
+  ".veil.off{opacity:0}",
+  ".glow{fill:none;stroke:var(--accent);stroke-width:3;vector-effect:non-scaling-stroke;opacity:0;pointer-events:none;transition:opacity .3s}",
+  ".glow.run{opacity:1;animation:pulse 1.6s ease-in-out infinite}",
+  ".glow.done{opacity:.9;stroke:var(--ok);stroke-width:2}",
+  ".glow.fail{opacity:1;stroke:#dc2626}",
+  ".glow.skip{opacity:.7;stroke:var(--faint);stroke-dasharray:4 4;stroke-width:2}",
+  ".glow.sel,.glow.hot{opacity:1;stroke-width:5}",
+  "@keyframes pulse{50%{stroke-opacity:.3}}",
+  ".hit{fill:transparent;cursor:pointer}",
+  ".pill rect{fill:#fff;stroke:var(--line)}",
+  ".pill text{font-size:12px;font-weight:700;fill:var(--muted)}",
+  ".pill.wait{display:none}",
+  ".pill.wait.got{display:inline}",
+  ".pill.run rect{fill:#eef2ff;stroke:#c7d2fe}",
+  ".pill.run text{fill:#4338ca}",
+  ".pill.done rect{fill:#ecfdf5;stroke:#a7f3d0}",
+  ".pill.done text{fill:#047857}",
+  ".pill.fail rect{fill:#fee2e2;stroke:#fca5a5}",
+  ".pill.fail text{fill:#b91c1c}",
+  ".pill.skip text{fill:var(--faint)}",
+  ".chip{position:absolute;transform:translate(-50%,-50%);background:var(--ok);color:#fff;font-weight:700;border-radius:999px;padding:.25em .8em;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(5,150,105,.4)}",
+  // 縮めて図の字が読めないとき（far）は、図は線（図の中の path は、線と矢じりだけ）を残し、箱ごとに名前の札を重ねる。札は、箱が広ければ箱を覆い（fill）、狭ければ箱の真ん中に置く。
+  // 札は図の箱と同じ見た目（白、薄い影、枠なし）にし、状態は名前の横の点の色で出す（済みは緑、動いているのは藍、失敗は赤、待ちは灰）。中に経過の時間か、届いた入力の数を出す。押すと、そのステップを選ぶ
+  "#stage.far svg *{visibility:hidden}",
+  "#stage.far svg path{visibility:visible}",
+  ".ntag{display:none;position:absolute;transform:translate(-50%,-50%);align-items:center;justify-content:center;gap:5px;padding:3px 8px;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(15,23,42,.1),0 0 0 1px rgba(15,23,42,.06);font:600 11.5px/1.2 system-ui,sans-serif;color:var(--strong);text-align:center;white-space:nowrap;cursor:pointer}",
+  '.ntag::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#cbd5e1}',
+  ".ntag.done::before{background:var(--ok)}",
+  ".ntag.run::before{background:var(--accent)}",
+  ".ntag.fail::before{background:#dc2626}",
+  ".ntag.fill{transform:none;flex-direction:column;gap:1px;white-space:normal;padding:2px}",
+  ".ntag.fill::before{position:absolute;top:6px;left:6px}",
+  "#stage.far .ntag{display:flex}",
+  ".ntag small{font:600 10px/1 system-ui,sans-serif;color:var(--muted);font-variant-numeric:tabular-nums}",
+  ".ntag small:empty,.ntag:not(.fill) small{display:none}",
+  ".ntag.run small{color:#4338ca}",
+  ".ntag.wait,.ntag.skip{background:var(--bg);color:var(--muted)}",
+  ".ntag.hot{box-shadow:0 0 0 2px #a5b4fc}",
+  ".ntag.sel{z-index:3;outline:1.5px solid var(--accent)}",
+  // 名前の札が入らないほど狭いとき（dots）は、図をしまわずに点だけにする。名前は、選んだ点にだけ添える（置く所はスクリプトが決める）
+  "#stage.dots .ntag{width:12px;height:12px;padding:0;border-radius:50%}",
+  "#stage.dots .ntag b{display:none;position:absolute;white-space:nowrap;font-size:11px;color:var(--strong);background:rgba(255,255,255,.9);padding:0 3px;border-radius:3px}",
+  "#stage.dots .ntag.sel b{display:block}",
   "#roster{overflow:auto;padding:6px 8px;background:#fff;container:roster/inline-size}",
   ".row{display:grid;gap:8px;align-items:baseline;border-radius:7px;cursor:pointer;font-size:12px;padding:4px 8px;grid-template-columns:10px 118px minmax(0,1fr) auto}",
   ".row:hover,.row.hot{background:var(--soft)}",
