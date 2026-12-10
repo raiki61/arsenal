@@ -47,8 +47,8 @@ export type Face =
       tools: { label: string; name: string }[];
     };
 // 位置は、図の本体の左上を原点にした値。id は、ワークフローのノードの id を、それを囲む枠（呼んだワークフローか繰り返し）の id と / でつないだ物。入口の札と返す物の札の id は、START と RETURNS。
-export const START = "(入力)";
-export const RETURNS = "(返す)";
+export const START = "(start)";
+export const RETURNS = "(returns)";
 // 枠の中身。呼んだワークフローの枠（workflow は、呼んだワークフローの名前）か、繰り返しの枠（loop は、見出しの下に出す YAML の値の行）。
 export type Framed = { kind: "workflow"; workflow: string } | { kind: "loop"; loop: string[] };
 export type Frame = { id: string; x: number; y: number; w: number; h: number } & Framed;
@@ -97,7 +97,7 @@ const stepLayout = (face: Extract<Face, { kind: "step" }>) => {
 // カードの幅と、中身が入る最小の高さ。
 export function measure(face: Face): { w: number; h: number } {
   if (face.kind === "pill") return { w: Math.max(96, width(face.label, 12.5) + 36), h: 32 };
-  if (face.kind === "script") return { w: Math.max(180, width(face.id, 13) + 76, width(`スクリプト ${face.script}`, 11) + 76), h: CARD.script };
+  if (face.kind === "script") return { w: Math.max(180, width(face.id, 13) + 76, width(`script: ${face.script}`, 11) + 76), h: CARD.script };
   const { w, h } = stepLayout(face);
   return { w, h };
 }
@@ -123,14 +123,14 @@ function drawFace(face: Face, x: number, y: number, h: number): string {
       `<rect x="${x + 14}" y="${y + 13}" width="28" height="28" rx="8" fill="${INK.soft}"/>` +
       text(x + 28, y + 31, "{ }", `text-anchor="middle" font-size="11" font-weight="700" fill="${INK.muted}"`) +
       text(x + 54, y + 24, face.id, `font-size="13" font-weight="700" fill="${INK.strong}"`) +
-      text(x + 54, y + 41, `スクリプト ${face.script}`, `font-size="11" fill="${INK.muted}"`)
+      text(x + 54, y + 41, `script: ${face.script}`, `font-size="11" fill="${INK.muted}"`)
     );
   }
   const { col, w, box } = stepLayout(face);
   const out = [
     outline(outlineOf(face, x, y, h)),
     text(x + 16, y + 28, face.id, `font-size="15" font-weight="700" fill="${INK.strong}"`),
-    chip(x + w - 14 - chipWidth(face.step), y + 14, face.step, INK.soft, INK.muted),
+    chip(x + w - 14 - chipWidth(face.step), y + 14, face.step, INK.soft, INK.body),
     `<line x1="${x + 16}" y1="${y + 44}" x2="${x + w - 16}" y2="${y + 44}" stroke="${INK.soft}"/>`,
   ];
   let top = y + 52;
@@ -162,11 +162,11 @@ const outer = (f: Frame, title: string, tone: Tone) =>
   text(f.x + FRAME.side, f.y + 38, f.id, `font-size="10.5" fill="${tone.sub}"`);
 // 枠 1 つ。繰り返しの枠は、見出しの下に YAML の値を 1 行ずつ出し、右の余白に、下から上へ戻る矢印を描く（中の段を、回ごとに頭からやり直す）。
 function frame(f: Frame): string {
-  if (f.kind === "workflow") return outer(f, `ワークフロー ${f.workflow} を呼ぶ`, TONE.workflow);
+  if (f.kind === "workflow") return outer(f, `workflow: ${f.workflow}`, TONE.workflow);
   const right = f.x + f.w - 8;
   const [top, bottom] = [f.y + loopTop(f.loop) + 6, f.y + f.h - 14];
   return (
-    outer(f, "繰り返す", TONE.loop) +
+    outer(f, "loop_group", TONE.loop) +
     f.loop.map((line, i) => text(f.x + FRAME.side, f.y + FRAME.top + 8 + i * LOOP_LINE, line, `font-size="10.5" fill="${TONE.loop.body}" font-family="ui-monospace,monospace"`)).join("") +
     `<path d="M${right - 10} ${bottom} H${right} V${top} H${right - 10}" fill="none" stroke="${TONE.loop.sub}" stroke-width="1.5" marker-end="url(#ar-loop)"/>`
   );

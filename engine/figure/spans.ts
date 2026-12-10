@@ -94,7 +94,7 @@ export function render(list: Span[], tag: (path: string) => Tag, own: Tag, flow:
     const next = span.from === "input" ? span.within : span.from;
     if (next !== within) flush();
     within = next;
-    pending += span.from === "input" ? `<mark title="動かすときに入る値">${esc(span.text)}</mark>` : esc(span.text);
+    pending += span.from === "input" ? `<mark title="filled in at run time">${esc(span.text)}</mark>` : esc(span.text);
   }
   flush();
   return out.join("");

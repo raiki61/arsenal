@@ -51,3 +51,23 @@ test("description の無いワークフローは、作らずに止める", () =>
     expect(() => entrySkills(root, true)).toThrow("description が無い");
   });
 });
+
+test("説明は description の最初の段落だけで、全文は本文に入る", () => {
+  inRepo((root, put) => {
+    put("weapons/a.yaml", "name: a\ndescription: >-\n  Does a.\n  Use it for a.\n\n  Pass --input x=<path>.\nnodes: []\n");
+    entrySkills(root, false);
+    const made = readFileSync(join(root, "skills/a/SKILL.md"), "utf8");
+    expect(made).toContain('description: "arsenal のワークフロー a。Does a. Use it for a."\n');
+    expect(made).toContain("Does a. Use it for a.\n\nPass --input x=<path>.\n");
+  });
+});
+
+test("説明が上限を超える description は、作らずに止める", () => {
+  inRepo((root, put) => {
+    const long = "x".repeat(1024 - [..."arsenal のワークフロー a。"].length);
+    put("weapons/a.yaml", `name: a\ndescription: >-\n  ${long}\n\n  ${long}y\nnodes: []\n`);
+    expect(entrySkills(root, true)).toEqual(["skills/a/SKILL.md"]); // 上限ちょうどは通る
+    put("weapons/a.yaml", `name: a\ndescription: >-\n  ${long}y\nnodes: []\n`);
+    expect(() => entrySkills(root, true)).toThrow("entry-description-fits");
+  });
+});

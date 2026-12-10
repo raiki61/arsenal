@@ -1,17 +1,23 @@
 // 会話の入口のスキル（skills/<名前>/SKILL.md）を、ワークフローの定義から作る。ワークフロー 1 本に、同じ名前のスキルを 1 つ作る。
 // 中身は、ワークフローの定義の description（Archon の文書 reference/workflow-language.md: 会話の AI がワークフローを選ぶときに読む欄）と、
 // 共通の手順（skills/run-workflow/SKILL.md）の本文をつないだ物である。ここが持つのは、頭の数行の書き方だけで、個別のワークフローの名前も中身も知らない。
+// スキルの説明（いつも会話に載る）は、description の最初の段落（何をするかと、いつ使うか）から作り、description の全文は本文（呼ばれたときに載る）に入れる。
 // 手順の本文をスキルの中に入れる訳と、選ばなかった案は、方式設計書の 3.3 にある。
 // 使い方: bun run --cwd dev fix が書き、ワークフローの無いスキルを消す。bun run --cwd dev check は --check を付けて呼び、作った物と入れた物を比べ、違えば失敗する（流れの図の作り方と同じ口）。
 // 作った物を git に入れるのは、プラグインで入れた人の手元には作る道具（dev/）が無いため。作った物の印は、頭書きのコメントと .gitattributes。
 // 足した訳: 入口のスキルを人が手で書くと、説明がワークフローの定義とスキルの 2 か所になり、ワークフローを足す・消す・名前を替えるたびに、人が合わせることになった（PR #81 のオーナーの指摘）。
 // 入れた日: 2026-12-10
 // 外す条件: 会話の入口をワークフローごとのスキルにしなくなったとき。
+// 説明の長さの検査（entry-description-fits）: 作ったスキルの説明が、Agent Skills の上限（1,024 字。Anthropic の文書 agent-skills/best-practices の「YAML frontmatter requirements」）を超えたら、作らずに止める。
+//   根拠の事実: description の全文を説明にしていた間、1,536 字を超えた 2 本（約 1,600 字と約 1,780 字）の説明が、Claude Code のスキルの一覧で途中で切れ、
+//   切れた先の「推測しない」などの指示が一覧から消えていた（Claude Code の文書 skills の「Skill descriptions are cut short」: 1 件 1,536 字で切る）。入れた日: 2026-12-11
+//   外す条件: スキルの説明の長さに上限が無くなったとき。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { NAME, PLACE } from "../expand/expand";
 
 const SKILLS = "skills"; // 入口のスキルの置き場
+const LIMIT = 1024; // スキルの説明の上限の字数（頭のコメントの entry-description-fits）
 const SOURCE = "run-workflow"; // 共通の手順。作る元で、作る物ではない
 const skillFile = (name: string) => `${SKILLS}/${name}/SKILL.md`;
 
@@ -23,10 +29,23 @@ function procedure(root: string): string {
   return body.replace(/^\s*# .*\n+/, "");
 }
 
-// 入口のスキル 1 つの字。name はワークフローの名前、description はその定義の description。
-function entry(name: string, description: string, body: string): string {
-  const summary = description.replace(/\s+/g, " ").trim();
-  const when = `arsenal のワークフロー ${name}。${summary}`; // 何をするかと頼み方の例は、定義の description に書く
+// description を段落に分け、段落ごとに空白をまとめた物。段落は、読んだ後の字の改行で区切る（定義の >- では、空行が改行になり、ほかの行の替わり目は空白になる）。
+// 最初の段落が、何をするかと、いつ使うか（頼み方の例）である。
+const paragraphs = (description: string) =>
+  description
+    .trim()
+    .split(/\n+/)
+    .map((part) => part.replace(/\s+/g, " ").trim());
+
+// 入口のスキル 1 つの字。name はワークフローの名前、file は定義のファイル、description はその定義の description。
+function entry(name: string, file: string, description: string, body: string): string {
+  const parts = paragraphs(description);
+  const when = `arsenal のワークフロー ${name}。${parts[0]}`; // 説明は最初の段落だけ。細かい事（起動のオプション、返す物、失敗する条件）は、本文に入れる全文で読ませる
+  const length = [...when].length;
+  if (length > LIMIT)
+    throw new Error(
+      `${PLACE.workflow}/${file}: error[entry-description-fits]: description の最初の段落から作る入口のスキルの説明が ${length} 字で、上限の ${LIMIT} 字を超える。理由: スキルの説明は、いつも会話に載り、上限を超えると切れて、切れた先が会話の AI に届かない。\n = 直し方: description の最初の段落には、何をするかと、いつ使うか（頼み方の例）だけを書き、起動のオプション、返す物、失敗する条件は、空行の後の段落に移す（全文はスキルの本文に入る）。`,
+    );
   return [
     "---",
     "",
@@ -39,7 +58,11 @@ function entry(name: string, description: string, body: string): string {
     "",
     `# arsenal のワークフロー \`${name}\` を動かす`,
     "",
-    `この手順で動かすワークフローは \`${name}\` で、定義は \`\${CLAUDE_PLUGIN_ROOT}/${PLACE.workflow}/${name}.yaml\` である。`,
+    `この手順で動かすワークフローは \`${name}\` で、定義は \`\${CLAUDE_PLUGIN_ROOT}/${PLACE.workflow}/${name}.yaml\` である。定義の \`description\` の全文は、次のとおりである。`,
+    "",
+    "```text",
+    parts.join("\n\n"),
+    "```",
     "",
     body.trimEnd(),
     "",
@@ -55,7 +78,7 @@ function entries(root: string): Map<string, string> {
     if (name === undefined) continue; // 名前の決まりに合わない物は、展開が止める
     const doc = Bun.YAML.parse(readFileSync(join(root, PLACE.workflow, file), "utf8")) as { description?: unknown };
     if (typeof doc?.description !== "string" || doc.description.trim() === "") throw new Error(`${PLACE.workflow}/${file}: description が無い（入口のスキルの説明に使う）`);
-    want.set(skillFile(name), entry(name, doc.description, body));
+    want.set(skillFile(name), entry(name, file, doc.description, body));
   }
   return want;
 }

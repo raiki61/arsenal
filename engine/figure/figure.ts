@@ -53,11 +53,10 @@ const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "loo
 const LOOP = ["until_bash", "until", "max_iterations", "on_exhausted", "fresh_context"];
 // ステップの AI のノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、同じく止める（skills: と plugins: を黙って落とし、渡した道具が図から読めなかった。issue #56）。
 const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools", "skills", "plugins", "systemPrompt", "prompt", "output_type", "output_format"]);
-const FOLLOW = "続きの問い（prompt）"; // 続きの問いの文の見出し。部品の並びの見出しと、開いた文の見出しに使う
 
 // ---- カードの色と中身 ----
 // 部品の種類の色。tint は札と範囲の薄い地の元の色、deep はその地の上で読める字の色。SVG の札も、開いた文の札も、ここから引く。
-const COLOR: Record<keyof typeof KINDS, { tint: string; deep: string }> = {
+const COLOR: Record<(typeof KINDS)[number], { tint: string; deep: string }> = {
   personas: { tint: "#8b5cf6", deep: "#6d28d9" },
   knowledge: { tint: "#0ea5e9", deep: "#0369a1" },
   policies: { tint: "#10b981", deep: "#047857" },
@@ -98,22 +97,24 @@ function stepNodes(step: string, doc: Doc): { ai: Ai; follow: Ai | undefined; as
   }
   return { ai, follow, assemble };
 }
+// 続きの問いの文の見出し。部品の並びの見出しと、開いた文の見出しに使う
+const followTitle = (follow: Ai) => `${follow.id}.prompt`;
 // カードの部品の並び（with: の欄ごと）と、開いた文の範囲の札（部品のパスで引く）。
 function materialGroups(step: string, ai: Ai, follow: Ai | undefined, assemble: Assemble) {
   // 部品の並びの見出し。その並びが入る、AI のノードの欄の名前（開いた文の見出しと同じ字）にする。入る先が無ければ、with: の欄の名前のまま。
   const into = (key: string) =>
     (["systemPrompt", "prompt"] as const).find((name) => fields(ai[name] ?? "", assemble.id).includes(key)) ??
-    (follow !== undefined && fields(follow.prompt, assemble.id).includes(key) ? FOLLOW : key);
+    (follow !== undefined && fields(follow.prompt, assemble.id).includes(key) ? followTitle(follow) : key);
   // 部品の札（字と色）。カードの並びと、開いた文の範囲の札が引く。開いた文の札は、部品のパスで引く
   const tags = new Map<string, Tag>();
   const groups = Object.entries(assemble.with).map(([key, names]) => ({
     title: into(key),
     materials: names.map((name) => {
       const [kind = "", ...rest] = name.split("/");
-      if (!Object.hasOwn(KINDS, kind)) throw new Error(`${step}: 部品 ${name} の種類（${kind}）が engine/expand/expand.ts の KINDS に無い`);
-      const known = kind as keyof typeof KINDS;
-      tags.set(name, { label: `${KINDS[known]}  ${name}`, color: COLOR[known].tint, deep: COLOR[known].deep });
-      return { label: KINDS[known], color: COLOR[known].tint, deep: COLOR[known].deep, name: rest.join("/") };
+      if (!(KINDS as readonly string[]).includes(kind)) throw new Error(`${step}: 部品 ${name} の種類（${kind}）が engine/expand/expand.ts の KINDS に無い`);
+      const known = kind as (typeof KINDS)[number];
+      tags.set(name, { label: name, color: COLOR[known].tint, deep: COLOR[known].deep });
+      return { label: known, color: COLOR[known].tint, deep: COLOR[known].deep, name: rest.join("/") };
     }),
   }));
   return { groups, tags };
@@ -134,7 +135,7 @@ function fillText(step: string, template: string, assemble: Assemble, tags: Map<
       if (found === undefined) throw new Error(`部品 ${path} の札が無い`); // 範囲の部品は with: の物なので、起きない
       return found;
     };
-    return renderSpans(list, tag, { label: "ステップの YAML が書いた字", color: INK.faint, deep: INK.muted }, { label: "ワークフローの YAML が渡す値", color: INK.muted, deep: INK.muted });
+    return renderSpans(list, tag, { label: "step YAML", color: INK.faint, deep: INK.muted }, { label: "workflow YAML", color: INK.muted, deep: INK.muted });
   } catch (error) {
     throw new Error(`${step}: ${error instanceof Error ? error.message : error}`);
   }
@@ -148,21 +149,21 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   const alias = aliases[ai.model];
   if (alias === undefined) throw new Error(`${step}: モデルの別名 ${ai.model} が aliases.yaml に無い`);
   const model = `${alias.model} · effort ${alias.effort ?? "-"}`;
-  const detail = [ai.model, ...(ai.context === "fresh" ? ["新しい会話"] : []), ...(follow === undefined ? [] : ["続けて同じ会話に続きの問い"])].join("  ·  ");
+  const detail = [`model: ${ai.model}`, ...(ai.context === "fresh" ? ["context: fresh"] : []), ...(follow === undefined ? [] : [`${follow.id}: resume`])].join("  ·  ");
   // 渡す道具（使えるツール、スキル、プラグイン）。YAML の値をそのまま、AI の箱の中に、札を付けた行で出す（ツールは 1 行にまとめ、スキルとプラグインは 1 つ 1 行）。書いていない物の行は出さない。
   const allowed = ai.allowed_tools ?? [];
   const tools = [
-    ...(allowed.length === 0 ? [] : [{ label: "ツール", name: allowed.join(" / ") }]),
-    ...(ai.skills ?? []).map((name) => ({ label: "スキル", name })),
-    ...(ai.plugins ?? []).map((name) => ({ label: "プラグイン", name })),
+    ...(allowed.length === 0 ? [] : [{ label: "allowed_tools", name: allowed.join(" / ") }]),
+    ...(ai.skills ?? []).map((name) => ({ label: "skills", name })),
+    ...(ai.plugins ?? []).map((name) => ({ label: "plugins", name })),
   ];
   const fill = (template: string) => fillText(step, template, assemble, tags, repo, passed);
-  const shown = [...(ai.systemPrompt === undefined ? [] : [["systemPrompt", ai.systemPrompt]]), ["prompt", ai.prompt], ...(follow === undefined ? [] : [[FOLLOW, follow.prompt]])] as [
+  const shown = [...(ai.systemPrompt === undefined ? [] : [["systemPrompt", ai.systemPrompt]]), ["prompt", ai.prompt], ...(follow === undefined ? [] : [[followTitle(follow), follow.prompt]])] as [
     string,
     string,
   ][];
   const body = shown.map(([key, template]) => `<h3>${key}</h3>\n<div class="text">${fill(template)}</div>`).join("\n");
-  const head = `<header><h2>${esc(id)}<small>${esc(step)}</small></h2><form method="dialog"><button type="button" class="close" data-go="-1" title="前のステップ（←）" aria-label="前のステップ">‹</button><button type="button" class="close" data-go="1" title="次のステップ（→）" aria-label="次のステップ">›</button><button type="submit" class="close" aria-label="閉じる">×</button></form></header>`;
+  const head = `<header><h2>${esc(id)}<small>include: ${esc(step)}</small></h2><form method="dialog"><button type="button" class="close" data-go="-1" title="Previous step (←)" aria-label="Previous step">‹</button><button type="button" class="close" data-go="1" title="Next step (→)" aria-label="Next step">›</button><button type="submit" class="close" aria-label="Close">×</button></form></header>`;
   const name = esc(`step-${id}`); // id の字をそのまま使う（/ を替えると、別の id と重なりうる）
   const face: Face = {
     kind: "step",
@@ -175,7 +176,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   };
   return cardOf(face, {
     id: name,
-    html: `<dialog id="${name}">\n${head}\n<section tabindex="-1">\n<p class="legend">右の札は、その範囲の字の出どころ（部品、ステップの YAML、ワークフローの YAML）。<mark>$…</mark> は動かすときに入る値</p>\n${body}\n</section>\n</dialog>`,
+    html: `<dialog id="${name}">\n${head}\n<section tabindex="-1">\n<p class="legend">Each block's tag on the right names its source: a file in materials/, the step YAML or the workflow YAML.<br><mark>$…</mark> is a value filled in at run time.</p>\n${body}\n</section>\n</dialog>`,
   });
 }
 
@@ -343,12 +344,12 @@ export function compose(repo: string, workflow: string): { cards: Map<string, Ca
   const works = new Map<string, Work>();
   for (const [id, final] of finals) works.set(id, workOf(id, final, doc, finals));
   // 入力と、返す物のラベル。返す物は、returns を書いたワークフローにだけ出す。
-  // 頭の札は「開始」。線は、前を待たずに動き出す段へ引く（入力の値の行き先ではない。値をどの段が使うかは、段の開いた文に $INPUTS.<名前> で出る）。入力の名前は、札に添える。
+  // 頭の札は `start`。線は、前を待たずに動き出す段へ引く（入力の値の行き先ではない。値をどの段が使うかは、段の開いた文に $INPUTS.<名前> で出る）。入力の名前は、札に添える。
   const inputs = Object.keys(doc.inputs ?? {});
-  const ends: [string, Card][] = [[START, cardOf({ kind: "pill", label: ["開始", ...(inputs.length === 0 ? [] : [`入力 ${inputs.join(" ")}`])].join("  ·  ") })]];
+  const ends: [string, Card][] = [[START, cardOf({ kind: "pill", label: ["start", ...(inputs.length === 0 ? [] : [`inputs: ${inputs.join(" ")}`])].join("  ·  ") })]];
   for (const entry of top.entries) edges.push([START, entry]);
   if (top.exit !== undefined) {
-    ends.push([RETURNS, cardOf({ kind: "pill", label: `返す  ${doc.returns}` })]);
+    ends.push([RETURNS, cardOf({ kind: "pill", label: `returns: ${doc.returns}` })]);
     edges.push([top.exit, RETURNS]);
   }
   for (const [id, card] of ends) cards.set(id, card);
@@ -449,7 +450,7 @@ export async function draw(figure: Figure): Promise<{ svg: string; html: string 
   const h = figure.h + HEAD + PAD;
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${FONT}">`,
-    `<title>${esc(`${workflow} の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）`)}</title>`,
+    `<title>${esc(`${workflow} flow (generated from the YAML by engine/figure/figure.ts; do not edit by hand)`)}</title>`,
     `<defs>${DEFS}</defs>`,
     `<rect width="100%" height="100%" fill="${INK.bg}"/>`,
     text(PAD, 34, "WORKFLOW", `font-size="10.5" font-weight="700" letter-spacing="2.5" fill="${INK.accent}"`),
@@ -467,14 +468,14 @@ export async function draw(figure: Figure): Promise<{ svg: string; html: string 
     join(import.meta.dir, "flow.html"),
     [
       "<!doctype html>",
-      '<html lang="ja">',
-      `<head><meta charset="utf-8"><title>${esc(workflow)} の流れの図</title>`,
+      '<html lang="en">',
+      `<head><meta charset="utf-8"><title>${esc(workflow)} flow</title>`,
       `<style>${CSS}</style></head>`,
       "<body>",
       `<!-- ${flowFile(workflow, "html")} は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
       `<header class="top"><div><p>WORKFLOW</p><h1>${esc(workflow)}</h1></div></header>`,
       `<main id="stage">\n${stageSvg(stage)}\n</main>`,
-      '<div class="zoom" title="つかむかホイールで動かす · Ctrl か ⌘ とホイールで拡大と縮小"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one" title="100% に戻す">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>',
+      '<div class="zoom" title="Drag or scroll to move · Ctrl or ⌘ and scroll to zoom"><button type="button" class="z" data-zoom="out" aria-label="Zoom out">−</button><button type="button" class="z" data-zoom="fit">Fit</button><button type="button" class="z" data-zoom="one" title="Back to 100%">100%</button><button type="button" class="z" data-zoom="in" aria-label="Zoom in">＋</button><span>Drag to move · Fit shows the whole flow · Click a card to open its text</span></div>',
       ...dialogs,
       '<script type="module" src="./viewer.ts"></script>',
       "</body>",
