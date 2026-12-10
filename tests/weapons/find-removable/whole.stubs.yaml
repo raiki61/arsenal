@@ -1,0 +1,8 @@
+# 見る範囲と目的を渡さずに起動すると、見る範囲は既定の根（.。リポジトリ全体）、目的は空（既定の空の字）のまま、目の入力に入る。
+prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+prune__run: { status: done, reason: "", scope: "stub scope", findings: [] }
+fixture:
+  expect: completed
+  reached: [prune__assemble, prune__run]
+  resolved-text-contains:
+    prune__run: "## 目的\n\n\n## 見る範囲\n."

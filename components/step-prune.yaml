@@ -1,17 +1,21 @@
-# ステップ「丸ごと消す目」。変更の目的に要る所を決め、残りから丸ごと消せるまとまりと、一緒に要らなくなる物を返す。
-# 目的は、ほかの目と違って入力で受け取る。目的が無いと、要る所を決められないため。ほかの目の指摘は受け取らない（開発ルール 3.2）。
+# ステップ「丸ごと消す目」。見る範囲（差分、パスの並び、リポジトリ全体）の物のうち、目的に要る所を決め、残りから丸ごと消せるまとまりと、一緒に要らなくなる物を返す。
+# 変更のレビューの中でも、変更の無いリポジトリを探すときも、この 1 本を使う（開発ルール 1.4）。そのため、役と手順の文は、対象を変更に限らない。
+# 目的は、ほかの目と違って入力で受け取る（任意）。目的が無いと、要る所を決められないため。渡されなければ、対象自身の文書から読ませ、どこから読んだかを返させる。ほかの目の指摘は受け取らない（開発ルール 3.2）。
 # 簡素化の目は、12 回の実行で指摘 200 件を出したが、丸ごと消す提案は 1 件も無かった。オーナーが別のリポジトリでレビューの後に同じ問いを手で出すと、新しいスクリプトごと消す提案などが出て、必須の指摘も一緒に消えた。足した訳はこれで、簡素化の目が丸ごと消す提案を出すようになったら外せる。
 name: step-prune
-description: One lens for removal. Decides how much of the change the purpose needs and returns the whole parts (files, mechanisms, options, sections) that can be removed, with what goes away with them. Reads only.
+description: One lens for removal. Decides how much of what it looks at (a change, some paths or the whole repository) the purpose needs and returns the whole parts (files, mechanisms, options, sections) that can be removed, largest first, with the evidence and what goes away with them. Reads only.
 inputs:
-  input: { description: "The purpose of the change (the path of a document stating it, or empty) and the change (the path of a file holding it as a unified diff), each under a heading." }
+  input:
+    {
+      description: "The purpose of what is looked at (the path of a document stating it, or empty to read it from the repository's own documents) and what to look at (the path of a file holding a change as a unified diff, or a list of paths, where . is the whole repository), each under a heading.",
+    }
 returns: run
 nodes:
   - id: assemble
     script: assemble
     runtime: bun
     with:
-      system: [personas/reviewer]
+      system: [personas/pruner]
       prompt: [policies/lens, instructions/prune]
     output_format:
       type: object

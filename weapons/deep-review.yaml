@@ -72,7 +72,7 @@ nodes:
         ## 目的
         $INPUTS.purpose
 
-        ## 変更
+        ## 見る範囲
         $collect.output
 
   - id: tree-after
