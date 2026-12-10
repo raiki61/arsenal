@@ -1,2 +1,5 @@
 node_modules/
 .DS_Store
+# 流れの図は、YAML と部品から bun run --cwd dev fix で作る写しなので、git に入れない（docs/flows/README.md）。図のほかのファイルは入れるので、フォルダごとにはしない。
+docs/flows/*.svg
+docs/flows/*.html

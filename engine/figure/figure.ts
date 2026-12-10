@@ -1,6 +1,9 @@
 // 流れの図。ワークフローごとに、段をカード、depends_on を線にした図を、YAML から作る（docs/flows/<名前>.svg と <名前>.html と、組んだ位置の控えの <名前>.json）。
-// SVG は PR の画面で見る物。HTML は同じ SVG に、ステップごとの、AI に渡る文（組み立てた結果）を足した 1 枚で、カードを押すと図の上に重なって開く（HTML の dialog。閉じるボタン、Esc、ダイアログの外を押すかで閉じる）。
-// 使い方: bun run --cwd dev fix が、作り直して書く。bun run --cwd dev check は --check を付けて呼び、書かずに比べて、違えば失敗する（Biome の check と --write の分け方と同じ）。
+// SVG はノードのつながりを見る物。HTML は同じ SVG に、ステップごとの、AI に渡る文（組み立てた結果）を足した 1 枚で、カードを押すと図の上に重なって開く（HTML の dialog。閉じるボタン、Esc、ダイアログの外を押すかで閉じる）。
+// 使い方: bun run --cwd dev fix が、作り直して書く。図（SVG と HTML）は YAML と部品から作る写しなので、git に入れず（.gitignore）、見る人が手元で作る（置き場の README）。
+// 位置の控え（JSON）は、配置の道具の無い所で図を組む load が読むので、git に入れる。
+// bun run --cwd dev check は --check を付けて呼び、全部の図を書かずに作って、作れないとき（図にしていないキー、無いワークフローを呼ぶ、呼び出しの輪）に失敗する。
+// 位置の控えは、作った物と入れた物を比べ、違えば失敗する（Biome の check と --write の分け方と同じ）。図を入れた物と比べないのは、比べる相手を git に持たないため。作れない図は、見る人が fix を打ったときに初めて分かるので、check で先に止める。
 // 足した訳: ワークフローの YAML は、ステップを include: で取り込むので、1 枚だけ読んでも流れが分からず、オーナーが PR #48 の流れを追えなかった（issue #54）。
 // 手で書いた流れの説明は、YAML が変わるたびに直す写しになるので、図は YAML から作り、写しを持たない（開発ルール 1.5）。
 // ここが持つのは、描き方（色、形、並べ方）だけである。ほかの知識は、持ち主から引く: 置き場のフォルダの名前と部品の種類の呼び方（KINDS）は展開（engine/expand/）、
@@ -19,7 +22,7 @@ import { body, DEFS, type Edge, type Face, FONT, FRAME, type Frame, INK, measure
 import { STYLE } from "./style";
 import { viewer } from "./viewer";
 
-export const FLOWS = "docs/flows"; // 図の置き場。中身は全部ここで作るので、ワークフローの無い図は消す
+export const FLOWS = "docs/flows"; // 図の置き場。SVG と HTML は全部ここで作るので、ワークフローの無い図は消す（ほかのファイルには触らない）
 
 // ワークフローかステップの YAML 1 枚のうち、読む所。inputs は、入力の名前と宣言（default は、渡されなかったときの値）。returns は、結果を返すワークフローとステップだけが書く。
 type Node = Record<string, unknown> & { id: string; depends_on?: string[]; include?: string; workflow?: string; with?: Record<string, unknown> };
@@ -427,7 +430,8 @@ export function draw(figure: Figure): { svg: string; html: string } {
   return { svg, html };
 }
 
-// 図を作り直す。check なら書かずに比べ、違う図の、根からのパスを返す（無い図、古い図、ワークフローの無い図）。
+// 全部の図を作る。check なら書かずに作り（作れなければ build が投げる）、位置の控えだけを入れた物と比べて、違う控えの根からのパスを返す（無い控え、古い控え、ワークフローの無い控え）。
+// そうでなければ、図と控えを書いて、ワークフローの無い図と控えを消し、書いたファイルの根からのパスを返す。
 export async function figures(repo: string, check: boolean): Promise<string[]> {
   const workflows = readdirSync(join(repo, PLACE.workflow)).flatMap((file) => file.match(NAME)?.[1] ?? []);
   const want = new Map<string, string>();
@@ -436,31 +440,30 @@ export async function figures(repo: string, check: boolean): Promise<string[]> {
     const { svg, html } = draw(figure);
     want.set(`${FLOWS}/${name}.svg`, svg).set(`${FLOWS}/${name}.html`, html).set(`${FLOWS}/${name}.json`, placed(figure));
   }
+  // 書く物（図と控え）のうち、置き場にある物。置き場のほかのファイル（README、OS やエディターが作るファイル）には触らない
   const have = existsSync(join(repo, FLOWS))
     ? readdirSync(join(repo, FLOWS))
-        .filter((file) => /\.(svg|html|json)$/.test(file)) // OS やエディターが作るファイル（.DS_Store など）は見ない
+        .filter((file) => /\.(svg|html|json)$/.test(file))
         .map((file) => `${FLOWS}/${file}`)
     : [];
-  const stale = [...new Set([...want.keys(), ...have])].filter((file) => !existsSync(join(repo, file)) || readFileSync(join(repo, file), "utf8") !== want.get(file)).sort();
-  if (!check) {
-    mkdirSync(join(repo, FLOWS), { recursive: true });
-    for (const file of stale) {
-      const body = want.get(file);
-      if (body === undefined) rmSync(join(repo, file));
-      else writeFileSync(join(repo, file), body);
-    }
-  }
-  return stale;
+  if (check)
+    return [...new Set([...want.keys(), ...have])].filter((file) => file.endsWith(".json") && (!existsSync(join(repo, file)) || readFileSync(join(repo, file), "utf8") !== want.get(file))).sort();
+  mkdirSync(join(repo, FLOWS), { recursive: true });
+  for (const file of have) if (!want.has(file)) rmSync(join(repo, file));
+  for (const [file, body] of want) writeFileSync(join(repo, file), body);
+  return [...want.keys()];
 }
 
 if (import.meta.main) {
   const check = process.argv.includes("--check");
-  const stale = await figures(join(import.meta.dir, "../.."), check);
+  const files = await figures(join(import.meta.dir, "../.."), check);
   // elkjs は、読み込んだときに、ワーカーの中だと見なして全体の onmessage に受け口を置き、Bun はそれが在ると終わらない。外して、自然に終わらせる。
   globalThis.onmessage = null;
-  if (check && stale.length > 0) {
-    console.error(`${stale.join(", ")}: error[figure-matches-yaml]: 流れの図が、ワークフローの YAML（取り込んだステップ、部品、aliases.yaml を含む）と合わない。理由: 古い図は、流れを誤って見せる。`);
-    console.error(" = 直し方: bun run --cwd dev fix で作り直し、図を commit する。図は手で直さない。");
+  if (check && files.length > 0) {
+    console.error(
+      `${files.join(", ")}: error[placement-matches-yaml]: 流れの図の位置の控えが、ワークフローの YAML（取り込んだステップ、部品、aliases.yaml を含む）から組んだ図と合わない。理由: 配置の道具の無い所で図を組むときは、位置を控えから読むので、古い控えは図を誤って見せる。`,
+    );
+    console.error(" = 直し方: bun run --cwd dev fix で作り直し、控えを commit する。控えは手で直さない。");
     process.exitCode = 1;
-  } else for (const file of stale) console.log(`書いた: ${file}`);
+  } else if (!check) for (const file of files) console.log(`書いた: ${file}`);
 }
