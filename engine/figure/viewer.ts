@@ -26,10 +26,24 @@ const fit = () => {
   const view = fitView({ x: 0, y: top, w: stage.clientWidth, h: need(document, ".zoom").getBoundingClientRect().top - top }, size, FIT);
   if (view !== undefined) zoom.fit(view);
 };
+// 開いたときの倍率の下限。全体が入る倍率がこれより小さいと、カードの字が読めない（幅 900 で 34%）ので、この倍率で、図の左上を画面の左上に置く（真ん中に寄せると、幅 900 で左の段のカードが半分切れた）。全体は、Fit のボタンで見る
+const OPEN = 0.75;
+const opening = () => {
+  const top = need(document, ".top").getBoundingClientRect().bottom;
+  const room = { x: 0, y: top, w: stage.clientWidth, h: need(document, ".zoom").getBoundingClientRect().top - top };
+  const view = fitView(room, size, FIT);
+  if (view === undefined) return;
+  if (view.k >= OPEN) return zoom.fit(view);
+  zoom.fit({ k: OPEN, ox: 16, oy: top + 16 }); // 左端の段を切らない。図の頭の開始の札は、上の段に入る
+};
+let shown = opening; // 見る人が図を動かしていないときに、大きさが変わったら合わせ直す形（開いたときの形か、Fit のボタンで選んだ全体）
 const act: Record<string, () => void> = {
   in: () => zoom.zoom(zoom.view().k * 1.25),
   out: () => zoom.zoom(zoom.view().k / 1.25),
-  fit,
+  fit: () => {
+    shown = fit; // 大きさが変わっても、全体が入る大きさのままにする
+    fit();
+  },
   one: () => zoom.zoom(1),
 };
 for (const b of document.querySelectorAll<HTMLElement>("[data-zoom]")) b.addEventListener("click", () => act[b.dataset.zoom ?? ""]?.());
@@ -71,10 +85,10 @@ for (const b of document.querySelectorAll<HTMLElement>("[data-go]")) {
     if (d !== null) go(d, Number(b.dataset.go));
   });
 }
-// 図の入れ物の大きさが変わったら、見る人が図を動かしていなければ、全体が入る大きさに合わせ直す。窓の resize ではなく、入れ物そのものを見る。
+// 図の入れ物の大きさが変わったら、見る人が図を動かしていなければ、いまの形（shown）に合わせ直す。窓の resize ではなく、入れ物そのものを見る。
 // HTML のビューアには、開いた瞬間に大きさが決まっておらず、後から決まっても窓の resize が来ない物があるため（見え始めたときにも 1 度呼ばれる）。
 new ResizeObserver(() => {
-  if (!zoom.touched()) fit();
+  if (!zoom.touched()) shown();
 }).observe(stage);
 // 箱に載せている間、その箱に出入りする線だけを濃くし、ほかを薄くする（線が多い図で、つながりを 1 本ずつ追える）。
 const edges = [...svg.querySelectorAll<SVGElement>(".edge")];
