@@ -23,7 +23,7 @@
 
 - [Archon](https://github.com/coleam00/Archon): ワークフローを動かす。版は、`ARCHON_VERSION` が正本である。入れ方は、下の手順に従う。
 
-- Claude の認証: ワークフローの中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.8）。認証は、arsenal が決めずに呼び出し元の物をそのまま使い、どの形なら起動スクリプトまで届くか（会話から打つときを含む）は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。
+- Claude の認証: ワークフローの中の AI は、いまは Claude Code だけに対応する（依存の範囲は、[方式設計書](docs/design.md) の 2.8）。認証は、arsenal が決めずに呼び出し元の物をそのまま使い、どの形なら起動スクリプトまで届くか（会話から打つときを含む）は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。会話から認証を届ける仕組みの例に、[launch-auth@raiki61](https://github.com/raiki61/claude-plugins/tree/main/launch-auth) がある（ほかの仕組みでもよい）。
 
 - pr-review-toolkit（Anthropic の公式の一覧にある、ほかの人の Claude Code のプラグイン）: `deep-review` の目の一部が使う。次の 2 行で入れる。ステップは `pr-review-toolkit@claude-plugins-official` の名前で名指しするので、一覧はこの名前で足す（環境によって、既定の一覧の名前が違う）。入っていないと、ワークフローが失敗する（下の「動かないとき」）。
 
