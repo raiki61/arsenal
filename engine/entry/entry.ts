@@ -9,7 +9,7 @@
 // 入れた日: 2026-12-10
 // 外す条件: 会話の入口をワークフローごとのスキルにしなくなったとき。
 // 説明の長さの検査（entry-description-fits）: 作ったスキルの説明が、Agent Skills の上限（1,024 字。Anthropic の文書 agent-skills/best-practices の「YAML frontmatter requirements」）を超えたら、作らずに止める。
-//   根拠の事実: description の全文を説明にしていた間、1,536 字を超えた 2 本（約 1,620 字と約 1,800 字）の説明が、Claude Code のスキルの一覧で途中で切れ、
+//   根拠の事実: description の全文を説明にしていた間、1,536 字を超えた 2 本（約 1,600 字と約 1,780 字）の説明が、Claude Code のスキルの一覧で途中で切れ、
 //   切れた先の「推測しない」などの指示が一覧から消えていた（Claude Code の文書 skills の「Skill descriptions are cut short」: 1 件 1,536 字で切る）。入れた日: 2026-12-11
 //   外す条件: スキルの説明の長さに上限が無くなったとき。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

@@ -382,4 +382,4 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 
 - **直す前は、スキルの一覧で説明が切れていた**: `simplify-loop` は「Ask the user for that…」、`design-review` は「Optional: --input cons…」で切れ、その先が会話の AI に見えなかった。直した後は、4 つとも最後まで見えた。
 - **頼み方で選ばれた**: 「arsenal で、この変更をレビューして」で `arsenal:deep-review`、「arsenal で、この変更を簡素化して」で `arsenal:simplify-loop`、「arsenal で、add.ts の中にごっそり消せる所がないか探して」で `arsenal:find-removable` が選ばれた。説明の書き出しを三人称（`Reviews …`、`Looks for …`）に直した後も、レビューと、消せる所を探す頼みで、同じスキルが選ばれた。
-- **説明から外した指示は、本文から読まれて守られた**: `simplify-loop` では、検査のコマンドを文書から探し、無いので推測せずに使う人に聞いて、起動しなかった。`deep-review` では、目的の文書を推測で書かずに聞いた。`find-removable` では、`--no-worktree --input paths="add.ts"` を付けて起動した（認証が会話から打つコマンドに届かず、手順どおり止まった。検証 17 と同じ）。同じコマンドを、認証を子の環境に入れて打つと、AI のノードまで動いて `completed` を返した。
+- **説明から外した指示は、本文から読まれて守られた**: `simplify-loop` では、検査のコマンドを文書から探し、無いので推測せずに使う人に聞いて、起動しなかった。`deep-review` では、目的の文書を推測で書かずに聞いた。`find-removable` では、`--no-worktree --input paths="add.ts"` を付けて起動した（認証が会話から打つコマンドに届かず、手順どおり止まった。検証 17 と同じ）。
