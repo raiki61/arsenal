@@ -15,7 +15,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/judge]
-      prompt: [knowledge/judging, policies/judge, instructions/read-rules, instructions/judge]
+      prompt: [knowledge/judging, knowledge/many-units, policies/judge, instructions/read-rules, instructions/judge]
       followup: [instructions/roots]
     output_format:
       type: object
@@ -48,9 +48,9 @@ nodes:
     # why_many（ユニットが多い訳と、苦しい所）も、続きの問いで、根を並べた後に埋めさせる。根とユニットと指摘が揃ってから、どこから湧いたかを見るため。
     # 欄の先頭に置くのは、読む人が、直しの一覧より先に受け取るため。
     # 足した訳: 判定は、指摘を束ねて根と一撃を返すだけで、数が多いことを、変更の作りかレビューを疑う合図として返していなかった。PR #82 の最初の版に指摘 121 件・ユニット 19 が返り（実行 72f4f84e）、必須を直して約 950 行に膨らんだ後、丸ごと消す目が目的の外に足した層と返した（実行 6913dcb6）。
-    # 線（ユニット 15 以上。部品 knowledge/judging の「ユニットが多いとき」）の元: 2026-12-09〜10 の、この判定と前の名前の判定の完了した実行 36 回で、判定の後のユニットは 4〜12 と 15〜52 に分かれ、13 と 14 は無かった。12 以下は、足した行が 291 行までの変更だけだった。
+    # 多いとする線（部品 knowledge/many-units）の元: 2026-12-09〜10 の、この判定と前の名前の判定の完了した実行 36 回で、判定の後のユニットは 4〜12 と 15〜52 に分かれ、13 と 14 は無かった。12 以下は、足した行が 291 行までの変更だけだった。
     # 指摘の数そのものを線にしない訳: 同じ 36 回で、ユニット 1 つあたりの指摘は 2.0〜7.0 件で、足した行が 50 行の変更にも 49 件出た。指摘の数は、変更より目の数と細かさを映す。
-    # 見直す条件: 記録はほぼ effort high の物である。モデルか effort を替えて、少ない変更でもユニットが 15 以上になるか、多い変更でも 15 を下回るようになったら、線を記録から引き直す。
+    # 見直す条件: 記録はほぼ effort high の物である。モデルか effort を替えて、少ない変更でもユニットが線を超えるか、多い変更でも線を下回るようになったら、線を記録から引き直す。
     output_format: &judged
       type: object
       properties:
