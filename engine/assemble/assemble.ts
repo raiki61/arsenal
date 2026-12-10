@@ -5,8 +5,9 @@ import { join } from "node:path";
 
 // 部品のフォルダの名前は、展開（engine/expand/expand.ts）が部品を写す先と同じ字。展開先では単独で動くので、読み込まずに字で持つ（合っていることは、展開した形でこのコードを動かす答えの例〔exec-code〕が確かめる）。
 const MATERIALS = "materials";
-// 返す欄。with: の同じ名前の欄に並べた部品を、つないで返す。
-export const FIELDS = ["system", "prompt"] as const;
+// 返す欄。with: の同じ名前の欄に並べた部品を、つないで返す。followup（続きの問い）は、with: に書いたステップにだけ返す（決まりは、組み立ての仕様の 2 章）。
+export const FIELDS = ["system", "prompt", "followup"] as const;
+const OPTIONAL: readonly string[] = ["followup"];
 // つないだ文の中の範囲。text を順につなぐと、返す文になる。path のある範囲は部品の本文、無い範囲は、部品の間に挟む字。
 export type Part = { path?: string; text: string };
 // names の部品を、書いた順に、改行を 1 つ挟んで並べる。つなぎ方は、ここだけが持つ。
@@ -24,5 +25,6 @@ if (import.meta.main) {
       .map((part) => part.text)
       .join("");
   // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
-  process.stdout.write(JSON.stringify(Object.fromEntries(FIELDS.map((field) => [field, text(field)]))));
+  const given = FIELDS.filter((field) => !OPTIONAL.includes(field) || process.env[`INPUTS_${field.toUpperCase()}`] !== undefined);
+  process.stdout.write(JSON.stringify(Object.fromEntries(given.map((field) => [field, text(field)]))));
 }

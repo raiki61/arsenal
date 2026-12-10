@@ -143,7 +143,7 @@ bun run --cwd dev workflow-test  # Archon（上の「必要なもの」で入れ
 
 - 失敗の理由に `tree-state: the working tree of the target repository changed` が出る: 目が見ている間に、対象の作業ツリー（HEAD を含む）が変わった。理由の文の直し方に従う。
 
-- 失敗の理由が `pick-fixes:` で始まり、`is in no group`、`more than one group`、`does not exist` を含む: 指摘を束ねる AI が、指摘を落とすか、2 つのまとまりに入れるか、無い指摘を指した（[検証記録](docs/trials.md) の検証 29）。実行し直す。
+- 失敗の理由が `pick-fixes:` で始まり、`is in no group`、`more than one group`、`does not exist` を含む: 指摘を束ねる AI が、指摘を落とすか、2 つのまとまりに入れるか、無い指摘を指した（[検証記録](docs/trials.md) の検証 30）。実行し直す。
 
 - 失敗の理由が `collect:`（変更を集める所）で始まる: 対象のブランチに変更が無いと、指摘 0 件ではなく失敗になる。リモート `origin` が無いか、`origin` の `HEAD` が実在しないブランチを指していると、基準のブランチが決まらずに失敗する。失敗の理由の文に、直し方が続く。理由は、「起動した後に失敗する」の `workflow get --verbose` か `workflow logs` で見る。
 

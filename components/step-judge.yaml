@@ -2,11 +2,14 @@
 # 移す元との対応は、方式設計書の 5.1 にある。
 # 指摘を出した会話とは別の会話で、先入観なしに確かめさせる（開発ルール 3.1 の 2）。差分はファイルで渡す（開発ルール 2.2）。
 # 開発ルール 3.2（見直しには前の AI の判定を渡さない）の例外である。目の出力（指摘と、その訳など）は、このステップが確かめる対象そのものなので渡し、当否は実物（差分とコード）で確かめさせる。
+# 判定を出し切った後に、同じ会話へ、根まで束ね直す続きの問いを 1 回出す（followup。決まりは方式設計書の 2.4）。2 回目の答えが 1 回目に代わる全体で、ステップはそれだけを返す。
+# 足した訳: 1 回の頼みでは、まとまりを並べて上の原因まで上がる所が浅かった。PR #68 の差分で、1 回目の 48 のまとまりのうち上の原因に触れた物は 1 つで、続きの問いで 12 の根に束ね直した（issue #70 と、それを閉じる PR の本文）。
+# 外す条件: 1 回の頼みで、同じだけ根まで束ねられるようになったら、followup を外し、roots の欄を 1 回目に埋めさせる。
 name: step-judge
 description: One judging step. Checks the review findings against the change, groups them by root cause, labels each group and orders the ways to fix it. Reads only; changes no file.
 inputs:
   input: { description: "The review findings to judge, with what the workflow passes alongside them, each under a heading." }
-returns: run
+returns: followup
 nodes:
   - id: assemble
     script: assemble
@@ -14,10 +17,11 @@ nodes:
     with:
       system: [personas/judge]
       prompt: [knowledge/judging, policies/judge, instructions/read-rules, instructions/judge]
+      followup: [instructions/roots]
     output_format:
       type: object
-      properties: { system: { type: string }, prompt: { type: string } }
-      required: [system, prompt]
+      properties: { system: { type: string }, prompt: { type: string }, followup: { type: string } }
+      required: [system, prompt, followup]
 
   - id: run
     depends_on: [assemble]
@@ -41,7 +45,8 @@ nodes:
     # 文の欄は 1 行に縛る。そのまま別の AI のノードの入力に置ける値にするため（開発ルール 2.2）。
     # key と questions は、回をまたいで同じ原因と同じ問いを突き合わせられる形で返させる（方式設計書の 5.1）。
     # questions は、人への質問を wait: だけで出す決まり（開発ルール 5.3）の例外である。このステップは人に聞かずに並べるだけで、聞くのはこのステップの外である。
-    output_format:
+    # roots は、1 回目は空で返させ、続きの問いで埋めさせる。形は followup と同じ 1 つにする（&judged。違うと followup が run の会話をキャッシュから読めない。検証 29）。
+    output_format: &judged
       type: object
       properties:
         purpose:
@@ -105,10 +110,36 @@ nodes:
                     finding: { type: object, description: "The finding as it came in, unchanged." }
                   required: [lens, finding]
             required: [key, label, disposition, defer_reason, origin, cause, why_chain, fixes, chosen, findings]
+        roots:
+          type: array
+          description: "The roots: causes above the units, each with the units under it. Empty in the first answer; filled when asked to look again from one level up, with every unit under exactly one root."
+          items:
+            type: object
+            properties:
+              key: { type: string, pattern: "^[^\\n]*$", description: "The name tag of the root." }
+              cause: { type: string, pattern: "^[^\\n]*$", description: "The cause above the units, in one English sentence: fixing it makes all its units go away." }
+              units:
+                type: array
+                description: "The keys of the units under this root."
+                items: { type: string, pattern: "^[^\\n]*$" }
+              rules:
+                {
+                  type: string,
+                  pattern: "^[^\\n]*$",
+                  description: "Whether the root enters a shape the target repository's own rules forbid, with the path of the rule document and the sentence read; or that no rule applies.",
+                }
+              growth: { type: string, pattern: "^[^\\n]*$", description: "Whether the root extends in a direction that will hurt later." }
+              world:
+                {
+                  type: string,
+                  pattern: "^[^\\n]*$",
+                  description: "How dependencies, other products or standards solve the same problem, compared with this change; says what was not checked against a primary source.",
+                }
+            required: [key, cause, units, rules, growth, world]
         leverage:
           type: string
           pattern: "^[^\\n]*$"
-          description: "The key of the unit chosen as 一撃; empty when there is no unit."
+          description: "The key of the root chosen as 一撃 (in the first answer, of the unit); empty when there is none."
         questions:
           type: array
           description: "問い: what only a person can decide."
@@ -151,4 +182,15 @@ nodes:
               finding: { type: object, description: "The finding as it came in, unchanged." }
               why: { type: string, pattern: "^[^\\n]*$", description: "What shows the finding is wrong, in English on one line, with the path of what was read." }
             required: [lens, finding, why]
-      required: [purpose, not_covered, units, leverage, questions, dropped]
+      required: [purpose, not_covered, units, roots, leverage, questions, dropped]
+
+  - id: followup
+    depends_on: [run]
+    # run の会話を分岐して続ける（Archon の文書 reference/workflow-language.md の「Continuing a node's own session」）。問いの文のほかは run と同じ値にする（検査 step-has-the-shape が見る。訳は検証 29）。
+    context: { resume: run }
+    model: "@judge"
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.followup
+    output_format: *judged

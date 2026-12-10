@@ -54,13 +54,14 @@ nodes:
 - `assemble` に `system` と `prompt` の `output_format` を書くのは、`run` が `$assemble.output.system` を読むためである。
 - 入力は `input` の 1 つである。2 つ以上を渡すときは、ワークフローの `with:` の `input` に、見出しを付けて 1 つの文にまとめる。書くのは見出しと値だけで、AI にさせる事は書かない（させる事は部品が持つ）。決めたことは、方式設計書の 2.2 の 2 にある。
 - `run` を `context: fresh` にするのは、新しい会話で始めるためである。取り込んだステップの `context: fresh` のノードが、取り込んだ側のワークフローの前のノードの会話を引き継がないことは、実機で確かめた（検証 13）。
+- 続きの問い（開発ルール 3.6）を出すステップは、3 つ目のノード `followup` を置く。`depends_on: [run]`、`context: { resume: run }` で `run` の会話を分岐して続け、`prompt` は `$assemble.output.followup` だけにする。ほかの値（`model`、`allowed_tools`、`systemPrompt`、`output_format` など）は、`run` と同じにする。違うと、要求の頭（道具の定義とシステムプロンプト）が変わり、`run` の会話をプロンプトのキャッシュから読めない（検証 29）。`output_format` は、YAML の参照（`&` と `*`）で 1 つを 2 か所から引く。`assemble` の `with:` と `output_format` に `followup` の欄を足し、`returns:` を `followup` にする。どれも検査が見る。
 - `systemPrompt` に入る物、モデルを別名で書いて effort を書かない訳、出力の書き方の文の置き場は、方式設計書の 2.2 の 4 と 7、2.8 にある。
 - ステップの答えの例（Archon の `workflow test` の fixtures）の置き先は、起動スクリプトの仕様の 3 章にある。
 
 ## 3. つなぐコード
 
 - `engine/assemble/assemble.ts` の 1 本である。ステップの `script: assemble` から呼ばれる。
-- `with:` の `system` と `prompt` に書いた部品を、書いた順に後ろへ足し、`{ system, prompt }` の 2 本を JSON で返す。部品の間には改行を 1 つ挟む。部品の本文は変えない。
+- `with:` の `system` と `prompt` に書いた部品を、書いた順に後ろへ足し、`{ system, prompt }` の 2 本を JSON で返す。`with:` に `followup`（続きの問い。2 章）があれば、その 1 本も足して返す。部品の間には改行を 1 つ挟む。部品の本文は変えない。
 - つなぎ方は、関数 `parts`（部品ごとの範囲の並びを返す。範囲の字を順につなぐと、返す文になる）の 1 か所が持つ。返す 2 本も、流れの図（`engine/figure/`）が見せる部品ごとの範囲も、この関数から作る。範囲は Archon には返さない（要るのは図だけで、返すと全部のステップの `output_format` が変わる）。
 - 部品の名前は、`materials/` からの、拡張子を除いたパスで書く（例: `personas/reviewer`）。展開先を Archon が写したコピーの根（`PACK_DIR`）の `materials/<名前>.md` を読む。
 - 無い部品を書くと、失敗して何も返さない。Archon は、そのステップを失敗にし、AI は呼ばれない。
@@ -97,5 +98,4 @@ nodes:
 
 ## 7. 決めていない事項
 
-- 1 本のステップに、2 つ以上の AI のノードを置くか。置きたい事例が出た時点で決める。
 - 日本語の長いプロンプトが、切り詰められずに全文渡るか（英数字の約 20 万文字は渡った。検証 10）。組み立てた文が数万字を超えるステップを作るときに確かめる。
