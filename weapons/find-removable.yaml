@@ -1,0 +1,42 @@
+# ワークフロー「丸ごと消せる物を探す」。変更が無くても、リポジトリかその一部から、目的に要らずに丸ごと消せるまとまりを探して返す。読むだけで、消さない。
+# 変更のレビューの中の丸ごと消す目と、同じステップを 1 つ動かすだけにする（開発ルール 1.4）。判定の段とほかの目は付けない。返すのは目の出力そのものである。
+# 入力は見る範囲と目的だけで、単独で起動できる（開発ルール 3.4）。外へ出す操作はしない（開発ルール 3.5）。
+# 目は読むツールしか持たないので、レビューのワークフローのような、作業ツリーが変わらないかの確かめは置かない。
+name: find-removable
+description: >-
+  Look for whole parts (files, mechanisms, options, document sections) of the repository, or of some paths in it,
+  that its purpose does not need and that can be removed. Removes nothing and changes no file.
+  Use it when asked to look for what can be removed whole with arsenal, without a change to review (for example 「arsenal で、ごっそり消せる所がないか探して」), or when find-removable is named.
+  Returns them as JSON (the lens shape: status, scope, findings), largest first, each with the evidence that it is not needed
+  (as far as it was read) and what goes away with it; what was not checked is said to be not checked.
+  Run it with --no-worktree or --from <branch>.
+  Pass the paths to look at with --input paths="<path> <path> ..." (relative to the repository root; leave it out for the whole repository, which is the default .),
+  and the purpose with --input purpose=<absolute path of a document stating what those paths are for>; without it, the README.md at the
+  repository root is taken as the purpose. The scope field says which document the purpose was read from.
+# 目的を任意にする訳: 変更の無い対象には、PR の説明のような目的の文が無いことが多い。無ければ、対象の根の README.md を目的にする（今ある物の目的は、対象自身の文書から読める）。決めるのはスクリプト pick-purpose で、レビューのワークフローと同じ決め方を使う。
+inputs:
+  paths:
+    # 既定は根の 1 つ（リポジトリ全体）。空を「全体」と読ませると、入力の並べ方を目の手順が知ることになる（方式設計書の「設計の考え方」の 1）。
+    default: "."
+    description: "Paths to look at, separated by spaces, relative to the repository root. The default . is the whole repository."
+  purpose:
+    default: ""
+    description: "Absolute path of a document that states what the paths are for. Empty to read it from the repository's own documents."
+returns: prune
+nodes:
+  - id: pick-purpose
+    script: pick-purpose
+    runtime: bun
+    with: { given: $INPUTS.purpose, fallback: README.md }
+    output_format: { type: object, properties: { path: { type: string } }, required: [path] }
+
+  - id: prune
+    include: step-prune
+    depends_on: [pick-purpose]
+    with:
+      input: |
+        ## 目的
+        $pick-purpose.output.path
+
+        ## 見る範囲
+        $INPUTS.paths
