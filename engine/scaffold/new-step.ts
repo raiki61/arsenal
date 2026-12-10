@@ -2,6 +2,7 @@
 // 作るのは、ステップの定義と、その答えの例の 2 つだけである（置き場は、展開の PLACE）。作った後は、普通のファイルとして人が直す。
 // 中身は、検査の型（engine/lint/rules.ts の stepForm）から作り、ひな形の写しを別に持たない（型を変えたときに直す所を 1 つにするため）。
 // --followup を付けると、続きの問い（開発ルール 3.6）のノードも置く。続きのノードの output_format は、run の物を YAML の参照で引き、1 か所を埋めれば済むようにする（組み立ての仕様の 2 章）。
+// --followup を足した訳と外す条件は、開発ルール 1.4 の例外にある。
 // ここが型について知っているのは、inputs のキーと、ノードの id と、AI のノード（script の無いノード）の output_format だけである。
 // 部品のファイルは作らない（with: の並びは空にする）。どの部品を並べるかはステップごとに選ぶ物で、在る部品を使うこともあるため。
 // モデルの別名も作らない（model は仮の値 @TODO にし、aliases.yaml は触らない）。どの別名を使うかもステップごとに選ぶ物で、在る別名を使うこともあるため。
@@ -28,7 +29,9 @@ export function newStep(root: string, name: string, followup = false): string[] 
     "exec-code": true,
   };
   // 1 行目に埋める所を書き、その下に YAML を置く。
-  const file = (fill: string, rewrite: string, body: unknown) => `# 埋める所: ${fill}。埋めたら、この行を、${rewrite}の 1 行に書き換える。\n${Bun.YAML.stringify(body, null, 2)}\n`;
+  // Bun は参照の印（& と *）をキーの次の行に書くので、整形（biome）の形に合わせてキーの行へ寄せる。
+  const yaml = (body: unknown) => Bun.YAML.stringify(body, null, 2).replace(/:\n\s+([&*]\w+)/g, ": $1");
+  const file = (fill: string, rewrite: string, body: unknown) => `# 埋める所: ${fill}。埋めたら、この行を、${rewrite}の 1 行に書き換える。\n${yaml(body)}\n`;
   const files: Record<string, string> = {
     [step]: file(`${fill.filter((place) => !shared.includes(place)).join(", ")}（組み立ての仕様の 2 章）`, "ステップが何をするか", value),
     [`tests/${PLACE.step}/${name}/assembled.stubs.yaml`]: file(

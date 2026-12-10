@@ -1,5 +1,5 @@
 // ひな形（new-step.ts）を確かめる。作った直後のファイルが、そのまま検査を通ることと、在るファイルを上書きしないこと。
-// 答えの例の模擬実行（workflow-test）は Archon が要るので、ここでは確かめない（2026-12-09 に手で確かめた。組み立ての仕様の 2 章）。
+// 答えの例の模擬実行（workflow-test）は Archon が要るので、ここでは確かめない（2026-12-09 に手で確かめた。続きの問いを選んだ形は 2026-12-11。組み立ての仕様の 2 章）。
 import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,6 +24,20 @@ test("作った直後のファイルが、検査を通る", () => {
     expect(check(root)).toEqual([]);
     expect(readFileSync(join(root, "components/step-x.yaml"), "utf8")).not.toMatch(/[&*]\w/); // YAML の参照（& と *）にしない
     expect(readFileSync(join(root, "components/step-x.yaml"), "utf8")).not.toMatch(/^\s*(output_type|skills|plugins):/m); // 書かなくてよい欄は、ひな形に置かない
+  });
+});
+
+test("続きの問いを選ぶと、続きのノードを置き、output_format を run と参照で 1 つにし、そのまま検査を通る", () => {
+  inRepo((root) => {
+    newStep(root, "step-x", true);
+    Bun.spawnSync(["git", "-C", root, "add", "-A"]);
+    expect(check(root)).toEqual([]);
+    const step = Bun.YAML.parse(readFileSync(join(root, "components/step-x.yaml"), "utf8")) as { returns: string; nodes: { id: string; output_format?: unknown }[] };
+    expect(step.returns).toBe("followup");
+    expect(step.nodes.map((node) => node.id)).toEqual(["assemble", "run", "followup"]);
+    expect(readFileSync(join(root, "components/step-x.yaml"), "utf8").match(/output_format: [&*]output_format/g)).toEqual(["output_format: &output_format", "output_format: *output_format"]); // 整形（biome）の形
+    const example = Bun.YAML.parse(readFileSync(join(root, "tests/components/step-x/assembled.stubs.yaml"), "utf8")) as Record<string, unknown>;
+    expect([example.run, example.followup]).toEqual([{}, {}]);
   });
 });
 
