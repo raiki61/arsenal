@@ -22,7 +22,7 @@
 |                                                        | ワークフローの中身に関わる処理       |
 |                                                        | 質問、再開、記録（Archon が行う）    |
 
-入口のファイルは `engine/launch/arsenal.ts` の 1 つである（Archon を入れるスクリプトは、Archon を起動しないので入口ではない。6 章）。答えの例を動かす `engine/launch/workflow-test.ts` も、これを通して Archon を動かす。展開の処理は `engine/expand/expand.ts` に分けてある（3 章）。Claude Code に依存する指定（読み込む設定の範囲）は、コードではなく、Archon に渡す設定のうち仕組みの側（`engine/launch/archon-config.yaml`。4 章）に書く。
+入口のファイルは `engine/launch/arsenal.ts` の 1 つである（Archon を入れるスクリプトは、Archon を起動しないので入口ではない。6 章）。答えの例を動かす `engine/launch/workflow-test.ts` も、これを通して Archon を動かす。展開の処理は `engine/expand/expand.ts` に分けてある（3 章）。プラグインの宣言（`.claude-plugin/plugin.json`）の `metadata.launchers` に、この入口と、打つプログラム（`bun`）を書く。呼び出し元の層の道具（会話から認証を届ける仕組みなど）が、入口の場所を推し量らずに読むためで、道具の名前ではなく中立の名前で書く（依存の向きは、方式設計書の 3.3）。宣言がこの入口と合い、入口が在ることは、`engine/launch/arsenal.test.ts` が見る。Claude Code に依存する指定（読み込む設定の範囲）は、コードではなく、Archon に渡す設定のうち仕組みの側（`engine/launch/archon-config.yaml`。4 章）に書く。
 
 守ること:
 
