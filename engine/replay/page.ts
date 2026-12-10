@@ -17,7 +17,7 @@ import type { Timeline } from "./timeline";
 
 // 記録の字の中の、ホームのパスを ~ に縮める（例: /home/<名前>/.arsenal/… → ~/.arsenal/…）。HTML は人に渡せる 1 枚なので、使う人の名前を出さない。
 // 縮めるのは表示のためだけで、記録の字を置き換えるのはこれだけにする（ほかの字は変えない）。パスの区切りの前か、パスに使う字の続かない所にあるホームだけを縮める（/home/ab が /home/abc を縮めない）。
-// 記録の字には、JSON の字のまま入った物（スクリプトの出力など）があるので、JSON の中の形（\ が \\ になる）も縮める。Windows のホーム（\ を含む）は、/ で書いた形も縮める。ホームが空か区切りだけなら、何もしない。
+// 欄の名前（JSON の中の名前）も縮める。記録の字には、JSON の字のまま入った物（スクリプトの出力など）があるので、JSON の中の形（\ が \\ になる）も縮める。Windows のホーム（\ を含む）は、/ で書いた形も縮める。ホームが空か区切りだけなら、何もしない。
 // パスをフォルダの名前にした形（区切りと . を - にした物。例: -home-<名前>-src-… は、AI のツールが会話を置くフォルダの名前に出る）も縮める。この形は後ろに - が続くので、- の前でも縮める。
 export function tilde<T>(value: T, home: string): T {
   if (home.replace(/[\\/]/g, "") === "") return value;
@@ -37,7 +37,7 @@ export function tilde<T>(value: T, home: string): T {
   const walk = (x: unknown): unknown => {
     if (typeof x === "string") return forms.reduce(shrink, x);
     if (Array.isArray(x)) return x.map(walk);
-    if (isObj(x)) return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v)]));
+    if (isObj(x)) return Object.fromEntries(Object.entries(x).map(([k, v]) => [walk(k), walk(v)]));
     return x;
   };
   return walk(value) as T;
@@ -49,7 +49,9 @@ export function tilde<T>(value: T, home: string): T {
 export async function page(figure: Figure, timeline: Timeline): Promise<string> {
   const data: Data = { timeline: tilde(timeline, homedir()), figure: toStage(figure) };
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
-  return (await shell()).replace("</head>", () => `<style>${ROOT}</style><script type="application/json" id="data">${json}</script></head>`);
+  const html = await shell();
+  if (!html.includes("</head>")) throw new Error("the bundled page has no </head> to put the data before");
+  return html.replace("</head>", () => `<style>${ROOT}</style><script type="application/json" id="data">${json}</script></head>`);
 }
 
 // 殻の HTML を、読むファイル（CSS と、template/main.ts から読むスクリプト）を中に入れた 1 枚にまとめる。node_modules も、書き込める置き場も要らない（ファイルに書かない）。

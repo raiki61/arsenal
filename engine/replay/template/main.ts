@@ -136,11 +136,12 @@ need<HTMLElement>("#fit").onclick = page.fit;
 page.fit();
 seek(0, false);
 setPlaying(true);
-// リンクで、時刻とステップを指して開ける: #t=<秒>&node=<id>
+// リンクで、時刻とステップを指して開ける: #t=<秒>&node=<id>。秒が数でなければ、始まりから
 const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.has("t") || hash.has("node")) {
   setPlaying(false);
-  seek(toV(Number(hash.get("t") ?? 0) * 1000), false);
+  const s = Number(hash.get("t") ?? 0);
+  seek(toV(Number.isFinite(s) ? s * 1000 : 0), false);
   const n = player.find(hash.get("node"));
   if (n !== null) pick(n, false);
 }

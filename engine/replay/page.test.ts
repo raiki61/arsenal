@@ -8,10 +8,11 @@ import type { Timeline } from "./timeline";
 
 test("ホームのパスだけを ~ に縮め、ほかの字は変えない", () => {
   const home = "/home/a.b";
-  expect(tilde({ path: "/home/a.b/.arsenal/x.diff", list: ["see /home/a.b", "/home/a.bc/y", "/home/a.b-c", 3], at: "x /home/a.b/z y" }, home)).toEqual({
+  expect(tilde({ path: "/home/a.b/.arsenal/x.diff", list: ["see /home/a.b", "/home/a.bc/y", "/home/a.b-c", 3], at: "x /home/a.b/z y", "/home/a.b/k": 1 }, home) as unknown).toEqual({
     path: "~/.arsenal/x.diff",
     list: ["see ~", "/home/a.bc/y", "/home/a.b-c", 3],
     at: "x ~/z y",
+    "~/k": 1,
   });
   const windows = "C:\\Users\\a";
   // JSON の字のまま入った物（\ が \\ になる）と、/ で書いた形も縮める
