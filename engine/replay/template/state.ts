@@ -56,14 +56,14 @@ export function pace(steps: Step[], total: number) {
 
 // ---- ステップ: 記録（Step）に、時刻から決まる状態を足した物 ----
 export type Mode = "wait" | "run" | "done" | "fail" | "skip";
-export type Run = Step & {
+export type Played = Step & {
   seen: Item[]; // いまの時刻までに出た出来事
   line: string; // 一覧の行の、最後の出来事
   outAt: number; // 答えか出力が出た時刻。出さないステップは Infinity
   mode: Mode;
   settled: boolean; // 追っているときに、済んだのを見届けたか（見届けたら、答えを見せて止まるのを、もうしない）
 };
-export const toRun = (s: Step): Run => ({
+export const toPlayed = (s: Step): Played => ({
   ...s,
   seen: [],
   line: "",
@@ -71,26 +71,26 @@ export const toRun = (s: Step): Run => ({
   mode: "wait",
   settled: false,
 });
-export const modeOf = (n: Run, T: number): Mode =>
+export const modeOf = (n: Played, T: number): Mode =>
   n.state === "skipped" ? (T >= (n.from ?? 0) ? "skip" : "wait") : n.from === undefined || T < n.from ? "wait" : n.to === undefined || T < n.to ? "run" : n.state === "failed" ? "fail" : "done";
 // 失敗したステップは、何も渡していない（渡した先を書かず、入力が届いた数に数えず、線の上も渡らない）
 export const delivers = (n: Step) => n.state !== "failed";
 // いまの時刻までに、受け取るステップへ答えか出力を渡したか
-const answered = (n: Run | undefined, T: number) => n !== undefined && delivers(n) && n.outAt <= T;
+const answered = (n: Played | undefined, T: number) => n !== undefined && delivers(n) && n.outAt <= T;
 // 追っているときに見せるステップ: 見せているステップが動いていればそのまま。ほかは、動いている AI のステップ、動いているステップ、見せているステップ（待ちでなければ）、定義の順で最後の済んだステップ、最初のステップの順
-export function followed<R extends Run>(steps: R[], shown: R | null): R | undefined {
+export function followed<R extends Played>(steps: R[], shown: R | null): R | undefined {
   if (shown?.mode === "run") return shown;
   const run = steps.filter((n) => n.mode === "run");
   const ended = steps.filter((n) => n.mode === "done" || n.mode === "fail");
   return run.find((n) => n.kind === "agent") ?? run[0] ?? (shown !== null && shown.mode !== "wait" ? shown : ended.at(-1)) ?? steps[0];
 }
 // 状態の字。一覧の行と右の列の見出しは stateText、図の箱の右上の札と、縮めた図の名前の札の下の行は pill（待っている間は「届いた入力の数/入力の数」、動いている間は経過の時間）
-const mark = (n: Run) => (n.mode === "fail" ? "✕" : "✓");
-export const stateText = (n: Run, T: number, clock: (ms: number) => string) =>
+const mark = (n: Played) => (n.mode === "fail" ? "✕" : "✓");
+export const stateText = (n: Played, T: number, clock: (ms: number) => string) =>
   n.mode === "wait" ? "waiting" : n.mode === "skip" ? "skipped" : n.mode === "run" ? `● ${clock(T - (n.from ?? 0))}` : `${mark(n)} ${span((n.to ?? 0) - (n.from ?? 0))}`;
 // 入力の数は、依存するステップの数。届いたのは、そのうち、いまの時刻までに答えか出力を渡した物
-export const arrived = (n: Run, T: number, byId: Map<string, Run>) => n.deps.filter((d) => answered(byId.get(d), T)).length;
-export const pill = (n: Run, T: number, clock: (ms: number) => string, byId: Map<string, Run>) =>
+export const arrived = (n: Played, T: number, byId: Map<string, Played>) => n.deps.filter((d) => answered(byId.get(d), T)).length;
+export const pill = (n: Played, T: number, clock: (ms: number) => string, byId: Map<string, Played>) =>
   n.mode === "wait" ? `${arrived(n, T, byId)}/${n.deps.length}` : n.mode === "run" ? clock(T - (n.from ?? 0)) : n.mode === "skip" ? "skip" : mark(n);
 // 動いているステップで、次か前の発言の時刻（‹ msg と msg › の行き先）。前は、いま出ている最後の発言の、1 つ前
 // 次（1）か前（-1）

@@ -3,8 +3,8 @@ import { expect, test } from "bun:test";
 import { homedir } from "node:os";
 import { toStage } from "../figure/figure";
 import { page, tilde } from "./page";
+import type { Data } from "./template/state";
 import type { Timeline } from "./timeline";
-import type { Data } from "./view/state";
 
 test("ホームのパスだけを ~ に縮め、ほかの字は変えない", () => {
   const home = "/home/a.b";
@@ -49,8 +49,8 @@ test("ページのデータは、記録の字が入れ物を閉じず、見る�
 test("書き出す 1 枚は、ほかのファイルを読まず、ホームのパスもソースの場所も出さない", async () => {
   const all = await html;
   expect(all).not.toContain(homedir());
-  expect(all).not.toContain("view/main.ts");
-  // 殻にスクリプトを書かない: スクリプトは、データの入れ物と、view/main.ts からまとめた 1 本だけ。要素の属性にも書かない（スクリプトの中の字は、要素ではないので見ない）
+  expect(all).not.toContain("template/main.ts");
+  // 殻にスクリプトを書かない: スクリプトは、データの入れ物と、template/main.ts からまとめた 1 本だけ。要素の属性にも書かない（スクリプトの中の字は、要素ではないので見ない）
   expect(all.match(/<script[^>]*>/g)).toEqual(['<script type="application/json" id="data">', '<script type="module">']);
   const tags = all.replace(/<script[^>]*>[\s\S]*?<\/script>/g, "");
   expect(tags).not.toMatch(/\s(?:src|href)=/);

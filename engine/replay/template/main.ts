@@ -9,7 +9,7 @@ import { lanes } from "./lanes";
 import { map } from "./map";
 import { make } from "./message";
 import { roster } from "./roster";
-import { arrived, clockOf, type Data, type Dir, delivers, followed, followState, modeOf, PLAY, pace, pill, playLabel, type Run, spokenAt, stateText, toRun } from "./state";
+import { arrived, clockOf, type Data, type Dir, delivers, followed, followState, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText, toPlayed } from "./state";
 import { Thread } from "./thread";
 import { notYet, summary } from "./words";
 
@@ -21,9 +21,9 @@ const need = <T extends Element>(selector: string): T => {
 const DATA = JSON.parse(need("#data").textContent ?? "") as Data;
 const TL = DATA.timeline;
 const clock = clockOf(TL.total);
-const steps: Run[] = TL.steps.map(toRun);
+const steps: Played[] = TL.steps.map(toPlayed);
 const byId = new Map(steps.map((s) => [s.id, s]));
-const receivers = (n: Run) => steps.filter((x) => x.deps.includes(n.id));
+const receivers = (n: Played) => steps.filter((x) => x.deps.includes(n.id));
 const queue = steps.flatMap((n) => n.items.map((it) => ({ n, it }))).sort((a, b) => a.it.t - b.it.t);
 const paced = pace(TL.steps, TL.total);
 const { VT, toV, toT } = paced;
@@ -35,8 +35,8 @@ const ui = {
   applied: 0, // queue のうち、出した出来事の数
   playing: false,
   speed: 2,
-  shown: null as Run | null, // 会話の列に見せているステップ
-  hover: null as Run | null, // 一覧の行か図の名前の札の上にマウスがあるステップ。行と図の箱の両方を光らせる
+  shown: null as Played | null, // 会話の列に見せているステップ
+  hover: null as Played | null, // 一覧の行か図の名前の札の上にマウスがあるステップ。行と図の箱の両方を光らせる
   follow: true,
   paused: false, // Follow のまま、読み手が上へ戻して読んでいる間。ステップを移らない
   holdUntil: 0, // 追っているステップが済んだ後、答えを見せている間の終わり（実時間）
@@ -78,9 +78,9 @@ const line = lanes({ lanes: need("#lanes"), past: need("#past"), headline: need(
 const room = () => ({ w: left.clientWidth, h: left.clientHeight - rows.height() - 14 });
 
 // n の i 番目に出た出来事を、会話の列に足す
-const put = (n: Run, i: number, fresh: boolean) => thread.put(n, i, fresh, delivers(n) ? receivers(n).map((x) => x.id) : [], delivers(n));
+const put = (n: Played, i: number, fresh: boolean) => thread.put(n, i, fresh, delivers(n) ? receivers(n).map((x) => x.id) : [], delivers(n));
 // 見せるステップを替え、会話の列を作り直す。まだ何も出ていなければ、いつ始まるかと、入力がいくつ届いたかを、列の真ん中に出す
-const show = (n: Run) => {
+const show = (n: Played) => {
   ui.shown = n;
   thread.clear();
   need("#tName").textContent = n.id;
@@ -150,14 +150,14 @@ const paint = () => {
   drawHeader();
   line.draw(T, ui.V);
 };
-const hovering = (n: Run | null) => {
+const hovering = (n: Played | null) => {
   ui.hover = n;
   paint();
 };
 
 // ---- 時刻 ----
 // 時刻 T までに出た出来事を 1 つ足す
-const apply = ({ n, it }: { n: Run; it: Item }, fresh: boolean) => {
+const apply = ({ n, it }: { n: Played; it: Item }, fresh: boolean) => {
   n.seen.push(it);
   n.line = summary(n, it) ?? n.line;
   if ((it.k === "answer" || it.k === "out") && delivers(n) && fresh && ui.playing) for (const to of receivers(n)) figure.fly(n.id, to.id);
@@ -220,9 +220,9 @@ const setFollow = (on: boolean) => {
   drawFollow();
 };
 // 済んだ（か失敗した）ステップ。会話の中の位置で、次と前の通を探す
-const over = (n: Run | null) => n !== null && (n.mode === "done" || n.mode === "fail");
+const over = (n: Played | null) => n !== null && (n.mode === "done" || n.mode === "fail");
 // ステップを選ぶ。動いていないステップなら、ワークフローが使った答え（スクリプトなら出力）の頭に着く
-function pick(n: Run) {
+function pick(n: Played) {
   setFollow(false);
   show(n);
   paint();

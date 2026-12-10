@@ -13,7 +13,7 @@
 // 外す条件: replay.ts の頭と同じ。
 
 import { type Box, type Chunk, type Figure, workflowFile } from "../figure/figure";
-import { isObj } from "./view/words";
+import { isObj } from "./template/words";
 
 // 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 27）。
 export type Run = { workflow_name: string; status: string; inputs?: Record<string, unknown>; nodes: RunNode[] };

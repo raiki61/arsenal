@@ -1,7 +1,7 @@
-// 実行の再生のページ。見る側の殻（view/index.html と、そこから読む CSS とスクリプト。スクリプトの入口は view/main.ts）を 1 枚の HTML にまとめ、実行ごとに変わるデータ（ステップごとの出来事の並び（timeline.ts）と、流れの図のカードの図）だけを差す。
+// 実行の再生のページ。見る側の殻（template/index.html と、そこから読む CSS とスクリプト。スクリプトの入口は template/main.ts）を 1 枚の HTML にまとめ、実行ごとに変わるデータ（ステップごとの出来事の並び（timeline.ts）と、流れの図のカードの図）だけを差す。
 // 見た目と動きは、オーナーが選んだデザイナーの試作のまま（「デザイナーのとおりにする。中身を綺麗にするだけでいい」。オーナーの決め）。殻の HTML の形も、試作のまま。
-// HTML は 1 枚で完結させる（ほかのファイルを読まない）。VS Code のビューアは body の中身を div で包み、body に左右の余白を持つので、画面の枠（#app）は、body の高さにも 100vw × 100vh にも頼らず、窓に固定する（view/style.css）。
-// 左の欄に図と、その下にステップの一覧、右の欄に会話の列を置く。図の描き方と置き方は view/map.ts にある。
+// HTML は 1 枚で完結させる（ほかのファイルを読まない）。VS Code のビューアは body の中身を div で包み、body に左右の余白を持つので、画面の枠（#app）は、body の高さにも 100vw × 100vh にも頼らず、窓に固定する（template/style.css）。
+// 左の欄に図と、その下にステップの一覧、右の欄に会話の列を置く。図の描き方と置き方は template/map.ts にある。
 // 字は切らず、畳まない（オーナーの決め）。狭い所では、折り返すか、次の行へ送る。
 // ページの操作と説明の字は英語にする（skill、sub-agent などの語はそのまま）。埋めた流れの図は、図の日本語の字のまま。
 // HTML に入る物: 組み直した実行の記録の全部（timeline.ts の Item の全部の種類。ツールの呼び出しの引数も入る）。ホームのパスは ~ に縮める（tilde）。実行に渡した入力の値は、文に入った所のほかには入れない。
@@ -10,8 +10,8 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type Figure, toStage } from "../figure/figure";
+import type { Data } from "./template/state";
 import type { Timeline } from "./timeline";
-import type { Data } from "./view/state";
 
 // 記録の字の中の、ホームのパスを ~ に縮める（例: /home/<名前>/.arsenal/… → ~/.arsenal/…）。HTML は人に渡せる 1 枚なので、使う人の名前を出さない。
 // 縮めるのは表示のためだけで、記録の字を置き換えるのはこれだけにする（ほかの字は変えない）。パスの区切りの前か、パスに使う字の続かない所にあるホームだけを縮める（/home/ab が /home/abc を縮めない）。
@@ -41,7 +41,7 @@ export function tilde<T>(value: T, home: string): T {
   return walk(value) as T;
 }
 
-// ページ 1 枚。殻の HTML（view/index.html）を、CSS とスクリプトを中に入れた 1 枚にまとめ、実行ごとに変わる物（data。JSON の入れ物）だけを差す。見出しの字、図、会話の列は、ページの中のスクリプトが、データから書く。
+// ページ 1 枚。殻の HTML（template/index.html）を、CSS とスクリプトを中に入れた 1 枚にまとめ、実行ごとに変わる物（data。JSON の入れ物）だけを差す。見出しの字、図、会話の列は、ページの中のスクリプトが、データから書く。
 // 図は、カードの中身と位置だけをデータに入れ、ページの中で、流れの図の描く所（engine/figure/stage.ts）が描く（図を描く所を 2 つ作らない）。
 // データは、スクリプトとして動かない JSON の入れ物に入れる。< を逃がして、記録の字が入れ物を閉じないようにする。
 export async function page(figure: Figure, timeline: Timeline): Promise<string> {
@@ -50,10 +50,10 @@ export async function page(figure: Figure, timeline: Timeline): Promise<string> 
   return (await shell()).replace("</head>", () => `<script type="application/json" id="data">${json}</script></head>`);
 }
 
-// 殻の HTML を、読むファイル（CSS と、view/main.ts から読むスクリプト）を中に入れた 1 枚にまとめる。node_modules も、書き込める置き場も要らない（ファイルに書かない）。
+// 殻の HTML を、読むファイル（CSS と、template/main.ts から読むスクリプト）を中に入れた 1 枚にまとめる。node_modules も、書き込める置き場も要らない（ファイルに書かない）。
 // minify の whitespace は外さない: 外すと、まとめた物にソースのファイルの場所が注記で残り、使う人のホームのパスが出る。
 async function shell(): Promise<string> {
-  const built = await Bun.build({ entrypoints: [join(import.meta.dir, "view/index.html")], compile: true, target: "browser", minify: { whitespace: true } });
+  const built = await Bun.build({ entrypoints: [join(import.meta.dir, "template/index.html")], compile: true, target: "browser", minify: { whitespace: true } });
   const [out] = built.outputs;
   if (out === undefined) throw new Error("bundling the page gave no output");
   return out.text();

@@ -65,10 +65,10 @@ const codeIsTypescript = (dir: string): Rule => ({
   id: "code-is-typescript",
   dir,
   // YAML は、Archon に渡す設定のうち、仕組みの側の 1 本だけ（別名は、根の aliases.yaml）。
-  // HTML と CSS は、再生のページの見る側の殻（engine/replay/view/）だけ。殻はコードではなく、行数と外部のパッケージの検査が見る物を持たない。殻の HTML にスクリプトを書かないことは、書き出す 1 枚を engine/replay/page.test.ts が見る。
-  allow: /\.ts$|^engine\/launch\/archon-config\.yaml$|^engine\/replay\/view\/[\w-]+\.(?:html|css)$/,
+  // HTML と CSS は、再生のページの見る側の殻（engine/replay/template/ の index.html と style.css）だけ。殻はコードではなく、行数と外部のパッケージの検査が見る物を持たない。殻の HTML にスクリプトを書かないことは、書き出す 1 枚を engine/replay/page.test.ts が見る。
+  allow: /\.ts$|^engine\/launch\/archon-config\.yaml$|^engine\/replay\/template\/(?:index\.html|style\.css)$/,
   message: `${dir}/ に、TypeScript 以外のファイル（Archon に渡す設定のうち、仕組みの側の YAML と、再生のページの殻の HTML と CSS を除く）がある。理由: コードの検査（行数、外部のパッケージの読み込み）は、TypeScript だけを見る。ほかの言語で書くと、検査をすり抜ける。`,
-  note: "直し方: コードは .ts で書く。再生のページの殻（engine/replay/view/ の .html と .css）は、その形のまま置いてよい。",
+  note: "直し方: コードは .ts で書く。再生のページの殻（engine/replay/template/ の index.html と style.css）は、その形のまま置いてよい。",
   fact: "この検査を構文の道具で書いていたとき、道具が見ない書き方が、検査をすり抜けた（検査を入れた PR のレビューで見つかった）。",
   premise: "コードの検査を、ほかの言語にも広げたら外せる。",
   added,
