@@ -1,0 +1,51 @@
+# ステップ「UX の動かす場面を決める」。手順の確かめる観点の 5 つの崩れは、手で回したときに実際に崩れた種類である。
+name: step-ux-scenes
+description: One planning step for the UX lens. Reads the screenshots, and the page source when the page is a local file, and returns the scenes to shoot after operating the page (JavaScript run in the page), each with what to check. Reads only; changes no file.
+inputs:
+  input: { description: "The page, the screenshots and the constraints, each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/ux-designer]
+      prompt: [instructions/ux-scenes]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@critique"
+    allowed_tools: [Read]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # run はページで実行する字なので 1 行に縛らない。name は画像のファイル名になるので字を絞る。
+    output_format:
+      type: object
+      properties:
+        scenes:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items:
+            type: object
+            properties:
+              name: { type: string, pattern: "^[a-z0-9-]+$", description: "A short scene name in a-z, 0-9 and -, unique within the list." }
+              width: { type: integer, minimum: 1 }
+              height: { type: integer, minimum: 1 }
+              run:
+                {
+                  type: string,
+                  description: "The body of an async JavaScript function run in the page after it loads, acting as the reader would (click, scroll, keys). Use await to wait for the screen to change. Return what it measured (JSON-able); the value comes back with the screenshot.",
+                }
+              check: { type: string, pattern: "^[^\\n]*$", description: "What the screenshot should show if the reader's task works, in one English line." }
+            required: [name, width, height, run, check]
+      required: [scenes]

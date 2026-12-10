@@ -1,0 +1,9 @@
+# 部品の文が AI のノードのプロンプトに届く。
+run: { status: done, reason: "", scope: "stub scope", findings: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input: /artifacts/shoot/ux/play.png" }
+  resolved-text-contains:
+    run: "# 操作を見るときの方針"
+exec-code: true

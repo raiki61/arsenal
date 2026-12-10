@@ -1,0 +1,57 @@
+# ステップ「文字組みのデザイナーの目」。
+name: step-typographer
+description: One screen lens as a typographer. Looks at the screenshots the input points to and returns graded findings. Reads only; changes no file.
+inputs:
+  input: { description: "The screenshots to look at, with the page, the constraints and the reference image when given, each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/typographer]
+      prompt: [knowledge/screen-severity, policies/screen-lens, instructions/screen-review]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@critique"
+    allowed_tools: [Read]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_type: screen-lens
+    output_format:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [done, not-seen]
+          description: "done when every image was opened and looked at; not-seen when one or more could not be opened."
+        reason: { type: string, pattern: "^[^\\n]*$", description: "For not-seen: which images could not be opened and why, in one English line. Empty for done." }
+        scope: { type: string, pattern: "^[^\\n]*$", description: "Which images were looked at, and whether the page source and the reference were read, in one English line." }
+        findings:
+          type: array
+          description: "One finding per problem per image. An empty array when there is no problem to raise."
+          items:
+            type: object
+            properties:
+              severity: { type: string, enum: [blocker, high, medium, nit], description: "blocker: 壊れ; high: 読み違え; medium: 磨き; nit: 好み." }
+              scene: { type: string, pattern: "^[^\\n]*$", description: "The scene name of the image the problem is seen in." }
+              where: { type: string, pattern: "^[^\\n]*$", description: "Where on the image, in one English line, so that another person can find it." }
+              problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
+              change:
+                {
+                  type: string,
+                  pattern: "^[^\\n]*$",
+                  description: "The concrete change (sizes, colours, spacing, structure, what to remove), in English on one line; or the constraint that stops the change.",
+                }
+            required: [severity, scene, where, problem, change]
+      required: [status, reason, scope, findings]

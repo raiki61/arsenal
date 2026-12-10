@@ -1,0 +1,161 @@
+# 画面を撮り、立場の違う目に講評させ、同じ問題を束ね、直す物と終わりかを決める（1 回分）。ファイルは書き換えない。
+# UX の目は、動かす場面を決めるステップ（ux-scenes）と、撮った画像を講評するステップ（ux-designer）に分け、間で撮るスクリプトがページを動かす（AI にコマンドを打たせない。方式設計書の 2.8）。
+# 指摘ごとの重さは目が決め、まとまりの重さ（一番重い指摘の重さ）、言った目の数、直す物、終わりかは、スクリプトが決める（開発ルール 5.2）。
+name: design-review
+description: >-
+  Review how a screen looks: take screenshots of an HTML page or URL in the given scenes, have four lenses
+  (three designers for information design, typography and visual consistency, and a first-time user) grade what they see without seeing each other's findings,
+  plus a UX lens that picks scenes, has the page operated (JavaScript run in the page) and shot, and judges whether the reader's tasks work,
+  group the findings that name the same problem, and pick what to fix: every blocker and high group, and medium groups raised by two or more lenses.
+  Use it when asked to review how a screen looks with arsenal (for example 「arsenal で、この画面を講評して」), or when design-review is named.
+  Done when no blocker or high is left, every lens reported that it saw every image, and every scene's JavaScript ran without error.
+  Changes no file, but runs AI-written JavaScript in the page without blocking the page's network requests. Needs a Chrome-family browser on PATH.
+  Pass --input page=<absolute path of an HTML file, or a URL> and --input scenes=<absolute path of a JSON file, each scene with its own name:
+  {"scenes": [{"name": "top", "width": 1500, "height": 950, "run": "optional body of an async JavaScript function run after the page loads"}]}>.
+  Ask the user the width they usually view the screen at and include a scene at that width; other widths alone miss what breaks there.
+  Write that width in the constraints document too, so that the UX lens picks its scene widths from it.
+  Optional: --input constraints=<absolute path of a document listing what must not change>, --input reference=<absolute path of an image to match>.
+  Returns the groups to fix, the other groups, whether it is done, and the lenses and scenes that were not seen as asked, as JSON.
+inputs:
+  page: { description: "Absolute path of the HTML file to look at, or its URL." }
+  scenes: { description: "Absolute path of a JSON file listing the scenes to shoot." }
+  constraints: { default: "", description: "Absolute path of a document listing the constraints the changes must keep. Empty when there is none." }
+  reference: { default: "", description: "Absolute path of an image to compare with, such as a good screen of the same product. Empty when there is none." }
+returns: pick
+nodes:
+  - id: shoot
+    script: shoot
+    runtime: bun
+    # 場面の JavaScript が終わらないと撮り終わらないので、時間で落とす（ブラウザごと落ちる。Archon の文書の「Bash and script node timeouts」）。
+    timeout: 300000
+    with: { page: $INPUTS.page, scenes: $INPUTS.scenes, into: given }
+    output_format: &images
+      type: object
+      properties:
+        images:
+          type: array
+          items: { type: object, properties: { scene: { type: string }, path: { type: string }, result: {}, error: { type: string } }, required: [scene, path] }
+      required: [images]
+
+  - id: information-designer
+    include: step-information-designer
+    depends_on: [shoot]
+    with: &look
+      input: |
+        ## 画像
+        $shoot.output
+
+        ## 見る物
+        $INPUTS.page
+
+        ## 制約
+        $INPUTS.constraints
+
+        ## 手本の画像
+        $INPUTS.reference
+  - id: typographer
+    include: step-typographer
+    depends_on: [shoot]
+    with: *look
+  - id: consistency-designer
+    include: step-consistency-designer
+    depends_on: [shoot]
+    with: *look
+  - id: first-time-user
+    include: step-first-time-user
+    depends_on: [shoot]
+    with: *look
+
+  - id: ux-scenes
+    include: step-ux-scenes
+    depends_on: [shoot]
+    with:
+      input: |
+        ## 見る物
+        $INPUTS.page
+
+        ## 画像
+        $shoot.output
+
+        ## 制約
+        $INPUTS.constraints
+  - id: save-ux-scenes
+    script: save-text
+    runtime: bun
+    depends_on: [ux-scenes]
+    with: { name: ux-scenes.json, text: $ux-scenes.output }
+    output_format: { type: object, properties: { path: { type: string } }, required: [path] }
+  - id: shoot-ux
+    script: shoot
+    runtime: bun
+    depends_on: [save-ux-scenes]
+    timeout: 300000
+    with: { page: $INPUTS.page, scenes: $save-ux-scenes.output.path, into: ux }
+    output_format: *images
+  - id: ux-designer
+    include: step-ux-designer
+    depends_on: [shoot, shoot-ux]
+    # 場面の一覧は、ページに何をさせたかの記録で、画像からは読めないので渡す。このステップは場面を決めた AI の見直しではなく、撮った画面の講評である。
+    with:
+      input: |
+        ## 動かした場面の一覧
+        $save-ux-scenes.output.path
+
+        ## 動かした場面の画像
+        $shoot-ux.output
+
+        ## 止まった画面の画像
+        $shoot.output
+
+        ## 見る物
+        $INPUTS.page
+
+        ## 制約
+        $INPUTS.constraints
+
+  # 目ごとの出力の対応表は、ここに 1 回だけ書き、番号を付ける所と選ぶ所が同じ物を読む（&lenses）。
+  - id: number
+    script: number-findings
+    runtime: bun
+    depends_on: [information-designer, typographer, consistency-designer, first-time-user, ux-designer]
+    with:
+      lenses: &lenses >-
+        {"information-designer": $information-designer.output, "typographer": $typographer.output,
+        "consistency-designer": $consistency-designer.output, "first-time-user": $first-time-user.output, "ux-designer": $ux-designer.output}
+    output_format:
+      type: object
+      properties:
+        findings: { type: array, items: { type: object, properties: { lens: { type: string }, index: { type: integer, minimum: 0 } }, required: [lens, index] } }
+      required: [findings]
+
+  - id: merge
+    include: step-merge-findings
+    depends_on: [number]
+    with: { input: $number.output }
+
+  - id: pick
+    script: pick-fixes
+    runtime: bun
+    depends_on: [merge]
+    with:
+      groups: $merge.output
+      lenses: *lenses
+      shots: "[$shoot.output, $shoot-ux.output]"
+    output_format:
+      type: object
+      properties:
+        done: { type: boolean }
+        fix: &groups
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              problem: { type: string }
+              severity: { type: string }
+              lenses: { type: array, items: { type: string } }
+              findings: { type: array, items: { type: object } }
+            required: [key, problem, severity, lenses, findings]
+        rest: *groups
+        not_seen: { type: array, items: { type: object, properties: { lens: { type: string }, scene: { type: string }, reason: { type: string } }, required: [reason] } }
+      required: [done, fix, rest, not_seen]

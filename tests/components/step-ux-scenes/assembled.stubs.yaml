@@ -1,0 +1,9 @@
+# 部品の文が AI のノードのプロンプトに届く。
+run: { scenes: [{ name: play, width: 1500, height: 950, run: "document.body.click()", check: "stub check" }] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input: /work/page.html" }
+  resolved-text-contains:
+    run: "# 動かす場面を決める手順"
+exec-code: true
