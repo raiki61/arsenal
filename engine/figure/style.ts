@@ -34,7 +34,7 @@ dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}
 dialog[open]{display:flex;flex-direction:column}
 dialog header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 dialog header h2{margin:0;font-size:17px;font-weight:700}
-dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}
+dialog header small{margin-left:10px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--body);font-size:12px;font-weight:600}
 dialog header form{display:flex;gap:6px}
 .close{border:none;background:var(--soft);color:var(--muted);font-size:16px;width:32px;height:32px;border-radius:50%;cursor:pointer}
 .z:hover{background:var(--soft)}
@@ -45,11 +45,10 @@ dialog section{overflow:auto;padding:6px 24px 24px}
 dialog h3{font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--muted);margin:22px 0 10px}
 dialog section:focus{outline:none}
 .text+h3{padding-top:20px;border-top:1px solid var(--line)}
-.text{white-space:pre-wrap;font:14px/1.85 var(--font);color:var(--body)}
+.text{white-space:pre-wrap;font:16px/1.85 var(--font);color:var(--body)}
 .part{margin:0 -12px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--c) 4%,transparent)}
 .part.own{background:none}
 .part:hover{background:color-mix(in srgb,var(--c) 7%,transparent)}
-.tag{float:right;margin-left:12px;color:var(--d);opacity:.55;transition:opacity .15s;font:500 11.5px/2 var(--font);white-space:normal;user-select:none}
-.part:hover .tag{opacity:1}
+.tag{float:right;margin-left:12px;color:var(--d);font:500 11.5px/2 var(--font);white-space:normal;user-select:none}
 mark{background:#fef3c7;color:#92400e;border-radius:5px;padding:1px 5px;font:12.5px ui-monospace,'SF Mono',Menlo,monospace}
 `;

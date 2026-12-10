@@ -47,7 +47,7 @@ test("ワークフローが入力に渡す値は、記号の代わりに出し�
   ]);
   const html = render(list, tag, OWN, FLOW);
   expect(html).toContain(
-    '</div><div class="part flow" style="--c:#888;--d:#555"><div class="tag">ワークフローが渡す値</div>## 目的 &lt;k&gt;\n<mark title="動かすときに入る値">$INPUTS.purpose</mark>',
+    '</div><div class="part flow" style="--c:#888;--d:#555"><div class="tag">ワークフローが渡す値</div>## 目的 &lt;k&gt;\n<mark title="filled in at run time">$INPUTS.purpose</mark>',
   );
 });
 
@@ -76,6 +76,6 @@ test("HTML は、部品を札の付いた入れ物に、入力の記号を印に
   expect(html).toContain('<div class="part" style="--c:#123456;--d:#654321"><div class="tag">札 &lt;t&gt; &amp; &quot;u&quot; policies/b</div># 方針');
   expect(html).toContain("&lt;b&gt; &amp; &quot;c&quot;");
   expect(html).toContain(
-    '\n\n<div class="part own" style="--c:#999;--d:#666&quot;&gt;&lt;x"><div class="tag">ステップの字 &lt;o&gt; &amp; &quot;p&quot;</div># 入力 &lt;i&gt; &amp; &quot;j&quot;\n<mark title="動かすときに入る値">$INPUTS.input</mark>\n</div>',
+    '\n\n<div class="part own" style="--c:#999;--d:#666&quot;&gt;&lt;x"><div class="tag">ステップの字 &lt;o&gt; &amp; &quot;p&quot;</div># 入力 &lt;i&gt; &amp; &quot;j&quot;\n<mark title="filled in at run time">$INPUTS.input</mark>\n</div>',
   );
 });
