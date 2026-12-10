@@ -2,8 +2,8 @@
 // ページに埋めたデータ（state.ts の Data）を読み、再生の状態（player.ts）と描く所（view.ts）を作り、操作をつなぐ。操作は、状態を変えてから描かせる。見た目と動きは、オーナーが選んだデザイナーの試作のまま。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
-import { type Played, Player } from "./player";
-import { clockOf, type Data, type Dir, over, spokenAt } from "./state";
+import { Player } from "./player";
+import { clockOf, type Data, type Dir, over, type Played, spokenAt } from "./state";
 import { need, view } from "./view";
 
 const DATA = JSON.parse(need("#data").textContent ?? "") as Data;
@@ -15,7 +15,7 @@ const { VT, toV } = player.paced;
 const seek = (to: number, fresh: boolean) => page.moved(player.seek(to, fresh), fresh);
 // ステップを選ぶ。動いていないステップなら、ワークフローが使った答え（スクリプトなら出力）の頭に着く。マウスで選んだら、キーの入力（Space、矢印）を会話の列へ移す。キーボードで選んだとき（Enter、Space）は、行に残す
 const pick = (n: Played, byMouse: boolean) => {
-  player.setFollow(false);
+  player.pick(n);
   page.show(n);
   page.paint();
   page.label();
@@ -37,20 +37,18 @@ const page = view(player, DATA, clockOf(TL.total), {
   seek: (v) => seek(v, false),
   follow: followAgain,
 });
-const { thread, newer, buttons } = page;
+const { thread, buttons } = page;
 const column = thread.column;
 
-newer.onclick = () => {
+need<HTMLElement>("#newer").onclick = () => {
   thread.toBottom();
   player.paused = false;
-  newer.hidden = true;
   page.paint();
 };
 // 読み手が上へ戻したら、Follow を止め（paused）、一番下まで戻したら続ける。スクリプトが動かした分（mine）では止めない
 column.addEventListener("scroll", () => {
   if (thread.scrolled()) player.paused = player.follow && !thread.pinned;
   if (!player.playing) page.label();
-  if (thread.pinned) newer.hidden = true;
   thread.here();
   page.drawFollow();
 });
@@ -113,7 +111,6 @@ buttons.follow.onclick = () => {
   }
   followAgain();
   thread.toBottom();
-  newer.hidden = true;
 };
 const speeds = [...document.querySelectorAll<HTMLElement>("[data-sp]")];
 for (const b of speeds)
@@ -133,9 +130,8 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "ArrowRight") step(1);
   if (e.code === "ArrowLeft") step(-1);
 });
-// Fit map で、図を全体が入る値に戻す。欄の大きさが変わったら、読み手が図を動かしていなければ、合わせ直す（ページを開いたときは、ビューアがまだ大きさを持たないことがある）
+// Fit map で、図を全体が入る値に戻す
 need<HTMLElement>("#fit").onclick = page.fit;
-new ResizeObserver(page.resized).observe(page.left);
 
 // ---- 始め ----
 need("#title").textContent = TL.workflow;

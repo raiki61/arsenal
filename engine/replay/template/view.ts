@@ -1,5 +1,5 @@
 // 実行の再生のページの、描く所。部品（図は map.ts、一覧は roster.ts、会話の列は thread.ts、下の時間の線は lanes.ts）を置き、再生の状態（player.ts の Player）を読んで描く。
-// 状態は持たない。変えるのは、見せるステップを替えたとき（show）の Player.shown だけ。
+// 再生の状態は変えない。持つのは、会話の列にいま描いてあるステップ（drawn）だけで、Player.shown と違えば作り直す。
 // 会話の列は、見せているステップを替えたときに作り直し、時刻が進んだときは、出た出来事を足す（arrive）。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
@@ -7,9 +7,9 @@ import type { Item } from "../timeline";
 import { lanes } from "./lanes";
 import { map } from "./map";
 import { make } from "./message";
-import type { Arrival, Played, Player } from "./player";
+import type { Arrival, Player } from "./player";
 import { roster } from "./roster";
-import { arrived, type Data, followState, over, pill, playLabel, spokenAt, stateText } from "./state";
+import { arrived, type Data, followState, over, type Played, pill, playLabel, spokenAt, stateText } from "./state";
 import { Thread } from "./thread";
 import { notYet } from "./words";
 
@@ -32,8 +32,8 @@ export function view(
   clock: (ms: number) => string,
   on: { pick: (n: Played, byMouse: boolean) => void; hover: (n: Played | null) => void; seek: (v: number) => void; follow: () => void },
 ) {
-  const thread = new Thread(need<HTMLElement>("#thread"), need<HTMLElement>("#jump"), clock);
-  const newer = need<HTMLElement>("#newer");
+  const thread = new Thread(need<HTMLElement>("#thread"), need<HTMLElement>("#jump"), need<HTMLElement>("#newer"), clock);
+  let drawn: Played | null = null; // 会話の列に描いてあるステップ
   const left = need<HTMLElement>("#left");
   const ids = player.steps.map((n) => n.id);
   const pick = (id: string | null, byMouse: boolean) => {
@@ -67,9 +67,9 @@ export function view(
       fresh,
       player.receivers(n).map((x) => x.id),
     );
-  // 見せるステップを替え、会話の列を作り直す。まだ何も出ていなければ、いつ始まるかと、入力がいくつ届いたかを、列の真ん中に出す
+  // 会話の列を、ステップ n で作り直す。まだ何も出ていなければ、いつ始まるかと、入力がいくつ届いたかを、列の真ん中に出す
   const show = (n: Played) => {
-    player.shown = n;
+    drawn = n;
     thread.clear();
     out.name.textContent = n.id;
     for (const [i, it] of n.seen.entries()) put(n, i, it, false);
@@ -84,21 +84,20 @@ export function view(
       thread.hint(h);
     }
     thread.toBottom();
-    newer.hidden = true;
     line.select(n.id);
   };
   // 出た出来事を描く。一番下に居る読み手だけを、新しい通へ送る。上へ戻して読んでいる人は動かさず、「↓ Newest」を出す（読んでいる所から引きはがすと、読めなかった）
   // Follow で見ている AI が答えたら、答えの頭に合わせる（済んだ後、答えを PLAY.holdMs だけ見せる）。再生の中で答えか出力が出たら、渡す先へ、線の上を札が渡る
   const arrive = ({ n, it, i }: Arrival, fresh: boolean) => {
     if ((it.k === "answer" || it.k === "out") && fresh && player.playing) for (const to of player.receivers(n)) figure.fly(n.id, to.id);
-    if (player.shown !== n) return;
+    if (drawn !== n) return;
     const was = thread.pinned;
     const node = put(n, i, it, fresh);
     if (was && player.follow && fresh && it.k === "answer") {
       thread.align(node);
       thread.flash(node);
     } else if (was) thread.toBottom();
-    else if (fresh) newer.hidden = false;
+    else if (fresh) thread.newer();
   };
 
   const drawFollow = () => {
@@ -119,8 +118,8 @@ export function view(
   };
   // 描く: 図、一覧、右の列の見出しと上の帯、Follow のボタン、下の時間の線。追っていて、見せるステップが替わるなら、先に替える
   const paint = () => {
-    const want = player.update(performance.now());
-    if (want !== undefined) show(want);
+    player.update(performance.now());
+    if (player.shown !== null && player.shown !== drawn) show(player.shown);
     const { T } = player;
     for (const n of player.steps) {
       const sel = n === player.shown;
@@ -142,33 +141,32 @@ export function view(
       b.title = b.disabled ? `${none[fin ? 0 : 1]} ${shown?.id ?? "this step"}` : tip;
     }
   };
-  // 時刻を動かした後に描く。back は、時刻を戻したか（図の札と会話の列を空にしてから、出た出来事を足し直し、戻す前に見せていたステップ kept を見せ直す）
-  const moved = ({ back, kept, arrived: list }: ReturnType<Player["seek"]>, fresh: boolean) => {
+  // 時刻を動かした後に描く。back は、時刻を戻したか（図の札と会話の列を空にしてから、出た出来事を足し直し、見せているステップの会話の列を作り直す）
+  const moved = ({ back, arrived: list }: ReturnType<Player["seek"]>, fresh: boolean) => {
     if (back) {
       figure.clear();
       thread.clear();
+      drawn = null;
     }
     for (const a of list) arrive(a, fresh && !back);
-    if (back && kept !== null) show(kept);
     paint();
     label();
   };
+  // 欄の大きさが変わったら、読み手が図を動かしていなければ、図を全体が入る値に合わせ直し、時間の線の札も合わせ直す（ページを開いたときは、ビューアがまだ大きさを持たないことがある）
+  new ResizeObserver(() => {
+    figure.refit(room());
+    line.fit();
+  }).observe(left);
   return {
     thread,
-    newer,
     buttons,
     show,
     paint,
     label,
     drawFollow,
     moved,
-    // 図を全体が入る値にする（refit は、読み手が図を動かしていなければ）。欄の大きさが変わったら、時間の線の札も合わせ直す
+    // 図を全体が入る値にする
     fit: () => figure.fit(room()),
-    resized: () => {
-      figure.refit(room());
-      line.fit();
-    },
-    left,
     flight: (dt: number) => figure.flight(dt, player.speed),
   };
 }

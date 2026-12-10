@@ -18,7 +18,7 @@ import { isObj } from "./template/words";
 // 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 27）。
 export type Run = { workflow_name: string; status: string; inputs?: Record<string, unknown>; nodes: RunNode[] };
 // output は、ノードの出力の全文と、記録の側で切れたか（Archon の印 outputTruncated）。出力の無いノードは持たない。
-type RunNode = { nodeId: string; state: string; output?: { text: string; truncated: boolean } };
+type RunNode = { nodeId: string; state: string; output?: { text: string; truncated?: true } };
 // 実行の記録の 1 行のうち、読む所。event は、AI のツール（プロバイダー）の出来事を、そのまま入れた物（Archon の文書 reference/cli.md の workflow logs）。
 // nested は、繰り返しか fan-out の中の行（execution.invocation の loopPath か fanOutPath が空でない）。
 export type Row = { type: string; ts: string; step?: string; error?: string; cause?: unknown; cost_usd?: number; nested: boolean; event?: Record<string, unknown> };
@@ -46,12 +46,12 @@ export type Item = { t: number } & (
   | { k: "wait"; d: number } // 記録の無い間（QUIET より長い物）
 );
 // 図の箱 1 つ（ワークフローのノード 1 つ）の出来事。状態ごとに、持つ時刻が決まる: from は動き出した時刻（飛ばしは、飛ばされた時刻か、中のノードが動き出した時刻）、to は済んだか失敗した時刻。
-export type Step = { id: string; deps: string[]; kind: "agent" | "exec"; items: Item[] } & (
+export type Step = { id: string; deps: string[]; kind: "agent" | "exec"; items: Item[] } & Times;
+type Times =
   | { state: "waiting" } // 記録にまだ出ていない
   | { state: "running"; from: number }
   | { state: "skipped"; from: number }
-  | { state: "done" | "failed"; from: number; to: number }
-);
+  | { state: "done" | "failed"; from: number; to: number };
 export type Timeline = { workflow: string; run: string; status: string; started: string; total: number; cost?: number; failure?: string; steps: Step[] };
 
 const QUIET = 15000; // AI のステップで、記録がこれより長く無い間は、1 行の「記録なし」にする
@@ -70,7 +70,7 @@ export function readRun(text: string): Run {
   const nodes = x.nodes.map((n): RunNode => {
     if (!isObj(n) || typeof n.nodeId !== "string" || typeof n.state !== "string" || (n.output !== undefined && typeof n.output !== "string"))
       throw changed("a node of workflow get has no nodeId or state");
-    return { nodeId: n.nodeId, state: n.state, ...(typeof n.output === "string" ? { output: { text: n.output, truncated: n.outputTruncated === true } } : {}) };
+    return { nodeId: n.nodeId, state: n.state, ...(typeof n.output === "string" ? { output: { text: n.output, ...(n.outputTruncated === true ? { truncated: true as const } : {}) } } : {}) };
   });
   const inputs = isObj(x.metadata) && isObj(x.metadata.inputs) ? x.metadata.inputs : undefined;
   return { workflow_name: x.workflow_name, status: x.status, ...(inputs === undefined ? {} : { inputs }), nodes };
@@ -149,11 +149,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   }
   // ノードごとの出力を、1 度だけ読んだ形。text は全文、value は JSON として読んだ値（読めなければ undefined）、truncated は記録の側で切れた印。出力の無いノードは入れない
   type Output = { text: string; value: unknown; truncated?: true };
-  const outputs = new Map(
-    run.nodes.flatMap((node): [string, Output][] =>
-      node.output === undefined ? [] : [[node.nodeId, { text: node.output.text, value: parse(node.output.text), ...(node.output.truncated ? { truncated: true as const } : {}) }]],
-    ),
-  );
+  const outputs = new Map(run.nodes.flatMap((node): [string, Output][] => (node.output === undefined ? [] : [[node.nodeId, { ...node.output, value: parse(node.output.text) }]])));
   const given = run.inputs ?? {};
 
   // ---- 図が付けた文の記号を、実行の値で埋める ----
@@ -188,6 +184,11 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     const at = owner.get(node.nodeId);
     if (at !== undefined) named.add(at.slot.step.id);
   }
+  // 箱の状態を替える。出来事の並び（items）は、同じ物を引き継ぐ
+  const change = (slot: { step: Step }, next: Exclude<Times, { state: "waiting" }>) => {
+    const { id, deps, kind, items } = slot.step;
+    slot.step = { id, deps, kind, items, ...next };
+  };
   for (const row of rows) {
     const t = Date.parse(row.ts) - start;
     total = Math.max(total, t);
@@ -199,16 +200,12 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     if (row.nested) throw new Error(`node ${row.step} ran in a loop or a fan-out; replaying those is not supported yet`);
     const { slot } = at;
     const { step } = slot;
-    named.add(step.id);
-    // 箱の状態を替える。出来事の並び（items）は、同じ物を引き継ぐ
-    const { id: box, deps, kind, items } = step;
-    const become = (next: { state: "running" | "skipped"; from: number } | { state: "done" | "failed"; from: number; to: number }) => {
-      slot.step = { id: box, deps, kind, items, ...next };
-    };
+    const { id: box, items } = step;
+    named.add(box);
     const from = step.state === "waiting" ? t : step.from;
     const push = (item: Item) => items.push(item);
     if (row.type === "node_start") {
-      become({ state: "running", from });
+      change(slot, { state: "running", from });
       const count = (starts.get(row.step) ?? 0) + 1;
       starts.set(row.step, count);
       if (count > 1) push({ t, k: "round", node: row.step, attempt: count });
@@ -220,14 +217,14 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     } else if (row.type === "node_complete") {
       // 取り込んだステップは、返すノードが済んだときに済む（部品を並べるノードが済んでも、まだ動いている）
       if (!at.final) continue;
-      become({ state: step.state === "failed" ? "failed" : "done", from, to: t });
+      change(slot, { state: step.state === "failed" ? "failed" : "done", from, to: t });
     } else if (row.type === "node_error") {
-      become({ state: "failed", from, to: t });
+      change(slot, { state: "failed", from, to: t });
       push({ t, k: "error", node: row.step, error: row.error ?? "" });
     } else if (row.type === "node_skipped") {
       // 待っている箱か、中のノードが済んだ後に、返すノードが飛ばされた箱を、飛ばしにする
       if (step.state === "waiting" || (at.final && step.state === "running")) {
-        become({ state: "skipped", from });
+        change(slot, { state: "skipped", from });
         push({ t, k: "skipped", cause: row.cause ?? null });
       }
     } else if (row.type === "exec_output" && row.step === box) {

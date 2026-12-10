@@ -4,7 +4,6 @@
 // 外す条件: replay.ts の頭と同じ。
 import type { Stage } from "../../figure/stage";
 import type { Item, Step, Timeline } from "../timeline";
-import type { Played } from "./player";
 import { span } from "./words";
 
 // ページに埋めるデータ。ページを作る側が JSON にして埋め、ページの中のスクリプトが読む。figure は、流れの図の描く図（カードの中身と位置。描くのはページの中）
@@ -31,7 +30,7 @@ export const clockOf = (total: number) => (ms: number) => {
 // ---- 時刻: 時計ではなく出来事ごとに進める。marks は出来事とステップの始まりと終わりの時刻、vAt は、その縮めた時刻 ----
 export function pace(steps: Step[], total: number) {
   const items = steps.flatMap((n) => n.items);
-  const marks = [...new Set([0, total, ...items.map((it) => it.t), ...steps.flatMap((n) => [...("from" in n ? [n.from] : []), ...("to" in n ? [n.to] : [])])])].sort((a, b) => a - b);
+  const marks = [...new Set([0, total, ...items.map((it) => it.t), ...steps.flatMap((n) => (n.state === "waiting" ? [] : "to" in n ? [n.from, n.to] : [n.from]))])].sort((a, b) => a - b);
   const dwell = new Map<number, number>();
   for (const it of items)
     if (it.k === "say" || it.k === "reply" || it.k === "answer")
@@ -57,6 +56,14 @@ export function pace(steps: Step[], total: number) {
 
 // ---- ステップの、時刻から決まる状態 ----
 export type Mode = "wait" | "run" | "done" | "fail" | "skip";
+// ステップ 1 つの、記録（Step）に再生の状態を足した物
+export type Played = Step & {
+  seen: Item[]; // いまの時刻までに出た出来事
+  line: string; // 一覧の行の、最後の出来事
+  outAt: number; // 答えか出力が出た時刻。出さないステップは Infinity
+  mode: Mode;
+  settled: boolean; // 追っているときに、済んだのを見届けたか（見届けたら、答えを見せて止まるのを、もうしない）
+};
 export const modeOf = (n: Step, T: number): Mode => {
   if (n.state === "waiting" || T < n.from) return "wait";
   if (n.state === "skipped") return "skip";
@@ -73,7 +80,7 @@ const answered = (n: Played | undefined, T: number) => n !== undefined && delive
 export function followed(steps: Played[], shown: Played | null): Played | undefined {
   if (shown?.mode === "run") return shown;
   const run = steps.filter((n) => n.mode === "run");
-  const ended = steps.filter((n) => n.mode === "done" || n.mode === "fail");
+  const ended = steps.filter(over);
   return run.find((n) => n.kind === "agent") ?? run[0] ?? (shown !== null && shown.mode !== "wait" ? shown : ended.at(-1)) ?? steps[0];
 }
 // 状態の字。一覧の行と右の列の見出しは stateText、図の箱の右上の札と、縮めた図の名前の札の下の行は pill（待っている間は「届いた入力の数/入力の数」、動いている間は経過の時間）

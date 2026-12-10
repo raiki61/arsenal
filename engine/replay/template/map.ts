@@ -42,6 +42,8 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
   const svg = world.querySelector("svg");
   if (svg === null) throw new Error("replay: the figure has no svg");
   const VB = viewBox(figure);
+  // 図の座標の点を、#world の中の座標にする（viewBox の左上が、#world の左上に来る）。名前の札と、線を渡る札は、#world の中に置く
+  const onWorld = (p: { x: number; y: number }) => ({ x: p.x - VB.x, y: p.y - VB.y });
   // 図の幅と高さは、ブラウザが SVG の viewBox を持つのと同じ単精度の値にする（倍率と位置を、描いた図の大きさと揃える）
   const [W, H] = [Math.fround(VB.w), Math.fround(VB.h)];
   world.style.width = `${W}px`;
@@ -55,10 +57,8 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
   let moved = false; // つかんで動かした（押したのに数えない）
 
   // 箱ごとの、カードの外形、重ねる部品、名前の札
-  // box は図の座標（SVG の中に重ねる物が使う）、spot は #world の中の座標（名前の札が使う。図の座標の viewBox の左上が、#world の左上に来る）
   type Card = {
     box: Outline;
-    spot: Outline;
     veil: SVGElement;
     glow: SVGElement;
     pill: SVGElement;
@@ -98,7 +98,6 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
     stage.append(tag);
     cards.set(id, {
       box,
-      spot: { ...box, x: box.x - VB.x, y: box.y - VB.y },
       veil,
       glow,
       pill,
@@ -113,7 +112,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
 
   // 名前の札と、右上の札を、いまの view と状態で置く
   const placeTag = (c: Card) => {
-    const { fill, css } = tagPlace(c.spot, view, dots);
+    const { fill, css } = tagPlace({ ...c.box, ...onWorld(c.box) }, view, dots);
     c.tag.className = `ntag ${c.look.mode}${fill ? " fill" : ""}${c.look.sel ? " sel" : ""}`;
     c.small.textContent = c.look.mode === "done" ? "" : c.look.pill;
     c.tag.style.cssText = css;
@@ -246,8 +245,9 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
           return false;
         }
         const pt = f.path.getPointAtLength(f.len * f.p);
-        f.c.style.left = `${pt.x - VB.x}px`;
-        f.c.style.top = `${pt.y - VB.y}px`;
+        const at = onWorld(pt);
+        f.c.style.left = `${at.x}px`;
+        f.c.style.top = `${at.y}px`;
         f.c.style.fontSize = `${CHIP_PX / view.k}px`;
         return true;
       });

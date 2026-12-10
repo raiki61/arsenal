@@ -25,6 +25,7 @@ export class Thread {
   constructor(
     readonly column: HTMLElement,
     private readonly jumps: HTMLElement,
+    private readonly below: HTMLElement, // 「↓ Newest」のボタン。上へ戻して読んでいる間に新しい通が来たら出し、一番下へ送ったら隠す
     private readonly clock: (ms: number) => string,
   ) {}
 
@@ -35,6 +36,11 @@ export class Thread {
   toBottom() {
     this.scrollTo(this.column.scrollHeight);
     this.pinned = true;
+    this.below.hidden = true;
+  }
+  // 「↓ Newest」を出す
+  newer() {
+    this.below.hidden = false;
   }
   // 着いた通の頭に合わせ、スクリプトが動かした所として覚える（読み手のスクロールに数えない）
   align(node: Element) {
@@ -44,6 +50,7 @@ export class Thread {
   // 列がスクロールされたとき: 一番下に居るかを決め直し、読み手が動かしたか（スクリプトが動かした所から離れたか）を返す
   scrolled() {
     this.pinned = this.column.scrollHeight - this.column.scrollTop - this.column.clientHeight < 48;
+    if (this.pinned) this.below.hidden = true;
     return Math.abs(this.column.scrollTop - this.mine) >= 2;
   }
   reveal(node: Element) {

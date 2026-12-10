@@ -3,7 +3,7 @@
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import { make } from "./message";
-import type { Played } from "./player";
+import type { Played } from "./state";
 import { keepPairs } from "./words";
 
 // 行 1 つに出す物。sel は見せているステップ、hov はマウスが乗ったステップ。state は状態の字（待っている間は出さない）

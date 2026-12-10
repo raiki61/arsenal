@@ -44,9 +44,9 @@ const run = (over: Partial<Run> = {}): Run => ({
   status: "completed",
   inputs: { goal: "fix it" },
   nodes: [
-    { nodeId: "collect", state: "completed", output: { text: LONG, truncated: false } },
-    { nodeId: "look__assemble", state: "completed", output: { text: ASSEMBLED, truncated: false } },
-    { nodeId: "look__run", state: "completed", output: { text: JSON.stringify(ANSWER), truncated: false } },
+    { nodeId: "collect", state: "completed", output: { text: LONG } },
+    { nodeId: "look__assemble", state: "completed", output: { text: ASSEMBLED } },
+    { nodeId: "look__run", state: "completed", output: { text: JSON.stringify(ANSWER) } },
   ],
   ...over,
 });
@@ -254,7 +254,7 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   const changed = "Archon's output changed";
   const { inputs, nodes, ...rest } = run();
   // Archon の形: 出力は字の欄と、切れた印の欄
-  const archon = nodes.map(({ output, ...node }) => ({ ...node, ...(output === undefined ? {} : { output: output.text, outputTruncated: output.truncated }) }));
+  const archon = nodes.map(({ output, ...node }) => ({ ...node, ...(output === undefined ? {} : { output: output.text, outputTruncated: output.truncated === true }) }));
   expect(readRun(JSON.stringify({ ...rest, nodes: archon, metadata: { inputs }, extra: 1 }))).toEqual(run()); // 実行に渡した入力は、metadata.inputs から平らにする
   expect(() => readRun("not json")).toThrow(changed);
   expect(() => readRun(JSON.stringify({ workflow_name: "w", status: "completed", nodes: [{ id: "x" }] }))).toThrow(changed);

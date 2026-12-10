@@ -1,8 +1,8 @@
 // 再生のページの、時刻とステップの状態の計算（state.ts）のテスト。画面は、ブラウザを動かす道具を入れていないので見ない（page.test.ts と同じ訳）。
 import { expect, test } from "bun:test";
 import type { Step } from "../timeline";
-import { type Played, Player } from "./player";
-import { arrived, clockOf, followed, followState, modeOf, PLAY, pace, pill, playLabel, stateText } from "./state";
+import { Player } from "./player";
+import { arrived, clockOf, followed, followState, modeOf, PLAY, type Played, pace, pill, playLabel, stateText } from "./state";
 
 const base: Pick<Step, "deps" | "kind" | "items"> = { deps: [], kind: "exec", items: [] };
 
