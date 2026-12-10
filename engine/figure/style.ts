@@ -1,6 +1,6 @@
 // 流れの図の HTML 版の CSS。engine/figure/figure.ts が、HTML の style に埋める。1 行に 1 つの決まりを書く。
 // 色（--strong など）と字体（--font）の変数は、figure.ts が INK と FONT から渡す（SVG と同じ値を使うため）。
-// 色は全部ページの側で決め、見る側の既定に任せない（頭の 2 行と、dialog の地）。VS Code のビューアは、暗いテーマのとき、ページの前に暗い画面の色（字、code、a、blockquote、kbd）を足し、地を透明にするため。決まりの訳は、再生のページ（engine/replay/view/style.ts の STYLE の頭）と同じ。
+// 色は全部ページの側で決め、見る側の既定に任せない（頭の 2 行と、dialog の地）。VS Code のビューアは、暗いテーマのとき、ページの前に暗い画面の色（字、code、a、blockquote、kbd）を足し、地を透明にするため。決まりの訳は、再生のページ（engine/replay/view/style.css の、色の決まりの上の注記）と同じ。
 // CSS のファイルにしない訳: engine/ のコードは TypeScript だけにする決まり（検査 code-is-typescript）。CSS の静的検査は、作った HTML（docs/flows/）に Biome が当てる。
 // 入れた日: 2026-12-10
 // 外す条件: 流れの図（figure.ts）を外すとき。

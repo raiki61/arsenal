@@ -1,6 +1,6 @@
-// 実行の再生のページ。ステップごとの出来事の並び（timeline.ts）と、流れの図のカードの図（流れの図の stageSvg が作る SVG の字）と、ページの中のスクリプト（view/。入口は view/main.ts）を、1 枚の HTML にする。
+// 実行の再生のページ。見る側の殻（view/index.html と、そこから読む CSS とスクリプト。スクリプトの入口は view/main.ts）を 1 枚の HTML にまとめ、実行ごとに変わるデータ（ステップごとの出来事の並び（timeline.ts）と、流れの図のカードの図）だけを差す。
 // 見た目と動きは、オーナーが選んだデザイナーの試作のまま（「デザイナーのとおりにする。中身を綺麗にするだけでいい」。オーナーの決め）。殻の HTML の形も、試作のまま。
-// HTML は 1 枚で完結させる（ほかのファイルを読まない）。VS Code のビューアは body の中身を div で包み、body に左右の余白を持つので、画面の枠（#app）は、body の高さにも 100vw × 100vh にも頼らず、窓に固定する（view/style.ts）。
+// HTML は 1 枚で完結させる（ほかのファイルを読まない）。VS Code のビューアは body の中身を div で包み、body に左右の余白を持つので、画面の枠（#app）は、body の高さにも 100vw × 100vh にも頼らず、窓に固定する（view/style.css）。
 // 左の欄に図と、その下にステップの一覧、右の欄に会話の列を置く。図の描き方と置き方は view/map.ts にある。
 // 字は切らず、畳まない（オーナーの決め）。狭い所では、折り返すか、次の行へ送る。
 // ページの操作と説明の字は英語にする（skill、sub-agent などの語はそのまま）。埋めた流れの図は、図の日本語の字のまま。
@@ -12,7 +12,6 @@ import { join } from "node:path";
 import { type Figure, stageSvg } from "../figure/figure";
 import type { Timeline } from "./timeline";
 import type { Data } from "./view/state";
-import { STYLE } from "./view/style";
 
 // 記録の字の中の、ホームのパスを ~ に縮める（例: /home/<名前>/.arsenal/… → ~/.arsenal/…）。HTML は人に渡せる 1 枚なので、使う人の名前を出さない。
 // 縮めるのは表示のためだけで、記録の字を置き換えるのはこれだけにする（ほかの字は変えない）。パスの区切りの前か、パスに使う字の続かない所にあるホームだけを縮める（/home/ab が /home/abc を縮めない）。
@@ -42,45 +41,20 @@ export function tilde<T>(value: T, home: string): T {
   return walk(value) as T;
 }
 
-// 殻の HTML。実行ごとに変わる物は、データ（data。JSON の入れ物）だけにし、見出しの字、図、会話の列は、ページの中のスクリプトが、データから書く。
+// ページ 1 枚。殻の HTML（view/index.html）を、CSS とスクリプトを中に入れた 1 枚にまとめ、実行ごとに変わる物（data。JSON の入れ物）だけを差す。見出しの字、図、会話の列は、ページの中のスクリプトが、データから書く。
 // 図は、流れの図の HTML 版と同じ物を、流れの図の描く関数で作ってデータに入れる（図を描く所を 2 つ作らない）。
 // データは、スクリプトとして動かない JSON の入れ物に入れる。< を逃がして、記録の字が入れ物を閉じないようにする。
 export async function page(figure: Figure, timeline: Timeline): Promise<string> {
   const data: Data = { timeline: tilde(timeline, homedir()), figure: stageSvg(figure) };
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
-  return [
-    "<!doctype html>",
-    '<html lang="en">',
-    '<head><meta charset="utf-8"><title>Replay</title>',
-    `<style>${STYLE}</style>`,
-    `<script type="application/json" id="data">${json}</script></head>`,
-    "<body>",
-    '<div id="app">',
-    '<header><span class="tag">REPLAY</span><h1 id="title"></h1><div class="meta"><span>final status <b id="status"></b></span><span>running now <b id="live">0</b></span><span>cost <b id="cost">—</b></span><span id="when"></span></div></header>',
-    '<div id="failure"></div>',
-    '<div id="main">',
-    '<div id="left"><div id="stage"></div><div id="roster"></div></div>',
-    '<div id="side">',
-    '<div id="thead"><b id="tName"></b><span id="tState"></span><span class="sp"></span><button type="button" class="b on" id="follow" title="On: the conversation switches to the step that is running and stays at its newest message. Picking a step turns it off.">Following the run</button></div>',
-    '<div id="jump"></div><div id="thread"></div><button type="button" class="newer" id="newer" hidden>↓ Newest</button></div>',
-    "</div>",
-    '<footer><div class="ctl"><button type="button" class="b" id="play">▶ Play</button><button type="button" class="b" id="prev" title="Back to the previous message of this step (←). Later messages leave the conversation, as they had not happened yet.">‹ msg</button><button type="button" class="b" id="next" title="Forward to the next message of this step (→)">msg ›</button><button type="button" class="b" data-sp="1">1×</button><button type="button" class="b on" data-sp="2">2×</button><button type="button" class="b" data-sp="5">5×</button></div>',
-    '<div id="lanes"><div id="past"></div><div id="headline"></div></div>',
-    '<div class="ctl"><span id="clock"></span><button type="button" class="b" id="fit" title="Fit the map to its pane">Fit map</button></div></footer>',
-    "</div>",
-    `<script>${await script()}</script>`,
-    "</body>",
-    "</html>",
-    "",
-  ].join("\n");
+  return (await shell()).replace("</head>", () => `<script type="application/json" id="data">${json}</script></head>`);
 }
 
-// ページの中のスクリプト（view/main.ts と、そこから読む物）を、ブラウザで動く 1 本にまとめる。node_modules も、書き込める置き場も要らない（ファイルに書かない）。
+// 殻の HTML を、読むファイル（CSS と、view/main.ts から読むスクリプト）を中に入れた 1 枚にまとめる。node_modules も、書き込める置き場も要らない（ファイルに書かない）。
 // minify の whitespace は外さない: 外すと、まとめた物にソースのファイルの場所が注記で残り、使う人のホームのパスが出る。
-// 字の中の </script は、HTML の script を閉じないように <\/script にする（JavaScript では同じ字）。
-async function script(): Promise<string> {
-  const built = await Bun.build({ entrypoints: [join(import.meta.dir, "view/main.ts")], target: "browser", format: "iife", minify: { whitespace: true } });
+async function shell(): Promise<string> {
+  const built = await Bun.build({ entrypoints: [join(import.meta.dir, "view/index.html")], compile: true, target: "browser", minify: { whitespace: true } });
   const [out] = built.outputs;
-  if (out === undefined) throw new Error("bundling the page script gave no output");
-  return (await out.text()).replace(/<\/script/gi, "<\\/script");
+  if (out === undefined) throw new Error("bundling the page gave no output");
+  return out.text();
 }

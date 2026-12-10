@@ -45,11 +45,13 @@ test("ページのデータは、記録の字が入れ物を閉じず、見る�
   expect(read.timeline.steps[0]?.items[0]).toEqual({ t: 1000, k: "out", text: "</script><b>~/x" });
 });
 
-// まとめたスクリプトに、ソースのファイルの場所の注記が残ると、使う人のホームのパスが出る（minify の whitespace を外すと、動かした場所からの相対のパスで残る）
+// まとめた 1 枚に、ソースのファイルの場所の注記が残ると、使う人のホームのパスが出る（minify の whitespace を外すと、動かした場所からの相対のパスで残る）
 test("書き出す 1 枚は、ほかのファイルを読まず、ホームのパスもソースの場所も出さない", async () => {
   const all = await html;
   expect(all).not.toContain(homedir());
   expect(all).not.toContain("view/main.ts");
   expect(all).not.toMatch(/\s(?:src|href)=/);
-  expect(all.match(/<script[ >]/g)).toEqual(["<script ", "<script>"]); // データの入れ物と、まとめた 1 本のスクリプトだけ
+  // 殻にスクリプトを書かない: スクリプトは、データの入れ物と、view/main.ts からまとめた 1 本だけ。要素の属性にも書かない
+  expect(all.match(/<script[^>]*>/g)).toEqual(['<script type="application/json" id="data">', '<script type="module">']);
+  expect(all).not.toMatch(/<[^>]+\son[a-z]+=/i);
 });
