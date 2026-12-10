@@ -1,11 +1,11 @@
 ---
 
 name: run-workflow
-description: arsenal のワークフローを会話から動かす共通の手順。ワークフローの名前のスキルが読む。
+description: arsenal のワークフローを会話から動かす共通の手順。会話の入口のスキルは、これとワークフローの定義から作る。
 
-# 使う人と会話の AI が選ぶ入口は、ワークフローの名前のスキル（skills/<名前>/SKILL.md）にする。この手順は、その正本として残し、/ の一覧にも、AI が自分で選ぶ候補にも出さない（Claude Code の文書 skills の「Control who invokes a skill」）。
+# 会話の入口は、ワークフローごとのスキル（skills/<名前>/SKILL.md）で、bun run --cwd dev fix が、この手順の本文とワークフローの定義から作る（engine/entry/entry.ts）。
 
-# 名前のスキルは、このファイルを Read で読んで従う。名前のスキルをやめて、この手順を入口に戻すなら、この 2 行を外す。
+# この手順は、作る元の正本で、自分は入口にしないので、/ の一覧にも、AI が自分で選ぶ候補にも出さない（Claude Code の文書 skills の「Control who invokes a skill」）。作る元をスキルでない所へ移したら、この 2 行を外す。
 
 disable-model-invocation: true
 user-invocable: false
@@ -19,7 +19,7 @@ arsenal のワークフローは、起動スクリプトを通してだけ動か
 
 ## 1. ワークフローを確かめる
 
-動かすワークフローは、この手順を読ませたスキル（ワークフローと同じ名前のスキル）が名指しした物である。その定義（`${CLAUDE_PLUGIN_ROOT}/weapons/<名前>.yaml`）の `description` を読む。`description` に、起動のときに付けるオプションが書いてあれば、それに従う。
+動かすワークフローは、この手順の頭に書いた物である。その定義の `description` を読む。`description` に、起動のときに付けるオプションが書いてあれば、それに従う。
 
 動かす場所は、`description` が選択肢を示していても、いつも `--no-worktree`（いまの作業ツリー）にする。横の作業ツリーを作ると、対象のリポジトリにブランチができる。
 

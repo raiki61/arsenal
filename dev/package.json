@@ -4,8 +4,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "check": "cd .. && biome check --error-on-warnings . && tsc && rumdl check --deny-config-warnings . && bun engine/lint/rules.ts && bun engine/figure/figure.ts --check",
-    "fix": "cd .. && rumdl check --fix --deny-config-warnings . ; biome check --write . ; bun engine/figure/figure.ts",
+    "check": "cd .. && biome check --error-on-warnings . && tsc && rumdl check --deny-config-warnings . && bun engine/lint/rules.ts && bun engine/figure/figure.ts --check && bun engine/entry/entry.ts --check",
+    "fix": "cd .. && rumdl check --fix --deny-config-warnings . ; biome check --write . ; bun engine/figure/figure.ts ; bun engine/entry/entry.ts",
     "new-step": "cd .. && bun engine/scaffold/new-step.ts",
     "test": "cd .. && bun test",
     "workflow-test": "cd .. && bun engine/launch/workflow-test.ts"
