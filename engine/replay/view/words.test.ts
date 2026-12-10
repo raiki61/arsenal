@@ -1,7 +1,7 @@
 // 再生のページの、記録の出来事と値から字と形を決める所（words.ts）のテスト。
 import { expect, test } from "bun:test";
 import type { Step } from "../timeline";
-import { dedent, flat, looks, lull, summary } from "./words";
+import { dedent, flat, gapLabel, keepPairs, looks, lull, notYet, summary } from "./words";
 
 test("字の値は、欄の名前を見ずに、値の形でパスとコードと文に分ける", () => {
   expect(["engine/replay/page.ts", "~/.arsenal/x", "  settings = 1", "// note", "a = b;", "Fix the bug.", "see README.md for details"].map(looks)).toEqual([
@@ -39,4 +39,13 @@ test("一覧の行の字と、記録の無い間は、返事を待っている�
   const judge = { num: "2", c: "#c026d3", name: "judge (judge)" };
   expect(lull(n, wait, 63000)).toEqual({ on: true, who: [judge], tail: "… 1m00s" });
   expect(lull(n, wait, 93000)).toEqual({ on: false, who: [judge], tail: "for 1m30s" });
+});
+
+test("一覧の行と時間の線と会話の列の字: 組の中で折り返さず、長い字が入らなければ短い字、まだ何も無いステップは始まる時刻と届いた入力", () => {
+  expect(keepPairs("findings 3 · lens 2")).toBe("findings 3 · lens 2");
+  expect(gapLabel(65000)).toEqual({ full: "1m05s of silence squeezed", short: "1m05s squeezed", title: "1m05s with no log entries, shortened on the timeline" });
+  const clock = (ms: number) => `${ms / 1000}s`;
+  expect(notYet("judge", 2000, 1, 2, clock)).toBe("judge starts at +2s · 1 of 2 inputs ready. ");
+  expect(notYet("collect", 0, 0, 0, clock)).toBe("collect starts at +0s. ");
+  expect(notYet("later", undefined, 0, 1, clock)).toBe("Nothing from this step yet. ");
 });

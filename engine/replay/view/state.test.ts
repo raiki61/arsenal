@@ -1,7 +1,7 @@
 // 再生のページの、時刻とステップの状態の計算（state.ts）のテスト。画面は、ブラウザを動かす道具を入れていないので見ない（page.test.ts と同じ訳）。
 import { expect, test } from "bun:test";
 import type { Step } from "../timeline";
-import { clockOf, followed, modeOf, PLAY, pace, pill, type Run, stateText, toRun } from "./state";
+import { clockOf, followed, followState, modeOf, PLAY, pace, pill, playLabel, type Run, stateText, toRun } from "./state";
 
 const step = (over: Partial<Step> & { id: string }): Step => ({ deps: [], kind: "exec", state: "done", items: [], ...over });
 
@@ -40,4 +40,9 @@ test("ステップの状態は時刻で決まり、追っているときは動�
   expect([pill(b, 3000, clock, byId), pill(c, 3000, clock, byId)]).toEqual(["✕", "skip"]);
   expect([stateText(b, 3000, clock), stateText(c, 3000, clock)]).toEqual(["✕ 2s", "skipped"]);
   expect(followed(steps, c)).toBe(c); // 待ちでなければ、見せているステップのまま
+});
+
+test("Follow のボタンは、済んだ実行では押せず、追っている間に上へ戻すと止め、再生のボタンは終わりで始めからにする", () => {
+  expect([followState(10, 10, true, false), followState(5, 10, false, true), followState(5, 10, true, true), followState(5, 10, true, false)]).toEqual(["over", "off", "paused", "on"]);
+  expect([playLabel(true, 10, 10), playLabel(false, 10, 10), playLabel(false, 5, 10)]).toEqual(["❚❚ Pause", "↺ Restart", "▶ Play"]);
 });

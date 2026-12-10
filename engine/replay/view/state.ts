@@ -100,3 +100,7 @@ export const spokenAt = (items: Item[], T: number, dir: number) => {
   const at = ts.findLast((x) => x <= T) ?? T;
   return ts.findLast((x) => x < at - 1);
 };
+// Follow のボタンの状態: 追っている（on）、読み手が上へ戻して止めている（paused）、追っていない（off）、実行が済んだ（over）
+export const followState = (T: number, total: number, follow: boolean, paused: boolean) => (T >= total ? "over" : !follow ? "off" : paused ? "paused" : "on");
+// 再生のボタンの字。終わりまで来たら、始めから見直す字にする
+export const playLabel = (playing: boolean, V: number, VT: number) => (playing ? "❚❚ Pause" : V >= VT ? "↺ Restart" : "▶ Play");

@@ -87,3 +87,14 @@ export const lull = (n: Step, it: Extract<Item, { k: "wait" }>, T: number) => {
   const on = T < it.t + it.d;
   return { on, who: pending(n, it.t), tail: on ? `… ${span(T - it.t)}` : `for ${span(it.d)}` };
 };
+// 一覧の行の、最後の出来事の字。「名前 数」の組の中では折り返さず、「 · 」でだけ折り返す（組の中の空白を、折り返さない空白にする）
+export const keepPairs = (line: string) =>
+  line
+    .split(" · ")
+    .map((x) => x.replace(/ /g, "\u00a0"))
+    .join(" · ");
+// 縮めた間の札の字。full は帯に出す字、short は帯からはみ出るときの短い字、title は説明
+export const gapLabel = (ms: number) => ({ full: `${span(ms)} of silence squeezed`, short: `${span(ms)} squeezed`, title: `${span(ms)} with no log entries, shortened on the timeline` });
+// まだ何も出ていないステップの、会話の列の真ん中の字。from は始まる時刻、ready は届いた入力の数、inputs は入力の数
+export const notYet = (id: string, from: number | undefined, ready: number, inputs: number, clock: (ms: number) => string) =>
+  from !== undefined ? `${id} starts at +${clock(from)}${inputs > 0 ? ` · ${ready} of ${inputs} inputs ready` : ""}. ` : "Nothing from this step yet. ";
