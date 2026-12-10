@@ -46,9 +46,9 @@ export const count = (v: unknown) =>
 // ---- サブエージェント: 頼んだ順に番号を付け、頼みの id で引く ----
 const NUM = "123456789";
 // サブエージェントの色は、ほかの意味の色（藍はワークフロー、緑は答え、琥珀は入れた値、灰青は AI）を避ける
+const HUES = ["#0891b2", "#c026d3", "#be123c", "#0284c7", "#db2777"];
 // 誰か分からないサブエージェントの丸の色
 export const UNKNOWN = "#94a3b8";
-const HUES = ["#0891b2", "#c026d3", "#be123c", "#0284c7", "#db2777"];
 export const sub = (n: Step, id: string): Agent => {
   const asks = n.items.filter((it) => it.k === "ask");
   const i = asks.findIndex((it) => it.id === id);

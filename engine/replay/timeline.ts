@@ -234,7 +234,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
         push({ t, k: "skipped", cause: row.cause ?? null });
       }
     } else if (row.type === "exec_output" && row.step === box) {
-      // スクリプトの出力は、記録の行では末尾 2,000 字に切れているので、実行の要約から全文を引く
+      // スクリプトの出力は、記録の行では末尾だけに切れている（Archon の文書 guides/script-nodes.md）ので、実行の要約から全文を引く
       const found = outputs.get(row.step);
       if (found === undefined) push({ t, k: "out", missing: true });
       else {

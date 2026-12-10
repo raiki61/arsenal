@@ -320,7 +320,7 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 
 ### 結果（実機で確かめた事実）
 
-- **`workflow get --json --verbose` の `nodes` は、AI のノードの出力（構造化した答えの JSON）を全文で持っていた**（判定の答えの 59,057 字が、`outputTruncated: false` で入っていた）。`workflow logs` のスクリプトの出力の行（`exec_output` の `stdout_tail`）は、末尾 2,000 字だけである（Archon の文書 `guides/script-nodes.md`）。頼っている所: `engine/replay/timeline.ts`。
+- **`workflow get --json --verbose` の `nodes` は、AI のノードの出力（構造化した答えの JSON）を全文で持っていた**（判定の答えの 59,057 字が、`outputTruncated: false` で入っていた）。スクリプトの出力の行（`workflow logs` の `exec_output`）がどこまで持つかは、Archon の文書 `guides/script-nodes.md` にある。頼っている所: `engine/replay/timeline.ts`。
 - **実行に渡した入力の値は、`workflow get --json` の `metadata.inputs` にあった**。文書に書かれた欄ではない（開発ルール 4.4）。
 - **`workflow logs` の `provider_event` の `event` の欄**: ツールの呼び出しは `tool_call`（`toolCallId`、`name`、`rawInput`）、失敗は `tool_call_update`（`status: failed`、`output`）、発言は `agent_message_chunk`（`text`）、サブエージェントは `subtask`（`status` が `started`・`running`・`completed`、`parentToolCallId`、`running` に `lastToolName`、`completed` に `summary`）だった。構造化した答えは、`name` が `StructuredOutput` の呼び出しの `rawInput` に入る。
 - **サブエージェントの返事は、記録に 2 度入った**。頼んだ AI の発言（`agent_message_chunk`）と、`subtask` の `completed` の `summary` に、同じ字で入る。

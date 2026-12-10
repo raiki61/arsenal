@@ -23,7 +23,7 @@ import { body, DEFS, type Edge, type Face, FONT, FRAME, type Frame, INK, measure
 import { STYLE } from "./style";
 import { viewer } from "./viewer";
 
-export const FLOWS = "docs/flows"; // 図の置き場。SVG と HTML は全部ここで作るので、ワークフローの無い図は消す（ほかのファイルには触らない）
+export const FLOWS = "docs/flows"; // 図と位置の控えの置き場。SVG、HTML、JSON は全部ここで作るので、ワークフローの無い物は消す（ほかのファイルには触らない）
 const flowFile = (workflow: string, ext: "svg" | "html" | "json") => `${FLOWS}/${workflow}.${ext}`; // ワークフロー 1 本の、図と控えのファイル
 
 // ワークフローかステップの YAML 1 枚のうち、読む所。inputs は、入力の名前と宣言（default は、渡されなかったときの値）。returns は、結果を返すワークフローとステップだけが書く。
@@ -51,7 +51,7 @@ const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "run
 const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools", "skills", "plugins", "systemPrompt", "prompt", "output_type", "output_format"]);
 const FOLLOW = "続きの問い（prompt）"; // 続きの問いの文の見出し。部品の並びの見出しと、開いた文の見出しに使う
 
-// ---- 描き方 ----
+// ---- カードの色と中身 ----
 // 部品の種類の色。tint は札と範囲の薄い地の元の色、deep はその地の上で読める字の色。SVG の札も、開いた文の札も、ここから引く。
 const COLOR: Record<keyof typeof KINDS, { tint: string; deep: string }> = {
   personas: { tint: "#8b5cf6", deep: "#6d28d9" },
@@ -67,7 +67,7 @@ const VARS = Object.entries(INK)
 const HEAD = 92; // SVG 版の、頭の見出しの高さ
 const cardOf = (face: Face, dialog?: Card["dialog"]): Card => ({ face, ...measure(face), ...(dialog === undefined ? {} : { dialog }) });
 
-// ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚に描く。
+// ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚のカード（描く中身の Face）にする。
 // AI に渡る文は、つなぐコードを呼んで作る。repo は、部品を読む根。passed は、ワークフローの YAML が、このステップの入力に渡す値（取り込むノードの with:）。
 function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: string, passed: Record<string, unknown>): Card {
   type Ai = Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: unknown; skills?: string[]; plugins?: string[] };
