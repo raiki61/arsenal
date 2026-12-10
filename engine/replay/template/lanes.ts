@@ -22,16 +22,13 @@ export function lanes(el: Parts, steps: Step[], paced: ReturnType<typeof pace>, 
     el.lanes.append(bar);
     bars.set(n.id, bar);
   });
-  // 縮めた間の札。帯の右の 3 割にある札は、点線の左へ字を出す
+  // 縮めた間の札。帯の右の 3 割にある札（end）は、点線の左へ字を出す
   const gaps = squeezed.map(({ at, ms }) => {
     const words = gapLabel(ms);
-    const g = make("div", "gap", words.full);
-    if (at > 70) {
-      g.style.right = `${100 - at}%`;
-      g.style.borderLeft = "0";
-      g.style.borderRight = "1px dashed #cbd5e1";
-      g.style.padding = "1px 3px 0 0";
-    } else g.style.left = `${at}%`;
+    const end = at > 70;
+    const g = make("div", end ? "squeeze end" : "squeeze", words.full);
+    if (end) g.style.right = `${100 - at}%`;
+    else g.style.left = `${at}%`;
     g.title = words.title;
     el.lanes.append(g);
     return { g, ...words };
