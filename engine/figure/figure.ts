@@ -9,6 +9,7 @@
 // ここが持つのは、図の組み方（YAML から、カードの中身と並べ方を決める）と、SVG と HTML へのまとめ方だけである（図の本体の描き方は stage.ts）。ほかの知識は、持ち主から引く: 置き場のフォルダの名前と部品の種類の呼び方（KINDS）は展開（engine/expand/）、
 // モデルの値は aliases.yaml。AI に渡る文と、その中の部品ごとの範囲は、つなぐコード（engine/assemble/assemble.ts の parts）を呼んで作る（つなぎ方を、ここに写さない）。
 // 箱の位置と線の道筋は、配置の道具（ELK の layered。elkjs を dev/package.json で版を固定）に任せる。見た目は、オーナーが選んだ試作を下限にした。
+// 繰り返し（loop_group:）は、中の段を囲む枠にし、枠の見出しの下に、抜ける条件と回数の上限などを YAML の値のまま出し、右の余白に、回の終わりから頭へ戻る矢印を描く（issue #6。描き方は stage.ts）。
 // 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。図の本体（枠、線、カード）を SVG にする所は、ブラウザの中でも動くように stage.ts に分けてある（描く図は Stage。Figure から toStage で作る）。図の上に別の物を重ねて描く物は、Figure か Stage を受け取り、HTML を読まない。配置の道具の無い所で図を組むときは、位置を控えから引く load で Figure を得る。
 // 入れた日: 2026-12-09
 // 位置の控えを比べる確かめ（placement-matches-yaml）の足した訳: 配置の道具の無い所（プラグインで入れただけの所）でも図を組めるように、位置を控えから読む形を足した（issue #64）。古い控えは図を誤って見せるので、check で止める。
@@ -20,7 +21,29 @@ import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/
 import { FIELDS, parts } from "../assemble/assemble";
 import { KINDS, NAME, PLACE } from "../expand/expand";
 import { esc, fields, layers, render as renderSpans, spans } from "./spans";
-import { body, DEFS, type Edge, type Face, FONT, FRAME, type Frame, INK, measure, PAD, type Point, RETURNS, ROOT, START, type Stage, stageSvg, text, title, width } from "./stage";
+import {
+  body,
+  DEFS,
+  type Edge,
+  type Face,
+  FONT,
+  FRAME,
+  type Frame,
+  type Framed,
+  INK,
+  loopTop,
+  measure,
+  PAD,
+  type Point,
+  RETURNS,
+  ROOT,
+  START,
+  type Stage,
+  stageSvg,
+  text,
+  title,
+  width,
+} from "./stage";
 import { STYLE } from "./style";
 import { viewer } from "./viewer";
 
@@ -46,8 +69,10 @@ const resumes = (box: string, context: unknown) =>
   typeof context === "object" && context !== null && "resume" in context && typeof context.resume === "string" ? { resumes: inner(box, context.resume) } : {};
 type Card = { face: Face; w: number; h: number; dialog?: { id: string; html: string } }; // face は描く中身、w と h はカードの幅と、中身が入る最小の高さ。dialog は、HTML 版でカードを押すと開く中身と、その名前
 type Aliases = Record<string, Record<string, string>>;
-// ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when:、loop_group: など）が来たら、黙って落とさずに止め、ここを広げる。
-const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "runtime", "timeout", "with", "output_format"]);
+// ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when: など）が来たら、黙って落とさずに止め、ここを広げる。
+const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "loop_group", "runtime", "timeout", "with", "output_format"]);
+// 繰り返し（loop_group:）のキー。nodes は枠の中の段に、ほかは枠の見出しの下に、YAML の値のまま出す（抜ける条件、回数の上限、上限に届いたときの扱い、会話の引き継ぎ）。ほかのキーが来たら止める。
+const LOOP = ["until_bash", "until", "max_iterations", "on_exhausted", "fresh_context"];
 // ステップの AI のノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、同じく止める（skills: と plugins: を黙って落とし、渡した道具が図から読めなかった。issue #56）。
 const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools", "skills", "plugins", "systemPrompt", "prompt", "output_type", "output_format"]);
 const FOLLOW = "続きの問い（prompt）"; // 続きの問いの文の見出し。部品の並びの見出しと、開いた文の見出しに使う
@@ -62,6 +87,20 @@ const COLOR: Record<keyof typeof KINDS, { tint: string; deep: string }> = {
   "runtime-notes": { tint: "#64748b", deep: "#475569" },
 };
 const HEAD = 92; // SVG 版の、頭の見出しの高さ
+// 枠の中の余白（配置の道具の書き方）。top は見出しの分、right は繰り返しの戻る矢印の分を足す。
+const padding = (top: number, right = FRAME.side) => `[top=${top},left=${FRAME.side},bottom=${FRAME.side},right=${right}]`;
+const LOOP_GAP = 12; // 繰り返しの枠の、値の行と中の箱の間
+const LOOP_ARROW = 24; // 繰り返しの枠の、右の戻る矢印に空ける幅（右の余白に、その半分を足す）
+// 繰り返しの YAML の値を確かめ、中の段と、見出しの下に出す値の行にする。図にしていない形かキーなら止める。at は、止める文に出す場所。
+function loopSpec(at: string, value: unknown): { nodes: Node[]; lines: string[] } {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    throw new Error(`${at}: 繰り返しの図にしていない形（loop_group がキーと値の対応表でない）。engine/figure/figure.ts を広げる`);
+  const group = value as Record<string, unknown> & { nodes?: Node[] };
+  const extra = Object.keys(group).filter((key) => key !== "nodes" && !LOOP.includes(key));
+  if (extra.length > 0 || !Array.isArray(group.nodes)) throw new Error(`${at}: 繰り返しの図にしていないキー（${extra.join(", ") || "nodes が無い"}）。engine/figure/figure.ts を広げる`);
+  const lines = LOOP.filter((key) => group[key] !== undefined).map((key) => `${key}: ${typeof group[key] === "string" ? group[key] : JSON.stringify(group[key])}`);
+  return { nodes: group.nodes, lines };
+}
 const cardOf = (face: Face, dialog?: Card["dialog"]): Card => ({ face, ...measure(face), ...(dialog === undefined ? {} : { dialog }) });
 
 // ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚のカード（描く中身の Face）にする。
@@ -156,7 +195,7 @@ const LAYOUT = {
   "elk.algorithm": "layered",
   "elk.direction": "DOWN",
   "elk.edgeRouting": "ORTHOGONAL",
-  "elk.hierarchyHandling": "INCLUDE_CHILDREN", // 呼んだワークフローの枠をまたぐ線も、まとめて引かせる
+  "elk.hierarchyHandling": "INCLUDE_CHILDREN", // 枠（呼んだワークフローか繰り返し）をまたぐ線も、まとめて引かせる
   "elk.spacing.nodeNode": "28",
   "elk.layered.spacing.nodeNodeBetweenLayers": "48",
   "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
@@ -180,10 +219,10 @@ export type Chunk = { text: string } | { ref: string; node: string; path: string
 
 // repo のワークフロー 1 本の、カードと、配置の道具に渡す箱と線（位置はまだ無い）。
 // ワークフローとステップの YAML に、図にしていないキーや、無い物の名指しがあれば、止める。
-function compose(repo: string, workflow: string): { cards: Map<string, Card>; frames: Map<string, string>; steps: ElkNode[]; laid: ElkNode; works: Map<string, Work> } {
+function compose(repo: string, workflow: string): { cards: Map<string, Card>; frames: Map<string, Framed>; steps: ElkNode[]; laid: ElkNode; works: Map<string, Work> } {
   const aliases = readYaml<{ aliases: Aliases }>(repo, "aliases.yaml").aliases;
   const cards = new Map<string, Card>();
-  const frames = new Map<string, string>(); // 枠の id と、呼んだワークフローの名前
+  const frames = new Map<string, Framed>(); // 枠の id と、枠の中身
   const steps: ElkNode[] = []; // ステップのカードの箱（呼んだワークフローの中の物も）。配置の後で、同じ段の物の高さを揃える
   const edges: [string, string][] = [];
   // 1 本のワークフローの段を足し、その YAML と、入口の段と、親へ返す段（returns）と、カードの段ごとの済ませるノード（finals）を返す。呼んだワークフローは、枠の中に同じく足す。
@@ -192,19 +231,44 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
     const file = workflowFile(name);
     if (!existsSync(join(repo, file))) throw new Error(`${calling.at(-1)}: 呼んだワークフロー ${name}（${file}）が無い`);
     const doc = readDoc(repo, file);
+    const placed = place(name, doc.nodes, prefix, calling);
+    return { ...placed, doc, exit: doc.returns === undefined ? undefined : placed.exit(doc.returns, "returns") };
+  };
+  // 段の並び（ワークフローの nodes か、繰り返しの中の nodes）を箱にし、並びの中の depends_on を線にする。name は、止める文に出すワークフローの名前。
+  // finals は、カードの段の id と、その段を済ませるノードの、記録に出る名前（exit）と、取り込んだステップの YAML。Work と、ワークフローの値の中の出力の記号の両方が引く
+  const place = (name: string, list: Node[], prefix: string, calling: string[]) => {
     const nodes: ElkNode[] = [];
     const exits: Record<string, string> = {}; // 段の id と、そこから線が出る箱。箱に入る線は、いつもその段の箱（prefix + id）に入る
-    // カードの段の id と、その段を済ませるノードの、記録に出る名前（exit）と、取り込んだステップの YAML。Work と、ワークフローの値の中の出力の記号の両方が引く
     const finals = new Map<string, { node: Node; exit: string; step?: Doc }>();
-    for (const node of doc.nodes) {
+    for (const node of list) {
       const id = `${prefix}${node.id}`;
       const unknown = Object.keys(node).filter((key) => !KNOWN.has(key));
       if (unknown.length > 0) throw new Error(`${name} の ${node.id}: 図にしていないキー（${unknown.join(", ")}）。engine/figure/figure.ts を広げる`);
       if (typeof node.workflow === "string") {
         const called = add(node.workflow, `${id}/`, [...calling, name]);
-        frames.set(id, node.workflow);
-        nodes.push({ id, children: called.nodes, layoutOptions: { ...LAYOUT, "elk.padding": `[top=${FRAME.top},left=${FRAME.side},bottom=${FRAME.side},right=${FRAME.side}]` } }); // 間隔の設定は子の箱に引き継がれないので、枠にも渡す
+        frames.set(id, { kind: "workflow", workflow: node.workflow });
+        nodes.push({ id, children: called.nodes, layoutOptions: { ...LAYOUT, "elk.padding": padding(FRAME.top) } }); // 間隔の設定は子の箱に引き継がれないので、枠にも渡す
         exits[node.id] = called.exit ?? id; // 親から読めるのは、呼んだワークフローの returns だけなので、線はそこから出す。returns が無ければ、枠から出す
+        continue;
+      }
+      if (node.loop_group !== undefined) {
+        const group = loopSpec(`${name} の ${node.id}`, node.loop_group);
+        const looped = place(name, group.nodes, `${id}/`, calling);
+        const lines = group.lines;
+        frames.set(id, { kind: "loop", loop: lines });
+        // 中の段は外の段を depends_on に書けない（Archon の文書 guides/loop-nodes.md の「sealed」）ので、外からの線は枠に入れ、外への線は枠から出す（外が $<id>.output で読むのは最後の回の出力で、出力の札で集めて読めば全部の回の出力）。
+        const wide = Math.max(...lines.map((line) => width(line, 10.5))) + FRAME.side * 2 + LOOP_ARROW;
+        nodes.push({
+          id,
+          children: looped.nodes,
+          layoutOptions: {
+            ...LAYOUT,
+            "elk.padding": padding(loopTop(lines) + LOOP_GAP, FRAME.side + LOOP_ARROW / 2),
+            "elk.nodeSize.constraints": "MINIMUM_SIZE",
+            "elk.nodeSize.minimum": `(${wide},0)`,
+          },
+        });
+        exits[node.id] = id;
         continue;
       }
       let card: Card;
@@ -229,9 +293,9 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
       if (found === undefined) throw new Error(`${name}: ${of} の ${from} が無い`);
       return found;
     };
-    for (const node of doc.nodes) for (const from of node.depends_on ?? []) edges.push([exit(from, "depends_on"), `${prefix}${node.id}`]);
-    const entries = doc.nodes.filter((node) => (node.depends_on ?? []).length === 0).map((node) => `${prefix}${node.id}`);
-    return { doc, nodes, entries, exit: doc.returns === undefined ? undefined : exit(doc.returns, "returns"), finals };
+    for (const node of list) for (const from of node.depends_on ?? []) edges.push([exit(from, "depends_on"), `${prefix}${node.id}`]);
+    const entries = list.filter((node) => (node.depends_on ?? []).length === 0).map((node) => `${prefix}${node.id}`);
+    return { nodes, entries, exit, finals };
   };
   const top = add(workflow, "", []);
   const { doc, finals } = top;
@@ -332,8 +396,8 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
   const shapes: Frame[] = [];
   const boxes: Box[] = [];
   for (const [id, { x, y, w, h }] of at) {
-    const called = frames.get(id);
-    if (called !== undefined) shapes.push({ id, workflow: called, x, y, w, h });
+    const framed = frames.get(id);
+    if (framed !== undefined) shapes.push({ id, ...framed, x, y, w, h });
     else {
       const card = cards.get(id);
       if (card === undefined) throw new Error(`${workflow}: ${id} のカードが無い`);
@@ -374,9 +438,15 @@ function readPlaced(text: string): Placed | undefined {
     return out;
   };
   const spot = (x: unknown): Spot | undefined => (obj(x) && str(x.id) && num(x.x) && num(x.y) && num(x.w) && num(x.h) ? { id: x.id, x: x.x, y: x.y, w: x.w, h: x.h } : undefined);
+  const framed = (x: Record<string, unknown>): Framed | undefined => {
+    if (x.kind === "workflow" && str(x.workflow)) return { kind: "workflow", workflow: x.workflow };
+    const loop = x.kind === "loop" ? all(x.loop, (line) => (str(line) ? line : undefined)) : undefined;
+    return loop === undefined ? undefined : { kind: "loop", loop };
+  };
   const frame = (x: unknown): Frame | undefined => {
     const at = spot(x);
-    return at !== undefined && obj(x) && str(x.workflow) ? { ...at, workflow: x.workflow } : undefined;
+    const inside = obj(x) ? framed(x) : undefined;
+    return at === undefined || inside === undefined ? undefined : { id: at.id, ...inside, x: at.x, y: at.y, w: at.w, h: at.h };
   };
   const point = (x: unknown): Point | undefined => (obj(x) && num(x.x) && num(x.y) ? { x: x.x, y: x.y } : undefined);
   const edge = (x: unknown): Edge | undefined => {
@@ -398,7 +468,7 @@ function readPlaced(text: string): Placed | undefined {
 export class Stop extends Error {}
 
 // repo のワークフロー 1 本を、組んだ位置の控えから組む。カードは YAML から作り、位置は控えから引く（配置の道具を使わない）。
-// 控えは、YAML から組む物と 1 対 1 で合うときだけ使う（箱の id が重なりなく同じ、幅が同じで高さが下回らない、呼んだワークフローの枠が同じ、線が数も含めて同じ）。合わなければ止める。
+// 控えは、YAML から組む物と 1 対 1 で合うときだけ使う（箱の id が重なりなく同じ、幅が同じで高さが下回らない、枠（呼んだワークフローか繰り返し）とその中身が同じ、線が数も含めて同じ）。合わなければ止める。
 // 読むのは配置の道具の無い所（使う人の手元）なので、止めるときは英語の文で Stop を投げる。YAML から組めないとき（図にしていないキーなど）は、組む所の日本語の文を cause に入れ、使う人に打てる次の手を英語で言う。
 export function load(repo: string, workflow: string): Figure {
   // 定義の無いワークフロー（名前を替えたか消した物）は、組めない訳を、組む所の文で包まずに言う
@@ -408,7 +478,7 @@ export function load(repo: string, workflow: string): Figure {
     composed = compose(repo, workflow);
   } catch (error) {
     throw new Stop(
-      `the flow figure of ${workflow} cannot be built from its current definition: the definition uses something the figure does not draw yet (such as a loop_group: node), or it is broken. Report the workflow name to the arsenal maintainers; in a clone of arsenal with dev/ installed, bun run --cwd dev check names the cause`,
+      `the flow figure of ${workflow} cannot be built from its current definition: the definition uses something the figure does not draw yet (such as a when: node), or it is broken. Report the workflow name to the arsenal maintainers; in a clone of arsenal with dev/ installed, bun run --cwd dev check names the cause`,
       { cause: error },
     );
   }
@@ -424,7 +494,7 @@ export function load(repo: string, workflow: string): Figure {
   const wanted = (graph: ElkNode) => (graph.edges ?? []).map((e) => ({ from: e.sources[0] ?? "", to: e.targets[0] ?? "" }));
   if (
     key(stored.boxes.map((b) => b.id)) !== key(cards.keys()) ||
-    key(stored.frames.map((f) => `${f.id} ${f.workflow}`)) !== key([...frames].map(([id, called]) => `${id} ${called}`)) ||
+    key(stored.frames.map(({ id, x, y, w, h, ...inside }) => `${id} ${JSON.stringify(inside)}`)) !== key([...frames].map(([id, inside]) => `${id} ${JSON.stringify(inside)}`)) ||
     lines(stored.edges) !== lines(wanted(laid))
   )
     throw new Stop(stale);

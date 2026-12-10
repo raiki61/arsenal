@@ -1,0 +1,61 @@
+# ステップ「簡素化の指摘を直す」。Claude Code に同梱のスキル simplify を呼び、スキルが採った指摘を直させ、指摘ごとに重さ（実のある・ささい）と、当たった場所（中心・端）を返す。
+name: step-simplify-fix
+description: One fixing step. Calls the bundled simplify skill on the change, lets it fix what it takes, and returns each finding with its weight (substantive or trivial) and place (core or edge). Writes to the working tree.
+inputs:
+  input: { description: "The change to look at and fix, as the path of a file holding it as a unified diff." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/fixer]
+      prompt: [knowledge/finding-weight, policies/tool, instructions/read-rules, instructions/simplify, instructions/simplify-fix]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
+    context: fresh
+    # 変更を直す役の別名。値と理由は aliases.yaml にある。
+    model: "@fix"
+    # 書くツール（Edit、Write）を渡し、コマンドを実行するツール（Bash）は渡さない。書けるのは、ファイルの書き換えだけで、git の操作と、検査のコマンドは打てない。
+    # ツールの制限は、スキルとサブエージェントにも効く（検証 22）。
+    allowed_tools: [Read, Grep, Glob, Edit, Write, Agent]
+    skills: [simplify]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # 出力の形の正本は、根の output-types.yaml の札 simplify-round である（形の訳もそこ。検査が、同じかを見る）。
+    output_type: simplify-round
+    output_format:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [done, tool-not-called]
+          description: "done when the skill looked at the change; tool-not-called when it could not be called. Nothing is fixed then."
+        reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
+        findings:
+          type: array
+          description: "Every finding of the skill in this round, fixed or not. An empty array when it found nothing."
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Path of the file the finding is about, relative to the repository root." }
+              place: { type: string, enum: [core, edge], description: "Where the finding is in the change: core for 中心, edge for 端, as the prompt defines them." }
+              weight: { type: string, enum: [substantive, trivial], description: "How much the finding matters: substantive for 実のある, trivial for ささい, as the prompt defines them." }
+              problem: { type: string, pattern: "^[^\\n]*$", description: "What the finding says, in one English line." }
+              applied: { type: boolean, description: "true when this finding was fixed in this round; false when it was left as it is." }
+            required: [path, place, weight, problem, applied]
+        fixed:
+          type: array
+          description: "One entry per changed file: the path relative to the repository root and what was changed, in one English line. Empty when nothing was changed."
+          items: { type: string, pattern: "^[^\\n]*$" }
+      required: [status, reason, findings, fixed]
