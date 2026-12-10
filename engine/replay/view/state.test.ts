@@ -1,7 +1,7 @@
 // 再生のページの、時刻とステップの状態の計算（state.ts）のテスト。画面は、ブラウザを動かす道具を入れていないので見ない（page.test.ts と同じ訳）。
 import { expect, test } from "bun:test";
 import type { Step } from "../timeline";
-import { badge, clockOf, followed, modeOf, PLAY, pace, type Run, stateText, toRun } from "./state";
+import { badge, clockOf, followed, modeOf, note, PLAY, pace, type Run, stateText, toRun } from "./state";
 
 const step = (over: Partial<Step> & { id: string }): Step => ({ deps: [], kind: "exec", state: "done", items: [], ...over });
 
@@ -31,7 +31,7 @@ test("ステップの状態は時刻で決まり、追っているときは動�
   const byId = new Map(steps.map((n) => [n.id, n]));
   const [a, b, c] = steps as [Run, Run, Run];
   expect(at(500)).toEqual(["run", "wait", "wait"]);
-  expect(badge(c, 500, clock, byId)).toBe("0/2");
+  expect([badge(c, 500, clock, byId), note(c, 500, byId), note(a, 500, byId)]).toEqual(["0/2", "Inputs arrived: 0 of 2", ""]); // 説明は、待っている箱にだけ
   expect(at(1500)).toEqual(["done", "run", "wait"]);
   expect(badge(c, 1500, clock, byId)).toBe("1/2"); // a は出力を渡した
   expect(followed(steps, a)).toBe(b);

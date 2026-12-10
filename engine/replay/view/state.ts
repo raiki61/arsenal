@@ -85,12 +85,15 @@ export function followed<R extends Run>(steps: R[], shown: R | null): R | undefi
   const ended = steps.filter((n) => n.mode === "done" || n.mode === "fail");
   return run.find((n) => n.kind === "agent") ?? run[0] ?? (shown !== null && shown.mode !== "wait" ? shown : ended.at(-1)) ?? steps[0];
 }
-// 状態の字。一覧の行と右の列の見出しは stateText、図の箱の名前の下の行は badge（待っている間は、届いた入力の数）
+// 状態の字。一覧の行と右の列の見出しは stateText、図の箱の名前の下の行は badge（待っている間は「届いた入力の数/入力の数」）、図の箱の説明は note（待っている間に、badge の数の訳を文で）
 const mark = (n: Run) => (n.mode === "fail" ? "✕" : "✓");
 export const stateText = (n: Run, T: number, clock: (ms: number) => string) =>
   n.mode === "wait" ? "waiting" : n.mode === "skip" ? "skipped" : n.mode === "run" ? `● ${clock(T - (n.from ?? 0))}` : `${mark(n)} ${span((n.to ?? 0) - (n.from ?? 0))}`;
+// 入力の数は、依存するステップの数。届いたのは、そのうち、いまの時刻までに答えか出力を渡した物
+const arrived = (n: Run, T: number, byId: Map<string, Run>) => n.deps.filter((d) => answered(byId.get(d), T)).length;
 export const badge = (n: Run, T: number, clock: (ms: number) => string, byId: Map<string, Run>) =>
-  n.mode === "wait" ? `${n.deps.filter((d) => answered(byId.get(d), T)).length}/${n.deps.length}` : n.mode === "run" ? clock(T - (n.from ?? 0)) : n.mode === "skip" ? "skip" : mark(n);
+  n.mode === "wait" ? `${arrived(n, T, byId)}/${n.deps.length}` : n.mode === "run" ? clock(T - (n.from ?? 0)) : n.mode === "skip" ? "skip" : mark(n);
+export const note = (n: Run, T: number, byId: Map<string, Run>) => (n.mode === "wait" && n.deps.length > 0 ? `Inputs arrived: ${arrived(n, T, byId)} of ${n.deps.length}` : "");
 // 動いているステップで、次か前の発言の時刻（‹ msg と msg › の行き先）
 const SPOKEN = new Set(["say", "reply", "ask", "skill", "answer", "out", "prompt", "system", "error"]);
 export const spokenAt = (items: Item[], T: number, dir: number) => {

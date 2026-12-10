@@ -1,7 +1,7 @@
 // 実行の再生のページ。ステップごとの出来事の並び（timeline.ts）と、名前の箱の図のデータ（流れの図の Figure の compact）と、ページの中のスクリプト（view/。入口は view/main.ts）を、1 枚の HTML にする。
 // HTML は 1 枚で完結させる（ほかのファイルを読まない）。VS Code のビューアは body の中身を div で包み、body に左右の余白を持つので、画面の枠（#app）は、body の高さにも 100vw × 100vh にも頼らず、窓に固定する（100vw にすると、余白の分だけ右が切れた）。
 // 会話の列は 1 列にし、送り手は左の欄の印で分ける（W はワークフロー、AI は AI、番号の丸は sub-agent）。色は 1 つの意味に 1 つにする: ワークフローが送った物は薄い藍、ほかのステップから入れた値は琥珀、AI は灰青（slate）、答えは緑（緑は答えと済みと、差分の足した行にだけ使う）。
-// 左は、図を上に寄せ、その下にステップの一覧を置く。図の描き方は view/map.ts、置き方は view/main.ts の頭にある。
+// 図はページの上に全幅で置き、その下の左にステップの一覧、右に会話の列を置く。図の描き方は view/map.ts、置き方は view/main.ts の頭にある。
 // 字は切らず、畳まない（オーナーの決め）。狭い所では、折り返すか、次の行へ送る。
 // ページの操作と説明の字は英語にする（skill、sub-agent などの語はそのまま）。埋めた流れの図は、図の日本語の字のまま。
 // HTML に入る物: 組み直した実行の記録の全部（AI に渡した文、答え、スクリプトの出力、サブエージェントへの頼みと返事、ツールの失敗の文、ツールの呼び出しごとに引数 1 つ）。ホームのパスは ~ に縮める（tilde）。実行に渡した入力の値は、文に入った所のほかには入れない。
@@ -57,8 +57,9 @@ export async function page(figure: Figure, timeline: Timeline): Promise<string> 
     '<div id="app">',
     '<header><span class="tag">REPLAY</span><h1 id="title"></h1><div class="meta"><span>final status <b id="status"></b></span><span>running now <b id="live">0</b></span><span>cost <b id="cost">—</b></span><span id="when"></span></div></header>',
     '<div id="failure"></div>',
+    '<div id="band"><div id="stage"></div><div id="zoom"><button type="button" class="b" id="zoomIn" title="Zoom in (Ctrl or ⌘ with the wheel, or pinch)">+</button><button type="button" class="b" id="zoomOut" title="Zoom out (Ctrl or ⌘ with the wheel, or pinch)">−</button><button type="button" class="b" id="zoomReset" title="Back to the original size">Reset</button></div></div>',
     '<div id="main">',
-    '<div id="left"><div id="stage"></div><div id="roster"></div></div>',
+    '<div id="roster"></div>',
     '<div id="side">',
     '<div id="thead"><b id="tName"></b><span id="tState"></span><span class="sp"></span><button type="button" class="b on" id="follow" title="On: the conversation switches to the step that is running and stays at its newest message. Picking a step turns it off.">Following the run</button></div>',
     '<p class="about">What each AI received is rebuilt from the workflow and step definitions in this repository, filled with the values from the run\'s records. Archon does not keep the text as sent.</p>',

@@ -5,7 +5,7 @@
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Item, Piece, Step } from "../timeline";
-import { type Agent, count, flat, isObj, looks, short, sub } from "./words";
+import { type Agent, count, dedent, flat, isObj, looks, short, sub } from "./words";
 
 // 飛び先の一覧の札 1 つ。group は組（Answer、Sent、Sub-agents、Calls）、at は飛び先。cls が ans の札は組の先頭に置き、その通がワークフローの使った答え（か出力）。agent は、サブエージェントの札の束ね先
 export type Jump = { group: "Answer" | "Sent" | "Sub-agents" | "Calls"; text: string; at: Element; cls: "" | "ans" | "old" | "ref"; agent?: Agent };
@@ -48,7 +48,7 @@ const md = (text: string) => {
   return d;
 };
 // 形のある値（答えと、渡した値）。形を知らずに、全部の欄を出す。どの欄も目立たせない。
-const str = (s: string) => (looks(s) === "text" ? md(s) : make("div", "code", s));
+const str = (s: string) => (looks(s) === "text" ? md(s) : make("div", "code", dedent(s)));
 const chip = (k: string, text: string, mono: boolean) => {
   const c = make("span", "chip2");
   c.append(make("b", "", k), mono ? make("span", "mono", text) : text);

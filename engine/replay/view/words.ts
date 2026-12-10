@@ -27,6 +27,13 @@ export const flat = (x: unknown) => {
 };
 // 字の値の形（頭のコメントの決まり）。
 export const looks = (s: string) => (/^\S+$/.test(s) && /\/|\.\w/.test(s) && !s.endsWith(".") ? "path" : /^[ \t]|^\/[/*]|[;{}]\s*$/.test(s) ? "code" : "text");
+// コードの値を見せる形: 全部の行に共通する頭の空白と、末尾の空白を落とす（字は切らず、字下げの相対の形は保つ。空白だけの行は、共通の空白を数えない）。
+// 値の頭の字下げが残ると、狭い幅で 1 行目が空白だけの行に折り返された
+export const dedent = (s: string) => {
+  const lines = s.trimEnd().split("\n");
+  const cut = Math.min(...lines.filter((l) => l.trim() !== "").map((l) => (l.match(/^[ \t]*/)?.[0] ?? "").length));
+  return lines.map((l) => l.slice(cut)).join("\n");
+};
 // 値が何を持つかを、形を知らずに 1 行で: 上の段の並びの名前と数。
 export const count = (v: unknown) =>
   isObj(v)
@@ -55,10 +62,10 @@ const pending = (n: Step, t: number) => {
     if (it.k === "ask") open.push(it.id);
     if (it.k === "reply" && open.includes(it.id)) open.splice(open.indexOf(it.id), 1);
   }
-  return open.map((id) => sub(n, id).num).join("");
+  return open.map((id) => sub(n, id).num);
 };
-// 記録の無い間の字。who は、返事を待っているサブエージェントの番号
-const waiting = (who: string) => (who === "" ? "no log entries" : `waiting for ${who}`);
+// 記録の無い間の字。who は、返事を待っているサブエージェントの番号。数に読めないように、sub-agent の語を付ける（図の箱の「届いた数/入力の数」と並んで、待っている数に見えた）
+const waiting = (who: string[]) => (who.length === 0 ? "no log entries" : `waiting for sub-agent${who.length > 1 ? "s" : ""} ${who.join(", ")}`);
 // 一覧の行に出す、出来事の 1 行。行を変えない出来事は null
 export const summary = (n: Step, it: Item): string | null => {
   if (it.k === "say") return "message";

@@ -2,13 +2,13 @@
 // ページに埋めたデータ（state.ts の Data）を読み、部品（図は map.ts、会話の列は thread.ts）を置き、操作をつなぐ。
 // 作り: 画面の状態（いまの時刻、再生中か、見せているステップ、追従しているか）を、ここに 1 か所で持ち、paint が、状態からステップごとの状態を決めてから、部品ごとに描く（図、一覧、上の帯、下の時間の線）。
 // 会話の列は、見せているステップを替えたときに作り直し、時刻が進んだときは、出た出来事を足す。
-// 置き場: 図は左の欄に置き、欄に合わせて縮めるが、0.8 倍より小さくはせず、入らない分は欄の中を送る（名前を読める大きさに保つ。オーナーの決め）。拡大縮小の操作は無い。図の置き場と縮め方は、ここだけが知る。
+// 置き場: 図はページの上の帯に、縮めずに横の真ん中に置き、帯より広い分は帯の中を送る。どの幅でも同じ並び（オーナーの決め）。拡大縮小は、帯の中で、Ctrl（Mac は ⌘）を押しながらのホイールとピンチ、帯のボタンで、1〜3 倍。図の置き場と倍率は、ここだけが知る。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Item } from "../timeline";
 import { map } from "./map";
 import { make } from "./message";
-import { badge, clockOf, type Data, delivers, finished, followed, modeOf, PLAY, pace, type Run, spokenAt, stateText, toRun } from "./state";
+import { badge, clockOf, type Data, delivers, finished, followed, modeOf, note, PLAY, pace, type Run, spokenAt, stateText, toRun } from "./state";
 import { Thread } from "./thread";
 import { span, summary } from "./words";
 
@@ -24,10 +24,10 @@ const thread = new Thread(need<HTMLElement>("#thread"), need<HTMLElement>("#jump
 const newer = need<HTMLElement>("#newer");
 const lanes = need<HTMLElement>("#lanes");
 
-// ---- 図: 左の欄に置き、欄の幅に合わせて縮める（0.8 倍まで） ----
+// ---- 図: ページの上の帯に置く ----
 const figure = map(DATA.map, PLAY.flightMs);
-figure.svg.setAttribute("style", `min-width:${Math.round(figure.w * 0.8)}px;max-width:${figure.w}px`);
-need("#stage").append(figure.svg);
+const stage = need<HTMLElement>("#stage");
+stage.append(figure.svg);
 
 // ---- ステップ: 記録に、時刻から決まる状態と、一覧の行と、下の時間の線の棒を足した物 ----
 type View = Run & {
@@ -84,6 +84,7 @@ let hover: View | null = null; // 一覧の行か図の箱の上にマウスが�
 let follow = true;
 let paused = false; // Follow のまま、読み手が上へ戻して読んでいる間。ステップを移らない
 let holdUntil = 0; // 追っているステップが済んだ後、答えを見せている間の終わり（実時間）
+let zoom = 1; // 図の倍率
 
 // 選んだ・マウスが乗ったステップの印の class。一覧の行で使う（図の箱は、図の部品が同じ印を付ける）
 const lit = (n: View) => `${n === shown ? " sel" : ""}${n === hover ? " hot" : ""}`;
@@ -98,12 +99,57 @@ const show = (n: View) => {
   thread.toBottom();
   newer.hidden = true;
   for (const x of steps) x.bar?.classList.toggle("sel", x === n);
-  figure.box(n.id)?.scrollIntoView({ block: "nearest", inline: "nearest" }); // 図が欄に入らず送れるときは、見せているステップの箱を欄の中へ送る
+  figure.box(n.id)?.scrollIntoView({ block: "nearest", inline: "nearest" }); // 図が帯より広いか、拡大して帯に入らないときは、見せているステップの箱を帯の中へ送る
 };
+
+// ---- 図の倍率: 1〜3 倍。開いたときは 1 倍 ----
+const ZOOM = { min: 1, max: 3, step: 0.5 };
+const zooms = { out: need<HTMLButtonElement>("#zoomOut"), in: need<HTMLButtonElement>("#zoomIn"), reset: need<HTMLButtonElement>("#zoomReset") };
+const drawZoom = () => {
+  figure.zoom(zoom);
+  // 帯の高さは、1 倍の図の高さと余白まで: 拡大した分を、帯の高さに数えず（下の余白を、その分だけ詰める）、帯の中を送って見る
+  figure.svg.style.marginBottom = `${(1 - zoom) * figure.h}px`;
+  zooms.out.disabled = zoom <= ZOOM.min;
+  zooms.in.disabled = zoom >= ZOOM.max;
+  zooms.reset.disabled = zoom === 1;
+};
+// 倍率を z にする。画面の at にある図の点を、同じ所に残す
+const zoomTo = (z: number, at: { x: number; y: number }) => {
+  const next = Math.min(ZOOM.max, Math.max(ZOOM.min, z));
+  if (next === zoom) return;
+  const was = figure.svg.getBoundingClientRect();
+  const [fx, fy] = [(at.x - was.left) / zoom, (at.y - was.top) / zoom];
+  zoom = next;
+  drawZoom();
+  const now = figure.svg.getBoundingClientRect();
+  stage.scrollLeft += now.left + fx * zoom - at.x;
+  stage.scrollTop += now.top + fy * zoom - at.y;
+};
+// ボタンでは、見せているステップの箱を中心に変え（見せているステップが無ければ、帯の真ん中）、箱が帯の端からはみ出たら、帯の中へ送る（帯の端の近くの箱は、図の端より先へは送れないので、拡大すると端からはみ出た）
+const zoomBy = (z: number) => {
+  const box = shown === null ? undefined : figure.box(shown.id);
+  const r = (box ?? stage).getBoundingClientRect();
+  zoomTo(z, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  box?.scrollIntoView({ block: "nearest", inline: "nearest" });
+};
+zooms.in.onclick = () => zoomBy(zoom + ZOOM.step);
+zooms.out.onclick = () => zoomBy(zoom - ZOOM.step);
+zooms.reset.onclick = () => zoomBy(1);
+// Ctrl（⌘）を押しながらのホイールと、ピンチ（ブラウザでは ctrlKey 付きの wheel で届く）。押していないホイールは、ふつうのスクロールのまま
+stage.addEventListener(
+  "wheel",
+  (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    zoomTo(zoom * Math.exp(-e.deltaY / 400), { x: e.clientX, y: e.clientY });
+  },
+  { passive: false },
+);
+drawZoom();
 
 // ---- 図と一覧 ----
 const drawFigure = () => {
-  for (const n of steps) figure.paint(n.id, { mode: n.mode, sel: n === shown, hot: n === hover, badge: badge(n, T, clock, byId) });
+  for (const n of steps) figure.paint(n.id, { mode: n.mode, sel: n === shown, hot: n === hover, badge: badge(n, T, clock, byId), note: note(n, T, byId) });
 };
 const drawRoster = () => {
   for (const n of steps) {

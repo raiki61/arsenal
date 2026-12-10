@@ -1,6 +1,6 @@
 // 実行の再生のページの、図の部品。図のデータを受けて SVG を描き、ステップごとの状態を当て、出力が線を渡る札を動かす。ブラウザの中で動く。
 // 描く元は、流れの図が名前の箱の大きさで並べ直した配置（Figure の compact）。箱は白い地に名前、その下の行に経過の時間（待っている間は届いた入力の数）、左上に状態の点（オーナーが試作を見て決めた見た目）。
-// 置き場を知らない: 作った SVG を返し、どこに置くか、欄に合わせてどう縮めるか、欄の中をどう送るかは、使う側が決める。描く元を替えるときは、このファイル（と、図の決まりの MAP_STYLE）だけを直す。
+// 置き場を知らない: 作った SVG を返し、どこに置くか、何倍で描くか、置いた所の中をどう送るかは、使う側が決める。描く元を替えるときは、このファイル（と、図の決まりの MAP_STYLE）だけを直す。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Compact } from "../../figure/figure";
@@ -29,8 +29,8 @@ export const MAP_STYLE = [
   ".flight text{fill:#fff;font-size:12px;font-weight:700;text-anchor:middle}",
 ];
 
-// 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ、badge は名前の下の行の字（済んだ箱では出さない）
-export type Look = { mode: Mode; sel: boolean; hot: boolean; badge: string };
+// 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ、badge は名前の下の行の字（済んだ箱では出さない）、note は、マウスを乗せたときの説明で、名前の次の行に出す字（無ければ空）
+export type Look = { mode: Mode; sel: boolean; hot: boolean; badge: string; note: string };
 
 const shape = (name: string, attrs: Record<string, string | number>, parent?: Element) => {
   const n = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -49,34 +49,42 @@ const along = (points: Point[], d: number): Point => {
   return points.at(-1) ?? { x: 0, y: 0 };
 };
 
-// 図を描く。boxes は、ステップの id から、その箱（押す、マウスを乗せる、欄の中へ送るのに使う）。flightMs は、札が線を渡る時間（1×）
+// 図を描く。box は、ステップの id から、その箱（押す、マウスを乗せる、欄の中へ送るのに使う）。flightMs は、札が線を渡る時間（1×）。w と h は、1 倍の図の大きさ
 export function map(figure: Compact, flightMs: number) {
   const { w, h, boxes, edges } = figure;
   const mid = (b: { x: number; w: number }) => b.x + b.w / 2;
-  const svg = shape("svg", { id: "map", viewBox: `0 0 ${w} ${h}`, "font-family": FONT }) as SVGSVGElement;
+  const svg = shape("svg", { id: "map", viewBox: `0 0 ${w} ${h}`, width: w, height: h, "font-family": FONT }) as SVGSVGElement;
   shape("defs", {}, svg).innerHTML = DEFS;
   for (const e of edges) shape("path", { class: "edge", d: path(e.points), "marker-end": "url(#ar)" }, svg);
-  const drawn = new Map<string, { g: SVGGElement; sub: Element }>();
+  const drawn = new Map<string, { g: SVGGElement; title: Element; sub: Element }>();
   for (const b of boxes) {
     const g = shape("g", { class: "box wait", "data-step": b.id }, svg) as SVGGElement;
-    shape("title", {}, g).textContent = b.id;
+    const title = shape("title", {}, g);
+    title.textContent = b.id;
     shape("rect", { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8 }, g);
     shape("circle", { cx: b.x + 9, cy: b.y + 9, r: 3.5 }, g);
     shape("text", { class: "nm", x: mid(b), y: b.y + 18, "font-size": NAMEBOX.px }, g).textContent = b.id;
-    drawn.set(b.id, { g, sub: shape("text", { class: "sub", x: mid(b), y: b.y + 33 }, g) });
+    drawn.set(b.id, { g, title, sub: shape("text", { class: "sub", x: mid(b), y: b.y + 33 }, g) });
   }
   const flying = shape("g", { id: "flights" }, svg);
   let flights: { c: SVGGElement; points: Point[]; len: number; p: number }[] = [];
   return {
     svg,
     w,
+    h,
     box: (id: string) => drawn.get(id)?.g,
+    // 図を z 倍の大きさで描く。箱と線は、同じ配置を同じ倍率で描く（SVG の大きさだけを変え、中の座標は変えない）
+    zoom(z: number) {
+      svg.setAttribute("width", String(w * z));
+      svg.setAttribute("height", String(h * z));
+    },
     // 箱に状態を当てる
     paint(id: string, look: Look) {
       const at = drawn.get(id);
       if (at === undefined) return;
       at.g.setAttribute("class", `box ${look.mode}${look.sel ? " sel" : ""}${look.hot ? " hot" : ""}`);
       at.sub.textContent = look.mode === "done" ? "" : look.badge;
+      at.title.textContent = look.note === "" ? id : `${id}\n${look.note}`;
     },
     // 出力が、線の上を from から to へ渡る札を出す（線の折れ目は、データから引く）。線が無ければ出さない
     fly(from: string, to: string) {

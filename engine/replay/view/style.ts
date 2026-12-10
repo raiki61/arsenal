@@ -16,7 +16,7 @@ export const STYLE = [
   "*{box-sizing:border-box}",
   "html,body{margin:0;overflow:hidden}",
   `body{font-family:${FONT};color:var(--strong);background:var(--bg)}`,
-  "#app{position:fixed;inset:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);overflow:hidden}",
+  "#app{position:fixed;inset:0;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);overflow:hidden}",
   "header{display:flex;align-items:baseline;gap:14px;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line)}",
   "header .tag{font-size:10.5px;font-weight:700;letter-spacing:2.5px;color:var(--accent)}",
   // 上の帯: 名前は折り返さない。状態の欄は、入らなければ右に寄せて 2 行目へ送る（欄の中では切らない）
@@ -28,13 +28,15 @@ export const STYLE = [
   "#failure{background:#fef2f2;color:#b91c1c;font-size:12px;padding:5px 20px;border-bottom:1px solid #fecaca;white-space:pre-wrap}",
   "#failure:empty{padding:0;border:0}",
   "#main{display:grid;grid-template-columns:minmax(0,1fr) clamp(440px,64vw,1100px);min-height:0}",
-  // 左: 図と一覧を縦に並べる。どちらも中身の高さを取り、入らなければ、高さに応じて両方を縮めて、それぞれの中を送る（図は 120px より低くしない）
-  "#left{display:flex;flex-direction:column;min-width:0;min-height:0}",
-  "#stage{flex:0 1 auto;min-height:120px;overflow:auto;padding:12px;border-bottom:1px solid var(--line)}",
-  "#map{display:block;width:100%;height:auto;margin:0 auto}",
+  // 図の帯: ページの上の全幅。図は縮めずに横の真ん中に置く。帯の高さは、1 倍の図の高さと余白まで（拡大した分は、ページの中のスクリプトが、帯の高さに数えない）。図が帯より広いときと、拡大したときは、帯の中を送る
+  "#band{position:relative;min-width:0;border-bottom:1px solid var(--line)}",
+  "#stage{overflow:auto;padding:12px}",
+  "#map{display:block;margin:0 auto}",
+  // 拡大縮小のボタン: 帯の右上に縦に重ねる（帯の中を送っても動かない。縦に並べて、図の横の幅を取らない）
+  "#zoom{position:absolute;top:8px;right:12px;display:flex;flex-direction:column;gap:4px}",
   // 図の部品の決まり（図の部品が持つ）
   ...MAP_STYLE,
-  "#roster{flex:1 1 auto;min-height:0;overflow:auto;padding:6px 8px;background:#fff;container:roster/inline-size}",
+  "#roster{min-height:0;overflow:auto;padding:6px 8px;background:#fff;container:roster/inline-size}",
   ".row{display:grid;gap:8px;align-items:baseline;border-radius:7px;cursor:pointer;font-size:12px;padding:4px 8px;grid-template-columns:10px 118px minmax(0,1fr) auto}",
   ".row:hover,.row.hot{background:var(--soft)}",
   ".row:focus-visible{outline:2px solid #6366f1}",
