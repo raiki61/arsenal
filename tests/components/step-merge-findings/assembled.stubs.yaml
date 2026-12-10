@@ -3,7 +3,7 @@ run: { groups: [] }
 fixture:
   expect: completed
   reached: [assemble, run]
-  inputs: { input: "## information-designer\nstub findings" }
+  inputs: { input: '{"findings":[]}' }
   resolved-text-contains:
     run: "# 束ねる手順"
 exec-code: true

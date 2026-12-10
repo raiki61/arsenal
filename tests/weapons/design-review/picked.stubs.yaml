@@ -1,6 +1,6 @@
 # 撮る所と AI のノードを差し替え、直す物を選ぶスクリプトを実際に動かす。目ごとの出力と束ねが、選ぶスクリプトの入力の JSON として読める形で届き、
 # 2 つの目が言った high のまとまりが直す物に、1 つの目だけの medium が残りに入る。目の入力に、画像と見る物が届く。
-# UX の役が返した場面は、文をファイルに書くスクリプトを実際に動かして書き、そのパスが UX の目の入力に届く。
+# 目ごとの指摘は、番号を付けるスクリプトを実際に動かして、目の名前と番号付きで束ねに届く。UX の役が返した場面は、文をファイルに書くスクリプトを実際に動かして書き、そのパスが UX の目の入力に届く。
 shoot: { images: [{ scene: top, path: /artifacts/shoot/top.png }] }
 information-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 information-designer__run:
@@ -38,9 +38,9 @@ merge__run:
 fixture:
   expect: completed
   inputs: { page: /work/page.html, scenes: /work/scenes.json }
-  reached: [shoot, information-designer__run, ux-scenes__run, save-ux-scenes, shoot-ux, ux-designer__run, merge__run, pick]
+  reached: [shoot, information-designer__run, number, ux-scenes__run, save-ux-scenes, shoot-ux, ux-designer__run, merge__run, pick]
   resolved-text-contains:
     information-designer__run: "## 画像\n{\"images\":[{\"scene\":\"top\",\"path\":\"/artifacts/shoot/top.png\"}]}\n\n## 見る物\n/work/page.html\n"
-    merge__run: "## typographer\n{\"status\":\"done\""
+    merge__run: '{"findings":[{"lens":"information-designer","index":0,"severity":"high"'
     ux-designer__run: "/save/ux-scenes.json\n\n## 動かした場面の画像\n{\"images\":[{\"scene\":\"play\",\"path\":\"/artifacts/shoot/ux/play.png\"}]}"
 exec-code: true

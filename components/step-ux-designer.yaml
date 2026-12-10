@@ -59,6 +59,11 @@ nodes:
                   pattern: "^[^\\n]*$",
                   description: "The concrete change (sizes, colours, spacing, structure, what to remove), in English on one line; or the constraint that stops the change.",
                 }
-              basis: { type: string, enum: [ran, inferred], description: "ran when seen on an image of a scene where the page was operated; inferred when read from the page source or a still image." }
+              basis:
+                {
+                  type: string,
+                  enum: [ran, inferred],
+                  description: "ran when seen on an image or a measured value of a scene where the page was operated; inferred when read from the page source or a still image.",
+                }
             required: [severity, scene, where, problem, change, basis]
       required: [status, reason, scope, findings]

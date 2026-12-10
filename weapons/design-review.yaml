@@ -2,7 +2,7 @@
 # 読むだけで、見る物のファイルを書き換えない。画像は実行ごとのフォルダに置く。外へ出す操作はしない（開発ルール 3.5）。
 # 入力は、見る物と場面の一覧などの実物だけで、単独で起動できる（開発ルール 3.4）。
 # 目は、このワークフローの中に直に並べる（include:）。束ねは目ごとの出力を読み、直す物の選びは目ごとの出力と束ねの両方を読むので、同じ実行の中に置く。
-# 役を足す・減らすときは、役の部品とステップを足し引きし、ここで目のノードと、束ねと選びの with: の行を足し引きする。
+# 役を足す・減らすときは、役の部品とステップを足し引きし、ここで目のノードと、number の対応表と depends_on を足し引きする。
 # 役ごとに、渡す物が違う。止まった画像を見る役は画像だけを受け取る。UX の役は、動かす場面を自分で決め（ux-scenes）、スクリプトがその場面でページを動かして撮った画像も受け取る。
 # AI にはコマンドを打たせず、ページを動かすのは撮るスクリプトにする（方式設計書の 2.8、最小の権限）。AI が返した場面は、スクリプトのノードがファイルに書いて渡す（開発ルール 2.2）。
 # 束ねた後の重さ（一番重い指摘に合わせる）、言った目の数、直す物、終わりかは、AI ではなくスクリプトが決める（開発ルール 5.2）。
@@ -34,7 +34,7 @@ nodes:
       properties:
         images:
           type: array
-          items: { type: object, properties: { scene: { type: string }, path: { type: string }, error: { type: string } }, required: [scene, path] }
+          items: { type: object, properties: { scene: { type: string }, path: { type: string }, result: {}, error: { type: string } }, required: [scene, path] }
       required: [images]
 
   - id: information-designer
@@ -95,7 +95,7 @@ nodes:
       properties:
         images:
           type: array
-          items: { type: object, properties: { scene: { type: string }, path: { type: string }, error: { type: string } }, required: [scene, path] }
+          items: { type: object, properties: { scene: { type: string }, path: { type: string }, result: {}, error: { type: string } }, required: [scene, path] }
       required: [images]
   - id: ux-designer
     include: step-ux-designer
@@ -117,35 +117,29 @@ nodes:
         ## 制約
         $INPUTS.constraints
 
-  - id: merge
-    include: step-merge-findings
+  # 目ごとの出力の対応表は、ここに 1 回だけ書き、番号を付ける所と選ぶ所が同じ物を読む（&lenses）。役を足し引きしたら、この表と depends_on を直す。
+  - id: number
+    script: number-findings
+    runtime: bun
     depends_on: [information-designer, typographer, consistency-designer, first-time-user, ux-designer]
     with:
-      input: |
-        ## information-designer
-        $information-designer.output
+      lenses: &lenses >-
+        {"information-designer": $information-designer.output, "typographer": $typographer.output,
+        "consistency-designer": $consistency-designer.output, "first-time-user": $first-time-user.output, "ux-designer": $ux-designer.output}
+    output_format: { type: object, properties: { findings: { type: array, items: { type: object } } }, required: [findings] }
 
-        ## typographer
-        $typographer.output
-
-        ## consistency-designer
-        $consistency-designer.output
-
-        ## first-time-user
-        $first-time-user.output
-
-        ## ux-designer
-        $ux-designer.output
+  - id: merge
+    include: step-merge-findings
+    depends_on: [number]
+    with: { input: $number.output }
 
   - id: pick
     script: pick-fixes
     runtime: bun
-    depends_on: [merge]
+    depends_on: [merge, number]
     with:
       groups: $merge.output
-      lenses: >-
-        {"information-designer": $information-designer.output, "typographer": $typographer.output,
-        "consistency-designer": $consistency-designer.output, "first-time-user": $first-time-user.output, "ux-designer": $ux-designer.output}
+      lenses: *lenses
     output_format:
       type: object
       properties:

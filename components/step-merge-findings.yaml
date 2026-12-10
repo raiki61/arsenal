@@ -3,7 +3,7 @@
 name: step-merge-findings
 description: One merging step. Groups the findings of several lenses that name the same problem at the same place. Does not judge or grade them. Reads only; changes no file.
 inputs:
-  input: { description: "The findings of each lens, each lens under a heading with its name." }
+  input: { description: "The findings of all lenses, each with the name of its lens and its index within that lens." }
 returns: run
 nodes:
   - id: assemble
@@ -32,7 +32,7 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 指摘は写させず、目の名前と、その目の findings の番号で指させる。写すと、重さなどの値を AI が書き換えうるため。
+    # 指摘は写させず、入力で指摘に付いた目の名前と番号で指させる。写すと、重さなどの値を AI が書き換えうるため。
     output_format:
       type: object
       properties:
@@ -51,8 +51,8 @@ nodes:
                 items:
                   type: object
                   properties:
-                    lens: { type: string, description: "The name of the lens, as in the heading of the input." }
-                    index: { type: integer, minimum: 0, description: "The position of the finding in that lens's findings array, counting from 0." }
+                    lens: { type: string, description: "The lens name given with the finding." }
+                    index: { type: integer, minimum: 0, description: "The index given with the finding." }
                   required: [lens, index]
             required: [key, problem, members]
       required: [groups]
