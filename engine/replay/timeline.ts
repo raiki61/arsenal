@@ -134,16 +134,18 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   const changedAfter = "the definition changed after the run";
   const call = figure.frames[0];
   if (call !== undefined) throw new Error(`${run.workflow_name}: node ${call.id} calls another workflow; replaying a run with such a node is not supported yet`);
-  const steps = new Map<string, Step>(); // 図の箱の id ごとの、いまの出来事と状態。定義の順
-  const owner = new Map<string, { box: string; node: NonNullable<Box["work"]>["nodes"][number]; final: boolean }>(); // 記録のノードの名前と、そのノードと、それが属する図の箱の id。final は、箱の済みを決めるノード
+  const slots: { step: Step }[] = []; // 図の箱ごとの、いまの出来事と状態。定義の順。状態が替わったら、step を替える
+  const owner = new Map<string, { slot: { step: Step }; node: NonNullable<Box["work"]>["nodes"][number]; final: boolean }>(); // 記録のノードの名前と、そのノードと、それが属する図の箱。final は、箱の済みを決めるノード
   const ids = new Set(figure.boxes.flatMap((box) => (box.work === undefined ? [] : [box.id]))); // ワークフローのノードの箱（入口と返す物の札は、work を持たない）
   for (const box of figure.boxes) {
     if (box.work === undefined) continue;
     const { exit, nodes } = box.work;
     // 依存は、ほかの箱から入る線（入口の札からの線は除く）。種類は、中に AI のノードがあれば AI のステップ
     const deps = [...new Set(figure.edges.flatMap((edge) => (edge.to === box.id && ids.has(edge.from) ? [edge.from] : [])))];
-    steps.set(box.id, { id: box.id, deps, kind: nodes.some((node) => node.ai !== undefined) ? "agent" : "exec", state: "waiting", items: [] });
-    for (const node of nodes) owner.set(node.name, { box: box.id, node, final: node.name === exit });
+    const step: Step = { id: box.id, deps, kind: nodes.some((node) => node.ai !== undefined) ? "agent" : "exec", state: "waiting", items: [] };
+    const slot = { step };
+    slots.push(slot);
+    for (const node of nodes) owner.set(node.name, { slot, node, final: node.name === exit });
   }
   // ノードごとの出力を、1 度だけ読んだ形。text は全文、value は JSON として読んだ値（読めなければ undefined）、truncated は記録の側で切れた印。出力の無いノードは入れない
   type Output = { text: string; value: unknown; truncated?: true };
@@ -184,7 +186,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   const starts = new Map<string, number>();
   for (const node of run.nodes) {
     const at = owner.get(node.nodeId);
-    if (at !== undefined) named.add(at.box);
+    if (at !== undefined) named.add(at.slot.step.id);
   }
   for (const row of rows) {
     const t = Date.parse(row.ts) - start;
@@ -195,12 +197,14 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     const at = owner.get(row.step);
     if (at === undefined) throw new Error(`the run's records name node ${row.step}, which the current definition (${file}) does not have; ${changedAfter}`);
     if (row.nested) throw new Error(`node ${row.step} ran in a loop or a fan-out; replaying those is not supported yet`);
-    named.add(at.box);
-    const step = steps.get(at.box);
-    if (step === undefined) continue; // owner の箱は、どれも steps にある
+    const { slot } = at;
+    const { step } = slot;
+    named.add(step.id);
     // 箱の状態を替える。出来事の並び（items）は、同じ物を引き継ぐ
     const { id: box, deps, kind, items } = step;
-    const become = (next: { state: "running" | "skipped"; from: number } | { state: "done" | "failed"; from: number; to: number }) => steps.set(box, { id: box, deps, kind, items, ...next });
+    const become = (next: { state: "running" | "skipped"; from: number } | { state: "done" | "failed"; from: number; to: number }) => {
+      slot.step = { id: box, deps, kind, items, ...next };
+    };
     const from = step.state === "waiting" ? t : step.from;
     const push = (item: Item) => items.push(item);
     if (row.type === "node_start") {
@@ -240,7 +244,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   }
   // 済んだ実行では、定義のノードはどれも、動いたか飛ばされたかで記録に残る。どちらにも無いノードは、実行の後で足された物
   if (run.status === "completed")
-    for (const id of steps.keys()) if (!named.has(id)) throw new Error(`the current definition (${file}) has node ${id}, which the run's records do not name; ${changedAfter}`);
+    for (const { step } of slots) if (!named.has(step.id)) throw new Error(`the current definition (${file}) has node ${step.id}, which the run's records do not name; ${changedAfter}`);
 
   // AI のツールの出来事 1 つを、箱の出来事にする。ツールの名前と引数は、AI ごとの読み替え（claude）を通して読む。
   function event(path: string, e: Record<string, unknown>, t: number, items: Item[]) {
@@ -300,7 +304,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     }
     return { ...step, items: out };
   };
-  return { workflow: run.workflow_name, run: id, status: run.status, started, total, cost, failure, steps: [...steps.values()].map(quiet) };
+  return { workflow: run.workflow_name, run: id, status: run.status, started, total, cost, failure, steps: slots.map((slot) => quiet(slot.step)) };
 }
 
 // 値の記号 1 つの中身。文字の値は、JSON として読めて形があれば形のある値に、ほかは文のまま。文字でない値は、形のある値。value は、文字の値を JSON として読んだ物（読んだ物があれば渡す）。

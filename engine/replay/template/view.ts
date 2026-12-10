@@ -3,13 +3,13 @@
 // 会話の列は、見せているステップを替えたときに作り直し、時刻が進んだときは、出た出来事を足す（arrive）。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
-import type { Stage } from "../../figure/stage";
+import type { Item } from "../timeline";
 import { lanes } from "./lanes";
 import { map } from "./map";
 import { make } from "./message";
 import type { Arrival, Played, Player } from "./player";
 import { roster } from "./roster";
-import { arrived, followState, over, pill, playLabel, spokenAt, stateText } from "./state";
+import { arrived, type Data, followState, over, pill, playLabel, spokenAt, stateText } from "./state";
 import { Thread } from "./thread";
 import { notYet } from "./words";
 
@@ -28,7 +28,7 @@ const FOLLOW = {
 // 部品を置く。on は、読み手の操作を受ける物: pick は、図の箱か一覧の行でステップを選んだとき（byMouse は、マウスで押したか）、hover は、マウスが乗ったときと離れたとき、seek は、時間の線を押した所の縮めた時刻、follow は、まだ何も出ていないステップの「Follow the run」を押したとき
 export function view(
   player: Player,
-  data: { figure: Stage; total: number; cost?: number },
+  data: Data,
   clock: (ms: number) => string,
   on: { pick: (n: Played, byMouse: boolean) => void; hover: (n: Played | null) => void; seek: (v: number) => void; follow: () => void },
 ) {
@@ -41,9 +41,10 @@ export function view(
     if (n !== null) on.pick(n, byMouse);
   };
   const hover = (id: string | null) => on.hover(player.find(id));
+  const { timeline } = data;
   const figure = map(need<HTMLElement>("#stage"), data.figure, ids, { pick: (id) => pick(id, false), hover });
   const rows = roster(need<HTMLElement>("#roster"), ids, { pick, hover });
-  const line = lanes({ lanes: need("#lanes"), past: need("#past"), headline: need("#headline"), clock: need("#clock") }, player.steps, player.paced, data.total, clock, on.seek);
+  const line = lanes({ lanes: need("#lanes"), past: need("#past"), headline: need("#headline"), clock: need("#clock") }, player.steps, player.paced, timeline.total, clock, on.seek);
   const out = { state: need("#tState"), live: need("#live"), cost: need("#cost"), name: need("#tName") };
   const buttons = {
     play: need<HTMLButtonElement>("#play"),
@@ -57,11 +58,12 @@ export function view(
   // 図の欄に使える大きさ: 左の欄の幅と、左の欄の高さから一覧の行の高さと、一覧の上下の余白と線の分（試作の値）を引いた物
   const room = () => ({ w: left.clientWidth, h: left.clientHeight - rows.height() - 14 });
 
-  // n の i 番目に出た出来事を、会話の列に足す
-  const put = (n: Played, i: number, fresh: boolean) =>
+  // n の i 番目に出た出来事 it を、会話の列に足す
+  const put = (n: Played, i: number, it: Item, fresh: boolean) =>
     thread.put(
       n,
-      i,
+      it,
+      n.seen[i - 1],
       fresh,
       player.receivers(n).map((x) => x.id),
     );
@@ -70,7 +72,7 @@ export function view(
     player.shown = n;
     thread.clear();
     out.name.textContent = n.id;
-    for (let i = 0; i < n.seen.length; i++) put(n, i, false);
+    for (const [i, it] of n.seen.entries()) put(n, i, it, false);
     if (n.seen.length === 0) {
       const h = make("div", "hint");
       h.append(notYet(n.id, "from" in n ? n.from : undefined, arrived(n, player.T, player.byId), n.deps.length, clock));
@@ -91,8 +93,8 @@ export function view(
     if ((it.k === "answer" || it.k === "out") && fresh && player.playing) for (const to of player.receivers(n)) figure.fly(n.id, to.id);
     if (player.shown !== n) return;
     const was = thread.pinned;
-    const node = put(n, i, fresh);
-    if (was && player.follow && fresh && it.k === "answer" && node !== undefined) {
+    const node = put(n, i, it, fresh);
+    if (was && player.follow && fresh && it.k === "answer") {
       thread.align(node);
       thread.flash(node);
     } else if (was) thread.toBottom();
@@ -100,7 +102,7 @@ export function view(
   };
 
   const drawFollow = () => {
-    const st = followState(player.T, data.total, player.follow, player.paused);
+    const st = followState(player.T, timeline.total, player.follow, player.paused);
     buttons.follow.disabled = st === "over";
     buttons.follow.className = `b${st === "on" || st === "paused" ? ` ${st}` : ""}`;
     [buttons.follow.textContent, buttons.follow.title] = FOLLOW[st];
@@ -111,7 +113,7 @@ export function view(
     out.state.textContent =
       shown === null ? "" : `${stateText(shown, T, clock)}${!player.playing && shown.items.some((it) => it.t > T) ? `  ·  paused at +${clock(T)}, later messages not shown yet` : ""}`;
     out.live.textContent = String(player.steps.filter((n) => n.mode === "run").length);
-    out.cost.textContent = data.cost !== undefined && T >= data.total ? `$${data.cost.toFixed(2)}` : "—";
+    out.cost.textContent = timeline.cost !== undefined && T >= timeline.total ? `$${timeline.cost.toFixed(2)}` : "—";
     thread.retime(T);
     drawFollow();
   };

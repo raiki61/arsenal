@@ -8,13 +8,11 @@ import { disc, GROUPS, type Jump, make, render } from "./message";
 import type { Dir } from "./state";
 import { lull } from "./words";
 
-type Seen = Step & { seen: Item[] };
-
 export class Thread {
   private rows = new Map<string, { row: HTMLElement; items: HTMLElement }>(); // 飛び先の一覧の組の行
   private agents = new Map<string, HTMLElement>(); // サブエージェントの番号と、その札
   private targets = new WeakMap<Element, Element>(); // 飛び先の一覧の札と、その飛び先。いま読んでいる所の札を探すのに使う
-  private lulls: { node: HTMLElement; n: Seen; it: Extract<Item, { k: "wait" }> }[] = [];
+  private lulls: { node: HTMLElement; n: Step; it: Extract<Item, { k: "wait" }> }[] = [];
   private tools: HTMLElement | null = null; // 続く道具の行をまとめる表
   private hinted: HTMLElement | null = null; // まだ何も出ていないステップの、列の真ん中の 1 行
   private lock = Number.NEGATIVE_INFINITY; // 飛び先の札を押した時刻（実時間）。押した札の印を、送った後のスクロールで動かさない間の始まり
@@ -113,11 +111,8 @@ export class Thread {
     this.lastMsg = undefined;
     this.answerAt = undefined;
   }
-  // n の i 番目に出た出来事を、列に足す。fresh は、いま出た物（出てくる動きを付ける）。to は、答えか出力を渡した先、delivers は、渡したか
-  put(n: Seen, i: number, fresh: boolean, to: string[]) {
-    const it = n.seen[i];
-    if (it === undefined) return undefined;
-    const prev = n.seen[i - 1];
+  // n の出来事 it を、列に足す。prev は、同じステップの 1 つ前に出た出来事。fresh は、いま出た物（出てくる動きを付ける）。to は、答えか出力を渡した先（渡していなければ空）
+  put(n: Step, it: Item, prev: Item | undefined, fresh: boolean, to: string[]) {
     const d = render(n, it, { to, clock: this.clock, prev });
     const add = (node: HTMLElement) => {
       if (fresh) node.classList.add("new");

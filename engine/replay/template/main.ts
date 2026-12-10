@@ -23,17 +23,19 @@ const pick = (n: Played, byMouse: boolean) => {
   page.thread.here();
   if (byMouse) column.focus({ preventScroll: true });
 };
-const page = view(player, { figure: DATA.figure, total: TL.total, ...(TL.cost === undefined ? {} : { cost: TL.cost }) }, clockOf(TL.total), {
+// 読み手が Follow を入れる（Follow のボタンか、まだ何も出ていないステップの「Follow the run」）
+const followAgain = () => {
+  player.setFollow(true);
+  page.paint();
+};
+const page = view(player, DATA, clockOf(TL.total), {
   pick,
   hover: (n) => {
     player.hover = n;
     page.paint();
   },
   seek: (v) => seek(v, false),
-  follow: () => {
-    player.setFollow(true);
-    page.paint();
-  },
+  follow: followAgain,
 });
 const { thread, newer, buttons } = page;
 const column = thread.column;
@@ -104,14 +106,14 @@ const step = (dir: Dir) => {
 };
 for (const { dir, b } of buttons.moves) b.onclick = () => step(dir);
 buttons.follow.onclick = () => {
-  if (player.follow && !player.paused) player.setFollow(false);
-  else {
-    player.setFollow(true);
+  if (player.follow && !player.paused) {
+    player.setFollow(false);
     page.paint();
-    thread.toBottom();
-    newer.hidden = true;
+    return;
   }
-  page.paint();
+  followAgain();
+  thread.toBottom();
+  newer.hidden = true;
 };
 const speeds = [...document.querySelectorAll<HTMLElement>("[data-sp]")];
 for (const b of speeds)
