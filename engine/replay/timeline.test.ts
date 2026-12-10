@@ -243,6 +243,12 @@ const STOPS: { name: string; define?: () => void; rows: Line[]; status?: string;
     rows: rows([]),
     error: "the current definition (weapons/w.yaml) has node added, which the run's records do not name",
   },
+  {
+    name: "済んだ実行の記録に無い、取り込んだステップの中のノード",
+    define: () => put("components/step-a.yaml", `${readFileSync(join(repo, "components/step-a.yaml"), "utf8")}  - id: later\n    depends_on: [run]\n    script: later\n`),
+    rows: rows([]),
+    error: "the current definition (weapons/w.yaml) has node look__later, which the run's records do not name",
+  },
 ];
 for (const stop of STOPS)
   test(`黙って落とさずに止める: ${stop.name}`, async () => {

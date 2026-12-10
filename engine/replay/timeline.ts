@@ -176,14 +176,11 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   let total = 0;
   let cost: number | undefined;
   let failure: string | undefined;
-  const named = new Set<string>(); // 記録（行か、実行の要約のノード）が名指した箱の id
+  const named = new Set<string>(); // 記録（行か、実行の要約のノード）が名指したノード
   const calls = new Map<string, string[]>(); // 記録のノードごとの、動いているサブエージェント（頼みの呼び出しの id）
   const sole = new Set<string>(); // 返るまで、頼んだ AI が待つサブエージェント。その間のツールの呼び出しは、そのサブエージェントの物
   const starts = new Map<string, number>();
-  for (const node of run.nodes) {
-    const at = owner.get(node.nodeId);
-    if (at !== undefined) named.add(at.slot.step.id);
-  }
+  for (const node of run.nodes) named.add(node.nodeId);
   // 箱の状態を替える。出来事の並び（items）は、同じ物を引き継ぐ
   const change = (slot: { step: Step }, next: Exclude<Times, { state: "waiting" }>) => {
     const { id, deps, kind, items } = slot.step;
@@ -201,7 +198,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     const { slot } = at;
     const { step } = slot;
     const { id: box, items } = step;
-    named.add(box);
+    named.add(row.step);
     const from = step.state === "waiting" ? t : step.from;
     const push = (item: Item) => items.push(item);
     if (row.type === "node_start") {
@@ -239,9 +236,9 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
       event(row.step, row.event, t, items);
     }
   }
-  // 済んだ実行では、定義のノードはどれも、動いたか飛ばされたかで記録に残る。どちらにも無いノードは、実行の後で足された物
+  // 済んだ実行では、定義のノードはどれも、動いたか飛ばされたかで記録に残る。どちらにも無いノードは、実行の後で足された物（取り込んだステップの中に足されたノードも。箱で見ると、足された返すノードを待って、箱が済まないままになる）
   if (run.status === "completed")
-    for (const { step } of slots) if (!named.has(step.id)) throw new Error(`the current definition (${file}) has node ${step.id}, which the run's records do not name; ${changedAfter}`);
+    for (const name of owner.keys()) if (!named.has(name)) throw new Error(`the current definition (${file}) has node ${name}, which the run's records do not name; ${changedAfter}`);
 
   // AI のツールの出来事 1 つを、箱の出来事にする。ツールの名前と引数は、AI ごとの読み替え（claude）を通して読む。
   function event(path: string, e: Record<string, unknown>, t: number, items: Item[]) {
