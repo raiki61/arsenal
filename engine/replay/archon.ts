@@ -1,0 +1,110 @@
+// 実行の再生の、Archon の出力を読む所。Archon の版が変わって、読む物の形が変わったら、直すのはここだけにする（方式設計書 2.8 と 1.3）。
+// 読む物は 2 つ: 実行の要約（archon workflow get <run-id> --json --verbose。ノードごとの出力の全文と、切れたかの印）と、
+// 実行の記録（archon workflow logs <run-id>。JSON の行。ノードの始まりと終わり、AI の発言、ツール、サブエージェント）。
+// どちらも、ここ（readRun、readRows とその中の readEvent）で 1 回だけ読み、読む欄の形を確かめた型（Run、Row）にする。形が違えば、Archon の出力が変わったとして止める（開発ルールの参考資料 8）。
+// 型の欄の名前と、行の種類の名前は、Archon v0.18.0 の物のまま。Archon が名前を替えたら、ここで今の名前に読み替え、出来事の並びを組む所（timeline.ts）は直さない。
+// 止めるときは、英語の文で Stop を投げる（再生を使う人の画面に出る）。
+// 入れた日: 2026-12-10（2026-12-11 に timeline.ts から分けた）
+// 外す条件: replay.ts の頭と同じ。
+import { isObj, parse } from "../common/json";
+import { Stop } from "../common/stop";
+
+// 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 31）。
+// status は、実行の状態（Archon の文書 reference/cli.md の workflow status に書かれた 6 つ）。
+const STATUSES = ["pending", "running", "paused", "completed", "failed", "cancelled"] as const;
+export type Run = { workflow_name: string; status: (typeof STATUSES)[number]; inputs?: Record<string, unknown>; nodes: RunNode[] };
+// output は、ノードの出力の全文と、記録の側で切れたか（Archon の印 outputTruncated）。出力の無いノードは持たない。
+export type RunNode = { nodeId: string; output?: { text: string; truncated?: true } };
+// 実行の記録の 1 行のうち、読む所。event は、AI のツール（プロバイダー）の出来事のうち、読む物（Event）。
+// nested は、繰り返しか fan-out の中の行（execution.invocation の loopPath か fanOutPath が空でない）。
+// origin は、AI のノードの会話の始まり方（execution.binding.sessionOrigin。Archon の文書 reference/node-execution.md に書かれた 3 つ）。記録に無ければ省く。
+// type は、読む種類の行の種類。ほかの種類の行は other にする（比べる字を書き誤ると、型で分かる）。
+const TYPES = ["workflow_start", "workflow_complete", "workflow_error", "node_start", "node_complete", "node_error", "node_skipped", "exec_output", "provider_event"] as const;
+const ORIGINS = ["fresh", "resumed", "resume-failed-cold"] as const;
+export type Row = { type: (typeof TYPES)[number] | "other"; ts: string; step?: string; error?: string; cause?: unknown; cost_usd?: number; nested: boolean; origin?: Origin; event?: Event };
+export type Origin = (typeof ORIGINS)[number];
+const among = <T extends string>(list: readonly T[], x: unknown): x is T => list.includes(x as T);
+// AI のツールの出来事のうち、読む物。Archon は、出来事を Archon の決めた種類（tool_call など）で渡す（Archon の文書 reference/cli.md の workflow logs。欄は、検証記録の検証 31 で確かめた物）。
+// call はツールの呼び出し（raw は引数。名前と引数の欄は AI のツールの物のままなので、下の claude が読み替える）、failed はツールの失敗、said は発言、warning は注意、
+// sub はサブエージェント（id は、頼んだ呼び出しの id。running の last は、サブエージェントが直前に呼んだツールの名前で、記録に無いこともある）。
+export type Event =
+  | { k: "call"; id: string; name: string; raw: Record<string, unknown> }
+  | { k: "failed"; output: string }
+  | { k: "said"; text: string }
+  | { k: "warning"; code: string; message: string }
+  | { k: "sub"; id: string; status: "started" }
+  | { k: "sub"; id: string; status: "running"; last?: string }
+  | { k: "sub"; id: string; status: "completed"; summary: string };
+
+const changed = (what: string) => new Stop(`Archon's output changed (${what}); the replay cannot read it. Check that Archon is the version in ARCHON_VERSION`);
+const json = (text: string, what: string): unknown => {
+  const x = parse(text);
+  if (x === undefined) throw changed(`${what} is not JSON`);
+  return x;
+};
+// workflow get <run-id> --json --verbose
+export function readRun(text: string): Run {
+  const x = json(text, "workflow get");
+  if (!isObj(x) || typeof x.workflow_name !== "string" || !among(STATUSES, x.status) || !Array.isArray(x.nodes)) throw changed("workflow get has no workflow_name, known status or nodes");
+  const nodes = x.nodes.map((n): RunNode => {
+    if (!isObj(n) || typeof n.nodeId !== "string" || (n.output !== undefined && typeof n.output !== "string")) throw changed("a node of workflow get has no nodeId, or an output that is not text");
+    return { nodeId: n.nodeId, ...(typeof n.output === "string" ? { output: { text: n.output, ...(n.outputTruncated === true ? { truncated: true as const } : {}) } } : {}) };
+  });
+  const inputs = isObj(x.metadata) && isObj(x.metadata.inputs) ? x.metadata.inputs : undefined;
+  return { workflow_name: x.workflow_name, status: x.status, ...(inputs === undefined ? {} : { inputs }), nodes };
+}
+// workflow logs <run-id>。行は足されることがあるので、知らない種類の行は読まずに通す（Archon の文書 reference/cli.md の workflow logs）。始まりの行の無い記録は、読めない。
+// provider_event の行より前の形の記録（AI の出来事が、ステップの無い assistant と tool の行にある。同じ文書）は、ステップの出来事を引けないので止める。
+export function readRows(text: string): Row[] {
+  const rows = text
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line): Row => {
+      const x = json(line, "a line of workflow logs");
+      if (!isObj(x) || typeof x.type !== "string" || typeof x.ts !== "string" || Number.isNaN(Date.parse(x.ts))) throw changed("a line of workflow logs has no type or ts");
+      if (x.step !== undefined && typeof x.step !== "string") throw changed("a line of workflow logs has a step that is not text");
+      if (x.type === "assistant" || x.type === "tool") throw new Stop("this run was recorded before Archon wrote provider_event lines, so the replay cannot tell which step each AI event belongs to");
+      const invocation = isObj(x.execution) && isObj(x.execution.invocation) ? x.execution.invocation : {};
+      const origin = isObj(x.execution) && isObj(x.execution.binding) ? x.execution.binding.sessionOrigin : undefined;
+      if (origin !== undefined && !among(ORIGINS, origin)) throw changed("a line of workflow logs has an unknown sessionOrigin");
+      const event = x.type === "provider_event" ? readEvent(x.event) : undefined;
+      return {
+        type: among(TYPES, x.type) ? x.type : "other",
+        ts: x.ts,
+        ...(typeof x.step === "string" ? { step: x.step } : {}),
+        ...(typeof x.error === "string" ? { error: x.error } : {}),
+        ...(x.cause !== undefined ? { cause: x.cause } : {}),
+        ...(typeof x.cost_usd === "number" ? { cost_usd: x.cost_usd } : {}),
+        nested: someIn(invocation.loopPath) || someIn(invocation.fanOutPath),
+        ...(origin === undefined ? {} : { origin }),
+        ...(event === undefined ? {} : { event }),
+      };
+    });
+  if (rows[0]?.type !== "workflow_start") throw changed("workflow logs does not begin with workflow_start");
+  return rows;
+}
+// 中身のある並びか
+const someIn = (y: unknown) => Array.isArray(y) && y.length > 0;
+// provider_event の行の event。読む種類の出来事で、要る欄が無ければ止める。知らない種類と、読まない状態（ツールの済んだ知らせなど）と、頼みの呼び出しから始まっていないサブタスクは、undefined（読まずに通す）。
+export function readEvent(e: unknown): Event | undefined {
+  if (!isObj(e) || typeof e.type !== "string") throw changed("a provider_event has no event type");
+  const { type } = e;
+  const str = (key: string) => {
+    const value = e[key];
+    if (typeof value !== "string") throw changed(`a ${type} event has no ${key}`);
+    return value;
+  };
+  if (type === "tool_call") {
+    if (!isObj(e.rawInput)) throw changed("a tool_call event has no rawInput");
+    return { k: "call", id: str("toolCallId"), name: str("name"), raw: e.rawInput };
+  }
+  if (type === "tool_call_update") return e.status === "failed" ? { k: "failed", output: str("output") } : undefined;
+  if (type === "agent_message_chunk") return { k: "said", text: str("text") };
+  if (type === "warning") return { k: "warning", code: str("code"), message: str("message") };
+  if (type !== "subtask" || typeof e.parentToolCallId !== "string") return undefined;
+  const id = e.parentToolCallId;
+  if (e.status === "started") return { k: "sub", id, status: "started" };
+  if (e.status === "running") return { k: "sub", id, status: "running", ...(typeof e.lastToolName === "string" ? { last: e.lastToolName } : {}) };
+  if (e.status === "completed") return { k: "sub", id, status: "completed", summary: str("summary") };
+  return undefined;
+}

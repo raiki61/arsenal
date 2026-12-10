@@ -1,7 +1,7 @@
 // 実行の再生の入口。実行 ID を受け取り、その実行を流れの図の上で再生する 1 枚の HTML を、標準出力に書く。
 // 使い方: bun engine/replay/replay.ts <run-id> > replay.html（置き場所は、使う人が決める。実行ごとの物なので、リポジトリには置かない）。失敗したら、終了コードを 0 以外にし、理由を英語で標準エラーに出す（止める所の訳は 1 行。Archon が失敗したら、Archon の言い分をそのまま）。
 // 実行のたびに自動では作らない。Archon はどの実行でも記録を残すので、見たいときに後から作れる（記録は、実行が終わってから既定で 14 日で消える。Archon の文書 reference/configuration.md の Run-file retention）。
-// 実行の記録は、起動スクリプト（engine/launch/arsenal.ts）を通して Archon に聞く（Archon の実行状態の置き場を知っているのは、起動スクリプトだけ）。読む物と止める所は、timeline.ts の頭にある。
+// 実行の記録は、起動スクリプト（engine/launch/arsenal.ts）を通して Archon に聞く（Archon の実行状態の置き場を知っているのは、起動スクリプトだけ）。読む物は archon.ts の頭に、止める所は timeline.ts と archon.ts の頭にある。
 // 図は、今のワークフローの定義から組む（実行した時点の定義の写しは、Archon の内部の置き場にしか無いため）。位置は、流れの図の位置の控え（docs/flows/<名前>.json）から引く。
 // 足した訳: 流れの図だけでは、実行 1 本で、どのステップに何が渡り、AI が何をして何を返したかが分からず、オーナーが実行を図の上で追えなかった（issue #64）。engine/replay/ のほかのファイルの足した訳も、これである。
 // 入れた日: 2026-12-10
@@ -9,8 +9,9 @@
 import { join } from "node:path";
 import { Stop } from "../common/stop";
 import { load } from "../figure/load";
+import { readRows, readRun } from "./archon";
 import { page } from "./page";
-import { readRows, readRun, timeline } from "./timeline";
+import { timeline } from "./timeline";
 
 const repo = join(import.meta.dir, "../..");
 if (process.argv.length !== 3) {

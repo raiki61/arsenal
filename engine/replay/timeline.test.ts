@@ -5,7 +5,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { build } from "../figure/figure";
-import { type Origin, type Row, type Run, readEvent, readRows, readRun, type Timeline, timeline } from "./timeline";
+import { type Origin, type Row, type Run, readEvent, readRows, readRun } from "./archon";
+import { type Timeline, timeline } from "./timeline";
 
 let repo: string;
 const put = (file: string, body: string) => {
