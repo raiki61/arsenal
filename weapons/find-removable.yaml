@@ -4,7 +4,7 @@
 # 目は読むツールしか持たないので、レビューのワークフローのような、作業ツリーが変わらないかの確かめは置かない。
 name: find-removable
 description: >-
-  Look for whole parts (files, mechanisms, options, document sections) of the repository, or of some paths in it,
+  Looks for whole parts (files, mechanisms, options, document sections) of the repository, or of some paths in it,
   that its purpose does not need and that can be removed. Removes nothing and changes no file.
   Use it when asked to look for what can be removed whole with arsenal, without a change to review (for example 「arsenal で、ごっそり消せる所がないか探して」), or when find-removable is named.
 

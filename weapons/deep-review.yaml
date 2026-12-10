@@ -6,9 +6,9 @@
 # 目の出力は JSON（文の欄は 1 行に縛ってある）で、複数行の文章ではないので、そのまま渡す（開発ルール 2.2）。
 name: deep-review
 description: >-
-  Review the change on the current branch with several lenses in parallel
+  Reviews the change on the current branch with several lenses in parallel
   (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need)
-  and group the findings by root cause, dropping the findings shown to be wrong.
+  and groups the findings by root cause, dropping the findings shown to be wrong.
   Use it when asked to review the change with arsenal (for example 「arsenal で、この変更をレビューして」), or when deep-review is named.
 
   Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look.

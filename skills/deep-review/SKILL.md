@@ -1,7 +1,7 @@
 ---
 
 name: deep-review
-description: "arsenal のワークフロー deep-review。Review the change on the current branch with several lenses in parallel (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need) and group the findings by root cause, dropping the findings shown to be wrong. Use it when asked to review the change with arsenal (for example 「arsenal で、この変更をレビューして」), or when deep-review is named."
+description: "arsenal のワークフロー deep-review。Reviews the change on the current branch with several lenses in parallel (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need) and groups the findings by root cause, dropping the findings shown to be wrong. Use it when asked to review the change with arsenal (for example 「arsenal で、この変更をレビューして」), or when deep-review is named."
 
 # 作った物: bun run --cwd dev fix が、weapons/deep-review.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
 
@@ -12,7 +12,7 @@ description: "arsenal のワークフロー deep-review。Review the change on t
 この手順で動かすワークフローは `deep-review` で、定義は `${CLAUDE_PLUGIN_ROOT}/weapons/deep-review.yaml` である。定義の `description` の全文は、次のとおりである。
 
 ```text
-Review the change on the current branch with several lenses in parallel (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need) and group the findings by root cause, dropping the findings shown to be wrong. Use it when asked to review the change with arsenal (for example 「arsenal で、この変更をレビューして」), or when deep-review is named.
+Reviews the change on the current branch with several lenses in parallel (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need) and groups the findings by root cause, dropping the findings shown to be wrong. Use it when asked to review the change with arsenal (for example 「arsenal で、この変更をレビューして」), or when deep-review is named.
 
 Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look. Needs the pr-review-toolkit plugin. Returns the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>. Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>, taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
 ```

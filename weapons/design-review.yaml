@@ -3,10 +3,10 @@
 # 指摘ごとの重さは目が決め、まとまりの重さ（一番重い指摘の重さ）、言った目の数、直す物、終わりかは、スクリプトが決める（開発ルール 5.2）。
 name: design-review
 description: >-
-  Review how a screen looks: take screenshots of an HTML page or URL in the given scenes, have four lenses
+  Reviews how a screen looks: takes screenshots of an HTML page or URL in the given scenes, has four lenses
   (three designers for information design, typography and visual consistency, and a first-time user) grade what they see without seeing each other's findings,
   plus a UX lens that picks scenes, has the page operated (JavaScript run in the page) and shot, and judges whether the reader's tasks work,
-  group the findings that name the same problem, and pick what to fix: every blocker and high group, and medium groups raised by two or more lenses.
+  groups the findings that name the same problem, and picks what to fix: every blocker and high group, and medium groups raised by two or more lenses.
   Use it when asked to review how a screen looks with arsenal (for example 「arsenal で、この画面を講評して」), or when design-review is named.
 
   Done when no blocker or high is left, every lens reported that it saw every image, and every scene's JavaScript ran without error.

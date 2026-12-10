@@ -1,7 +1,7 @@
 ---
 
 name: find-removable
-description: "arsenal のワークフロー find-removable。Look for whole parts (files, mechanisms, options, document sections) of the repository, or of some paths in it, that its purpose does not need and that can be removed. Removes nothing and changes no file. Use it when asked to look for what can be removed whole with arsenal, without a change to review (for example 「arsenal で、ごっそり消せる所がないか探して」), or when find-removable is named."
+description: "arsenal のワークフロー find-removable。Looks for whole parts (files, mechanisms, options, document sections) of the repository, or of some paths in it, that its purpose does not need and that can be removed. Removes nothing and changes no file. Use it when asked to look for what can be removed whole with arsenal, without a change to review (for example 「arsenal で、ごっそり消せる所がないか探して」), or when find-removable is named."
 
 # 作った物: bun run --cwd dev fix が、weapons/find-removable.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
 
@@ -12,7 +12,7 @@ description: "arsenal のワークフロー find-removable。Look for whole part
 この手順で動かすワークフローは `find-removable` で、定義は `${CLAUDE_PLUGIN_ROOT}/weapons/find-removable.yaml` である。定義の `description` の全文は、次のとおりである。
 
 ```text
-Look for whole parts (files, mechanisms, options, document sections) of the repository, or of some paths in it, that its purpose does not need and that can be removed. Removes nothing and changes no file. Use it when asked to look for what can be removed whole with arsenal, without a change to review (for example 「arsenal で、ごっそり消せる所がないか探して」), or when find-removable is named.
+Looks for whole parts (files, mechanisms, options, document sections) of the repository, or of some paths in it, that its purpose does not need and that can be removed. Removes nothing and changes no file. Use it when asked to look for what can be removed whole with arsenal, without a change to review (for example 「arsenal で、ごっそり消せる所がないか探して」), or when find-removable is named.
 
 Returns them as JSON (the lens shape: status, scope, findings), largest first, each with the evidence that it is not needed (as far as it was read) and what goes away with it; what was not checked is said to be not checked. Run it with --no-worktree or --from <branch>. Pass the paths to look at with --input paths="<path> <path> ..." (relative to the repository root; leave it out for the whole repository, which is the default .), and the purpose with --input purpose=<absolute path of a document stating what those paths are for>; without it, the README.md at the repository root is taken as the purpose. The scope field says which document the purpose was read from.
 ```
