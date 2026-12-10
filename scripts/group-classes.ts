@@ -1,9 +1,9 @@
-// 言い直しの結果（INPUTS_RESTATED の accepted）を、同じ問題の種類ごとにまとめ、探す役に渡す種類（search。手段を含まない）、一般の構造を描く役に渡す種類（problems）、
+// 言い直しの結果（INPUTS_RESTATED の accepted）を、同じ問題の種類ごとにまとめ、探す役に渡す種類（search。手段を含まない）と、
 // 比べる役に渡す種類と依頼の行（classes）を返す。依存の名前は、依存の一覧（INPUTS_DEPS）の版と一緒に渡す。
 // 種類は、問題の文を小文字にして空白を詰めた物が同じ行を 1 つにする。別の行（N 行目）の手段から生まれる問題の行は、自分の種類に加えて、N 行目の種類にも、N 行目の水準の行として入れる。
 // 違う回で決まった行どうしで、名指した元の行が合わなくなった名指しは外し、notes に書く（同じ回の中の確かめは、言い直しを差し戻すスクリプトがする）。
-type Row = { n: number; where: string; problem: string; activity: string; proposed: string; arises_from: number; queries: string[]; deps: string[]; deps_why: string; unchecked: string[] };
-type Dep = { name: string; version: string; ecosystem: string; imported_by_touched: boolean };
+type Row = { n: number; where: string; problem: string; activity: string; proposed: string; arises_from: number; queries: string[]; deps: string[]; unchecked: string[] };
+type Dep = { name: string; version: string; ecosystem: string };
 const read = (name: string) => JSON.parse(process.env[name] || "null") ?? fail(`${name} is not set.`);
 function fail(why: string): never {
   throw new Error(`group-classes: ${why}`);
@@ -34,6 +34,6 @@ const classes = keys.map((k, i) => {
 });
 const search = classes.map(({ id, problem, activity, queries, deps }) => ({ id, problem, activity, queries, deps }));
 // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
-process.stdout.write(JSON.stringify({ search, problems: classes.map(({ id, problem }) => ({ id, problem })), classes, notes }));
+process.stdout.write(JSON.stringify({ search, classes, notes }));
 
 export {}; // モジュールにして、ほかのスクリプトと名前をぶつけない

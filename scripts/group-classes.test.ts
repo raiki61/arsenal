@@ -11,11 +11,10 @@ const row = (n: number, problem: string, over: object = {}) => ({
   arises_from: 0,
   queries: [`q${n}`],
   deps: [],
-  deps_why: "",
   unchecked: [],
   ...over,
 });
-const deps = { deps: [{ name: "hono", version: "4.0.0", ecosystem: "npm", imported_by_touched: true }], notes: [] };
+const deps = { deps: [{ name: "hono", version: "4.0.0", ecosystem: "npm" }], notes: [] };
 function run(accepted: object[], missing: object[] = []) {
   const env = { PATH: process.env.PATH ?? "", INPUTS_RESTATED: JSON.stringify({ accepted, missing }), INPUTS_DEPS: JSON.stringify(deps) };
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "group-classes.ts")], { env });
@@ -29,10 +28,6 @@ test("同じ問題の行を 1 つの種類にし、探す役には手段を渡�
     { id: "c2", problem: "other", activity: "work", queries: ["q3"], deps: [] },
   ]);
   expect(JSON.stringify(out.search)).not.toContain("means");
-  expect(out.problems).toEqual([
-    { id: "c1", problem: "Keep  Messages" },
-    { id: "c2", problem: "other" },
-  ]);
   expect(out.classes[0].members.map((m: { n: number }) => m.n)).toEqual([1, 2]);
 });
 

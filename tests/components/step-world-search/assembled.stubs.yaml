@@ -4,7 +4,7 @@ run:
     - id: c1
       excerpts: [{ id: x1, url: "https://example.org/doc", excerpt: "stub excerpt of twenty characters or more" }]
       rows:
-        - { kind: product, name: stub, version: "", layer: architecture, practice: "stub practice", sources: [x1], applies: "", not_applies: "", found: true, searched: [] }
+        - { kind: product, name: stub, version: "", layer: architecture, practice: "stub practice", sources: [x1], found: true }
 fixture:
   expect: completed
   reached: [assemble, run]

@@ -4,7 +4,7 @@
 #   - 解き方を前提にしない言い直し: 言い直す役は対象から離し（ツールを持たない）、機械が対象の名前と手段の語を照合し、別のモデルの 2 人目の読み手が普通の言葉の漏れを見る。差し戻して 3 回まで言い直させる。
 #     探す役には、言い直した問題の種類だけを渡す（依頼、手段、目的を渡さない）。外へ出る検索語に、対象の中身を乗せないためでもある。
 #   - 根拠の抜き書きの取り直しと照合: 探す役の抜き書きを、スクリプトが同じ URL から取り直して字のままあるかを確かめ、残った物だけを出どころにする。比べる役には、照合した後の行だけを渡す。
-# 問題の種類の数は実行まで分からないので、探す、描く、比べるは、種類ごとに分けず、1 つのステップが全部の種類を受け持つ（開発ルール 3.3。Archon の include: と fan_out: の組は、答えの例で確かめられない。Archon の文書 reference/cli.md）。
+# 問題の種類の数は実行まで分からないので、探すと比べるは、種類ごとに分けず、1 つのステップが全部の種類を受け持つ（開発ルール 3.3。Archon の include: と fan_out: の組は、答えの例で確かめられない。Archon の文書 reference/cli.md）。
 # 言い直しの繰り返しは loop_group で書き、中でステップを include: する（開発ルール 3.4）。前の回の差し戻しの訳と、決まった行は、$LOOP_PREV でスクリプトが受け継ぐ。
 # 移す元は、探すと比べるにも、機械の確かめで差し戻す繰り返しを持つ。ここでは持たず、確かめに合わない物は、直さずに訳を付けて返す（探すの訳は pair-rows の notes、比べるの訳は tally-world の invalid）。実物で返らない物が出たら、繰り返しを足す。
 name: compare-world
@@ -57,8 +57,6 @@ nodes:
   - id: list-deps
     script: list-deps
     runtime: bun
-    depends_on: [collect]
-    with: { diff: $collect.output.diff_path }
     output_format:
       type: object
       properties:
@@ -66,8 +64,8 @@ nodes:
           type: array
           items:
             type: object
-            properties: { name: { type: string }, version: { type: string }, ecosystem: { type: string }, imported_by_touched: { type: boolean } }
-            required: [name, version, ecosystem, imported_by_touched]
+            properties: { name: { type: string }, version: { type: string }, ecosystem: { type: string } }
+            required: [name, version, ecosystem]
         notes: { type: array, items: { type: string } }
       required: [deps, notes]
 
@@ -154,10 +152,9 @@ nodes:
       type: object
       properties:
         search: { type: array, items: { type: object } }
-        problems: { type: array, items: { type: object } }
         classes: { type: array, items: { type: object } }
         notes: { type: array, items: { type: string } }
-      required: [search, problems, classes, notes]
+      required: [search, classes, notes]
 
   - id: search
     include: step-world-search
@@ -166,13 +163,6 @@ nodes:
       input: |
         ## 問題の種類
         $group.output.search
-  - id: general
-    include: step-world-general
-    depends_on: [group]
-    with:
-      input: |
-        ## 問題の種類
-        $group.output.problems
 
   - id: recheck
     script: recheck-excerpts
@@ -189,8 +179,8 @@ nodes:
   - id: pair
     script: pair-rows
     runtime: bun
-    depends_on: [group, search, general, recheck]
-    with: { classes: $group.output, found: $search.output, general: $general.output, checked: $recheck.output }
+    depends_on: [group, search, recheck]
+    with: { classes: $group.output, found: $search.output, checked: $recheck.output }
     output_format:
       type: object
       properties:

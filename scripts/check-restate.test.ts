@@ -4,16 +4,16 @@ import { join } from "node:path";
 
 const lines = [1, 2].map((n) => ({ n, where: `mechanism ${n}`, text: `line ${n}` }));
 const names = { lines, own_names: ["retry_queue.ts", "hono"], means_words: ["retryQueue", "再送キュー方式"] };
-const deps = { deps: [{ name: "hono", version: "4.0.0", ecosystem: "npm", imported_by_touched: false }], notes: [] };
-const line = (n: number, over: object = {}) => ({ n, problem: `need ${n}`, activity: "work", proposed: `means ${n}`, arises_from: 0, queries: [`how to ${n}`], deps: [], deps_why: "", ...over });
+const deps = { deps: [{ name: "hono", version: "4.0.0", ecosystem: "npm" }], notes: [] };
+const line = (n: number, over: object = {}) => ({ n, problem: `need ${n}`, activity: "work", proposed: `means ${n}`, arises_from: 0, queries: [`how to ${n}`], deps: [], ...over });
 const yes = (n: number[]) => ({ items: n.map((i) => ({ n: i, presupposes: false, why: "" })) });
-function run(classes: object[], leak: object, prev = "", extra: Partial<typeof names> = {}, dependencies = deps) {
+function run(classes: object[], leak: object, prev = "", extra: Partial<typeof names> = {}) {
   const env = {
     PATH: process.env.PATH ?? "",
     INPUTS_RESTATED: JSON.stringify({ classes }),
     INPUTS_LEAK: JSON.stringify(leak),
     INPUTS_NAMES: JSON.stringify({ ...names, ...extra }),
-    INPUTS_DEPS: JSON.stringify(dependencies),
+    INPUTS_DEPS: JSON.stringify(deps),
     INPUTS_PREV: prev,
   };
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "check-restate.ts")], { env });
@@ -58,11 +58,4 @@ test("識別子の形の手段の語、欠けた行、一覧に無い依存、�
   expect(out.missing[0].why).toContain('deps ["express"] are not in the dependency list');
   expect(out.missing[0].why).toContain("arises_from names line 2, which proposes no means");
   expect(run([line(1)], yes([1])).missing).toEqual([{ n: 2, why: "restate gave up after round 1: line 2: no entry (give one entry for every request line)" }]);
-});
-
-test("変えたファイルが読み込む依存があり、どれも選ばず訳も無い行は、軽い問題にする", () => {
-  const touched = { deps: [{ ...deps.deps[0], imported_by_touched: true }], notes: [] };
-  const out = run([line(1), line(2, { deps_why: "the class is about storage" })], yes([1, 2]), "", {}, touched);
-  expect(out.accepted[0].unchecked).toEqual(["line 1: no dependency imported by the changed files is picked, and deps_why does not say why"]);
-  expect(out.accepted[1].unchecked).toEqual([]);
 });

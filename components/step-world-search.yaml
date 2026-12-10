@@ -72,15 +72,7 @@ nodes:
                         description: "How this counterpart solves the class at this layer, in 1 to 3 English sentences on one line; for a row that found nothing, what was looked for.",
                       }
                     sources: { type: array, description: "The ids of the excerpts the row rests on. Empty when none.", items: { type: string } }
-                    applies: { type: string, pattern: "^[^\\n]*$", description: "What kind of situation in this class the practice fits, in one English line." }
-                    not_applies:
-                      {
-                        type: string,
-                        pattern: "^[^\\n]*$",
-                        description: "Where the practice does not fit, shown by facts outside any one project, in one English line; empty when none. A row with it cites an excerpt of its own.",
-                      }
                     found: { type: boolean, description: "false when nothing was found for this counterpart." }
-                    searched: { type: array, description: "The queries run and the URLs opened for this row. Required when found is false.", items: { type: string } }
-                  required: [kind, name, version, layer, practice, sources, applies, not_applies, found, searched]
+                  required: [kind, name, version, layer, practice, sources, found]
             required: [id, excerpts, rows]
       required: [classes]

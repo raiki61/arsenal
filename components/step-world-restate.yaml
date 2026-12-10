@@ -58,11 +58,5 @@ nodes:
                 description: "1 to 3 English search queries asking how practitioners solve this class."
                 items: { type: string, pattern: "^[^\\n]*$" }
               deps: { type: array, description: "Names from the dependency list, exactly as written there.", items: { type: string } }
-              deps_why:
-                {
-                  type: string,
-                  pattern: "^[^\\n]*$",
-                  description: "When dependencies are marked as imported by the changed files and none of them is picked, why, in one English sentence. Empty otherwise.",
-                }
-            required: [n, problem, activity, proposed, arises_from, queries, deps, deps_why]
+            required: [n, problem, activity, proposed, arises_from, queries, deps]
       required: [classes]
