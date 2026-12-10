@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { build } from "../figure/figure";
-import { type Row, type Run, readEvent, readLatest, readRows, readRun, type Timeline, timeline } from "./timeline";
+import { type Origin, type Row, type Run, readEvent, readLatest, readRows, readRun, type Timeline, timeline } from "./timeline";
 
 let repo: string;
 const put = (file: string, body: string) => {
@@ -105,11 +105,13 @@ const refs = (tl: Timeline, step = 1) => {
   return prompt?.k === "prompt" ? prompt.parts.filter((p) => "ref" in p && p.ref !== "$assemble.output.prompt") : [];
 };
 test("記録の側で切れた値には印を付け、渡されなかった入力には、定義の既定の値を入れる", async () => {
-  const cut = run({ inputs: undefined, nodes: [{ nodeId: "collect", output: { text: "tail", truncated: true } }, ...run().nodes.slice(1)] });
+  const cut = run({ inputs: {}, nodes: [{ nodeId: "collect", output: { text: "tail", truncated: true } }, ...run().nodes.slice(1)] });
   expect(refs(await play(cut, rows([])))).toEqual([
     { ref: "$INPUTS.goal", text: "by default" },
     { ref: "$collect.output", text: "tail", truncated: true },
   ]);
+  // 記録に渡した入力が無ければ、渡されたかも分からないので、既定の値を入れない
+  expect(refs(await play(run({ inputs: undefined }), rows([])))[0]).toEqual({ ref: "$INPUTS.goal", missing: true });
 });
 
 test("記録から分からない物は、空や「使わなかった」にせず、分からないと印を付ける", async () => {
@@ -171,7 +173,7 @@ test("答えを 2 回出した AI: どちらも出し、ワークフローが使
 
 // 同じ会話を続ける 2 つ目の AI のノード（followup）を、ステップ step-a に足す。ステップは followup の出力を返す。記録の形は、Archon v0.18.0 の、判定のステップの実物の記録（続きのノードの node_start の execution.binding.sessionOrigin が resumed）の、読む所だけを残した物。
 const FOLLOWED = { findings: [{ problem: "p" }, { problem: "q" }] };
-const followed = (origin?: string): Row[] =>
+const followed = (origin?: Origin): Row[] =>
   lines([
     ...rows([]).slice(0, 7), // look__assemble が済むまで
     { type: "node_start", ts: at(2), step: "look__run", origin: "fresh" },
@@ -196,7 +198,7 @@ test("同じ会話を続ける 2 つ目の AI のノード: 1 つ目の答えは
   withFollowup();
   const look = (await play(run({ nodes: [...run().nodes, done] }), followed("resumed"))).steps[1];
   expect(look).toMatchObject({ state: "done", from: 1000, to: 9000 }); // 返すノード（followup）が済んだときに済む
-  const resumes = { node: "look__run", origin: "resumed" };
+  const resumes = { node: "look__run", origin: "resumed" as const };
   expect(look?.items.map((item) => (item.k === "system" || item.k === "prompt" ? { k: item.k, resumes: item.resumes } : item))).toEqual([
     { k: "system", resumes: undefined },
     { k: "prompt", resumes: undefined },
@@ -247,7 +249,7 @@ test("記録の長い空白を 1 行にまとめる", async () => {
 });
 
 test("やり直しと、ツールの失敗と、知らない AI のツールを、行にする", async () => {
-  const middle = [
+  const middle: Line[] = [
     event(3, "look__run", { type: "tool_call", toolCallId: "t1", name: "Bash", rawInput: { command: "false" } }),
     event(3, "look__run", { type: "tool_call_update", toolCallId: "t1", status: "failed", output: "exit 1" }),
     { type: "node_error", ts: at(4), step: "look__run", error: "transient" },
@@ -266,7 +268,7 @@ test("やり直しと、ツールの失敗と、知らない AI のツールを�
 });
 
 // 止める所。定義を変える物（define）は、一時のリポジトリの YAML を書き換える。
-const STOPS: { name: string; define?: () => void; rows: Line[]; status?: string; error: string }[] = [
+const STOPS: { name: string; define?: () => void; rows: Line[]; status?: Run["status"]; error: string }[] = [
   { name: "今の定義に無いノードの記録", rows: [{ type: "node_start", ts: at(0), step: "gone" }], error: "node gone, which the current definition (weapons/w.yaml) does not have" },
   {
     name: "繰り返しか fan-out の中の記録（どちらで nested になるかは、下の境目のテスト）",
@@ -309,6 +311,8 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   expect(readRun(JSON.stringify({ ...rest, nodes: archon, metadata: { inputs }, extra: 1 }))).toEqual(run()); // 実行に渡した入力は、metadata.inputs から平らにする
   expect(() => readRun("not json")).toThrow(changed);
   expect(() => readRun(JSON.stringify({ workflow_name: "w", status: "completed", nodes: [{ id: "x" }] }))).toThrow(changed);
+  expect(() => readRun(JSON.stringify({ workflow_name: "w", status: "done", nodes: [] }))).toThrow(changed); // 文書に無い状態
+  expect(readRun(JSON.stringify({ ...rest, nodes: [{ nodeId: "collect", output: "tail", outputTruncated: true }] })).nodes).toEqual([{ nodeId: "collect", output: { text: "tail", truncated: true } }]);
   const raw = (list: Row[]) => list.map(({ nested: _, ...row }) => JSON.stringify({ ...row, seq: 0 }));
   const text = raw(rows([]));
   expect(readRows(text.join("\n"))).toEqual(rows([]));
@@ -321,9 +325,19 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   expect(() => readRows("")).toThrow(changed);
   expect(() => readRows(text.slice(1).join("\n"))).toThrow(changed);
   expect(() => readRows(`${text[0]}\n{"type":"node_start"}`)).toThrow(changed);
+  // 行の欄の読み替え: 失敗の訳、飛ばした訳、AI のツールの出来事。知らない種類の行は other。文書に無い会話の始まり方は止める
+  const one = (line: Record<string, unknown>) => readRows(`${text[0]}\n${JSON.stringify({ ts: at(1), ...line })}`)[1];
+  expect(one({ type: "node_error", step: "look__run", error: "boom" })).toEqual({ type: "node_error", ts: at(1), step: "look__run", error: "boom", nested: false });
+  expect(one({ type: "node_skipped", step: "look__run", cause: { reason: "when" } })?.cause).toEqual({ reason: "when" });
+  expect(one({ type: "provider_event", step: "look__run", event: { type: "tool_call", toolCallId: "s1", name: "Skill", rawInput: { skill: "x", args: "y" } } })?.event).toEqual({ k: "call", id: "s1", name: "Skill", raw: { skill: "x", args: "y" } });
+  expect(one({ type: "gate_decision", step: "look__run" })?.type).toBe("other");
+  expect(() => one({ type: "node_start", step: "look__run", execution: { binding: { sessionOrigin: "forked" } } })).toThrow(changed);
+  // provider_event の行より前の形の記録（ステップの無い assistant と tool の行）は、ステップの出来事を引けないので止める
+  expect(() => one({ type: "assistant", content: "hi" })).toThrow("before Archon wrote provider_event lines");
   // AI のツールの出来事: 読む種類で要る欄が無ければ止め、知らない種類と、読まない状態の物と、頼みの呼び出しから始まっていないサブタスクは通す
   expect(() => readEvent({ type: "tool_call", name: "Read", rawInput: {} })).toThrow(changed);
   expect(() => readEvent({ type: "subtask", status: "completed", parentToolCallId: "a1" })).toThrow(changed);
+  expect(readEvent({ type: "warning", code: "c", message: "m" })).toEqual({ k: "warning", code: "c", message: "m" });
   for (const passed of [{ type: "heartbeat" }, { type: "tool_call_update", status: "completed" }, { type: "subtask", status: "started", taskId: "x" }]) expect(readEvent(passed)).toBeUndefined();
   // 直近の実行: いまの場所が Archon に登録されていなくて、全部のプロジェクトの実行が返ったら止める
   expect(readLatest(JSON.stringify({ runs: [{ id: "r1" }, { id: "r0" }], scopeFallback: false }))).toBe("r1");

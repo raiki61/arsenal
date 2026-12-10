@@ -170,7 +170,7 @@ header .meta > span {
 header b {
   color: var(--strong);
 }
-/* 実行が完了で終わらなかったときの、終わりの状態の字 */
+/* 実行が失敗か取り消しで終わったときの、終わりの状態の字 */
 .bad {
   color: var(--red-700);
 }

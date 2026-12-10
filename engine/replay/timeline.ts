@@ -16,15 +16,22 @@ import { type Box, type Chunk, type Figure, Stop, workflowFile } from "../figure
 import { isObj } from "./template/words";
 
 // 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 31）。
-export type Run = { workflow_name: string; status: string; inputs?: Record<string, unknown>; nodes: RunNode[] };
+// status は、実行の状態（Archon の文書 reference/cli.md の workflow status に書かれた 6 つ）。
+const STATUSES = ["pending", "running", "paused", "completed", "failed", "cancelled"] as const;
+export type Run = { workflow_name: string; status: (typeof STATUSES)[number]; inputs?: Record<string, unknown>; nodes: RunNode[] };
 // output は、ノードの出力の全文と、記録の側で切れたか（Archon の印 outputTruncated）。出力の無いノードは持たない。
 type RunNode = { nodeId: string; output?: { text: string; truncated?: true } };
 // 実行の記録の 1 行のうち、読む所。event は、AI のツール（プロバイダー）の出来事のうち、読む物（Event）。
 // nested は、繰り返しか fan-out の中の行（execution.invocation の loopPath か fanOutPath が空でない）。
-// origin は、AI のノードの会話の始まり方（execution.binding.sessionOrigin。fresh、resumed など。Archon の文書 reference/node-execution.md）。記録に無ければ省く。
-export type Row = { type: string; ts: string; step?: string; error?: string; cause?: unknown; cost_usd?: number; nested: boolean; origin?: string; event?: Event };
+// origin は、AI のノードの会話の始まり方（execution.binding.sessionOrigin。Archon の文書 reference/node-execution.md に書かれた 3 つ）。記録に無ければ省く。
+// type は、読む種類の行の種類。ほかの種類の行は other にする（比べる字を書き誤ると、型で分かる）。
+const TYPES = ["workflow_start", "workflow_complete", "workflow_error", "node_start", "node_complete", "node_error", "node_skipped", "exec_output", "provider_event"] as const;
+const ORIGINS = ["fresh", "resumed", "resume-failed-cold"] as const;
+export type Row = { type: (typeof TYPES)[number] | "other"; ts: string; step?: string; error?: string; cause?: unknown; cost_usd?: number; nested: boolean; origin?: Origin; event?: Event };
+export type Origin = (typeof ORIGINS)[number];
+const among = <T extends string>(list: readonly T[], x: unknown): x is T => list.includes(x as T);
 // AI のツールの出来事のうち、読む物。Archon は、出来事を Archon の決めた種類（tool_call など）で渡す（Archon の文書 reference/cli.md の workflow logs。欄は、検証記録の検証 31 で確かめた物）。
-// call はツールの呼び出し（raw は引数。名前と引数の欄は AI のツールの物のままなので、下の claude が読み替える）、failed はツールの失敗、said は発言、
+// call はツールの呼び出し（raw は引数。名前と引数の欄は AI のツールの物のままなので、下の claude が読み替える）、failed はツールの失敗、said は発言、warning は注意、
 // sub はサブエージェント（id は、頼んだ呼び出しの id。running の last は、サブエージェントが直前に呼んだツールの名前で、記録に無いこともある）。
 type Event =
   | { k: "call"; id: string; name: string; raw: Record<string, unknown> }
@@ -53,7 +60,7 @@ export type Item = { t: number } & (
   // exit の答えは、exit の出力と同じなら true、違えば false（答えを 2 回出した AI の 1 回目）。exit の出力が記録に無いか、JSON として読めず、決められなければ省く。
   | { k: "answer"; value: unknown; used?: boolean }
   | ({ k: "out" } & (Got | { missing: true })) // スクリプトの出力。missing は、実行の要約に出力が無い物
-  | { k: "error"; node: string; error: string } // ノードの失敗。node は記録のノードの名前
+  | { k: "error"; node: string; error?: string } // ノードの失敗。node は記録のノードの名前、error は失敗の訳（記録に無ければ省く）
   | { k: "skipped"; cause: unknown } // 飛ばし。cause は、記録にある飛ばした訳のまま
   | { k: "warning"; code: string; message: string } // AI のツールの注意
   | { k: "fail"; text: string } // ツールの失敗
@@ -61,7 +68,7 @@ export type Item = { t: number } & (
   | { k: "wait"; d: number } // 記録の無い間（QUIET より長い物）
 );
 // 前のノードの会話を分岐して続けた AI のノードの、続けた元。node は、定義（context: { resume: <ノード> }）が指す元のノードの記録の名前、origin は、記録の会話の始まり方（Row の origin。記録に無ければ省く）。
-export type Resumes = { node: string; origin?: string };
+export type Resumes = { node: string; origin?: Origin };
 // 図の箱 1 つ（ワークフローのノード 1 つ）の出来事。状態ごとに、持つ時刻が決まる: from は動き出した時刻（飛ばしは、飛ばされた時刻か、中のノードが動き出した時刻）、to は済んだか失敗した時刻。
 export type Step = { id: string; deps: string[]; kind: "agent" | "exec"; items: Item[] } & Times;
 type Times =
@@ -69,7 +76,7 @@ type Times =
   | { state: "running"; from: number }
   | { state: "skipped"; from: number }
   | { state: "done" | "failed"; from: number; to: number };
-export type Timeline = { workflow: string; status: string; started: string; total: number; cost?: number; failure?: string; steps: Step[] };
+export type Timeline = { workflow: string; status: Run["status"]; started: string; total: number; cost?: number; failure?: string; steps: Step[] };
 
 const QUIET = 15000; // AI のステップで、記録がこれより長く無い間は、1 行の「記録なし」にする
 
@@ -83,7 +90,7 @@ const json = (text: string, what: string): unknown => {
 // workflow get <run-id> --json --verbose
 export function readRun(text: string): Run {
   const x = json(text, "workflow get");
-  if (!isObj(x) || typeof x.workflow_name !== "string" || typeof x.status !== "string" || !Array.isArray(x.nodes)) throw changed("workflow get has no workflow_name, status or nodes");
+  if (!isObj(x) || typeof x.workflow_name !== "string" || !among(STATUSES, x.status) || !Array.isArray(x.nodes)) throw changed("workflow get has no workflow_name, known status or nodes");
   const nodes = x.nodes.map((n): RunNode => {
     if (!isObj(n) || typeof n.nodeId !== "string" || (n.output !== undefined && typeof n.output !== "string")) throw changed("a node of workflow get has no nodeId");
     return { nodeId: n.nodeId, ...(typeof n.output === "string" ? { output: { text: n.output, ...(n.outputTruncated === true ? { truncated: true as const } : {}) } } : {}) };
@@ -92,6 +99,7 @@ export function readRun(text: string): Run {
   return { workflow_name: x.workflow_name, status: x.status, ...(inputs === undefined ? {} : { inputs }), nodes };
 }
 // workflow logs <run-id>。行は足されることがあるので、知らない種類の行は読まずに通す（Archon の文書 reference/cli.md の workflow logs）。始まりの行の無い記録は、読めない。
+// provider_event の行より前の形の記録（AI の出来事が、ステップの無い assistant と tool の行にある。同じ文書）は、ステップの出来事を引けないので止める。
 export function readRows(text: string): Row[] {
   const rows = text
     .split("\n")
@@ -100,19 +108,21 @@ export function readRows(text: string): Row[] {
       const x = json(line, "a line of workflow logs");
       if (!isObj(x) || typeof x.type !== "string" || typeof x.ts !== "string" || Number.isNaN(Date.parse(x.ts))) throw changed("a line of workflow logs has no type or ts");
       if (x.step !== undefined && typeof x.step !== "string") throw changed("a line of workflow logs has a step that is not text");
+      if (x.type === "assistant" || x.type === "tool") throw new Stop("this run was recorded before Archon wrote provider_event lines, so the replay cannot tell which step each AI event belongs to");
       const invocation = isObj(x.execution) && isObj(x.execution.invocation) ? x.execution.invocation : {};
       const origin = isObj(x.execution) && isObj(x.execution.binding) ? x.execution.binding.sessionOrigin : undefined;
+      if (origin !== undefined && !among(ORIGINS, origin)) throw changed("a line of workflow logs has an unknown sessionOrigin");
       const some = (y: unknown) => Array.isArray(y) && y.length > 0;
       const event = x.type === "provider_event" ? readEvent(x.event) : undefined;
       return {
-        type: x.type,
+        type: among(TYPES, x.type) ? x.type : "other",
         ts: x.ts,
         ...(typeof x.step === "string" ? { step: x.step } : {}),
         ...(typeof x.error === "string" ? { error: x.error } : {}),
         ...(x.cause !== undefined ? { cause: x.cause } : {}),
         ...(typeof x.cost_usd === "number" ? { cost_usd: x.cost_usd } : {}),
         nested: some(invocation.loopPath) || some(invocation.fanOutPath),
-        ...(typeof origin === "string" ? { origin } : {}),
+        ...(origin === undefined ? {} : { origin }),
         ...(event === undefined ? {} : { event }),
       };
     });
@@ -194,7 +204,6 @@ export function timeline(figure: Figure, run: Run, rows: Row[]): Timeline {
   // ノードごとの出力を、1 度だけ読んだ形。text は全文、value は JSON として読んだ値（読めなければ undefined）、truncated は記録の側で切れた印。出力の無いノードは入れない
   type Output = NonNullable<RunNode["output"]> & { value: unknown };
   const outputs = new Map(run.nodes.flatMap((node): [string, Output][] => (node.output === undefined ? [] : [[node.nodeId, { ...node.output, value: parse(node.output.text) }]])));
-  const given = run.inputs ?? {};
 
   // ---- 図が付けた文の記号を、実行の値で埋める ----
   const lookup = (chunk: Chunk): Piece => {
@@ -209,7 +218,10 @@ export function timeline(figure: Figure, run: Run, rows: Row[]): Timeline {
       for (const field of chunk.path) got = isObj(got) ? got[field] : undefined;
       return got === undefined ? { ref, missing: true, ...cut } : { ...shaped(ref, got), ...cut };
     }
-    if (chunk.input !== undefined && Object.hasOwn(given, chunk.input)) return shaped(ref, given[chunk.input]);
+    if (chunk.input !== undefined) {
+      if (run.inputs === undefined) return { ref, missing: true }; // 記録に渡した入力が無ければ、渡されたかも分からない
+      if (Object.hasOwn(run.inputs, chunk.input)) return shaped(ref, run.inputs[chunk.input]);
+    }
     return chunk.value !== undefined ? shaped(ref, chunk.value) : { ref, missing: true };
   };
 
@@ -262,7 +274,7 @@ export function timeline(figure: Figure, run: Run, rows: Row[]): Timeline {
       change(slot, { state: step.state === "failed" ? "failed" : "done", from, to: t });
     } else if (row.type === "node_error") {
       change(slot, { state: "failed", from, to: t });
-      push({ t, k: "error", node: row.step, error: row.error ?? "" });
+      push({ t, k: "error", node: row.step, ...(row.error === undefined ? {} : { error: row.error }) });
     } else if (row.type === "node_skipped") {
       // 待っている箱か、中のノードが済んだ後に、返すノードが飛ばされた箱を、飛ばしにする
       if (step.state === "waiting" || (row.step === at.exit && step.state === "running")) {

@@ -207,7 +207,7 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
     case "round":
       return other(make("div", "round", `${it.node}: attempt ${it.attempt}`));
     case "error":
-      return other(make("div", "err", `node failed\n${it.node}: ${it.error}`));
+      return other(make("div", "err", `node failed\n${it.node}: ${it.error ?? "no reason in the run's records"}`));
     case "skipped":
       return other(make("div", "warn", `skipped: ${JSON.stringify(it.cause)}`));
     case "warning":

@@ -59,7 +59,7 @@ export function view(
   // 変わらない見出し: 実行の名前、終わりの状態、失敗の字、始めた時刻
   need("#title").textContent = timeline.workflow;
   need("#status").textContent = timeline.status;
-  need("#status").classList.toggle("bad", timeline.status !== "completed");
+  need("#status").classList.toggle("bad", timeline.status === "failed" || timeline.status === "cancelled");
   need("#failure").textContent = timeline.failure ?? "";
   need("#when").textContent = `started ${timeline.started.replace("T", " ").replace(/\.\d+Z$/, " UTC")}`;
   // 図の欄に使える大きさ: 左の欄の幅と、左の欄の高さから一覧の行の高さと、一覧の上下の余白と線の分（試作の値）を引いた物
