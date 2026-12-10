@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { build, type Figure, figures, load, type Placed } from "./figure";
+import { build, type Figure, figures, load, type Placed, toPlaced } from "./figure";
 
 let repo: string;
 
@@ -95,7 +95,7 @@ test("箱は枠の中に、線の端は箱の縁に収まる", async () => {
     expect(box.x + box.card.w).toBeLessThanOrEqual(frame.x + frame.w);
     expect(box.y + box.h).toBeLessThanOrEqual(frame.y + frame.h);
   }
-  const area = new Map([...figure.boxes.map((b) => ({ ...b, w: b.card.w })), ...figure.frames].map((b) => [b.id, b]));
+  const area = new Map([...toPlaced(figure).boxes, ...figure.frames].map((b) => [b.id, b]));
   const near = (id: string, p: { x: number; y: number }) => {
     const b = area.get(id);
     if (b === undefined) throw new Error(`${id} が無い`);

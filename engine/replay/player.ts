@@ -9,7 +9,7 @@
 import type { Placed, Point } from "../figure/figure";
 import type { Item, Piece, Step, Timeline } from "./timeline";
 
-export type Data = { timeline: Timeline; figure: Placed };
+export type Data = { timeline: Timeline; figure: Pick<Placed, "boxes" | "edges"> };
 
 export function player(): void {
   // ---- 再生の速さ。1 か所にまとめる ----
@@ -36,6 +36,7 @@ export function player(): void {
     if (text !== undefined) n.textContent = text;
     return n;
   };
+  const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
   const shape = (name: string, attrs: Record<string, string | number>, parent: Element) => {
     const n = document.createElementNS(NS, name);
     for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
@@ -142,8 +143,7 @@ export function player(): void {
   // 並びの項目が、形のある値 1 つと、短い値だけなら、包みを開いて 1 つの項目にする（判定の lens と finding のように、包んだ物の横に札が付いた形）。
   // 短い値は、包んだ物の短い値と一緒に、#番号の行の札になる。欄の名前は見ない。同じ名前の欄があるときは、消さないように開かない
   const flat = (x: unknown) => {
-    if (typeof x !== "object" || x === null || Array.isArray(x)) return x;
-    const isObj = (y: unknown): y is Record<string, unknown> => typeof y === "object" && y !== null && !Array.isArray(y);
+    if (!isObj(x)) return x;
     const all = Object.entries(x);
     const inner = all.filter(([, y]) => isObj(y));
     const rest = all.filter(([, y]) => !isObj(y));
@@ -180,7 +180,7 @@ export function player(): void {
       });
       return box;
     }
-    if (typeof v !== "object") return typeof v === "string" ? str(v) : md(String(v));
+    if (!isObj(v)) return typeof v === "string" ? str(v) : md(String(v));
     const o = make("div", "obj");
     const chips = make("div", "chips");
     o.append(chips);
@@ -199,7 +199,7 @@ export function player(): void {
   };
   // 値が何を持つかを、形を知らずに 1 行で: 上の段の並びの名前と数。
   const count = (v: unknown) =>
-    typeof v === "object" && v !== null && !Array.isArray(v)
+    isObj(v)
       ? Object.entries(v)
           .filter(([, x]) => Array.isArray(x))
           .map(([k, x]) => `${k} ${(x as unknown[]).length}`)

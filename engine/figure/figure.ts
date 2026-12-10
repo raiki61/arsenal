@@ -14,7 +14,7 @@ import { join } from "node:path";
 import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/elk-api";
 import { FIELDS, parts } from "../assemble/assemble";
 import { KINDS, NAME, PLACE } from "../expand/expand";
-import { esc, fields, inputName, layers, outputOf, render as renderSpans, spans } from "./spans";
+import { esc, fields, layers, render as renderSpans, spans } from "./spans";
 import { STYLE } from "./style";
 import { viewer } from "./viewer";
 
@@ -30,6 +30,10 @@ const readWorkflow = (repo: string, name: string): Doc => readDoc(repo, workflow
 const readStep = (repo: string, include: string): Doc => readDoc(repo, `${PLACE.step}/${include}.yaml`);
 // AI のノード（prompt: を持つ物）か。
 const isAi = (node: Node): node is Node & { prompt: string } => typeof node.prompt === "string";
+// ワークフローの YAML が、ステップの入力に渡す値（取り込むノードの with:）のうち、字の値を名前で引く。字でない値（並びなど）を渡すワークフローは、まだ無い。来たら、記号のまま出る。
+const stringsOf = (passed: Record<string, unknown>) => (name: string) => (typeof passed[name] === "string" ? passed[name] : undefined);
+// 取り込んだステップの中のノードの、記録に出る名前（<箱の id>__<ノードの id>。Archon の文書 reference/workflow-language.md の「Namespacing」）。
+const inner = (box: string, id: string) => `${box}__${id}`;
 type Card = { w: number; h: number; draw: (x: number, y: number, h: number) => string; dialog?: { id: string; html: string } }; // draw の h は、配置で決まった高さ（揃えて伸ばしたカードが使う）。dialog は、HTML 版でカードを押すと開く中身と、その名前
 export type Point = { x: number; y: number };
 type Aliases = Record<string, Record<string, string>>;
@@ -48,7 +52,7 @@ const COLOR: Record<keyof typeof KINDS, { tint: string; deep: string }> = {
   "runtime-notes": { tint: "#64748b", deep: "#475569" },
 };
 // 色の決まり。図と HTML で同じ物を使う。
-export const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5", bg: "#f8fafc" }; // bg は、図の地の色
+const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5", bg: "#f8fafc" }; // bg は、図の地の色
 export const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
 // 色（INK）を CSS の変数にした宣言。流れの図の HTML と、再生のページが、:root に入れる。
 export const VARS = Object.entries(INK)
@@ -120,8 +124,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
     ...(ai.plugins ?? []).map((name) => ({ label: "プラグイン", name })),
   ];
   // 部品の並びの見出し。その並びが入る、AI のノードの欄の名前（開いた文の見出しと同じ字）にする。入る先が無ければ、with: の欄の名前のまま。
-  const output = `$${assemble.id}.output.`; // つなぐコードの出力を指す記号の頭
-  const into = (key: string) => (["systemPrompt", "prompt"] as const).find((name) => fields(ai[name] ?? "", output).includes(key)) ?? key;
+  const into = (key: string) => (["systemPrompt", "prompt"] as const).find((name) => fields(ai[name] ?? "", assemble.id).includes(key)) ?? key;
   const col = Math.max(0, ...groups.flatMap((group) => group.materials.map((m) => chipWidth(m.label)))); // 部品の名前を、いちばん広い札の右で縦に揃える
   const rows = groups.reduce((sum, group) => sum + 1 + group.materials.length, 0);
   const w = Math.max(
@@ -170,9 +173,9 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
       // つなぐコードが返す欄（FIELDS）のうち、with: に並びのある欄だけが、範囲を持つ
       const list = spans(
         template,
-        output,
+        assemble.id,
         (field) => ((FIELDS as readonly string[]).includes(field) && assemble.with[field] !== undefined ? parts(repo, assemble.with[field]) : undefined),
-        (name) => (typeof passed[name] === "string" ? passed[name] : undefined), // 字でない値（並びなど）を渡すワークフローは、まだ無い。来たら、記号のまま出る
+        stringsOf(passed),
       );
       const tag = (path: string) => {
         const found = tags.get(path);
@@ -244,9 +247,9 @@ export type Box = { id: string; x: number; y: number; h: number; card: Card; wor
 export type Edge = { from: string; to: string; points: Point[] }; // 線 1 本。from と to は、箱か枠の id。points は、始めから終わりまでの折れ目
 export type Figure = { workflow: string; w: number; h: number; frames: Frame[]; boxes: Box[]; edges: Edge[] }; // 枠と箱の並びは、YAML に書いた順（呼んだワークフローの中の物は、枠の位置に入る。入口と返す物の札は最後）
 // 箱の、動かしたときの形。図の上に重ねる物が、実行の記録を箱に結び、AI に渡った文を実行の値で埋めるのに使う。図の本体のワークフローのノードの箱にだけ付く（呼んだワークフローの中の箱と、入口と返す物の札には無い）。
-// kind は、AI のステップ（agent）かスクリプト（exec）か。deps は depends_on。nodes は、記録に出るノード（取り込んだステップの中のノードの名前は <箱の id>__<ノードの id>。Archon の文書 reference/workflow-language.md の「Namespacing」）と、AI のノードなら、渡す文（system は systemPrompt）。
-// exit は、箱の済みと出力を決めるノードの名前（取り込んだステップなら returns のノード。returns が無ければ、最後のノード）。
-export type Work = { kind: "agent" | "exec"; deps: string[]; exit: string; nodes: { name: string; ai?: { system?: Chunk[]; prompt: Chunk[] } }[] };
+// nodes は、記録に出るノード（取り込んだステップの中のノードの名前は inner の形）と、AI のノードなら、渡す文（system は systemPrompt）。
+// exit は、箱の済みと出力を決めるノードの名前（取り込んだステップなら returns のノード。returns が無ければ、最後のノード）。種類（AI のステップかスクリプトか）と依存は、使う側が nodes と、箱どうしの線から出す。
+type Work = { exit: string; nodes: { name: string; ai?: { system?: Chunk[]; prompt: Chunk[] } }[] };
 // AI に渡る文の、ひと続き。text は、定義に書いた字。ほかは $ の記号（ref）で、値の出どころを付ける: node は、記録のノードの出力（path は、出力の JSON の中の欄の道）。
 // input は、実行に渡す入力の名前。value は、定義が決めた値（入力の既定の値か、ワークフローがステップの入力に渡す、字でない値）。出どころの無い記号（$ARTIFACTS_DIR など、Archon が動かすときに入れる値）は、ref だけ。
 export type Chunk = { text: string } | { ref: string; node: string; path: string[] } | { ref: string; input?: string; value?: unknown };
@@ -259,33 +262,38 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
   const frames = new Map<string, string>(); // 枠の id と、呼んだワークフローの名前
   const steps: ElkNode[] = []; // ステップのカードの箱（呼んだワークフローの中の物も）。配置の後で、同じ段の物の高さを揃える
   const edges: [string, string][] = [];
-  const included = new Map<string, Doc>(); // ステップのカードの箱の id と、取り込んだステップの YAML
-  // 1 本のワークフローの段を足し、入口の段と、親へ返す段（returns）を返す。呼んだワークフローは、枠の中に同じく足す。
-  const add = (name: string, prefix: string, calling: string[]): { nodes: ElkNode[]; entries: string[]; exit?: string } => {
+  // 図の本体のワークフローのノードの箱ごとの、動かしたときの形（Work）。呼んだワークフローの中の箱には付けない（記録のノードの名前の付き方を、確かめていない）。
+  const works = new Map<string, Work>();
+  const known = (value: unknown) => (value === undefined ? {} : { value });
+  // 1 本のワークフローの段を足し、その YAML と、入口の段と、親へ返す段（returns）を返す。呼んだワークフローは、枠の中に同じく足す。
+  const add = (name: string, prefix: string, calling: string[]): { doc: Doc; nodes: ElkNode[]; entries: string[]; exit?: string } => {
     if (calling.includes(name)) throw new Error(`${[...calling, name].join(" → ")}: ワークフローの呼び出しが輪になっている`);
     const file = workflowFile(name);
     if (!existsSync(join(repo, file))) throw new Error(`${calling.at(-1)}: 呼んだワークフロー ${name}（${file}）が無い`);
     const doc = readWorkflow(repo, name);
     const nodes: ElkNode[] = [];
     const exits: Record<string, string> = {}; // 段の id と、そこから線が出る箱。箱に入る線は、いつもその段の箱（prefix + id）に入る
+    // カードの段の id と、その段を済ませるノードの、記録に出る名前（exit）と、取り込んだステップの YAML。Work と、ワークフローの値の中の出力の記号の両方が引く
+    const finals = new Map<string, { node: Node; exit: string; step?: Doc }>();
     for (const node of doc.nodes) {
       const id = `${prefix}${node.id}`;
       const unknown = Object.keys(node).filter((key) => !KNOWN.has(key));
       if (unknown.length > 0) throw new Error(`${name} の ${node.id}: 図にしていないキー（${unknown.join(", ")}）。engine/figure/figure.ts を広げる`);
       if (typeof node.workflow === "string") {
-        const inner = add(node.workflow, `${id}/`, [...calling, name]);
+        const called = add(node.workflow, `${id}/`, [...calling, name]);
         frames.set(id, node.workflow);
-        nodes.push({ id, children: inner.nodes, layoutOptions: { ...LAYOUT, "elk.padding": `[top=${FRAME.top},left=${FRAME.side},bottom=${FRAME.side},right=${FRAME.side}]` } }); // 間隔の設定は子の箱に引き継がれないので、枠にも渡す
-        exits[node.id] = inner.exit ?? id; // 親から読めるのは、呼んだワークフローの returns だけなので、線はそこから出す。returns が無ければ、枠から出す
+        nodes.push({ id, children: called.nodes, layoutOptions: { ...LAYOUT, "elk.padding": `[top=${FRAME.top},left=${FRAME.side},bottom=${FRAME.side},right=${FRAME.side}]` } }); // 間隔の設定は子の箱に引き継がれないので、枠にも渡す
+        exits[node.id] = called.exit ?? id; // 親から読めるのは、呼んだワークフローの returns だけなので、線はそこから出す。returns が無ければ、枠から出す
         continue;
       }
       let card: Card;
       if (typeof node.include === "string") {
         const step = readStep(repo, node.include);
-        included.set(id, step);
         card = stepCard(id, node.include, step, aliases, repo, (node.with ?? {}) as Record<string, unknown>);
+        finals.set(node.id, { node, exit: inner(node.id, step.returns ?? step.nodes.at(-1)?.id ?? ""), step });
       } else if (typeof node.script === "string") {
         card = scriptCard(id, node.script);
+        finals.set(node.id, { node, exit: node.id });
       } else throw new Error(`${name} の ${node.id}: 図にしていない種類のノード。engine/figure/figure.ts を広げる`);
       cards.set(id, card);
       const box: ElkNode = { id, width: card.w, height: card.h };
@@ -299,11 +307,38 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
       return found;
     };
     for (const node of doc.nodes) for (const from of node.depends_on ?? []) edges.push([exit(from, "depends_on"), `${prefix}${node.id}`]);
+    // 記号の出どころ。ステップの文の記号は、そのステップの中のノードの出力か、ステップの入力（渡されなければ、ステップの既定の値）。
+    // ステップの入力に、ワークフローが渡す値の中の記号は、ワークフローのノードの出力（取り込んだステップなら、その出力を返すノード）か、実行に渡す入力（渡されなければ、ワークフローの既定の値）。
+    // 後の段を指す記号もあるので、段を全部足してから作る。
+    if (prefix === "")
+      for (const [id, { node, exit: final, step }] of finals) {
+        const passed = node.with ?? {};
+        const chunks = (template: string): Chunk[] =>
+          layers(template, stringsOf(passed)).map((layer): Chunk => {
+            if (layer.from !== "input") return { text: layer.text };
+            const { at } = layer;
+            const { ref } = at;
+            if (layer.within === "workflow") {
+              if ("node" in at) return { ref, node: finals.get(at.node)?.exit ?? at.node, path: at.path };
+              return at.input === undefined ? { ref } : { ref, input: at.input, ...known(doc.inputs?.[at.input]?.default) };
+            }
+            if ("node" in at) return { ref, node: inner(id, at.node), path: at.path };
+            return at.input === undefined ? { ref } : { ref, ...known(passed[at.input] !== undefined ? passed[at.input] : step?.inputs?.[at.input]?.default) };
+          });
+        const own =
+          step === undefined
+            ? [{ name: id }]
+            : step.nodes.map((n) => ({
+                name: inner(id, n.id),
+                ...(isAi(n) ? { ai: { ...(typeof n.systemPrompt === "string" ? { system: chunks(n.systemPrompt) } : {}), prompt: chunks(n.prompt) } } : {}),
+              }));
+        works.set(id, { exit: final, nodes: own });
+      }
     const entries = doc.nodes.filter((node) => (node.depends_on ?? []).length === 0).map((node) => `${prefix}${node.id}`);
-    return { nodes, entries, exit: doc.returns === undefined ? undefined : exit(doc.returns, "returns") };
+    return { doc, nodes, entries, exit: doc.returns === undefined ? undefined : exit(doc.returns, "returns") };
   };
-  const doc = readWorkflow(repo, workflow);
   const top = add(workflow, "", []);
+  const { doc } = top;
   // 入力と、返す物のラベル。返す物は、returns を書いたワークフローにだけ出す。
   // 頭の札は「開始」。線は、前を待たずに動き出す段へ引く（入力の値の行き先ではない。値をどの段が使うかは、段の開いた文に $INPUTS.<名前> で出る）。入力の名前は、札に添える。
   const inputs = Object.keys(doc.inputs ?? {});
@@ -320,49 +355,7 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
     children: [...top.nodes, ...ends.map(([id, card]) => ({ id, width: card.w, height: card.h }))],
     edges: edges.map(([from, to], i): ElkExtendedEdge => ({ id: `e${i}`, sources: [from], targets: [to] })),
   };
-  return { cards, frames, steps, laid, works: works(doc, included) };
-}
-
-// ワークフロー 1 本の、ノードの箱ごとの、動かしたときの形（Work）。呼んだワークフローの中の箱には付けない（記録のノードの名前の付き方を、確かめていない）。
-// included は、ステップのカードの箱の id と、取り込んだステップの YAML。
-function works(flow: Doc, included: Map<string, Doc>): Map<string, Work> {
-  const exits = new Map(
-    flow.nodes.map((node) => {
-      const step = included.get(node.id);
-      return [node.id, step === undefined ? node.id : `${node.id}__${step.returns ?? step.nodes.at(-1)?.id}`];
-    }),
-  );
-  const out = new Map<string, Work>();
-  for (const node of flow.nodes) {
-    if (typeof node.workflow === "string") continue;
-    const step = included.get(node.id);
-    const passed = node.with ?? {};
-    const known = (value: unknown) => (value === undefined ? {} : { value });
-    // 記号の出どころ。ステップの文の記号は、そのステップの中のノードの出力か、ステップの入力（渡されなければ、ステップの既定の値）。
-    // ステップの入力に、ワークフローが渡す値の中の記号は、ワークフローのノードの出力（取り込んだステップなら、その出力を返すノード）か、実行に渡す入力（渡されなければ、ワークフローの既定の値）。
-    const chunks = (template: string): Chunk[] =>
-      layers(template, (name) => (typeof passed[name] === "string" ? passed[name] : undefined)).map((layer): Chunk => {
-        if (layer.from !== "input") return { text: layer.text };
-        const ref = layer.text;
-        const input = inputName(ref);
-        const output = outputOf(ref);
-        if (layer.within === "workflow") {
-          if (input !== undefined) return { ref, input, ...known(flow.inputs?.[input]?.default) };
-          return output === undefined ? { ref } : { ref, node: exits.get(output.node) ?? output.node, path: output.path };
-        }
-        if (input !== undefined) return { ref, ...known(passed[input] !== undefined ? passed[input] : step?.inputs?.[input]?.default) };
-        return output === undefined ? { ref } : { ref, node: `${node.id}__${output.node}`, path: output.path };
-      });
-    const nodes =
-      step === undefined
-        ? [{ name: node.id }]
-        : step.nodes.map((inner) => ({
-            name: `${node.id}__${inner.id}`,
-            ...(isAi(inner) ? { ai: { ...(typeof inner.systemPrompt === "string" ? { system: chunks(inner.systemPrompt) } : {}), prompt: chunks(inner.prompt) } } : {}),
-          }));
-    out.set(node.id, { kind: nodes.some((inner) => "ai" in inner) ? "agent" : "exec", deps: node.depends_on ?? [], exit: exits.get(node.id) ?? node.id, nodes });
-  }
-  return out;
+  return { cards, frames, steps, laid, works };
 }
 
 // repo のワークフロー 1 本を、箱と線と位置に組む。カードの中身と大きさを決め、位置と線の道筋は配置の道具に任せる。

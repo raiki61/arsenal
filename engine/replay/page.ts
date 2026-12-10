@@ -43,7 +43,8 @@ export function tilde<T>(value: T, home: string): T {
 }
 
 export function page(figure: Figure, timeline: Timeline): string {
-  const data: Data = { timeline: tilde(timeline, homedir()), figure: toPlaced(figure) };
+  const { boxes, edges } = toPlaced(figure);
+  const data: Data = { timeline: tilde(timeline, homedir()), figure: { boxes, edges } };
   // データは、スクリプトとして動かない JSON の入れ物に入れる。< を逃がして、記録の字が入れ物を閉じないようにする。
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
   return [

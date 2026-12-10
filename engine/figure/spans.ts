@@ -16,38 +16,49 @@ export const esc = (body: string) => body.replaceAll("&", "&amp;").replaceAll("<
 
 // 文を、$ の記号（Archon が動かすときに値を入れる記号。$INPUTS.<名前>、$<ノード>.output.<欄>、$ARTIFACTS_DIR など）とそのほかの字に切る。偶数番めが字、奇数番めが記号。
 const tokens = (template: string) => template.split(/(\$[A-Za-z_][\w-]*(?:\.[\w-]+)*)/);
-// $INPUTS.<名前> の記号の、名前。ほかの記号なら undefined。
-export const inputName = (ref: string) => ref.match(/^\$INPUTS\.([\w-]+)$/)?.[1];
-// $<ノード>.output.<欄>… の記号の、ノードの id と、出力の中の欄の道（欄の無い記号は、空の並び）。ほかの記号なら undefined。
-export const outputOf = (ref: string): { node: string; path: string[] } | undefined => {
+// $ の記号 1 つと、その値の出どころ。input は、$INPUTS.<名前> の名前。node と path は、$<ノード>.output.<欄>… のノードの id と、出力の中の欄の道（欄の無い記号は、空の並び）。
+// ほかの記号（$ARTIFACTS_DIR など）は、ref だけ。記号は、ここで 1 度だけ読む。
+type Ref = { ref: string; input?: string } | { ref: string; node: string; path: string[] };
+const read = (ref: string): Ref => {
+  const input = ref.match(/^\$INPUTS\.([\w-]+)$/)?.[1];
+  if (input !== undefined) return { ref, input };
   const [, node, path = ""] = ref.match(/^\$([\w-]+)\.output((?:\.[\w-]+)*)$/) ?? [];
-  return node === undefined ? undefined : { node, path: path.split(".").slice(1) };
+  return node === undefined ? { ref } : { ref, node, path: path.split(".").slice(1) };
 };
-// template が指している、つなぐコードの出力の欄の名前。output は、その出力を指す記号の頭（$<つなぐノードの id>.output.）。
-export const fields = (template: string, output: string): string[] => tokens(template).flatMap((part, i) => (i % 2 === 1 && part.startsWith(output) ? [part.slice(output.length)] : []));
+// 記号が、ノード node（つなぐコードのノード）の出力の欄を指していれば、その欄の名前。
+const fieldOf = (at: Ref, node: string) => ("node" in at && at.node === node && at.path.length > 0 ? at.path.join(".") : undefined);
 
-// 文を、書いた YAML ごとの字と、記号に分ける（部品の範囲には、まだ分けない）。下の spans と、記号に値の出どころを付けた文（figure.ts の Work）が、この切り方を使う。
+// 文を、書いた YAML ごとの字と、記号に分ける（部品の範囲には、まだ分けない）。記号には、読んだ出どころ（at）を付ける。下の spans と fields と、記号に値の出どころを付けた文（figure.ts の Work）が、この切り方を使う。
 // template は、AI のノードの文。passed は、ワークフローの YAML が、ステップの入力（$INPUTS.<名前>）に渡す値。渡していれば、記号の代わりにその値を出す（値の中の記号は、動かすときに入る値なので、記号のまま）。
-type Layer = Extract<Span, { from: "step" | "workflow" | "input" }>;
+type Layer = Extract<Span, { from: "step" | "workflow" }> | (Extract<Span, { from: "input" }> & { at: Ref });
 export function layers(template: string, passed: (name: string) => string | undefined): Layer[] {
   const out: Layer[] = [];
   for (const [i, part] of tokens(template).entries()) {
     if (part === "") continue;
-    const value = i % 2 === 1 ? passed(inputName(part) ?? "") : undefined;
-    if (i % 2 === 0) out.push({ from: "step", text: part });
-    else if (value !== undefined) {
-      for (const [k, piece] of tokens(value).entries()) if (piece !== "") out.push(k % 2 === 0 ? { from: "workflow", text: piece } : { from: "input", text: piece, within: "workflow" });
-    } else out.push({ from: "input", text: part, within: "step" });
+    if (i % 2 === 0) {
+      out.push({ from: "step", text: part });
+      continue;
+    }
+    const at = read(part);
+    const value = "node" in at || at.input === undefined ? undefined : passed(at.input);
+    if (value !== undefined) {
+      for (const [k, piece] of tokens(value).entries())
+        if (piece !== "") out.push(k % 2 === 0 ? { from: "workflow", text: piece } : { from: "input", text: piece, within: "workflow", at: read(piece) });
+    } else out.push({ from: "input", text: part, within: "step", at });
   }
   return out;
 }
-// layers の範囲のうち、つなぐコードの出力を指す記号（output で始まる、ステップの文の記号）を、部品ごとの範囲に替える。output は、その出力を指す記号の頭（$<つなぐノードの id>.output.）。
+// template が指している、つなぐコードの出力の欄の名前。node は、つなぐノードの id。
+export const fields = (template: string, node: string): string[] => layers(template, () => undefined).flatMap((layer) => (layer.from === "input" ? (fieldOf(layer.at, node) ?? []) : []));
+// layers の範囲のうち、つなぐコードの出力を指す記号（ステップの文の、$<node>.output.<欄> の記号）を、部品ごとの範囲に替える。node は、つなぐノードの id。
 // parts は、つなぐコードの出力の欄の、部品ごとの範囲（path の無い範囲は、部品の間の字。欄が無ければ undefined）。
 // 壊れた配線を、範囲でそれらしく見せないように、つなぐコードが返さない欄を指す記号では止める。
-export function spans(template: string, output: string, parts: (field: string) => { path?: string; text: string }[] | undefined, passed: (name: string) => string | undefined): Span[] {
-  return layers(template, passed).flatMap((span): Span[] => {
-    if (span.from !== "input" || span.within !== "step" || !span.text.startsWith(output)) return [span];
-    const field = span.text.slice(output.length);
+export function spans(template: string, node: string, parts: (field: string) => { path?: string; text: string }[] | undefined, passed: (name: string) => string | undefined): Span[] {
+  return layers(template, passed).flatMap((layer): Span[] => {
+    if (layer.from !== "input") return [layer];
+    const { at, ...span } = layer;
+    const field = span.within === "step" ? fieldOf(at, node) : undefined;
+    if (field === undefined) return [span];
     const found = parts(field);
     if (found === undefined) throw new Error(`${span.text} の欄 ${field} を、つなぐコードが返さない`);
     return found.map(({ path, text }) => (path === undefined ? { from: "join", text } : { from: "material", path, text }));

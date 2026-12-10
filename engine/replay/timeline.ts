@@ -12,7 +12,7 @@
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 
-import { type Chunk, type Figure, workflowFile } from "../figure/figure";
+import { type Box, type Chunk, type Figure, workflowFile } from "../figure/figure";
 
 // 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 27）。
 export type Run = { workflow_name: string; status: string; inputs?: Record<string, unknown>; nodes: RunNode[] };
@@ -125,13 +125,16 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   const call = figure.frames[0];
   if (call !== undefined) throw new Error(`${run.workflow_name}: node ${call.id} calls another workflow; replaying a run with such a node is not supported yet`);
   const steps: Step[] = []; // 図の箱ごとの出来事。定義の順
-  const owner = new Map<string, { step: Step; ai?: { system?: Chunk[]; prompt: Chunk[] }; final: boolean }>(); // 記録のノードの名前と、それが属する図の箱。ai は、AI のノードに渡す文。final は、箱の済みを決めるノード
+  const owner = new Map<string, { step: Step; node: NonNullable<Box["work"]>["nodes"][number]; final: boolean }>(); // 記録のノードの名前と、そのノードと、それが属する図の箱。final は、箱の済みを決めるノード
+  const ids = new Set(figure.boxes.flatMap((box) => (box.work === undefined ? [] : [box.id]))); // ワークフローのノードの箱（入口と返す物の札は、work を持たない）
   for (const box of figure.boxes) {
-    if (box.work === undefined) continue; // 入口と返す物の札
-    const { kind, deps, exit, nodes } = box.work;
-    const step: Step = { id: box.id, deps, kind, state: "waiting", items: [] };
+    if (box.work === undefined) continue;
+    const { exit, nodes } = box.work;
+    // 依存は、ほかの箱から入る線（入口の札からの線は除く）。種類は、中に AI のノードがあれば AI のステップ
+    const deps = [...new Set(figure.edges.flatMap((edge) => (edge.to === box.id && ids.has(edge.from) ? [edge.from] : [])))];
+    const step: Step = { id: box.id, deps, kind: nodes.some((node) => node.ai !== undefined) ? "agent" : "exec", state: "waiting", items: [] };
     steps.push(step);
-    for (const node of nodes) owner.set(node.name, { step, ai: node.ai, final: node.name === exit });
+    for (const node of nodes) owner.set(node.name, { step, node, final: node.name === exit });
   }
   const outputs = new Map(run.nodes.map((node) => [node.nodeId, node]));
   const given = run.inputs ?? {};
@@ -188,9 +191,10 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
       const count = (starts.get(row.step) ?? 0) + 1;
       starts.set(row.step, count);
       if (count > 1) push({ t, k: "round", text: `${row.step}: attempt ${count}` });
-      if (at.ai !== undefined) {
-        if (at.ai.system !== undefined) push({ t, k: "system", parts: at.ai.system.map(lookup) });
-        push({ t, k: "prompt", parts: at.ai.prompt.map(lookup) });
+      const { ai } = at.node;
+      if (ai !== undefined) {
+        if (ai.system !== undefined) push({ t, k: "system", parts: ai.system.map(lookup) });
+        push({ t, k: "prompt", parts: ai.prompt.map(lookup) });
       }
     } else if (row.type === "node_complete") {
       // 取り込んだステップは、返すノードが済んだときに済む（部品を並べるノードが済んでも、まだ動いている）
@@ -230,12 +234,12 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   // AI のツールの出来事 1 つを、箱の出来事にする。ツールの名前と引数は、AI ごとの読み替え（claude）を通して読む。
   function event(path: string, e: Record<string, unknown>, t: number, items: Item[]) {
     const raw = isObj(e.rawInput) ? e.rawInput : {};
-    const str = (x: unknown) => (typeof x === "string" ? x : x === undefined ? "" : JSON.stringify(x));
+    const asText = (x: unknown) => (typeof x === "string" ? x : x === undefined ? "" : JSON.stringify(x));
     const live = calls.get(path) ?? [];
     calls.set(path, live);
     if (e.type === "tool_call") {
-      const name = str(e.name);
-      const id = str(e.toolCallId);
+      const name = asText(e.name);
+      const id = asText(e.toolCallId);
       const call = claude(name, raw);
       if (call.k === "ask") {
         if (call.waits) sole.add(id);
@@ -250,9 +254,9 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
         const who = live.length === 1 && only !== undefined && sole.has(only) ? { sub: only } : live.length > 0 ? ("unsure" as const) : ("ai" as const);
         items.push({ t, k: "tool", name, line: call.line, who });
       }
-    } else if (e.type === "tool_call_update" && e.status === "failed") items.push({ t, k: "fail", text: str(e.output) });
-    else if (e.type === "agent_message_chunk") items.push({ t, k: "say", text: str(e.text) });
-    else if (e.type === "warning") items.push({ t, k: "warning", text: `${str(e.code)}: ${str(e.message)}` });
+    } else if (e.type === "tool_call_update" && e.status === "failed") items.push({ t, k: "fail", text: asText(e.output) });
+    else if (e.type === "agent_message_chunk") items.push({ t, k: "say", text: asText(e.text) });
+    else if (e.type === "warning") items.push({ t, k: "warning", text: `${asText(e.code)}: ${asText(e.message)}` });
     else if (e.type === "subtask" && typeof e.parentToolCallId === "string") {
       const id = e.parentToolCallId;
       if (e.status === "started" && !live.includes(id)) live.push(id);
@@ -263,7 +267,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
       } else if (e.status === "completed") {
         const at = live.indexOf(id);
         if (at >= 0) live.splice(at, 1);
-        const text = str(e.summary);
+        const text = asText(e.summary);
         // サブエージェントの返事は、記録に 2 度入る（頼んだ AI の発言と、ここ）。発言の側を消し、ここで 1 度だけ出す
         const twice = items.findLastIndex((item) => item.k === "say" && item.text === text);
         if (twice >= 0) items.splice(twice, 1);

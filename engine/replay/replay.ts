@@ -19,7 +19,7 @@ if (process.argv.length > 3) {
 }
 // 起動スクリプトに、Archon のコマンドを渡して、標準出力を受け取る。失敗したら、Archon の言い分を出して止める。
 const archon = (...args: string[]) => {
-  const child = Bun.spawnSync(["bun", join(repo, "engine/launch/arsenal.ts"), ...args], { stdout: "pipe", stderr: "pipe" });
+  const child = Bun.spawnSync([process.execPath, join(repo, "engine/launch/arsenal.ts"), ...args], { stdout: "pipe", stderr: "pipe" });
   if (child.exitCode !== 0) {
     console.error(`replay: archon ${args.join(" ")} failed (exit ${child.exitCode}): ${child.stderr.toString().trim() || child.stdout.toString().trim()}`);
     process.exit(1);
