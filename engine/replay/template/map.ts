@@ -75,7 +75,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
     const placed = boxes.get(id);
     const g = svg.querySelector(`[data-node="${CSS.escape(id)}"]`);
     const box = placed === undefined ? undefined : outlineOf(placed.face, placed.x, placed.y, placed.h);
-    if (g === null || box === undefined) continue;
+    if (g === null || box === undefined) throw new Error(`replay: the figure has no box for step ${id}`);
     const layer = shape("g", {}, g);
     const veil = shape("rect", { ...box, class: "veil" }, layer);
     const glow = shape("rect", { ...box, class: "glow" }, layer);
@@ -229,10 +229,10 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
     refit(room: { w: number; h: number }) {
       if (!touched) fit(room);
     },
-    // 出力が、線の上を from から to へ渡る札を出す。線が無ければ出さない。線の上の点は、描いた線の形からしか分からないので、描いた線に聞く
+    // 出力が、線の上を from から to へ渡る札を出す。渡す先は依存（箱どうしの線）から決まるので、線は必ずある。線の上の点は、描いた線の形からしか分からないので、描いた線に聞く
     fly(from: string, to: string) {
       const path = svg.querySelector<SVGPathElement>(`path.edge[data-from="${CSS.escape(from)}"][data-to="${CSS.escape(to)}"]`);
-      if (path === null) return;
+      if (path === null) throw new Error(`replay: the figure has no line from ${from} to ${to}`);
       const c = make("div", "chip", "output");
       world.append(c);
       flights.push({ c, path, len: path.getTotalLength(), p: 0 });

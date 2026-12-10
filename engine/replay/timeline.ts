@@ -34,7 +34,7 @@ export type Item = { t: number } & (
   | { k: "system" | "prompt"; parts: Piece[]; resumes?: Resumes } // AI に渡した文（組み直した物）
   | { k: "say"; text: string } // AI の発言
   | { k: "tool"; name: string; line: string; who: "ai" | "unsure" | { sub: string } } // ツールの呼び出し。who は、呼んだ者: AI、サブエージェント（Agent の呼び出しの id）、unsure（サブエージェントが動いていて、誰の呼び出しか記録から決められない）
-  | { k: "ask"; id: string; to: string; type?: string; text: string } // サブエージェントへの頼み。type は、記録に無ければ省く
+  | { k: "ask"; id: string; to: string; type?: string; text: string } // サブエージェントへの頼み。type は、サブエージェントの種類。記録に無いか、AI のツールの既定の種類なら省く
   | { k: "reply"; id: string; text: string } // サブエージェントの返事
   | { k: "skill"; name: string; text: string }
   // AI の答え。used は、ワークフローが、この答えを箱の出力として使ったか。受け取るステップへ渡すのは、used が false でない答えだけ（決めるのは、ページの state.ts の hands）。
@@ -123,13 +123,13 @@ export function readLatest(text: string): string | undefined {
 // ここだけが、Claude Code のツールの名前と引数の欄を知る。ほかは、ここが返す形（Call）だけを見る。知らない名前のツールは、止めずに、普通のツールの行にする。
 // AI を替えたら、ここを直す（方式設計書 2.8）。2 つ目の AI が来るまで、AI を選ぶ仕組みは作らない。
 type Call =
-  | { k: "ask"; to: string; type?: string; text: string; waits: boolean } // サブエージェントへの頼み。waits は、返るまで頼んだ AI が待つと、記録に書いてある物
+  | { k: "ask"; to: string; type?: string; text: string; waits: boolean } // サブエージェントへの頼み。type は、既定（Claude Code の general-purpose）でない種類だけ。waits は、返るまで頼んだ AI が待つと、記録に書いてある物
   | { k: "skill"; name: string; text: string }
   | { k: "answer" } // 構造化した答え。値は、引数の全部
   | { k: "tool"; line: string }; // ほかのツール。line は、引数のうち 1 つ（パス、パターン、コマンドなど）。どれも無ければ、引数の全部
 function claude(name: string, raw: Record<string, unknown>): Call {
   const str = (x: unknown) => (typeof x === "string" ? x : undefined);
-  const type = str(raw.subagent_type);
+  const type = raw.subagent_type === "general-purpose" ? undefined : str(raw.subagent_type);
   if (name === "Agent") return { k: "ask", to: str(raw.description) ?? "sub-agent", ...(type === undefined ? {} : { type }), text: str(raw.prompt) ?? "", waits: raw.run_in_background === false };
   if (name === "Skill") return { k: "skill", name: str(raw.skill) ?? "", text: str(raw.args) ?? "" };
   if (name === "StructuredOutput") return { k: "answer" };

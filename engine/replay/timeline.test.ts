@@ -228,7 +228,7 @@ test("サブエージェントのある実行: 頼みと返事を対にし、返
   expect(items.filter((item) => ["ask", "reply", "tool", "say"].includes(item.k))).toEqual([
     { t: 3000, k: "ask", id: "a1", to: "hunt", type: "x:hunter", text: "look at it" },
     { t: 4000, k: "tool", name: "Read", line: "/a.ts", who: { sub: "a1" } },
-    { t: 5000, k: "ask", id: "a2", to: "second", type: "general-purpose", text: "more" },
+    { t: 5000, k: "ask", id: "a2", to: "second", text: "more" }, // 既定の種類は省く
     { t: 6000, k: "tool", name: "Grep", line: "foo", who: "unsure" },
     { t: 6000, k: "tool", name: "Glob", line: "*.ts", who: { sub: "a2" } },
     { t: 7000, k: "reply", id: "a1", text: "found two" },

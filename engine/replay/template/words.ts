@@ -54,7 +54,7 @@ export const sub = (n: Step, id: string): Agent => {
   const i = asks.findIndex((it) => it.id === id);
   const it = asks[i];
   if (it === undefined) return { num: "?", c: UNKNOWN, name: "unknown sub-agent" };
-  return { num: NUM[i] ?? `#${i + 1}`, c: HUES[i % HUES.length] ?? UNKNOWN, name: it.to + (it.type !== undefined && it.type !== "general-purpose" ? ` (${it.type})` : "") };
+  return { num: NUM[i] ?? `#${i + 1}`, c: HUES[i % HUES.length] ?? UNKNOWN, name: it.to + (it.type !== undefined ? ` (${it.type})` : "") };
 };
 // 時刻 t に、頼んで返事の来ていないサブエージェント
 const pending = (n: Step, t: number) => {
