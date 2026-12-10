@@ -14,8 +14,8 @@ AI のノードに渡す文を、ためておける部品から作る。やる�
 ステップは、Archon の書式の YAML 1 枚で、ワークフローから取り込む（`include:`）。どのステップも、次の形だけにする。
 
 ```yaml
-name: step-review
-description: One review step. Assembles the materials and asks the AI for findings.
+name: step-<名前>
+description: <何をするステップか>
 inputs:
   input: { description: このステップに渡す物 }
 returns: run
@@ -24,8 +24,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/reviewer]
-      prompt: [policies/review, instructions/read-rules, instructions/review]
+      system: [personas/<役>]
+      prompt: [policies/<方針>, instructions/<手順>]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -33,7 +33,7 @@ nodes:
   - id: run
     depends_on: [assemble]
     context: fresh
-    model: "@review"
+    model: "@<別名>"
     allowed_tools: [Read, Grep, Glob]
     systemPrompt: $assemble.output.system
     prompt: |
@@ -46,7 +46,7 @@ nodes:
 
 この形は、検査が正本である（`engine/lint/rules.ts` の `step-has-the-shape`）。外れると、`bun run --cwd dev check` が、違う場所と直し方を出す。人が書くのは、`name:` の `<名前>`（ファイル名と同じ `step-<名前>`）、`inputs.input.description` の文、`with:` に並べる部品、`run` の `model`、`allowed_tools`、`output_format`、それと `description` の文だけである。新しいステップは、`bun run --cwd dev new-step step-<名前>` で、この型のひな形から作る。人が書く所は、仮の値（`TODO`、`@TODO`、空の並び、項目の無い `output_format`）で埋まっていて、ファイルの 1 行目に場所が並ぶ。作った直後のファイルは、検査をそのまま通る（`engine/scaffold/new-step.test.ts` が確かめる）。任意の欄として、出力の札（`output_type`。札の形は根の `output-types.yaml` で、同じかは検査 `output-matches-its-type` が見る）、スキルの名指し（`skills`）、プラグインの名指し（`plugins`）を書ける。札は同じ形を返すステップだけが、スキルとプラグインはほかの人の道具に乗るステップだけが書き、ひな形には置かない（例は `components/` の目のステップ）。型に無いキー（`denied_tools`、`sandbox` など。方式設計書の 2.8 の表と、その下の箇条書き）が要るステップを作るときは、検査の型（`engine/lint/rules.ts` の `stepForm`。人が書く所には、ひな形に置く仮の値も書く）と、この例を一緒に広げる。流れの図も、AI のノードに描き方を決めていないキーがあると作る所で止まるので（黙って落とすと、渡した物が図から読めない）、図にするか、図にしないと決めて、`engine/figure/figure.ts` の `KNOWN_AI` に足す。
 
-`output_format` の項目は、短い値（数、真偽、ID、1 行の文字列）なら、型を付けてそのまま返させる。1 行に縛る `pattern`（`components/step-review.yaml` の例）は、この短い値にだけ付ける。複数行の文章は、`output_format` の文字列で返させ（`pattern` を付けない）、すぐ後のスクリプトのノードがファイルに書く（開発ルール 2.2）。AI にファイルを書かせるために、`allowed_tools` に書くツールを足さない。
+`output_format` の項目は、短い値（数、真偽、ID、1 行の文字列）なら、型を付けてそのまま返させる。1 行に縛る `pattern` は、この短い値にだけ付ける。複数行の文章は、`output_format` の文字列で返させ（`pattern` を付けない）、すぐ後のスクリプトのノードがファイルに書く（開発ルール 2.2）。AI にファイルを書かせるために、`allowed_tools` に書くツールを足さない。
 
 型にした理由と、検査の外の決まり:
 
