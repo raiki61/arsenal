@@ -7,7 +7,7 @@
 // 足した訳: ワークフローの YAML は、ステップを include: で取り込むので、1 枚だけ読んでも流れが分からず、オーナーが PR #48 の流れを追えなかった（issue #54）。
 // 手で書いた流れの説明は、YAML が変わるたびに直す写しになるので、図は YAML から作り、写しを持たない（開発ルール 1.5）。
 // ここが持つのは、図の組み方（YAML から、カードの中身と並べ方を決める）と、SVG と HTML へのまとめ方だけである（図の本体の描き方は stage.ts）。ほかの知識は、持ち主から引く: 置き場のフォルダの名前と部品の種類の呼び方（KINDS）は展開（engine/expand/）、
-// モデルの値は aliases.yaml。AI に渡る文と、その中の部品ごとの範囲は、つなぐコード（engine/assemble/assemble.ts の parts）を呼んで作る（つなぎ方を、ここに写さない）。
+// モデルの値は aliases.yaml。AI に渡る文と、その中の部品ごとの範囲は、組み立てのコード（engine/assemble/assemble.ts の parts）を呼んで作る（つなぎ方を、ここに写さない）。
 // 箱の位置と線の道筋は、配置の道具（ELK の layered。elkjs を dev/package.json で版を固定）に任せる。見た目は、オーナーが選んだ試作を下限にした。
 // 繰り返し（loop_group:）は、中の段を囲む枠にし、枠の見出しの下に、抜ける条件と回数の上限などを YAML の値のまま出し、右の余白に、回の終わりから頭へ戻る矢印を描く（issue #6。描き方は stage.ts）。
 // 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。図の本体（枠、線、カード）を SVG にする所は、ブラウザの中でも動くように stage.ts に分けてある（描く図は Stage。Figure から toStage で作る）。図の上に別の物を重ねて描く物は、Figure か Stage を受け取り、HTML を読まない。配置の道具の無い所で図を組むときは、位置を控えから引く load.ts の load で Figure を得る。
@@ -81,7 +81,7 @@ function loopSpec(at: string, value: unknown): { nodes: Node[]; lines: string[] 
 const cardOf = (face: Face, dialog?: Card["dialog"]): Card => ({ face, ...measure(face), ...(dialog === undefined ? {} : { dialog }) });
 
 // ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚のカード（描く中身の Face）にする。
-// AI に渡る文は、つなぐコードを呼んで作る。repo は、部品を読む根。passed は、ワークフローの YAML が、このステップの入力に渡す値（取り込むノードの with:）。
+// AI に渡る文は、組み立てのコードを呼んで作る。repo は、部品を読む根。passed は、ワークフローの YAML が、このステップの入力に渡す値（取り込むノードの with:）。
 function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: string, passed: Record<string, unknown>): Card {
   type Ai = Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: unknown; skills?: string[]; plugins?: string[] };
   // 1 つ目の AI のノードと、続きの問い（同じ会話を続ける 2 つ目の AI のノード。ステップの型が、問いの文のほかを 1 つ目と同じ値にする）。
@@ -89,7 +89,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   if (rest.length > 0) throw new Error(`${step}: AI のノードが 3 つ以上ある。engine/figure/figure.ts を広げる`);
   const assemble = doc.nodes.find((node) => typeof node.script === "string") as (Node & { script: string; with: Record<string, string[]> }) | undefined;
   if (ai === undefined || assemble === undefined) throw new Error(`${step}: AI のノードと、部品を並べるスクリプトのノードが無い`);
-  if (assemble.script !== "assemble") throw new Error(`${step}: 部品を並べるスクリプトが ${assemble.script}。図が範囲を出せるのは、つなぐコード（assemble）だけ。engine/figure/figure.ts を広げる`);
+  if (assemble.script !== "assemble") throw new Error(`${step}: 部品を並べるスクリプトが ${assemble.script}。図が範囲を出せるのは、組み立てのコード（assemble）だけ。engine/figure/figure.ts を広げる`);
   for (const node of [ai, ...(follow === undefined ? [] : [follow])]) {
     const unknown = Object.keys(node).filter((key) => !KNOWN_AI.has(key));
     if (unknown.length > 0) throw new Error(`${step} の ${node.id}: 図にしていないキー（${unknown.join(", ")}）。engine/figure/figure.ts を広げる`);
@@ -123,10 +123,10 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
     ...(ai.plugins ?? []).map((name) => ({ label: "plugins", name })),
   ];
   // AI に渡る文。スクリプトの出力（$<id>.output.<欄>）は、動かした結果で埋め、部品ごとの範囲に分けて出す。ほかの $ の記号は、動かすときに入る値なので、置き札にする。
-  // 範囲の並べ方と HTML の形は、spans.ts にある。ここは、つなぐコードの返す範囲と、札の字と色を渡すだけ。
+  // 範囲の並べ方と HTML の形は、spans.ts にある。ここは、組み立てのコードの返す範囲と、札の字と色を渡すだけ。
   const fill = (template: string) => {
     try {
-      // つなぐコードが返す欄（FIELDS）のうち、with: に並びのある欄だけが、範囲を持つ
+      // 組み立てのコードが返す欄（FIELDS）のうち、with: に並びのある欄だけが、範囲を持つ
       const list = spans(
         template,
         assemble.id,

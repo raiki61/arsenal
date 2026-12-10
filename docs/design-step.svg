@@ -57,7 +57,7 @@
 
   <path class="line" d="M389 134V154"/>
   <rect class="own" x="274" y="156" width="230" height="38" rx="6"/>
-  <text class="own-t" x="286" y="180">つなぐコード: 書いた順に並べるだけ</text>
+  <text class="own-t" x="286" y="180">組み立てのコード: 書いた順に並べるだけ</text>
   <path class="line" d="M389 194V214"/>
 
   <rect x="274" y="216" width="472" height="70" rx="6" fill="#fefce8" stroke="#a16207"/>

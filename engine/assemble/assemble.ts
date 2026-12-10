@@ -1,10 +1,10 @@
-// つなぐコード。ステップの assemble のノードが呼ぶ。決まりは docs/specs/prompt-assembly.md の 3 章が正本。
+// 組み立てのコード。ステップの assemble のノードが呼ぶ。決まりは docs/specs/prompt-assembly.md の 3 章が正本。
 // 展開で、scripts/ と同じ所（展開先の .shared/scripts/）へ写り、そこで単独で動く。外部のパッケージに依存しない（開発ルール 4.6）。
 // with: の値は、Archon が JSON にして INPUTS_<名前> に入れる。
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// 部品のフォルダの名前は、展開（engine/expand/expand.ts）が部品を写す先と同じ字。展開先では単独で動くので、読み込まずに字で持つ（合っていることは、展開した形でこのコードを動かす答えの例〔exec-code〕が確かめる）。
+// 部品のフォルダの名前は、展開（engine/expand/expand.ts）が部品を写す先と同じ字。展開先では単独で動くので、読み込まずに字で持つ（合っていることは、展開した形でこのコードを動かすフィクスチャ〔exec-code〕が確かめる）。
 const MATERIALS = "materials";
 // 返す欄。with: の同じ名前の欄に並べた部品を、つないで返す。followup（続きの問い）は、with: に書いたステップにだけ返す（決まりは、組み立ての仕様の 2 章）。
 export const FIELDS = ["system", "prompt", "followup"] as const;
