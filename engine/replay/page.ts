@@ -9,7 +9,7 @@
 // 外す条件: replay.ts の頭と同じ。
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { type Figure, stageSvg } from "../figure/figure";
+import { type Figure, toStage } from "../figure/figure";
 import type { Timeline } from "./timeline";
 import type { Data } from "./view/state";
 
@@ -42,10 +42,10 @@ export function tilde<T>(value: T, home: string): T {
 }
 
 // ページ 1 枚。殻の HTML（view/index.html）を、CSS とスクリプトを中に入れた 1 枚にまとめ、実行ごとに変わる物（data。JSON の入れ物）だけを差す。見出しの字、図、会話の列は、ページの中のスクリプトが、データから書く。
-// 図は、流れの図の HTML 版と同じ物を、流れの図の描く関数で作ってデータに入れる（図を描く所を 2 つ作らない）。
+// 図は、カードの中身と位置だけをデータに入れ、ページの中で、流れの図の描く所（engine/figure/stage.ts）が描く（図を描く所を 2 つ作らない）。
 // データは、スクリプトとして動かない JSON の入れ物に入れる。< を逃がして、記録の字が入れ物を閉じないようにする。
 export async function page(figure: Figure, timeline: Timeline): Promise<string> {
-  const data: Data = { timeline: tilde(timeline, homedir()), figure: stageSvg(figure) };
+  const data: Data = { timeline: tilde(timeline, homedir()), figure: toStage(figure) };
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
   return (await shell()).replace("</head>", () => `<script type="application/json" id="data">${json}</script></head>`);
 }

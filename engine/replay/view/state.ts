@@ -2,11 +2,12 @@
 // 再生は時刻に比例させず、出来事ごとに進める。記録の無い間は縮め、発言の所では字数に応じて止まる。縮めた時刻を V、実行の時刻を T と呼ぶ。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
+import type { Stage } from "../../figure/stage";
 import type { Item, Step, Timeline } from "../timeline";
 import { span } from "./words";
 
-// ページに埋めるデータ。ページを作る側が JSON にして埋め、ページの中のスクリプトが読む。figure は、流れの図の HTML 版の図の本体の SVG の字（流れの図の stageSvg）
-export type Data = { timeline: Timeline; figure: string };
+// ページに埋めるデータ。ページを作る側が JSON にして埋め、ページの中のスクリプトが読む。figure は、流れの図の描く図（カードの中身と位置。描くのはページの中）
+export type Data = { timeline: Timeline; figure: Stage };
 
 // ---- 再生の速さ。1 か所にまとめる ----
 export const PLAY = {

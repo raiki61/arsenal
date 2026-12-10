@@ -1,7 +1,7 @@
 // 実行の再生のページのテスト。ホームのパスを縮める所（tilde）と、ページに埋めるデータの包み方と、まとめたスクリプトが出す物を見る。画面は、ブラウザを動かす道具を入れていないので見ない（PR #65 と同じ訳）。
 import { expect, test } from "bun:test";
 import { homedir } from "node:os";
-import { stageSvg } from "../figure/figure";
+import { toStage } from "../figure/figure";
 import { page, tilde } from "./page";
 import type { Timeline } from "./timeline";
 import type { Data } from "./view/state";
@@ -41,7 +41,7 @@ test("ページのデータは、記録の字が入れ物を閉じず、見る�
   const data = (await html).match(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/)?.[1] ?? "";
   expect(data).not.toContain("<");
   const read: Data = JSON.parse(data);
-  expect(read).toEqual({ timeline: tilde(timeline, homedir()), figure: stageSvg(figure) });
+  expect(read).toEqual({ timeline: tilde(timeline, homedir()), figure: toStage(figure) });
   expect(read.timeline.steps[0]?.items[0]).toEqual({ t: 1000, k: "out", text: "</script><b>~/x" });
 });
 
@@ -50,8 +50,9 @@ test("書き出す 1 枚は、ほかのファイルを読まず、ホームの�
   const all = await html;
   expect(all).not.toContain(homedir());
   expect(all).not.toContain("view/main.ts");
-  expect(all).not.toMatch(/\s(?:src|href)=/);
-  // 殻にスクリプトを書かない: スクリプトは、データの入れ物と、view/main.ts からまとめた 1 本だけ。要素の属性にも書かない
+  // 殻にスクリプトを書かない: スクリプトは、データの入れ物と、view/main.ts からまとめた 1 本だけ。要素の属性にも書かない（スクリプトの中の字は、要素ではないので見ない）
   expect(all.match(/<script[^>]*>/g)).toEqual(['<script type="application/json" id="data">', '<script type="module">']);
-  expect(all).not.toMatch(/<[^>]+\son[a-z]+=/i);
+  const tags = all.replace(/<script[^>]*>[\s\S]*?<\/script>/g, "");
+  expect(tags).not.toMatch(/\s(?:src|href)=/);
+  expect(tags).not.toMatch(/<[^>]+\son[a-z]+=/i);
 });

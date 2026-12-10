@@ -1,4 +1,4 @@
-// 実行の再生のページの、図の部品。流れの図のカードの図（流れの図の stageSvg が作る SVG の字）をそのまま置き、箱ごとに状態を重ね、欄に合わせて縮める。ブラウザの中で動く。
+// 実行の再生のページの、図の部品。流れの図のカードの図を、流れの図の描く所（engine/figure/stage.ts の stageSvg）で描いて置き、箱ごとに状態を重ね、欄に合わせて縮める。ブラウザの中で動く。
 // 見た目と動きは、オーナーが選んだデザイナーの試作のまま:
 // - 箱ごとに、カードの上へ部品を重ねる: 待っている間の薄い覆い（.veil）、状態の色の縁（.glow）、右上の札（.pill。待っている間は「届いた入力の数/入力の数」、動いている間は経過の時間）、押せる所（.hit）。
 // - 図の欄の見え方は、倍率と位置の 1 組（view）だけで決め、図全体（#world）に掛けた 1 つの transform で描く。開いたときと欄の大きさが変わったときは、全体が入る値（fit）にする。
@@ -9,6 +9,7 @@
 // 箱と線は、流れの図が付けた目印（箱の data-node、線の data-from と data-to）で探す。描く元を替えるときは、このファイル（と、図の CSS）だけを直す。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
+import { outlineOf, type Stage, stageSvg, viewBox } from "../../figure/stage";
 import type { Mode } from "./state";
 
 // 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ（一覧の行か、名前の札）、pill は右上の札の字、got は、待っている間に入力が 1 つでも届いたか（届くまで札を出さない）
@@ -32,16 +33,17 @@ const make = (tag: string, cls: string) => {
 };
 const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right + 2 && b.left < a.right + 2 && a.top < b.bottom + 2 && b.top < a.bottom + 2;
 
-// 図を stage に置く。figure は SVG の字、ids は状態を重ねるステップ、on は、箱か札を押したときと、札にマウスが乗ったときに呼ぶ物
-export function map(stage: HTMLElement, figure: string, ids: string[], on: { pick: (id: string) => void; hover: (id: string | null) => void }) {
+// 図を stage に置く。figure は描く図（流れの図の描く所が SVG にする）、ids は状態を重ねるステップ、on は、箱か札を押したときと、札にマウスが乗ったときに呼ぶ物
+export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick: (id: string) => void; hover: (id: string | null) => void }) {
   const world = make("div", "");
   world.id = "world";
-  world.innerHTML = figure;
+  world.innerHTML = stageSvg(figure);
   stage.append(world);
   const svg = world.querySelector("svg");
   if (svg === null) throw new Error("replay: the figure has no svg");
-  const VB = svg.viewBox.baseVal;
-  const [W, H] = [VB.width, VB.height];
+  const VB = viewBox(figure);
+  // 図の幅と高さは、ブラウザが SVG の viewBox を持つのと同じ単精度の値にする（倍率と位置を、描いた図の大きさと揃える）
+  const [W, H] = [Math.fround(VB.w), Math.fround(VB.h)];
   world.style.width = `${W}px`;
   world.style.height = `${H}px`;
   // カードを包むリンク（流れの図で、押すと文が開く所）は、ここでは開かない
@@ -54,11 +56,10 @@ export function map(stage: HTMLElement, figure: string, ids: string[], on: { pic
 
   // 箱ごとの、カードの位置と大きさ、重ねる部品、名前の札
   const cards = ids.flatMap((id) => {
+    const placed = figure.boxes.find((b) => b.id === id);
     const g = svg.querySelector(`[data-node="${CSS.escape(id)}"]`);
-    const card = g?.querySelector("rect.card");
-    if (g == null || card == null) return [];
-    const at = (name: string) => Number(card.getAttribute(name) ?? 0);
-    const box = { x: at("x"), y: at("y"), width: at("width"), height: at("height"), rx: at("rx") };
+    const box = placed === undefined ? undefined : outlineOf(placed.face, placed.x, placed.y, placed.h);
+    if (g === null || box === undefined) return [];
     const layer = shape("g", {}, g);
     const veil = shape("rect", { ...box, class: "veil" }, layer);
     const glow = shape("rect", { ...box, class: "glow" }, layer);

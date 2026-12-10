@@ -6,7 +6,7 @@
 // ここが持つのは、描き方（色、形、並べ方）だけである。ほかの知識は、持ち主から引く: 置き場のフォルダの名前と部品の種類の呼び方（KINDS）は展開（engine/expand/）、
 // モデルの値は aliases.yaml。AI に渡る文と、その中の部品ごとの範囲は、つなぐコード（engine/assemble/assemble.ts の parts）を呼んで作る（つなぎ方を、ここに写さない）。
 // 箱の位置と線の道筋は、配置の道具（ELK の layered。elkjs を dev/package.json で版を固定）に任せ、ここは計算せずに描くだけにする。見た目は、オーナーが選んだ試作を下限にした。
-// 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。図の上に別の物を重ねて描く物は、Figure を受け取り、HTML を読まない。配置の道具の無い所で図を組むときは、位置を控えから引く load で Figure を得る。
+// 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。図の本体（枠、線、カード）を SVG にする所は、ブラウザの中でも動くように stage.ts に分けてある（描く図は Stage。Figure から toStage で作る）。図の上に別の物を重ねて描く物は、Figure か Stage を受け取り、HTML を読まない。配置の道具の無い所で図を組むときは、位置を控えから引く load で Figure を得る。
 // 入れた日: 2026-12-09
 // 外す条件: Archon が、1 本のワークフローの中の段を図にして出せるようになったら（いまの archon pack graph は、ワークフロー同士のつながりだけを出す）。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -15,6 +15,7 @@ import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/
 import { FIELDS, parts } from "../assemble/assemble";
 import { KINDS, NAME, PLACE } from "../expand/expand";
 import { esc, fields, layers, render as renderSpans, spans } from "./spans";
+import { body, DEFS, type Edge, type Face, FONT, FRAME, type Frame, INK, measure, PAD, type Point, type Stage, stageSvg, text, title, width } from "./stage";
 import { STYLE } from "./style";
 import { viewer } from "./viewer";
 
@@ -33,7 +34,7 @@ const isAi = (node: Node): node is Node & { prompt: string } => typeof node.prom
 const stringsOf = (passed: Record<string, unknown>) => (name: string) => (typeof passed[name] === "string" ? passed[name] : undefined);
 // 取り込んだステップの中のノードの、記録に出る名前（<箱の id>__<ノードの id>。Archon の文書 reference/workflow-language.md の「Namespacing」）。
 const inner = (box: string, id: string) => `${box}__${id}`;
-type Card = { w: number; h: number; draw: (x: number, y: number, h: number) => string; dialog?: { id: string; html: string } }; // draw の h は、配置で決まった高さ（揃えて伸ばしたカードが使う）。dialog は、HTML 版でカードを押すと開く中身と、その名前
+type Card = { face: Face; w: number; h: number; dialog?: { id: string; html: string } }; // face は描く中身、w と h はカードの幅と、中身が入る最小の高さ。dialog は、HTML 版でカードを押すと開く中身と、その名前
 type Aliases = Record<string, Record<string, string>>;
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when:、loop_group: など）が来たら、黙って落とさずに止め、ここを広げる。
 const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "runtime", "with", "output_format"]);
@@ -49,70 +50,12 @@ const COLOR: Record<keyof typeof KINDS, { tint: string; deep: string }> = {
   instructions: { tint: "#f59e0b", deep: "#b45309" },
   "runtime-notes": { tint: "#64748b", deep: "#475569" },
 };
-export type Point = { x: number; y: number };
-
-// 色の決まり。図と HTML で同じ物を使う。
-const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5", bg: "#f8fafc" }; // bg は、図の地の色
-const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
 // 色（INK）を CSS の変数にした宣言。流れの図の HTML が、:root に入れる。
 const VARS = Object.entries(INK)
   .map(([name, color]) => `--${name}:${color}`)
   .join(";");
-
-// 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。
-const DEFS =
-  `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#cbd5e1"/></marker>` +
-  '<filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter>';
-
-// 線の折れ目を丸める。
-function path(points: Point[]): string {
-  const far = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y); // 線は縦か横なので、これが長さ
-  return points
-    .map((p, i) => {
-      const prev = points[i - 1];
-      const next = points[i + 1];
-      if (prev === undefined) return `M${p.x} ${p.y}`;
-      if (next === undefined) return `L${p.x} ${p.y}`;
-      const r = Math.min(8, far(prev, p) / 2, far(p, next) / 2); // 短い区間では、行き過ぎて戻らないように丸みを小さくする
-      return `L${p.x - Math.sign(p.x - prev.x) * r} ${p.y - Math.sign(p.y - prev.y) * r} Q${p.x} ${p.y} ${p.x + Math.sign(next.x - p.x) * r} ${p.y + Math.sign(next.y - p.y) * r}`;
-    })
-    .join(" ");
-}
-const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
-const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
 const HEAD = 92; // SVG 版の、頭の見出しの高さ
-const FRAME = { top: 48, side: 18 }; // 呼んだワークフローの枠の、見出しと余白
-const card = (x: number, y: number, w: number, h: number) => `<rect class="card" x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#fff" stroke="${INK.line}" filter="url(#lift)"/>`;
-const chipWidth = (label: string, px = 10) => width(label, px) + 14;
-const chip = (x: number, y: number, label: string, fill: string, color: string, px = 10, stroke?: string) => {
-  const w = chipWidth(label, px);
-  return `<rect x="${x}" y="${y}" width="${w}" height="18" rx="6" fill="${fill}"${stroke === undefined ? "" : ` stroke="${stroke}"`}/>${text(x + w / 2, y + 12.5, label, `text-anchor="middle" font-size="${px}" font-weight="600" fill="${color}"`)}`;
-};
-
-const pill = (label: string): Card => {
-  const w = Math.max(96, width(label, 12.5) + 36);
-  return {
-    w,
-    h: 32,
-    draw: (x, y) =>
-      `<rect x="${x}" y="${y}" width="${w}" height="32" rx="16" fill="${INK.accent}"/>${text(x + w / 2, y + 20.5, label, 'text-anchor="middle" fill="#fff" font-size="12.5" font-weight="600"')}`,
-  };
-};
-const scriptCard = (id: string, script: string): Card => {
-  const sub = `スクリプト ${script}`;
-  const w = Math.max(180, width(id, 13) + 76, width(sub, 11) + 76);
-  const draw = (x: number, y: number) =>
-    card(x, y, w, 54) +
-    `<rect x="${x + 14}" y="${y + 13}" width="28" height="28" rx="8" fill="${INK.soft}"/>` +
-    text(x + 28, y + 31, "{ }", `text-anchor="middle" font-size="11" font-weight="700" fill="${INK.muted}"`) +
-    text(x + 54, y + 24, id, `font-size="13" font-weight="700" fill="${INK.strong}"`) +
-    text(x + 54, y + 41, sub, `font-size="11" fill="${INK.muted}"`);
-  return { w, h: 54, draw };
-};
-const frame = (x: number, y: number, w: number, h: number, id: string, workflow: string) =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="#eef2ff" fill-opacity="0.6" stroke="#c7d2fe" stroke-dasharray="5 5"/>` +
-  text(x + FRAME.side, y + 22, `ワークフロー ${workflow} を呼ぶ`, 'font-size="12" font-weight="700" fill="#4338ca"') +
-  text(x + FRAME.side, y + 38, id, 'font-size="10.5" fill="#818cf8"');
+const cardOf = (face: Face, dialog?: Card["dialog"]): Card => ({ face, ...measure(face), ...(dialog === undefined ? {} : { dialog }) });
 
 // ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚に描く。
 // AI に渡る文は、つなぐコードを呼んで作る。repo は、部品を読む根。passed は、ワークフローの YAML が、このステップの入力に渡す値（取り込むノードの with:）。
@@ -145,46 +88,6 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
     ...(ai.skills ?? []).map((name) => ({ label: "スキル", name })),
     ...(ai.plugins ?? []).map((name) => ({ label: "プラグイン", name })),
   ];
-  const col = Math.max(0, ...groups.flatMap((group) => group.materials.map((m) => chipWidth(m.label)))); // 部品の名前を、いちばん広い札の右で縦に揃える
-  const rows = groups.reduce((sum, group) => sum + 1 + group.materials.length, 0);
-  const w = Math.max(
-    280,
-    width(id, 15) + width(step, 10) + 70,
-    width(model, 12) + 80,
-    width(detail, 10.5) + 50,
-    ...tools.map((tool) => chipWidth(tool.label, 9.5) + width(tool.name, 11) + 52),
-    ...groups.flatMap((group) => group.materials.map((m) => width(m.name, 11.5) + col + 46)),
-  );
-  const box = 44 + (tools.length === 0 ? 0 : 4 + tools.length * 22); // AI の箱の高さ。道具の行 1 つにつき 22、行があれば下の余白に 4 を足す
-  const h = 52 + rows * 24 + 20 + box; // 中身が入る最小の高さ。配置で伸ばされたら、AI の箱を下の端に置く
-  const draw = (x: number, y: number, h: number) => {
-    const out = [
-      card(x, y, w, h),
-      text(x + 16, y + 28, id, `font-size="15" font-weight="700" fill="${INK.strong}"`),
-      chip(x + w - 14 - chipWidth(step), y + 14, step, INK.soft, INK.muted),
-      `<line x1="${x + 16}" y1="${y + 44}" x2="${x + w - 16}" y2="${y + 44}" stroke="${INK.soft}"/>`,
-    ];
-    let top = y + 52;
-    for (const group of groups) {
-      out.push(text(x + 16, top + 13, group.title, `font-size="10.5" font-weight="600" letter-spacing="0.3" fill="${INK.muted}"`));
-      top += 24;
-      for (const m of group.materials) {
-        out.push(chip(x + 16, top, m.label, `${m.color}1f`, m.deep), text(x + 24 + col, top + 13, m.name, `font-size="11.5" fill="${INK.body}"`));
-        top += 24;
-      }
-    }
-    top = y + h - 14 - box;
-    out.push(`<rect x="${x + 12}" y="${top}" width="${w - 24}" height="${box}" rx="10" fill="#f5f3ff" stroke="#ede9fe"/>`);
-    out.push(chip(x + 22, top + 8, "AI", "#7c3aed", "#fff", 9.5));
-    out.push(text(x + 52, top + 20.5, model, 'font-size="12" font-weight="600" fill="#4c1d95"'));
-    out.push(text(x + 22, top + 37, detail, `font-size="10.5" fill="${INK.muted}"`));
-    tools.forEach((tool, i) => {
-      const at = top + 44 + i * 22;
-      // 道具の札は、部品の札（塗り）と見分けるために、白地に枠の形にする
-      out.push(chip(x + 22, at, tool.label, "#fff", "#5b21b6", 9.5, "#ddd6fe"), text(x + 30 + chipWidth(tool.label, 9.5), at + 13, tool.name, `font-size="11" font-weight="500" fill="${INK.body}"`));
-    });
-    return out.join("");
-  };
   // AI に渡る文。スクリプトの出力（$<id>.output.<欄>）は、動かした結果で埋め、部品ごとの範囲に分けて出す。ほかの $ の記号は、動かすときに入る値なので、置き札にする。
   // 範囲の並べ方と HTML の形は、spans.ts にある。ここは、つなぐコードの返す範囲と、札の字と色を渡すだけ。
   const tags = new Map(groups.flatMap((group) => group.materials.map((m) => [m.path, { label: `${m.label}  ${m.path}`, color: m.color, deep: m.deep }])));
@@ -211,15 +114,19 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   const body = shown.map(([key, template]) => `<h3>${key}</h3>\n<div class="text">${fill(template)}</div>`).join("\n");
   const head = `<header><h2>${esc(id)}<small>${esc(step)}</small></h2><form method="dialog"><button type="button" class="close" data-go="-1" title="前のステップ（←）" aria-label="前のステップ">‹</button><button type="button" class="close" data-go="1" title="次のステップ（→）" aria-label="次のステップ">›</button><button type="submit" class="close" aria-label="閉じる">×</button></form></header>`;
   const name = esc(`step-${id}`); // id の字をそのまま使う（/ を替えると、別の id と重なりうる）
-  return {
-    w,
-    h,
-    draw,
-    dialog: {
-      id: name,
-      html: `<dialog id="${name}">\n${head}\n<section tabindex="-1">\n<p class="legend">右の札は、その範囲の字の出どころ（部品、ステップの YAML、ワークフローの YAML）。<mark>$…</mark> は動かすときに入る値</p>\n${body}\n</section>\n</dialog>`,
-    },
+  const face: Face = {
+    kind: "step",
+    id,
+    step,
+    groups: groups.map(({ title, materials }) => ({ title, materials: materials.map(({ label, color, deep, name }) => ({ label, color, deep, name })) })),
+    model,
+    detail,
+    tools,
   };
+  return cardOf(face, {
+    id: name,
+    html: `<dialog id="${name}">\n${head}\n<section tabindex="-1">\n<p class="legend">右の札は、その範囲の字の出どころ（部品、ステップの YAML、ワークフローの YAML）。<mark>$…</mark> は動かすときに入る値</p>\n${body}\n</section>\n</dialog>`,
+  });
 }
 
 // HTML 版の、ページの中のスクリプト。viewer.ts の関数を字にして、その場で呼ぶ形で埋める（中身の説明は、viewer.ts の頭）。
@@ -238,16 +145,9 @@ const LAYOUT = {
 
 // HTML 版の CSS。決まりは style.ts に書き、ここは、色（INK）と字体（FONT）を変数にして 1 度だけ渡す。
 const CSS = `:root{${VARS};--font:${FONT}}${STYLE}`;
-// 載せた箱の線の矢じり（LIT）は、HTML 版だけに入れる（線の矢じりとカードの影は、DEFS）。
-const LIT = `<marker id="ar-on" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="${INK.accent}"/></marker>`;
-const PAD = 28; // 図の本体の周りの余白
 
-// 組んだ図。ワークフロー 1 本を、箱と線と、その位置にした物。描く関数（draw）と、同じ図の上に重ねて描く物が引く。
-// 位置は、図の本体の左上を原点にした値（描くときに足す余白と見出しを含まない）。id は、ワークフローのノードの id を、呼んだワークフローの枠の id と / でつないだ物。
-// 入口の札と返す物の札の id は、(入力) と (返す)。
-export type Frame = { id: string; workflow: string; x: number; y: number; w: number; h: number }; // 呼んだワークフローの枠。workflow は、呼んだワークフローの名前
+// 組んだ図。ワークフロー 1 本を、箱と線と、その位置にした物。描く関数（draw）と、同じ図の上に重ねて描く物が引く。位置と id の決まりは、描く図（stage.ts の Stage）と同じ。
 export type Box = { id: string; x: number; y: number; h: number; card: Card; work?: Work }; // カード 1 枚。幅は card.w。h は配置で決まった高さ（同じ段で揃えて伸ばすと、card.h より高い）
-export type Edge = { from: string; to: string; points: Point[] }; // 線 1 本。from と to は、箱か枠の id。points は、始めから終わりまでの折れ目
 export type Figure = { workflow: string; w: number; h: number; frames: Frame[]; boxes: Box[]; edges: Edge[] }; // 枠と箱の並びは、YAML に書いた順（呼んだワークフローの中の物は、枠の位置に入る。入口と返す物の札は最後）
 type Spot = { id: string; x: number; y: number; w: number; h: number }; // 箱 1 つの位置と大きさ
 // 箱の、動かしたときの形。図の上に重ねる物が、実行の記録を箱に結び、AI に渡った文を実行の値で埋めるのに使う。図の本体のワークフローのノードの箱にだけ付く（呼んだワークフローの中の箱と、入口と返す物の札には無い）。
@@ -293,7 +193,7 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
         card = stepCard(id, node.include, step, aliases, repo, (node.with ?? {}) as Record<string, unknown>);
         finals.set(node.id, { node, exit: inner(node.id, step.returns ?? step.nodes.at(-1)?.id ?? ""), step });
       } else if (typeof node.script === "string") {
-        card = scriptCard(id, node.script);
+        card = cardOf({ kind: "script", id, script: node.script });
         finals.set(node.id, { node, exit: node.id });
       } else throw new Error(`${name} の ${node.id}: 図にしていない種類のノード。engine/figure/figure.ts を広げる`);
       cards.set(id, card);
@@ -344,10 +244,10 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
   // 入力と、返す物のラベル。返す物は、returns を書いたワークフローにだけ出す。
   // 頭の札は「開始」。線は、前を待たずに動き出す段へ引く（入力の値の行き先ではない。値をどの段が使うかは、段の開いた文に $INPUTS.<名前> で出る）。入力の名前は、札に添える。
   const inputs = Object.keys(doc.inputs ?? {});
-  const ends: [string, Card][] = [["(入力)", pill(["開始", ...(inputs.length === 0 ? [] : [`入力 ${inputs.join(" ")}`])].join("  ·  "))]];
+  const ends: [string, Card][] = [["(入力)", cardOf({ kind: "pill", label: ["開始", ...(inputs.length === 0 ? [] : [`入力 ${inputs.join(" ")}`])].join("  ·  ") })]];
   for (const entry of top.entries) edges.push(["(入力)", entry]);
   if (top.exit !== undefined) {
-    ends.push(["(返す)", pill(`返す  ${doc.returns}`)]);
+    ends.push(["(返す)", cardOf({ kind: "pill", label: `返す  ${doc.returns}` })]);
     edges.push([top.exit, "(返す)"]);
   }
   for (const [id, card] of ends) cards.set(id, card);
@@ -477,37 +377,17 @@ export function load(repo: string, workflow: string): Figure {
   return { workflow: stored.workflow, w: stored.w, h: stored.h, frames: stored.frames, boxes, edges: stored.edges };
 }
 
-// 図の本体（枠、線、カード）の字。位置は Figure の値のまま描く。
-// SVG 版は静的な図なので、カードを押せる形と、載せた箱の線を濃くするための目印（箱の data-node、線の class と data-from・data-to）を付けるのは、HTML 版（linked）だけ。
-// data-node は、箱の id（ページの中のスクリプトが、載せた箱の線を探すのに使う）。カードを包む a の href は、押すと開く文の名前。
-function body(figure: Figure, linked: boolean): string {
-  // カードを、見た目の順（上の段から、段の中は左から）に並べる。Tab で選ぶ順と、開いた文から隣へ移る順になる。上端が 40 より近い物は、同じ段と見る。
-  const boxes = [...figure.boxes].sort((a, b) => (Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x));
-  const mark = (id: string, svg: string) => (linked ? `<g data-node="${esc(id)}">${svg}</g>` : svg);
-  return [
-    ...figure.frames.map((f) => mark(f.id, frame(f.x, f.y, f.w, f.h, f.id, f.workflow))),
-    ...figure.edges.map(
-      (line) =>
-        `<path d="${path(line.points)}"${linked ? ` class="edge" data-from="${esc(line.from)}" data-to="${esc(line.to)}"` : ""} fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>`,
-    ),
-    ...boxes.map((box) => {
-      const svg = mark(box.id, box.card.draw(box.x, box.y, box.h));
-      return linked && box.card.dialog !== undefined ? `<a href="#${box.card.dialog.id}">${svg}</a>` : svg;
-    }),
-  ].join("\n");
-}
-const title = (workflow: string) => `<title>${esc(`${workflow} の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）`)}</title>`;
-// HTML 版の図の本体だけの SVG。見出しを付けず、周りに PAD の余白を取る。座標は Figure の値のまま（余白は viewBox でずらす）。
-// 箱と線に、HTML 版の目印（箱の data-node、線の class と data-from・data-to）が付く。図の上に状態を重ねて描く物（実行の再生のページ）も、これをそのまま置き、目印で箱と線を探す。
-export const stageSvg = (figure: Figure) => {
-  const [sw, sh] = [figure.w + PAD * 2, figure.h + PAD * 2];
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sw}" height="${sh}" viewBox="${-PAD} ${-PAD} ${sw} ${sh}" font-family="${FONT}">\n${title(figure.workflow)}\n<defs>${DEFS}${LIT}</defs>\n${body(figure, true)}\n</svg>`;
-};
+// 組んだ図から、描く図（Stage）を作る。カードの中身と、押すと開く文の名前だけを渡す（開く文の HTML は渡さない）。
+export const toStage = (figure: Figure): Stage => ({
+  ...figure,
+  boxes: figure.boxes.map(({ id, x, y, h, card }) => ({ id, x, y, h, face: card.face, ...(card.dialog === undefined ? {} : { link: card.dialog.id }) })),
+});
 
 // 組んだ図を、SVG と HTML の字にする。
 // 図の本体（枠、線、カード）は 1 度だけ描き、SVG 版は見出しと地の色を足して包み、HTML 版は本体だけを入れて、見出しは HTML で出す。
 export function draw(figure: Figure): { svg: string; html: string } {
   const { workflow } = figure;
+  const stage = toStage(figure);
 
   // SVG 版: 見出しと地の色を足し、本体を見出しの下の、横の真ん中に置く。
   const w = Math.max(figure.w + PAD * 2, width(workflow, 26) + PAD * 2);
@@ -520,7 +400,7 @@ export function draw(figure: Figure): { svg: string; html: string } {
     text(PAD, 34, "WORKFLOW", `font-size="10.5" font-weight="700" letter-spacing="2.5" fill="${INK.accent}"`),
     text(PAD, 64, workflow, `font-size="26" font-weight="800" letter-spacing="-0.5" fill="${INK.strong}"`),
     `<g transform="translate(${(w - figure.w) / 2},${HEAD})">`,
-    body(figure, false),
+    body(stage, false),
     "</g>",
     "</svg>",
     "",
@@ -536,7 +416,7 @@ export function draw(figure: Figure): { svg: string; html: string } {
     "<body>",
     `<!-- ${FLOWS}/${workflow}.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
     `<header class="top"><div><p>WORKFLOW</p><h1>${esc(workflow)}</h1></div></header>`,
-    `<main id="stage">\n${stageSvg(figure)}\n</main>`,
+    `<main id="stage">\n${stageSvg(stage)}\n</main>`,
     '<div class="zoom" title="つかむかホイールで動かす · Ctrl か ⌘ とホイールで拡大と縮小"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one" title="100% に戻す">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>',
     ...dialogs,
     `<script>${VIEWER}</script>`,
