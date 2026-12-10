@@ -148,8 +148,8 @@ test("失敗した実行: 失敗した箱と、飛ばされた箱と、失敗の
     ["collect", "failed"],
     ["look", "skipped"],
   ]);
-  expect(tl.steps[0]?.items).toEqual([{ t: 1000, k: "error", text: "collect: exit 1: BASE_BRANCH is not set" }]);
-  expect(tl.steps[1]?.items).toEqual([{ t: 1000, k: "skipped", text: '{"kind":"upstream_failed","origin":"collect"}' }]);
+  expect(tl.steps[0]?.items).toEqual([{ t: 1000, k: "error", node: "collect", error: "exit 1: BASE_BRANCH is not set" }]);
+  expect(tl.steps[1]?.items).toEqual([{ t: 1000, k: "skipped", cause: { kind: "upstream_failed", origin: "collect" } }]);
 });
 
 test("答えを 2 回出した AI: どちらも出し、ワークフローが使った方に印を付ける", async () => {
@@ -204,8 +204,8 @@ test("やり直しと、ツールの失敗と、知らない AI のツールを�
   expect(items.filter((item) => ["tool", "fail", "round", "error"].includes(item.k))).toEqual([
     { t: 3000, k: "tool", name: "Bash", line: "false", who: "ai" },
     { t: 3000, k: "fail", text: "exit 1" },
-    { t: 4000, k: "error", text: "look__run: transient" },
-    { t: 5000, k: "round", text: "look__run: attempt 2" },
+    { t: 4000, k: "error", node: "look__run", error: "transient" },
+    { t: 5000, k: "round", node: "look__run", attempt: 2 },
     { t: 6000, k: "tool", name: "shell", line: '{"cmd":["ls"]}', who: "ai" },
   ]);
   expect((await play("r", run(), rows([...middle, answer(8, ANSWER)]))).steps[1]?.state).toBe("done");

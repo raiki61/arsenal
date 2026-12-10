@@ -37,7 +37,11 @@ export type Item = { t: number } & (
   | { k: "skill"; name: string; text: string }
   | { k: "answer"; value: unknown; used?: boolean } // AI の答え。used は、ワークフローが使った物か（答えを 2 回出した AI がある）。記録に出力が無く決められなければ省く
   | ({ k: "out" } & (Got | { missing: true })) // スクリプトの出力。missing は、実行の要約に出力が無い物
-  | { k: "error" | "skipped" | "warning" | "fail" | "round"; text: string } // 失敗、飛ばし、AI のツールの注意、ツールの失敗、やり直し
+  | { k: "error"; node: string; error: string } // ノードの失敗。node は記録のノードの名前
+  | { k: "skipped"; cause: unknown } // 飛ばし。cause は、記録にある飛ばした訳のまま
+  | { k: "warning"; code: string; message: string } // AI のツールの注意
+  | { k: "fail"; text: string } // ツールの失敗
+  | { k: "round"; node: string; attempt: number } // やり直し。attempt は、何回めか
   | { k: "wait"; d: number } // 記録の無い間（QUIET より長い物）
 );
 // 図の箱 1 つ（ワークフローのノード 1 つ）の出来事。
@@ -195,7 +199,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
       step.state = "running";
       const count = (starts.get(row.step) ?? 0) + 1;
       starts.set(row.step, count);
-      if (count > 1) push({ t, k: "round", text: `${row.step}: attempt ${count}` });
+      if (count > 1) push({ t, k: "round", node: row.step, attempt: count });
       const { ai } = at.node;
       if (ai !== undefined) {
         if (ai.system !== undefined) push({ t, k: "system", parts: ai.system.map(lookup) });
@@ -210,13 +214,13 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
       step.state = "failed";
       step.from ??= t;
       step.to = t;
-      push({ t, k: "error", text: `${row.step}: ${row.error ?? ""}` });
+      push({ t, k: "error", node: row.step, error: row.error ?? "" });
     } else if (row.type === "node_skipped") {
       // 待っている箱か、中のノードが済んだ後に、返すノードが飛ばされた箱を、飛ばしにする
       if (step.state === "waiting" || (at.final && step.state === "running")) {
         step.state = "skipped";
         step.from ??= t;
-        push({ t, k: "skipped", text: JSON.stringify(row.cause ?? null) });
+        push({ t, k: "skipped", cause: row.cause ?? null });
       }
     } else if (row.type === "exec_output" && row.step === step.id) {
       // スクリプトの出力は、記録の行では末尾 2,000 字に切れているので、実行の要約から全文を引く
@@ -259,7 +263,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
       }
     } else if (e.type === "tool_call_update" && e.status === "failed") items.push({ t, k: "fail", text: asText(e.output) });
     else if (e.type === "agent_message_chunk") items.push({ t, k: "say", text: asText(e.text) });
-    else if (e.type === "warning") items.push({ t, k: "warning", text: `${asText(e.code)}: ${asText(e.message)}` });
+    else if (e.type === "warning") items.push({ t, k: "warning", code: asText(e.code), message: asText(e.message) });
     else if (e.type === "subtask" && typeof e.parentToolCallId === "string") {
       const id = e.parentToolCallId;
       if (e.status === "started" && !live.includes(id)) live.push(id);
