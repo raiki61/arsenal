@@ -130,7 +130,7 @@ function drawFace(face: Face, x: number, y: number, h: number): string {
   const out = [
     outline(outlineOf(face, x, y, h)),
     text(x + 16, y + 28, face.id, `font-size="15" font-weight="700" fill="${INK.strong}"`),
-    chip(x + w - 14 - chipWidth(face.step), y + 14, face.step, INK.soft, INK.muted),
+    chip(x + w - 14 - chipWidth(face.step), y + 14, face.step, INK.soft, INK.body),
     `<line x1="${x + 16}" y1="${y + 44}" x2="${x + w - 16}" y2="${y + 44}" stroke="${INK.soft}"/>`,
   ];
   let top = y + 52;

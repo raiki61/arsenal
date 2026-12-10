@@ -114,7 +114,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   const alias = aliases[ai.model];
   if (alias === undefined) throw new Error(`${step}: モデルの別名 ${ai.model} が aliases.yaml に無い`);
   const model = `${alias.model} · effort ${alias.effort ?? "-"}`;
-  const detail = [ai.model, ...(ai.context === "fresh" ? ["context: fresh"] : []), ...(follow === undefined ? [] : [`${follow.id}: resume`])].join("  ·  ");
+  const detail = [`model: ${ai.model}`, ...(ai.context === "fresh" ? ["context: fresh"] : []), ...(follow === undefined ? [] : [`${follow.id}: resume`])].join("  ·  ");
   // 渡す道具（使えるツール、スキル、プラグイン）。YAML の値をそのまま、AI の箱の中に、札を付けた行で出す（ツールは 1 行にまとめ、スキルとプラグインは 1 つ 1 行）。書いていない物の行は出さない。
   const allowed = ai.allowed_tools ?? [];
   const tools = [
@@ -148,7 +148,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
     string,
   ][];
   const body = shown.map(([key, template]) => `<h3>${key}</h3>\n<div class="text">${fill(template)}</div>`).join("\n");
-  const head = `<header><h2>${esc(id)}<small>${esc(step)}</small></h2><form method="dialog"><button type="button" class="close" data-go="-1" title="Previous step (←)" aria-label="Previous step">‹</button><button type="button" class="close" data-go="1" title="Next step (→)" aria-label="Next step">›</button><button type="submit" class="close" aria-label="Close">×</button></form></header>`;
+  const head = `<header><h2>${esc(id)}<small>include: ${esc(step)}</small></h2><form method="dialog"><button type="button" class="close" data-go="-1" title="Previous step (←)" aria-label="Previous step">‹</button><button type="button" class="close" data-go="1" title="Next step (→)" aria-label="Next step">›</button><button type="submit" class="close" aria-label="Close">×</button></form></header>`;
   const name = esc(`step-${id}`); // id の字をそのまま使う（/ を替えると、別の id と重なりうる）
   const face: Face = {
     kind: "step",
@@ -433,7 +433,7 @@ export async function draw(figure: Figure): Promise<{ svg: string; html: string 
       `<!-- ${flowFile(workflow, "html")} は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
       `<header class="top"><div><p>WORKFLOW</p><h1>${esc(workflow)}</h1></div></header>`,
       `<main id="stage">\n${stageSvg(stage)}\n</main>`,
-      '<div class="zoom" title="Drag or scroll to move · Ctrl or ⌘ and scroll to zoom"><button type="button" class="z" data-zoom="out" aria-label="Zoom out">−</button><button type="button" class="z" data-zoom="fit">Fit</button><button type="button" class="z" data-zoom="one" title="Back to 100%">100%</button><button type="button" class="z" data-zoom="in" aria-label="Zoom in">＋</button><span>Click a card to open the text passed to the AI</span></div>',
+      '<div class="zoom" title="Drag or scroll to move · Ctrl or ⌘ and scroll to zoom"><button type="button" class="z" data-zoom="out" aria-label="Zoom out">−</button><button type="button" class="z" data-zoom="fit">Fit</button><button type="button" class="z" data-zoom="one" title="Back to 100%">100%</button><button type="button" class="z" data-zoom="in" aria-label="Zoom in">＋</button><span>Drag to move · Fit shows the whole flow · Click a card to open its text</span></div>',
       ...dialogs,
       '<script type="module" src="./viewer.ts"></script>',
       "</body>",
