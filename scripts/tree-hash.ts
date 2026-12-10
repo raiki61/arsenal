@@ -11,6 +11,7 @@ export const git = (args: string[]): Buffer => {
   if (run.exitCode !== 0) throw new Error(`git ${args.join(" ")}: ${run.stderr.toString().trim()}`);
   return run.stdout;
 };
+export const repoRoot = () => git(["rev-parse", "--show-toplevel"]).toString().trim();
 const content = (file: string): Buffer | string => {
   const kind = lstatSync(file);
   return kind.isSymbolicLink() ? readlinkSync(file) : kind.isDirectory() ? "directory" : readFileSync(file);

@@ -86,13 +86,26 @@ const TONE = {
   loop: { fill: "#fff7ed", stroke: "#fdba74", title: "#c2410c", sub: "#fb923c", body: "#9a3412" },
 };
 // 枠の外形と見出し（見出しの字と、その下の id）。
-const frame = (x: number, y: number, w: number, h: number, id: string, title: string, tone: (typeof TONE)[keyof typeof TONE]) =>
+type Tone = (typeof TONE)[keyof typeof TONE];
+const frame = (x: number, y: number, w: number, h: number, id: string, title: string, tone: Tone) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="${tone.fill}" fill-opacity="0.6" stroke="${tone.stroke}" stroke-dasharray="5 5"/>` +
   text(x + FRAME.side, y + 22, title, `font-size="12" font-weight="700" fill="${tone.title}"`) +
   text(x + FRAME.side, y + 38, id, `font-size="10.5" fill="${tone.sub}"`);
 // 繰り返しの枠。見出しの下に、YAML の値を 1 行ずつ出し、右の余白に、下から上へ戻る矢印を描く（中の段を、回ごとに頭からやり直す）。
 // 枠の中の余白（配置の道具の書き方）。top は見出しの分、right は繰り返しの戻る矢印の分を足す。
 const padding = (top: number, right = FRAME.side) => `[top=${top},left=${FRAME.side},bottom=${FRAME.side},right=${right}]`;
+const LOOP_GAP = 12; // 繰り返しの枠の、値の行と中の箱の間
+const LOOP_ARROW = 24; // 繰り返しの枠の、右の戻る矢印に空ける幅（右の余白に、その半分を足す）
+// 繰り返しの YAML の値を確かめ、中の段と、見出しの下に出す値の行にする。図にしていない形かキーなら止める。at は、止める文に出す場所。
+function loopSpec(at: string, value: unknown): { nodes: Node[]; lines: string[] } {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    throw new Error(`${at}: 繰り返しの図にしていない形（loop_group がキーと値の対応表でない）。engine/figure/figure.ts を広げる`);
+  const group = value as Record<string, unknown> & { nodes?: Node[] };
+  const extra = Object.keys(group).filter((key) => key !== "nodes" && !LOOP.includes(key));
+  if (extra.length > 0 || !Array.isArray(group.nodes)) throw new Error(`${at}: 繰り返しの図にしていないキー（${extra.join(", ") || "nodes が無い"}）。engine/figure/figure.ts を広げる`);
+  const lines = LOOP.filter((key) => group[key] !== undefined).map((key) => `${key}: ${typeof group[key] === "string" ? group[key] : JSON.stringify(group[key])}`);
+  return { nodes: group.nodes, lines };
+}
 const LOOP_LINE = 16; // 繰り返しの枠の、値の 1 行の高さ
 const loopTop = (lines: string[]) => FRAME.top + lines.length * LOOP_LINE;
 const loopFrame = (x: number, y: number, w: number, h: number, id: string, lines: string[]) => {
@@ -308,21 +321,21 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
         continue;
       }
       if (node.loop_group !== undefined) {
-        if (typeof node.loop_group !== "object" || node.loop_group === null || Array.isArray(node.loop_group))
-          throw new Error(`${name} の ${node.id}: 繰り返しの図にしていない形（loop_group がキーと値の対応表でない）。engine/figure/figure.ts を広げる`);
-        const group = node.loop_group as Record<string, unknown> & { nodes?: Node[] };
-        const extra = Object.keys(group).filter((key) => key !== "nodes" && !LOOP.includes(key));
-        if (extra.length > 0 || !Array.isArray(group.nodes))
-          throw new Error(`${name} の ${node.id}: 繰り返しの図にしていないキー（${extra.join(", ") || "nodes が無い"}）。engine/figure/figure.ts を広げる`);
-        const lines = LOOP.filter((key) => group[key] !== undefined).map((key) => `${key}: ${typeof group[key] === "string" ? group[key] : JSON.stringify(group[key])}`);
+        const group = loopSpec(`${name} の ${node.id}`, node.loop_group);
         const inner = place(name, group.nodes, `${id}/`, calling);
+        const lines = group.lines;
         frames.set(id, { kind: "loop", loop: lines });
         // 中の段は外の段を depends_on に書けない（Archon の文書 guides/loop-nodes.md の「sealed」）ので、外からの線は枠に入れ、外への線は枠から出す（外が $<id>.output で読むのは最後の回の出力で、出力の札で集めて読めば全部の回の出力）。
-        const wide = Math.max(...lines.map((line) => width(line, 10.5))) + FRAME.side * 2 + 24;
+        const wide = Math.max(...lines.map((line) => width(line, 10.5))) + FRAME.side * 2 + LOOP_ARROW;
         nodes.push({
           id,
           children: inner.nodes,
-          layoutOptions: { ...LAYOUT, "elk.padding": padding(loopTop(lines) + 12, FRAME.side + 12), "elk.nodeSize.constraints": "MINIMUM_SIZE", "elk.nodeSize.minimum": `(${wide},0)` },
+          layoutOptions: {
+            ...LAYOUT,
+            "elk.padding": padding(loopTop(lines) + LOOP_GAP, FRAME.side + LOOP_ARROW / 2),
+            "elk.nodeSize.constraints": "MINIMUM_SIZE",
+            "elk.nodeSize.minimum": `(${wide},0)`,
+          },
         });
         exits[node.id] = id;
         continue;

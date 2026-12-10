@@ -4,12 +4,12 @@
 // with: の before（INPUTS_BEFORE）が空でないときは、今の状態と比べ、違えば失敗させる。書き換えたまま、黙って続けないため。返す値には、受け取った paths と marker も入れる（後で比べる側が、同じ値を写さずに受け取る）。
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { git, treeHash } from "./tree-hash";
+import { repoRoot, treeHash } from "./tree-hash";
 
 const fail = (why: string): never => {
   throw new Error(`guard-paths: ${why}`);
 };
-const root = git(["rev-parse", "--show-toplevel"]).toString().trim();
+const root = repoRoot();
 process.chdir(root);
 const paths = process.env.INPUTS_PATHS ?? "";
 const marker = process.env.INPUTS_MARKER ?? "";
