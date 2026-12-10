@@ -100,6 +100,15 @@ test("成功した実行: 箱ごとに出来事を並べ、AI に渡した文を
   expect(look?.items.at(-1)).toEqual({ t: 8000, k: "answer", value: ANSWER, used: true });
 });
 
+test("取り込んだステップに returns: が無ければ、最後のノードで箱が済み、ワークフローが返す箱にだけ、返す印を付ける", async () => {
+  put("components/step-a.yaml", readFileSync(join(repo, "components/step-a.yaml"), "utf8").replace("returns: run\n", ""));
+  const plain = await play(run(), rows([answer(8, ANSWER)]));
+  expect(plain.steps[1]).toMatchObject({ state: "done", to: 9000 });
+  expect(plain.steps.map((step) => step.returns)).toEqual([undefined, undefined]); // ワークフローが returns: を書いていない
+  put("weapons/w.yaml", `${readFileSync(join(repo, "weapons/w.yaml"), "utf8")}returns: look\n`);
+  expect((await play(run(), rows([answer(8, ANSWER)]))).steps.map((step) => step.returns)).toEqual([undefined, true]);
+});
+
 const refs = (tl: Timeline, step = 1) => {
   const prompt = tl.steps[step]?.items.find((item) => item.k === "prompt");
   return prompt?.k === "prompt" ? prompt.parts.filter((p) => "ref" in p && p.ref !== "$assemble.output.prompt") : [];
@@ -329,7 +338,12 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   const one = (line: Record<string, unknown>) => readRows(`${text[0]}\n${JSON.stringify({ ts: at(1), ...line })}`)[1];
   expect(one({ type: "node_error", step: "look__run", error: "boom" })).toEqual({ type: "node_error", ts: at(1), step: "look__run", error: "boom", nested: false });
   expect(one({ type: "node_skipped", step: "look__run", cause: { reason: "when" } })?.cause).toEqual({ reason: "when" });
-  expect(one({ type: "provider_event", step: "look__run", event: { type: "tool_call", toolCallId: "s1", name: "Skill", rawInput: { skill: "x", args: "y" } } })?.event).toEqual({ k: "call", id: "s1", name: "Skill", raw: { skill: "x", args: "y" } });
+  expect(one({ type: "provider_event", step: "look__run", event: { type: "tool_call", toolCallId: "s1", name: "Skill", rawInput: { skill: "x", args: "y" } } })?.event).toEqual({
+    k: "call",
+    id: "s1",
+    name: "Skill",
+    raw: { skill: "x", args: "y" },
+  });
   expect(one({ type: "gate_decision", step: "look__run" })?.type).toBe("other");
   expect(() => one({ type: "node_start", step: "look__run", execution: { binding: { sessionOrigin: "forked" } } })).toThrow(changed);
   // provider_event の行より前の形の記録（ステップの無い assistant と tool の行）は、ステップの出来事を引けないので止める

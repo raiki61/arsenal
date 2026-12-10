@@ -39,7 +39,8 @@ try {
   const figure = load(repo, run.workflow_name);
   process.stdout.write(await page(figure, timeline(figure, run, readRows(archon("workflow", "logs", id)))));
 } catch (error) {
-  // 止める所で投げた物（Stop）は、その文だけを出す。ほかの失敗（コードの誤り）は、どこで起きたかが要るので、スタックも出す
-  console.error(`replay: ${error instanceof Stop ? error.message : error instanceof Error ? error.stack : String(error)}`);
+  // 止める所で投げた物（Stop）は、その文だけを出す。ほかの失敗（コードの誤り）は、どこで起きたかが要るので、スタックも出す。Stop が包んだ元（cause）があれば、続けて出す
+  const told = (x: unknown): string => (x instanceof Stop ? `${x.message}${x.cause === undefined ? "" : `\ncause: ${told(x.cause)}`}` : x instanceof Error ? (x.stack ?? x.message) : String(x));
+  console.error(`replay: ${told(error)}`);
   process.exitCode = 1;
 }

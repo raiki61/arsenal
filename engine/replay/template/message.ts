@@ -265,7 +265,7 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
       const nth = all.indexOf(it) + 1;
       const old = !hands(it);
       const which = all.length > 1 ? `${nth} of ${all.length}${it.used === undefined ? "" : ` · ${it.used ? "used" : "replaced"}`}` : "";
-      const to = old || !delivers(n) ? "" : handed === "" ? " → returned by the workflow" : ` ${handed}`;
+      const to = old || !delivers(n) ? "" : handed !== "" ? ` ${handed}` : n.returns === true ? " → returned by the workflow" : "";
       const m = msg(old ? "answer old" : "answer", "AI", "AI", `${[which, count(it.value)].filter((x) => x !== "").join(" · ")}${to}`, value(it.value), {
         role: old ? ["old", "ANSWER"] : ["ans", "ANSWER"],
       });

@@ -12,7 +12,8 @@
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 
-import { type Box, type Chunk, type Figure, Stop, workflowFile } from "../figure/figure";
+import { type Chunk, type Figure, Stop, type Work, workflowFile } from "../figure/figure";
+import { RETURNS } from "../figure/stage";
 import { isObj } from "./template/words";
 
 // 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 31）。
@@ -70,7 +71,8 @@ export type Item = { t: number } & (
 // 前のノードの会話を分岐して続けた AI のノードの、続けた元。node は、定義（context: { resume: <ノード> }）が指す元のノードの記録の名前、origin は、記録の会話の始まり方（Row の origin。記録に無ければ省く）。
 export type Resumes = { node: string; origin?: Origin };
 // 図の箱 1 つ（ワークフローのノード 1 つ）の出来事。状態ごとに、持つ時刻が決まる: from は動き出した時刻（飛ばしは、飛ばされた時刻か、中のノードが動き出した時刻）、to は済んだか失敗した時刻。
-export type Step = { id: string; deps: string[]; kind: "agent" | "exec"; items: Item[] } & Times;
+// returns は、箱の出力をワークフローが返す物（返す物の札へ線がある）。
+export type Step = { id: string; deps: string[]; kind: "agent" | "exec"; returns?: true; items: Item[] } & Times;
 type Times =
   | { state: "waiting" } // 記録にまだ出ていない
   | { state: "running"; from: number }
@@ -189,14 +191,15 @@ export function timeline(figure: Figure, run: Run, rows: Row[]): Timeline {
   const call = figure.frames[0];
   if (call !== undefined) throw new Stop(`${run.workflow_name}: node ${call.id} calls another workflow; replaying a run with such a node is not supported yet`);
   const slots: { step: Step }[] = []; // 図の箱ごとの、いまの出来事と状態。定義の順。状態が替わったら、step を替える
-  const owner = new Map<string, { slot: { step: Step }; node: NonNullable<Box["work"]>["nodes"][number]; exit: string }>(); // 記録のノードの名前と、そのノードと、それが属する図の箱と、箱の済みと出力を決めるノード
+  const owner = new Map<string, { slot: { step: Step }; node: Work["nodes"][number]; exit: string }>(); // 記録のノードの名前と、そのノードと、それが属する図の箱と、箱の済みと出力を決めるノード
   const ids = new Set(figure.boxes.flatMap((box) => (box.work === undefined ? [] : [box.id]))); // ワークフローのノードの箱（入口と返す物の札は、work を持たない）
   for (const box of figure.boxes) {
     if (box.work === undefined) continue;
     const { exit, nodes } = box.work;
     // 依存は、ほかの箱から入る線（入口の札からの線は除く）。種類は、中に AI のノードがあれば AI のステップ
     const deps = [...new Set(figure.edges.flatMap((edge) => (edge.to === box.id && ids.has(edge.from) ? [edge.from] : [])))];
-    const step: Step = { id: box.id, deps, kind: nodes.some((node) => node.ai !== undefined) ? "agent" : "exec", state: "waiting", items: [] };
+    const returns = figure.edges.some((edge) => edge.from === box.id && edge.to === RETURNS) ? { returns: true as const } : {};
+    const step: Step = { id: box.id, deps, kind: nodes.some((node) => node.ai !== undefined) ? "agent" : "exec", ...returns, state: "waiting", items: [] };
     const slot = { step };
     slots.push(slot);
     for (const node of nodes) owner.set(node.name, { slot, node, exit });
@@ -239,8 +242,8 @@ export function timeline(figure: Figure, run: Run, rows: Row[]): Timeline {
   for (const node of run.nodes) named.add(node.nodeId);
   // 箱の状態を替える。出来事の並び（items）は、同じ物を引き継ぐ
   const change = (slot: { step: Step }, next: Exclude<Times, { state: "waiting" }>) => {
-    const { id, deps, kind, items } = slot.step;
-    slot.step = { id, deps, kind, items, ...next };
+    const { id, deps, kind, returns, items } = slot.step;
+    slot.step = { id, deps, kind, ...(returns === undefined ? {} : { returns }), items, ...next };
   };
   for (const row of rows) {
     const t = Date.parse(row.ts) - start;

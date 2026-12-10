@@ -24,8 +24,18 @@ const stage: Stage = {
   ],
 };
 
-test("カードの外形は、スクリプトのカードでは配置で伸ばされても伸ばさず、入口の札には無い。図の見える範囲は、描いた SVG の viewBox と同じ", () => {
-  expect(outlineOf(script, 10, 20, 90)).toEqual({ x: 10, y: 20, width: measure(script).w, height: measure(script).h, rx: 14 });
+const step = { kind: "step" as const, id: "look", step: "step-a", groups: [], model: "m", detail: "", tools: [] };
+test("カードの外形は、描いたカードの枠と同じで、スクリプトのカードでは配置で伸ばされても伸ばさず、ステップのカードでは伸ばし、入口の札には無い。図の見える範囲は、描いた SVG の viewBox と同じ", () => {
+  const drawn = (face: Stage["boxes"][number]["face"], h: number) => {
+    const o = outlineOf(face, 10, 20, h);
+    expect(o).toBeDefined();
+    expect(stageSvg({ ...stage, boxes: [{ id: "x", x: 10, y: 20, h, face }], edges: [] })).toContain(
+      `<rect class="card" x="${o?.x}" y="${o?.y}" width="${o?.width}" height="${o?.height}" rx="${o?.rx}"`,
+    );
+    return o;
+  };
+  expect(drawn(script, 90)?.height).toBeLessThan(90);
+  expect(drawn(step, measure(step).h + 40)?.height).toBe(measure(step).h + 40);
   expect(outlineOf({ kind: "pill", label: "開始" }, 0, 0, 32)).toBeUndefined();
   const v = viewBox(stage);
   expect(stageSvg(stage)).toContain(`viewBox="${v.x} ${v.y} ${v.w} ${v.h}"`);

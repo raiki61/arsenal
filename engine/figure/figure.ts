@@ -20,7 +20,7 @@ import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/
 import { FIELDS, parts } from "../assemble/assemble";
 import { KINDS, NAME, PLACE } from "../expand/expand";
 import { esc, fields, layers, render as renderSpans, spans } from "./spans";
-import { body, DEFS, type Edge, type Face, FONT, FRAME, type Frame, INK, measure, PAD, type Point, ROOT, type Stage, stageSvg, text, title, width } from "./stage";
+import { body, DEFS, type Edge, type Face, FONT, FRAME, type Frame, INK, measure, PAD, type Point, RETURNS, ROOT, START, type Stage, stageSvg, text, title, width } from "./stage";
 import { STYLE } from "./style";
 import { viewer } from "./viewer";
 
@@ -173,7 +173,7 @@ type Spot = { id: string; x: number; y: number; w: number; h: number }; // 箱 1
 // nodes は、記録に出るノード（取り込んだステップの中のノードの名前は inner の形）と、AI のノードなら、渡す文（system は systemPrompt）。
 // resumes は、前のノードの会話を分岐して続ける AI のノード（context: { resume: <ノード> }）の、続ける元のノードの記録に出る名前。
 // exit は、箱の済みと出力を決めるノードの名前（取り込んだステップなら returns のノード。returns が無ければ、最後のノード）。種類（AI のステップかスクリプトか）と依存は、使う側が nodes と、箱どうしの線から出す。
-type Work = { exit: string; nodes: { name: string; ai?: { system?: Chunk[]; prompt: Chunk[]; resumes?: string } }[] };
+export type Work = { exit: string; nodes: { name: string; ai?: { system?: Chunk[]; prompt: Chunk[]; resumes?: string } }[] };
 // AI に渡る文の、ひと続き。text は、定義に書いた字。ほかは $ の記号（ref）で、値の出どころを付ける: node は、記録のノードの出力（path は、出力の JSON の中の欄の道）。
 // input は、実行に渡す入力の名前。value は、定義が決めた値（入力の既定の値か、ワークフローがステップの入力に渡す、字でない値。無ければ undefined）。出どころの無い記号（$ARTIFACTS_DIR など、Archon が動かすときに入れる値）は、value が undefined。
 export type Chunk = { text: string } | { ref: string; node: string; path: string[] } | { ref: string; input?: string; value: unknown };
@@ -211,7 +211,9 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
       if (typeof node.include === "string") {
         const step = readStep(repo, node.include);
         card = stepCard(id, node.include, step, aliases, repo, (node.with ?? {}) as Record<string, unknown>);
-        finals.set(node.id, { node, exit: inner(node.id, step.returns ?? step.nodes.at(-1)?.id ?? ""), step });
+        const exit = step.returns ?? step.nodes.at(-1)?.id;
+        if (exit === undefined || !step.nodes.some((n) => n.id === exit)) throw new Error(`${name} の ${node.id}: 取り込んだ ${node.include} に、返すノード（${exit ?? "最後のノード"}）が無い`);
+        finals.set(node.id, { node, exit: inner(node.id, exit), step });
       } else if (typeof node.script === "string") {
         card = cardOf({ kind: "script", id, script: node.script });
         finals.set(node.id, { node, exit: node.id });
@@ -264,11 +266,11 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
   // 入力と、返す物のラベル。返す物は、returns を書いたワークフローにだけ出す。
   // 頭の札は「開始」。線は、前を待たずに動き出す段へ引く（入力の値の行き先ではない。値をどの段が使うかは、段の開いた文に $INPUTS.<名前> で出る）。入力の名前は、札に添える。
   const inputs = Object.keys(doc.inputs ?? {});
-  const ends: [string, Card][] = [["(入力)", cardOf({ kind: "pill", label: ["開始", ...(inputs.length === 0 ? [] : [`入力 ${inputs.join(" ")}`])].join("  ·  ") })]];
-  for (const entry of top.entries) edges.push(["(入力)", entry]);
+  const ends: [string, Card][] = [[START, cardOf({ kind: "pill", label: ["開始", ...(inputs.length === 0 ? [] : [`入力 ${inputs.join(" ")}`])].join("  ·  ") })]];
+  for (const entry of top.entries) edges.push([START, entry]);
   if (top.exit !== undefined) {
-    ends.push(["(返す)", cardOf({ kind: "pill", label: `返す  ${doc.returns}` })]);
-    edges.push([top.exit, "(返す)"]);
+    ends.push([RETURNS, cardOf({ kind: "pill", label: `返す  ${doc.returns}` })]);
+    edges.push([top.exit, RETURNS]);
   }
   for (const [id, card] of ends) cards.set(id, card);
   const laid: ElkNode = {
@@ -431,7 +433,7 @@ export function load(repo: string, workflow: string): Figure {
     if (card === undefined || card.w !== w || h < card.h) throw new Stop(stale);
     return { id, x, y, h, card, work: works.get(id) };
   });
-  return { workflow: stored.workflow, w: stored.w, h: stored.h, frames: stored.frames, boxes, edges: stored.edges };
+  return { workflow, w: stored.w, h: stored.h, frames: stored.frames, boxes, edges: stored.edges };
 }
 
 // 組んだ図から、描く図（Stage）を作る。カードの中身と、押すと開く文の名前だけを渡す（開く文の HTML は渡さない）。

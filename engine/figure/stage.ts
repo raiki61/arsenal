@@ -35,7 +35,9 @@ export type Face =
       detail: string;
       tools: { label: string; name: string }[];
     };
-// 位置は、図の本体の左上を原点にした値。id は、ワークフローのノードの id を、呼んだワークフローの枠の id と / でつないだ物。入口の札と返す物の札の id は、(入力) と (返す)。
+// 位置は、図の本体の左上を原点にした値。id は、ワークフローのノードの id を、呼んだワークフローの枠の id と / でつないだ物。入口の札と返す物の札の id は、START と RETURNS。
+export const START = "(入力)";
+export const RETURNS = "(返す)";
 export type Frame = { id: string; workflow: string; x: number; y: number; w: number; h: number }; // 呼んだワークフローの枠。workflow は、呼んだワークフローの名前
 export type Edge = { from: string; to: string; points: Point[] }; // 線 1 本。from と to は、箱か枠の id。points は、始めから終わりまでの折れ目
 // 描く図。箱の h は配置で決まった高さ（同じ段で揃えて伸ばすと、カードの最小の高さより高い）。link は、HTML 版でカードを押すと開く文の名前。
