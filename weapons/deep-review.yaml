@@ -7,7 +7,7 @@
 name: deep-review
 description: >-
   Review the change on the current branch with several lenses in parallel
-  (the repository's own rules, defects, simplification, security, silent failures, type design)
+  (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need)
   and group the findings by root cause, dropping the findings shown to be wrong.
   Use it when asked to review the change with arsenal (for example 「arsenal で、この変更をレビューして」), or when deep-review is named.
   Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look.
@@ -63,17 +63,28 @@ nodes:
     include: step-type-design
     depends_on: [collect, tree-before]
     with: { input: $collect.output }
+  # 丸ごと消す目だけは、目的も受け取る（訳は、ステップ step-prune の定義の頭）。
+  - id: prune
+    include: step-prune
+    depends_on: [collect, tree-before]
+    with:
+      input: |
+        ## 目的
+        $INPUTS.purpose
+
+        ## 変更
+        $collect.output
 
   - id: tree-after
     script: tree-state
     runtime: bun
-    depends_on: [review, defects, simplify, security, silent-failures, type-design]
+    depends_on: [review, defects, simplify, security, silent-failures, type-design, prune]
     with: { before: $tree-before.output.state }
     output_format: { type: object, properties: { state: { type: string } }, required: [state] }
 
   - id: judge
     include: step-judge
-    depends_on: [collect, tree-after, review, defects, simplify, security, silent-failures, type-design]
+    depends_on: [collect, tree-after, review, defects, simplify, security, silent-failures, type-design, prune]
     with:
       input: |
         ## 目的
@@ -101,3 +112,6 @@ nodes:
 
         ### type-design
         $type-design.output
+
+        ### prune
+        $prune.output
