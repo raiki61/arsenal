@@ -47,7 +47,7 @@ const resumes = (box: string, context: unknown) =>
 type Card = { face: Face; w: number; h: number; dialog?: { id: string; html: string } }; // face は描く中身、w と h はカードの幅と、中身が入る最小の高さ。dialog は、HTML 版でカードを押すと開く中身と、その名前
 type Aliases = Record<string, Record<string, string>>;
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when:、loop_group: など）が来たら、黙って落とさずに止め、ここを広げる。
-const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "runtime", "with", "output_format"]);
+const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "runtime", "timeout", "with", "output_format"]);
 // ステップの AI のノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、同じく止める（skills: と plugins: を黙って落とし、渡した道具が図から読めなかった。issue #56）。
 const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools", "skills", "plugins", "systemPrompt", "prompt", "output_type", "output_format"]);
 const FOLLOW = "続きの問い（prompt）"; // 続きの問いの文の見出し。部品の並びの見出しと、開いた文の見出しに使う

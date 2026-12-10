@@ -1,7 +1,7 @@
 ---
 
 name: deep-review
-description: "arsenal のワークフロー deep-review。Review the change on the current branch with several lenses in parallel (the repository's own rules, defects, simplification, security, silent failures, type design) and group the findings by root cause, dropping the findings shown to be wrong. Use it when asked to review the change with arsenal (for example 「arsenal で、この変更をレビューして」), or when deep-review is named. Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look. Needs the pr-review-toolkit plugin. Returns the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>. Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>, taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change."
+description: "arsenal のワークフロー deep-review。Review the change on the current branch with several lenses in parallel (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need) and group the findings by root cause, dropping the findings shown to be wrong. Use it when asked to review the change with arsenal (for example 「arsenal で、この変更をレビューして」), or when deep-review is named. Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look. Needs the pr-review-toolkit plugin. Returns the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>. Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>, taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change."
 
 # 作った物: bun run --cwd dev fix が、weapons/deep-review.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
 
@@ -81,7 +81,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow result <実行 ID>
 - 成否は、JSON の `status` で判定する。成功なら `completed`、失敗なら `failed` である。終了コードでは判定しない（ワークフローが失敗しても 0 になる）。
 - 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取り、使う人に見せて止まる。理由が `BASE_BRANCH is not set` で始まるときは、その文に続く直し方（リモートを足し、その `HEAD` を基準のブランチに向けて、`git ls-remote --symref origin HEAD` で確かめる）を、そのまま使う人に伝える。リモートの設定は使う人の環境なので、代わりに直さない。理由が `Claude plugin not installed` を含むときは、どのノードが、どのプラグインが無くて止まったかを伝え、`${CLAUDE_PLUGIN_ROOT}/README.md` の「必要なもの」の入れ方を使う人に案内する。代わりに入れない。
 - ワークフローの返した値は、`result.value` にある。
-- 結果の JSON の中身を、使う人に分かる形にまとめて返す。指摘の一覧を返すワークフローなら、指摘ごとに、ファイル、箇所、問題、その理由を返す。
+- 結果の JSON の中身を、使う人に分かる形にまとめて返す。指摘の一覧を返すワークフローなら、指摘ごとに、ワークフローが返した欄（場所、問題、理由など）を省かずに返す。
 - 結果のうち、見ていない物や、まだ決まっていない物を表す値は、省かずに返す。省くと、見ていないことが問題の無いことに読まれる。
 - 結果を外へ出す操作（push、PR の作成、コメントの投稿）は、頼まれない限りしない。
 - 結果を返すときに、実行の再生の頼み方を 1 行添える（例: 「この実行を流れの図の上で見るなら、『さっきの実行の再生を見せて』と頼む」）。コマンドは添えない（`${CLAUDE_PLUGIN_ROOT}` は、使う人の端末では空になる）。

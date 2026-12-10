@@ -15,7 +15,7 @@
 import { type Box, type Chunk, type Figure, Stop, workflowFile } from "../figure/figure";
 import { isObj } from "./template/words";
 
-// 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 28）。
+// 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 31）。
 export type Run = { workflow_name: string; status: string; inputs?: Record<string, unknown>; nodes: RunNode[] };
 // output は、ノードの出力の全文と、記録の側で切れたか（Archon の印 outputTruncated）。出力の無いノードは持たない。
 type RunNode = { nodeId: string; output?: { text: string; truncated?: true } };
@@ -23,7 +23,7 @@ type RunNode = { nodeId: string; output?: { text: string; truncated?: true } };
 // nested は、繰り返しか fan-out の中の行（execution.invocation の loopPath か fanOutPath が空でない）。
 // origin は、AI のノードの会話の始まり方（execution.binding.sessionOrigin。fresh、resumed など。Archon の文書 reference/node-execution.md）。記録に無ければ省く。
 export type Row = { type: string; ts: string; step?: string; error?: string; cause?: unknown; cost_usd?: number; nested: boolean; origin?: string; event?: Event };
-// AI のツールの出来事のうち、読む物。Archon は、出来事を Archon の決めた種類（tool_call など）で渡す（Archon の文書 reference/cli.md の workflow logs。欄は、検証記録の検証 28 で確かめた物）。
+// AI のツールの出来事のうち、読む物。Archon は、出来事を Archon の決めた種類（tool_call など）で渡す（Archon の文書 reference/cli.md の workflow logs。欄は、検証記録の検証 31 で確かめた物）。
 // call はツールの呼び出し（raw は引数。名前と引数の欄は AI のツールの物のままなので、下の claude が読み替える）、failed はツールの失敗、said は発言、
 // sub はサブエージェント（id は、頼んだ呼び出しの id。running の last は、サブエージェントが直前に呼んだツールの名前で、記録に無いこともある）。
 type Event =
