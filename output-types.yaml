@@ -32,8 +32,7 @@ lens:
             description: "Why it is wrong, in English on one line: the rule it breaks with the path of its document, or how it leads to a wrong result."
         required: [path, problem, reason]
   required: [status, reason, scope, findings]
-# 簡素化の指摘を直す 1 回分。繰り返しの全部の回の出力を、後のスクリプトが札で集めて読む（Archon の文書 reference/workflow-language.md の「Binding every output of a type」）。
-# 札を書くステップは 1 つだが、札で読むために、Archon の output_type が要る。
+# 簡素化の指摘を直す 1 回分。札で集めて読む物で、書くステップは 1 つ（訳は、方式設計書の「置き場と依存の向き」の出力の形の決定）。
 simplify-round:
   type: object
   properties:
@@ -51,13 +50,8 @@ simplify-round:
         type: object
         properties:
           path: { type: string, description: "Path of the file the finding is about, relative to the repository root." }
-          place:
-            {
-              type: string,
-              enum: [core, edge],
-              description: "core when the finding is on the main logic the change adds or changes; edge when it is on what surrounds it (tests, docs, comments, config, small helpers, names).",
-            }
-          weight: { type: string, enum: [substantive, trivial], description: "substantive when leaving it makes a difference to readers or behavior; trivial otherwise." }
+          place: { type: string, enum: [core, edge], description: "Where the finding is in the change: core for 中心, edge for 端, as the prompt defines them." }
+          weight: { type: string, enum: [substantive, trivial], description: "How much the finding matters: substantive for 実のある, trivial for ささい, as the prompt defines them." }
           problem: { type: string, pattern: "^[^\\n]*$", description: "What the finding says, in one English line." }
         required: [path, place, weight, problem]
     core_substantive: { type: integer, minimum: 0, description: "How many of the findings above are substantive and on the core. 0 when none is." }

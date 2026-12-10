@@ -79,10 +79,16 @@ const scriptCard = (id: string, script: string): Card => {
     text(x + 54, y + 41, sub, `font-size="11" fill="${INK.muted}"`);
   return { w, h: 54, draw };
 };
-const frame = (x: number, y: number, w: number, h: number, id: string, workflow: string) =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="#eef2ff" fill-opacity="0.6" stroke="#c7d2fe" stroke-dasharray="5 5"/>` +
-  text(x + FRAME.side, y + 22, `ワークフロー ${workflow} を呼ぶ`, 'font-size="12" font-weight="700" fill="#4338ca"') +
-  text(x + FRAME.side, y + 38, id, 'font-size="10.5" fill="#818cf8"');
+// 枠の色。呼んだワークフローの枠は藍、繰り返しの枠は橙。
+const TONE = {
+  workflow: { fill: "#eef2ff", stroke: "#c7d2fe", title: "#4338ca", sub: "#818cf8", body: "#4338ca" },
+  loop: { fill: "#fff7ed", stroke: "#fdba74", title: "#c2410c", sub: "#fb923c", body: "#9a3412" },
+};
+// 枠の外形と見出し（見出しの字と、その下の id）。
+const frame = (x: number, y: number, w: number, h: number, id: string, title: string, tone: (typeof TONE)[keyof typeof TONE]) =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="${tone.fill}" fill-opacity="0.6" stroke="${tone.stroke}" stroke-dasharray="5 5"/>` +
+  text(x + FRAME.side, y + 22, title, `font-size="12" font-weight="700" fill="${tone.title}"`) +
+  text(x + FRAME.side, y + 38, id, `font-size="10.5" fill="${tone.sub}"`);
 // 繰り返しの枠。見出しの下に、YAML の値を 1 行ずつ出し、右の余白に、下から上へ戻る矢印を描く（中の段を、回ごとに頭からやり直す）。
 const LOOP_LINE = 16; // 繰り返しの枠の、値の 1 行の高さ
 const loopTop = (lines: string[]) => FRAME.top + lines.length * LOOP_LINE;
@@ -90,11 +96,9 @@ const loopFrame = (x: number, y: number, w: number, h: number, id: string, lines
   const right = x + w - 8;
   const [top, bottom] = [y + loopTop(lines) + 6, y + h - 14];
   return (
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="#fff7ed" fill-opacity="0.7" stroke="#fdba74" stroke-dasharray="5 5"/>` +
-    text(x + FRAME.side, y + 22, "繰り返す", 'font-size="12" font-weight="700" fill="#c2410c"') +
-    text(x + FRAME.side, y + 38, id, 'font-size="10.5" fill="#fb923c"') +
-    lines.map((line, i) => text(x + FRAME.side, y + FRAME.top + 8 + i * LOOP_LINE, line, `font-size="10.5" fill="#9a3412" font-family="ui-monospace,monospace"`)).join("") +
-    `<path d="M${right - 10} ${bottom} H${right} V${top} H${right - 10}" fill="none" stroke="#fb923c" stroke-width="1.5" marker-end="url(#ar-loop)"/>`
+    frame(x, y, w, h, id, "繰り返す", TONE.loop) +
+    lines.map((line, i) => text(x + FRAME.side, y + FRAME.top + 8 + i * LOOP_LINE, line, `font-size="10.5" fill="${TONE.loop.body}" font-family="ui-monospace,monospace"`)).join("") +
+    `<path d="M${right - 10} ${bottom} H${right} V${top} H${right - 10}" fill="none" stroke="${TONE.loop.sub}" stroke-width="1.5" marker-end="url(#ar-loop)"/>`
   );
 };
 
@@ -241,19 +245,21 @@ const LAYOUT = {
 const CSS = `:root{${Object.entries(INK)
   .map(([name, color]) => `--${name}:${color}`)
   .join(";")};--font:${FONT}}${STYLE}`;
+const marker = (id: string, fill: string) => `<marker id="${id}" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="${fill}"/></marker>`; // 線の矢じり
 // 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。載せた箱の線の矢じり（LIT）は、HTML 版だけに入れる。
 const DEFS =
-  `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#cbd5e1"/></marker>` +
-  '<marker id="ar-loop" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#fb923c"/></marker>' +
+  marker("ar", "#cbd5e1") +
+  marker("ar-loop", TONE.loop.sub) +
   '<filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter>';
-const LIT = `<marker id="ar-on" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="${INK.accent}"/></marker>`;
+const LIT = marker("ar-on", INK.accent);
 const PAD = 28; // 図の本体の周りの余白
 
 // 組んだ図。ワークフロー 1 本を、箱と線と、その位置にした物。描く関数（draw）と、同じ図の上に重ねて描く物が引く。
 // 位置は、図の本体の左上を原点にした値（描くときに足す余白と見出しを含まない）。id は、ワークフローのノードの id を、呼んだワークフローの枠の id と / でつないだ物。
 // 入口の札と返す物の札の id は、(入力) と (返す)。
 // 枠。呼んだワークフローの枠（workflow は、呼んだワークフローの名前）か、繰り返しの枠（loop は、見出しの下に出す YAML の値の行）。
-export type Frame = { id: string; x: number; y: number; w: number; h: number } & ({ kind: "workflow"; workflow: string } | { kind: "loop"; loop: string[] });
+type Framed = { kind: "workflow"; workflow: string } | { kind: "loop"; loop: string[] }; // 枠の中身
+export type Frame = { id: string; x: number; y: number; w: number; h: number } & Framed;
 export type Box = { id: string; x: number; y: number; w: number; h: number; card: Card }; // カード 1 枚。h は配置で決まった高さ（同じ段で揃えて伸ばすと、card.h より高い）
 export type Edge = { from: string; to: string; points: Point[] }; // 線 1 本。from と to は、箱か枠の id。points は、始めから終わりまでの折れ目
 export type Figure = { workflow: string; w: number; h: number; frames: Frame[]; boxes: Box[]; edges: Edge[] }; // 枠と箱の並びは、YAML に書いた順（呼んだワークフローの中の物は、枠の位置に入る。入口と返す物の札は最後）
@@ -264,7 +270,7 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
   const read = (file: string) => Bun.YAML.parse(readFileSync(join(repo, file), "utf8")) as Doc;
   const aliases = (Bun.YAML.parse(readFileSync(join(repo, "aliases.yaml"), "utf8")) as { aliases: Aliases }).aliases;
   const cards = new Map<string, Card>();
-  const frames = new Map<string, { kind: "workflow"; workflow: string } | { kind: "loop"; loop: string[] }>(); // 枠の id と、枠の中身
+  const frames = new Map<string, Framed>(); // 枠の id と、枠の中身
   const steps: ElkNode[] = []; // ステップのカードの箱（呼んだワークフローの中の物も）。配置の後で、同じ段の物の高さを揃える
   const edges: [string, string][] = [];
   // 1 本のワークフローの段を足し、入口の段と、親へ返す段（returns）を返す。呼んだワークフローは、枠の中に同じく足す。
@@ -375,8 +381,8 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
     for (const child of node.children ?? []) {
       const p = { x: at.x + (child.x ?? 0), y: at.y + (child.y ?? 0) };
       origin.set(child.id, p);
-      const called = frames.get(child.id);
-      if (called !== undefined) shapes.push({ id: child.id, ...called, x: p.x, y: p.y, w: child.width ?? 0, h: child.height ?? 0 });
+      const framed = frames.get(child.id);
+      if (framed !== undefined) shapes.push({ id: child.id, ...framed, x: p.x, y: p.y, w: child.width ?? 0, h: child.height ?? 0 });
       else {
         const card = cards.get(child.id);
         if (card === undefined) throw new Error(`${workflow}: ${child.id} のカードが無い`);
@@ -407,7 +413,9 @@ export function draw(figure: Figure): { svg: string; html: string } {
   const body = (linked: boolean) => {
     const mark = (id: string, svg: string) => (linked ? `<g data-node="${esc(id)}">${svg}</g>` : svg);
     return [
-      ...figure.frames.map((f) => mark(f.id, f.kind === "workflow" ? frame(f.x, f.y, f.w, f.h, f.id, f.workflow) : loopFrame(f.x, f.y, f.w, f.h, f.id, f.loop))),
+      ...figure.frames.map((f) =>
+        mark(f.id, f.kind === "workflow" ? frame(f.x, f.y, f.w, f.h, f.id, `ワークフロー ${f.workflow} を呼ぶ`, TONE.workflow) : loopFrame(f.x, f.y, f.w, f.h, f.id, f.loop)),
+      ),
       ...figure.edges.map(
         (line) =>
           `<path d="${path(line.points)}"${linked ? ` class="edge" data-from="${esc(line.from)}" data-to="${esc(line.to)}"` : ""} fill="none" stroke="#cbd5e1" stroke-width="1.25" marker-end="url(#ar)"/>`,

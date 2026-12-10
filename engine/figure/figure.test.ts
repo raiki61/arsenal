@@ -166,6 +166,14 @@ test("繰り返しは枠にし、中の段を枠の id を頭に付けて枠の�
   expect(figure.frames[0]).toMatchObject({ kind: "loop", loop: ['until_bash: n=$check.output.n; [ "$n" = 0 ]', "max_iterations: 3"] });
   // 外の段は、枠から出る線で、最後の回の出力を読む。
   expect(links(figure)).toEqual(["(入力) → rounds", "rounds → after", "rounds/work → rounds/check"]);
+  const frame = figure.frames[0];
+  if (frame === undefined) throw new Error("枠が無い");
+  for (const box of figure.boxes.filter((b) => b.id.startsWith("rounds/"))) {
+    expect(box.x).toBeGreaterThanOrEqual(frame.x);
+    expect(box.y).toBeGreaterThanOrEqual(frame.y);
+    expect(box.x + box.w).toBeLessThanOrEqual(frame.x + frame.w);
+    expect(box.y + box.h).toBeLessThanOrEqual(frame.y + frame.h);
+  }
 });
 
 test("繰り返しの、図にしていないキーが来たら止める", async () => {

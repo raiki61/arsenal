@@ -10,9 +10,7 @@ const run = Bun.spawnSync(["sh", "-c", command], { cwd: root.stdout.toString().t
 if (run.exitCode !== 0) {
   const tail = `${run.stdout.toString()}${run.stderr.toString()}`.trim().split("\n").slice(-20).join("\n");
   // 変更は、作業ツリーに残る。直すか戻すかは、人が決める。
-  throw new Error(
-    `gate: the checks failed (exit code ${run.exitCode}) after the fixes of this round: ${command}\nThe changes stay in the working tree. Check whether the checks passed before the run.\n${tail}`,
-  );
+  throw new Error(`gate: the checks failed (exit code ${run.exitCode}): ${command}\nAny fixes made so far stay in the working tree.\n${tail}`);
 }
 // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
 process.stdout.write(JSON.stringify({ command }));

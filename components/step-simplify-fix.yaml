@@ -49,13 +49,8 @@ nodes:
             type: object
             properties:
               path: { type: string, description: "Path of the file the finding is about, relative to the repository root." }
-              place:
-                {
-                  type: string,
-                  enum: [core, edge],
-                  description: "core when the finding is on the main logic the change adds or changes; edge when it is on what surrounds it (tests, docs, comments, config, small helpers, names).",
-                }
-              weight: { type: string, enum: [substantive, trivial], description: "substantive when leaving it makes a difference to readers or behavior; trivial otherwise." }
+              place: { type: string, enum: [core, edge], description: "Where the finding is in the change: core for 中心, edge for 端, as the prompt defines them." }
+              weight: { type: string, enum: [substantive, trivial], description: "How much the finding matters: substantive for 実のある, trivial for ささい, as the prompt defines them." }
               problem: { type: string, pattern: "^[^\\n]*$", description: "What the finding says, in one English line." }
             required: [path, place, weight, problem]
         core_substantive: { type: integer, minimum: 0, description: "How many of the findings above are substantive and on the core. 0 when none is." }

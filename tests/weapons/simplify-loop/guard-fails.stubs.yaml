@@ -1,5 +1,5 @@
-# 守る所の状態が、始めに取った物と違えば、その回で繰り返しごと失敗し、検査にも集計にも進まない。回の中の確かめだけを動かし、始めの状態は違う値に差し替える。
-guard-before: { state: "stub state taken before the rounds" }
+# 守る所の状態が、始めに取った物と違えば、その回で繰り返しごと失敗し、検査にも集計にも進まない。回の中の確かめは実際に動かし、始めの状態は違う値に差し替える（印のファイル MARK が無いので、回の中の状態は unguarded になる）。
+guard-before: { state: "stub state taken before the rounds", paths: "weapons", marker: "MARK" }
 collect: { diff_path: /artifacts/collect/change.diff }
 fix__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 fix__run: { status: done, reason: "", findings: [], core_substantive: 0, fixed: [] }

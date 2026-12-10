@@ -1,0 +1,32 @@
+// 作業ツリーの状態を、1 つのハッシュにする関数。git の作業ツリーの根で呼ぶ。paths（git のパス）を渡すと、その下だけを見る。空なら全体を見る。
+// 見る物: HEAD、git status（追跡していないファイルを含む）、HEAD からの差分（index と作業ツリー）、追跡していないファイルの中身
+// （シンボリックリンクは指す先の字、フォルダ（入れ子のリポジトリ）は名前だけ）。
+// 見ない物: .gitignore などで無視されるファイル、.git/ の中、タグ、ブランチ、stash の一覧（作業ツリーをまたいで共有されるので、ほかの作業ツリーでの操作で変わる）、git の設定、ファイルの権限の変化。
+// 作業ツリーの状態を比べるスクリプトが読み込む。Archon が script: で呼ぶ物ではない。
+import { createHash } from "node:crypto";
+import { lstatSync, readFileSync, readlinkSync } from "node:fs";
+
+export const git = (args: string[]): Buffer => {
+  const run = Bun.spawnSync(["git", ...args]);
+  if (run.exitCode !== 0) throw new Error(`git ${args.join(" ")}: ${run.stderr.toString().trim()}`);
+  return run.stdout;
+};
+const content = (file: string): Buffer | string => {
+  const kind = lstatSync(file);
+  return kind.isSymbolicLink() ? readlinkSync(file) : kind.isDirectory() ? "directory" : readFileSync(file);
+};
+export function treeHash(paths: string[] = []): string {
+  const hash = createHash("sha256");
+  for (const args of [
+    ["rev-parse", "HEAD"],
+    ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ...paths],
+    ["diff", "--binary", "HEAD", "--", ...paths],
+  ])
+    hash.update(git(args)).update("\0");
+  for (const file of git(["ls-files", "--others", "--exclude-standard", "-z", "--", ...paths])
+    .toString()
+    .split("\0")
+    .filter(Boolean))
+    hash.update(file).update("\0").update(content(file)).update("\0");
+  return hash.digest("hex");
+}

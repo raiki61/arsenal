@@ -1,4 +1,4 @@
-// ゲート（gate.ts）のテスト。何もしないゲート（いつも通す実装）が、ここで落ちることを確かめる（開発ルールの「まだ検査にしていないもの」のゲートのテスト）。
+// ゲート（gate.ts）のテスト。いつも通すだけのゲートが、ここで落ちることを確かめる（合否を AI の外で決める。開発ルール 5.2）。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,13 +26,17 @@ test("検査が通れば、通し、動かしたコマンドを返す", () => {
 test("検査が通らなければ、失敗させ、検査の出力の終わりを出す", () => {
   const r = run("echo broken-check; exit 3");
   expect(r.code).not.toBe(0);
-  expect(r.stderr).toContain("exit code 3");
+  expect(r.stderr).toContain("gate: the checks failed (exit code 3)");
   expect(r.stderr).toContain("broken-check");
+  expect(r.stdout).toBe("");
 });
 
 test("コマンドが空なら、通さずに失敗させる", () => {
-  expect(run("").code).not.toBe(0);
-  expect(run(undefined).code).not.toBe(0);
+  for (const command of ["", undefined]) {
+    const r = run(command);
+    expect(r.code).not.toBe(0);
+    expect(r.stderr).toContain("gate: no command to run the checks");
+  }
 });
 
 test("検査は、下のフォルダから呼ばれても、リポジトリの根で動く", () => {
