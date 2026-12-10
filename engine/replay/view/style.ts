@@ -28,12 +28,17 @@ export const STYLE = [
   "#failure{background:#fef2f2;color:#b91c1c;font-size:12px;padding:5px 20px;border-bottom:1px solid #fecaca;white-space:pre-wrap}",
   "#failure:empty{padding:0;border:0}",
   "#main{display:grid;grid-template-columns:minmax(0,1fr) clamp(440px,64vw,1100px);min-height:0}",
-  // 図の帯: ページの上の全幅。図は縮めずに横の真ん中に置く。帯の高さは、1 倍の図の高さと余白まで（拡大した分は、ページの中のスクリプトが、帯の高さに数えない）。図が帯より広いときと、拡大したときは、帯の中を送る
-  "#band{position:relative;min-width:0;border-bottom:1px solid var(--line)}",
+  // 図の帯: ページの上の全幅。図は縮めずに横の真ん中に置く。帯の高さは、1 倍の図の高さと上下 12px の余白まで（拡大した分は、ページの中のスクリプトが、帯の高さに数えない）。図が帯より広いときと、拡大したときは、帯の中を送る
+  // 拡大縮小のボタンは、帯の右の隅に、図の欄と別の欄を取って置く（図の上に重ねると、拡大したときに箱を隠した）
+  "#band{display:grid;grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid var(--line)}",
   "#stage{overflow:auto;padding:12px}",
-  "#map{display:block;margin:0 auto}",
-  // 拡大縮小のボタン: 帯の右上に縦に重ねる（帯の中を送っても動かない。縦に並べて、図の横の幅を取らない）
-  "#zoom{position:absolute;top:8px;right:12px;display:flex;flex-direction:column;gap:4px}",
+  // 図の周りの余白は帯が持つ（図の配置は余白 0）ので、線の太さと箱の影は、図の外へ描く
+  "#map{display:block;margin:0 auto;overflow:visible}",
+  "#zoom{display:flex;gap:4px;align-self:start;padding:8px 8px 0 0}",
+  // 拡大縮小のボタン: 小さく、押せる大きさ（24px）は保つ。押せないときは薄くする
+  ".z{min-width:24px;height:24px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--strong);font:600 12px/1 system-ui,sans-serif;cursor:pointer}",
+  ".z:hover{background:var(--soft)}",
+  ".z:disabled{opacity:.4;cursor:default}",
   // 図の部品の決まり（図の部品が持つ）
   ...MAP_STYLE,
   "#roster{min-height:0;overflow:auto;padding:6px 8px;background:#fff;container:roster/inline-size}",
@@ -56,18 +61,23 @@ export const STYLE = [
   // 一覧が 400px より狭いときは、最後の出来事を名前の下の行へ送る
   "@container roster (max-width:400px){.row{grid-template-columns:10px minmax(0,1fr) auto;row-gap:0}.row .last{grid-column:2/4;grid-row:2}}",
   // 右: 選んだステップの会話
-  "#side{position:relative;display:grid;grid-template-rows:auto auto auto minmax(0,1fr);min-height:0;border-left:1px solid var(--line);background:var(--bg)}",
+  "#side{position:relative;display:grid;grid-template-rows:auto auto minmax(0,1fr);min-height:0;border-left:1px solid var(--line);background:var(--bg)}",
   "#thead{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line);background:#fff}",
   "#thead b{font-size:15px}",
   "#tState{font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}",
   "#thead .sp{margin-left:auto}",
-  ".about{margin:0;padding:5px 14px;font-size:11px;color:var(--muted);border-bottom:1px solid var(--line)}",
   // 飛び先の一覧: 左に組の名前（Answer、Sent、Sub-agents、Calls）、右に札を並べる。札は 1 種類（薄い地、角 4px、枠なし）にし、色は点だけで出す（ほかのステップから入れた値は琥珀の点と等幅の字）。
   // 答えの札だけ緑の地にし、先に置く。いま読んでいる所の札（here）は藍の地にする
   "#jump{display:block;padding:6px 24px 8px;border-bottom:1px solid var(--line);background:#fff}",
-  "#jump:empty{display:none}",
+  // 空のときも、行は残して高さだけを 0 にする（消すと、会話の列が 1 つ上の、中身の高さの行に入り、列の中を送れなかった）
+  "#jump:empty{padding:0;border:0}",
   "#jump .grp{display:grid;grid-template-columns:82px minmax(0,1fr);gap:2px 4px;align-items:baseline;margin-top:3px}",
   "#jump .gl{font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--faint)}",
+  // Sent の組の見出しの横の印: マウスを乗せるかフォーカスすると、送った文が組み直した物だという説明を出す（いつも出すと、会話の列の縦を 2 行取った）
+  ".info{position:relative;display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;margin-left:5px;vertical-align:1px;border-radius:50%;background:var(--soft);color:var(--muted);font:700 9.5px/1 system-ui,sans-serif;letter-spacing:0;text-transform:none;cursor:help}",
+  ".info:focus-visible{outline:2px solid #6366f1}",
+  ".info .tip{display:none;position:absolute;left:0;top:18px;z-index:6;width:340px;max-width:60vw;padding:6px 10px;border-radius:6px;background:#fff;box-shadow:0 4px 12px rgba(15,23,42,.18);color:var(--body);font:400 11.5px/1.5 system-ui,sans-serif}",
+  ".info:hover .tip,.info:focus .tip{display:block}",
   "#jump .gi{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center}",
   "#jump button{flex:none;white-space:nowrap;font:500 11.5px/1.5 system-ui,sans-serif;cursor:pointer;border:0;border-radius:4px;padding:1px 8px;background:var(--soft);color:var(--body);display:inline-flex;align-items:center;gap:5px}",
   "#jump button:hover{background:var(--line)}",

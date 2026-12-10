@@ -230,7 +230,14 @@ type Spot = { id: string; x: number; y: number; w: number; h: number }; // 箱 1
 export type Compact = { w: number; h: number; boxes: Spot[]; edges: Edge[] };
 const nameBox = (id: string) => ({ w: Math.max(NAMEBOX.min, Math.ceil(width(id, NAMEBOX.px)) + NAMEBOX.side * 2), h: NAMEBOX.h }); // 字の幅は、カードと同じ見積もり（全角 1 字、半角 0.6 字。字体の実際より広め）
 // 名前の箱の図の、配置の道具の設定。間隔を詰め（6 つが横に並ぶ段で、図を狭い欄に入る幅に近づける）、同じ箱に入る線と出る線を 1 か所にまとめる（まとめないと、8 本の線を待つ箱の上で矢じりが重なって読めなかった）。
-const COMPACT_LAYOUT = { ...LAYOUT, "elk.spacing.nodeNode": "12", "elk.layered.spacing.nodeNodeBetweenLayers": "32", "elk.layered.mergeEdges": "true" };
+// 段の間は、矢じり（7px）が線の折れ目の丸みにかからない下限の 24px（20px では丸みにかかった）、図の周りの余白は 0（余白は描く側が持つ。再生の図の帯が縦を取りすぎた）。
+const COMPACT_LAYOUT = {
+  ...LAYOUT,
+  "elk.spacing.nodeNode": "12",
+  "elk.layered.spacing.nodeNodeBetweenLayers": "24",
+  "elk.layered.mergeEdges": "true",
+  "elk.padding": "[top=0,left=0,bottom=0,right=0]",
+};
 // 箱の、動かしたときの形。図の上に重ねる物が、実行の記録を箱に結び、AI に渡った文を実行の値で埋めるのに使う。図の本体のワークフローのノードの箱にだけ付く（呼んだワークフローの中の箱と、入口と返す物の札には無い）。
 // nodes は、記録に出るノード（取り込んだステップの中のノードの名前は inner の形）と、AI のノードなら、渡す文（system は systemPrompt）。
 // exit は、箱の済みと出力を決めるノードの名前（取り込んだステップなら returns のノード。returns が無ければ、最後のノード）。種類（AI のステップかスクリプトか）と依存は、使う側が nodes と、箱どうしの線から出す。

@@ -8,6 +8,15 @@ import { disc, type Jump, make, render } from "./message";
 import { lull } from "./words";
 
 const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
+// Sent の組の見出しの横の印の説明。送った文は、記録に無いので組み直した物だと断る
+const REBUILT = "What each AI received is rebuilt from the workflow and step definitions in this repository, filled with the values from the run's records. Archon does not keep the text as sent.";
+// 説明の印。マウスを乗せるか、フォーカスする（Tab で移れる）と、説明を出す
+const info = (text: string) => {
+  const i = make("span", "info", "i");
+  i.tabIndex = 0;
+  i.append(make("span", "tip", text));
+  return i;
+};
 type Seen = Step & { seen: Item[] };
 
 export class Thread {
@@ -64,7 +73,9 @@ export class Thread {
     if (found === undefined) {
       const row = make("div", "grp");
       const items = make("span", "gi");
-      row.append(make("span", "gl", j.group), items);
+      const label = make("span", "gl", j.group);
+      if (j.group === "Sent") label.append(info(REBUILT));
+      row.append(label, items);
       const after = GROUPS.slice(GROUPS.indexOf(j.group) + 1).find((g) => this.rows.has(g));
       this.jumps.insertBefore(row, after === undefined ? null : (this.rows.get(after)?.row ?? null));
       found = { row, items };
