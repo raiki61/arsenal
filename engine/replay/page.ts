@@ -9,7 +9,8 @@
 // 外す条件: replay.ts の頭と同じ。
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { type Figure, onePage, toStage } from "../figure/figure";
+import { onePage } from "../common/one-page";
+import { type Figure, toStage } from "../figure/figure";
 import { ROOT } from "../figure/stage";
 import type { Data } from "./template/state";
 import { isObj } from "./template/words";
@@ -54,7 +55,7 @@ export async function page(figure: Figure, timeline: Timeline): Promise<string> 
   return html.replace("</head>", () => `<style>${ROOT}</style><script type="application/json" id="data">${json}</script></head>`);
 }
 
-// 殻の HTML を、読むファイル（CSS と、template/main.ts から読むスクリプト）を中に入れた 1 枚にまとめる（まとめ方は、流れの図の onePage）。
+// 殻の HTML を、読むファイル（CSS と、template/main.ts から読むスクリプト）を中に入れた 1 枚にまとめる（まとめ方は、engine/common/one-page.ts の onePage）。
 async function shell(): Promise<string> {
   const entry = join(import.meta.dir, "template/index.html");
   return onePage(entry, await Bun.file(entry).text());

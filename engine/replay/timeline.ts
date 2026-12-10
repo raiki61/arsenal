@@ -8,11 +8,12 @@
 // 記録から分からない物（値の無い記号、記録に無い出力、どの答えを使ったか）は、空や「使わなかった」にせず、分からないと印を付ける。
 // 止める所: 定義に workflow: か loop_group: のノードがある（どちらも図の枠 figure.frames になる。記録を並べる前に止める）、記録の行が繰り返しか fan-out の中の物（loopPath、fanOutPath）、記録のノードが今の定義に無い、
 // 済んだ実行で、定義のノードが記録に無い（どちらも、定義が実行の後で変わった）。実行のワークフローの定義が無い（実行の後で名前を替えたか消した）ときは、その前に図を組む所で止まる。扱えない実行を、いつどう見せるかは、方式設計書の「決めていない事項」にある。
-// 止めるときは、英語の文で Stop（engine/figure/figure.ts）を投げる（再生を使う人の画面に出る。開発ルールの「定義に書くこと」）。
+// 止めるときは、英語の文で Stop（engine/common/stop.ts）を投げる（再生を使う人の画面に出る。開発ルールの「定義に書くこと」）。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 
-import { type Chunk, type Figure, Stop, type Work, workflowFile } from "../figure/figure";
+import { Stop } from "../common/stop";
+import { type Chunk, type Figure, type Work, workflowFile } from "../figure/figure";
 import { RETURNS } from "../figure/stage";
 import { isObj } from "./template/words";
 

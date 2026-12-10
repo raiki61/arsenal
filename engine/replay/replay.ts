@@ -7,7 +7,8 @@
 // 入れた日: 2026-12-10
 // 外す条件: Archon が、実行の記録を流れの上で見せる道具を持ったとき。
 import { join } from "node:path";
-import { load, Stop } from "../figure/figure";
+import { Stop } from "../common/stop";
+import { load } from "../figure/load";
 import { page } from "./page";
 import { readRows, readRun, timeline } from "./timeline";
 

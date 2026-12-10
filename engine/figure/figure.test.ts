@@ -5,7 +5,8 @@ import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { build, type Figure, FLOWS, load, type Placed, staleFigures, toPlaced, writeFigures } from "./figure";
+import { build, type Figure, FLOWS, type Placed, staleFigures, toPlaced, writeFigures } from "./figure";
+import { load } from "./load";
 
 let repo: string;
 

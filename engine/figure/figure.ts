@@ -1,7 +1,7 @@
 // 流れの図。ワークフローごとに、段をカード、depends_on を線にした図を、YAML から作る（docs/flows/<名前>.svg と <名前>.html と、組んだ位置の控えの <名前>.json）。
 // SVG はノードのつながりを見る物。HTML は同じ SVG に、ステップごとの、AI に渡る文（組み立てた結果）を足した 1 枚で、カードを押すと図の上に重なって開く（HTML の dialog。閉じるボタン、Esc、ダイアログの外を押すかで閉じる）。
 // 使い方: bun run --cwd dev fix が、作り直して書く。図（SVG と HTML）は YAML と部品から作る写しなので、git に入れず（.gitignore）、見る人が手元で作る（置き場の README）。
-// 位置の控え（JSON）は、配置の道具の無い所で図を組む load が読むので、git に入れる。
+// 位置の控え（JSON）は、配置の道具の無い所で図を組む load.ts が読むので、git に入れる。
 // bun run --cwd dev check は --check を付けて呼び、全部の図を書かずに作って、作れないとき（図にしていないキー、無いワークフローを呼ぶ、呼び出しの輪）に失敗する。
 // 位置の控えは、作った物と入れた物を比べ、違えば失敗する（Biome の check と --write の分け方と同じ）。図を入れた物と比べないのは、比べる相手を git に持たないため。作れない図は、見る人が fix を打ったときに初めて分かるので、check で先に止める。
 // 足した訳: ワークフローの YAML は、ステップを include: で取り込むので、1 枚だけ読んでも流れが分からず、オーナーが PR #48 の流れを追えなかった（issue #54）。
@@ -10,22 +10,23 @@
 // モデルの値は aliases.yaml。AI に渡る文と、その中の部品ごとの範囲は、つなぐコード（engine/assemble/assemble.ts の parts）を呼んで作る（つなぎ方を、ここに写さない）。
 // 箱の位置と線の道筋は、配置の道具（ELK の layered。elkjs を dev/package.json で版を固定）に任せる。見た目は、オーナーが選んだ試作を下限にした。
 // 繰り返し（loop_group:）は、中の段を囲む枠にし、枠の見出しの下に、抜ける条件と回数の上限などを YAML の値のまま出し、右の余白に、回の終わりから頭へ戻る矢印を描く（issue #6。描き方は stage.ts）。
-// 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。図の本体（枠、線、カード）を SVG にする所は、ブラウザの中でも動くように stage.ts に分けてある（描く図は Stage。Figure から toStage で作る）。図の上に別の物を重ねて描く物は、Figure か Stage を受け取り、HTML を読まない。配置の道具の無い所で図を組むときは、位置を控えから引く load で Figure を得る。
+// 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。図の本体（枠、線、カード）を SVG にする所は、ブラウザの中でも動くように stage.ts に分けてある（描く図は Stage。Figure から toStage で作る）。図の上に別の物を重ねて描く物は、Figure か Stage を受け取り、HTML を読まない。配置の道具の無い所で図を組むときは、位置を控えから引く load.ts の load で Figure を得る。
 // 入れた日: 2026-12-09
 // 位置の控えを比べる確かめ（placement-matches-yaml）の足した訳: 配置の道具の無い所（プラグインで入れただけの所）でも図を組めるように、位置を控えから読む形を足した（issue #64）。古い控えは図を誤って見せるので、check で止める。
 // 根拠の事実: ステップに続きの問いを足した PR #88 を、控えを入れたブランチに取り込んだとき、ステップの YAML だけが変わり、git に入れた控えの 1 本で、そのステップのカードの幅と高さが、YAML から組む物と合わなくなった（取り込みの commit 94e5a71 で作り直した）。入れた日: 2026-12-10。外す条件: 控えから位置を読む物が無くなったとき。
-// 外す条件: 図を描いて書く所（SVG と HTML）は、Archon が、1 本のワークフローの中の段を図にして出せるようになったら（いまの archon pack graph は、ワークフロー同士のつながりだけを出す）。組んだ図を外へ出す所（load、Figure、toStage）は、控えから図を組む物が無くなったとき。
+// 外す条件: 図を描いて書く所（SVG と HTML）は、Archon が、1 本のワークフローの中の段を図にして出せるようになったら（いまの archon pack graph は、ワークフロー同士のつながりだけを出す）。組んだ図を外へ出す所（Figure、toStage と、load.ts）は、控えから図を組む物が無くなったとき。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/elk-api";
 import { FIELDS, parts } from "../assemble/assemble";
+import { onePage } from "../common/one-page";
 import { KINDS, NAME, PLACE } from "../expand/expand";
 import { esc, fields, layers, render as renderSpans, spans } from "./spans";
 import { body, DEFS, type Edge, type Face, FONT, FRAME, type Frame, type Framed, INK, loopTop, measure, PAD, type Point, RETURNS, ROOT, START, type Stage, stageSvg, text, width } from "./stage";
 import { STYLE } from "./style";
 
 export const FLOWS = "docs/flows"; // 図と位置の控えの置き場。SVG、HTML、JSON は全部ここで作るので、ワークフローの無い物は消す（ほかのファイルには触らない）
-const flowFile = (workflow: string, ext: "svg" | "html" | "json") => `${FLOWS}/${workflow}.${ext}`; // ワークフロー 1 本の、図と控えのファイル
+export const flowFile = (workflow: string, ext: "svg" | "html" | "json") => `${FLOWS}/${workflow}.${ext}`; // ワークフロー 1 本の、図と控えのファイル
 
 // ワークフローかステップの YAML 1 枚のうち、読む所。inputs は、入力の名前と宣言（default は、渡されなかったときの値）。returns は、結果を返すワークフローとステップだけが書く。
 type Node = Record<string, unknown> & { id: string; depends_on?: string[]; include?: string; workflow?: string; with?: Record<string, unknown> };
@@ -164,17 +165,6 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   });
 }
 
-// ページ 1 枚の HTML（html）を、そこから読むスクリプトと CSS（script の src と link の href）を中に入れた 1 枚にまとめる。node_modules も、書き込める置き場も要らない（ファイルに書かない）。
-// entry は、その HTML を置いたことにする場所で、読むファイルの相対パスは、ここから引く。読むファイルは、ブラウザの中で動く物だけにする。
-// まとめるのは Bun（.bun-version）で、版を上げると、まとめた字が変わる。まとめた物は、git に入れない物（作り直す物）にだけ使う。
-// minify の whitespace は外さない: 外すと、まとめた物にソースのファイルの場所が注記で残り、使う人のホームのパスが出る。
-export async function onePage(entry: string, html: string): Promise<string> {
-  const built = await Bun.build({ entrypoints: [entry], files: { [entry]: html }, compile: true, target: "browser", minify: { whitespace: true } });
-  const [out] = built.outputs;
-  if (out === undefined) throw new Error(`bundling ${entry} gave no output`);
-  return out.text();
-}
-
 const LAYOUT = {
   "elk.algorithm": "layered",
   "elk.direction": "DOWN",
@@ -203,7 +193,7 @@ export type Chunk = { text: string } | { ref: string; node: string; path: string
 
 // repo のワークフロー 1 本の、カードと、配置の道具に渡す箱と線（位置はまだ無い）。
 // ワークフローとステップの YAML に、図にしていないキーや、無い物の名指しがあれば、止める。
-function compose(repo: string, workflow: string): { cards: Map<string, Card>; frames: Map<string, Framed>; steps: ElkNode[]; laid: ElkNode; works: Map<string, Work> } {
+export function compose(repo: string, workflow: string): { cards: Map<string, Card>; frames: Map<string, Framed>; steps: ElkNode[]; laid: ElkNode; works: Map<string, Work> } {
   const aliases = readYaml<{ aliases: Aliases }>(repo, "aliases.yaml").aliases;
   const cards = new Map<string, Card>();
   const frames = new Map<string, Framed>(); // 枠の id と、枠の中身
@@ -396,54 +386,11 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
   };
 }
 
-// 組んだ位置の控え（docs/flows/<名前>.json）。組んだ図から、カードの中身を除き、箱の幅を足した物。fix が書き、check が作り直して比べる。
-// 置く訳: 配置の道具は dev/ にしか無く、プラグインで入れただけの環境（dev/ の bun install をしていない）では組めない。図の上に重ねて描く物のうち、配置の道具の無い所で動く物は、位置をここから読む。
-// 外す条件: 図を使う所でも配置の道具が動くようになったとき（配置の道具を dev/ の外で入れる決定をしたときなど）か、控えから位置を読む物が無くなったとき。
+// 組んだ位置の控え（docs/flows/<名前>.json）。組んだ図から、カードの中身を除き、箱の幅を足した物。fix が書き、check が作り直して比べ、load.ts が読む（置く訳と外す条件は load.ts の頭）。
 export type Placed = Omit<Figure, "boxes"> & { boxes: Spot[] };
 // 組んだ図から、箱のカードの中身を除き、幅を足す（控えに書く形）。
 export const toPlaced = (figure: Figure): Placed => ({ ...figure, boxes: figure.boxes.map(({ id, x, y, h, card }) => ({ id, x, y, w: card.w, h })) });
 const placed = (figure: Figure): string => `${JSON.stringify(toPlaced(figure), null, 2)}\n`;
-// 使う人の画面に出す、止める訳（英語）。図を使う物は、これを投げた所を止める所として文だけを出し、ほかの失敗（コードの誤り）と分ける。
-export class Stop extends Error {}
-
-// repo のワークフロー 1 本を、組んだ位置の控えから組む。カードは YAML から作り、位置は控えから引く（配置の道具を使わない）。
-// 控えは、YAML から組む物と 1 対 1 で合うときだけ使う（箱の id が重なりなく同じ、幅が同じで高さが下回らない、枠（呼んだワークフローか繰り返し）とその中身が同じ、線が数も含めて同じ）。合わなければ止める。
-// 読むのは配置の道具の無い所（使う人の手元）なので、止めるときは英語の文で Stop を投げる。YAML から組めないとき（図にしていないキーなど）は、組む所の日本語の文を cause に入れ、使う人に打てる次の手を英語で言う。
-export function load(repo: string, workflow: string): Figure {
-  // 定義の無いワークフロー（名前を替えたか消した物）は、組めない訳を、組む所の文で包まずに言う
-  if (!existsSync(join(repo, workflowFile(workflow)))) throw new Stop(`the workflow ${workflow} has no definition (${workflowFile(workflow)}) in this repository`);
-  let composed: ReturnType<typeof compose>;
-  try {
-    composed = compose(repo, workflow);
-  } catch (error) {
-    throw new Stop(
-      `the flow figure of ${workflow} cannot be built from its current definition: the definition uses something the figure does not draw yet (such as a when: node), or it is broken. Report the workflow name to the arsenal maintainers; in a clone of arsenal with dev/ installed, bun run --cwd dev check names the cause`,
-      { cause: error },
-    );
-  }
-  const { cards, frames, laid, works } = composed;
-  const file = flowFile(workflow, "json");
-  const stale = `${file} does not match the workflow definition; regenerate it with bun run --cwd dev fix`;
-  if (!existsSync(join(repo, file))) throw new Stop(`${file} is missing; generate it with bun run --cwd dev fix`);
-  const stored = JSON.parse(readFileSync(join(repo, file), "utf8")) as Placed; // 控えは fix が書き、check が毎回作り直して比べるので、形は確かめない
-  // 箱、枠、線を、並べ替えてつないだ字で比べる（YAML から組む側の箱と枠の id は重ならないので、控えの側の重なりも、ここで違いになる）
-  const key = (xs: Iterable<string>) => [...xs].sort().join("\n");
-  const lines = (edges: { from: string; to: string }[]) => key(edges.map((e) => `${e.from} ${e.to}`));
-  const wanted = (graph: ElkNode) => (graph.edges ?? []).map((e) => ({ from: e.sources[0] ?? "", to: e.targets[0] ?? "" }));
-  if (
-    key(stored.boxes.map((b) => b.id)) !== key(cards.keys()) ||
-    key(stored.frames.map(({ id, x, y, w, h, ...inside }) => `${id} ${JSON.stringify(inside)}`)) !== key([...frames].map(([id, inside]) => `${id} ${JSON.stringify(inside)}`)) ||
-    lines(stored.edges) !== lines(wanted(laid))
-  )
-    throw new Stop(stale);
-  const boxes = stored.boxes.map(({ id, x, y, w, h }) => {
-    const card = cards.get(id);
-    if (card === undefined || card.w !== w || h < card.h) throw new Stop(stale);
-    return { id, x, y, h, card, work: works.get(id) };
-  });
-  return { workflow, w: stored.w, h: stored.h, frames: stored.frames, boxes, edges: stored.edges };
-}
-
 // 組んだ図から、描く図（Stage）を作る。カードの中身と、押すと開く文の名前だけを渡す（開く文の HTML は渡さない）。
 export const toStage = (figure: Figure): Stage => ({
   ...figure,
