@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 
-const finding = (place: string, weight: string) => ({ path: "a.ts", place, weight, problem: "p", applied: true });
+const finding = (place: string, weight: string, applied = true) => ({ path: "a.ts", place, weight, problem: "p", applied });
 const round = (iteration: number, findings: ReturnType<typeof finding>[], options: { status?: string } = {}) => ({
   loop: [{ group: "rounds", iteration }],
   value: {
@@ -26,6 +26,7 @@ const fails = (r: ReturnType<typeof run>, text: string) => {
 test("回の順に並べ、重さの数と、指摘の全部を返す", () => {
   expect(run([round(2, [finding("edge", "trivial")]), round(1, [finding("core", "substantive")])]).out).toEqual({
     stopped: "trivial",
+    left: [],
     rounds: [
       { round: 1, substantive: 1, trivial: 0, findings: [finding("core", "substantive")], fixed: ["f1"] },
       { round: 2, substantive: 0, trivial: 1, findings: [finding("edge", "trivial")], fixed: ["f2"] },
@@ -33,9 +34,12 @@ test("回の順に並べ、重さの数と、指摘の全部を返す", () => {
   });
 });
 
-test("最後の回の実のある指摘が端だけなら edge、中心に残れば limit とする", () => {
-  expect(run([round(1, [finding("edge", "substantive")])]).out.stopped).toBe("edge");
+test("最後の回に直した中心の実のある指摘があれば limit、中心のが直さずに残れば declined、実のある指摘が端だけなら edge とする", () => {
   expect(run([round(1, [finding("core", "substantive")])]).out.stopped).toBe("limit");
+  const declined = run([round(1, [finding("core", "substantive", false), finding("edge", "substantive")])]).out;
+  expect([declined.stopped, declined.left]).toEqual(["declined", [finding("core", "substantive", false)]]);
+  const edge = run([round(1, [finding("edge", "substantive", false)])]).out;
+  expect([edge.stopped, edge.left]).toEqual(["edge", [finding("edge", "substantive", false)]]);
 });
 
 test("再開で同じ回が 2 度記録されたら、後の記録を 1 件として数える", () => {
