@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { Step } from "../timeline";
 import { Player } from "./player";
-import { arrived, clockOf, followed, followState, modeOf, PLAY, type Played, pace, pill, playLabel, stateText } from "./state";
+import { arrived, clockOf, followed, followState, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
 
 const base: Pick<Step, "deps" | "kind" | "items"> = { deps: [], kind: "exec", items: [] };
 
@@ -103,4 +103,43 @@ test.each([
 test("Follow のボタンは、済んだ実行では押せず、追っている間に上へ戻すと止め、再生のボタンは終わりで始めからにする", () => {
   expect([followState(10, 10, true, false), followState(5, 10, false, true), followState(5, 10, true, true), followState(5, 10, true, false)]).toEqual(["over", "off", "paused", "on"]);
   expect([playLabel(true, 10, 10), playLabel(false, 10, 10), playLabel(false, 5, 10)]).toEqual(["❚❚ Pause", "↺ Restart", "▶ Play"]);
+});
+
+test("時刻は、10 秒に満たない実行では秒を小数 1 桁で、ほかは 分:秒 で出す", () => {
+  expect([clockOf(9000)(1250), clockOf(9000)(-5)]).toEqual(["1.3s", "0.0s"]);
+  expect([clockOf(600000)(65400), clockOf(600000)(-5)]).toEqual(["01:05", "00:00"]);
+});
+
+test("次と前の発言の時刻は、発言だけを見る（ツールの行は飛ばす）。前は、いま出ている最後の発言の 1 つ前", () => {
+  const items: Step["items"] = [
+    { t: 1000, k: "say", text: "a" },
+    { t: 1500, k: "tool", name: "Read", line: "x", who: "ai" },
+    { t: 3000, k: "say", text: "b" },
+  ];
+  expect([spokenAt(items, 1200, 1), spokenAt(items, 3000, 1)]).toEqual([3000, undefined]);
+  expect([spokenAt(items, 3200, -1), spokenAt(items, 2000, -1)]).toEqual([1000, undefined]);
+});
+
+test("追っているステップが再生の中で済んだら、答えを見せてから次へ移り、読み手が選ぶと追うのを止める", () => {
+  const player = new Player(
+    [
+      { ...base, id: "a", kind: "agent", state: "done", from: 0, to: 2000, items: [{ t: 1000, k: "say", text: "hi" }] },
+      { ...base, id: "b", kind: "agent", deps: ["a"], state: "done", from: 2000, to: 4000, items: [{ t: 3000, k: "say", text: "yo" }] },
+    ],
+    4000,
+  );
+  const [a, b] = player.steps as [Played, Played];
+  const { toV } = player.paced;
+  player.playing = true;
+  player.seek(toV(500), true);
+  player.update(0);
+  expect(player.shown).toBe(a);
+  player.seek(toV(2500), true);
+  player.update(100);
+  expect([player.shown, player.holdUntil]).toEqual([a, 100 + PLAY.holdMs]); // 済んだ a の答えを見せている
+  player.update(100 + PLAY.holdMs);
+  expect(player.shown).toBe(b);
+  player.pick(a);
+  player.update(200 + PLAY.holdMs);
+  expect([player.shown, player.follow]).toEqual([a, false]);
 });
