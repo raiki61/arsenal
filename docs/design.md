@@ -147,7 +147,7 @@ output-types.yaml             出力の形の正本: ステップが output_type
 engine/                       仕組み: 展開、起動、つなぐコード、検査、ひな形、流れの図
 skills/                       会話からの入口: 起動スクリプトを呼ぶ Claude Code のスキル。共通の手順だけを人が書き、ほかは engine/entry/ が作る（3.3）
 dev/                          開発用の道具の版（package.json と bun.lock）と、検査のコマンド（3.3）
-.claude-plugin/               Claude Code のプラグインの宣言（3.3）
+.claude-plugin/               Claude Code のプラグインの宣言と、リポジトリを直に指して入れるための一覧（3.3）
 docs/                         文書。docs/flows/ は流れの図の置き場で、図は engine/figure/ が作る（git に入れない）
 ```
 
@@ -441,7 +441,7 @@ arsenal のワークフローは、起動スクリプト（`engine/launch/arsena
 - 依存の方向は、呼び出し元から arsenal への一方向とする。ワークフローは、呼び出し元のツールを呼ばない。呼び出し元ごとの専用のコードは、arsenal に置かない。
 - 依頼の受付、通知、どの端末から回答するか、同じ依頼を二重に実行しないための制御は、呼び出し元の担当とし、arsenal の設計の対象外とする。
 - アイテムのキーに呼び出し元の依頼の ID を使うと、両方の記録を照合できる。
-- Claude Code の会話の中から使うときは、arsenal を Claude Code のプラグインとして入れ、ワークフローと同じ名前のスキル（`skills/<名前>/SKILL.md`）を入口にする。入口のスキルは、人が書かず、`bun run --cwd dev fix` が、ワークフローの定義と共通の手順から作り、git に入れる（プラグインで入れた人の手元には作る道具が無いため）。定義と合うかは `check` が見る（作る所と、確かめの訳は `engine/entry/entry.ts` の頭のコメント）。プラグインの宣言（`.claude-plugin/plugin.json`）は、リポジトリの中に置く。入れるときの一覧は、このリポジトリには置かず、[raiki61/claude-plugins](https://github.com/raiki61/claude-plugins) の一覧（名前は `raiki61`）に載せる（入れ方を 1 つにするため。両方を足すと、同じ名前のプラグインが 2 つ読まれる）。
+- Claude Code の会話の中から使うときは、arsenal を Claude Code のプラグインとして入れ、ワークフローと同じ名前のスキル（`skills/<名前>/SKILL.md`）を入口にする。入口のスキルは、人が書かず、`bun run --cwd dev fix` が、ワークフローの定義と共通の手順から作り、git に入れる（プラグインで入れた人の手元には作る道具が無いため）。定義と合うかは `check` が見る（作る所と、確かめの訳は `engine/entry/entry.ts` の頭のコメント）。プラグインの宣言（`.claude-plugin/plugin.json`）と、リポジトリを直に指して入れるための一覧（`.claude-plugin/marketplace.json`）は、リポジトリの中に置く。README に書く入れ方は、[raiki61/claude-plugins](https://github.com/raiki61/claude-plugins) の一覧（名前は `raiki61`）からの 1 つだけにする（同じことをする方法を 2 つ書かない。両方の一覧から入れると、同じ名前のプラグインが 2 つ読まれる）。
   - リポジトリの根を、そのままプラグインの根にする。Claude Code は、入れたプラグインを、プラグインの根の下だけ写して使う。根より上のファイルは写らないので、スキルだけを下のフォルダに分けると、起動スクリプトと置き場に届かない。
   - 入口のスキルの説明は、ワークフローの定義の `description`（Archon の文書 `reference/workflow-language.md` で、会話の AI がワークフローを選ぶときに読む欄）から作る。何をするかと頼み方の例（「arsenal で、…して」）は、定義の `description` に書く。正本は定義の 1 か所で、作る側は、個別のワークフローの名前も中身も知らない。ワークフローを足す、消す、名前を替えると、作り直すだけで入口がそろう。
   - 入口のスキルの本文は、共通の手順（`skills/run-workflow/SKILL.md`）の本文を、そのまま入れる。スキルの中の `${CLAUDE_PLUGIN_ROOT}` だけが Claude Code の置き換えでプラグインの場所になり、別のファイルを読ませると置き換わらないためである。共通の手順は、作る元の正本で、自分は入口にしないので、`/` の一覧にも、AI が自分で選ぶ候補にも出さない（frontmatter の `disable-model-invocation` と `user-invocable`。Claude Code の文書 skills の「Control who invokes a skill」）。
