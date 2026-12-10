@@ -2,13 +2,13 @@
 // ファイルも配置の道具も読まず、字を返すだけなので、ブラウザの中でも動く（図の上に物を重ねる側が、ページの中で図を描ける）。
 // ここが持つのは、描き方（色、形、大きさ）だけである。カードの中身（名前、部品、モデル）は、組む側（figure.ts）が YAML から決めて、Face に入れて渡す。
 // 入れた日: 2026-12-10
-// 外す条件: 流れの図（figure.ts）を外すとき。
+// 外す条件: 組んだ図（Stage）を SVG にする物が要らなくなったとき（ここを読み込む物が無くなったとき）。
 import { esc } from "./spans";
 
 // 色の決まり。図と HTML で同じ物を使う。
 export const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5", bg: "#f8fafc" }; // bg は、図の地の色
 export const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
-// 色（INK）と字体（FONT）を、CSS の変数（--strong などと --font）にした :root の宣言。図を HTML に入れるページ（流れの図の HTML 版と、再生のページ）が、自分の CSS の前に入れる。
+// 色（INK）と字体（FONT）を、CSS の変数（--strong などと --font）にした :root の宣言。図を HTML に入れるページが、SVG と同じ色と字体を CSS から引けるように入れる。
 export const ROOT = `:root{${Object.entries(INK)
   .map(([name, color]) => `--${name}:${color}`)
   .join(";")};--font:${FONT}}`;

@@ -1,10 +1,10 @@
-// 流れの図の HTML 版の CSS。engine/figure/figure.ts が、HTML の style に埋める。1 行に 1 つの決まりを書く。
-// 色（--strong など）と字体（--font）の変数は、figure.ts が stage.ts の ROOT（INK と FONT から作る）で渡す（SVG と同じ値を使うため）。
+// 流れの図の HTML 版の CSS。HTML の style に埋める字で、1 行に 1 つの決まりを書く。
+// 色（--strong など）と字体（--font）は、CSS の変数で引く（変数の宣言は stage.ts の ROOT。SVG と同じ値を使うため）。
 // 色は全部ページの側で決め、見る側の既定に任せない（頭の 2 行と、dialog の地）。VS Code のビューアは、暗いテーマのとき、ページの前に暗い画面の色（字、code、a、blockquote、kbd）を足し、地を透明にするため。
-// CSS のファイルにしない訳: engine/ に置ける TypeScript 以外のファイルは、検査 code-is-typescript が名指しした物だけで、CSS は再生のページの殻（engine/replay/template/style.css）だけである。流れの図の CSS は、まだ .css に寄せていない（寄せるなら、検査の名指しを足し、figure.ts が読んで埋める）。
+// CSS のファイルにしない訳: engine/figure/ には、TypeScript のほかのファイルを置けない（検査 code-is-typescript）。
 // TS の字の中なので、Biome の CSS の検査は、ここを見ない（作った HTML も git に入れないので、Biome は見ない）。
 // 入れた日: 2026-12-10
-// 外す条件: 流れの図（figure.ts）を外すとき。
+// 外す条件: 流れの図の HTML 版を作らなくなったとき。
 export const STYLE = `
 html{color-scheme:light;color:var(--strong);background:var(--bg)}
 a,code,kbd,blockquote{color:inherit;background:none}

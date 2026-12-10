@@ -96,7 +96,7 @@ test("箱は枠の中に、線の端は箱の縁に収まる", async () => {
     expect(box.x + box.card.w).toBeLessThanOrEqual(frame.x + frame.w);
     expect(box.y + box.h).toBeLessThanOrEqual(frame.y + frame.h);
   }
-  // 線の端は、箱の縁から 2px より内にある
+  // 線の端は、箱の縁から内か外へ 2px 以内にある
   const ends = (boxes: { id: string; x: number; y: number; w: number; h: number }[], edges: Figure["edges"]) => {
     const area = new Map(boxes.map((b) => [b.id, b]));
     const near = (id: string, p: { x: number; y: number }) => {

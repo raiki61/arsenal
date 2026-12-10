@@ -10,9 +10,9 @@ import type { Item, Piece, Resumes, Step } from "../timeline";
 import { delivers, hands } from "./state";
 import { type Agent, count, dedent, flat, isObj, looks, short, sub, UNKNOWN } from "./words";
 
-// 飛び先の一覧の札 1 つ。group は組、at は飛び先。cls は札の形: ans は渡した答え（か出力）で組の先頭に置く、old は渡さなかった答え、amb は文に入れた形のある値（実行の入力、既定の値、ほかのステップの出力）、sm はサブエージェントの札。agent は、サブエージェントの札の束ね先
 // 飛び先の一覧の組。この順に並べる
 export const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
+// 飛び先の一覧の札 1 つ。group は組、at は飛び先。cls は札の形: ans は渡した答え（か出力）で組の先頭に置く、old は渡さなかった答え、amb は文に入れた形のある値（実行の入力、既定の値、ほかのステップの出力）、sm はサブエージェントの札。agent は、サブエージェントの札の束ね先
 export type Jump = { group: (typeof GROUPS)[number]; text: string; at: Element; cls: "" | "ans" | "old" | "amb" | "sm"; agent?: Agent };
 // 出来事 1 件を作った物。kind は、通（msg）、道具の行（tool。続く道具の行は 1 つの表にまとめる）、記録の無い間（lull。字は時刻で変わるので、使う側が書き直す）、ほか（other）
 type Drawn = { node: HTMLElement; jumps: Jump[] } & ({ kind: "msg" | "tool" | "other" } | { kind: "lull"; it: Extract<Item, { k: "wait" }> });

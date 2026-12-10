@@ -84,7 +84,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      # 流れの図のテストが、配置の道具（elkjs）を dev/ から読むので、lint と同じく dev/ の道具を入れる。
+      # テストが、配置の道具（elkjs）を dev/ から読むので、lint と同じく dev/ の道具を入れる。
       - run: bun install --cwd dev --frozen-lockfile
       - run: bun run --cwd dev test
       # テストが落ちても、入れる所と答えの例を動かし、どこまで通るかを見る。
