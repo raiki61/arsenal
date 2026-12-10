@@ -11,6 +11,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { type Figure, toStage } from "../figure/figure";
 import type { Data } from "./template/state";
+import { isObj } from "./template/words";
 import type { Timeline } from "./timeline";
 
 // 記録の字の中の、ホームのパスを ~ に縮める（例: /home/<名前>/.arsenal/… → ~/.arsenal/…）。HTML は人に渡せる 1 枚なので、使う人の名前を出さない。
@@ -35,7 +36,7 @@ export function tilde<T>(value: T, home: string): T {
   const walk = (x: unknown): unknown => {
     if (typeof x === "string") return forms.reduce(shrink, x);
     if (Array.isArray(x)) return x.map(walk);
-    if (typeof x === "object" && x !== null) return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v)]));
+    if (isObj(x)) return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v)]));
     return x;
   };
   return walk(value) as T;

@@ -11,7 +11,7 @@
 // 外す条件: replay.ts の頭と同じ。
 import { type Outline, outlineOf, type Stage, stageSvg, viewBox } from "../../figure/stage";
 import { make } from "./message";
-import type { Mode } from "./state";
+import { type Mode, PLAY } from "./state";
 import { FAR, fitView, PILL, pillPlace, tagPlace, type View, zoomAt } from "./zoom";
 
 // 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ（一覧の行か、名前の札）、pill は右上の札の字、got は、待っている間に入力が 1 つでも届いたか（届くまで札を出さない）
@@ -212,9 +212,9 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
       flights.push({ c, path, len: path.getTotalLength(), p: 0 });
     },
     // 札を dt（実時間）× speed だけ進める。渡り終えた札は消す。札の字は、倍率によらず同じ大きさに見せる
-    flight(dt: number, speed: number, flightMs: number) {
+    flight(dt: number, speed: number) {
       flights = flights.filter((f) => {
-        f.p += (dt * speed) / flightMs;
+        f.p += (dt * speed) / PLAY.flightMs;
         if (f.p >= 1) {
           f.c.remove();
           return false;

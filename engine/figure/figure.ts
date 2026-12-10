@@ -11,6 +11,7 @@
 // 箱の位置と線の道筋は、配置の道具（ELK の layered。elkjs を dev/package.json で版を固定）に任せ、ここは計算せずに描くだけにする。見た目は、オーナーが選んだ試作を下限にした。
 // 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。図の本体（枠、線、カード）を SVG にする所は、ブラウザの中でも動くように stage.ts に分けてある（描く図は Stage。Figure から toStage で作る）。図の上に別の物を重ねて描く物は、Figure か Stage を受け取り、HTML を読まない。配置の道具の無い所で図を組むときは、位置を控えから引く load で Figure を得る。
 // 入れた日: 2026-12-09
+// 位置の控えを比べる確かめ（placement-matches-yaml）の足した訳: 配置の道具の無い所（プラグインで入れただけの所）でも図を組めるように、位置を控えから読む形を足した（issue #64）。古い控えは図を誤って見せるので、check で止める。入れた日: 2026-12-10。外す条件: 控えから位置を読む物が無くなったとき。
 // 外す条件: Archon が、1 本のワークフローの中の段を図にして出せるようになったら（いまの archon pack graph は、ワークフロー同士のつながりだけを出す）。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

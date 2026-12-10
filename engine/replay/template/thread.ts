@@ -22,7 +22,7 @@ export class Thread {
   answerAt: Element | undefined; // ワークフローが使った答え（スクリプトなら出力）の通
   pinned = true; // 読み手が会話の列の一番下に居るか。居れば、新しい通が来たら下へ送る
   // 列を、スクリプトが動かした所。読み手のスクロールと分けるのに使う（読み手が上へ戻したときだけ、Follow を止める）
-  mine = -1;
+  private mine = -1;
 
   constructor(
     readonly column: HTMLElement,
@@ -30,13 +30,23 @@ export class Thread {
     private readonly clock: (ms: number) => string,
   ) {}
 
-  scrollTo(top: number) {
+  private scrollTo(top: number) {
     this.column.scrollTop = top;
     this.mine = this.column.scrollTop;
   }
   toBottom() {
     this.scrollTo(this.column.scrollHeight);
     this.pinned = true;
+  }
+  // 着いた通の頭に合わせ、スクリプトが動かした所として覚える（読み手のスクロールに数えない）
+  align(node: Element) {
+    this.reveal(node);
+    this.scrollTo(this.column.scrollTop);
+  }
+  // 列がスクロールされたとき: 一番下に居るかを決め直し、読み手が動かしたか（スクリプトが動かした所から離れたか）を返す
+  scrolled() {
+    this.pinned = this.column.scrollHeight - this.column.scrollTop - this.column.clientHeight < 48;
+    return Math.abs(this.column.scrollTop - this.mine) >= 2;
   }
   reveal(node: Element) {
     this.column.scrollTop += node.getBoundingClientRect().top - this.column.getBoundingClientRect().top;
@@ -104,11 +114,11 @@ export class Thread {
     this.answerAt = undefined;
   }
   // n の i 番目に出た出来事を、列に足す。fresh は、いま出た物（出てくる動きを付ける）。to は、答えか出力を渡した先、delivers は、渡したか
-  put(n: Seen, i: number, fresh: boolean, to: string[], delivers: boolean) {
+  put(n: Seen, i: number, fresh: boolean, to: string[]) {
     const it = n.seen[i];
     if (it === undefined) return undefined;
     const prev = n.seen[i - 1];
-    const d = render(n, it, { to, delivers, clock: this.clock, prev });
+    const d = render(n, it, { to, clock: this.clock, prev });
     const add = (node: HTMLElement) => {
       if (fresh) node.classList.add("new");
       this.hinted?.remove();

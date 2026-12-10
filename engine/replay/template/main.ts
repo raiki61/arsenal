@@ -72,7 +72,7 @@ const line = lanes({ lanes: need("#lanes"), past: need("#past"), headline: need(
 const room = () => ({ w: left.clientWidth, h: left.clientHeight - rows.height() - 14 });
 
 // n の i 番目に出た出来事を、会話の列に足す
-const put = (n: Played, i: number, fresh: boolean) => thread.put(n, i, fresh, delivers(n) ? receivers(n).map((x) => x.id) : [], delivers(n));
+const put = (n: Played, i: number, fresh: boolean) => thread.put(n, i, fresh, delivers(n) ? receivers(n).map((x) => x.id) : []);
 // 見せるステップを替え、会話の列を作り直す。まだ何も出ていなければ、いつ始まるかと、入力がいくつ届いたかを、列の真ん中に出す
 const show = (n: Played) => {
   ui.shown = n;
@@ -162,8 +162,7 @@ const apply = ({ n, it }: { n: Played; it: Item }, fresh: boolean) => {
   const was = thread.pinned;
   const node = put(n, n.seen.length - 1, fresh);
   if (was && ui.follow && fresh && it.k === "answer" && node !== undefined) {
-    thread.reveal(node);
-    thread.scrollTo(column.scrollTop);
+    thread.align(node);
     thread.flash(node);
   } else if (was) thread.toBottom();
   else if (fresh) newer.hidden = false;
@@ -229,8 +228,7 @@ newer.onclick = () => {
 };
 // 読み手が上へ戻したら、Follow を止め（paused）、一番下まで戻したら続ける。スクリプトが動かした分（mine）では止めない
 column.addEventListener("scroll", () => {
-  thread.pinned = column.scrollHeight - column.scrollTop - column.clientHeight < 48;
-  if (Math.abs(column.scrollTop - thread.mine) >= 2) ui.paused = ui.follow && !thread.pinned;
+  if (thread.scrolled()) ui.paused = ui.follow && !thread.pinned;
   if (!ui.playing) label();
   if (thread.pinned) newer.hidden = true;
   thread.here();
@@ -277,7 +275,7 @@ const tick = (at: number) => {
   const dt = Math.min(100, at - last);
   if (ui.playing) {
     seek(ui.V + dt * ui.speed, true);
-    figure.flight(dt, ui.speed, PLAY.flightMs);
+    figure.flight(dt, ui.speed);
     if (ui.V >= VT) setPlaying(false);
   }
   last = at;
