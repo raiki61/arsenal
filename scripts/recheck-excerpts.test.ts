@@ -11,13 +11,14 @@ function run(classes: object[]) {
 }
 const x = (id: string, url: string, excerpt = "an excerpt of more than twenty characters") => ({ id, url, excerpt });
 
-test("短い抜き書きと、網に出してよくない URL は、取りに行かずに落とし、種類ごとに 6 つを超えた物は照合しない", () => {
+test("短い抜き書き（札を外すと短くなる物を含む）と、網に出してよくない URL は、取りに行かずに落とし、種類ごとに 6 つを超えた物は照合しない", () => {
   const many = Array.from({ length: 7 }, (_, i) => x(`m${i}`, "http://example.org/"));
   const out = run([
-    { id: "c1", excerpts: [x("x1", "https://example.org/", "too short"), x("x2", "https://10.0.0.1/")] },
+    { id: "c1", excerpts: [x("x1", "https://example.org/", "too short"), x("x2", "https://10.0.0.1/"), x("x3", "https://example.org/", '<div class="long-markup"><span>tiny</span></div>')] },
     { id: "c2", excerpts: many },
   ]);
-  expect(out.status["c1/x1"]).toEqual({ state: "dropped", why: "the excerpt is shorter than 20 characters" });
+  expect(out.status["c1/x1"]).toEqual({ state: "dropped", why: "the excerpt is shorter than 20 characters once markup and spacing are taken out" });
+  expect(out.status["c1/x3"].why).toContain("shorter than 20 characters");
   expect(out.status["c1/x2"].state).toBe("dropped");
   expect(out.status["c2/m0"].state).toBe("dropped");
   expect(out.status["c2/m6"]).toEqual({ state: "unchecked", why: "over the cap of 6 excerpts" });

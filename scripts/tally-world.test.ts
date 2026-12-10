@@ -14,11 +14,11 @@ const r = (id: string, found = true) => ({
   sources: [{ url: `https://e.example.org/${id}` }],
 });
 const paired = [
-  { id: "c1", members: [{ n: 1, proposed: "a queue", level: "line" }], rows: [r("R1"), r("R2", false), r("G")], missing: "" },
+  { id: "c1", members: [{ n: 1, proposed: "a queue", level: "line" }], rows: [r("R1"), r("R2", false), r("R3")], missing: "" },
   { id: "c2", members: [{ n: 2, proposed: "x", level: "line" }], rows: [], missing: "the searcher returned nothing for this class" },
 ];
 const item = (row: string, verdict: string, challenge = "") => ({ class: "c1", row, n: 1, verdict, challenge, why: "w" });
-const names = { lines: [1, 2].map((n) => ({ n, text: `mechanism text ${n}` })), purpose: "p", purpose_read: false };
+const names = { lines: [1, 2].map((n) => ({ n, text: `mechanism text ${n}` })), purpose: "p" };
 const restated = {
   missing: [{ n: 3, why: "restate gave up after round 3" }],
   accepted: [
@@ -42,7 +42,7 @@ function run(items: object[], pairs: object[] = paired) {
 }
 
 test("違う組を、仕組み、相手、世の中の解き方、問い直し、出どころと一緒に返し、同じと比べる物が無いを数え、返らなかった物を黙って落とさない", () => {
-  const { out } = run([item("R1", "differs", "The request does X; nR1 does Y. Choose Y unless Z."), item("R2", "none"), item("G", "same")]);
+  const { out } = run([item("R1", "differs", "The request does X; nR1 does Y. Choose Y unless Z."), item("R2", "none"), item("R3", "same")]);
   expect(out.differs).toEqual([
     {
       n: 1,
@@ -74,15 +74,18 @@ test("答えの無い組、2 つある組、当てはまらない判定、短い
   const short = run([item("R1", "differs", "short"), item("R2", "none")]).out;
   expect(short.invalid.map((i: { row: string; why: string }) => [i.row, i.why])).toEqual([
     ["R1", "differs without a challenge of 20 characters"],
-    ["G", "no entry"],
+    ["R3", "no entry"],
   ]);
   expect([short.differs, short.none]).toEqual([[], 1]);
-  const twice = run([item("R1", "same"), item("R2", "same"), item("G", "same"), item("G", "same")]).out;
+  const twice = run([item("R1", "same"), item("R2", "same"), item("R3", "same"), item("R3", "same")]).out;
   expect(twice.invalid.map((i: { row: string; why: string }) => [i.row, i.why])).toEqual([
     ["R2", "verdict same does not fit (none when the line has no means or the row found nothing)"],
-    ["G", "more than one entry"],
+    ["R3", "more than one entry"],
   ]);
   expect(twice.same).toBe(1);
+  expect(twice.same_by).toEqual({ web: 1, knowledge: 0 });
+  const stray = run([item("R1", "same"), item("R2", "none"), item("R3", "same"), { ...item("R9", "same") }]).out;
+  expect(stray.invalid).toEqual([{ class: "c1", row: "R9", n: 1, why: "answers no pair" }]);
 });
 
 test("別の行の手段から生まれる問題の行（origin）は、見つけた相手にも none を許し、ふつうの行は許さない", () => {

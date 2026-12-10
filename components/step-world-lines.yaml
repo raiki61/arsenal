@@ -38,7 +38,6 @@ nodes:
       type: object
       properties:
         purpose: { type: string, pattern: "^[^\\n]*$", description: "What the change is for, in one English sentence on one line, with every means taken out. Empty when nothing can be said." }
-        purpose_read: { type: boolean, description: "true when a purpose document was given and read; false when there was none or it could not be read." }
         means:
           type: array
           description: "Each means the change chose, one item each, copied as the change or the purpose document words it."
@@ -53,4 +52,4 @@ nodes:
               premise: { type: string, pattern: "^[^\\n]*$", description: "What breaks without it, in one English sentence on one line: 'needed because Y does not have Z'." }
             required: [mechanism, premise]
         none_reason: { type: string, pattern: "^[^\\n]*$", description: "Why no mechanism can be named, in one English line. Empty when mechanisms is not empty." }
-      required: [purpose, purpose_read, means, mechanisms, none_reason]
+      required: [purpose, means, mechanisms, none_reason]

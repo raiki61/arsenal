@@ -59,3 +59,13 @@ test("識別子の形の手段の語、欠けた行、一覧に無い依存、�
   expect(out.missing[0].why).toContain("arises_from names line 2, which proposes no means");
   expect(run([line(1)], yes([1])).missing).toEqual([{ n: 2, why: "restate gave up after round 1: line 2: no entry (give one entry for every request line)" }]);
 });
+
+test("前の回で軽い問題だけだった行は、後の回に重い問題の答えしか無くても、前の答えを残す。名指し返し合う行と、無い行を名指す行は重い問題にする", () => {
+  const first = run([line(1), line(2, { problem: "再送キュー方式の話" })], yes([1, 2]));
+  const second = run([line(1), line(2, { queries: ["retry_queue.ts design"] })], yes([1, 2]), JSON.stringify(first));
+  expect(second.accepted[1]).toMatchObject({ n: 2, problem: "再送キュー方式の話" });
+  expect(second.missing).toEqual([]);
+  const mutual = run([line(1, { arises_from: 2 }), line(2, { arises_from: 1 })], yes([1, 2]));
+  expect(mutual.missing[0].why).toContain("whose arises_from names line 1 back");
+  expect(run([line(1, { arises_from: 5 }), line(2)], yes([1, 2])).missing[0].why).toContain("arises_from must be 0 or the number of another line");
+});

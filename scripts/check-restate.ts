@@ -1,7 +1,7 @@
 // 言い直しの 1 回分（INPUTS_RESTATED）を、機械の照合と、2 人目の読み手の答え（INPUTS_LEAK）で確かめ、前の回までの結果（INPUTS_PREV。最初の回は空）に重ねて返す。
 // 受け取る物: 依頼の行と対象の名前と手段の語（INPUTS_NAMES）、依存の一覧（INPUTS_DEPS）。問題の重い軽いは restate-problems.ts。
 // 問題の無い行は、その回の答えで決まり、後の回では差し替えない（clean）。軽い問題だけの行は、直近の答えを残す（soft）。どの回の後でも、その時点の結果を返す:
-//   accepted は、決まった行と、軽い問題だけが残った行（unchecked に残った問題）。missing は、重い問題が残った行。done は、全部の行が決まったとき。
+//   accepted は、決まった行と、軽い問題だけの答えがどれかの回にあった行（直近のその答えと、残った問題を unchecked に）。missing は、どの回にも重い問題の無い答えが無かった行。done は、全部の行が決まったとき。
 // rejection は、次の回の言い直しに渡す、差し戻した訳の全部（前の回の分を含む）である。
 import { type Dep, type Names, type Problem, problems, type Restated } from "./restate-problems";
 

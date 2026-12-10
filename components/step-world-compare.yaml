@@ -43,7 +43,7 @@ nodes:
             type: object
             properties:
               class: { type: string, description: "The id of the problem class." }
-              row: { type: string, description: "The id of the row (R1, G, ...)." }
+              row: { type: string, description: "The id of the row (R1, R2, ...)." }
               n: { type: integer, description: "The number of the request line." }
               verdict:
                 {

@@ -3,17 +3,16 @@
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-purpose: { path: "" }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-outline__run: { purpose: "stub purpose", purpose_read: false, means: [], mechanisms: [{ mechanism: "Builds retry_queue.ts.", premise: "stub premise" }], none_reason: "" }
+outline__run: { purpose: "stub purpose", means: [], mechanisms: [{ mechanism: "Builds retry_queue.ts.", premise: "stub premise" }], none_reason: "" }
 list-deps: { deps: [], notes: [] }
 mark-names:
   lines: [{ n: 1, where: "mechanism 1", text: "Builds retry_queue.ts. Premise: stub premise" }]
   purpose: "stub purpose"
-  purpose_read: false
   means: []
   own_names: [retry_queue.ts]
   means_words: []
-lines__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-lines__run: { classes: [{ n: 1, problem: "How to build retry_queue.ts.", activity: "queueing", proposed: "", arises_from: 0, queries: ["retry_queue.ts"], deps: [] }] }
+restated__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+restated__run: { classes: [{ n: 1, problem: "How to build retry_queue.ts.", activity: "queueing", proposed: "", arises_from: 0, queries: ["retry_queue.ts"], deps: [] }] }
 leak__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 leak__run: { items: [{ n: 1, presupposes: false, why: "" }] }
 fixture:

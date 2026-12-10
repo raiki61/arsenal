@@ -38,7 +38,7 @@ test("別の行の手段から生まれる問題の行は、その行の種類�
     { n: 2, where: "mechanism 2", proposed: "means 2", level: "origin", arises_from: 1, problem: "b" },
   ]);
   expect(out.classes[1].members[0].level).toBe("line");
-  expect(out.notes).toEqual(["line 3: arises_from 4 does not fit the answer accepted for that line, so it is compared as a line of its own"]);
+  expect(out.notes).toEqual(["line 3: arises_from 4 does not fit that line's accepted answer (none, no means, or naming line 3 back); compared on its own"]);
 });
 
 test("言い直しで決まった行が 1 つも無ければ、行ごとの訳を付けて失敗する", () => {

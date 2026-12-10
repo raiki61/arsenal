@@ -43,6 +43,9 @@ test("照合に残った抜き書きだけを出どころにし、出どころ�
 test("探す役が答えなかった種類は、訳を付けて比べに渡さず、依存と製品の行が無いことを notes に残す", () => {
   const out = run();
   expect(out.classes[1].missing).toBe("the searcher returned nothing for this class");
+  found.classes.push({ id: "c2", excerpts: [], rows: [] });
+  expect(run().classes[1].missing).toBe("the searcher returned no row for this class");
+  found.classes.pop();
   expect(out.compare.map((c: { id: string }) => c.id)).toEqual(["c1"]);
   expect(JSON.stringify(out.compare)).not.toContain("https://");
   expect(out.notes).toEqual(["c1: no row for the dependency hono"]);

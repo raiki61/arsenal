@@ -79,11 +79,10 @@ nodes:
       properties:
         lines: { type: array, items: { type: object, properties: { n: { type: integer }, where: { type: string }, text: { type: string } }, required: [n, where, text] } }
         purpose: { type: string }
-        purpose_read: { type: boolean }
         means: { type: array, items: { type: string } }
         own_names: { type: array, items: { type: string } }
         means_words: { type: array, items: { type: string } }
-      required: [lines, purpose, purpose_read, means, own_names, means_words]
+      required: [lines, purpose, means, own_names, means_words]
 
   - id: restate
     depends_on: [mark-names, list-deps]
@@ -94,7 +93,7 @@ nodes:
       fresh_context: true
       until_bash: 'done=$check.output.done; [ "$done" = true ]'
       nodes:
-        - id: lines
+        - id: restated
           include: step-world-restate
           with:
             input: |
@@ -114,23 +113,16 @@ nodes:
               $LOOP_PREV.check.output.rejection
         - id: leak
           include: step-world-leak
-          depends_on: [lines]
+          depends_on: [restated]
           with:
-            # 言い直した役が自分で写した手段だけでなく、元の依頼の行と手段も渡す。手段をぼかして写されても、漏れを見られるようにするため。
             input: |
-              ## 依頼の行
-              $mark-names.output.lines
-
-              ## 手段
-              $mark-names.output.means
-
               ## 言い直し
-              $lines.output
+              $restated.output
         - id: check
           script: check-restate
           runtime: bun
-          depends_on: [lines, leak]
-          with: { restated: $lines.output, leak: $leak.output, names: $mark-names.output, deps: $list-deps.output, prev: $LOOP_PREV.check.output }
+          depends_on: [restated, leak]
+          with: { restated: $restated.output, leak: $leak.output, names: $mark-names.output, deps: $list-deps.output, prev: $LOOP_PREV.check.output }
           output_format:
             type: object
             properties:
@@ -200,8 +192,9 @@ nodes:
   - id: tally
     script: tally-world
     runtime: bun
-    depends_on: [mark-names, list-deps, group, restate, recheck, pair, compare]
+    depends_on: [pick-purpose, mark-names, list-deps, group, restate, recheck, pair, compare]
     with:
+      purpose: $pick-purpose.output.path
       paired: $pair.output.classes
       compared: $compare.output
       names: $mark-names.output
@@ -212,7 +205,7 @@ nodes:
       type: object
       properties:
         purpose: { type: string, description: "The purpose of the change as the step that named the mechanisms wrote it." }
-        purpose_read: { type: boolean, description: "false when no purpose document was given or it could not be read; the purpose was then taken from the diff." }
+        purpose_read: { type: boolean, description: "false when no purpose document was given; the purpose was then taken from the diff." }
         differs:
           type: array
           description: "Every pair where the change's means differs from a counterpart's practice."
@@ -232,6 +225,11 @@ nodes:
               sources: { type: array, items: { type: string } }
             required: [n, mechanism, level, class, against, layer, practice, challenge, why, basis, sources]
         same: { type: integer }
+        same_by:
+          type: object
+          description: "The same pairs by the basis of the counterpart row: web (an excerpt was confirmed by fetching the page again) or knowledge."
+          properties: { web: { type: integer }, knowledge: { type: integer } }
+          required: [web, knowledge]
         none: { type: integer }
         none_by:
           type: object
@@ -244,4 +242,4 @@ nodes:
         excerpts:
           { type: object, properties: { kept: { type: integer }, dropped: { type: integer }, unchecked: { type: integer }, offline: { type: boolean } }, required: [kept, dropped, unchecked, offline] }
         notes: { type: array, items: { type: string } }
-      required: [purpose, purpose_read, differs, same, none, none_by, missing, invalid, unchecked, excerpts, notes]
+      required: [purpose, purpose_read, differs, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes]

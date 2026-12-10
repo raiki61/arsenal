@@ -11,6 +11,7 @@ function fail(why: string): never {
   throw new Error(`recheck-excerpts: ${why}`);
 }
 const pages = new Map<string, Promise<{ code: number; body: string } | string>>();
+const UNSEEN = "the excerpt is not in the text the script fetched (a paraphrase, or text the script cannot see, such as a page drawn by its own scripts or a PDF)";
 const again = (e: unknown) => `cannot fetch it again (${String(e).slice(0, 200)})`;
 const page = (url: string) => {
   const key = url.trim().replace(/#.*$/, "").replace(/\/$/, "");
@@ -18,12 +19,12 @@ const page = (url: string) => {
   return pages.get(key) as Promise<{ code: number; body: string } | string>;
 };
 async function check(x: Excerpt): Promise<{ why: string; unreached?: boolean }> {
-  if (x.excerpt.trim().length < 20) return { why: "the excerpt is shorter than 20 characters" };
+  if (normalize(x.excerpt).length < 20) return { why: "the excerpt is shorter than 20 characters once markup and spacing are taken out" };
   if (!safeUrl(x.url)) return { why: "not a URL the machine may fetch (https on a public host name only)" };
   const got = await page(x.url);
   if (typeof got === "string") return { why: got, unreached: true };
   if (got.code < 200 || got.code >= 300) return { why: `the fetch answered ${got.code}` };
-  return { why: got.body.includes(normalize(x.excerpt)) ? "" : "the excerpt is not in the fetched text word for word (a summary or a paraphrase)" };
+  return { why: got.body.includes(normalize(x.excerpt)) ? "" : UNSEEN };
 }
 for (const c of found.classes) if (new Set(c.excerpts.map((x) => x.id)).size < c.excerpts.length) fail(`class ${c.id} has two excerpts with the same id, so a source cannot be told apart.`);
 const items = found.classes.flatMap((c) => c.excerpts.map((x, i) => ({ key: `${c.id}/${x.id}`, got: i < 6 ? check(x) : null })));

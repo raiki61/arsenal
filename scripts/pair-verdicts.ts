@@ -1,6 +1,6 @@
 // 比べる役の答えを、組んだ相手の行と依頼の行の組に当てて確かめる関数。Archon が script: で呼ぶ物ではない（共有の関数）。
 // 組ごとに、ちょうど 1 つの答えがあるか、none が当てはまるか（依頼の行が手段を持たないか、行が何も見つけていないときは none だけ。別の行の手段から生まれる問題の行は none も許す）、differs に 20 字以上の問い直しがあるかを見る。
-// 合う組は valid に、合わない組は訳と一緒に invalid に返す。答えを直して合わせることはしない（AI の答えの欠けを、コードで吸わない）。
+// 合う組は valid に、合わない組と、どの組にも当たらない答えは、訳と一緒に invalid に返す。答えを直して合わせることはしない（AI の答えの欠けを、コードで吸わない）。
 export type Row = { id: string; kind: string; name: string; version: string; layer: string; practice: string; found: boolean; basis: string; sources: { url: string }[] };
 export type Member = { n: number; proposed: string; level: string };
 export type Paired = { id: string; members: Member[]; rows: Row[]; missing: string };
@@ -29,5 +29,7 @@ export function verdicts(paired: Paired[], items: Item[]) {
       }
     }
   }
+  const pairs = new Set(paired.flatMap((c) => c.rows.flatMap((row) => c.members.map((m) => `${c.id}/${row.id}/${m.n}`))));
+  for (const it of items.filter((it) => !pairs.has(`${it.class}/${it.row}/${it.n}`))) invalid.push({ class: it.class, row: it.row, n: it.n, why: "answers no pair" });
   return { valid, invalid };
 }

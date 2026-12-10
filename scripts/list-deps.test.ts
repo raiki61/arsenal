@@ -38,6 +38,19 @@ test("マニフェストが 1 つも無ければ、空の一覧と、その訳�
   expect(out.notes[0]).toContain("No manifest");
 });
 
+test("go.mod の置き換えた依存と間接の依存、npm の別名の依存も外し、pyproject.toml から 1 つも読めなければ訳を書く", () => {
+  write(
+    "go.mod",
+    "module example.com/x\n\nrequire (\n\tgithub.com/a/kept v1.0.0\n\tgithub.com/a/indirect v1.0.0 // indirect\n\tgithub.com/a/swapped v1.0.0\n)\n\nreplace github.com/a/swapped => ../swapped\n",
+  );
+  write("package.json", JSON.stringify({ dependencies: { alias: "npm:other@1.0.0" } }));
+  write("pyproject.toml", '[project]\nname = "x"\n');
+  Bun.spawnSync(["git", "add", "-A"], { cwd: repo, env: env() });
+  const { out } = run();
+  expect(out.deps.map((d: { name: string }) => d.name)).toEqual(["github.com/a/kept"]);
+  expect(out.notes).toEqual(["2 local, VCS, aliased, replaced or own dependencies are left out.", "pyproject.toml: no dependency could be read from [project] dependencies."]);
+});
+
 test("版がローカル、VCS、workspace の形の依存と、追跡しているマニフェスト自身の名前の依存は、外に出さずに外した数を書く", () => {
   write(
     "package.json",
@@ -46,5 +59,5 @@ test("版がローカル、VCS、workspace の形の依存と、追跡してい�
   Bun.spawnSync(["git", "add", "-A"], { cwd: repo, env: env() });
   const { out } = run();
   expect(out.deps.map((d: { name: string }) => d.name)).toEqual(["hono"]);
-  expect(out.notes).toEqual(["4 local, VCS or own dependencies are left out."]);
+  expect(out.notes).toEqual(["4 local, VCS, aliased, replaced or own dependencies are left out."]);
 });

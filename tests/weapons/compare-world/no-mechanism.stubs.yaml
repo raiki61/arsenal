@@ -2,7 +2,7 @@
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-purpose: { path: "" }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-outline__run: { purpose: "", purpose_read: false, means: [], mechanisms: [], none_reason: "Only a version number changes." }
+outline__run: { purpose: "", means: [], mechanisms: [], none_reason: "Only a version number changes." }
 list-deps: { deps: [], notes: [] }
 fixture:
   expect: failed

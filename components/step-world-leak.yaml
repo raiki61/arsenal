@@ -1,13 +1,10 @@
 # ステップ「手段の漏れを確かめる」。言い直した問題の種類が、依頼の選んだ手段を前提にしていないかを、行ごとに決める。
-# 言い直したステップとは別の会話と別のモデル（別名の定義）で、先入観なしに確かめさせる（開発ルール 3.1 の 2）。開発ルール 3.2 の例外で、確かめる対象の言い直しそのものは渡す。
+# 言い直したステップとは別の会話と別のモデル（別名の定義）で、先入観なしに確かめさせる（開発ルール 3.1 の 2）。渡すのは、確かめる物（言い直しと、言い直した役がそれに添えた手段）だけで、ほかの AI が書いた物は渡さない（開発ルール 3.2）。
 # 機械の照合は、識別子の形の名前しか見られない。普通の言葉で手段を運ぶ漏れを見るのが、このステップである。
 name: step-world-leak
 description: One step that checks, for each restated problem class, whether it presupposes the means the request chose. No tools.
 inputs:
-  input:
-    {
-      description: "The request lines, the means the request chose, and the restated problem classes (each with the means its line chose and the line whose means it arises from), each under a heading.",
-    }
+  input: { description: "The restated problem classes, each with the means its line chose and the line whose means it arises from, under a heading." }
 returns: run
 nodes:
   - id: assemble

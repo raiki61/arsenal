@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 let repo: string;
 const env = () => ({ PATH: process.env.PATH ?? "", HOME: repo, GIT_CONFIG_NOSYSTEM: "1" });
@@ -21,7 +21,7 @@ function run(outline: unknown) {
 }
 const outline = (mechanisms: { mechanism: string; premise: string }[]) => ({
   purpose: "p",
-  purpose_read: true,
+
   means: ["a retryQueue in src/retry_queue.ts", "再送キュー方式"],
   mechanisms,
   none_reason: "",
@@ -31,8 +31,8 @@ test("仕組みに番号を付けて依頼の行にし、行の中の識別子�
   const text = "Builds sendWithRetry in retry_queue.ts, reading pg_stat_activity, max_retries and keepAlive_ms.";
   const { out } = run(outline([{ mechanism: text, premise: "Needed because PostgreSQL drops idle connections." }]));
   expect(out.lines).toEqual([{ n: 1, where: "mechanism 1", text: `${text} Premise: Needed because PostgreSQL drops idle connections.` }]);
-  // パスの名と、コードの定義の形は数え、コードで使うだけの名前、文書とコメントの中の言及、世の中の製品の名前は数えない。
-  expect(out.own_names).toEqual(["retry_queue.ts", "sendWithRetry"]);
+  // 作業ツリーのフォルダの名は形によらず数え、パスの名とコードの定義の形も数える。コードで使うだけの名前、文書とコメントの中の言及、世の中の製品の名前は数えない。
+  expect(out.own_names).toEqual([basename(repo), "retry_queue.ts", "sendWithRetry"].sort());
   expect(out.means_words).toEqual(["retryQueue", "src/retry_queue.ts", "再送キュー方式"]);
 });
 

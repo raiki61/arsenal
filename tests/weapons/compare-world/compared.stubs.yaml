@@ -1,21 +1,19 @@
-# 仕組みが 1 つの変更で、言い直しが通り、探す役の行が組まれ、比べる役の違うの答えが、出どころの URL と一緒に結果に届く。
+# 仕組みが 1 つの変更で、言い直しが通り、探す役の行が組まれ、比べる役の答えまで、全部のノードを通って完了する。結果の中身（違う組、出どころ、数）は、スクリプトのテストが確かめる。
 # AI のノード、差分を集める所、依存と名前を拾う所（作業ツリーと git を読む）、抜き書きの取り直し（網に出る）を差し替え、言い直しの確かめ、種類へのまとめ、行の組み、結果のまとめは実際に動かす。
 # 繰り返しは 1 回で抜ける（Archon の workflow test は until_bash を動かさない）。回をまたぐ受け継ぎは、スクリプトのテストが確かめる。
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-purpose: { path: /work/purpose.md }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-outline__run:
-  { purpose: "stub purpose", purpose_read: true, means: ["a retry queue"], mechanisms: [{ mechanism: "Builds a retry queue.", premise: "Needed because the sender drops messages." }], none_reason: "" }
+outline__run: { purpose: "stub purpose", means: ["a retry queue"], mechanisms: [{ mechanism: "Builds a retry queue.", premise: "Needed because the sender drops messages." }], none_reason: "" }
 list-deps: { deps: [], notes: [] }
 mark-names:
   lines: [{ n: 1, where: "mechanism 1", text: "Builds a retry queue. Premise: Needed because the sender drops messages." }]
   purpose: "stub purpose"
-  purpose_read: true
   means: ["a retry queue"]
   own_names: []
   means_words: []
-lines__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-lines__run:
+restated__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+restated__run:
   {
     classes:
       [
@@ -46,7 +44,7 @@ compare__run:
     - { class: c1, row: R1, n: 1, verdict: differs, challenge: "The request does retries in the sender; the broker owns redelivery. Choose the broker unless no broker is used.", why: "stub why" }
 fixture:
   expect: completed
-  reached: [collect, pick-purpose, outline__run, list-deps, mark-names, lines__run, leak__run, check, group, search__run, recheck, pair, compare__run, tally]
+  reached: [collect, pick-purpose, outline__run, list-deps, mark-names, restated__run, leak__run, check, group, search__run, recheck, pair, compare__run, tally]
   resolved-text-contains:
     outline__run: "## 目的\n/work/purpose.md\n\n## 変更\n"
     search__run: "## 問題の種類\n"

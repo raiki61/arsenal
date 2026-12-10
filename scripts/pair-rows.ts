@@ -1,5 +1,5 @@
 // 問題の種類（INPUTS_CLASSES の classes）ごとに、比べる相手の行を組む: 探す役の行（INPUTS_FOUND）に R1 から番号を付け、照合（INPUTS_CHECKED）に残った抜き書きだけを出どころに残す。
-// 出どころが残った行は web、残らない行は knowledge の印を付ける。探す役が答えなかった種類は、missing に訳を書く。
+// 見つかった行で出どころが残った物は web、ほかは knowledge の印を付ける。探す役が答えなかった種類と、行を 1 つも返さなかった種類は、missing に訳を書く。
 // 返す物: classes（出どころの URL と抜き書きを持つ全部）、compare（同じ物から、種類の id、問題、依頼の行、行の欄だけを残し、出どころを除いた物）、notes（依存か製品の行が無い種類）。
 type Row = { kind: string; name: string; version: string; layer: string; practice: string; sources: string[]; found: boolean };
 type Found = { id: string; excerpts: { id: string; url: string; excerpt: string }[]; rows: Row[] };
@@ -13,11 +13,11 @@ const status: Record<string, { state: string }> = read("INPUTS_CHECKED").status;
 const notes: string[] = [];
 const paired = classes.map((c) => {
   const f = found.find((x) => x.id === c.id);
-  if (!f) return { ...c, rows: [], missing: "the searcher returned nothing for this class" };
+  if (!f || f.rows.length === 0) return { ...c, rows: [], missing: f ? "the searcher returned no row for this class" : "the searcher returned nothing for this class" };
   const rows = f.rows.map((w, i) => {
     const kept = [...new Set(w.sources)].filter((id) => status[`${c.id}/${id}`]?.state === "kept");
     const sources = f.excerpts.filter((x) => kept.includes(x.id)).map(({ url, excerpt }) => ({ url, excerpt }));
-    return { id: `R${i + 1}`, ...w, sources, basis: sources.length ? "web" : "knowledge" };
+    return { id: `R${i + 1}`, ...w, sources, basis: w.found && sources.length ? "web" : "knowledge" };
   });
   for (const dep of c.deps) if (!f.rows.some((w) => w.kind === "dependency" && w.name.toLowerCase() === dep.name.toLowerCase())) notes.push(`${c.id}: no row for the dependency ${dep.name}`);
   if (!f.rows.some((w) => w.kind === "product")) notes.push(`${c.id}: no product row`);

@@ -16,7 +16,7 @@ const notes: string[] = [];
 for (const row of accepted) {
   const origin = byN.get(row.arises_from);
   if (row.arises_from === 0 || (origin && origin.proposed.trim() !== "" && origin.arises_from !== row.n)) continue;
-  notes.push(`line ${row.n}: arises_from ${row.arises_from} does not fit the answer accepted for that line, so it is compared as a line of its own`);
+  notes.push(`line ${row.n}: arises_from ${row.arises_from} does not fit that line's accepted answer (none, no means, or naming line ${row.n} back); compared on its own`);
   row.arises_from = 0;
 }
 const key = (problem: string) => problem.toLowerCase().replace(/\s+/g, " ").trim();
