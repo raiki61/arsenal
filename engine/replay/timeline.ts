@@ -35,7 +35,7 @@ export type Item = { t: number } & (
   | { k: "ask"; id: string; to: string; type?: string; text: string } // サブエージェントへの頼み。type は、記録に無ければ省く
   | { k: "reply"; id: string; text: string } // サブエージェントの返事
   | { k: "skill"; name: string; text: string }
-  | { k: "answer"; value: unknown; used?: boolean } // AI の答え。used は、ワークフローが使った物か（答えを 2 回出した AI がある）。記録に出力が無く決められなければ省く
+  | { k: "answer"; value: unknown; used?: boolean } // AI の答え。used は、ワークフローが使った物か（答えを 2 回出した AI がある）。記録に出力が無いか、出力が JSON として読めず、決められなければ省く
   | ({ k: "out" } & (Got | { missing: true })) // スクリプトの出力。missing は、実行の要約に出力が無い物
   | { k: "error"; node: string; error: string } // ノードの失敗。node は記録のノードの名前
   | { k: "skipped"; cause: unknown } // 飛ばし。cause は、記録にある飛ばした訳のまま
@@ -254,7 +254,8 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
       } else if (call.k === "skill") items.push({ t, k: "skill", name: call.name, text: call.text });
       else if (call.k === "answer") {
         const final = outputs.get(path);
-        items.push({ t, k: "answer", value: raw, ...(final === undefined ? {} : { used: Bun.deepEquals(final.value, raw) }) });
+        // 出力が JSON として読めなければ（切れた出力など）、どの答えを使ったかは決められない
+        items.push({ t, k: "answer", value: raw, ...(final?.value === undefined ? {} : { used: Bun.deepEquals(final.value, raw) }) });
       } else {
         const [only] = live;
         // 下の subtask の running で、持ち主が分かれば付け直す

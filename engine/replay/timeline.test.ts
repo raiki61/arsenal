@@ -121,6 +121,10 @@ test("記録から分からない物は、空や「使わなかった」にせ�
     { ref: "$ARTIFACTS_DIR", missing: true },
   ]);
   expect(tl.steps[1]?.items.at(-1)).toEqual({ t: 8000, k: "answer", value: ANSWER }); // 使ったかは決められない
+  // 出力が JSON として読めなければ、答えを 2 回出しても、どちらも「使わなかった」にしない
+  const unread = run({ nodes: [{ nodeId: "look__run", state: "completed", output: '{"findings": [', outputTruncated: true }] });
+  const twice = (await play("r", unread, rows([answer(4, {}), answer(8, ANSWER)]))).steps[1]?.items.filter((item) => item.k === "answer");
+  expect(twice?.map((item) => "used" in item)).toEqual([false, false]);
   const none = await play("r", run({ nodes: [] }), rows([]));
   expect(none.steps[0]?.items).toEqual([{ t: 1000, k: "out", missing: true }]);
 });
