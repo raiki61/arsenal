@@ -374,7 +374,6 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 方法（結果を変えうる条件）:
 
 - 呼び出し元の HOME と設定フォルダ。起動スクリプトから、終わった実行に `workflow get <実行 ID> --json --verbose` と `workflow logs <実行 ID>` を打った。実行は、この機械の専用フォルダにあった物（ワークフロー `group-findings` と `review-change`。成功と失敗）。
-- 実行の並び: 同じ専用フォルダで、このリポジトリのプロジェクトに `workflow runs --json` を打った（返った実行は 73 本）。
 - 組み直した文の突き合わせ: 5 本の実行（`group-findings` 4 本、`review-change` 1 本。AI のノードは合わせて 29）の、組み直した `prompt` を、その実行の作業ツリーの Claude Code の会話の記録の、最初の利用者の発言と比べた。
 
 ### 結果（実機で確かめた事実）
@@ -385,4 +384,3 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 - **サブエージェントの返事は、記録に 2 度入った**。頼んだ AI の発言（`agent_message_chunk`）と、`subtask` の `completed` の `summary` に、同じ字で入る。
 - **答えを 2 度出した AI のノードがあった**（`simplify__run`。PR #61 の前のワークフロー）。`workflow get` の出力は、後の答えと同じだった。
 - **組み直した `prompt` は、5 本の実行の 29 か所のすべてで、会話の記録の最初の発言と一致した**（末尾の改行の違いを除く）。組み直しに使ったのは、今の定義の YAML と、`workflow get` の、部品をつなぐノードの出力と前のノードの出力と `metadata.inputs` である。
-- **`workflow runs --json` の `runs` は、始まった時刻（`started_at`）の新しい順だった**（73 本のすべて）。Archon の文書（`reference/cli.md` の `workflow runs`）は「最近の実行」と書くだけで、順を書いていない。
