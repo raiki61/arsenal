@@ -75,6 +75,48 @@ nodes:
       'components/step-bad.yaml（nodes.1.output_format: output-types.yaml の "other" の形と同じでない）: error[output-matches-its-type]',
     ],
   },
+  // 続きの問いを持つステップ: returns が followup でない、組み立ての with: に followup の並びが無い、続きのノードの値が run と違う（キャッシュが外れる）。
+  {
+    file: "components/step-follow.yaml",
+    text: `name: step-follow
+description: d
+inputs: { input: { description: d } }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with: { system: [], prompt: [] }
+    output_format: { type: object, properties: { system: { type: string }, prompt: { type: string }, followup: { type: string } }, required: [system, prompt, followup] }
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@x"
+    allowed_tools: [Read]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format: { type: object, properties: { a: { type: string } } }
+  - id: followup
+    depends_on: [run]
+    context: { resume: run }
+    model: "@x"
+    allowed_tools: [Read]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.followup
+    output_format: { type: object, properties: { b: { type: string } } }
+`,
+    errors: [
+      'components/step-follow.yaml（returns: "followup" でない（"run"））: error[step-has-the-shape]',
+      "components/step-follow.yaml（nodes.0.with.followup: 無い）: error[step-has-the-shape]",
+      "components/step-follow.yaml（nodes.2.output_format.properties.b: 型に無いキー）: error[step-has-the-shape]",
+      "components/step-follow.yaml（nodes.2.output_format.properties.a: 無い）: error[step-has-the-shape]",
+    ],
+  },
   { file: "output-types.yaml", text: "other: { type: object, properties: { x: { type: string } } }\n", errors: [] },
   { file: "components/step-broken.yaml", text: "nodes: [\n", errors: ["components/step-broken.yaml: error[cannot-check]"] },
 ];
