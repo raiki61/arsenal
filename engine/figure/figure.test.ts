@@ -80,10 +80,10 @@ const links = (figure: Figure) => figure.edges.map((e) => `${e.from} → ${e.to}
 test("段を箱に、depends_on を線にし、呼んだワークフローの段は枠の id を頭に付けて、枠の中に置く", async () => {
   const figure = await build(repo, "outer");
   expect(figure.workflow).toBe("outer");
-  expect(ids(figure)).toEqual({ frames: ["call"], boxes: ["collect", "side", "call/first", "call/second", "last", "(入力)", "(返す)"] });
+  expect(ids(figure)).toEqual({ frames: ["call"], boxes: ["collect", "side", "call/first", "call/second", "last", "(start)", "(returns)"] });
   expect(figure.frames[0]).toMatchObject({ kind: "workflow", workflow: "inner" });
   // 呼んだワークフローへの線は枠に入り、親へ返す線は、呼んだワークフローの returns の段から出る。入口の札から、前を待たない段へ線を引く。
-  expect(links(figure)).toEqual(["(入力) → collect", "(入力) → side", "call/first → call/second", "call/second → last", "collect → call", "last → (返す)", "side → last"]);
+  expect(links(figure)).toEqual(["(start) → collect", "(start) → side", "call/first → call/second", "call/second → last", "collect → call", "last → (returns)", "side → last"]);
 });
 
 test("箱は枠の中に、線の端は箱の縁に収まる", async () => {
@@ -214,10 +214,10 @@ nodes:
 test("繰り返しは枠にし、中の段を枠の id を頭に付けて枠の中に置き、抜ける条件と上限を YAML の値のまま持つ", async () => {
   put("weapons/looped.yaml", LOOPED);
   const figure = await build(repo, "looped");
-  expect(ids(figure)).toEqual({ frames: ["rounds"], boxes: ["rounds/work", "rounds/check", "after", "(入力)"] });
+  expect(ids(figure)).toEqual({ frames: ["rounds"], boxes: ["rounds/work", "rounds/check", "after", "(start)"] });
   expect(figure.frames[0]).toMatchObject({ kind: "loop", loop: ['until_bash: n=$check.output.n; [ "$n" = 0 ]', "max_iterations: 3"] });
   // 外の段は、枠から出る線で、最後の回の出力を読む。
-  expect(links(figure)).toEqual(["(入力) → rounds", "rounds → after", "rounds/work → rounds/check"]);
+  expect(links(figure)).toEqual(["(start) → rounds", "rounds → after", "rounds/work → rounds/check"]);
   const frame = figure.frames[0];
   if (frame === undefined) throw new Error("枠が無い");
   for (const box of figure.boxes.filter((b) => b.id.startsWith("rounds/"))) {
