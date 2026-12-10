@@ -94,7 +94,7 @@ export function readRun(text: string): Run {
   const x = json(text, "workflow get");
   if (!isObj(x) || typeof x.workflow_name !== "string" || !among(STATUSES, x.status) || !Array.isArray(x.nodes)) throw changed("workflow get has no workflow_name, known status or nodes");
   const nodes = x.nodes.map((n): RunNode => {
-    if (!isObj(n) || typeof n.nodeId !== "string" || (n.output !== undefined && typeof n.output !== "string")) throw changed("a node of workflow get has no nodeId");
+    if (!isObj(n) || typeof n.nodeId !== "string" || (n.output !== undefined && typeof n.output !== "string")) throw changed("a node of workflow get has no nodeId, or an output that is not text");
     return { nodeId: n.nodeId, ...(typeof n.output === "string" ? { output: { text: n.output, ...(n.outputTruncated === true ? { truncated: true as const } : {}) } } : {}) };
   });
   const inputs = isObj(x.metadata) && isObj(x.metadata.inputs) ? x.metadata.inputs : undefined;
@@ -114,7 +114,6 @@ export function readRows(text: string): Row[] {
       const invocation = isObj(x.execution) && isObj(x.execution.invocation) ? x.execution.invocation : {};
       const origin = isObj(x.execution) && isObj(x.execution.binding) ? x.execution.binding.sessionOrigin : undefined;
       if (origin !== undefined && !among(ORIGINS, origin)) throw changed("a line of workflow logs has an unknown sessionOrigin");
-      const some = (y: unknown) => Array.isArray(y) && y.length > 0;
       const event = x.type === "provider_event" ? readEvent(x.event) : undefined;
       return {
         type: among(TYPES, x.type) ? x.type : "other",
@@ -123,7 +122,7 @@ export function readRows(text: string): Row[] {
         ...(typeof x.error === "string" ? { error: x.error } : {}),
         ...(x.cause !== undefined ? { cause: x.cause } : {}),
         ...(typeof x.cost_usd === "number" ? { cost_usd: x.cost_usd } : {}),
-        nested: some(invocation.loopPath) || some(invocation.fanOutPath),
+        nested: someIn(invocation.loopPath) || someIn(invocation.fanOutPath),
         ...(origin === undefined ? {} : { origin }),
         ...(event === undefined ? {} : { event }),
       };
@@ -131,6 +130,8 @@ export function readRows(text: string): Row[] {
   if (rows[0]?.type !== "workflow_start") throw changed("workflow logs does not begin with workflow_start");
   return rows;
 }
+// 中身のある並びか
+const someIn = (y: unknown) => Array.isArray(y) && y.length > 0;
 // provider_event の行の event。読む種類の出来事で、要る欄が無ければ止める。知らない種類と、読まない状態（ツールの済んだ知らせなど）と、頼みの呼び出しから始まっていないサブタスクは、undefined（読まずに通す）。
 export function readEvent(e: unknown): Event | undefined {
   if (!isObj(e) || typeof e.type !== "string") throw changed("a provider_event has no event type");
@@ -208,7 +209,7 @@ export function timeline(figure: Figure, run: Run, rows: Row[]): Timeline {
       const found = outputs.get(chunk.node);
       if (found === undefined) return { ref, missing: true };
       const { text, value, ...cut } = found;
-      if (chunk.path.length === 0) return { ...shaped(ref, text, value), ...cut };
+      if (chunk.path.length === 0) return { ref, ...textOrValue(text, value), ...cut };
       let got = value;
       for (const field of chunk.path) got = isObj(got) ? got[field] : undefined;
       return got === undefined ? { ref, missing: true, ...cut } : { ...shaped(ref, got), ...cut };
@@ -348,10 +349,9 @@ export function timeline(figure: Figure, run: Run, rows: Row[]): Timeline {
   return { workflow: run.workflow_name, status: run.status, started, total, cost, failure, steps: slots.map((slot) => quiet(slot.step)) };
 }
 
-// 値の記号 1 つの中身。文字の値は、textOrValue で分ける。文字でない値は、形のある値。value は、文字の値を JSON として読んだ物（読んだ物があれば渡す）。
-function shaped(ref: string, got: unknown, value = typeof got === "string" ? parse(got) : undefined): Piece {
-  if (typeof got !== "string") return { ref, value: got };
-  return { ref, ...textOrValue(got, value) };
+// 値の記号 1 つの中身。文字の値は、JSON として読んで textOrValue で分ける。文字でない値は、形のある値。
+function shaped(ref: string, got: unknown): Piece {
+  return typeof got === "string" ? { ref, ...textOrValue(got, parse(got)) } : { ref, value: got };
 }
 // 記録の字 1 つ（Got の値の所）。JSON として読めて形があれば（value が、字を JSON として読んだ物で、物か並び）形のある値に、ほかは文のまま。値の記号と、スクリプトの出力が使う。
 function textOrValue(text: string, value: unknown): { text: string } | { value: unknown } {
