@@ -1,5 +1,7 @@
 // ゲート。対象のリポジトリ自身の検査のコマンド（with: の command。INPUTS_COMMAND）を、対象の作業ツリーの根で sh に渡して動かし、通らなければ失敗させる。
 // 合否は、AI の申告ではなく、このコマンドの終了コードで決める（開発ルール 5.2）。通ったときは、動かしたコマンドを返す。
+export {}; // 読み込みの無いファイルは、型と変数の名前がほかのスクリプトと同じ所に置かれる（TypeScript の決まり）ので、ファイルごとに分ける
+
 const command = process.env.INPUTS_COMMAND ?? "";
 if (command.trim() === "") throw new Error("gate: no command to run the checks of the target repository. Pass the command that runs them, such as 'bun run check'.");
 const root = Bun.spawnSync(["git", "rev-parse", "--show-toplevel"]);

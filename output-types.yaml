@@ -43,10 +43,24 @@ simplify-round:
       enum: [done, tool-not-called]
       description: "done when the skill looked at the change; tool-not-called when it could not be called. Nothing is fixed then."
     reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
-    substantive: { type: integer, minimum: 0, description: "How many of the skill's findings in this round are substantive, fixed or not." }
-    trivial: { type: integer, minimum: 0, description: "How many of the skill's findings in this round are trivial, fixed or not." }
+    findings:
+      type: array
+      description: "Every finding of the skill in this round, fixed or not. An empty array when it found nothing."
+      items:
+        type: object
+        properties:
+          path: { type: string, description: "Path of the file the finding is about, relative to the repository root." }
+          place:
+            {
+              type: string,
+              enum: [core, edge],
+              description: "core when the finding is on the main logic the change adds or changes; edge when it is on what surrounds it (tests, docs, comments, config, small helpers, names).",
+            }
+          weight: { type: string, enum: [substantive, trivial], description: "substantive when leaving it makes a difference to readers or behavior; trivial otherwise." }
+          problem: { type: string, pattern: "^[^\\n]*$", description: "What the finding says, in one English line." }
+        required: [path, place, weight, problem]
     fixed:
       type: array
       description: "One entry per changed file: the path relative to the repository root and what was changed, in one English line. Empty when nothing was changed."
       items: { type: string, pattern: "^[^\\n]*$" }
-  required: [status, reason, substantive, trivial, fixed]
+  required: [status, reason, findings, fixed]
