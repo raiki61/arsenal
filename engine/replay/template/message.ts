@@ -98,12 +98,13 @@ const value = (v: unknown): HTMLElement => {
   return o;
 };
 
-// 番号の丸。色（--c）は、丸に置く
-export const disc = (a: { num: string; c: string }) => {
-  const d = make("span", "disc", a.num);
-  d.style.setProperty("--c", a.c);
-  return d;
+// サブエージェントの色を、その色で塗る要素（番号の丸と、返事の通の送り手の印）に、CSS の変数 --agent で渡す。色は実行ごとに決まる値なので、CSS の class にしない
+const paint = (el: HTMLElement, a: { c: string }) => {
+  el.style.setProperty("--agent", a.c);
+  return el;
 };
+// 番号の丸
+export const disc = (a: { num: string; c: string }) => paint(make("span", "disc", a.num), a);
 // 組み直した文: 定義に書いた字はそのまま、値の記号は、その名前の札の下に中身を出す。空の塊は作らない。値の直前の、見出しだけの字は、その値の塊へ移す。
 // 形のある値（data）の塊だけ、色を変える。refs は、その値の塊（飛び先に足す物）と、その記号。
 const parts = (list: Piece[]) => {
@@ -151,16 +152,15 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
   const txt = (cls: string, text: string) => make("span", cls, text);
   const other = (node: HTMLElement): Drawn => ({ node, kind: "other", jumps });
   // 通: 左の欄に送り手の印（from。ワークフローとスクリプトの出力が W、AI、サブエージェントの返事がその番号の丸）、カードの頭の行に「誰が（title）・役（role）・何をした（meta）」と、始まりからの時刻。
-  // agent は、通の色を決めるサブエージェント。asked は、サブエージェントへの頼み（何をしたの所に、頼んだ先の丸と名前を出す）
-  const msg = (cls: string, from: "W" | "AI" | Agent, title: string, meta: string, body: Element, opt: { agent?: Agent; asked?: boolean; role?: [string, string]; tag?: HTMLElement } = {}) => {
-    const { agent, asked = false, role } = opt;
+  // asks は、サブエージェントへの頼みの、頼んだ先（何をしたの所に、その丸と名前を出す）
+  const msg = (cls: string, from: "W" | "AI" | Agent, title: string, meta: string, body: Element, opt: { asks?: Agent; role?: [string, string]; tag?: HTMLElement } = {}) => {
+    const { asks, role } = opt;
     const m = make("div", `msg ${cls}`);
-    const av = from === "W" ? make("div", "av wfav", "W") : from === "AI" ? make("div", "av aiav", "AI") : make("div", "av sav", from.num);
-    if (agent !== undefined) m.style.setProperty("--c", agent.c);
+    const av = from === "W" ? make("div", "av wfav", "W") : from === "AI" ? make("div", "av aiav", "AI") : paint(make("div", "av sav", from.num), from);
     const w = make("div", "who");
     w.append(txt("ttl", title));
     if (role !== undefined) w.append(txt(`role ${role[0]}`, role[1]));
-    if (asked && agent !== undefined) w.append(txt("meta", "asks"), disc(agent), txt("meta to", meta));
+    if (asks !== undefined) w.append(txt("meta", "asks"), disc(asks), txt("meta to", meta));
     else if (meta !== "") w.append(txt("meta", meta));
     if (opt.tag !== undefined) w.append(opt.tag);
     w.append(txt("when", `+${ctx.clock(it.t)}`));
@@ -231,13 +231,13 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
     }
     case "ask": {
       const s = sub(n, it.id);
-      const m = msg("out sub", "AI", "AI", s.name, md(it.text), { agent: s, asked: true });
+      const m = msg("out sub", "AI", "AI", s.name, md(it.text), { asks: s });
       jump("Sub-agents", "ask", m, "sm", s);
       return drawn(m);
     }
     case "reply": {
       const s = sub(n, it.id);
-      const m = msg("in sub", s, s.name, "replied", md(it.text), { agent: s });
+      const m = msg("in sub", s, s.name, "replied", md(it.text));
       jump("Sub-agents", "reply", m, "sm", s);
       return drawn(m);
     }

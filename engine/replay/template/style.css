@@ -727,7 +727,7 @@ button.b:disabled {
   font-variant-numeric: tabular-nums;
   color: var(--faint);
 }
-/* 番号の丸（サブエージェント）。色（--c）は、丸か、その親に置く 。置き場ごとに大きさを変える */
+/* 番号の丸（サブエージェント）。色（--agent）は、ページの中のスクリプトが丸に置く。置き場ごとに大きさを変える */
 .disc {
   display: inline-flex;
   flex: none;
@@ -738,7 +738,7 @@ button.b:disabled {
   border-radius: 50%;
   font: 700 var(--text-label) / 1 var(--ui);
   color: var(--paper);
-  background: var(--c);
+  background: var(--agent);
 }
 .who .disc {
   width: 16px;
@@ -833,7 +833,7 @@ button.b:disabled {
 .av.sav {
   border-radius: 50%;
   font-size: var(--text-note);
-  background: var(--c);
+  background: var(--agent); /* 返事をしたサブエージェントの色。ページの中のスクリプトが印に置く */
 }
 /* 頭の行と本文。カード（AI、サブエージェント、答えの通）の形は、下の「カード」で足す */
 .bub {

@@ -97,7 +97,6 @@ export class Thread {
       if (e === undefined) {
         e = make("span", "ent");
         e.dataset.sid = j.agent.num;
-        e.style.setProperty("--ec", j.agent.c);
         e.append(disc(j.agent), make("span", "en", j.agent.name));
         found.items.append(e);
         this.agents.set(j.agent.num, e);
