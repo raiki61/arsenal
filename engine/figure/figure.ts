@@ -343,6 +343,24 @@ export type Placed = Omit<Figure, "boxes"> & { boxes: Spot[] };
 // 組んだ図から、箱のカードの中身を除き、幅を足す（控えに書く形）。
 export const toPlaced = (figure: Figure): Placed => ({ ...figure, boxes: figure.boxes.map(({ id, x, y, h, card }) => ({ id, x, y, w: card.w, h })) });
 const placed = (figure: Figure): string => `${JSON.stringify(toPlaced(figure), null, 2)}\n`;
+// 控えの字を読む。書く形（Placed）と同じ形の物だけを返し、JSON として読めないか、形が違えば undefined（控えは手で直さない物なので、違えば作り直させる）。
+function readPlaced(text: string): Placed | undefined {
+  const obj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+  const num = (x: unknown) => typeof x === "number" && Number.isFinite(x);
+  const str = (x: unknown) => typeof x === "string";
+  const list = (x: unknown, each: (y: unknown) => boolean) => Array.isArray(x) && x.every(each);
+  const spot = (x: unknown): x is Record<string, unknown> => obj(x) && str(x.id) && num(x.x) && num(x.y) && num(x.w) && num(x.h);
+  const point = (x: unknown) => obj(x) && num(x.x) && num(x.y);
+  const edge = (x: unknown) => obj(x) && str(x.from) && str(x.to) && list(x.points, point);
+  let x: unknown;
+  try {
+    x = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  const ok = obj(x) && str(x.workflow) && num(x.w) && num(x.h) && list(x.frames, (f) => spot(f) && str(f.workflow)) && list(x.boxes, spot) && list(x.edges, edge);
+  return ok ? (x as Placed) : undefined;
+}
 
 // repo のワークフロー 1 本を、組んだ位置の控えから組む。カードは YAML から作り、位置は控えから引く（配置の道具を使わない）。
 // 控えは、YAML から組む物と 1 対 1 で合うときだけ使う（箱の id が重なりなく同じ、幅が同じで高さが下回らない、呼んだワークフローの枠が同じ、線が数も含めて同じ）。合わなければ止める。
@@ -361,12 +379,8 @@ export function load(repo: string, workflow: string): Figure {
   const file = flowFile(workflow, "json");
   const stale = `${file} does not match the workflow definition; regenerate it with bun run --cwd dev fix`;
   if (!existsSync(join(repo, file))) throw new Error(`${file} is missing; generate it with bun run --cwd dev fix`);
-  let stored: Placed;
-  try {
-    stored = JSON.parse(readFileSync(join(repo, file), "utf8")) as Placed;
-  } catch {
-    throw new Error(stale);
-  }
+  const stored = readPlaced(readFileSync(join(repo, file), "utf8"));
+  if (stored === undefined) throw new Error(`${file} is not in the shape the figure writes; regenerate it with bun run --cwd dev fix`);
   // 箱、枠、線を、並べ替えてつないだ字で比べる（YAML から組む側の箱と枠の id は重ならないので、控えの側の重なりも、ここで違いになる）
   const key = (xs: Iterable<string>) => [...xs].sort().join("\n");
   const lines = (edges: { from: string; to: string }[]) => key(edges.map((e) => `${e.from} ${e.to}`));

@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { build, type Figure, FLOWS, figures, load, type Placed, toPlaced } from "./figure";
+import type { Point } from "./stage";
 
 let repo: string;
 
@@ -141,6 +142,7 @@ test("組んだ位置の控えから、配置の道具を使わずに、同じ�
 
 // 控えが YAML から組む物と 1 対 1 で合わないときと、YAML から組めないときは、止める。change は、控えを書いた後の一時のリポジトリを変える。
 const STALE = "docs/flows/outer.json does not match the workflow definition";
+const SHAPE = "docs/flows/outer.json is not in the shape the figure writes";
 const edit = (change: (placed: Placed) => void) => () => {
   const file = join(repo, "docs/flows/outer.json");
   const placed = JSON.parse(readFileSync(file, "utf8")) as Placed;
@@ -154,6 +156,8 @@ const box = (placed: Placed, id: string) => {
 };
 const STOPS: { name: string; change: () => void; error: string }[] = [
   { name: "控えが無い", change: () => rmSync(join(repo, "docs/flows/outer.json")), error: "docs/flows/outer.json is missing" },
+  { name: "控えが JSON として読めない", change: () => writeFileSync(join(repo, "docs/flows/outer.json"), "{"), error: SHAPE },
+  { name: "控えの形が違う（線の折れ目に数でない値）", change: edit((p) => p.edges[0]?.points.push({ x: "1", y: 0 } as unknown as Point)), error: SHAPE },
   { name: "線が YAML と違う", change: () => put("weapons/outer.yaml", OUTER.replace("    depends_on: [call, side]\n", "    depends_on: [call]\n")), error: STALE },
   { name: "線が 1 本多い", change: edit((p) => p.edges.push(p.edges[0] ?? { from: "", to: "", points: [] })), error: STALE },
   { name: "箱の幅が違う", change: edit((p) => (box(p, "side").w += 1)), error: STALE },
