@@ -11,7 +11,8 @@
 // 箱の位置と線の道筋は、配置の道具（ELK の layered。elkjs を dev/package.json で版を固定）に任せ、ここは計算せずに描くだけにする。見た目は、オーナーが選んだ試作を下限にした。
 // 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。図の本体（枠、線、カード）を SVG にする所は、ブラウザの中でも動くように stage.ts に分けてある（描く図は Stage。Figure から toStage で作る）。図の上に別の物を重ねて描く物は、Figure か Stage を受け取り、HTML を読まない。配置の道具の無い所で図を組むときは、位置を控えから引く load で Figure を得る。
 // 入れた日: 2026-12-09
-// 位置の控えを比べる確かめ（placement-matches-yaml）の足した訳: 配置の道具の無い所（プラグインで入れただけの所）でも図を組めるように、位置を控えから読む形を足した（issue #64）。古い控えは図を誤って見せるので、check で止める。入れた日: 2026-12-10。外す条件: 控えから位置を読む物が無くなったとき。
+// 位置の控えを比べる確かめ（placement-matches-yaml）の足した訳: 配置の道具の無い所（プラグインで入れただけの所）でも図を組めるように、位置を控えから読む形を足した（issue #64）。古い控えは図を誤って見せるので、check で止める。
+// 根拠の事実: ステップに続きの問いを足した PR #88 を、控えを入れたブランチに取り込んだとき、ステップの YAML だけが変わり、git に入れた控えの 1 本で、そのステップのカードの幅と高さが、YAML から組む物と合わなくなった（取り込みの commit 94e5a71 で作り直した）。入れた日: 2026-12-10。外す条件: 控えから位置を読む物が無くなったとき。
 // 外す条件: Archon が、1 本のワークフローの中の段を図にして出せるようになったら（いまの archon pack graph は、ワークフロー同士のつながりだけを出す）。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -391,10 +392,10 @@ function readPlaced(text: string): Placed | undefined {
   return frames !== undefined && boxes !== undefined && edges !== undefined ? { workflow: x.workflow, w: x.w, h: x.h, frames, boxes, edges } : undefined;
 }
 
-// repo のワークフロー 1 本を、組んだ位置の控えから組む。カードは YAML から作り、位置は控えから引く（配置の道具を使わない）。
 // 使う人の画面に出す、止める訳（英語）。図を使う物は、これを投げた所を止める所として文だけを出し、ほかの失敗（コードの誤り）と分ける。
 export class Stop extends Error {}
 
+// repo のワークフロー 1 本を、組んだ位置の控えから組む。カードは YAML から作り、位置は控えから引く（配置の道具を使わない）。
 // 控えは、YAML から組む物と 1 対 1 で合うときだけ使う（箱の id が重なりなく同じ、幅が同じで高さが下回らない、呼んだワークフローの枠が同じ、線が数も含めて同じ）。合わなければ止める。
 // 読むのは配置の道具の無い所（使う人の手元）なので、止めるときは英語の文で Stop を投げる。YAML から組めないとき（図にしていないキーなど）は、組む所の日本語の文を cause に入れ、使う人に打てる次の手を英語で言う。
 export function load(repo: string, workflow: string): Figure {
