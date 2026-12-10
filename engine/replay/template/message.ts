@@ -2,10 +2,11 @@
 // 画面の状態（いまの時刻、選んだステップ、追従しているか）を持たず、受け取ったステップと出来事だけから作る。会話の列のどこに置くか、飛び先の一覧にどう並べるかは、使う側が決める。
 // 形と字は、オーナーが選んだデザイナーの試作のまま（左の欄の印で送り手を分ける: W はワークフロー、AI、番号の丸は sub-agent）。
 // 試作と違うのは、答えの値の見せ方だけ: 試作は欄の名前（problem、path など）で見出しと等幅を決めたが、欄の名前は答えの形の側の知識なので、ここでは値の形で決める（words.ts の looks）。
+// 試作に無い、同じ会話を続ける 2 つ目の AI のノード（判定のステップの続きの問い。#88）は、新しい形を作らず、試作の部品で見せる: 代わられた答えは、試作の 2 回答えた AI の灰の答え（replaced）、続けたことは、送った文の頭の行と飛び先の札の字。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import { esc } from "../../figure/spans";
-import type { Item, Piece, Step } from "../timeline";
+import type { Item, Piece, Resumes, Step } from "../timeline";
 import { delivers } from "./state";
 import { type Agent, count, dedent, flat, isObj, looks, short, sub, UNKNOWN } from "./words";
 
@@ -142,6 +143,12 @@ const parts = (list: Piece[]) => {
   });
   return { box, refs };
 };
+// 前のノードの会話を分岐して続けた AI のノードに渡した文の、頭の行に足す字（said）と、飛び先の札に足す字（tag）。記録が続けたと書いていなければ、そう断る
+const resumed = (r: Resumes | undefined) => {
+  if (r === undefined) return { said: "", tag: "" };
+  if (r.origin === "resumed") return { said: ` · continues the conversation of ${r.node}`, tag: " (continued)" };
+  return { said: ` · to continue the conversation of ${r.node}; ${r.origin === undefined ? "the run's records do not say it did" : `the run's records say ${r.origin}`}`, tag: " (to continue)" };
+};
 // 道具の行の、呼んだ者を見分ける字。同じ者が続く行は、丸の代わりに縦の線にする
 const caller = (it: Item) => (it.k !== "tool" ? undefined : typeof it.who === "string" ? it.who : it.who.sub);
 
@@ -208,17 +215,19 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
     case "fail":
       return other(make("div", "warn", `tool failed: ${it.text}`));
     case "system": {
-      const m = msg("quiet wf", "W", "Workflow", "sent systemPrompt", parts(it.parts).box);
-      jump("Sent", "systemPrompt", m);
+      const { said, tag } = resumed(it.resumes);
+      const m = msg("quiet wf", "W", "Workflow", `sent systemPrompt${said}`, parts(it.parts).box);
+      jump("Sent", `systemPrompt${tag}`, m);
       return drawn(m);
     }
     case "prompt": {
       // 値の塊の札は、prompt の札の後ろに並べる
       const { box, refs } = parts(it.parts);
-      const tag = txt("meta", "rebuilt from the definitions");
-      tag.title = REBUILT;
-      const m = msg("input wf", "W", "Workflow", "sent prompt", box, { tag });
-      jump("Sent", "prompt", m);
+      const rebuilt = txt("meta", "rebuilt from the definitions");
+      rebuilt.title = REBUILT;
+      const { said, tag } = resumed(it.resumes);
+      const m = msg("input wf", "W", "Workflow", `sent prompt${said}`, box, { tag: rebuilt });
+      jump("Sent", `prompt${tag}`, m);
       for (const [ref, d] of refs) jump("Sent", ref, d, "amb");
       return drawn(m);
     }
@@ -251,12 +260,12 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
     case "wait":
       return { node: make("div", "lull"), kind: "lull", it, jumps };
     case "answer": {
-      // 答えを 2 回出した AI では、ワークフローが使わなかった答えを灰にし、渡した先を書かない
+      // 答えを 2 回出した AI と、同じ会話を続ける 2 つ目の AI のノードのある箱では、ワークフローが使わなかった答えを灰にし、渡した先を書かない。箱の出力を決めるノードより前のノードの答え（midway）にも、渡した先を書かない
       const all = n.items.filter((x) => x.k === "answer");
       const nth = all.indexOf(it) + 1;
       const old = all.length > 1 && it.used === false;
       const which = all.length > 1 ? `${nth} of ${all.length}${it.used === undefined ? "" : ` · ${it.used ? "used" : "replaced"}`}` : "";
-      const to = old || !delivers(n) ? "" : handed === "" ? " → returned by the workflow" : ` ${handed}`;
+      const to = old || it.midway || !delivers(n) ? "" : handed === "" ? " → returned by the workflow" : ` ${handed}`;
       const m = msg(old ? "answer old" : "answer", "AI", "AI", `${[which, count(it.value)].filter((x) => x !== "").join(" · ")}${to}`, value(it.value), {
         role: old ? ["old", "ANSWER"] : ["ans", "ANSWER"],
       });

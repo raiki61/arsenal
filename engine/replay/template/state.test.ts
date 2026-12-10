@@ -46,6 +46,30 @@ test("ステップの状態は時刻で決まり、追っているときは動�
   expect(followed(steps, c)).toBe(c); // 待ちでなければ、見せているステップのまま
 });
 
+test("箱の出力を決めるノードより前のノードの答えは、受け取るステップへ渡らず、入力が届いた数に数えない", () => {
+  const player = new Player(
+    [
+      {
+        ...base,
+        id: "a",
+        kind: "agent",
+        state: "done",
+        from: 0,
+        to: 3000,
+        items: [
+          { t: 1000, k: "answer", value: {}, midway: true, used: false },
+          { t: 2000, k: "answer", value: {}, used: true },
+        ],
+      },
+      { ...base, id: "b", deps: ["a"], state: "waiting" },
+    ],
+    3000,
+  );
+  const [a, b] = player.steps as [Played, Played];
+  expect(a.outAt).toBe(2000);
+  expect([arrived(b, 1500, player.byId), arrived(b, 2000, player.byId)]).toEqual([0, 1]);
+});
+
 test("Follow のボタンは、済んだ実行では押せず、追っている間に上へ戻すと止め、再生のボタンは終わりで始めからにする", () => {
   expect([followState(10, 10, true, false), followState(5, 10, false, true), followState(5, 10, true, true), followState(5, 10, true, false)]).toEqual(["over", "off", "paused", "on"]);
   expect([playLabel(true, 10, 10), playLabel(false, 10, 10), playLabel(false, 5, 10)]).toEqual(["❚❚ Pause", "↺ Restart", "▶ Play"]);

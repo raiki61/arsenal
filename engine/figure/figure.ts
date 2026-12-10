@@ -40,6 +40,9 @@ const isAi = (node: Node): node is Node & { prompt: string } => typeof node.prom
 const stringsOf = (passed: Record<string, unknown>) => (name: string) => (typeof passed[name] === "string" ? passed[name] : undefined);
 // 取り込んだステップの中のノードの、記録に出る名前（<箱の id>__<ノードの id>。Archon の文書 reference/workflow-language.md の「Namespacing」）。
 const inner = (box: string, id: string) => `${box}__${id}`;
+// AI のノードの context: が、前のノードの会話を分岐して続ける形（{ resume: <ノード> }。Archon の文書 reference/workflow-language.md の context）なら、続ける元のノードの、記録に出る名前。
+const resumes = (box: string, context: unknown) =>
+  typeof context === "object" && context !== null && "resume" in context && typeof context.resume === "string" ? { resumes: inner(box, context.resume) } : {};
 type Card = { face: Face; w: number; h: number; dialog?: { id: string; html: string } }; // face は描く中身、w と h はカードの幅と、中身が入る最小の高さ。dialog は、HTML 版でカードを押すと開く中身と、その名前
 type Aliases = Record<string, Record<string, string>>;
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when:、loop_group: など）が来たら、黙って落とさずに止め、ここを広げる。
@@ -171,8 +174,9 @@ export type Figure = { workflow: string; w: number; h: number; frames: Frame[]; 
 type Spot = { id: string; x: number; y: number; w: number; h: number }; // 箱 1 つの位置と大きさ
 // 箱の、動かしたときの形。図の上に重ねる物が、実行の記録を箱に結び、AI に渡った文を実行の値で埋めるのに使う。図の本体のワークフローのノードの箱にだけ付く（呼んだワークフローの中の箱と、入口と返す物の札には無い）。
 // nodes は、記録に出るノード（取り込んだステップの中のノードの名前は inner の形）と、AI のノードなら、渡す文（system は systemPrompt）。
+// resumes は、前のノードの会話を分岐して続ける AI のノード（context: { resume: <ノード> }）の、続ける元のノードの記録に出る名前。
 // exit は、箱の済みと出力を決めるノードの名前（取り込んだステップなら returns のノード。returns が無ければ、最後のノード）。種類（AI のステップかスクリプトか）と依存は、使う側が nodes と、箱どうしの線から出す。
-type Work = { exit: string; nodes: { name: string; ai?: { system?: Chunk[]; prompt: Chunk[] } }[] };
+type Work = { exit: string; nodes: { name: string; ai?: { system?: Chunk[]; prompt: Chunk[]; resumes?: string } }[] };
 // AI に渡る文の、ひと続き。text は、定義に書いた字。ほかは $ の記号（ref）で、値の出どころを付ける: node は、記録のノードの出力（path は、出力の JSON の中の欄の道）。
 // input は、実行に渡す入力の名前。value は、定義が決めた値（入力の既定の値か、ワークフローがステップの入力に渡す、字でない値。無ければ undefined）。出どころの無い記号（$ARTIFACTS_DIR など、Archon が動かすときに入れる値）は、value が undefined。
 export type Chunk = { text: string } | { ref: string; node: string; path: string[] } | { ref: string; input?: string; value: unknown };
@@ -256,7 +260,7 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
         ? [{ name: id }]
         : step.nodes.map((n) => ({
             name: inner(id, n.id),
-            ...(isAi(n) ? { ai: { ...(typeof n.systemPrompt === "string" ? { system: chunks(n.systemPrompt) } : {}), prompt: chunks(n.prompt) } } : {}),
+            ...(isAi(n) ? { ai: { ...(typeof n.systemPrompt === "string" ? { system: chunks(n.systemPrompt) } : {}), prompt: chunks(n.prompt), ...resumes(id, n.context) } } : {}),
           }));
     works.set(id, { exit: final, nodes: own });
   }

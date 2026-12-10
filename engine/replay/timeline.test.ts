@@ -165,6 +165,52 @@ test("答えを 2 回出した AI: どちらも出し、ワークフローが使
   ]);
 });
 
+// 同じ会話を続ける 2 つ目の AI のノード（followup）を、ステップ step-a に足す。ステップは followup の出力を返す。記録の形は、Archon v0.18.0 の、判定のステップの実物の記録（続きのノードの node_start の execution.binding.sessionOrigin が resumed）の、読む所だけを残した物。
+const FOLLOWED = { findings: [{ problem: "p" }, { problem: "q" }] };
+const followed = (origin?: string): Row[] =>
+  lines([
+    ...rows([]).slice(0, 7), // look__assemble が済むまで
+    { type: "node_start", ts: at(2), step: "look__run", origin: "fresh" },
+    answer(4, ANSWER),
+    { type: "node_complete", ts: at(4), step: "look__run" },
+    { type: "node_start", ts: at(5), step: "look__followup", ...(origin === undefined ? {} : { origin }) },
+    event(8, "look__followup", { type: "tool_call", toolCallId: "so8", name: "StructuredOutput", rawInput: FOLLOWED }),
+    { type: "node_complete", ts: at(9), step: "look__followup" },
+    { type: "workflow_complete", ts: at(9), cost_usd: 0.5 },
+  ]);
+const withFollowup = () =>
+  put(
+    "components/step-a.yaml",
+    readFileSync(join(repo, "components/step-a.yaml"), "utf8")
+      .replace("returns: run", "returns: followup")
+      .replace("prompt: [instructions/b] }", "prompt: [instructions/b], followup: [instructions/b] }")
+      .concat('  - id: followup\n    depends_on: [run]\n    context: { resume: run }\n    model: "@m"\n    systemPrompt: $assemble.output.system\n    prompt: "$assemble.output.followup\\n"\n'),
+  );
+const done = { nodeId: "look__followup", state: "completed", output: { text: JSON.stringify(FOLLOWED) } };
+
+test("同じ会話を続ける 2 つ目の AI のノード: 1 つ目の答えは代わられて渡らず、2 つ目の答えが使われ、2 つ目に渡した文に続けた元を付ける", async () => {
+  withFollowup();
+  const look = (await play("r", run({ nodes: [...run().nodes, done] }), followed("resumed"))).steps[1];
+  expect(look).toMatchObject({ state: "done", from: 1000, to: 9000 }); // 返すノード（followup）が済んだときに済む
+  const resumes = { node: "look__run", origin: "resumed" };
+  expect(look?.items.map((item) => (item.k === "system" || item.k === "prompt" ? { k: item.k, resumes: item.resumes } : item))).toEqual([
+    { k: "system", resumes: undefined },
+    { k: "prompt", resumes: undefined },
+    { t: 4000, k: "answer", value: ANSWER, midway: true, used: false },
+    { k: "system", resumes },
+    { k: "prompt", resumes },
+    { t: 8000, k: "answer", value: FOLLOWED, used: true },
+  ]);
+  // 記録が、続けたと書いていなければ、続けた元だけを付け、記録の会話の始まり方は省く
+  const unsaid = (await play("r", run({ nodes: [...run().nodes, done] }), followed())).steps[1]?.items.find((item) => item.k === "prompt" && item.resumes !== undefined);
+  expect(unsaid?.k === "prompt" && unsaid.resumes).toEqual({ node: "look__run" });
+  // 2 つ目が出力を出さなければ（失敗した）、1 つ目の答えが代わられたかは決められない
+  const broke = lines([...followed("resumed").slice(0, 11), { type: "node_error", ts: at(6), step: "look__followup", error: "boom" }, { type: "workflow_error", ts: at(6), error: "boom" }]);
+  const failed = (await play("r", run({ status: "failed", nodes: [...run().nodes, { nodeId: "look__followup", state: "failed" }] }), broke)).steps[1];
+  expect(failed).toMatchObject({ state: "failed", to: 6000 });
+  expect(failed?.items.filter((item) => item.k === "answer")).toEqual([{ t: 4000, k: "answer", value: ANSWER, midway: true }]);
+});
+
 test("サブエージェントのある実行: 頼みと返事を対にし、返事は 1 度だけ出し、ツールの呼び出しの持ち主を付ける", async () => {
   const middle = [
     event(3, "look__run", { type: "tool_call", toolCallId: "a1", name: "Agent", rawInput: { description: "hunt", subagent_type: "x:hunter", run_in_background: false, prompt: "look at it" } }),
@@ -270,6 +316,8 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   // 繰り返しか fan-out の中の行は、nested にする（空の並びは、外の行）
   const inner = (invocation: unknown) => readRows(raw(rows([{ type: "node_start", ts: at(2), step: "look__run", execution: { invocation } } as Line])).join("\n"))[8]?.nested;
   expect([inner({ loopPath: [{ group: "g" }] }), inner({ fanOutPath: [{ index: 0 }] }), inner({ loopPath: [], fanOutPath: [] })]).toEqual([true, true, false]);
+  // AI のノードの会話の始まり方は、execution.binding.sessionOrigin から読む
+  expect(readRows(raw(rows([{ type: "node_start", ts: at(2), step: "look__run", execution: { binding: { sessionOrigin: "resumed" } } } as Line])).join("\n"))[8]?.origin).toBe("resumed");
   // 始まりの行の無い記録は読まない（空の記録を、済んだ実行に見せない。再生の始まりの時刻は、この行から引く）
   expect(() => readRows("")).toThrow(changed);
   expect(() => readRows(text.slice(1).join("\n"))).toThrow(changed);

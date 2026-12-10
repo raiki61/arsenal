@@ -21,7 +21,8 @@ export type Run = { workflow_name: string; status: string; inputs?: Record<strin
 type RunNode = { nodeId: string; state: string; output?: { text: string; truncated?: true } };
 // 実行の記録の 1 行のうち、読む所。event は、AI のツール（プロバイダー）の出来事を、そのまま入れた物（Archon の文書 reference/cli.md の workflow logs）。
 // nested は、繰り返しか fan-out の中の行（execution.invocation の loopPath か fanOutPath が空でない）。
-export type Row = { type: string; ts: string; step?: string; error?: string; cause?: unknown; cost_usd?: number; nested: boolean; event?: Record<string, unknown> };
+// origin は、AI のノードの会話の始まり方（execution.binding.sessionOrigin。fresh、resumed など。Archon の文書 reference/node-execution.md）。記録に無ければ省く。
+export type Row = { type: string; ts: string; step?: string; error?: string; cause?: unknown; cost_usd?: number; nested: boolean; origin?: string; event?: Record<string, unknown> };
 
 // 記録から引いた値。JSON として読めて形のある物は value、ほかは文のまま text。truncated は、記録の側で切れた物。
 type Got = ({ text: string } | { value: unknown }) & { truncated?: true };
@@ -30,13 +31,15 @@ type Got = ({ text: string } | { value: unknown }) & { truncated?: true };
 export type Piece = { text: string } | ({ ref: string } & (Got | { missing: true; truncated?: true }));
 // ステップの出来事。t は、実行の始まりからの時刻（ミリ秒）。
 export type Item = { t: number } & (
-  | { k: "system" | "prompt"; parts: Piece[] } // AI に渡した文（組み直した物）
+  | { k: "system" | "prompt"; parts: Piece[]; resumes?: Resumes } // AI に渡した文（組み直した物）
   | { k: "say"; text: string } // AI の発言
   | { k: "tool"; name: string; line: string; who: "ai" | "unsure" | { sub: string } } // ツールの呼び出し。who は、呼んだ者: AI、サブエージェント（Agent の呼び出しの id）、unsure（サブエージェントが動いていて、誰の呼び出しか記録から決められない）
   | { k: "ask"; id: string; to: string; type?: string; text: string } // サブエージェントへの頼み。type は、記録に無ければ省く
   | { k: "reply"; id: string; text: string } // サブエージェントの返事
   | { k: "skill"; name: string; text: string }
-  | { k: "answer"; value: unknown; used?: boolean } // AI の答え。used は、ワークフローが使った物か（答えを 2 回出した AI がある）。記録に出力が無いか、出力が JSON として読めず、決められなければ省く
+  // AI の答え。used は、ワークフローが使った物か（答えを 2 回出した AI と、同じ会話を続ける 2 つ目の AI のノードがある）。記録に出力が無いか、出力が JSON として読めず、決められなければ省く。
+  // midway は、箱の出力を決めるノード（exit）より前の AI のノードの答え。箱は exit の出力を渡すので、受け取るステップへは渡らない
+  | { k: "answer"; value: unknown; used?: boolean; midway?: true }
   | ({ k: "out" } & (Got | { missing: true })) // スクリプトの出力。missing は、実行の要約に出力が無い物
   | { k: "error"; node: string; error: string } // ノードの失敗。node は記録のノードの名前
   | { k: "skipped"; cause: unknown } // 飛ばし。cause は、記録にある飛ばした訳のまま
@@ -45,6 +48,8 @@ export type Item = { t: number } & (
   | { k: "round"; node: string; attempt: number } // やり直し。attempt は、何回めか
   | { k: "wait"; d: number } // 記録の無い間（QUIET より長い物）
 );
+// 前のノードの会話を分岐して続けた AI のノードの、続けた元。node は、定義（context: { resume: <ノード> }）が指す元のノードの記録の名前、origin は、記録の会話の始まり方（Row の origin。記録に無ければ省く）。
+export type Resumes = { node: string; origin?: string };
 // 図の箱 1 つ（ワークフローのノード 1 つ）の出来事。状態ごとに、持つ時刻が決まる: from は動き出した時刻（飛ばしは、飛ばされた時刻か、中のノードが動き出した時刻）、to は済んだか失敗した時刻。
 export type Step = { id: string; deps: string[]; kind: "agent" | "exec"; items: Item[] } & Times;
 type Times =
@@ -85,6 +90,7 @@ export function readRows(text: string): Row[] {
       if (!isObj(x) || typeof x.type !== "string" || typeof x.ts !== "string" || Number.isNaN(Date.parse(x.ts))) throw changed("a line of workflow logs has no type or ts");
       if (x.step !== undefined && typeof x.step !== "string") throw changed("a line of workflow logs has a step that is not text");
       const invocation = isObj(x.execution) && isObj(x.execution.invocation) ? x.execution.invocation : {};
+      const origin = isObj(x.execution) && isObj(x.execution.binding) ? x.execution.binding.sessionOrigin : undefined;
       const some = (y: unknown) => Array.isArray(y) && y.length > 0;
       return {
         type: x.type,
@@ -94,6 +100,7 @@ export function readRows(text: string): Row[] {
         ...(x.cause !== undefined ? { cause: x.cause } : {}),
         ...(typeof x.cost_usd === "number" ? { cost_usd: x.cost_usd } : {}),
         nested: some(invocation.loopPath) || some(invocation.fanOutPath),
+        ...(typeof origin === "string" ? { origin } : {}),
         ...(isObj(x.event) ? { event: x.event } : {}),
       };
     });
@@ -135,7 +142,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   const call = figure.frames[0];
   if (call !== undefined) throw new Error(`${run.workflow_name}: node ${call.id} calls another workflow; replaying a run with such a node is not supported yet`);
   const slots: { step: Step }[] = []; // 図の箱ごとの、いまの出来事と状態。定義の順。状態が替わったら、step を替える
-  const owner = new Map<string, { slot: { step: Step }; node: NonNullable<Box["work"]>["nodes"][number]; final: boolean }>(); // 記録のノードの名前と、そのノードと、それが属する図の箱。final は、箱の済みを決めるノード
+  const owner = new Map<string, { slot: { step: Step }; node: NonNullable<Box["work"]>["nodes"][number]; exit: string }>(); // 記録のノードの名前と、そのノードと、それが属する図の箱と、箱の済みと出力を決めるノード
   const ids = new Set(figure.boxes.flatMap((box) => (box.work === undefined ? [] : [box.id]))); // ワークフローのノードの箱（入口と返す物の札は、work を持たない）
   for (const box of figure.boxes) {
     if (box.work === undefined) continue;
@@ -145,7 +152,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     const step: Step = { id: box.id, deps, kind: nodes.some((node) => node.ai !== undefined) ? "agent" : "exec", state: "waiting", items: [] };
     const slot = { step };
     slots.push(slot);
-    for (const node of nodes) owner.set(node.name, { slot, node, final: node.name === exit });
+    for (const node of nodes) owner.set(node.name, { slot, node, exit });
   }
   // ノードごとの出力を、1 度だけ読んだ形。text は全文、value は JSON として読んだ値（読めなければ undefined）、truncated は記録の側で切れた印。出力の無いノードは入れない
   type Output = NonNullable<RunNode["output"]> & { value: unknown };
@@ -208,19 +215,20 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
       if (count > 1) push({ t, k: "round", node: row.step, attempt: count });
       const { ai } = at.node;
       if (ai !== undefined) {
-        if (ai.system !== undefined) push({ t, k: "system", parts: ai.system.map(lookup) });
-        push({ t, k: "prompt", parts: ai.prompt.map(lookup) });
+        const resumes = ai.resumes === undefined ? {} : { resumes: { node: ai.resumes, ...(row.origin === undefined ? {} : { origin: row.origin }) } };
+        if (ai.system !== undefined) push({ t, k: "system", parts: ai.system.map(lookup), ...resumes });
+        push({ t, k: "prompt", parts: ai.prompt.map(lookup), ...resumes });
       }
     } else if (row.type === "node_complete") {
       // 取り込んだステップは、返すノードが済んだときに済む（部品を並べるノードが済んでも、まだ動いている）
-      if (!at.final) continue;
+      if (row.step !== at.exit) continue;
       change(slot, { state: step.state === "failed" ? "failed" : "done", from, to: t });
     } else if (row.type === "node_error") {
       change(slot, { state: "failed", from, to: t });
       push({ t, k: "error", node: row.step, error: row.error ?? "" });
     } else if (row.type === "node_skipped") {
       // 待っている箱か、中のノードが済んだ後に、返すノードが飛ばされた箱を、飛ばしにする
-      if (step.state === "waiting" || (at.final && step.state === "running")) {
+      if (step.state === "waiting" || (row.step === at.exit && step.state === "running")) {
         change(slot, { state: "skipped", from });
         push({ t, k: "skipped", cause: row.cause ?? null });
       }
@@ -255,9 +263,12 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
         items.push({ t, k: "ask", id, to: call.to, ...(call.type === undefined ? {} : { type: call.type }), text: call.text });
       } else if (call.k === "skill") items.push({ t, k: "skill", name: call.name, text: call.text });
       else if (call.k === "answer") {
-        const final = outputs.get(path);
-        // 出力が JSON として読めなければ（切れた出力など）、どの答えを使ったかは決められない
-        items.push({ t, k: "answer", value: raw, ...(final?.value === undefined ? {} : { used: Bun.deepEquals(final.value, raw) }) });
+        // 箱が渡すのは、exit のノードの出力（実行の要約）。exit の答えは、その出力と同じ物を使った物にする。出力が JSON として読めなければ（切れた出力など）、どの答えを使ったかは決められない。
+        // exit より前のノードの答えは、exit が出力を出していれば、それに代わられた物にする（出していなければ、決められない）
+        const exit = owner.get(path)?.exit ?? path;
+        const final = outputs.get(exit);
+        if (exit !== path) items.push({ t, k: "answer", value: raw, midway: true, ...(final === undefined ? {} : { used: false }) });
+        else items.push({ t, k: "answer", value: raw, ...(final?.value === undefined ? {} : { used: Bun.deepEquals(final.value, raw) }) });
       } else {
         const [only] = live;
         // 下の subtask の running で、持ち主が分かれば付け直す
