@@ -2,6 +2,8 @@
 <html lang="ja">
 <head><meta charset="utf-8"><title>review-change の流れの図</title>
 <style>:root{--strong:#0f172a;--body:#334155;--muted:#64748b;--faint:#94a3b8;--line:#e2e8f0;--soft:#f1f5f9;--accent:#4f46e5;--bg:#f8fafc;--font:Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif}
+html{color-scheme:light;color:var(--strong);background:var(--bg)}
+a,code,kbd,blockquote{color:inherit;background:none}
 html,body{height:100%;overflow:hidden}
 body{font-family:var(--font);margin:0;color:var(--strong)}
 #stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(#eceff3 1px,transparent 1.5px) 0 0/24px 24px #f8fafc}
@@ -23,7 +25,7 @@ svg a{cursor:pointer;outline:none}
 .card{transition:stroke .15s}
 svg a:hover .card{stroke:var(--accent);stroke-width:1.5}
 svg a:focus-visible .card{stroke:var(--accent);stroke-width:2.5}
-dialog{width:min(740px,92vw);max-height:86vh;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}
+dialog{width:min(740px,92vw);max-height:86vh;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong);background:#fff}
 dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}
 dialog[open]{display:flex;flex-direction:column}
 dialog header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}

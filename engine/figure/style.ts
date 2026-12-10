@@ -1,9 +1,12 @@
 // 流れの図の HTML 版の CSS。engine/figure/figure.ts が、HTML の style に埋める。1 行に 1 つの決まりを書く。
 // 色（--strong など）と字体（--font）の変数は、figure.ts が INK と FONT から渡す（SVG と同じ値を使うため）。
+// 色は全部ページの側で決め、見る側の既定に任せない（頭の 2 行と、dialog の地）。VS Code のビューアは、暗いテーマのとき、ページの前に暗い画面の色（字、code、a、blockquote、kbd）を足し、地を透明にするため。決まりの訳は、再生のページ（engine/replay/page.ts の STYLE の頭）と同じ。
 // CSS のファイルにしない訳: engine/ のコードは TypeScript だけにする決まり（検査 code-is-typescript）。CSS の静的検査は、作った HTML（docs/flows/）に Biome が当てる。
 // 入れた日: 2026-12-10
 // 外す条件: 流れの図（figure.ts）を外すとき。
 export const STYLE = `
+html{color-scheme:light;color:var(--strong);background:var(--bg)}
+a,code,kbd,blockquote{color:inherit;background:none}
 html,body{height:100%;overflow:hidden}
 body{font-family:var(--font);margin:0;color:var(--strong)}
 #stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(#eceff3 1px,transparent 1.5px) 0 0/24px 24px #f8fafc}
@@ -25,7 +28,7 @@ svg a{cursor:pointer;outline:none}
 .card{transition:stroke .15s}
 svg a:hover .card{stroke:var(--accent);stroke-width:1.5}
 svg a:focus-visible .card{stroke:var(--accent);stroke-width:2.5}
-dialog{width:min(740px,92vw);max-height:86vh;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong)}
+dialog{width:min(740px,92vw);max-height:86vh;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 64px #0f172a40;color:var(--strong);background:#fff}
 dialog::backdrop{background:#0f172a59;backdrop-filter:blur(4px)}
 dialog[open]{display:flex;flex-direction:column}
 dialog header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 22px;background:#ffffffeb;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}

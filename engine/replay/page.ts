@@ -81,6 +81,10 @@ export function page(figure: Figure, timeline: Timeline): string {
 const STYLE = [
   // 色と字体は、流れの図と同じ物を引く（VARS と FONT）。再生にだけ要る色（済み、注意）と、等幅の字体は、ここに足す。
   `:root{${VARS};--ok:#059669;--warn:#b45309;--mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,"Noto Sans Mono",monospace}`,
+  // 色は全部ページの側で決め、見る側の既定に任せない。VS Code のビューアは、暗いテーマのとき、ページの前に暗い画面の色（字、code、a、blockquote、kbd）を足し、地を透明にするので、明るい札の上で字が抜けた。
+  // 配色を明るい物と宣言し（ボタン、スクロールバーなどの既定の色）、根の地と字を決め、ビューアが色を足す要素は、親の字の色を継いで地を持たない形に戻す（地の要る物は、下の決まりが足す）
+  "html{color-scheme:light;color:var(--strong);background:var(--bg)}",
+  "a,code,kbd,blockquote{color:inherit;background:none}",
   "*{box-sizing:border-box}",
   "html,body{margin:0;overflow:hidden}",
   `body{font-family:${FONT};color:var(--strong);background:var(--bg)}`,
