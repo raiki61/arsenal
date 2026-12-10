@@ -1,17 +1,19 @@
 # ワークフロー「簡素化を繰り返す」。変更に簡素化の道具をかけて、採った指摘を直すのを、指摘がささいな物だけになるか、指摘の場所が変更の中心から端へ移るまで繰り返す。
 # 1 回 = 差分を集める → 直す → 対象のリポジトリの検査（ゲート）。止めるのは、変更の中心に当たった実のある指摘が 0 になった回である（オーナーの判断）。
-# これで、指摘がささいな物だけになった回と、実のある指摘が端にしか無くなった回の両方で止まる。前の回と比べるスクリプトを置く形より軽いので、こちらを採った（1 回目から端だけの回でも止まる点だけが違う）。回ごとに、差分を集め直し、直すステップは新しい会話で始まる。前の回の経緯は渡さない（開発ルール 3.2）。
+# これで、指摘がささいな物だけになった回と、実のある指摘が端にしか無くなった回の両方で止まる。前の回と比べるスクリプトを置く形より軽いので、こちらを採った（1 回目から端だけの回でも止まる点だけが違う）。
+# 回ごとに、差分を集め直し、直すステップは新しい会話で始まる。前の回の経緯は渡さない（開発ルール 3.2）。
 # 入力は作業ツリーの変更と、検査のコマンドだけで、単独で起動できる（開発ルール 3.4）。外へ出す操作も、commit もしない（開発ルール 3.5。commit しない訳は、方式設計書の 5.1）。
 # 繰り返しは loop_group で書き、中でステップを include: する（開発ルール 3.4）。
 name: simplify-loop
 description: >-
-  Run the bundled simplify skill on the change of the current branch and let it fix what it takes,
-  again and again until a round finds no substantive problem on the core of the change (only trivial ones, or substantive ones only on its edge), up to 3 rounds.
-  Runs the target repository's own checks after each round and fails when they fail.
-  Writes to the working tree and commits nothing; the fixes stay as uncommitted changes.
-  Returns, per round, each finding's file, place (core or edge) and weight (substantive or trivial) with their counts and what was fixed,
-  and why it stopped (trivial, edge, or limit).
-  Run it with --no-worktree. Pass the checks with --input gate='<command that runs the checks, such as bun run check>'.
+  Simplifies the change on the current branch by editing the files in your working tree, and leaves the edits uncommitted for you to review.
+  Each round, Claude Code's bundled simplify skill reviews the change and fixes what it agrees with, then your repository's checks run;
+  the run fails and stops if they fail.
+  It stops when a round finds nothing worth fixing in the main logic of the change (only cosmetic problems, or real problems only in tests, docs and other surrounding code),
+  or after 3 rounds.
+  Returns, for each round, the problems found (file, whether it is in the main logic or around it, and whether it matters or is cosmetic) and what was fixed,
+  and why it stopped: trivial (only cosmetic problems), edge (real problems only around the main logic) or limit (3 rounds ran out).
+  Run it with --no-worktree and pass the command that runs your checks, for example --input gate='bun run check'.
 inputs:
   gate:
     required: true
