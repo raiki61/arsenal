@@ -207,7 +207,7 @@ header b {
   font-size: var(--text-ui);
   cursor: pointer;
 }
-/* 失敗した行は、記録の失敗の行と同じ琥珀の枠と字にする（試作では、記録の失敗の行の決まりが、同じ名前の行にも当たっていた） */
+/* 失敗した行は、会話の列の琥珀の行（.warn）と同じ枠と字にする（試作では、その行の class が fail で、その決まりが状態の fail の行にも当たっていた） */
 .row.fail {
   align-self: stretch;
   margin-top: 10px;
@@ -645,7 +645,7 @@ button.b:disabled {
   color: var(--body);
 }
 
-/* 列の中の 1 行の物: 記録の無い間、やり直し、失敗、飛ばし */
+/* 列の中の 1 行の物: 記録の無い間（.lull）、やり直し（.round）、ノードの失敗（.err）、飛ばし・警告・道具の失敗（.warn） */
 .lull {
   align-self: flex-start;
   margin-top: 8px;
@@ -677,7 +677,7 @@ button.b:disabled {
   color: var(--red-700);
   background: var(--red-50);
 }
-:where(#thread) .fail {
+.warn {
   align-self: stretch;
   margin-top: 10px;
   padding: 5px 10px;
@@ -909,7 +909,7 @@ button.b:disabled {
   text-align: right;
   background: var(--bg);
 }
-.msg.wf .body > div {
+.parts {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -943,10 +943,10 @@ button.b:disabled {
     0 1px 3px rgba(var(--shade), 0.08),
     0 0 0 1px rgba(var(--shade), 0.05);
 }
-.msg.answer:has(.role.old) .bub {
+.msg.answer.old .bub {
   box-shadow: 0 0 0 1px rgba(var(--shade), 0.06);
 }
-.msg.answer:has(.role.old) .body {
+.msg.answer.old .body {
   color: var(--muted);
 }
 @container (max-width: 620px) {
@@ -1227,7 +1227,7 @@ footer {
 .ntag.sel {
   outline: 1.5px solid var(--sel-ring);
 }
-/* 失敗した箱の札は、試作のまま 10px 下げる（試作では、記録の失敗の行の決まりが、同じ名前の札にも当たっていた） */
+/* 失敗した箱の札は、試作のまま 10px 下げる（試作では、会話の列の琥珀の行（.warn）の class が fail で、その決まりが状態の fail の札にも当たっていた） */
 .ntag.fail {
   margin-top: 10px;
   overflow-wrap: anywhere;

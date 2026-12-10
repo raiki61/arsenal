@@ -107,7 +107,7 @@ export const disc = (a: { num: string; c: string }) => {
 // 組み直した文: 定義に書いた字はそのまま、値の記号は、その名前の札の下に中身を出す。空の塊は作らない。値の直前の、見出しだけの字は、その値の塊へ移す。
 // 形のある値（data）の塊だけ、色を変える。refs は、その値の塊（飛び先に足す物）と、その記号。
 const parts = (list: Piece[]) => {
-  const box = make("div");
+  const box = make("div", "parts");
   const refs: [string, Element][] = [];
   let lead = "";
   list.forEach((p, i) => {
@@ -202,11 +202,11 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
     case "error":
       return other(make("div", "err", `node failed\n${it.node}: ${it.error}`));
     case "skipped":
-      return other(make("div", "fail", `skipped: ${JSON.stringify(it.cause)}`));
+      return other(make("div", "warn", `skipped: ${JSON.stringify(it.cause)}`));
     case "warning":
-      return other(make("div", "fail", `warning from the provider: ${it.code}: ${it.message}`));
+      return other(make("div", "warn", `warning from the provider: ${it.code}: ${it.message}`));
     case "fail":
-      return other(make("div", "fail", `tool failed: ${it.text}`));
+      return other(make("div", "warn", `tool failed: ${it.text}`));
     case "system": {
       const m = msg("quiet wf", "W", "Workflow", "sent systemPrompt", parts(it.parts).box);
       jump("Sent", "systemPrompt", m);
@@ -257,7 +257,9 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
       const old = all.length > 1 && it.used === false;
       const which = all.length > 1 ? `${nth} of ${all.length}${it.used === undefined ? "" : ` · ${it.used ? "used" : "replaced"}`}` : "";
       const to = old || !delivers(n) ? "" : handed === "" ? " → returned by the workflow" : ` ${handed}`;
-      const m = msg("answer", "AI", "AI", `${[which, count(it.value)].filter((x) => x !== "").join(" · ")}${to}`, value(it.value), { role: old ? ["old", "ANSWER"] : ["ans", "ANSWER"] });
+      const m = msg(old ? "answer old" : "answer", "AI", "AI", `${[which, count(it.value)].filter((x) => x !== "").join(" · ")}${to}`, value(it.value), {
+        role: old ? ["old", "ANSWER"] : ["ans", "ANSWER"],
+      });
       if (old) jump("Answer", `answer ${nth} (replaced)`, m, "old");
       else jump("Answer", "answer", m, "ans");
       return drawn(m);
