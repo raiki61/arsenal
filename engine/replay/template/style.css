@@ -176,15 +176,13 @@ header b {
 }
 #failure {
   grid-column: 1;
-  padding: 5px 20px;
   font-size: var(--text-ui);
   color: var(--red-700);
   background: var(--red-50);
-  border-bottom: 1px solid var(--red-200);
 }
-#failure:empty {
-  padding: 0;
-  border: 0;
+#failure:not(:empty) {
+  padding: 5px 20px;
+  border-bottom: 1px solid var(--red-200);
 }
 #main {
   display: grid;
@@ -497,6 +495,7 @@ button.b:disabled {
   font-weight: 600;
   color: var(--ink);
 }
+/* 文の頭の見出しは、上を空けない。code の中に入った見出し（` の対が、見出しの行をまたいだ物。実際の記録にある）は、頭に来ても空ける */
 .md > .h:first-child {
   margin-top: 0;
 }
@@ -632,12 +631,11 @@ button.b:disabled {
   grid-template-columns: minmax(3ch, max-content) minmax(0, 1fr);
   column-gap: 10px;
   align-items: baseline;
-  padding: 20px 0;
-  border-top: 1px solid var(--line);
+  padding: 6px 0 20px;
 }
-.cards > .card:first-child {
-  padding-top: 6px;
-  border-top: 0;
+.cards > .card + .card {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
 }
 .n {
   min-width: 3ch;
@@ -837,30 +835,10 @@ button.b:disabled {
   font-size: var(--text-note);
   background: var(--c);
 }
+/* 頭の行と本文。カード（AI、サブエージェント、答えの通）の形は、下の「カード」で足す */
 .bub {
-  border-radius: 8px;
   color: var(--body);
-  background: var(--paper);
-  box-shadow:
-    0 1px 3px rgba(var(--shade), 0.08),
-    0 0 0 1px rgba(var(--shade), 0.05);
   overflow-wrap: anywhere;
-}
-.msg.wf .bub {
-  border-radius: 12px;
-  font-size: var(--text-sent);
-  line-height: 1.7;
-  background: none;
-  box-shadow: none;
-}
-.msg.answer .bub {
-  box-shadow:
-    inset 3px 0 0 var(--emerald-500),
-    0 1px 3px rgba(var(--shade), 0.08),
-    0 0 0 1px rgba(var(--shade), 0.05);
-}
-.msg.answer:has(.role.old) .bub {
-  box-shadow: 0 0 0 1px rgba(var(--shade), 0.06);
 }
 .who {
   position: sticky;
@@ -870,26 +848,10 @@ button.b:disabled {
   align-items: center;
   gap: 8px;
   padding: 7px 16px;
-  border-radius: 8px 8px 0 0;
   font-size: var(--text-ui);
   letter-spacing: 0.2px;
   color: var(--muted);
   background: var(--paper);
-  box-shadow:
-    0 1px 0 var(--line),
-    0 8px 10px -8px rgba(var(--shade), 0.18);
-}
-.msg.out .who,
-.msg.in .who,
-.msg.answer .who {
-  box-shadow: 0 1px 0 var(--line);
-}
-.msg.wf .who {
-  margin-bottom: 8px;
-  padding: 7px 16px 5px 2px;
-  border-radius: 0;
-  text-align: right;
-  background: var(--bg);
   box-shadow: 0 1px 0 var(--line);
 }
 .ttl {
@@ -931,6 +893,62 @@ button.b:disabled {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.body {
+  font-size: var(--text-read);
+  line-height: 1.8;
+}
+/* ワークフローが送った文: カードにせず、頭の行は右に寄せた帯、本文は送った文の塊を縦に並べる */
+.msg.wf .bub {
+  border-radius: 12px;
+  font-size: var(--text-sent);
+  line-height: 1.7;
+}
+.msg.wf .who {
+  margin-bottom: 8px;
+  padding: 7px 16px 5px 2px;
+  text-align: right;
+  background: var(--bg);
+}
+.msg.wf .body > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* カード: 白い地に影。文は読む幅に収める（答えは、形のある値を広く見せるので収めない）。AI の言った事だけ、頭の行の下に影を落とす */
+.msg:not(.wf) .bub {
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow:
+    0 1px 3px rgba(var(--shade), 0.08),
+    0 0 0 1px rgba(var(--shade), 0.05);
+}
+.msg:not(.wf) .who {
+  border-radius: 8px 8px 0 0;
+}
+.msg:not(.wf) .body {
+  padding: 12px 16px 14px;
+}
+.msg:not(.wf, .answer) .body {
+  max-width: var(--measure);
+}
+.msg.me .who {
+  box-shadow:
+    0 1px 0 var(--line),
+    0 8px 10px -8px rgba(var(--shade), 0.18);
+}
+/* 答え: 左の縁を緑にする。使わなかった答えは、縁を付けず、字を灰にする */
+.msg.answer .bub {
+  box-shadow:
+    inset 3px 0 0 var(--emerald-500),
+    0 1px 3px rgba(var(--shade), 0.08),
+    0 0 0 1px rgba(var(--shade), 0.05);
+}
+.msg.answer:has(.role.old) .bub {
+  box-shadow: 0 0 0 1px rgba(var(--shade), 0.06);
+}
+.msg.answer:has(.role.old) .body {
+  color: var(--muted);
+}
 @container (max-width: 620px) {
   .who {
     flex-wrap: wrap;
@@ -947,31 +965,7 @@ button.b:disabled {
   .who .meta {
     flex-basis: 100%;
     order: 9;
-    padding-left: 0;
   }
-}
-.body {
-  max-width: var(--measure);
-  padding: 12px 16px 14px;
-}
-.bub .body {
-  font-size: var(--text-read);
-  line-height: 1.8;
-}
-.msg.wf .body {
-  max-width: none;
-  padding: 0;
-}
-.msg.wf .body > div {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.msg.answer .body {
-  max-width: none;
-}
-.msg.answer:has(.role.old) .body {
-  color: var(--muted);
 }
 /* 送った文の塊。値の記号の札（.ph）は右に浮かせ、形のある値の塊（data）は琥珀にする */
 .part {
@@ -1171,11 +1165,9 @@ footer {
   font-weight: 700;
   fill: var(--state-ink, var(--muted));
 }
-.pill.wait {
+/* 待っている間は、入力が 1 つでも届くまで出さない */
+.pill.wait:not(.got) {
   display: none;
-}
-.pill.wait.got {
-  display: inline;
 }
 .pill.skip text {
   fill: var(--faint);
