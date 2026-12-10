@@ -142,6 +142,9 @@ test("記録から分からない物は、空や「使わなかった」にせ�
   expect(twice?.map((item) => "used" in item)).toEqual([false, false]);
   const none = await play(run({ nodes: [] }), rows([]));
   expect(none.steps[0]?.items).toEqual([{ t: 1000, k: "out", missing: true }]);
+  // スクリプトの出力は、値の記号と同じ決まりで、物か並びだけを形のある値にし、JSON の単独の値（数など）は文のまま
+  const scalar = await play(run({ nodes: [{ nodeId: "collect", output: { text: "42" } }] }), rows([]));
+  expect(scalar.steps[0]?.items).toEqual([{ t: 1000, k: "out", text: "42" }]);
 });
 
 test("取り込んだステップは、返すノードが済んだときに済み、返すノードが飛ばされたら飛ばしになる", async () => {
