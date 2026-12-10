@@ -1,10 +1,10 @@
-# 道具を呼べなかった回は、指摘が 0 件に見えるが、止めるかを決める所で失敗させる。収まったと読み違えないため。
+# 道具を呼べなかった回は、指摘が 0 件に見えるが、集計で失敗させる。収まったと読み違えないため。
 collect: { diff_path: /artifacts/collect/change.diff }
 fix__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-fix__run: { status: tool-not-called, reason: "stub reason", findings: [], fixed: [] }
+fix__run: { status: tool-not-called, reason: "stub reason", findings: [], core_substantive: 0, fixed: [] }
 gate: { command: "stub" }
 fixture:
   expect: failed
-  fail-node: [settle, rounds]
+  fail-node: report
   inputs: { gate: "true" }
 exec-code: true

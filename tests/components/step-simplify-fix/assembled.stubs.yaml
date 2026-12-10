@@ -1,5 +1,5 @@
 # つなぐコードを実際に動かし、部品の文が AI のノードのプロンプトに届く。見出しの確かめは、このステップの手順で代表させる。AI のノードだけを差し替える。
-run: { status: done, reason: "", findings: [], fixed: [] }
+run: { status: done, reason: "", findings: [], core_substantive: 0, fixed: [] }
 fixture:
   expect: completed
   reached: [assemble, run]

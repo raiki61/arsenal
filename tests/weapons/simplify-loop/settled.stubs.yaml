@@ -1,11 +1,11 @@
-# 指摘がささいな物だけの回で、止めるかを決めるスクリプトが止めると決め（trivial）、直すステップの回ごとの出力が札で集まって、集計に届く。
-# 止める決め方と集計だけを動かし、ほかは差し替える。何回まわるかは、答えの例では確かめられない（Archon の dry run は until_bash を動かさず、1 回で抜けたとみなす）。前の回と比べる決め方は、スクリプトのテストが確かめる。
+# 指摘がささいな物だけの回で、実のある指摘が中心に無いので繰り返しを抜け、直すステップの回ごとの出力が札で集まって、集計に届く。
+# 集計だけを動かし、ほかは差し替える。何回まわるかは、答えの例では確かめられない（Archon の dry run は until_bash を動かさず、1 回で抜けたとみなす）。止まった訳の決め方は、スクリプトのテストが確かめる。
 collect: { diff_path: /artifacts/collect/change.diff }
 fix__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-fix__run: { status: done, reason: "", findings: [{ path: a.ts, place: edge, weight: trivial, problem: "stub" }], fixed: ["a.ts: stub fix"] }
+fix__run: { status: done, reason: "", findings: [{ path: a.ts, place: edge, weight: trivial, problem: "stub" }], core_substantive: 0, fixed: ["a.ts: stub fix"] }
 gate: { command: "stub" }
 fixture:
   expect: completed
   inputs: { gate: "true" }
-  reached: [collect, fix__assemble, fix__run, gate, settle, report]
+  reached: [collect, fix__assemble, fix__run, gate, report]
 exec-code: true

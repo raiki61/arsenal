@@ -43,6 +43,7 @@ simplify-round:
       enum: [done, tool-not-called]
       description: "done when the skill looked at the change; tool-not-called when it could not be called. Nothing is fixed then."
     reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
+    # core_substantive は findings から数えられるが、繰り返しの止める条件（until_bash）が 1 つの値で読めるように、別に返させる。
     findings:
       type: array
       description: "Every finding of the skill in this round, fixed or not. An empty array when it found nothing."
@@ -59,8 +60,9 @@ simplify-round:
           weight: { type: string, enum: [substantive, trivial], description: "substantive when leaving it makes a difference to readers or behavior; trivial otherwise." }
           problem: { type: string, pattern: "^[^\\n]*$", description: "What the finding says, in one English line." }
         required: [path, place, weight, problem]
+    core_substantive: { type: integer, minimum: 0, description: "How many of the findings above are substantive and on the core. 0 when none is." }
     fixed:
       type: array
       description: "One entry per changed file: the path relative to the repository root and what was changed, in one English line. Empty when nothing was changed."
       items: { type: string, pattern: "^[^\\n]*$" }
-  required: [status, reason, findings, fixed]
+  required: [status, reason, findings, core_substantive, fixed]

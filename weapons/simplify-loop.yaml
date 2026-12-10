@@ -1,11 +1,12 @@
 # ワークフロー「簡素化を繰り返す」。変更に簡素化の道具をかけて、採った指摘を直すのを、指摘がささいな物だけになるか、指摘の場所が変更の中心から端へ移るまで繰り返す。
-# 1 回 = 差分を集める → 直す → 対象のリポジトリの検査（ゲート）→ 止めるかを決める。止める訳は、数だけでなく、前の回と比べた指摘の場所でも決める（オーナーの判断）。回ごとに、差分を集め直し、直すステップは新しい会話で始まる。前の回の経緯は渡さない（開発ルール 3.2）。
+# 1 回 = 差分を集める → 直す → 対象のリポジトリの検査（ゲート）。止めるのは、変更の中心に当たった実のある指摘が 0 になった回である（オーナーの判断）。
+# これで、指摘がささいな物だけになった回と、実のある指摘が端にしか無くなった回の両方で止まる。前の回と比べるスクリプトを置く形より軽いので、こちらを採った（1 回目から端だけの回でも止まる点だけが違う）。回ごとに、差分を集め直し、直すステップは新しい会話で始まる。前の回の経緯は渡さない（開発ルール 3.2）。
 # 入力は作業ツリーの変更と、検査のコマンドだけで、単独で起動できる（開発ルール 3.4）。外へ出す操作も、commit もしない（開発ルール 3.5。commit しない訳は、方式設計書の 5.1）。
 # 繰り返しは loop_group で書き、中でステップを include: する（開発ルール 3.4）。
 name: simplify-loop
 description: >-
   Run the bundled simplify skill on the change of the current branch and let it fix what it takes,
-  again and again until a round finds only trivial problems, or its substantive problems have all moved from the core of the change to its edge, up to 3 rounds.
+  again and again until a round finds no substantive problem on the core of the change (only trivial ones, or substantive ones only on its edge), up to 3 rounds.
   Runs the target repository's own checks after each round and fails when they fail.
   Writes to the working tree and commits nothing; the fixes stay as uncommitted changes.
   Returns, per round, each finding's file, place (core or edge) and weight (substantive or trivial) with their counts and what was fixed,
@@ -22,10 +23,10 @@ nodes:
       # 上限は、上の止める訳がどちらも出ないときの保険である。3 回にした訳: 1 回目で採った指摘を直し、2 回目で直しが新しく生んだ指摘を直し、3 回目で収まったかを見る。
       # 3 回目でも中心に実のある指摘が出るなら、同じ所を言い換えて直し続けている見込みが高く、回を足すより人が見るほうが早い。上限で止まった回数が積もったら見直す。
       max_iterations: 3
-      # 上限に届くのも、終わり方の 1 つにする。そのときは最後の回の settle の why が空なので、集計が limit とする。
+      # 上限に届くのも、終わり方の 1 つにする。止まった訳は、集計のスクリプトが、最後の回の指摘から決める。
       on_exhausted: complete
       fresh_context: true
-      until_bash: 'stop=$settle.output.stop; [ "$stop" = true ]'
+      until_bash: 'n=$fix.output.core_substantive; [ "$n" = 0 ]'
       nodes:
         - id: collect
           script: collect
@@ -45,18 +46,6 @@ nodes:
           depends_on: [fix]
           with: { command: $INPUTS.gate }
           output_format: { type: object, properties: { command: { type: string } }, required: [command] }
-        # 前の回の出力は、$LOOP_PREV で、字として渡る（1 回目は空）。
-        - id: settle
-          script: settle
-          runtime: bun
-          depends_on: [gate]
-          with: { current: $fix.output, previous: $LOOP_PREV.fix.output }
-          output_format:
-            type: object
-            properties:
-              stop: { type: boolean }
-              why: { type: string, enum: [trivial, edge, ""] }
-            required: [stop, why]
 
   - id: report
     script: tally-rounds
@@ -65,7 +54,6 @@ nodes:
     # 直すステップの全部の回の出力を、札で集めて受け取る（Archon の文書の「Binding every output of a type」）。$rounds.output は最後の回の物だけなので。
     with:
       rounds: { outputs: simplify-round }
-      why: $rounds.output.why
     output_format:
       type: object
       properties:
@@ -73,7 +61,7 @@ nodes:
           {
             type: string,
             enum: [trivial, edge, limit],
-            description: "trivial when the last round found only trivial problems; edge when its substantive problems all moved from the core to the edge; limit when the rounds ran out.",
+            description: "trivial when the last round found only trivial problems; edge when its substantive problems were only on the edge of the change; limit when the rounds ran out.",
           }
         rounds:
           type: array
