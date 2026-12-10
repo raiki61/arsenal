@@ -6,7 +6,7 @@
 // 文は切らない。記録の側で切れている物（Archon が出力の印 outputTruncated を立てた物）は、そのまま出して、切れていると印を付ける。
 // AI に実際に渡った文は、Archon の記録に残らないので、図が付けた文の記号に、実行の記録の値を入れて組み直す（組み直した物だと、ページに出す）。渡されなかった入力は、定義の既定の値（default）を入れる。
 // 記録から分からない物（値の無い記号、記録に無い出力、どの答えを使ったか）は、空や「使わなかった」にせず、分からないと印を付ける。
-// 止める所: 定義に workflow: のノードがある（記録を読む前に止める。loop_group: のノードは、図が組めないので、その前に図を組む所で止まる）、記録の行が繰り返しか fan-out の中の物（loopPath、fanOutPath）、記録のノードが今の定義に無い、
+// 止める所: 定義に workflow: のノードがある（図の枠（figure.frames）で、記録を並べる前に止める。loop_group: のノードは、図が組めないので、その前に図を組む所で止まる）、記録の行が繰り返しか fan-out の中の物（loopPath、fanOutPath）、記録のノードが今の定義に無い、
 // 済んだ実行で、定義のノードが記録に無い（どちらも、定義が実行の後で変わった）。扱えない実行を、いつどう見せるかは、方式設計書の「決めていない事項」にある。
 // 止めるときの文は英語にする（再生を使う人の画面に出る。開発ルールの「定義に書くこと」）。
 // 入れた日: 2026-12-10
@@ -168,10 +168,14 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   let total = 0;
   let cost: number | undefined;
   let failure: string | undefined;
-  const named = new Set<Step>(); // 記録の行が名指した箱
+  const named = new Set<Step>(); // 記録（行か、実行の要約のノード）が名指した箱
   const calls = new Map<string, string[]>(); // 記録のノードごとの、動いているサブエージェント（頼みの呼び出しの id）
   const sole = new Set<string>(); // 返るまで、頼んだ AI が待つサブエージェント。その間のツールの呼び出しは、そのサブエージェントの物
   const starts = new Map<string, number>();
+  for (const node of run.nodes) {
+    const at = owner.get(node.nodeId);
+    if (at !== undefined) named.add(at.step);
+  }
   for (const row of rows) {
     const t = Date.parse(row.ts) - start;
     total = Math.max(total, t);
@@ -227,9 +231,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   }
   // 済んだ実行では、定義のノードはどれも、動いたか飛ばされたかで記録に残る。どちらにも無いノードは、実行の後で足された物
   if (run.status === "completed")
-    for (const step of steps)
-      if (!named.has(step) && !run.nodes.some((n) => owner.get(n.nodeId)?.step === step))
-        throw new Error(`the current definition (${file}) has node ${step.id}, which the run's records do not name; ${changedAfter}`);
+    for (const step of steps) if (!named.has(step)) throw new Error(`the current definition (${file}) has node ${step.id}, which the run's records do not name; ${changedAfter}`);
 
   // AI のツールの出来事 1 つを、箱の出来事にする。ツールの名前と引数は、AI ごとの読み替え（claude）を通して読む。
   function event(path: string, e: Record<string, unknown>, t: number, items: Item[]) {

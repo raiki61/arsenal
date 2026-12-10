@@ -68,8 +68,8 @@ export function player(): void {
   // ---- ステップの、画面の上の状態 ----
   type Mode = "wait" | "run" | "done" | "fail" | "skip";
   type View = Step & {
-    fig?: { box: { x: number; y: number; w: number; h: number }; veil: Element; glow: Element; pill: Element; pillBox: Element; pillText: Element }; // 図の上の部品。図に箱の無いステップには無い
-    tag?: HTMLElement; // 縮めたときに箱に重ねる名前の札
+    fig: { box: Placed["boxes"][number]; veil: Element; glow: Element; pill: Element; pillBox: Element; pillText: Element }; // 図の上の部品
+    tag: HTMLElement; // 縮めたときに箱に重ねる名前の札
     row: HTMLElement;
     bar?: HTMLElement;
     seen: Item[];
@@ -79,7 +79,35 @@ export function player(): void {
     asks: Extract<Item, { k: "ask" }>[];
     doneAt?: number; // Follow が、このステップの済んだのを見た実時間。0 は、答えを見せて止まらない（読み手が済んだ後へ飛んだ）
   };
-  const steps: View[] = TL.steps.map((s) => ({ ...s, row: make("div"), seen: [], line: "", answered: false, mode: "wait", asks: s.items.filter((it) => it.k === "ask") }));
+  // 図: 箱の位置はデータから引き、状態の層を、図の上に重ねる
+  const boxes = new Map(DATA.figure.boxes.map((b) => [b.id, b]));
+  const steps: View[] = TL.steps.map((s) => {
+    const b = boxes.get(s.id);
+    if (b === undefined) throw new Error(`replay: the box of ${s.id} is missing`);
+    const box = { x: b.x, y: b.y, width: b.w, height: b.h, rx: 14 };
+    const veil = shape("rect", { ...box, class: "veil" }, over);
+    const glow = shape("rect", { ...box, class: "glow" }, over);
+    const pill = shape("g", { class: "pill" }, over);
+    const fig = { box: b, veil, glow, pill, pillBox: shape("rect", { height: 22, rx: 11 }, pill), pillText: shape("text", { y: 15.5, "text-anchor": "middle" }, pill) };
+    const hit = shape("rect", { ...box, class: "hit" }, over);
+    shape("title", {}, hit).textContent = s.id;
+    const tag = make("div", "ntag");
+    tag.title = s.id;
+    tag.append(make("b", "", s.id), make("small"));
+    stage.append(tag);
+    const n: View = { ...s, fig, tag, row: make("div"), seen: [], line: "", answered: false, mode: "wait", asks: s.items.filter((it) => it.k === "ask") };
+    hit.addEventListener("click", () => {
+      if (!moved) pick(n);
+    });
+    hit.addEventListener("mouseenter", () => hovering(n));
+    hit.addEventListener("mouseleave", () => hovering(null));
+    tag.onclick = () => {
+      if (!moved) pick(n);
+    };
+    tag.onmouseenter = () => hovering(n);
+    tag.onmouseleave = () => hovering(null);
+    return n;
+  });
   const byId = new Map(steps.map((s) => [s.id, s]));
   const receivers = (n: View) => steps.filter((m) => m.deps.includes(n.id));
   // 失敗したステップは、何も渡していない（渡した先を書かず、入力が届いた数に数えず、線の上も渡らない）
@@ -87,24 +115,6 @@ export function player(): void {
   const SPOKEN = new Set(["say", "reply", "ask", "skill", "answer", "out", "prompt", "system", "error"]);
   let moved = false;
   let hover: View | null = null; // 一覧の行か図の点の上にマウスがあるステップ。行と点の両方を光らせる
-
-  // ---- 図: 箱の位置はデータから引き、状態の層を、図の上に重ねる ----
-  for (const b of DATA.figure.boxes) {
-    const n = byId.get(b.id);
-    if (n === undefined) continue;
-    const box = { x: b.x, y: b.y, width: b.w, height: b.h, rx: 14 };
-    const veil = shape("rect", { ...box, class: "veil" }, over);
-    const glow = shape("rect", { ...box, class: "glow" }, over);
-    const pill = shape("g", { class: "pill" }, over);
-    n.fig = { box: b, veil, glow, pill, pillBox: shape("rect", { height: 22, rx: 11 }, pill), pillText: shape("text", { y: 15.5, "text-anchor": "middle" }, pill) };
-    const hit = shape("rect", { ...box, class: "hit" }, over);
-    shape("title", {}, hit).textContent = n.id;
-    hit.addEventListener("click", () => {
-      if (!moved) pick(n);
-    });
-    hit.addEventListener("mouseenter", () => hovering(n));
-    hit.addEventListener("mouseleave", () => hovering(null));
-  }
 
   // ---- 文 ----
   const reveal = (node: Element) => {
@@ -725,7 +735,6 @@ export function player(): void {
                 .map((x) => x.replace(/ /g, "\u00a0"))
                 .join(" · ");
       if (state !== undefined) state.textContent = n.mode === "wait" ? "" : stateText(n);
-      if (n.fig === undefined) continue;
       const { veil, glow, pill, pillText } = n.fig;
       veil.classList.toggle("off", n.mode !== "wait" && n.mode !== "skip");
       glow.setAttribute("class", `glow ${n.mode === "wait" ? "" : n.mode}${n === shown ? " sel" : ""}${n === hover ? " hot" : ""}`);
@@ -953,19 +962,7 @@ export function player(): void {
     stage.classList.toggle("far", k < FAR.scale);
     const dots = stage.classList.contains("dots");
     for (const n of steps) {
-      if (n.fig === undefined) continue;
       const { box, pill, pillBox, pillText } = n.fig;
-      if (n.tag === undefined) {
-        n.tag = make("div", "ntag");
-        n.tag.title = n.id;
-        n.tag.append(make("b", "", n.id), make("small"));
-        n.tag.onclick = () => {
-          if (!moved) pick(n);
-        };
-        n.tag.onmouseenter = () => hovering(n);
-        n.tag.onmouseleave = () => hovering(null);
-        stage.append(n.tag);
-      }
       // 札の中には、済んでいなければ、図の札と同じ字（経過の時間か、届いた入力の数）を出す
       const [x, y, w, h] = [ox + (box.x - VB.x) * k, oy + (box.y - VB.y) * k, box.w * k, box.h * k];
       const fill = w >= FAR.fillPx && !dots;
@@ -984,12 +981,12 @@ export function player(): void {
   }
   // 点だけの図で、選んだステップの点に名前を添える。上、右、左、下の順に、ほかの点を覆わない最初の所に置き、図の枠の内へ押し戻す
   function nameDot() {
-    const name = shown?.tag?.firstElementChild;
-    if (shown?.fig === undefined || !(name instanceof HTMLElement)) return;
-    const at = (b: { x: number; y: number; w: number; h: number }) => ({ x: ox + (b.x - VB.x + b.w / 2) * k, y: oy + (b.y - VB.y + b.h / 2) * k });
+    const name = shown?.tag.firstElementChild;
+    if (shown === null || !(name instanceof HTMLElement)) return;
+    const at = (b: Placed["boxes"][number]) => ({ x: ox + (b.x - VB.x + b.w / 2) * k, y: oy + (b.y - VB.y + b.h / 2) * k });
     const c = at(shown.fig.box);
     const [w, h] = [name.offsetWidth, name.offsetHeight];
-    const others = steps.flatMap((n) => (n === shown || n.fig === undefined ? [] : [at(n.fig.box)]));
+    const others = steps.flatMap((n) => (n === shown ? [] : [at(n.fig.box)]));
     const covers = (x: number, y: number) => others.some((o) => x < o.x + DOT + 2 && o.x - DOT < x + w + 2 && y < o.y + DOT + 2 && o.y - DOT < y + h + 2);
     const inside = ([x, y]: number[]) => [Math.min(Math.max(x ?? 0, 2), stage.clientWidth - w - 2), Math.min(Math.max(y ?? 0, 1), stage.clientHeight - h - 1)];
     const ways = [
@@ -1017,7 +1014,7 @@ export function player(): void {
     place();
     if (k >= FAR.scale) return;
     const box = stage.getBoundingClientRect();
-    const rs = steps.flatMap((n) => (n.tag === undefined ? [] : [n.tag.getBoundingClientRect()]));
+    const rs = steps.map((n) => n.tag.getBoundingClientRect());
     const near = (a: DOMRect, b: DOMRect) => a.left < b.right + 2 && b.left < a.right + 2 && a.top < b.bottom + 2 && b.top < a.bottom + 2;
     if (rs.some((a, i) => a.left < box.left || a.right > box.right || rs.slice(i + 1).some((b) => near(a, b)))) {
       stage.classList.add("dots");
