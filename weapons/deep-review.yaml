@@ -9,6 +9,7 @@ description: >-
   Review the change on the current branch with several lenses in parallel
   (the repository's own rules, defects, simplification, security, silent failures, type design)
   and group the findings by root cause, dropping the findings shown to be wrong.
+  Use it when asked to review the change with arsenal (for example 「arsenal で、この変更をレビューして」), or when deep-review is named.
   Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look.
   Needs the pr-review-toolkit plugin.
   Returns the judged units (label, ways to fix, questions) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>.

@@ -4,6 +4,8 @@
 
 ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更をレビューして、指摘を原因ごとにまとめる）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。`materials/` の Markdown）。
 
+いま対応している AI のツールは、Claude Code だけである。ワークフローの中の AI は Archon の Claude 用のプロバイダー（Claude Code を呼ぶ）で動き、レビューの観点の一部は Claude Code に同梱のスキル（`simplify`、`security-review`）とほかの人の Claude Code のプラグイン（`pr-review-toolkit`）に乗り、会話からの入口も Claude Code のスキルとプラグインである。Codex などほかの AI のツール向けの物は無い（Claude Code に頼る所の一覧は、[方式設計書](docs/design.md) の 2.8）。
+
 ワークフローを読んだり足したりするときに触るのは、次の置き場である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
 
 - `weapons/`: ワークフロー（ノードのつながりは、`bun run --cwd dev fix` で作る流れの図（`docs/flows/<名前>.svg`。AI に渡る文まで見るなら、同じ名前の `.html`）で見る。作り方は [流れの図](docs/flows/README.md)）
@@ -50,13 +52,13 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
    claude plugin install arsenal --marketplace raiki61/arsenal
    ```
 
-2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「arsenal で、この変更をレビューして」。「arsenal で」を付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](docs/trials.md) の検証 23）。レビューするのは、いまのブランチが基準のブランチ（比べる元のブランチ。Archon が、リモート `origin` の既定のブランチ（`origin` の `HEAD` の指す先。ふつうは `main`）にする）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。そのため、`origin` があり、その `HEAD` が実在するブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。レビューは、目を 6 つ並べるワークフローで動くので重い。記録の実測では、12 回で 5.5〜21 分、3.8〜37 ドル（中央は約 14 分・約 18 ドル）で、変更が大きいほど伸びる。
+2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「arsenal で、この変更をレビューして」（名前で呼ぶなら `/arsenal:deep-review`）。「arsenal で」を付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](docs/trials.md) の検証 23）。レビューするのは、いまのブランチが基準のブランチ（比べる元のブランチ。Archon が、リモート `origin` の既定のブランチ（`origin` の `HEAD` の指す先。ふつうは `main`）にする）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。そのため、`origin` があり、その `HEAD` が実在するブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。レビューは、目を 6 つ並べるワークフローで動くので重い。記録の実測では、このワークフローを 12 回動かして 5.5〜21 分、3.8〜37 ドル（中央は約 14 分・約 18 ドル）で、変更が大きいほど伸びる。
 
-会話からの入口は、スキル `run-workflow`（`skills/run-workflow/SKILL.md`）である。会話から使うには、会話から打つコマンドに認証が届く必要がある。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、届かない。届く形は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。届く仕組みが無ければ、下の「会話を使わずに動かす」で動かす。初めて使うときは、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）の導入（`provider add claude`）も、スキルが打つ。
+会話からの入口は、ワークフローと同じ名前のスキルである（例: `/arsenal:deep-review`）。会話で頼むと、頼み方に合うスキルを会話の AI が選ぶ。名前を打って呼んでもよい。どのスキルも、ワークフローの定義の説明と、共通の手順（`skills/run-workflow/SKILL.md`。スキルの一覧には出ない）から作ってある。会話から使うには、会話から打つコマンドに認証が届く必要がある。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、届かない。届く形は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。届く仕組みが無ければ、下の「会話を使わずに動かす」で動かす。初めて使うときは、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）の導入（`provider add claude`）も、スキルが打つ。スキルは、起動した後、終わりを裏で待つ（Claude Code の Bash のツールの裏の実行）。待つ間も、同じ会話でほかの事を頼め、終わるか質問で止まると、会話の AI が結果か質問を返す。
 
 新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で Archon も入れ直す。
 
-起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。ワークフローは、push、PR の作成、コメントの投稿をしない。対象のリポジトリのファイルを書き換えるのは、定義の `description` に「Writes to the working tree」と書いた物だけで、書き換えた所は commit せずに作業ツリーに残す（何を見てから取り込むかは、使う人が決める）。ほかのワークフローは、読むだけである。ただし、変更をレビューするワークフローのセキュリティの目は、道具が差分を集めるために、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく形である（守られない物と訳は、[方式設計書](docs/design.md) の 2.8）。
+起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。ワークフローは、push、PR の作成、コメントの投稿をしない。対象のリポジトリのファイルを書き換えるのは、定義の `description` で、作業ツリーのファイルを書き換えると書いた物だけで、書き換えた所は commit せずに作業ツリーに残す（何を見てから取り込むかは、使う人が決める）。ほかのワークフローは、読むだけである。ただし、変更をレビューするワークフロー（`deep-review`）が並べる 6 つの目（観点ごとのレビュー）のうち、セキュリティの目だけは、コマンドを実行する道具を持ち、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく形である（守られない物と訳は、[方式設計書](docs/design.md) の 2.8）。
 
 ### 会話を使わずに動かす
 
@@ -98,7 +100,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 1. 部品を足す。AI に渡す文を、`materials/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
 2. ステップを足す。AI に 1 回仕事をさせる単位（`components/step-<名前>.yaml`）と、その答えの例（`tests/components/step-<名前>/assembled.stubs.yaml`）を、`bun run --cwd dev new-step step-<名前>` で作る。形は決まっているので、人が書く所（説明の文、並べる部品、`model`、`allowed_tools`、`output_format`）だけが `TODO` や空の値になっていて、その場所の一覧は、作られた各ファイルの 1 行目のコメントにある。そこを埋める（書き方は組み立ての仕様の 2 章。埋めた例は `components/` の今あるステップ）。`output_format` を埋めたら、答えの例（`assembled.stubs.yaml`）の `run:` の行（AI の答えの代わりの値）も、`output_format` に書いた項目の形の値に直す（例: 項目が `findings` の並びなら `run: { findings: [] }`。直さないと `workflow-test` が失敗する）。新しいモデルの別名が要るときは、`aliases.yaml` に、今ある別名の行を写して足す（`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない。[検証記録](docs/trials.md) の検証 13）。
-3. ワークフローを足す。`weapons/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。今あるワークフローを写して直す（組み立ての仕様の 5 章）。流れの図は、`bun run --cwd dev fix` が作る（手で描かない）。AI を呼ばない処理（差分を集める、合否を判定する）は、`scripts/<名前>.ts` に書き、`script: <名前>` で呼ぶ。そのテストは、スクリプトの隣に置く（`scripts/<名前>.test.ts`）。
+3. ワークフローを足す。`weapons/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。今あるワークフローを写して直す（組み立ての仕様の 5 章）。流れの図は、`bun run --cwd dev fix` が作る（手で描かない）。AI を呼ばない処理（差分を集める、合否を判定する）は、`scripts/<名前>.ts` に書き、`script: <名前>` で呼ぶ。そのテストは、スクリプトの隣に置く（`scripts/<名前>.test.ts`）。会話からの入口のスキル（`skills/<名前>/SKILL.md`）は、下の `fix` が定義から作るので、手で書かない。
 4. ワークフローの答えの例を足す。AI の答えの代わりの値を、`tests/weapons/<名前>/` に置く。`tests/weapons/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章。ステップの答えの例は、手順 2 で作ってある）。
 
 書く場所と書き方が、上の手順と仕様に無いときは、[方式設計書](docs/design.md) の「設計の考え方」で決める。決められないときは、近い所に置かずに止める。
