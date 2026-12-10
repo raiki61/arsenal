@@ -33,7 +33,7 @@ inputs:
     description: "Shell command that runs the target repository's own checks, run from the repository root after each round, such as 'bun run check'."
 returns: report
 nodes:
-  # 守る所の状態を、始めに 1 回取る。paths は開発ルール 5.1 が言う人が保守する所（方式設計書の「用語」の置き場と、engine/）、
+  # 守る所の状態を、始めに 1 回取る。paths は開発ルール 5.1 が言う人が保守する所（用語集の置き場と、engine/）、
   # marker は arsenal の起動スクリプト（arsenal だけが持つ、ただ 1 つの入口。起動スクリプトの仕様の 2 章）。回の中の確かめは、ここが返す paths と marker を使う。
   - id: guard-before
     script: guard-paths

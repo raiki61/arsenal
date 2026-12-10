@@ -1,4 +1,4 @@
-// 起動のときの展開。人が見る置き場から、Archon が読める平らなパックを作る。置き場は写し、Archon に渡す設定は 2 つのファイルの字をつなげる。
+// 起動のときの展開。人が見る置き場から、Archon が読める平らなパックを作る。置き場は写し、Archon に渡す設定は 2 つのファイルの字をつなげる。読むのは置き場と engine/assemble/、engine/launch/archon-config.yaml、書くのは展開先だけ。
 // 対応、止める場合、展開先の名前、作り方と消し方の理由は、docs/specs/launch.md の 3 章が正本。
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
@@ -10,7 +10,7 @@ const byPath = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 :
 // ワークフロー、ステップ、部品の置き場のフォルダの名前（tests/ の下の答えの例のフォルダも同じ名前）。検査とひな形もここから引く。
 // 展開先の部品のフォルダも、同じ名前にする。展開先で単独で動くつなぐコード（engine/assemble/）だけは、その名前を字で持つ。
 export const PLACE = { workflow: "weapons", step: "components", material: "materials" } as const;
-// 部品の種類のフォルダと、その日本語の呼び方。この並びが正本である（種類ごとに何を書くかは、方式設計書の「用語」の部品）。
+// 部品の種類のフォルダと、その日本語の呼び方。この並びが正本である（種類ごとに何を書くかは、用語集の部品）。
 export const KINDS = { personas: "役", knowledge: "知識", policies: "方針", instructions: "手順", "runtime-notes": "実行環境の注意" } as const;
 export const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名前の決まり（英小文字、数字、ハイフン）。ひな形（engine/scaffold/）も使う
 
