@@ -45,9 +45,35 @@ nodes:
     # key と questions は、回をまたいで同じ原因と同じ問いを突き合わせられる形で返させる（方式設計書の 5.1）。
     # questions は、人への質問を wait: だけで出す決まり（開発ルール 5.3）の例外である。このステップは人に聞かずに並べるだけで、聞くのはこのステップの外である。
     # roots は、1 回目は空で返させ、続きの問いで埋めさせる。形は followup と同じ 1 つにする（&judged。違うと followup が run の会話をキャッシュから読めない。検証 29）。
+    # why_many（ユニットが多い訳と、苦しい所）も、続きの問いで、根を並べた後に埋めさせる。根とユニットと指摘が揃ってから、どこから湧いたかを見るため。
+    # 欄の先頭に置くのは、読む人が、直しの一覧より先に受け取るため。
+    # 足した訳: 判定は、指摘を束ねて根と一撃を返すだけで、数が多いことを、変更の作りかレビューを疑う合図として返していなかった。PR #82 の最初の版に指摘 121 件・ユニット 19 が返り（実行 72f4f84e）、必須を直して約 950 行に膨らんだ後、丸ごと消す目が目的の外に足した層と返した（実行 6913dcb6）。
+    # 線（ユニット 15 以上。部品 knowledge/judging の「ユニットが多いとき」）の元: 2026-12-09〜10 の、この判定と前の名前の判定の完了した実行 36 回で、判定の後のユニットは 4〜12 と 15〜52 に分かれ、13 と 14 は無かった。12 以下は、足した行が 291 行までの変更だけだった。
+    # 指摘の数そのものを線にしない訳: 同じ 36 回で、ユニット 1 つあたりの指摘は 2.0〜7.0 件で、足した行が 50 行の変更にも 49 件出た。指摘の数は、変更より目の数と細かさを映す。
+    # 見直す条件: 記録はほぼ effort high の物である。モデルか effort を替えて、少ない変更でもユニットが 15 以上になるか、多い変更でも 15 を下回るようになったら、線を記録から引き直す。
     output_format: &judged
       type: object
       properties:
+        why_many:
+          type: array
+          description: "多い訳: why the units are many and where the change strains, one entry per reason. Empty in the first answer and when the units are not many; filled when asked to look again from one level up."
+          items:
+            type: object
+            properties:
+              side:
+                type: string
+                enum: [design, review, scope]
+                description: "design: 変更の設計; review: レビュー; scope: 変更の範囲."
+              why: { type: string, pattern: "^[^\\n]*$", description: "Why this makes the units many, in one English sentence, with the counts that show it." }
+              strain:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "苦しい所, in one English sentence: for design and scope, the part of the change (path or mechanism) the units gather around and what it strains against; for review, which lenses say what, and how."
+              units:
+                type: array
+                description: "The keys of the units this reason explains."
+                items: { type: string, pattern: "^[^\\n]*$" }
+            required: [side, why, strain, units]
         purpose:
           type: string
           enum: [read, missing, unreadable]
@@ -181,7 +207,7 @@ nodes:
               finding: { type: object, description: "The finding as it came in, unchanged." }
               why: { type: string, pattern: "^[^\\n]*$", description: "What shows the finding is wrong, in English on one line, with the path of what was read." }
             required: [lens, finding, why]
-      required: [purpose, not_covered, units, roots, leverage, questions, dropped]
+      required: [why_many, purpose, not_covered, units, roots, leverage, questions, dropped]
 
   - id: followup
     depends_on: [run]
