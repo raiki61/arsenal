@@ -13,7 +13,7 @@ description: >-
 
   Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look.
   Needs the pr-review-toolkit plugin.
-  Returns, first, whether the judged units are many for the change's size and purpose and, when they are, why they are many (the change's design, the review, or the change's scope) and where the change strains, ahead of the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>.
+  Returns, first, where the change strains, whether the judged units are many for the change's size and purpose and, when they are, why they are many (the change's design, the review, or the change's scope), ahead of the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
 # 目的は任意にする。変更だけでも起動でき、目的が無いことは判定の出力（purpose: missing）に残り、目的が要る判定は問いに回る（判定のステップが決める）。
