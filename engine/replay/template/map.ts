@@ -43,7 +43,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
   const VB = viewBox(figure);
   // 図の座標の点を、#world の中の座標にする（viewBox の左上が、#world の左上に来る）。名前の札と、線を渡る札は、#world の中に置く
   const onWorld = (p: { x: number; y: number }) => ({ x: p.x - VB.x, y: p.y - VB.y });
-  // 図の幅と高さは、ブラウザが SVG の viewBox を持つのと同じ単精度の値にする（倍率と位置を、描いた図の大きさと揃える）
+  // 図の幅と高さは、ブラウザが SVG の viewBox を持つのと同じ単精度の値にする（倍率と位置を、描いた図の大きさと揃える）。倍精度のままにすると、倍率と位置の値が変わり、試作と画素が変わる（確かめた）
   const [W, H] = [Math.fround(VB.w), Math.fround(VB.h)];
   world.style.width = `${W}px`;
   world.style.height = `${H}px`;
