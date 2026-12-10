@@ -1,5 +1,4 @@
-// 見る物（INPUTS_PAGE。ファイルの絶対パスか URL）を、場面の一覧（INPUTS_SCENES）の場面ごとに新しいブラウザで開いて撮り、{ images: [{ scene, path, result | error }] } を返す。
-// run が投げた誤りは止めずに撮って error に入れる（押しても変わらないことを見分けるため）。ほかの失敗（開けない、ブラウザの誤り）は、全体を失敗させる。
+// 見る物（INPUTS_PAGE。ファイルの絶対パスか URL）を、場面の一覧の JSON（INPUTS_SCENES。そのパス）の場面ごとに新しいブラウザで開いて撮り、ARTIFACTS_DIR/shoot/<INPUTS_INTO>-*/ に画像を置き、{ images: [{ scene, path, result | error }] } を返す。run が投げた誤りは止めずに撮って error に入れる（押しても変わらないことを見分けるため）。ほかの失敗（開けない、ブラウザの誤り）は、全体を失敗させる。
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { open } from "./cdp";
@@ -12,7 +11,8 @@ const page = env("INPUTS_PAGE");
 const url = isAbsolute(page) ? Bun.pathToFileURL(page).href : new URL(page).href;
 const { scenes }: { scenes: { name: string; width: number; height: number; run?: string }[] } = JSON.parse(readFileSync(env("INPUTS_SCENES"), "utf8"));
 for (const s of scenes?.length ? scenes : fail("the scenes file holds no scene."))
-  if (!/^[a-z0-9-]+$/.test(String(s.name)) || ![s.width, s.height].every((n) => Number.isInteger(n) && n > 0)) fail(`bad scene ${JSON.stringify(s)}: give name (a-z, 0-9, -), width and height.`);
+  if (typeof s.name !== "string" || !/^[a-z0-9-]+$/.test(s.name) || ![s.width, s.height].every((n) => Number.isInteger(n) && n > 0))
+    fail(`bad scene ${JSON.stringify(s)}: give name (a-z, 0-9, -), width and height.`);
 if (new Set(scenes.map((s) => s.name)).size < scenes.length) fail("two scenes have the same name.");
 const into = /^[a-z0-9-]+$/.test(env("INPUTS_INTO")) ? env("INPUTS_INTO") : fail("INPUTS_INTO must be a-z, 0-9 and -.");
 mkdirSync(join(env("ARTIFACTS_DIR"), "shoot"), { recursive: true });

@@ -1,4 +1,4 @@
-// INPUTS_TEXT を ARTIFACTS_DIR/save/<INPUTS_NAME> に字のまま書く。
+// INPUTS_TEXT を ARTIFACTS_DIR/save/<INPUTS_NAME> に字のまま書き、{ path } を返す。
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 

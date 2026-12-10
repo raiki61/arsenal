@@ -444,9 +444,6 @@ arsenal のワークフローは、起動スクリプト（`engine/launch/arsena
   - 入口のスキルの本文は、共通の手順（`skills/run-workflow/SKILL.md`）の本文を、そのまま入れる。スキルの中の `${CLAUDE_PLUGIN_ROOT}` だけが Claude Code の置き換えでプラグインの場所になり、別のファイルを読ませると置き換わらないためである。共通の手順は、作る元の正本で、自分は入口にしないので、`/` の一覧にも、AI が自分で選ぶ候補にも出さない（frontmatter の `disable-model-invocation` と `user-invocable`。Claude Code の文書 skills の「Control who invokes a skill」）。
     - 選ばなかった案: 入口のスキルを人が書く（説明が定義とスキルの 2 か所になり、足す・消すたびに人が合わせる）。入口のスキルを薄くし、共通の手順のファイルを読ませる（読んだファイルの中の `${CLAUDE_PLUGIN_ROOT}` が置き換わらず、会話の AI に読み替えさせることになる）。作る元をスキルでないファイルに移す（置き場の一覧に無い物が 1 つ増える。開発ルール 4.7）。
   - スキルは、起動スクリプトを、プラグインの根を指す変数（`${CLAUDE_PLUGIN_ROOT}`）で指す。起動スクリプトは、自分の場所から置き場を読み、`~/.arsenal/` の下にだけ書くので、プラグインの写しが読み取り専用でも動く。
-  - 決定: **ワークフローを名前で呼びたいときは、そのワークフローの名前のスキル（`skills/<名前>/SKILL.md`）を足し、中身は「`run-workflow` の手順で、このワークフローを動かす」だけにする**。Claude Code は、プラグインのスキルを `<プラグインの名前>:<スキルの名前>` で呼ばせる（`arsenal:<名前>`）。
-    - 理由: 設計の考え方の 2。起動、待つ、結果を取る手順は `run-workflow` の 1 か所に残し、足すスキルは名前と、どのワークフローかだけを持つ。起動に要る入力は、ワークフローの `description` が正本なので、スキルに写さない。
-    - 選ばなかった案: `run-workflow` の 1 章にする（名前で呼べない。オーナーの望みは名前で呼ぶこと）。手順ごと別のスキルにする（手順の写しが 2 か所になり、片方だけ直される）。
   - プラグインの宣言に版（`version`）を書かない。書かなければ、更新を打つと最新の commit に上がり、書くと、版の文字を書き換えるまで上がらない（Claude Code の文書 plugins/loading の「Versions and updates」）。
   - 開発用の道具の `package.json` と `bun.lock` は、根ではなく `dev/` に置く。Claude Code は、写しを作るたびに、プラグインの根に `package.json` と lockfile が両方あれば、開発用の物も含めて依存を入れ、止める設定は無い（Claude Code の文書 plugins/loading の「Node.js package dependencies」）。根に置くと、使う人の写しに、使わない道具が入る。起動スクリプト、つなぐコード（`engine/assemble/`）、スクリプト（`scripts/`）は、外部のパッケージを使わない（開発ルール 4.6）。
 

@@ -8,8 +8,7 @@ const fail = (why: string): never => {
 };
 
 export async function open(profile: string) {
-  const browser = BROWSERS.find((name) => Bun.which(name));
-  if (!browser) throw new Error(`cdp: no Chrome-family browser; put one of ${BROWSERS.join(", ")} on PATH.`);
+  const browser = BROWSERS.find((name) => Bun.which(name)) ?? fail(`no Chrome-family browser; put one of ${BROWSERS.join(", ")} on PATH.`);
   const proc = Bun.spawn([browser, "--headless", "--hide-scrollbars", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"], { stdout: "ignore", stderr: "pipe" }); // ポートは 0 で選ばせ、標準エラーの URL から読む（並んで動く実行とぶつからない）
   const close = () => {
     proc.kill();

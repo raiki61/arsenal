@@ -7,7 +7,9 @@ description: >-
   (three designers for information design, typography and visual consistency, and a first-time user) grade what they see without seeing each other's findings,
   plus a UX lens that picks scenes, has the page operated (JavaScript run in the page) and shot, and judges whether the reader's tasks work,
   group the findings that name the same problem, and pick what to fix: every blocker and high group, and medium groups raised by two or more lenses.
-  Done when no blocker or high is left, every lens reported that it saw every image, and every scene's JavaScript ran without error. Changes no file. Needs a Chrome-family browser on PATH.
+  Use it when asked to review how a screen looks with arsenal (for example 「arsenal で、この画面を講評して」), or when design-review is named.
+  Done when no blocker or high is left, every lens reported that it saw every image, and every scene's JavaScript ran without error.
+  Changes no file, but runs AI-written JavaScript in the page without blocking the page's network requests. Needs a Chrome-family browser on PATH.
   Pass --input page=<absolute path of an HTML file, or a URL> and --input scenes=<absolute path of a JSON file, each scene with its own name:
   {"scenes": [{"name": "top", "width": 1500, "height": 950, "run": "optional body of an async JavaScript function run after the page loads"}]}>.
   Ask the user the width they usually view the screen at and include a scene at that width; other widths alone miss what breaks there.
@@ -93,7 +95,7 @@ nodes:
   - id: ux-designer
     include: step-ux-designer
     depends_on: [shoot, shoot-ux]
-    # 場面の一覧は、ページに何をさせたかの記録で、画像からは読めないので渡す（開発ルール 3.2 の例外）。
+    # 場面の一覧は、ページに何をさせたかの記録で、画像からは読めないので渡す。このステップは場面を決めた AI の見直しではなく、撮った画面の講評である。
     with:
       input: |
         ## 動かした場面の一覧
@@ -150,7 +152,7 @@ nodes:
             properties:
               key: { type: string }
               problem: { type: string }
-              severity: { type: string, enum: [blocker, high, medium, nit] }
+              severity: { type: string }
               lenses: { type: array, items: { type: string } }
               findings: { type: array, items: { type: object } }
             required: [key, problem, severity, lenses, findings]

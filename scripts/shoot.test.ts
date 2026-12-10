@@ -19,7 +19,9 @@ function run(scenes: unknown) {
 test("場面が無いとき、名前・幅・高さが欠けたか誤った場面、同じ名前の場面があるときは、ブラウザを探す前に失敗させる", () => {
   expect(run([]).stderr).toContain("holds no scene");
   expect(run([{ name: "Top", width: 800, height: 600 }]).stderr).toContain("bad scene");
+  expect(run([{ width: 800, height: 600 }]).stderr).toContain("bad scene");
   expect(run([{ name: "top", width: 800 }]).stderr).toContain("bad scene");
+  expect(run([{ name: "top", width: 0, height: 600 }]).stderr).toContain("bad scene");
   expect(run([{ name: "top", width: 800.5, height: 600 }]).stderr).toContain("bad scene");
   expect(
     run([
