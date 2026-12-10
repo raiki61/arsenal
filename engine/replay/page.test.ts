@@ -1,6 +1,7 @@
 // 実行の再生のページのテスト。ホームのパスを縮める所（tilde）と、ページに埋めるデータの包み方と、まとめたスクリプトが出す物を見る。画面は、ブラウザを動かす道具を入れていないので見ない（PR #65 と同じ訳）。
 import { expect, test } from "bun:test";
 import { homedir } from "node:os";
+import { stageSvg } from "../figure/figure";
 import { page, tilde } from "./page";
 import type { Timeline } from "./timeline";
 import type { Data } from "./view/state";
@@ -33,28 +34,14 @@ const timeline: Timeline = {
     { id: "b", deps: ["a"], kind: "agent", state: "running", from: 1000, items: [{ t: 1500, k: "answer", value: { findings: [] } }] },
   ],
 };
-const map = {
-  w: 100,
-  h: 90,
-  boxes: [{ id: "a", x: 0, y: 0, w: 64, h: 42 }],
-  edges: [
-    {
-      from: "a",
-      to: "b",
-      points: [
-        { x: 32, y: 42 },
-        { x: 32, y: 48 },
-      ],
-    },
-  ],
-};
-const html = page({ workflow: "w", w: 10, h: 10, frames: [], boxes: [], edges: [], compact: map }, timeline);
+const figure = { workflow: "w", w: 10, h: 10, frames: [], boxes: [], edges: [] };
+const html = page(figure, timeline);
 
 test("ページのデータは、記録の字が入れ物を閉じず、見る側が読む形（Data）のまま JSON を通る", async () => {
   const data = (await html).match(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/)?.[1] ?? "";
   expect(data).not.toContain("<");
   const read: Data = JSON.parse(data);
-  expect(read).toEqual({ timeline: tilde(timeline, homedir()), map });
+  expect(read).toEqual({ timeline: tilde(timeline, homedir()), figure: stageSvg(figure) });
   expect(read.timeline.steps[0]?.items[0]).toEqual({ t: 1000, k: "out", text: "</script><b>~/x" });
 });
 

@@ -54,7 +54,7 @@ export const sub = (n: Step, id: string): Agent => {
   if (it === undefined) return { num: "?", c: "#94a3b8", name: "unknown sub-agent" };
   return { num: NUM[i] ?? `#${i + 1}`, c: HUES[i % HUES.length] ?? "#94a3b8", name: it.to + (it.type !== undefined && it.type !== "general-purpose" ? ` (${it.type})` : "") };
 };
-// 時刻 t に、頼んで返事の来ていないサブエージェントの番号
+// 時刻 t に、頼んで返事の来ていないサブエージェント
 const pending = (n: Step, t: number) => {
   const open: string[] = [];
   for (const it of n.items) {
@@ -62,10 +62,8 @@ const pending = (n: Step, t: number) => {
     if (it.k === "ask") open.push(it.id);
     if (it.k === "reply" && open.includes(it.id)) open.splice(open.indexOf(it.id), 1);
   }
-  return open.map((id) => sub(n, id).num);
+  return open.map((id) => sub(n, id));
 };
-// 記録の無い間の字。who は、返事を待っているサブエージェントの番号。数に読めないように、sub-agent の語を付ける（図の箱の「届いた数/入力の数」と並んで、待っている数に見えた）
-const waiting = (who: string[]) => (who.length === 0 ? "no log entries" : `waiting for sub-agent${who.length > 1 ? "s" : ""} ${who.join(", ")}`);
 // 一覧の行に出す、出来事の 1 行。行を変えない出来事は null
 export const summary = (n: Step, it: Item): string | null => {
   if (it.k === "say") return "message";
@@ -75,15 +73,17 @@ export const summary = (n: Step, it: Item): string | null => {
   if (it.k === "reply") return `← reply ${sub(n, it.id).num}`;
   if (it.k === "answer") return count(it.value) || "answer"; // 並びの数があれば数だけ
   if (it.k === "tool") return `${typeof it.who === "string" ? "" : `${sub(n, it.who.sub).num} `}tool ${it.name}`;
-  if (it.k === "wait") return waiting(pending(n, it.t));
+  if (it.k === "wait") {
+    const who = pending(n, it.t);
+    return who.length === 0 ? "no log entries" : `waiting for ${who.map((a) => a.num).join(", ")}`;
+  }
   if (it.k === "out") return "output";
   if (it.k === "error") return "failed";
   if (it.k === "skipped") return "skipped";
   return null;
 };
-// 記録の無い間の字。いまの時刻 T がその間の中なら、続いている長さを出す
+// 記録の無い間。who は、返事を待っているサブエージェント（居なければ、記録が無いだけ）。いまの時刻 T がその間の中なら（on）、続いている長さを、済んでいれば間の長さを、tail に出す
 export const lull = (n: Step, it: Extract<Item, { k: "wait" }>, T: number) => {
-  const what = waiting(pending(n, it.t));
   const on = T < it.t + it.d;
-  return { on, text: on ? `${what} … ${span(T - it.t)}` : `${what} for ${span(it.d)}` };
+  return { on, who: pending(n, it.t), tail: on ? `… ${span(T - it.t)}` : `for ${span(it.d)}` };
 };

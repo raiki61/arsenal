@@ -1,7 +1,7 @@
-// 実行の再生のページ。ステップごとの出来事の並び（timeline.ts）と、名前の箱の図のデータ（流れの図の Figure の compact）と、ページの中のスクリプト（view/。入口は view/main.ts）を、1 枚の HTML にする。
-// HTML は 1 枚で完結させる（ほかのファイルを読まない）。VS Code のビューアは body の中身を div で包み、body に左右の余白を持つので、画面の枠（#app）は、body の高さにも 100vw × 100vh にも頼らず、窓に固定する（100vw にすると、余白の分だけ右が切れた）。
-// 会話の列は 1 列にし、送り手は左の欄の印で分ける（W はワークフロー、AI は AI、番号の丸は sub-agent）。色は 1 つの意味に 1 つにする: ワークフローが送った物は薄い藍、ほかのステップから入れた値は琥珀、AI は灰青（slate）、答えは緑（緑は答えと済みと、差分の足した行にだけ使う）。
-// 図はページの上に全幅で置き、その下の左にステップの一覧、右に会話の列を置く。図の描き方は view/map.ts、置き方は view/main.ts の頭にある。
+// 実行の再生のページ。ステップごとの出来事の並び（timeline.ts）と、流れの図のカードの図（流れの図の stageSvg が作る SVG の字）と、ページの中のスクリプト（view/。入口は view/main.ts）を、1 枚の HTML にする。
+// 見た目と動きは、オーナーが選んだデザイナーの試作のまま（「デザイナーのとおりにする。中身を綺麗にするだけでいい」。オーナーの決め）。殻の HTML の形も、試作のまま。
+// HTML は 1 枚で完結させる（ほかのファイルを読まない）。VS Code のビューアは body の中身を div で包み、body に左右の余白を持つので、画面の枠（#app）は、body の高さにも 100vw × 100vh にも頼らず、窓に固定する（view/style.ts）。
+// 左の欄に図と、その下にステップの一覧、右の欄に会話の列を置く。図の描き方と置き方は view/map.ts にある。
 // 字は切らず、畳まない（オーナーの決め）。狭い所では、折り返すか、次の行へ送る。
 // ページの操作と説明の字は英語にする（skill、sub-agent などの語はそのまま）。埋めた流れの図は、図の日本語の字のまま。
 // HTML に入る物: 組み直した実行の記録の全部（AI に渡した文、答え、スクリプトの出力、サブエージェントへの頼みと返事、ツールの失敗の文、ツールの呼び出しごとに引数 1 つ）。ホームのパスは ~ に縮める（tilde）。実行に渡した入力の値は、文に入った所のほかには入れない。
@@ -9,7 +9,7 @@
 // 外す条件: replay.ts の頭と同じ。
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { Figure } from "../figure/figure";
+import { type Figure, stageSvg } from "../figure/figure";
 import type { Timeline } from "./timeline";
 import type { Data } from "./view/state";
 import { STYLE } from "./view/style";
@@ -43,9 +43,10 @@ export function tilde<T>(value: T, home: string): T {
 }
 
 // 殻の HTML。実行ごとに変わる物は、データ（data。JSON の入れ物）だけにし、見出しの字、図、会話の列は、ページの中のスクリプトが、データから書く。
+// 図は、流れの図の HTML 版と同じ物を、流れの図の描く関数で作ってデータに入れる（図を描く所を 2 つ作らない）。
 // データは、スクリプトとして動かない JSON の入れ物に入れる。< を逃がして、記録の字が入れ物を閉じないようにする。
 export async function page(figure: Figure, timeline: Timeline): Promise<string> {
-  const data: Data = { timeline: tilde(timeline, homedir()), map: figure.compact };
+  const data: Data = { timeline: tilde(timeline, homedir()), figure: stageSvg(figure) };
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
   return [
     "<!doctype html>",
@@ -57,16 +58,15 @@ export async function page(figure: Figure, timeline: Timeline): Promise<string> 
     '<div id="app">',
     '<header><span class="tag">REPLAY</span><h1 id="title"></h1><div class="meta"><span>final status <b id="status"></b></span><span>running now <b id="live">0</b></span><span>cost <b id="cost">—</b></span><span id="when"></span></div></header>',
     '<div id="failure"></div>',
-    '<div id="band"><div id="stage"></div><div id="zoom"><button type="button" class="z" id="zoomOut" title="Zoom out (Ctrl or ⌘ with the wheel, or pinch)">−</button><button type="button" class="z" id="zoomIn" title="Zoom in (Ctrl or ⌘ with the wheel, or pinch)">+</button><button type="button" class="z" id="zoomReset" title="Back to the original size">Reset</button></div></div>',
     '<div id="main">',
-    '<div id="roster"></div>',
+    '<div id="left"><div id="stage"></div><div id="roster"></div></div>',
     '<div id="side">',
     '<div id="thead"><b id="tName"></b><span id="tState"></span><span class="sp"></span><button type="button" class="b on" id="follow" title="On: the conversation switches to the step that is running and stays at its newest message. Picking a step turns it off.">Following the run</button></div>',
     '<div id="jump"></div><div id="thread"></div><button type="button" class="newer" id="newer" hidden>↓ Newest</button></div>',
     "</div>",
     '<footer><div class="ctl"><button type="button" class="b" id="play">▶ Play</button><button type="button" class="b" id="prev" title="Back to the previous message of this step (←). Later messages leave the conversation, as they had not happened yet.">‹ msg</button><button type="button" class="b" id="next" title="Forward to the next message of this step (→)">msg ›</button><button type="button" class="b" data-sp="1">1×</button><button type="button" class="b on" data-sp="2">2×</button><button type="button" class="b" data-sp="5">5×</button></div>',
     '<div id="lanes"><div id="past"></div><div id="headline"></div></div>',
-    '<div class="ctl"><span id="clock"></span></div></footer>',
+    '<div class="ctl"><span id="clock"></span><button type="button" class="b" id="fit" title="Fit the map to its pane">Fit map</button></div></footer>',
     "</div>",
     `<script>${await script()}</script>`,
     "</body>",

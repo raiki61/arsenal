@@ -8,15 +8,6 @@ import { disc, type Jump, make, render } from "./message";
 import { lull } from "./words";
 
 const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
-// Sent の組の見出しの横の印の説明。送った文は、記録に無いので組み直した物だと断る
-const REBUILT = "What each AI received is rebuilt from the workflow and step definitions in this repository, filled with the values from the run's records. Archon does not keep the text as sent.";
-// 説明の印。マウスを乗せるか、フォーカスする（Tab で移れる）と、説明を出す
-const info = (text: string) => {
-  const i = make("span", "info", "i");
-  i.tabIndex = 0;
-  i.append(make("span", "tip", text));
-  return i;
-};
 type Seen = Step & { seen: Item[] };
 
 export class Thread {
@@ -25,6 +16,8 @@ export class Thread {
   private targets = new WeakMap<Element, Element>(); // 飛び先の一覧の札と、その飛び先。いま読んでいる所の札を探すのに使う
   private lulls: { node: HTMLElement; n: Seen; it: Extract<Item, { k: "wait" }> }[] = [];
   private tools: HTMLElement | null = null; // 続く道具の行をまとめる表
+  private hinted: HTMLElement | null = null; // まだ何も出ていないステップの、列の真ん中の 1 行
+  private lock = Number.NEGATIVE_INFINITY; // 飛び先の札を押した時刻（実時間）。押した札の印を、送った後のスクロールで動かさない間の始まり
   lastMsg: Element | undefined; // 列の最後の通
   answerAt: Element | undefined; // ワークフローが使った答え（スクリプトなら出力）の通
   pinned = true; // 読み手が会話の列の一番下に居るか。居れば、新しい通が来たら下へ送る
@@ -64,6 +57,9 @@ export class Thread {
     b.onclick = () => {
       this.reveal(at);
       this.pinned = false;
+      this.lock = performance.now();
+      for (const x of this.jumps.querySelectorAll(".here")) x.classList.remove("here");
+      b.classList.add("here");
     };
     return b;
   }
@@ -72,10 +68,9 @@ export class Thread {
     let found = this.rows.get(j.group);
     if (found === undefined) {
       const row = make("div", "grp");
+      row.dataset.g = j.group;
       const items = make("span", "gi");
-      const label = make("span", "gl", j.group);
-      if (j.group === "Sent") label.append(info(REBUILT));
-      row.append(label, items);
+      row.append(make("span", "gl", j.group), items);
       const after = GROUPS.slice(GROUPS.indexOf(j.group) + 1).find((g) => this.rows.has(g));
       this.jumps.insertBefore(row, after === undefined ? null : (this.rows.get(after)?.row ?? null));
       found = { row, items };
@@ -86,7 +81,9 @@ export class Thread {
       let e = this.agents.get(j.agent.num);
       if (e === undefined) {
         e = make("span", "ent");
-        e.append(disc(j.agent), make("span", "", j.agent.name));
+        e.dataset.sid = j.agent.num;
+        e.style.setProperty("--ec", j.agent.c);
+        e.append(disc(j.agent), make("span", "en", j.agent.name));
         found.items.append(e);
         this.agents.set(j.agent.num, e);
       }
@@ -102,6 +99,7 @@ export class Thread {
     this.agents.clear();
     this.lulls.length = 0;
     this.tools = null;
+    this.hinted = null;
     this.lastMsg = undefined;
     this.answerAt = undefined;
   }
@@ -113,6 +111,8 @@ export class Thread {
     const d = render(n, it, { to, delivers, clock: this.clock, prev });
     const add = (node: HTMLElement) => {
       if (fresh) node.classList.add("new");
+      this.hinted?.remove();
+      this.hinted = null;
       this.column.append(node);
     };
     if (d.kind === "tool") {
@@ -130,16 +130,28 @@ export class Thread {
     }
     return d.node;
   }
-  // 記録の無い間の字を、いまの時刻 T で書き直す
+  // まだ何も出ていないステップの、列の真ん中の 1 行。次に出来事を足すと消える
+  hint(node: HTMLElement) {
+    this.hinted = node;
+    this.column.append(node);
+  }
+  // 記録の無い間の字を、いまの時刻 T で書き直す: 返事を待っているサブエージェントの丸（居なければ、記録が無いだけ）と、長さ
   retime(T: number) {
     for (const w of this.lulls) {
-      const { on, text } = lull(w.n, w.it, T);
+      const { on, who, tail } = lull(w.n, w.it, T);
       w.node.classList.toggle("live", on);
-      w.node.textContent = text;
+      w.node.textContent = "";
+      if (who.length === 0) w.node.append("no log entries ");
+      else {
+        w.node.append("waiting for ");
+        for (const a of who) w.node.append(disc(a), " ");
+      }
+      w.node.append(tail);
     }
   }
   // 飛び先の一覧で、いま読んでいる所（列の上の端を越えた、一番下の飛び先）の札を、藍の地にする
   here() {
+    if (performance.now() - this.lock < 400) return;
     const top = this.column.getBoundingClientRect().top + 60;
     let at: { b: Element; y: number } | undefined;
     for (const b of this.jumps.querySelectorAll("button")) {

@@ -95,7 +95,7 @@ test("箱は枠の中に、線の端は箱の縁に収まる", async () => {
     expect(box.x + box.card.w).toBeLessThanOrEqual(frame.x + frame.w);
     expect(box.y + box.h).toBeLessThanOrEqual(frame.y + frame.h);
   }
-  // 線の端は、箱の縁から 2px より内にある（カードの図と、名前の箱の図の両方）
+  // 線の端は、箱の縁から 2px より内にある
   const ends = (boxes: { id: string; x: number; y: number; w: number; h: number }[], edges: Figure["edges"]) => {
     const area = new Map(boxes.map((b) => [b.id, b]));
     const near = (id: string, p: { x: number; y: number }) => {
@@ -111,13 +111,6 @@ test("箱は枠の中に、線の端は箱の縁に収まる", async () => {
     }
   };
   ends([...toPlaced(figure).boxes, ...figure.frames], figure.edges);
-  ends(figure.compact.boxes, figure.compact.edges);
-});
-
-test("名前の箱の図は、図の本体のワークフローのノードの箱と、その間の線だけを持つ", async () => {
-  const figure = await build(repo, "outer");
-  expect(figure.compact.boxes.map((b) => b.id)).toEqual(["collect", "side", "last"]);
-  expect(figure.compact.edges.map((e) => `${e.from} → ${e.to}`)).toEqual(["side → last"]);
 });
 
 test("ステップのカードだけが、押すと開く文を持つ", async () => {
@@ -166,8 +159,6 @@ const STOPS: { name: string; change: () => void; error: string }[] = [
   { name: "箱の幅が違う", change: edit((p) => (box(p, "side").w += 1)), error: STALE },
   { name: "箱の高さが、カードの中身より低い", change: edit((p) => (box(p, "side").h = 1)), error: STALE },
   { name: "箱の id が重なる", change: edit((p) => p.boxes.splice(0, 1, { ...box(p, "side") })), error: STALE },
-  { name: "名前の箱の幅が違う", change: edit((p) => (p.compact.boxes[0] = { ...(p.compact.boxes[0] ?? { id: "", x: 0, y: 0, w: 0, h: 0 }), w: 1 })), error: STALE },
-  { name: "名前の箱の図が無い", change: edit((p) => Reflect.deleteProperty(p, "compact")), error: STALE },
   { name: "呼んだワークフローの枠が違う", change: edit((p) => (p.frames[0] = { ...(p.frames[0] ?? { id: "", x: 0, y: 0, w: 0, h: 0 }), workflow: "other" })), error: STALE },
   {
     name: "YAML に、図にしていないキーがある",

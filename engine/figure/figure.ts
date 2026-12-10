@@ -7,7 +7,6 @@
 // モデルの値は aliases.yaml。AI に渡る文と、その中の部品ごとの範囲は、つなぐコード（engine/assemble/assemble.ts の parts）を呼んで作る（つなぎ方を、ここに写さない）。
 // 箱の位置と線の道筋は、配置の道具（ELK の layered。elkjs を dev/package.json で版を固定）に任せ、ここは計算せずに描くだけにする。見た目は、オーナーが選んだ試作を下限にした。
 // 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。図の上に別の物を重ねて描く物は、Figure を受け取り、HTML を読まない。配置の道具の無い所で図を組むときは、位置を控えから引く load で Figure を得る。
-// 組むときは、同じ箱と線を、名前だけを入れる小さな箱でもう 1 度並べる（Figure の compact）。カードの中身を見せずに流れを小さく見せる物は、それを描く（カードの配置を縮めると、字が読めないか、箱と線が合わない）。
 // 入れた日: 2026-12-09
 // 外す条件: Archon が、1 本のワークフローの中の段を図にして出せるようになったら（いまの archon pack graph は、ワークフロー同士のつながりだけを出す）。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +14,6 @@ import { join } from "node:path";
 import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/elk-api";
 import { FIELDS, parts } from "../assemble/assemble";
 import { KINDS, NAME, PLACE } from "../expand/expand";
-import { DEFS, FONT, INK, NAMEBOX, type Point, path, VARS } from "./look";
 import { esc, fields, layers, render as renderSpans, spans } from "./spans";
 import { STYLE } from "./style";
 import { viewer } from "./viewer";
@@ -51,7 +49,35 @@ const COLOR: Record<keyof typeof KINDS, { tint: string; deep: string }> = {
   instructions: { tint: "#f59e0b", deep: "#b45309" },
   "runtime-notes": { tint: "#64748b", deep: "#475569" },
 };
-// 色（INK）、字体（FONT）、その CSS の変数（VARS）は、look.ts にある。
+export type Point = { x: number; y: number };
+
+// 色の決まり。図と HTML で同じ物を使う。
+const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5", bg: "#f8fafc" }; // bg は、図の地の色
+const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
+// 色（INK）を CSS の変数にした宣言。流れの図の HTML が、:root に入れる。
+const VARS = Object.entries(INK)
+  .map(([name, color]) => `--${name}:${color}`)
+  .join(";");
+
+// 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。
+const DEFS =
+  `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#cbd5e1"/></marker>` +
+  '<filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.07"/></filter>';
+
+// 線の折れ目を丸める。
+function path(points: Point[]): string {
+  const far = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y); // 線は縦か横なので、これが長さ
+  return points
+    .map((p, i) => {
+      const prev = points[i - 1];
+      const next = points[i + 1];
+      if (prev === undefined) return `M${p.x} ${p.y}`;
+      if (next === undefined) return `L${p.x} ${p.y}`;
+      const r = Math.min(8, far(prev, p) / 2, far(p, next) / 2); // 短い区間では、行き過ぎて戻らないように丸みを小さくする
+      return `L${p.x - Math.sign(p.x - prev.x) * r} ${p.y - Math.sign(p.y - prev.y) * r} Q${p.x} ${p.y} ${p.x + Math.sign(next.x - p.x) * r} ${p.y + Math.sign(next.y - p.y) * r}`;
+    })
+    .join(" ");
+}
 const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
 const HEAD = 92; // SVG 版の、頭の見出しの高さ
@@ -199,7 +225,6 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
 // HTML 版の、ページの中のスクリプト。viewer.ts の関数を字にして、その場で呼ぶ形で埋める（中身の説明は、viewer.ts の頭）。
 // 字にした物は、bun が型を外して整えた形になる。bun の版（.bun-version）を上げて形が変わったら、図を作り直す。
 const VIEWER = `(${viewer.toString()})();`;
-// 線の折れ目の丸め方（path）、矢じりと影（DEFS）、名前の箱の大きさ（NAMEBOX）は、図の上に重ねて描く物と同じ値で描くので、look.ts にある。
 
 const LAYOUT = {
   "elk.algorithm": "layered",
@@ -213,7 +238,7 @@ const LAYOUT = {
 
 // HTML 版の CSS。決まりは style.ts に書き、ここは、色（INK）と字体（FONT）を変数にして 1 度だけ渡す。
 const CSS = `:root{${VARS};--font:${FONT}}${STYLE}`;
-// 載せた箱の線の矢じり（LIT）は、HTML 版だけに入れる（線の矢じりとカードの影は、look.ts の DEFS）。
+// 載せた箱の線の矢じり（LIT）は、HTML 版だけに入れる（線の矢じりとカードの影は、DEFS）。
 const LIT = `<marker id="ar-on" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="${INK.accent}"/></marker>`;
 const PAD = 28; // 図の本体の周りの余白
 
@@ -223,21 +248,8 @@ const PAD = 28; // 図の本体の周りの余白
 export type Frame = { id: string; workflow: string; x: number; y: number; w: number; h: number }; // 呼んだワークフローの枠。workflow は、呼んだワークフローの名前
 export type Box = { id: string; x: number; y: number; h: number; card: Card; work?: Work }; // カード 1 枚。幅は card.w。h は配置で決まった高さ（同じ段で揃えて伸ばすと、card.h より高い）
 export type Edge = { from: string; to: string; points: Point[] }; // 線 1 本。from と to は、箱か枠の id。points は、始めから終わりまでの折れ目
-export type Figure = { workflow: string; w: number; h: number; frames: Frame[]; boxes: Box[]; edges: Edge[]; compact: Compact }; // 枠と箱の並びは、YAML に書いた順（呼んだワークフローの中の物は、枠の位置に入る。入口と返す物の札は最後）
+export type Figure = { workflow: string; w: number; h: number; frames: Frame[]; boxes: Box[]; edges: Edge[] }; // 枠と箱の並びは、YAML に書いた順（呼んだワークフローの中の物は、枠の位置に入る。入口と返す物の札は最後）
 type Spot = { id: string; x: number; y: number; w: number; h: number }; // 箱 1 つの位置と大きさ
-// 名前の箱の図。図の本体のワークフローのノードの箱（work を持つ箱）だけを、名前の箱（NAMEBOX）の大きさで並べ直した物と、その箱どうしの線。位置は、この図の左上が原点。
-// 呼んだワークフローの枠と中の箱、入口と返す物の札は入れない（動かしたときの形を持たない）。
-export type Compact = { w: number; h: number; boxes: Spot[]; edges: Edge[] };
-const nameBox = (id: string) => ({ w: Math.max(NAMEBOX.min, Math.ceil(width(id, NAMEBOX.px)) + NAMEBOX.side * 2), h: NAMEBOX.h }); // 字の幅は、カードと同じ見積もり（全角 1 字、半角 0.6 字。字体の実際より広め）
-// 名前の箱の図の、配置の道具の設定。間隔を詰め（6 つが横に並ぶ段で、図を狭い欄に入る幅に近づける）、同じ箱に入る線と出る線を 1 か所にまとめる（まとめないと、8 本の線を待つ箱の上で矢じりが重なって読めなかった）。
-// 段の間は、矢じり（7px）が線の折れ目の丸みにかからない下限の 24px（20px では丸みにかかった）、図の周りの余白は 0（余白は描く側が持つ。再生の図の帯が縦を取りすぎた）。
-const COMPACT_LAYOUT = {
-  ...LAYOUT,
-  "elk.spacing.nodeNode": "12",
-  "elk.layered.spacing.nodeNodeBetweenLayers": "24",
-  "elk.layered.mergeEdges": "true",
-  "elk.padding": "[top=0,left=0,bottom=0,right=0]",
-};
 // 箱の、動かしたときの形。図の上に重ねる物が、実行の記録を箱に結び、AI に渡った文を実行の値で埋めるのに使う。図の本体のワークフローのノードの箱にだけ付く（呼んだワークフローの中の箱と、入口と返す物の札には無い）。
 // nodes は、記録に出るノード（取り込んだステップの中のノードの名前は inner の形）と、AI のノードなら、渡す文（system は systemPrompt）。
 // exit は、箱の済みと出力を決めるノードの名前（取り込んだステップなら returns のノード。returns が無ければ、最後のノード）。種類（AI のステップかスクリプトか）と依存は、使う側が nodes と、箱どうしの線から出す。
@@ -248,7 +260,7 @@ export type Chunk = { text: string } | { ref: string; node: string; path: string
 
 // repo のワークフロー 1 本の、カードと、配置の道具に渡す箱と線（位置はまだ無い）。
 // ワークフローとステップの YAML に、図にしていないキーや、無い物の名指しがあれば、止める。
-function compose(repo: string, workflow: string): { cards: Map<string, Card>; frames: Map<string, string>; steps: ElkNode[]; laid: ElkNode; small: ElkNode; works: Map<string, Work> } {
+function compose(repo: string, workflow: string): { cards: Map<string, Card>; frames: Map<string, string>; steps: ElkNode[]; laid: ElkNode; works: Map<string, Work> } {
   const aliases = (Bun.YAML.parse(readFileSync(join(repo, "aliases.yaml"), "utf8")) as { aliases: Aliases }).aliases;
   const cards = new Map<string, Card>();
   const frames = new Map<string, string>(); // 枠の id と、呼んだワークフローの名前
@@ -345,14 +357,7 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
     children: [...top.nodes, ...ends.map(([id, card]) => ({ id, width: card.w, height: card.h }))],
     edges: edges.map(([from, to], i): ElkExtendedEdge => ({ id: `e${i}`, sources: [from], targets: [to] })),
   };
-  // 名前の箱の図: work を持つ箱と、その間の線だけ
-  const small: ElkNode = {
-    id: "root",
-    layoutOptions: COMPACT_LAYOUT,
-    children: [...works.keys()].map((id) => ({ id, width: nameBox(id).w, height: nameBox(id).h })),
-    edges: (laid.edges ?? []).filter((e) => works.has(e.sources[0] ?? "") && works.has(e.targets[0] ?? "")).map(({ id, sources, targets }) => ({ id, sources, targets })), // 別の物にする（配置の道具は、渡した線に道筋を書き込む）
-  };
-  return { cards, frames, steps, laid, small, works };
+  return { cards, frames, steps, laid, works };
 }
 
 // 配置の道具が返した図の、箱と枠の位置（根からの位置）と、線の折れ目。位置は、親の箱からの相対で返るので、根からの位置に直す。線の位置は、線を置いた箱（container）からの相対で返る。
@@ -382,7 +387,7 @@ function flatten(graph: ElkNode, workflow: string): { at: Map<string, Spot>; edg
 // repo のワークフロー 1 本を、箱と線と位置に組む。カードの中身と大きさを決め、位置と線の道筋は配置の道具に任せる。
 // 配置の道具（elkjs）は dev/ に入る開発用の道具なので、ここで初めて読む（使う人の手元で動く物は、組んだ位置の控えを読む load を使う）。
 export async function build(repo: string, workflow: string): Promise<Figure> {
-  const { cards, frames, steps, laid, small, works } = compose(repo, workflow);
+  const { cards, frames, steps, laid, works } = compose(repo, workflow);
   const { default: ELK } = await import("../../dev/node_modules/elkjs/lib/elk.bundled.js");
   // 配置は 2 度呼ぶ。1 度めで段を知り、同じ段のステップのカードの高さを、その段でいちばん高い物に揃えてから、もう 1 度呼ぶ（段の中で、上端と AI の箱が揃う）。
   // 同じ段かは、縦の真ん中の位置で見る（配置の道具は、段の中の箱を、縦の真ん中で揃えて置く）。親の枠が違う物は、別の段にする。
@@ -413,9 +418,6 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
       boxes.push({ id, x, y, h, card, work: works.get(id) });
     }
   }
-  // 名前の箱の図
-  const placed = await new ELK().layout(small);
-  const compact = flatten(placed, workflow);
   return {
     workflow,
     w: graph.width ?? 0,
@@ -423,7 +425,6 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
     frames: shapes,
     boxes,
     edges,
-    compact: { w: placed.width ?? 0, h: placed.height ?? 0, boxes: [...compact.at.values()], edges: compact.edges },
   };
 }
 
@@ -432,11 +433,11 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
 // 外す条件: 図を使う所でも配置の道具が動くようになったとき（配置の道具を dev/ の外で入れる決定をしたときなど）か、控えから位置を読む物が無くなったとき。
 export type Placed = Omit<Figure, "boxes"> & { boxes: Spot[] };
 // 組んだ図から、箱のカードの中身を除き、幅を足す（控えと、図の上に重ねる物に渡す形）。
-export const toPlaced = (figure: Figure): Placed => ({ ...figure, boxes: figure.boxes.map(({ id, x, y, h, card }) => ({ id, x, y, w: card.w, h })), compact: figure.compact });
+export const toPlaced = (figure: Figure): Placed => ({ ...figure, boxes: figure.boxes.map(({ id, x, y, h, card }) => ({ id, x, y, w: card.w, h })) });
 const placed = (figure: Figure): string => `${JSON.stringify(toPlaced(figure), null, 2)}\n`;
 
 // repo のワークフロー 1 本を、組んだ位置の控えから組む。カードは YAML から作り、位置は控えから引く（配置の道具を使わない）。
-// 控えは、YAML から組む物と 1 対 1 で合うときだけ使う（箱の id が重なりなく同じ、幅が同じで高さが下回らない、呼んだワークフローの枠が同じ、線が数も含めて同じ。名前の箱の図も、箱の id と大きさと線が同じ）。合わなければ止める。
+// 控えは、YAML から組む物と 1 対 1 で合うときだけ使う（箱の id が重なりなく同じ、幅が同じで高さが下回らない、呼んだワークフローの枠が同じ、線が数も含めて同じ）。合わなければ止める。
 // 読むのは配置の道具の無い所（使う人の手元）なので、止める文は英語にする。YAML から組めないとき（図にしていないキーなど）も、組む所の日本語の文を、英語の文で包んで止める。
 export function load(repo: string, workflow: string): Figure {
   let composed: ReturnType<typeof compose>;
@@ -448,7 +449,7 @@ export function load(repo: string, workflow: string): Figure {
       { cause: error },
     );
   }
-  const { cards, frames, laid, small, works } = composed;
+  const { cards, frames, laid, works } = composed;
   const file = `${FLOWS}/${workflow}.json`;
   const stale = `${file} does not match the workflow definition; regenerate it with bun run --cwd dev fix`;
   if (!existsSync(join(repo, file))) throw new Error(`${file} is missing; generate it with bun run --cwd dev fix`);
@@ -462,11 +463,7 @@ export function load(repo: string, workflow: string): Figure {
   const key = (xs: Iterable<string>) => [...xs].sort().join("\n");
   const lines = (edges: { from: string; to: string }[]) => key(edges.map((e) => `${e.from} ${e.to}`));
   const wanted = (graph: ElkNode) => (graph.edges ?? []).map((e) => ({ from: e.sources[0] ?? "", to: e.targets[0] ?? "" }));
-  const compact = stored.compact as Compact | undefined;
   if (
-    compact === undefined ||
-    key(compact.boxes.map((b) => `${b.id} ${b.w} ${b.h}`)) !== key((small.children ?? []).map((b) => `${b.id} ${b.width} ${b.height}`)) ||
-    lines(compact.edges) !== lines(wanted(small)) ||
     key(stored.boxes.map((b) => b.id)) !== key(cards.keys()) ||
     key(stored.frames.map((f) => `${f.id} ${f.workflow}`)) !== key([...frames].map(([id, called]) => `${id} ${called}`)) ||
     lines(stored.edges) !== lines(wanted(laid))
@@ -477,7 +474,7 @@ export function load(repo: string, workflow: string): Figure {
     if (card === undefined || card.w !== w || h < card.h) throw new Error(stale);
     return { id, x, y, h, card, work: works.get(id) };
   });
-  return { workflow: stored.workflow, w: stored.w, h: stored.h, frames: stored.frames, boxes, edges: stored.edges, compact };
+  return { workflow: stored.workflow, w: stored.w, h: stored.h, frames: stored.frames, boxes, edges: stored.edges };
 }
 
 // 図の本体（枠、線、カード）の字。位置は Figure の値のまま描く。
@@ -500,10 +497,11 @@ function body(figure: Figure, linked: boolean): string {
   ].join("\n");
 }
 const title = (workflow: string) => `<title>${esc(`${workflow} の流れの図（engine/figure/figure.ts が YAML から作る。手で直さない）`)}</title>`;
-// 図の本体だけの SVG。見出しを付けず、周りに PAD の余白を取る。座標は Figure の値のまま（余白は viewBox でずらす）。
-const plate = (figure: Figure, defs: string, inner: string) => {
+// HTML 版の図の本体だけの SVG。見出しを付けず、周りに PAD の余白を取る。座標は Figure の値のまま（余白は viewBox でずらす）。
+// 箱と線に、HTML 版の目印（箱の data-node、線の class と data-from・data-to）が付く。図の上に状態を重ねて描く物（実行の再生のページ）も、これをそのまま置き、目印で箱と線を探す。
+export const stageSvg = (figure: Figure) => {
   const [sw, sh] = [figure.w + PAD * 2, figure.h + PAD * 2];
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sw}" height="${sh}" viewBox="${-PAD} ${-PAD} ${sw} ${sh}" font-family="${FONT}">\n${title(figure.workflow)}\n<defs>${DEFS}${defs}</defs>\n${inner}\n</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sw}" height="${sh}" viewBox="${-PAD} ${-PAD} ${sw} ${sh}" font-family="${FONT}">\n${title(figure.workflow)}\n<defs>${DEFS}${LIT}</defs>\n${body(figure, true)}\n</svg>`;
 };
 
 // 組んだ図を、SVG と HTML の字にする。
@@ -529,7 +527,6 @@ export function draw(figure: Figure): { svg: string; html: string } {
   ].join("\n");
 
   // HTML 版: 本体だけの SVG を入れ、見出しと操作の帯は HTML で出す。
-  const stageSvg = plate(figure, LIT, body(figure, true));
   const dialogs = figure.boxes.flatMap((box) => (box.card.dialog === undefined ? [] : [box.card.dialog.html])); // 開く文は、YAML に書いた順
   const html = [
     "<!doctype html>",
@@ -539,7 +536,7 @@ export function draw(figure: Figure): { svg: string; html: string } {
     "<body>",
     `<!-- ${FLOWS}/${workflow}.html は、engine/figure/figure.ts が YAML から作る。手で直さない。 -->`,
     `<header class="top"><div><p>WORKFLOW</p><h1>${esc(workflow)}</h1></div></header>`,
-    `<main id="stage">\n${stageSvg}\n</main>`,
+    `<main id="stage">\n${stageSvg(figure)}\n</main>`,
     '<div class="zoom" title="つかむかホイールで動かす · Ctrl か ⌘ とホイールで拡大と縮小"><button type="button" class="z" data-zoom="out" aria-label="縮小">−</button><button type="button" class="z" data-zoom="fit">全体</button><button type="button" class="z" data-zoom="one" title="100% に戻す">100%</button><button type="button" class="z" data-zoom="in" aria-label="拡大">＋</button><span>カードを押すと、AI に渡る文が開く</span></div>',
     ...dialogs,
     `<script>${VIEWER}</script>`,
