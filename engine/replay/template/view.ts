@@ -9,7 +9,7 @@ import { map } from "./map";
 import { make } from "./message";
 import type { Arrival, Player } from "./player";
 import { roster } from "./roster";
-import { arrived, type Data, followState, over, type Played, pill, playLabel, spokenAt, stateText } from "./state";
+import { arrived, type Data, followState, hands, over, type Played, pill, playLabel, spokenAt, stateText } from "./state";
 import { Thread } from "./thread";
 import { notYet } from "./words";
 
@@ -89,7 +89,7 @@ export function view(
   // 出た出来事を描く。一番下に居る読み手だけを、新しい通へ送る。上へ戻して読んでいる人は動かさず、「↓ Newest」を出す（読んでいる所から引きはがすと、読めなかった）
   // Follow で見ている AI が答えたら、答えの頭に合わせる（済んだ後、答えを PLAY.holdMs だけ見せる）。再生の中で答えか出力が出たら、渡す先へ、線の上を札が渡る
   const arrive = ({ n, it, i }: Arrival, fresh: boolean) => {
-    if ((it.k === "answer" || it.k === "out") && fresh && player.playing) for (const to of player.receivers(n)) figure.fly(n.id, to.id);
+    if (hands(it) && fresh && player.playing) for (const to of player.receivers(n)) figure.fly(n.id, to.id);
     if (drawn !== n) return;
     const was = thread.pinned;
     const node = put(n, i, it, fresh);
@@ -116,9 +116,8 @@ export function view(
     thread.retime(T);
     drawFollow();
   };
-  // 描く: 図、一覧、右の列の見出しと上の帯、Follow のボタン、下の時間の線。追っていて、見せるステップが替わるなら、先に替える
+  // 描く: 図、一覧、右の列の見出しと上の帯、Follow のボタン、下の時間の線。見せるステップが、会話の列に描いてあるステップと違えば、先に作り直す
   const paint = () => {
-    player.update(performance.now());
     if (player.shown !== null && player.shown !== drawn) show(player.shown);
     const { T } = player;
     for (const n of player.steps) {
@@ -141,7 +140,7 @@ export function view(
       b.title = b.disabled ? `${none[fin ? 0 : 1]} ${shown?.id ?? "this step"}` : tip;
     }
   };
-  // 時刻を動かした後に描く。back は、時刻を戻したか（図の札と会話の列を空にしてから、出た出来事を足し直し、見せているステップの会話の列を作り直す）
+  // 時刻を動かして出た出来事を描く。back は、時刻を戻したか（図の札と会話の列を空にしてから、出た出来事を足し直す。会話の列は、次に描くときに作り直す）
   const moved = ({ back, arrived: list }: ReturnType<Player["seek"]>, fresh: boolean) => {
     if (back) {
       figure.clear();
@@ -149,18 +148,24 @@ export function view(
       drawn = null;
     }
     for (const a of list) arrive(a, fresh && !back);
-    paint();
-    label();
   };
   // 欄の大きさが変わったら、読み手が図を動かしていなければ、図を全体が入る値に合わせ直し、時間の線の札も合わせ直す（ページを開いたときは、ビューアがまだ大きさを持たないことがある）
   new ResizeObserver(() => {
     figure.refit(room());
     line.fit();
   }).observe(left);
+  // 読み手がステップ n を選んだ後に描く。動いていないステップなら、ワークフローが使った答え（スクリプトなら出力）の頭に着く
+  const picked = (n: Played) => {
+    show(n);
+    paint();
+    label();
+    if (thread.answerAt !== undefined && n.mode !== "run") thread.land(thread.answerAt);
+    thread.here();
+  };
   return {
     thread,
     buttons,
-    show,
+    picked,
     paint,
     label,
     drawFollow,

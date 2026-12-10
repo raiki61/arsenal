@@ -148,7 +148,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     for (const node of nodes) owner.set(node.name, { slot, node, final: node.name === exit });
   }
   // ノードごとの出力を、1 度だけ読んだ形。text は全文、value は JSON として読んだ値（読めなければ undefined）、truncated は記録の側で切れた印。出力の無いノードは入れない
-  type Output = { text: string; value: unknown; truncated?: true };
+  type Output = NonNullable<RunNode["output"]> & { value: unknown };
   const outputs = new Map(run.nodes.flatMap((node): [string, Output][] => (node.output === undefined ? [] : [[node.nodeId, { ...node.output, value: parse(node.output.text) }]])));
   const given = run.inputs ?? {};
 

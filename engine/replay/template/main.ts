@@ -12,27 +12,33 @@ const player = new Player(TL.steps, TL.total);
 const { VT, toV } = player.paced;
 
 // 時刻を動かす。fresh は、再生と ‹ msg・msg › で進めたか（出た出来事に、出てくる動きを付ける）
-const seek = (to: number, fresh: boolean) => page.moved(player.seek(to, fresh), fresh);
-// ステップを選ぶ。動いていないステップなら、ワークフローが使った答え（スクリプトなら出力）の頭に着く。マウスで選んだら、キーの入力（Space、矢印）を会話の列へ移す。キーボードで選んだとき（Enter、Space）は、行に残す
+const seek = (to: number, fresh: boolean) => {
+  page.moved(player.seek(to, fresh), fresh);
+  paint();
+  page.label();
+};
+// 再生の状態を、いまの時刻と実時間で決め直してから描く
+const paint = () => {
+  player.update(performance.now());
+  page.paint();
+};
+// ステップを選ぶ。マウスで選んだら、キーの入力（Space、矢印）を会話の列へ移す。キーボードで選んだとき（Enter、Space）は、行に残す
 const pick = (n: Played, byMouse: boolean) => {
   player.pick(n);
-  page.show(n);
-  page.paint();
-  page.label();
-  if (page.thread.answerAt !== undefined && n.mode !== "run") page.thread.land(page.thread.answerAt);
-  page.thread.here();
+  player.update(performance.now());
+  page.picked(n);
   if (byMouse) column.focus({ preventScroll: true });
 };
 // 読み手が Follow を入れる（Follow のボタンか、まだ何も出ていないステップの「Follow the run」）
 const followAgain = () => {
   player.setFollow(true);
-  page.paint();
+  paint();
 };
 const page = view(player, DATA, clockOf(TL.total), {
   pick,
   hover: (n) => {
     player.hover = n;
-    page.paint();
+    paint();
   },
   seek: (v) => seek(v, false),
   follow: followAgain,
@@ -40,10 +46,10 @@ const page = view(player, DATA, clockOf(TL.total), {
 const { thread, buttons } = page;
 const column = thread.column;
 
-need<HTMLElement>("#newer").onclick = () => {
+thread.below.onclick = () => {
   thread.toBottom();
   player.paused = false;
-  page.paint();
+  paint();
 };
 // 読み手が上へ戻したら、Follow を止め（paused）、一番下まで戻したら続ける。スクリプトが動かした分（mine）では止めない
 column.addEventListener("scroll", () => {
@@ -67,7 +73,7 @@ const togglePlay = () => {
   if (player.V >= VT) {
     seek(0, false);
     player.setFollow(true);
-    page.paint();
+    paint();
   }
   setPlaying(!player.playing);
 };
@@ -106,7 +112,7 @@ for (const { dir, b } of buttons.moves) b.onclick = () => step(dir);
 buttons.follow.onclick = () => {
   if (player.follow && !player.paused) {
     player.setFollow(false);
-    page.paint();
+    paint();
     return;
   }
   followAgain();

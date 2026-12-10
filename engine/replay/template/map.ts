@@ -68,6 +68,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
     name: HTMLElement;
     small: HTMLElement;
     look: Look;
+    spot: Outline; // 名前の札を置く外形（#world の中の座標）
   };
   const cards = new Map<string, Card>();
   const boxes = new Map(figure.boxes.map((b) => [b.id, b]));
@@ -107,12 +108,13 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick
       name,
       small,
       look: { mode: "wait", sel: false, hot: false, pill: "", got: false },
+      spot: { ...box, ...onWorld(box) },
     });
   }
 
   // 名前の札と、右上の札を、いまの view と状態で置く
   const placeTag = (c: Card) => {
-    const { fill, css } = tagPlace({ ...c.box, ...onWorld(c.box) }, view, dots);
+    const { fill, css } = tagPlace(c.spot, view, dots);
     c.tag.className = `ntag ${c.look.mode}${fill ? " fill" : ""}${c.look.sel ? " sel" : ""}`;
     c.small.textContent = c.look.mode === "done" ? "" : c.look.pill;
     c.tag.style.cssText = css;

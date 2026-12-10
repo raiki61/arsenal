@@ -25,7 +25,7 @@ export class Thread {
   constructor(
     readonly column: HTMLElement,
     private readonly jumps: HTMLElement,
-    private readonly below: HTMLElement, // 「↓ Newest」のボタン。上へ戻して読んでいる間に新しい通が来たら出し、一番下へ送ったら隠す
+    readonly below: HTMLElement, // 「↓ Newest」のボタン。上へ戻して読んでいる間に新しい通が来たら出し、一番下へ送ったら隠す
     private readonly clock: (ms: number) => string,
   ) {}
 
