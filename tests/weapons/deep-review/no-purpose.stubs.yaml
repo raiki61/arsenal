@@ -18,8 +18,8 @@ type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub 
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 prune__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
-judge__run: { why_many: [], purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
-judge__followup: { why_many: [], purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+judge__run: { why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+judge__followup: { why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
 fixture:
   expect: completed
   reached:
