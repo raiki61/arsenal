@@ -1,6 +1,6 @@
-# ステップ「UX の動かす場面を決める」。
+# ステップ「UX の動かす場面を決める」。手順の確かめる観点の 5 つの崩れは、手で回したときに実際に崩れた種類である。
 name: step-ux-scenes
-description: One planning step for the UX lens. Reads the page source and the screenshots and returns the scenes to shoot after operating the page (JavaScript run in the page), each with what to check. Reads only; changes no file.
+description: One planning step for the UX lens. Reads the screenshots, and the page source when the page is a local file, and returns the scenes to shoot after operating the page (JavaScript run in the page), each with what to check. Reads only; changes no file.
 inputs:
   input: { description: "The page, the screenshots and the constraints, each under a heading." }
 returns: run
@@ -38,7 +38,7 @@ nodes:
           items:
             type: object
             properties:
-              name: { type: string, pattern: "^[a-z0-9-]+$", description: "A short scene name in a-z, 0-9 and -." }
+              name: { type: string, pattern: "^[a-z0-9-]+$", description: "A short scene name in a-z, 0-9 and -, unique within the list." }
               width: { type: integer, minimum: 1 }
               height: { type: integer, minimum: 1 }
               run:

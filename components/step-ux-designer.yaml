@@ -1,6 +1,6 @@
 # ステップ「UX のデザイナーの目」。
 name: step-ux-designer
-description: One screen lens as a UX designer. Looks at screenshots of operated scenes and still screens, with the page source, and returns graded findings, each saying whether it was seen by operating the page. Reads only; changes no file.
+description: One screen lens as a UX designer. Looks at screenshots of operated scenes and still screens, with the page source when the page is a local file, and returns graded findings, each saying whether it was seen by operating the page. Reads only; changes no file.
 inputs:
   input: { description: "The screenshots of the operated scenes and of the still screens, the list of operated scenes, the page and the constraints, each under a heading." }
 returns: run
@@ -27,7 +27,7 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # screen-lens に basis を足した形なので、札（output_type）は書かない。
+    # screen-lens に basis を足し、scope から手本を外した形なので、札（output_type）は書かない。
     output_format:
       type: object
       properties:

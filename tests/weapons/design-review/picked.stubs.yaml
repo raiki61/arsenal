@@ -35,10 +35,11 @@ merge__run:
   }
 fixture:
   expect: completed
-  inputs: { page: /work/page.html, scenes: /work/scenes.json }
+  inputs: { page: /work/page.html, scenes: /work/scenes.json, constraints: /work/constraints.md, reference: /work/ref.png }
   reached: [shoot, information-designer__run, number, ux-scenes__run, save-ux-scenes, shoot-ux, ux-designer__run, merge__run, pick]
   resolved-text-contains:
-    information-designer__run: "## 画像\n{\"images\":[{\"scene\":\"top\",\"path\":\"/artifacts/shoot/top.png\"}]}\n\n## 見る物\n/work/page.html\n"
-    merge__run: '{"findings":[{"lens":"information-designer","index":0,"severity":"high"'
-    ux-designer__run: "/save/ux-scenes.json\n\n## 動かした場面の画像\n{\"images\":[{\"scene\":\"play\",\"path\":\"/artifacts/shoot/ux/play.png\"}]}"
+    information-designer__run: "## 画像\n{\"images\":[{\"scene\":\"top\",\"path\":\"/artifacts/shoot/top.png\"}]}\n\n## 見る物\n/work/page.html\n\n## 制約\n/work/constraints.md\n\n## 手本の画像\n/work/ref.png"
+    ux-scenes__run: "## 見る物\n/work/page.html\n\n## 画像\n{\"images\":[{\"scene\":\"top\",\"path\":\"/artifacts/shoot/top.png\"}]}\n\n## 制約\n/work/constraints.md"
+    merge__run: '"lens":"information-designer","index":0}'
+    ux-designer__run: "/save/ux-scenes.json\n\n## 動かした場面の画像\n{\"images\":[{\"scene\":\"play\",\"path\":\"/artifacts/shoot/ux/play.png\"}]}\n\n## 止まった画面の画像\n{\"images\":[{\"scene\":\"top\",\"path\":\"/artifacts/shoot/top.png\"}]}\n\n## 見る物\n/work/page.html\n\n## 制約\n/work/constraints.md"
 exec-code: true

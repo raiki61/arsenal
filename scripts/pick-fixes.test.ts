@@ -3,9 +3,10 @@ import { join } from "node:path";
 
 const lens = (...severities: string[]) => ({ status: "done", reason: "", scope: "s", findings: severities.map((severity) => ({ severity, scene: "top", where: "w", problem: "p", change: "c" })) });
 const member = (lens: string, index: number) => ({ lens, index });
-function run(lenses: unknown, groups: unknown) {
+const shot = (...errors: (string | undefined)[]) => ({ images: errors.map((error, i) => ({ scene: `s${i}`, path: "p", ...(error === undefined ? {} : { error }) })) });
+function run(lenses: unknown, groups: unknown, shots: unknown[] = [shot(undefined)]) {
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "pick-fixes.ts")], {
-    env: { PATH: process.env.PATH ?? "", INPUTS_LENSES: JSON.stringify(lenses), INPUTS_GROUPS: JSON.stringify({ groups }) },
+    env: { PATH: process.env.PATH ?? "", INPUTS_LENSES: JSON.stringify(lenses), INPUTS_GROUPS: JSON.stringify({ groups }), INPUTS_SHOTS: JSON.stringify(shots) },
   });
   return { code: child.exitCode, out: child.exitCode === 0 ? JSON.parse(child.stdout.toString()) : undefined, stderr: child.stderr.toString() };
 }
@@ -29,7 +30,20 @@ test("同じ目が 2 回言っても、目の数は 1 と数え、medium は直�
 
 test("見終えていない目があれば、指摘が無くても終わらない", () => {
   const r = run({ a: lens(), b: { status: "not-seen", reason: "r", scope: "s", findings: [] } }, []);
-  expect(r.out).toMatchObject({ done: false, not_seen: [{ lens: "b", status: "not-seen", reason: "r" }] });
+  expect(r.out).toMatchObject({ done: false, not_seen: [{ lens: "b", reason: "r" }] });
+});
+
+test("JavaScript が誤った場面があれば、指摘が無くても終わらない", () => {
+  const r = run({ a: lens() }, [], [shot(undefined), shot(undefined, "Error: no button")]);
+  expect(r.out).toMatchObject({ done: false, not_seen: [{ scene: "s1", reason: "Error: no button" }] });
+});
+
+test("同じ重さのまとまりは、言った目の多い順に並ぶ", () => {
+  const r = run({ a: lens("high", "high"), b: lens("high") }, [
+    { key: "one", problem: "p", members: [member("a", 0)] },
+    { key: "two", problem: "p", members: [member("a", 1), member("b", 0)] },
+  ]);
+  expect(r.out.fix.map((g: { key: string }) => g.key)).toEqual(["two", "one"]);
 });
 
 test("束ねから落ちた指摘、2 つに入った指摘、無い指摘を指す束ねは、失敗させる", () => {
@@ -48,7 +62,4 @@ test("2 つの目が言った medium だけのまとまりは直す物に入り�
   expect(medium.out).toMatchObject({ done: true, fix: [{ key: "m", severity: "medium" }], rest: [] });
   const blocker = run({ a: lens("blocker") }, [{ key: "b", problem: "p", members: [member("a", 0)] }]);
   expect(blocker.out).toMatchObject({ done: false, fix: [{ key: "b", severity: "blocker" }] });
-  const failed = run({ a: lens("nit") }, []);
-  expect(failed.code).not.toBe(0);
-  expect(failed.out).toBeUndefined();
 });

@@ -1,4 +1,4 @@
-# ステップ「指摘を束ねる」。目の出力は束ねる対象そのものなので渡す（開発ルール 3.2 の例外）。
+# ステップ「指摘を束ねる」。
 name: step-merge-findings
 description: One merging step. Groups the findings of several lenses that name the same problem at the same place. Does not judge or grade them. Reads only; changes no file.
 inputs:
@@ -20,8 +20,8 @@ nodes:
     depends_on: [assemble]
     context: fresh
     model: "@merge"
-    # 空の並びが「ツール無し」か「制限無し」かを確かめていないので、Read を渡す。
-    allowed_tools: [Read]
+    # 入力だけで束ねるので、ツールを渡さない（空の並びは、組み込みのツールが無い。Archon の文書の allowed_tools の項）。
+    allowed_tools: []
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
