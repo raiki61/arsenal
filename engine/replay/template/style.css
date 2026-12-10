@@ -207,9 +207,9 @@ header b {
   font-size: var(--text-ui);
   cursor: pointer;
 }
-/* 失敗した行は、会話の列の琥珀の行（.warn）と同じ枠と字にする（試作では、その行の class が fail で、その決まりが状態の fail の行にも当たっていた） */
+/* 失敗した行は、試作のまま、会話の列の琥珀の行（.warn）と同じ枠と字にし、10px 下げる。試作では、その行の class が fail で、その決まりが状態の fail の行にも当たっていた。
+   見た目に効く物だけを写した（.warn の align-self は、一覧が grid でないので効かない） */
 .row.fail {
-  align-self: stretch;
   margin-top: 10px;
   border: 1px solid var(--amber-200);
   border-radius: 8px;
@@ -1233,7 +1233,7 @@ footer {
 .ntag.sel {
   outline: 1.5px solid var(--sel-ring);
 }
-/* 失敗した箱の札は、試作のまま 10px 下げる（試作では、会話の列の琥珀の行（.warn）の class が fail で、その決まりが状態の fail の札にも当たっていた） */
+/* 失敗した箱の札は、試作のまま 10px 下げ、字を折り返せる所を増やす（失敗した行と同じ訳） */
 .ntag.fail {
   margin-top: 10px;
   overflow-wrap: anywhere;
