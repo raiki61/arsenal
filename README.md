@@ -2,24 +2,58 @@
 
 仕事をワークフローにして AI に回させ、使うほど貯まる武器庫
 
+![実行の再生の画面。deep-review（変更のレビュー）を、このリポジトリの変更に動かした実行を後から見ている。左に流れの図と、目（観点ごとのレビュー）ごとの進みと指摘の数、右に選んだ目の AI の発言と答え](docs/replay.png)
+
+このリポジトリの変更を deep-review でレビューした実行を、終わった後に再生した画面（「実行を流れの図の上で見る」）。左で目ごとの進みと指摘の数を、右でその目の AI が何を言い、何を返したかを見る。
+
+## できる事
+
+Claude Code の会話で「arsenal で、〜して」と頼むと、次のワークフローが動き、結果が会話に返る。
+
+| ワークフロー     | すること                                                                                                             | 返す物                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `deep-review`    | いまのブランチの変更を、いくつもの目（決まり、欠陥、簡素化、セキュリティなど）で並べて見て、指摘を原因ごとにまとめる | 原因ごとのまとまり（重さ、直し方）、その上の根、誤りと分かって外した指摘 |
+| `design-review`  | 画面を撮って、デザイナーの目 3 つと初見の人の目と UX の目で講評する                                                  | 同じ問題をまとめた指摘と、直す物                                         |
+| `find-removable` | 目的に要らず、丸ごと消せる所（ファイル、仕組み、節）を探す                                                           | 消せる物と、要らない根拠、消すと一緒に消える物                           |
+| `simplify-loop`  | いまの変更を、直す所が無くなるまで簡素化する（作業ツリーを書き換え、commit はしない）                                | 回ごとの見つけた問題と直した物、残した問題                               |
+
+### 例: deep-review の中と、返る物
+
+目が並んで変更を見て、判定のステップ（judge）が指摘を原因ごとに束ねる。図は YAML から作った流れの図で、押すと大きく開く。
+
+[![deep-review の流れの図。入口から変更を集め、目が並んで見て、judge が束ねて返す](docs/flows/deep-review.svg)](docs/flows/deep-review.svg)
+
+返る物の抜粋（上の画面と同じ実行。字は短く切った）。束ねた原因（`units`）ごとに、重さ（`label`）、直し方（`fixes`）、元の指摘と見た目（`findings` の `lens`）が入り、その上に、いくつかの原因をまとめた根（`roots`）が入る。
+
+```json
+{
+  "leverage": "alias-reasons-as-pipeline-policy",
+  "roots": [
+    {
+      "key": "alias-reasons-as-pipeline-policy",
+      "cause": "The change records why the alias values are what they are as a general selection policy …",
+      "units": ["aliases.yaml header: general model/effort selection policy … contradicts docs/design.md 2.8", "…"]
+    }
+  ],
+  "units": [
+    {
+      "label": "block",
+      "cause": "The change writes a general judgment rule for choosing models into the config header …",
+      "fixes": [{ "kind": "zero", "how": "Delete the header bullets that state the general model rule …" }],
+      "findings": [{ "lens": "review", "finding": { "path": "aliases.yaml", "problem": "…" } }, { "lens": "defects", "finding": { "path": "aliases.yaml", "problem": "…" } }]
+    }
+  ],
+  "dropped": ["…"]
+}
+```
+
+## 動く仕組み
+
 ![頼んでから結果が返るまで。1 会話で頼む、2 arsenal が起動する、3 Archon がワークフローを動かし、ステップごとに AI が仕事をする、4 結果が会話に返る。質問で止まったら、会話で答えると続きが動く](docs/how-it-runs.svg)
 
 ワークフローは、名前を 1 つ指定して起動できる作業の単位である（例: 変更をレビューして、指摘を原因ごとにまとめる）。Archon（ワークフロー実行ツール）の書式で書く。貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。`materials/` の Markdown）。
 
 いま対応している AI のツールは、Claude Code だけである。ワークフローの中の AI は Archon の Claude 用のプロバイダー（Claude Code を呼ぶ）で動き、レビューの観点の一部は Claude Code に同梱のスキル（`simplify`、`security-review`）とほかの人の Claude Code のプラグイン（`pr-review-toolkit`）に乗り、会話からの入口も Claude Code のスキルとプラグインである。Codex などほかの AI のツール向けの物は、まだ無い。作りは Claude Code に縛られない方針で、方針と、Claude Code に頼る所の一覧は、[方式設計書](docs/design.md) の 2.8 にある。
-
-![ワークフローの組み立て。ワークフローはステップを取り込み、スクリプトを呼ぶ。ステップは部品を並べて AI に渡す。答えの例は、AI を呼ばずに配線を確かめる](docs/building-blocks.svg)
-
-ワークフローを読んだり足したりするときに触るのは、次の置き場である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
-
-- `weapons/`: ワークフロー（ノードのつながりは、`bun run --cwd dev fix` で作る流れの図（`docs/flows/<名前>.svg`。AI に渡る文まで見るなら、同じ名前の `.html`）で見る。作り方は [流れの図](docs/flows/README.md)）
-- `components/`: ステップ（AI に 1 回仕事をさせる単位。Claude Code のプラグインの中身ではない）
-- `materials/`: 部品
-- `scripts/`: スクリプト（AI を呼ばない処理。例: 差分を集める）
-- `tests/`: 答えの例（AI を呼ばずに配線を確かめる）
-- `aliases.yaml`: モデルの別名（ステップの `model` が指す、モデルと effort（推論の強さ）の組）
-
-`engine/`（展開、起動、つなぐコード、検査、ひな形、流れの図と実行の再生の仕組み）は、読まなくてよい。使う人が打つ `engine/` の中のコマンドは、下の「必要なもの」と「使い方」に挙げた物だけである。
 
 ## 必要なもの
 
@@ -116,11 +150,24 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.tmp && mv replay.tmp 
 
 ## 足し方
 
+![ワークフローの組み立て。ワークフローはステップを取り込み、スクリプトを呼ぶ。ステップは部品を並べて AI に渡す。答えの例は、AI を呼ばずに配線を確かめる](docs/building-blocks.svg)
+
+ワークフローを読んだり足したりするときに触るのは、次の置き場である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
+
+- `weapons/`: ワークフロー（ノードのつながりは、`bun run --cwd dev fix` で作る流れの図（`docs/flows/<名前>.svg`。AI に渡る文まで見るなら、同じ名前の `.html`）で見る。作り方は [流れの図](docs/flows/README.md)）
+- `components/`: ステップ（AI に 1 回仕事をさせる単位。Claude Code のプラグインの中身ではない）
+- `materials/`: 部品
+- `scripts/`: スクリプト（AI を呼ばない処理。例: 差分を集める）
+- `tests/`: 答えの例（AI を呼ばずに配線を確かめる）
+- `aliases.yaml`: モデルの別名（ステップの `model` が指す、モデルと effort（推論の強さ）の組）
+
+`engine/`（展開、起動、つなぐコード、検査、ひな形、流れの図と実行の再生の仕組み）は、読まなくてよい。使う人が打つ `engine/` の中のコマンドは、下の「必要なもの」と「使い方」に挙げた物だけである。
+
 ワークフローを足すときに書くのは、次の置き場（答えの例を含む）である。例は、`weapons/` の今あるワークフローを写して直すと早い。ノードのつながりは、そのワークフローの流れの図（`docs/flows/<名前>.svg`。git に入れていないので、下の `fix` で作る）で見る。足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする（会話から使うプラグインとして入った写しは、書き換えない。merge は arsenal のオーナーが決める）。先に `bun install --cwd dev` を 1 回打つ（検査の道具が `dev/` に入る）。
 
 1. 部品を足す。AI に渡す文を、`materials/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
 2. ステップを足す。AI に 1 回仕事をさせる単位（`components/step-<名前>.yaml`）と、その答えの例（`tests/components/step-<名前>/assembled.stubs.yaml`）を、`bun run --cwd dev new-step step-<名前>` で作る（同じ AI に続きの問いを出すステップは、`--followup` を付ける。組み立ての仕様の 2 章）。形は決まっているので、人が書く所（説明の文、並べる部品、`model`、`allowed_tools`、`output_format`）だけが `TODO` や空の値になっていて、その場所の一覧は、作られた各ファイルの 1 行目のコメントにある。そこを埋める（書き方は組み立ての仕様の 2 章。埋めた例は `components/` の今あるステップ）。`output_format` を埋めたら、答えの例（`assembled.stubs.yaml`）の `run:` の行（AI の答えの代わりの値）も、`output_format` に書いた項目の形の値に直す（例: 項目が `findings` の並びなら `run: { findings: [] }`。直さないと `workflow-test` が失敗する）。新しいモデルの別名が要るときは、`aliases.yaml` に、今ある別名の行を写して足す（`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない。[検証記録](docs/trials.md) の検証 13）。
-3. ワークフローを足す。`weapons/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。今あるワークフローを写して直す（組み立ての仕様の 5 章）。流れの図は、`bun run --cwd dev fix` が作る（手で描かない）。AI を呼ばない処理（差分を集める、合否を判定する）は、`scripts/<名前>.ts` に書き、`script: <名前>` で呼ぶ。そのテストは、スクリプトの隣に置く（`scripts/<名前>.test.ts`）。会話からの入口のスキル（`skills/<名前>/SKILL.md`）は、下の `fix` が定義から作るので、手で書かない。
+3. ワークフローを足す。`weapons/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。今あるワークフローを写して直す（組み立ての仕様の 5 章）。流れの図は、`bun run --cwd dev fix` が作る（手で描かない）。AI を呼ばない処理（差分を集める、合否を判定する）は、`scripts/<名前>.ts` に書き、`script: <名前>` で呼ぶ。そのテストは、スクリプトの隣に置く（`scripts/<名前>.test.ts`）。会話からの入口のスキル（`skills/<名前>/SKILL.md`）は、下の `fix` が定義から作るので、手で書かない。上の「できる事」の表に、そのワークフローの行を 1 つ足す（表は手で書いている）。
 4. ワークフローの答えの例を足す。AI の答えの代わりの値を、`tests/weapons/<名前>/` に置く。`tests/weapons/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章。ステップの答えの例は、手順 2 で作ってある）。
 
 書く場所と書き方が、上の手順と仕様に無いときは、[方式設計書](docs/design.md) の「設計の考え方」で決める。決められないときは、近い所に置かずに止める。

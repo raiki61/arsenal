@@ -1,59 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 380" width="520" height="380" role="img" aria-labelledby="t">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 430" width="560" height="430" role="img" aria-labelledby="t" font-family="Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif">
   <title id="t">頼んでから結果が返るまで。1 会話で頼む、2 arsenal が起動する、3 Archon がワークフローを動かし、ステップごとに AI が仕事をする、4 結果が会話に返る。質問で止まったら、会話で答えると続きが動く。</title>
   <defs>
-    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b949e"/></marker>
+    <marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#94a3b8"/></marker>
+    <filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.08"/></filter>
   </defs>
   <style>
-    text { font-family: sans-serif; font-size: 14px; }
-    .h { font-size: 16px; font-weight: bold; }
-    .s { font-size: 13px; }
-    .line { stroke: #8b949e; stroke-width: 2; fill: none; marker-end: url(#a); }
-    .back { stroke-dasharray: 6 4; }
-    .caller { fill: #e5e7eb; stroke: #6b7280; stroke-dasharray: 5 3; }
-    .caller-t { fill: #111827; }
-    .own { fill: #ffedd5; stroke: #ea580c; }
-    .own-t { fill: #7c2d12; }
-    .archon { fill: #d1fae5; stroke: #059669; }
-    .archon-t { fill: #064e3b; }
-    .ai { fill: #ede9fe; stroke: #7c3aed; }
-    .ai-t { fill: #4c1d95; }
-    .tag { fill: #f3f4f6; stroke: #8b949e; }
-    .tag-t { fill: #374151; }
+    .card { fill: #ffffff; stroke: #e2e8f0; filter: url(#lift); }
+    .eye { font-size: 10.5px; font-weight: 700; letter-spacing: 2px; }
+    .h { font-size: 16px; font-weight: 700; fill: #0f172a; }
+    .b { font-size: 13.5px; fill: #334155; }
+    .m { font-size: 12.5px; fill: #64748b; }
+    .num { fill: #4f46e5; }
+    .num-t { font-size: 12px; font-weight: 700; fill: #ffffff; }
+    .line { stroke: #94a3b8; stroke-width: 1.5; fill: none; marker-end: url(#ar); }
+    .back { stroke: #4f46e5; stroke-dasharray: 5 4; marker-end: none; }
   </style>
+  <rect width="560" height="430" rx="16" fill="#f8fafc"/>
+  <text class="eye" x="24" y="32" fill="#4f46e5">HOW IT RUNS</text>
 
-  <rect class="caller" x="10" y="10" width="220" height="130" rx="8"/>
-  <text class="caller-t h" x="24" y="38">1. 会話で頼む</text>
-  <text class="caller-t" x="24" y="66">「arsenal で、この変更を</text>
-  <text class="caller-t" x="24" y="88">レビューして」</text>
-  <text class="caller-t s" x="24" y="120">Claude Code の会話から</text>
+  <!-- 1 -->
+  <rect class="card" x="24" y="48" width="230" height="150" rx="14"/>
+  <rect x="24" y="48" width="230" height="5" rx="2.5" fill="#6b7280"/>
+  <circle class="num" cx="46" cy="80" r="12"/><text class="num-t" x="42" y="84">1</text>
+  <text class="eye" x="66" y="84" fill="#6b7280">CLAUDE CODE</text>
+  <text class="h" x="40" y="114">会話で頼む</text>
+  <rect x="40" y="128" width="198" height="50" rx="10" fill="#f1f5f9"/>
+  <text class="b" x="52" y="148">「arsenal で、この変更を</text>
+  <text class="b" x="52" y="168">レビューして」</text>
 
-  <rect class="own" x="290" y="10" width="220" height="130" rx="8"/>
-  <text class="own-t h" x="304" y="38">2. arsenal が起動する</text>
-  <text class="own-t" x="304" y="66">入口のスキルが、</text>
-  <text class="own-t" x="304" y="88">ワークフローを 1 つ選んで</text>
-  <text class="own-t" x="304" y="110">Archon に渡す</text>
+  <!-- 2 -->
+  <rect class="card" x="306" y="48" width="230" height="150" rx="14"/>
+  <rect x="306" y="48" width="230" height="5" rx="2.5" fill="#ea580c"/>
+  <circle class="num" cx="328" cy="80" r="12"/><text class="num-t" x="324" y="84">2</text>
+  <text class="eye" x="348" y="84" fill="#c2410c">ARSENAL</text>
+  <text class="h" x="322" y="114">起動する</text>
+  <text class="b" x="322" y="142">入口のスキルが、</text>
+  <text class="b" x="322" y="162">ワークフローを 1 つ選んで</text>
+  <text class="b" x="322" y="182">Archon に渡す</text>
 
-  <rect class="archon" x="290" y="200" width="220" height="170" rx="8"/>
-  <text class="archon-t h" x="304" y="228">3. Archon が動かす</text>
-  <text class="archon-t s" x="304" y="252">ワークフローのステップを順に</text>
-  <rect class="ai" x="304" y="266" width="192" height="28" rx="5"/>
-  <text class="ai-t s" x="316" y="285">ステップ: AI が仕事をする</text>
-  <rect class="ai" x="304" y="300" width="192" height="28" rx="5"/>
-  <text class="ai-t s" x="316" y="319">ステップ: AI が仕事をする</text>
-  <rect class="tag" x="304" y="334" width="192" height="28" rx="5"/>
-  <text class="tag-t s" x="316" y="353">…</text>
+  <!-- 3 -->
+  <rect class="card" x="306" y="236" width="230" height="170" rx="14"/>
+  <rect x="306" y="236" width="230" height="5" rx="2.5" fill="#059669"/>
+  <circle class="num" cx="328" cy="268" r="12"/><text class="num-t" x="324" y="272">3</text>
+  <text class="eye" x="348" y="272" fill="#047857">ARCHON</text>
+  <text class="h" x="322" y="302">ステップを順に動かす</text>
+  <rect x="322" y="316" width="198" height="24" rx="12" fill="#ede9fe"/>
+  <text class="m" x="336" y="332" fill="#5b21b6" style="fill:#5b21b6">AI · ステップ 1</text>
+  <rect x="322" y="346" width="198" height="24" rx="12" fill="#ede9fe"/>
+  <text class="m" x="336" y="362" style="fill:#5b21b6">AI · ステップ 2</text>
+  <rect x="322" y="376" width="198" height="24" rx="12" fill="#f1f5f9"/>
+  <text class="m" x="336" y="392">…</text>
 
-  <rect class="caller" x="10" y="200" width="220" height="130" rx="8"/>
-  <text class="caller-t h" x="24" y="228">4. 結果が会話に返る</text>
-  <text class="caller-t" x="24" y="256">例: 指摘を原因ごとに</text>
-  <text class="caller-t" x="24" y="278">まとめた物</text>
-  <text class="caller-t s" x="24" y="310">取り込むかは、人が決める</text>
+  <!-- 4 -->
+  <rect class="card" x="24" y="236" width="230" height="170" rx="14"/>
+  <rect x="24" y="236" width="230" height="5" rx="2.5" fill="#6b7280"/>
+  <circle class="num" cx="46" cy="268" r="12"/><text class="num-t" x="42" y="272">4</text>
+  <text class="eye" x="66" y="272" fill="#6b7280">CLAUDE CODE</text>
+  <text class="h" x="40" y="302">結果が会話に返る</text>
+  <text class="b" x="40" y="330">例: 指摘を原因ごとに</text>
+  <text class="b" x="40" y="350">まとめた物</text>
+  <text class="m" x="40" y="384">取り込むかは、人が決める</text>
 
-  <path class="line" d="M232 75H288"/>
-  <path class="line" d="M400 142V198"/>
-  <path class="line" d="M288 265H232"/>
-  <path class="line back" d="M288 230C250 230 250 120 232 120"/>
-  <rect class="tag" x="128" y="152" width="234" height="38" rx="5"/>
-  <text class="tag-t s" x="138" y="168">質問で止まったら、会話で答えると</text>
-  <text class="tag-t s" x="138" y="184">続きが動く（点線）</text>
+  <path class="line" d="M256 123H302"/>
+  <path class="line" d="M421 200V232"/>
+  <path class="line" d="M304 330H258"/>
+  <path class="line back" d="M306 250C280 250 280 210 160 210 L160 200"/>
+  <rect x="150" y="203" width="150" height="22" rx="11" fill="#eef2ff"/>
+  <text class="m" x="160" y="218" style="fill:#4338ca">質問 → 会話で答えて続く</text>
 </svg>
