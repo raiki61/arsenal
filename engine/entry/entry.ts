@@ -11,8 +11,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { NAME, PLACE } from "../expand/expand";
 
-export const SKILLS = "skills"; // 入口のスキルの置き場
-export const SOURCE = "run-workflow"; // 共通の手順。作る元で、作る物ではない
+const SKILLS = "skills"; // 入口のスキルの置き場
+const SOURCE = "run-workflow"; // 共通の手順。作る元で、作る物ではない
 const skillFile = (name: string) => `${SKILLS}/${name}/SKILL.md`;
 
 // 共通の手順の本文。頭書きと、頭の見出しを除いた所から。
@@ -24,7 +24,7 @@ function procedure(root: string): string {
 }
 
 // 入口のスキル 1 つの字。name はワークフローの名前、description はその定義の description。
-export function entry(name: string, description: string, body: string): string {
+function entry(name: string, description: string, body: string): string {
   const summary = description.replace(/\s+/g, " ").trim();
   const when = `arsenal のワークフロー ${name}。${summary}`; // 何をするかと頼み方の例は、定義の description に書く
   return [
@@ -47,7 +47,7 @@ export function entry(name: string, description: string, body: string): string {
 }
 
 // 作る物の全部（根からのパスと字）。
-export function entries(root: string): Map<string, string> {
+function entries(root: string): Map<string, string> {
   const body = procedure(root);
   const want = new Map<string, string>();
   for (const file of readdirSync(join(root, PLACE.workflow)).sort()) {
