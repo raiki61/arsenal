@@ -79,7 +79,7 @@ export function player(): void {
     bar?: HTMLElement;
     seen: Item[];
     line: string;
-    answered: boolean;
+    outAt: number; // 答えか出力が出た時刻。出さないステップは Infinity
     mode: Mode;
     asks: Extract<Item, { k: "ask" }>[];
     doneAt?: number; // Follow が、このステップの済んだのを見た実時間。0 は、答えを見せて止まらない（読み手が済んだ後へ飛んだ）
@@ -111,7 +111,8 @@ export function player(): void {
     const [last, st] = [make("span", "last"), make("span", "st")];
     row.append(make("span", "dot"), name, last, st);
     roster.append(row);
-    const n: View = { ...s, fig, tag, tagName, tagSt, row, last, st, seen: [], line: "", answered: false, mode: "wait", asks: s.items.filter((it) => it.k === "ask") };
+    const outAt = Math.min(...s.items.flatMap((it) => (it.k === "answer" || it.k === "out" ? [it.t] : [])));
+    const n: View = { ...s, fig, tag, tagName, tagSt, row, last, st, seen: [], line: "", outAt, mode: "wait", asks: s.items.filter((it) => it.k === "ask") };
     hit.addEventListener("click", () => {
       if (!moved) pick(n);
     });
@@ -547,6 +548,10 @@ export function player(): void {
     mine = thread.scrollTop;
     pinned = true;
   };
+  // いまの時刻までに、受け取るステップへ答えか出力を渡したか
+  const answered = (n: View | undefined) => n !== undefined && delivers(n) && n.outAt <= T;
+  // 選んだ・マウスが乗ったステップの印の class。一覧の行、図の光る枠、縮めたときの名前の札で使う
+  const lit = (n: View) => `${n === shown ? " sel" : ""}${n === hover ? " hot" : ""}`;
   const finished = (n: View | null) => n !== null && (n.mode === "done" || n.mode === "fail" || n.mode === "skip");
   const hovering = (n: View | null) => {
     hover = n;
@@ -555,10 +560,7 @@ export function player(): void {
   const apply = ({ n, it }: { n: View; it: Item }, fresh: boolean) => {
     n.seen.push(it);
     n.line = oneLine(n, it) ?? n.line;
-    if ((it.k === "answer" || it.k === "out") && delivers(n)) {
-      n.answered = true;
-      if (fresh && playing) fly(n);
-    }
+    if ((it.k === "answer" || it.k === "out") && delivers(n) && fresh && playing) fly(n);
     if (shown === n) {
       // 一番下に居る読み手だけを、新しい通へ送る。上へ戻して読んでいる人は動かさず、「↓ Newest」を出す（読んでいる所から引きはがすと、読めなかった）
       // Follow で見ている AI が答えたら、答えの頭に合わせる（済んだ後、答えを PLAY.holdMs だけ見せる）
@@ -610,7 +612,7 @@ export function player(): void {
   const elapsed = (n: View) => clock(T - (n.from ?? 0));
   const mark = (n: View) => (n.mode === "fail" ? "✕" : "✓");
   const stateText = (n: View) => (n.mode === "wait" ? "waiting" : n.mode === "skip" ? "skipped" : n.mode === "run" ? `● ${elapsed(n)}` : `${mark(n)} ${span((n.to ?? 0) - (n.from ?? 0))}`);
-  const badge = (n: View) => (n.mode === "wait" ? `${n.deps.filter((d) => byId.get(d)?.answered).length}/${n.deps.length}` : n.mode === "run" ? elapsed(n) : n.mode === "skip" ? "skip" : mark(n));
+  const badge = (n: View) => (n.mode === "wait" ? `${n.deps.filter((d) => answered(byId.get(d))).length}/${n.deps.length}` : n.mode === "run" ? elapsed(n) : n.mode === "skip" ? "skip" : mark(n));
   // 会話の列と、飛び先の一覧を空にする
   const clear = () => {
     thread.textContent = "";
@@ -724,7 +726,7 @@ export function player(): void {
       if (want !== undefined && want !== shown) show(want);
     }
     for (const n of steps) {
-      n.row.className = `row ${n.mode} ${n.kind}${n === shown ? " sel" : ""}${n === hover ? " hov" : ""}`;
+      n.row.className = `row ${n.mode} ${n.kind}${lit(n)}`;
       // 一覧の行の、最後の出来事。「名前 数」の組の中では折り返さず、「 · 」でだけ折り返す
       n.last.textContent =
         n.mode === "wait"
@@ -736,8 +738,8 @@ export function player(): void {
       n.st.textContent = n.mode === "wait" ? "" : stateText(n);
       const { veil, glow, pill, pillText } = n.fig;
       veil.classList.toggle("off", n.mode !== "wait" && n.mode !== "skip");
-      glow.setAttribute("class", `glow ${n.mode === "wait" ? "" : n.mode}${n === shown ? " sel" : ""}${n === hover ? " hot" : ""}`);
-      pill.setAttribute("class", `pill ${n.mode}${n.mode === "wait" && n.deps.some((d) => byId.get(d)?.answered) ? " got" : ""}`);
+      glow.setAttribute("class", `glow ${n.mode === "wait" ? "" : n.mode}${lit(n)}`);
+      pill.setAttribute("class", `pill ${n.mode}${n.mode === "wait" && n.deps.some((d) => answered(byId.get(d))) ? " got" : ""}`);
       pillText.textContent = badge(n);
     }
     place();
@@ -770,7 +772,6 @@ export function player(): void {
       for (const n of steps) {
         n.seen = [];
         n.line = "";
-        n.answered = false;
         n.doneAt = undefined;
       }
       for (const f of flights) f.c.remove();
@@ -858,8 +859,7 @@ export function player(): void {
     land(m);
     flash(m);
   };
-  need<HTMLElement>("#next").onclick = () => step(1);
-  need<HTMLElement>("#prev").onclick = () => step(-1);
+  for (const { dir, b } of moves) b.onclick = () => step(dir);
   followButton.onclick = () => {
     if (follow && !paused) setFollow(false);
     else {
@@ -965,7 +965,7 @@ export function player(): void {
       // 札の中には、済んでいなければ、図の札と同じ字（経過の時間か、届いた入力の数）を出す
       const [x, y, w, h] = [ox + (box.x - VB.x) * k, oy + (box.y - VB.y) * k, box.w * k, box.h * k];
       const fill = w >= FAR.fillPx && !dots;
-      n.tag.className = `ntag ${n.mode}${fill ? " fill" : ""}${n === shown ? " sel" : ""}${n === hover ? " hot" : ""}`;
+      n.tag.className = `ntag ${n.mode}${fill ? " fill" : ""}${lit(n)}`;
       n.tagSt.textContent = n.mode === "done" ? "" : badge(n);
       n.tag.style.cssText = fill ? `left:${x}px;top:${y}px;width:${w}px;height:${h}px` : `left:${x + w / 2}px;top:${y + h / 2}px`;
       if (!dots || n !== shown) n.tagName.removeAttribute("style");

@@ -19,15 +19,17 @@ const PLAYER = `(${player.toString()})();`;
 // 記録の字の中の、ホームのパスを ~ に縮める（例: /home/<名前>/.arsenal/… → ~/.arsenal/…）。HTML は人に渡せる 1 枚なので、使う人の名前を出さない。
 // 縮めるのは表示のためだけで、記録の字を置き換えるのはこれだけにする（ほかの字は変えない）。パスの区切りの前か、パスに使う字の続かない所にあるホームだけを縮める（/home/ab が /home/abc を縮めない）。
 // 記録の字には、JSON の字のまま入った物（スクリプトの出力など）があるので、JSON の中の形（\ が \\ になる）も縮める。Windows のホーム（\ を含む）は、/ で書いた形も縮める。ホームが空か区切りだけなら、何もしない。
+// パスをフォルダの名前にした形（区切りと . を - にした物。例: -home-<名前>-src-… は、AI のツールが会話を置くフォルダの名前に出る）も縮める。この形は後ろに - が続くので、- の前でも縮める。
 export function tilde<T>(value: T, home: string): T {
   if (home.replace(/[\\/]/g, "") === "") return value;
-  const forms = [...new Set([home, JSON.stringify(home).slice(1, -1), ...(home.includes("\\") ? [home.replaceAll("\\", "/")] : [])])].sort((a, b) => b.length - a.length);
+  const flat = home.replace(/[\\/:.]/g, "-");
+  const forms = [...new Set([home, JSON.stringify(home).slice(1, -1), ...(home.includes("\\") ? [home.replaceAll("\\", "/")] : []), flat])].sort((a, b) => b.length - a.length);
   const shrink = (x: string, form: string) => {
     let out = "";
     let from = 0;
     for (let at = x.indexOf(form); at >= 0; at = x.indexOf(form, at + form.length)) {
       const next = x[at + form.length];
-      if (next !== undefined && /[\w.-]/.test(next)) continue;
+      if (next !== undefined && (form === flat ? /[\w.]/ : /[\w.-]/).test(next)) continue;
       out += `${x.slice(from, at)}~`;
       from = at + form.length;
     }
@@ -146,7 +148,7 @@ const STYLE = [
   "#stage.dots .ntag.sel b{display:block}",
   "#roster{overflow:auto;padding:6px 8px;background:#fff;container:roster/inline-size}",
   ".row{display:grid;gap:8px;align-items:baseline;border-radius:7px;cursor:pointer;font-size:12px;padding:4px 8px;grid-template-columns:10px 118px minmax(0,1fr) auto}",
-  ".row:hover,.row.hov{background:var(--soft)}",
+  ".row:hover,.row.hot{background:var(--soft)}",
   ".row:focus-visible{outline:2px solid #6366f1}",
   ".row.sel{background:#eef2ff}",
   ".row .dot{width:8px;height:8px;border-radius:50%;background:var(--line)}",

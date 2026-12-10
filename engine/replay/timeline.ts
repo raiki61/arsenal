@@ -136,14 +136,14 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     steps.push(step);
     for (const node of nodes) owner.set(node.name, { step, node, final: node.name === exit });
   }
-  const outputs = new Map(run.nodes.map((node) => [node.nodeId, node]));
+  // ノードごとの出力を、1 度だけ読んだ形。text は全文、value は JSON として読んだ値（読めなければ undefined）、truncated は記録の側で切れた印。出力の無いノードは入れない
+  type Output = { text: string; value: unknown; truncated?: true };
+  const outputs = new Map(
+    run.nodes.flatMap((node): [string, Output][] =>
+      node.output === undefined ? [] : [[node.nodeId, { text: node.output, value: parse(node.output), ...(node.outputTruncated ? { truncated: true as const } : {}) }]],
+    ),
+  );
   const given = run.inputs ?? {};
-  const values = new Map<RunNode, unknown>(); // 出力を JSON として読んだ値（読めなければ undefined）。同じ出力を何度も読まない
-  const readOutput = (n: RunNode) => {
-    if (!values.has(n)) values.set(n, parse(n.output ?? ""));
-    return values.get(n);
-  };
-  const cutOf = (n: RunNode) => (n.outputTruncated ? { truncated: true as const } : {}); // 記録の側で切れた出力の印
 
   // ---- 図が付けた文の記号を、実行の値で埋める ----
   const lookup = (chunk: Chunk): Piece => {
@@ -151,11 +151,12 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     const { ref } = chunk;
     if ("node" in chunk) {
       const found = outputs.get(chunk.node);
-      if (found?.output === undefined) return { ref, missing: true };
-      if (chunk.path.length === 0) return { ...shaped(ref, found.output, readOutput(found)), ...cutOf(found) };
-      let got = readOutput(found);
+      if (found === undefined) return { ref, missing: true };
+      const { text, value, ...cut } = found;
+      if (chunk.path.length === 0) return { ...shaped(ref, text, value), ...cut };
+      let got = value;
       for (const field of chunk.path) got = isObj(got) ? got[field] : undefined;
-      return got === undefined ? { ref, missing: true, ...cutOf(found) } : { ...shaped(ref, got), ...cutOf(found) };
+      return got === undefined ? { ref, missing: true, ...cut } : { ...shaped(ref, got), ...cut };
     }
     if (chunk.input !== undefined && Object.hasOwn(given, chunk.input)) return shaped(ref, given[chunk.input]);
     return chunk.value !== undefined ? shaped(ref, chunk.value) : { ref, missing: true };
@@ -220,10 +221,10 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     } else if (row.type === "exec_output" && row.step === step.id) {
       // スクリプトの出力は、記録の行では末尾 2,000 字に切れているので、実行の要約から全文を引く
       const found = outputs.get(row.step);
-      if (found?.output === undefined) push({ t, k: "out", missing: true });
+      if (found === undefined) push({ t, k: "out", missing: true });
       else {
-        const value = readOutput(found);
-        push({ t, k: "out", ...(value === undefined ? { text: found.output } : { value }), ...cutOf(found) });
+        const { text, value, ...cut } = found;
+        push({ t, k: "out", ...(value === undefined ? { text } : { value }), ...cut });
       }
     } else if (row.type === "provider_event" && row.event !== undefined) {
       event(row.step, row.event, t, items);
@@ -249,7 +250,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
       } else if (call.k === "skill") items.push({ t, k: "skill", name: call.name, text: call.text });
       else if (call.k === "answer") {
         const final = outputs.get(path);
-        items.push({ t, k: "answer", value: raw, ...(final?.output === undefined ? {} : { used: Bun.deepEquals(readOutput(final), raw) }) });
+        items.push({ t, k: "answer", value: raw, ...(final === undefined ? {} : { used: Bun.deepEquals(final.value, raw) }) });
       } else {
         const [only] = live;
         // 下の subtask の running で、持ち主が分かれば付け直す

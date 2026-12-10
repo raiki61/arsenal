@@ -14,6 +14,8 @@ test("ホームのパスだけを ~ に縮め、ほかの字は変えない", ()
   const windows = "C:\\Users\\a";
   // JSON の字のまま入った物（\ が \\ になる）と、/ で書いた形も縮める
   expect(tilde(["C:\\Users\\a\\p", '{"f":"C:\\\\Users\\\\a\\\\p"}', "C:/Users/a/p", "C:\\Users\\ab"], windows)).toEqual(["~\\p", '{"f":"~\\\\p"}', "~/p", "C:\\Users\\ab"]);
+  // パスをフォルダの名前にした形（区切りと . を - にした物）も、後ろに - が続く所で縮める
+  expect(tilde(["~/.claude/projects/-home-a-b-src-x/s.jsonl", "-home-a-bc-src"], home)).toEqual(["~/.claude/projects/~-src-x/s.jsonl", "-home-a-bc-src"]);
   // ホームが空か区切りだけなら、何もしない（止まらずに返る）
   expect(tilde("a/b", "")).toBe("a/b");
   expect(tilde("a/b", "/")).toBe("a/b");
