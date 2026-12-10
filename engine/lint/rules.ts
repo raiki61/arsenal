@@ -1,7 +1,9 @@
 // リポジトリの検査。定義は、下の rules の配列だけに書く。
 // 例外は、検査そのものが調べられない場合の報告（調べる場所が git の管理下にない、ファイルを読めない）で、
 // これは定義ではないので、末尾の check と、check が呼ぶ関数に直接書いてある。
-// 使い方: bun engine/lint/rules.ts（どこから実行しても、このリポジトリのルートを調べる）
+// 使い方: bun engine/lint/rules.ts（どこから実行しても、このリポジトリのルートを調べる）。手元では bun run --cwd dev check が呼ぶ。
+// 読むのは、tests/ を除く置き場と、engine/ である。置き場のフォルダの名前は、展開（engine/expand/expand.ts の PLACE）から引く。
+// ここのステップの型（stepForm）を読むのは、ひな形（engine/scaffold/new-step.ts）だけである。
 //
 // 定義に書くこと（理由は docs/rules.md の「検査の書き方」）
 //   message  何に違反したかと、理由（1 行）

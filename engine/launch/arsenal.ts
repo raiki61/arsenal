@@ -1,3 +1,5 @@
+// 起動スクリプト。Archon を起動する、ただ 1 つの入口。動かす直前に展開（engine/expand/）を呼び、展開先を Archon に渡す。境界は docs/specs/launch.md の 2 章。
+// このフォルダには、ほかに、Archon に渡す設定の仕組みの側（archon-config.yaml）、答えの例を動かす workflow-test.ts、Archon を入れる install-archon.ts を置く（役は、それぞれの頭）。
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
