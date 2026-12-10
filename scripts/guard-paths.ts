@@ -21,9 +21,8 @@ const changed = (): never =>
   fail(
     `files under ${list.join(", ")} changed during the run. People maintain them, not the workflow. The changes stay in the working tree: check them with git status and git diff, put them back, and run again.`,
   );
-const missing = guarded ? list.filter((path) => !existsSync(join(root, path))) : [];
-// 始めの状態を取るときに無いのは、渡したパスの誤り。回の中で無くなったのは、実行中に消されたので、変わったとして扱う。
-if (missing.length > 0 && before !== "") changed();
+// 始めの状態を取るときに無いのは、渡したパスの誤り。回の中で消された物は、ハッシュの比べで、変わったとして見つかる。
+const missing = guarded && before === "" ? list.filter((path) => !existsSync(join(root, path))) : [];
 if (missing.length > 0) fail(`${missing.join(", ")} not found although ${marker} is there. Fix the paths given to this node.`);
 const state = guarded ? treeHash(list) : "unguarded";
 if (before !== "" && before !== state) changed();

@@ -91,6 +91,8 @@ const frame = (x: number, y: number, w: number, h: number, id: string, title: st
   text(x + FRAME.side, y + 22, title, `font-size="12" font-weight="700" fill="${tone.title}"`) +
   text(x + FRAME.side, y + 38, id, `font-size="10.5" fill="${tone.sub}"`);
 // 繰り返しの枠。見出しの下に、YAML の値を 1 行ずつ出し、右の余白に、下から上へ戻る矢印を描く（中の段を、回ごとに頭からやり直す）。
+// 枠の中の余白（配置の道具の書き方）。top は見出しの分、right は繰り返しの戻る矢印の分を足す。
+const padding = (top: number, right = FRAME.side) => `[top=${top},left=${FRAME.side},bottom=${FRAME.side},right=${right}]`;
 const LOOP_LINE = 16; // 繰り返しの枠の、値の 1 行の高さ
 const loopTop = (lines: string[]) => FRAME.top + lines.length * LOOP_LINE;
 const loopFrame = (x: number, y: number, w: number, h: number, id: string, lines: string[]) => {
@@ -298,7 +300,6 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
       const id = `${prefix}${node.id}`;
       const unknown = Object.keys(node).filter((key) => !KNOWN.has(key));
       if (unknown.length > 0) throw new Error(`${name} の ${node.id}: 図にしていないキー（${unknown.join(", ")}）。engine/figure/figure.ts を広げる`);
-      const padding = (top: number, right = FRAME.side) => `[top=${top},left=${FRAME.side},bottom=${FRAME.side},right=${right}]`;
       if (typeof node.workflow === "string") {
         const inner = add(node.workflow, `${id}/`, [...calling, name]);
         frames.set(id, { kind: "workflow", workflow: node.workflow });

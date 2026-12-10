@@ -54,10 +54,8 @@ simplify-round:
           problem: { type: string, pattern: "^[^\\n]*$", description: "What the finding says, in one English line." }
           applied: { type: boolean, description: "true when this finding was fixed in this round; false when it was left as it is." }
         required: [path, place, weight, problem, applied]
-    # core_substantive は findings から数えられるが、繰り返しの止める条件（until_bash）が 1 つの値で読めるように、別に返させる。
-    core_substantive: { type: integer, minimum: 0, description: "How many of the findings above are substantive and on the core. 0 when none is." }
     fixed:
       type: array
       description: "One entry per changed file: the path relative to the repository root and what was changed, in one English line. Empty when nothing was changed."
       items: { type: string, pattern: "^[^\\n]*$" }
-  required: [status, reason, findings, core_substantive, fixed]
+  required: [status, reason, findings, fixed]

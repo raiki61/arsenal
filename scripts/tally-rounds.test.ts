@@ -3,13 +3,12 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 
 const finding = (place: string, weight: string) => ({ path: "a.ts", place, weight, problem: "p", applied: true });
-const round = (iteration: number, findings: ReturnType<typeof finding>[], options: { status?: string; core?: number } = {}) => ({
+const round = (iteration: number, findings: ReturnType<typeof finding>[], options: { status?: string } = {}) => ({
   loop: [{ group: "rounds", iteration }],
   value: {
     status: options.status ?? "done",
     reason: options.status === undefined ? "" : "r",
     findings,
-    core_substantive: options.core ?? findings.filter((f) => f.place === "core" && f.weight === "substantive").length,
     fixed: [`f${iteration}`],
   },
 });
@@ -47,22 +46,11 @@ test("再開で同じ回が 2 度記録されたら、後の記録を 1 件と�
   ]);
 });
 
-test("回が申告した中心の実のある指摘の数が、指摘と合わなければ、失敗させ、全部の回の直しを挙げる", () => {
-  fails(
-    run([round(1, [finding("core", "substantive")]), round(2, [finding("core", "substantive")], { core: 0 })]),
-    "tally-rounds: round 2 reported 0 substantive findings on the core, but its findings have 1. Fixes of all rounds stay in the working tree: f1; f2.",
-  );
-});
-
-test("中心の実のある指摘が 0 の回の後に回があるか、済んだ回が理由を持てば、失敗させる", () => {
-  fails(run([round(1, []), round(2, [])]), "tally-rounds: round 1 had no substantive finding on the core, but the loop went on.");
-  const odd = round(1, []);
-  odd.value.reason = "x";
-  fails(run([odd]), "tally-rounds: round 1 is done but gives a reason (x).");
-});
-
 test("道具を呼べなかった回があるか、回が 1 つも無いか、回の番号が無ければ、失敗させる", () => {
-  fails(run([round(1, [], { status: "tool-not-called" })]), "tally-rounds: the simplify skill could not be called in round 1 (r).");
+  fails(
+    run([round(1, [finding("core", "substantive")]), round(2, [], { status: "tool-not-called" })]),
+    "tally-rounds: the simplify skill could not be called in round 2 (r). Fixes of all rounds stay in the working tree: f1; f2.",
+  );
   fails(run([]), "tally-rounds: no round was recorded.");
   fails(run([{ ...round(1, []), loop: [] }]), "tally-rounds: a recorded output is not from a round of the loop.");
 });

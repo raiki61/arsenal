@@ -3,9 +3,9 @@
 # この確かめでは、繰り返しは 1 回で抜ける（Archon の workflow test は until_bash を動かさない。実行の記録に「'until_bash' is not executed in a dry run」と出る）。止まった訳の決め方は、スクリプトのテストが確かめる。
 collect: { diff_path: /artifacts/collect/change.diff }
 fix__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-fix__run: { status: done, reason: "", findings: [{ path: a.ts, place: edge, weight: trivial, problem: "stub", applied: true }], core_substantive: 0, fixed: ["a.ts: stub fix"] }
+fix__run: { status: done, reason: "", findings: [{ path: a.ts, place: edge, weight: trivial, problem: "stub", applied: true }], fixed: ["a.ts: stub fix"] }
 fixture:
   expect: completed
   inputs: { gate: "true" }
-  reached: [guard-before, gate-before, collect, fix__assemble, fix__run, guard, gate, report]
+  reached: [guard-before, gate-before, collect, fix__assemble, fix__run, count, gate, guard, report]
 exec-code: true

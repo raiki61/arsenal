@@ -4,7 +4,7 @@ guard-before: { state: "unguarded", paths: "weapons", marker: "MARK" }
 gate-before: { command: "stub" }
 collect: { diff_path: /artifacts/collect/change.diff }
 fix__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-fix__run: { status: done, reason: "", findings: [], core_substantive: 0, fixed: [] }
+fix__run: { status: done, reason: "", findings: [], fixed: [] }
 fixture:
   expect: failed
   fail-node: [gate, rounds]

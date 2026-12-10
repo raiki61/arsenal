@@ -21,7 +21,7 @@ description: >-
   Returns, for each round, the problems found (file, whether it is in the main logic or around it, whether it matters or is cosmetic, and what it says) and what was fixed,
   and why it stopped: trivial (no real problem in the last round), edge (real problems only around the main logic) or limit (3 rounds ran out).
   The run fails, leaving the fixes made so far in the working tree, when the checks fail (before the first round as well),
-  when the simplify skill cannot be called, when a round's report contradicts itself, or, on arsenal itself, when files that people maintain were changed.
+  when the simplify skill cannot be called, or, on arsenal itself, when files that people maintain were changed.
   Run it with --no-worktree, so that the fixes land in the working tree you are on, and pass the command that runs your repository's checks with --input gate='<command>'.
   Ask the user for that command when the repository's own documents do not say it; do not guess it.
 inputs:
@@ -61,7 +61,7 @@ nodes:
       # 上限に届くのも、終わり方の 1 つにする。止まった訳は、集計のスクリプトが、最後の回の指摘から決める。
       on_exhausted: complete
       fresh_context: true
-      until_bash: 'n=$fix.output.core_substantive; [ "$n" = 0 ]'
+      until_bash: 'n=$count.output.count; [ "$n" = 0 ]'
       nodes:
         - id: collect
           script: collect
@@ -81,11 +81,18 @@ nodes:
           depends_on: [fix]
           with: { command: $INPUTS.gate }
           output_format: { type: object, properties: { command: { type: string } }, required: [command] }
+        # 中心の実のある指摘を、AI の申告でなくスクリプトで数える。止める条件は、この数だけを読む。
+        - id: count
+          script: count-core
+          runtime: bun
+          depends_on: [fix]
+          with: { findings: $fix.output.findings }
+          output_format: { type: object, properties: { count: { type: integer } }, required: [count] }
         # 検査の後に比べる。直す AI の書き込みに加えて、検査のコマンドが書いた物も、その回のうちに見つけるため。
         - id: guard
           script: guard-paths
           runtime: bun
-          depends_on: [gate]
+          depends_on: [gate, count]
           with: { paths: $guard-before.output.paths, marker: $guard-before.output.marker, before: $guard-before.output.state }
           output_format:
             type: object
@@ -116,17 +123,7 @@ nodes:
               round: { type: integer }
               substantive: { type: integer }
               trivial: { type: integer }
-              findings:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    path: { type: string }
-                    place: { type: string, enum: [core, edge] }
-                    weight: { type: string, enum: [substantive, trivial] }
-                    problem: { type: string }
-                    applied: { type: boolean }
-                  required: [path, place, weight, problem, applied]
+              findings: { type: array, description: "Every finding of the round, in the shape of findings in the simplify-round type of output-types.yaml." }
               fixed: { type: array, items: { type: string } }
             required: [round, substantive, trivial, findings, fixed]
       required: [stopped, rounds]
