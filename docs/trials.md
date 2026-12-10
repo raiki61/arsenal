@@ -236,7 +236,7 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 - **プラグインが入っていないと、名指しした目のノードだけが AI を呼ぶ前に止まり、ほかの目は最後まで動いてから、ワークフローが失敗した。理由は `workflow get --verbose` に、止まったノードとプラグインの名前まで出て、結果の JSON には出なかった**。
 - **使い捨ての HOME の Claude Code 2.1.339 では、既定のプラグインの一覧の名前が `anthropic-plugin-directory` で、`pr-review-toolkit@claude-plugins-official` は入れられなかった。`claude plugin marketplace add anthropics/claude-plugins-official` で一覧を足すと、その名前で入った**。頼っている所: README の「必要なもの」。
 - **`review-pr` が動かす役の数は、目の手順の文で変わった**（観点を絞る文では 1 つ、道具の観点の全部で見させる文では 6 つ）。頼っている所: `materials/instructions/defects.md` と `materials/runtime-notes/call-lens-tool.md`。
-- **目の AI が役を裏で動かすと、結果が届く前に、一度出力（`tool-not-called`、指摘 0 件）を返したことがあった。Archon が待たせ、後で返した出力（指摘あり）に置き換わった**（Archon の文書 `reference/workflow-language.md` の「Claude waits for background work」の動き）。頼っている所: `materials/runtime-notes/call-lens-tool.md`。
+- **目の AI が役を裏で動かすと、結果が届く前に、一度出力（`tool-not-called`、指摘 0 件）を返したことがあった。Archon が待たせ、後で返した出力（指摘あり）に置き換わった**（Archon の文書 `reference/workflow-language.md` の「Claude waits for background work」の動き）。頼っている所: `engine/launch/archon-config.yaml` の `env:`。
 - **セキュリティの目に `Agent` を渡すと、`security-review` は誤検知を外す下請けを別の会話で動かした。下請けが使ったツールは、目に渡したツール（読む物と `Bash`）の内で、打ったのは読むコマンドだけだった**。頼っている所: `steps/step-security.yaml` の `allowed_tools`。
 - **`output_type` を書いた AI のノードは、実行ごとのフォルダに出力の写し（`nodes/<id>.md` と `nodes/<id>.meta.json`）を書くだけで、結果は札の無いときと同じだった**。
 
@@ -251,3 +251,40 @@ AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（�
 - 目が道具を呼ばずに、自分で見て `done` を返す場合を、見分けられるか。`done` は目の自己申告である。
 - 指摘が数十件を超える場合に、判定のステップの写しが落ちないか。
 - macOS と Windows での、AI を呼ぶ実行。
+
+## 検証 25: 同じリポジトリの作業ツリーを替えて動かすときの、Archon の登録
+
+変わる決定: スキル `run-workflow` と README の「動かないとき」の、登録で断られたときに、付け替える先を作業ツリーの本体（git の primary checkout）にする直し方。作業ツリーが、本体の登録で通らないなら、この直し方では済まず、Archon に無い物を足す話になる（方式設計書の 1.1）。
+
+目的: 同じリポジトリの作業ツリーを替えて動かすときに、Archon が登録で断る条件と、断られなくなる登録の形。2026-12-10。
+
+方法（結果を変えうる条件）:
+
+- 使い捨てのリポジトリ（本体 1 つと、そこから作った作業ツリー。リモートはローカルの bare リポジトリ）と、使い捨ての Archon の実行状態（`ARCHON_HOME`）か HOME。
+- AI を呼ばないスクリプトのノード 1 つのワークフローを `archon workflow run --no-worktree` で、`review-change` を起動スクリプトから `--no-worktree` で（認証を渡さず、AI を呼ぶ前の `Credential preflight failed` まで進むかで）見た。
+
+### 結果（実機で確かめた事実）
+
+- **最初に作業ツリーから動かすと、Archon は、本体ではなく、その作業ツリーの場所を登録する**。`project add` を作業ツリーの中で打っても同じである。
+
+- **作業ツリーが通るのは、登録の場所がその作業ツリー自身か、その本体のときだけである**。登録の場所が別の作業ツリー（同じ本体から作った物）だと、次で断られる（パスは使い捨ての物）。
+
+  ```text
+  Error: Cannot run workflow: project registration failed.
+  Error: Project "repro/origin" is already registered at <tmp>/repro/wt1, a different clone of the same remote than <tmp>/repro/wt2. Two clones of one remote cannot be separate projects: use worktrees for parallel checkouts (`git worktree add` from <tmp>/repro/wt1, or run workflows with --branch). If this checkout replaces the registered one, run /update-project "repro/origin" "<tmp>/repro/wt2"
+  ```
+
+- **登録の場所の作業ツリーを消しても、Archon は登録を片付けず、同じ文面で断る**。
+
+- **`/update-project` で本体へ付け替えると、ほかの作業ツリーも、付け替えた後に作った作業ツリーも通った**。本体を先に `project add <本体のパス>` で登録しても、同じく通った。`/update-project` は、起動スクリプトの `chat` で打て、AI を呼ばずに済んだ（Claude 用のプロバイダーを入れていないと、`chat` が断る）。
+
+## 検証 26: `/update-project` の成否と、消えた登録先からの付け替え
+
+変わる決定: スキル `run-workflow` の、登録で断られたときの付け替えの成否を、終了コードでなく打ち直しの結果で見る手順と、登録先が消えた場所でも付け替える手順。
+
+方法（結果を変えうる条件）: 検証 25 と同じ使い捨てのリポジトリと `ARCHON_HOME` で、Archon を直に `archon chat '/update-project "<名前>" <パス>'` で打った。2026-12-10。
+
+### 結果（実機で確かめた事実）
+
+- **`/update-project` は、失敗しても終了コード 0 で、登録は変わらない**（プロバイダーが無い、付け替え先が無い、名前の登録が無い、の 3 通り）。
+- **登録先の作業ツリーを `git worktree remove` で消した後でも、本体へ付け替えられた**。
