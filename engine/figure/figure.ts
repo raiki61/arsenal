@@ -486,9 +486,8 @@ export function draw(figure: Figure): { svg: string; html: string } {
   return { svg, html };
 }
 
-// 全部の図を作る。check なら書かずに作り（作れなければ build が投げる）、位置の控えだけを入れた物と比べて、違う控えの根からのパスを返す（無い控え、古い控え、ワークフローの無い控え）。
-// そうでなければ、図と控えを書いて、ワークフローの無い図と控えを消し、書いたファイルの根からのパスを返す。
-export async function figures(repo: string, check: boolean): Promise<string[]> {
+// 全部の図を、書かずに作る（作れなければ build が投げる）。want は、書く物（根からのパスと中身）。have は、書く物（図と控え）のうち、置き場にある物
+async function figures(repo: string) {
   const workflows = readdirSync(join(repo, PLACE.workflow)).flatMap((file) => file.match(NAME)?.[1] ?? []);
   const want = new Map<string, string>();
   for (const name of workflows) {
@@ -502,8 +501,16 @@ export async function figures(repo: string, check: boolean): Promise<string[]> {
         .filter((file) => /\.(svg|html|json)$/.test(file))
         .map((file) => `${FLOWS}/${file}`)
     : [];
-  if (check)
-    return [...new Set([...want.keys(), ...have])].filter((file) => file.endsWith(".json") && (!existsSync(join(repo, file)) || readFileSync(join(repo, file), "utf8") !== want.get(file))).sort();
+  return { want, have };
+}
+// 位置の控えのうち、作った物と違う物（無い控え、古い控え、ワークフローの無い控え）の、根からのパス
+export async function staleFigures(repo: string): Promise<string[]> {
+  const { want, have } = await figures(repo);
+  return [...new Set([...want.keys(), ...have])].filter((file) => file.endsWith(".json") && (!existsSync(join(repo, file)) || readFileSync(join(repo, file), "utf8") !== want.get(file))).sort();
+}
+// 図と控えを書いて、ワークフローの無い図と控えを消し、書いたファイルの根からのパスを返す
+export async function writeFigures(repo: string): Promise<string[]> {
+  const { want, have } = await figures(repo);
   mkdirSync(join(repo, FLOWS), { recursive: true });
   for (const file of have) if (!want.has(file)) rmSync(join(repo, file));
   for (const [file, body] of want) writeFileSync(join(repo, file), body);
@@ -512,7 +519,8 @@ export async function figures(repo: string, check: boolean): Promise<string[]> {
 
 if (import.meta.main) {
   const check = process.argv.includes("--check");
-  const files = await figures(join(import.meta.dir, "../.."), check);
+  const root = join(import.meta.dir, "../..");
+  const files = check ? await staleFigures(root) : await writeFigures(root);
   // elkjs は、読み込んだときに、ワーカーの中だと見なして全体の onmessage に受け口を置き、Bun はそれが在ると終わらない。外して、自然に終わらせる。
   globalThis.onmessage = null;
   if (check && files.length > 0) {

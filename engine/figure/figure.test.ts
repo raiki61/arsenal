@@ -1,11 +1,11 @@
-// 流れの図の、組む関数（build）と、位置の控えから組む関数（load）と、全部の図を作る関数（figures）のテスト。一時のリポジトリに小さなワークフローを置いて組み、箱と線の数と対応、呼んだワークフローの枠、止まる所、書くファイルと消すファイルを見る。
+// 流れの図の、組む関数（build）と、位置の控えから組む関数（load）と、全部の図の控えを比べる関数（staleFigures）と書く関数（writeFigures）のテスト。一時のリポジトリに小さなワークフローを置いて組み、箱と線の数と対応、呼んだワークフローの枠、止まる所、書くファイルと消すファイルを見る。
 // 控えのファイル（docs/flows/<名前>.json）は、書いた物から load が同じ図を組むことと、止まる所と、check が違う控えを見つけることを見る。
 // 位置の値（配置の道具が決める物）と、描いた字は、ここでは見ない。描いた字は、見る人が手元で作って目で見る。
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { build, type Figure, FLOWS, figures, load, type Placed, toPlaced } from "./figure";
+import { build, type Figure, FLOWS, load, type Placed, staleFigures, toPlaced, writeFigures } from "./figure";
 import type { Point } from "./stage";
 
 let repo: string;
@@ -134,7 +134,7 @@ test("呼んだワークフローが無いときと、呼び出しが輪のと�
 });
 
 test("組んだ位置の控えから、YAML と配置の道具で組む物と同じ図を組む", async () => {
-  await figures(repo, false); // 控え（docs/flows/<名前>.json）を書く
+  await writeFigures(repo); // 控え（docs/flows/<名前>.json）を書く
   const strip = (figure: Figure) => ({ ...figure, boxes: figure.boxes.map(({ card: _, ...box }) => box) });
   expect(strip(load(repo, "outer"))).toEqual(strip(await build(repo, "outer")));
   expect(readFileSync(join(repo, "docs/flows/inner.json"), "utf8").endsWith("\n")).toBe(true);
@@ -173,7 +173,7 @@ const STOPS: { name: string; change: () => void; error: string }[] = [
 ];
 for (const { name, change, error } of STOPS)
   test(`控えから組めないときは止める: ${name}`, async () => {
-    await figures(repo, false);
+    await writeFigures(repo);
     change();
     expect(() => load(repo, "outer")).toThrow(error);
   });
@@ -184,14 +184,14 @@ test("check は書かずに作り、控えだけを入れた物と比べ、fix �
   put(`${FLOWS}/gone.json`, "{}\n");
   put(`${FLOWS}/outer.json`, "{}\n");
   put(`${FLOWS}/README.md`, "");
-  expect(await figures(repo, true)).toEqual([`${FLOWS}/gone.json`, `${FLOWS}/inner.json`, `${FLOWS}/outer.json`]);
+  expect(await staleFigures(repo)).toEqual([`${FLOWS}/gone.json`, `${FLOWS}/inner.json`, `${FLOWS}/outer.json`]);
   expect(existsSync(join(repo, FLOWS, "outer.svg"))).toBe(false);
-  await figures(repo, false);
+  await writeFigures(repo);
   expect(readdirSync(join(repo, FLOWS)).sort()).toEqual(["README.md", "inner.html", "inner.json", "inner.svg", "outer.html", "outer.json", "outer.svg"]);
-  expect(await figures(repo, true)).toEqual([]);
+  expect(await staleFigures(repo)).toEqual([]);
 });
 
 test("check は、作れない図があれば失敗する", async () => {
   put("weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    when: "true"\n'));
-  await expect(figures(repo, true)).rejects.toThrow("図にしていないキー（when）");
+  await expect(staleFigures(repo)).rejects.toThrow("図にしていないキー（when）");
 });
