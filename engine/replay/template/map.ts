@@ -34,7 +34,7 @@ const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right + CLEAR.gap && b.l
 
 // 図を stage に置く。figure は描く図、ids は状態を重ねるステップ、on は、箱か札を押したときと、札にマウスが乗ったときに呼ぶ物
 export function map(stage: HTMLElement, figure: Stage, ids: string[], on: { pick: (id: string) => void; hover: (id: string | null) => void }) {
-  const world = document.createElement("div");
+  const world = make("div");
   world.id = "world";
   world.innerHTML = stageSvg(figure);
   stage.append(world);

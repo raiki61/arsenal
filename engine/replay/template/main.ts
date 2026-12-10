@@ -73,8 +73,7 @@ const setPlaying = (on: boolean) => {
 const togglePlay = () => {
   if (player.V >= VT) {
     seek(0, false);
-    player.setFollow(true);
-    paint();
+    followAgain();
   }
   setPlaying(!player.playing);
 };

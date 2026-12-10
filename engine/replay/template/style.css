@@ -259,8 +259,10 @@ header b {
 .row .last {
   min-width: 0;
   font-size: var(--text-small);
-  overflow-wrap: normal;
   color: var(--muted);
+}
+.row.fail .last {
+  overflow-wrap: normal;
 }
 .row .st {
   font-size: var(--text-note);
@@ -886,16 +888,16 @@ button.b:disabled {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.body {
-  font-size: var(--text-read);
-  line-height: 1.8;
-}
 /* ワークフローが送った文: カードにせず、頭の行は右に寄せた帯、本文は送った文の塊を縦に並べる。
    字の大きさと行の高さは、試作のまま通の全体（.bub）に置き、本文（.body）で読む字に戻す（.bub の計算した見た目を試作と同じに保つ） */
 .msg.wf .bub {
   border-radius: 12px;
   font-size: var(--text-sent);
   line-height: 1.7;
+}
+.msg.wf .body {
+  font-size: var(--text-read);
+  line-height: 1.8;
 }
 .msg.wf .who {
   margin-bottom: 8px;
@@ -1245,6 +1247,8 @@ footer {
 .ntag b {
   min-width: 0;
   font-weight: 600;
+}
+.ntag.fail b {
   overflow-wrap: normal;
 }
 .ntag small {

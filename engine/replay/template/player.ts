@@ -57,12 +57,9 @@ export class Player {
         n.line = "";
         n.settled = false;
       }
-      this.holdUntil = 0;
     }
-    if (!fresh) {
-      for (const n of this.steps) n.settled = "to" in n && n.to <= t;
-      this.holdUntil = 0;
-    }
+    if (!fresh) for (const n of this.steps) n.settled = "to" in n && n.to <= t;
+    if (back || !fresh) this.holdUntil = 0;
     this.V = v;
     this.T = t;
     const arrived: Arrival[] = [];
