@@ -92,11 +92,7 @@ const tick = (at: number) => {
 // 見ているステップの、次か前の通へ飛ぶ。着いた通の頭に合わせ、一瞬だけ光らせる
 const step = (dir: Dir) => {
   if (over(player.shown)) {
-    const to = thread.neighbour(dir);
-    if (to !== undefined) {
-      thread.land(to);
-      thread.flash(to);
-    }
+    page.land(thread.neighbour(dir));
     page.label();
     return;
   }
@@ -104,9 +100,7 @@ const step = (dir: Dir) => {
   if (t === undefined) return;
   setPlaying(false);
   seek(toV(t) + 0.001, true);
-  if (thread.lastMsg === undefined) return;
-  thread.land(thread.lastMsg);
-  thread.flash(thread.lastMsg);
+  page.land(thread.lastMsg);
 };
 for (const { dir, b } of buttons.moves) b.onclick = () => step(dir);
 buttons.follow.onclick = () => {
@@ -118,11 +112,10 @@ buttons.follow.onclick = () => {
   followAgain();
   thread.toBottom();
 };
-const speeds = [...document.querySelectorAll<HTMLElement>("[data-sp]")];
-for (const b of speeds)
+for (const b of buttons.speeds)
   b.onclick = () => {
     player.speed = Number(b.dataset.sp);
-    for (const x of speeds) x.classList.toggle("on", x === b);
+    page.label();
   };
 // キー: Space で再生と止める、矢印で次と前の通。ページか会話の列がキーを受けているときだけ（ボタンや一覧の行がキーを受けているときは、取らない）。
 // 再生が終わった後の Space は、会話の列のスクロールに任せる
@@ -140,11 +133,6 @@ document.addEventListener("keydown", (e) => {
 need<HTMLElement>("#fit").onclick = page.fit;
 
 // ---- 始め ----
-need("#title").textContent = TL.workflow;
-need("#status").textContent = TL.status;
-need("#status").classList.toggle("bad", TL.status !== "completed");
-need("#failure").textContent = TL.failure ?? "";
-need("#when").textContent = `started ${TL.started.replace("T", " ").replace(/\.\d+Z$/, " UTC")}`;
 page.fit();
 seek(0, false);
 setPlaying(true);

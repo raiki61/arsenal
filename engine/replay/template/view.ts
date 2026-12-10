@@ -54,7 +54,14 @@ export function view(
       { dir: 1 as const, b: need<HTMLButtonElement>("#next"), none: ["No later message in", "This is the last message of"] },
       { dir: -1 as const, b: need<HTMLButtonElement>("#prev"), none: ["No earlier message in", "This is the first message of"] },
     ].map((x) => ({ ...x, tip: x.b.title })),
+    speeds: [...document.querySelectorAll<HTMLElement>("[data-sp]")], // 再生の速さ
   };
+  // 変わらない見出し: 実行の名前、終わりの状態、失敗の字、始めた時刻
+  need("#title").textContent = timeline.workflow;
+  need("#status").textContent = timeline.status;
+  need("#status").classList.toggle("bad", timeline.status !== "completed");
+  need("#failure").textContent = timeline.failure ?? "";
+  need("#when").textContent = `started ${timeline.started.replace("T", " ").replace(/\.\d+Z$/, " UTC")}`;
   // 図の欄に使える大きさ: 左の欄の幅と、左の欄の高さから一覧の行の高さと、一覧の上下の余白と線の分（試作の値）を引いた物
   const room = () => ({ w: left.clientWidth, h: left.clientHeight - rows.height() - 14 });
 
@@ -133,6 +140,7 @@ export function view(
   // 再生のボタンの字は、動かした後にも直す（終わりから戻したのに Restart のままだった）。‹ msg と msg › は、行く先が無ければ押せなくする
   const label = () => {
     buttons.play.textContent = playLabel(player.playing, player.V, player.paced.VT);
+    for (const b of buttons.speeds) b.classList.toggle("on", Number(b.dataset.sp) === player.speed);
     const { shown } = player;
     const fin = over(shown);
     for (const { dir, b, none, tip } of buttons.moves) {
@@ -162,7 +170,14 @@ export function view(
     if (thread.answerAt !== undefined && n.mode !== "run") thread.land(thread.answerAt);
     thread.here();
   };
+  // 着いた通 node の頭に合わせ、一瞬だけ光らせる（次か前の通へ飛んだとき）
+  const land = (node: Element | undefined) => {
+    if (node === undefined) return;
+    thread.land(node);
+    thread.flash(node);
+  };
   return {
+    land,
     thread,
     buttons,
     picked,

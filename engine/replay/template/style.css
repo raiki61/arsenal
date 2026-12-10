@@ -1,6 +1,6 @@
 /* 実行の再生のページ（index.html）の見た目。見た目と動きは、オーナーが選んだデザイナーの試作のまま（1 画素も変えない）で、書き方だけを次にそろえる。
    - 値（色、字の大きさ、字体、幅）は、:root の名前の付いた値から引く。部品の決まりに、生の色を書かない。
-   - ID は、1 つしか無い欄を、ID だけで選ぶときに使う。部品は class で選び、部品の中の物は、部品の class から下って選ぶ。
+   - ID は、1 つしか無い欄を、ID だけで選ぶときに使う。部品と、部品の中の物は、それぞれの class で選ぶ。部品の class から下って選ぶのは、同じ class が別の部品にもある所（header と .who の下の .meta など）だけにする。
    - 状態（.run 実行中、.done 済み、.fail 失敗、.wait 待ち、.skip 飛ばし、.sel 選んだ）は、部品に重ねる class にする。状態の色は「状態の色」の 1 か所で決め、部品はその値を引く。
    - 先の決まりを後で消すだけの決まりは書かず、当たる所だけに書く。
    試作のまま残した癖は、その決まりの所に訳を書く。 */
@@ -59,7 +59,6 @@
   --text-title: 18px;
   --text-heading: 15px;
   --text-read: 14px;
-  --text-sent: 13.5px;
   --text-name: 13px;
   --text-hint: 12.5px;
   --text-ui: 12px;
@@ -72,6 +71,8 @@
   --gutter: 36px; /* 会話の列の、送り手の印の欄の幅 */
   --measure: 720px; /* 会話の文の、1 行の長さの上限 */
   --turn: 840px; /* 会話の 1 通の幅の上限 */
+  --text-sent: 13.5px;
+  --card-shadow: 0 1px 3px rgba(var(--shade), 0.08), 0 0 0 1px rgba(var(--shade), 0.05); /* カードの影 */
 }
 
 /* 状態の色。状態の class（.run 実行中、.done 済み、.fail 失敗）を重ねた部品（一覧の行、図の縁と右上の札、名前の札）は、ここの値を引く。
@@ -182,7 +183,7 @@ header b {
   color: var(--red-700);
 }
 #failure {
-  grid-column: 1;
+  grid-column: 1; /* 画面の枠は 1 列なので見た目には効かないが、試作の計算した見た目のまま残す */
   font-size: var(--text-ui);
   color: var(--red-700);
   background: var(--red-50);
@@ -752,15 +753,13 @@ button.b:disabled {
   height: 16px;
   font-size: var(--text-tiny);
 }
-.ent .disc {
+.ent .disc,
+.lull .disc {
   width: 15px;
   height: 15px;
   font-size: var(--text-micro);
 }
 .lull .disc {
-  width: 15px;
-  height: 15px;
-  font-size: var(--text-micro);
   vertical-align: -2px;
 }
 .tools .disc {
@@ -904,7 +903,8 @@ button.b:disabled {
   font-size: var(--text-read);
   line-height: 1.8;
 }
-/* ワークフローが送った文: カードにせず、頭の行は右に寄せた帯、本文は送った文の塊を縦に並べる */
+/* ワークフローが送った文: カードにせず、頭の行は右に寄せた帯、本文は送った文の塊を縦に並べる。
+   字の大きさと行の高さは、試作のまま通の全体（.bub）に置き、本文（.body）で読む字に戻す（.bub の計算した見た目を試作と同じに保つ） */
 .msg.wf .bub {
   border-radius: 12px;
   font-size: var(--text-sent);
@@ -925,9 +925,7 @@ button.b:disabled {
 .msg:not(.wf) .bub {
   border-radius: 8px;
   background: var(--paper);
-  box-shadow:
-    0 1px 3px rgba(var(--shade), 0.08),
-    0 0 0 1px rgba(var(--shade), 0.05);
+  box-shadow: var(--card-shadow);
 }
 .msg:not(.wf) .who {
   border-radius: 8px 8px 0 0;
@@ -947,8 +945,7 @@ button.b:disabled {
 .msg.answer .bub {
   box-shadow:
     inset 3px 0 0 var(--emerald-500),
-    0 1px 3px rgba(var(--shade), 0.08),
-    0 0 0 1px rgba(var(--shade), 0.05);
+    var(--card-shadow);
 }
 .msg.answer.old .bub {
   box-shadow: 0 0 0 1px rgba(var(--shade), 0.06);
