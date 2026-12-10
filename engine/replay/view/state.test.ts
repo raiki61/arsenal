@@ -33,11 +33,11 @@ test("ステップの状態は時刻で決まり、追っているときは動�
   expect(at(500)).toEqual(["run", "wait", "wait"]);
   expect([badge(c, 500, clock, byId), note(c, 500, byId), note(a, 500, byId)]).toEqual(["0/2", "Inputs arrived: 0 of 2", ""]); // 説明は、待っている箱にだけ
   expect(at(1500)).toEqual(["done", "run", "wait"]);
-  expect(badge(c, 1500, clock, byId)).toBe("1/2"); // a は出力を渡した
+  expect([badge(c, 1500, clock, byId), badge(a, 1500, clock, byId)]).toEqual(["1/2", "1s"]); // a は出力を渡した。済んだ箱は、かかった時間
   expect(followed(steps, a)).toBe(b);
   expect(stateText(b, 1500, clock)).toBe("● 0.5s"); // 10 秒に満たない実行は、秒を小数 1 桁で
   expect(at(3000)).toEqual(["done", "fail", "skip"]);
-  expect(badge(c, 3000, clock, byId)).toBe("skip");
+  expect([badge(b, 3000, clock, byId), badge(c, 3000, clock, byId)]).toEqual(["✕", "skip"]);
   expect([stateText(b, 3000, clock), stateText(c, 3000, clock)]).toEqual(["✕ 2s", "skipped"]);
   expect(followed(steps, c)).toBe(c); // 待ちでなければ、見せているステップのまま
 });

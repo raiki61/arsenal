@@ -29,7 +29,7 @@ export const MAP_STYLE = [
   ".flight text{fill:#fff;font-size:12px;font-weight:700;text-anchor:middle}",
 ];
 
-// 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ、badge は名前の下の行の字（済んだ箱では出さない）、note は、マウスを乗せたときの説明で、名前の次の行に出す字（無ければ空）
+// 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ、badge は名前の下の行の字、note は、マウスを乗せたときの説明で、名前の次の行に出す字（無ければ空）
 export type Look = { mode: Mode; sel: boolean; hot: boolean; badge: string; note: string };
 
 const shape = (name: string, attrs: Record<string, string | number>, parent?: Element) => {
@@ -83,7 +83,7 @@ export function map(figure: Compact, flightMs: number) {
       const at = drawn.get(id);
       if (at === undefined) return;
       at.g.setAttribute("class", `box ${look.mode}${look.sel ? " sel" : ""}${look.hot ? " hot" : ""}`);
-      at.sub.textContent = look.mode === "done" ? "" : look.badge;
+      at.sub.textContent = look.badge;
       at.title.textContent = look.note === "" ? id : `${id}\n${look.note}`;
     },
     // 出力が、線の上を from から to へ渡る札を出す（線の折れ目は、データから引く）。線が無ければ出さない
