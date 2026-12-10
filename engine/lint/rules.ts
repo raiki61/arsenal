@@ -167,19 +167,33 @@ function sameOutput(doc: unknown, load: (path: string) => unknown): string[] {
 }
 
 // ステップの型。この形が正本である。docs/specs/prompt-assembly.md の 2 章は、型の例と、型にした理由を持つ。
-// doc は、調べるステップ。3 つ目のノード（続きの問い）を持つときだけ、その形を足す。ひな形は doc を渡さないので、続きの問いを置かない。
-export const stepForm = (file: string, has: (path: string) => boolean, doc?: unknown): unknown => {
+// doc は、調べるステップ。followup は、続きの問いの形を足すか。渡さなければ、doc が 3 つ目のノードを持つかで決まる。ひな形は doc を渡さず、followup を選ぶ。
+export const stepForm = (file: string, has: (path: string) => boolean, doc?: unknown, followup?: boolean): unknown => {
+  const nodes = isMap(doc) && Array.isArray(doc.nodes) ? doc.nodes : [];
+  const follows = followup ?? nodes.length > 2;
   // 部品が在るかも見る。無い部品は、つなぐコードを実際に動かす答えの例（exec-code）が無いステップでは、AI を呼ぶまで分からないため。
   const materials = byHand([], (value, at) => {
     const wrong = strings(value, at);
     if (wrong.length > 0) return wrong;
     return (value as string[]).flatMap((name, i) => (has(`${PLACE.material}/${name}.md`) ? [] : [`${at}.${i}: ${PLACE.material}/${name}.md が無い`]));
   });
-  const nodes = isMap(doc) && Array.isArray(doc.nodes) ? doc.nodes : [];
-  const run = isMap(nodes[1]) ? nodes[1] : {};
-  const follows = nodes.length > 2;
   const fields = follows ? ["system", "prompt", "followup"] : ["system", "prompt"];
   const assembled = Object.fromEntries(fields.map((field) => [field, { type: "string" }]));
+  const runForm = {
+    id: "run",
+    depends_on: ["assemble"],
+    context: "fresh",
+    model: alias,
+    allowed_tools: strings,
+    // 出力の種類の札（Archon の output_type）。書いたステップは、output_format を、根の出力の形の正本の、その札の形と同じにする（上の sameOutput）。
+    output_type: optional(string),
+    // スキルとプラグインは、ほかの人の道具に乗るステップだけが書く。
+    skills: optional(strings),
+    plugins: optional(strings),
+    systemPrompt: "$assemble.output.system",
+    prompt: "$assemble.output.prompt\n\n# 入力\n$INPUTS.input\n",
+    output_format: map,
+  };
   return {
     // 名前は、ファイル名と同じにする（決まった値なので、ひな形はファイル名から置く）。step- で始めることは、展開が止める（docs/specs/launch.md の 3 章）。
     name: basename(file, ".yaml"),
@@ -194,26 +208,13 @@ export const stepForm = (file: string, has: (path: string) => boolean, doc?: unk
         with: Object.fromEntries(fields.map((field) => [field, materials])),
         output_format: { type: "object", properties: assembled, required: fields },
       },
-      {
-        id: "run",
-        depends_on: ["assemble"],
-        context: "fresh",
-        model: alias,
-        allowed_tools: strings,
-        // 出力の種類の札（Archon の output_type）。書いたステップは、output_format を、根の出力の形の正本の、その札の形と同じにする（上の sameOutput）。
-        output_type: optional(string),
-        // スキルとプラグインは、ほかの人の道具に乗るステップだけが書く。
-        skills: optional(strings),
-        plugins: optional(strings),
-        systemPrompt: "$assemble.output.system",
-        prompt: "$assemble.output.prompt\n\n# 入力\n$INPUTS.input\n",
-        output_format: map,
-      },
+      runForm,
       // 続きの問い。run の会話を分岐して続ける。問いの文のほかは、run と同じ値にする。違うと、要求の頭（道具の定義とシステムプロンプト）が変わり、run の会話をキャッシュから読めない（出力の形だけを替えた実行で、約 21 万トークンを読み直した。docs/trials.md の検証 29）。
       ...(follows
         ? [
             {
-              ...Object.fromEntries(Object.entries(run).filter(([key]) => !["id", "depends_on", "context", "prompt"].includes(key))),
+              // 写す run は、調べるときは doc の run の値（同じ値かを見る）、ひな形では run の型（同じ仮の値を置く）。
+              ...(isMap(nodes[1]) ? nodes[1] : runForm),
               id: "followup",
               depends_on: ["run"],
               context: { resume: "run" },
