@@ -59,6 +59,7 @@ test("違う組を、仕組み、相手、世の中の解き方、問い直し�
     },
   ]);
   expect([out.same, out.none]).toEqual([1, 1]);
+  expect(out.none_by).toEqual({ no_means: 0, not_found: 1, untouched: 0 });
   expect(out.missing).toEqual([
     { n: 3, why: "restate gave up after round 3" },
     { n: 2, why: "class c2: the searcher returned nothing for this class" },
@@ -92,6 +93,7 @@ test("別の行の手段から生まれる問題の行（origin）は、見つ�
   const out = run([item("R1", "none"), { ...item("R1", "none"), n: 2 }], [{ id: "c1", members, rows: [r("R1")], missing: "" }]).out;
   expect(out.invalid).toEqual([{ class: "c1", row: "R1", n: 1, why: "verdict none does not fit (the line has means and the row found something)" }]);
   expect(out.none).toBe(1);
+  expect(out.none_by).toEqual({ no_means: 0, not_found: 0, untouched: 1 });
 });
 
 test("比べた組が 1 つも無ければ、組ごとの訳を付けて失敗する", () => {

@@ -233,10 +233,15 @@ nodes:
             required: [n, mechanism, level, class, against, layer, practice, challenge, why, basis, sources]
         same: { type: integer }
         none: { type: integer }
+        none_by:
+          type: object
+          description: "The none pairs by reason: no_means (the line chose no means), not_found (the counterpart was not found), untouched (a line compared in the class of the line its problem arises from, and the counterpart does not touch that problem)."
+          properties: { no_means: { type: integer }, not_found: { type: integer }, untouched: { type: integer } }
+          required: [no_means, not_found, untouched]
         missing: { type: array, items: { type: object, properties: { n: { type: integer }, why: { type: string } }, required: [n, why] } }
         invalid: { type: array, items: { type: object } }
         unchecked: { type: array, items: { type: object } }
         excerpts:
           { type: object, properties: { kept: { type: integer }, dropped: { type: integer }, unchecked: { type: integer }, offline: { type: boolean } }, required: [kept, dropped, unchecked, offline] }
         notes: { type: array, items: { type: string } }
-      required: [purpose, purpose_read, differs, same, none, missing, invalid, unchecked, excerpts, notes]
+      required: [purpose, purpose_read, differs, same, none, none_by, missing, invalid, unchecked, excerpts, notes]

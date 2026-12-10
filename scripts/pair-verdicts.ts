@@ -17,7 +17,7 @@ function problem(got: Item[], member: Member, row: Row): string {
   return it.verdict === "differs" && it.challenge.trim().length < 20 ? "differs without a challenge of 20 characters" : "";
 }
 export function verdicts(paired: Paired[], items: Item[]) {
-  const valid: (Item & { level: string; found: Row })[] = [];
+  const valid: (Item & { level: string; means: boolean; found: Row })[] = [];
   const invalid: { class: string; row: string; n: number; why: string }[] = [];
   for (const c of paired.filter((c) => c.missing === "")) {
     for (const row of c.rows) {
@@ -25,7 +25,7 @@ export function verdicts(paired: Paired[], items: Item[]) {
         const got = items.filter((it) => it.class === c.id && it.row === row.id && it.n === m.n);
         const why = problem(got, m, row);
         if (why) invalid.push({ class: c.id, row: row.id, n: m.n, why });
-        else valid.push({ ...(got[0] as Item), level: m.level, found: row });
+        else valid.push({ ...(got[0] as Item), level: m.level, means: m.proposed.trim() !== "", found: row });
       }
     }
   }
