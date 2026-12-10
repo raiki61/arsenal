@@ -8,3 +8,7 @@ aliases:
   "@judge": { provider: claude, model: opus, effort: high }
   # 変更を見て、採った指摘を直す役（変更を受け取り、作業ツリーを書き換え、指摘ごとの重さと場所、中心の実のある指摘の数、直した所を返す）。直しの質が、繰り返しが収まるまでの回数を決めるので、@review と同じ上位のモデルにした（下のモデルとは比べていない）。費用か時間で困ったら下げて比べる。
   "@fix": { provider: claude, model: opus, effort: high }
+  # 画面を読む役（画面の画像と見る物を受け取り、1 つの観点の指摘か、動かして確かめる場面を返す）。値は @review と同じにした（下のモデルとは比べていない）。費用か時間で困ったら、下げて比べる。
+  "@critique": { provider: claude, model: opus, effort: high }
+  # 指摘を束ねる役（指摘を受け取り、同じ問題のまとまりを返す）。当否と重さは決めないので @judge と分ける。値は下のモデルと比べていない。束ね誤りか費用で困ったら、effort を上げ下げして比べる。
+  "@merge": { provider: claude, model: opus, effort: medium }

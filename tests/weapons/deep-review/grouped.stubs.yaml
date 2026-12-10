@@ -1,5 +1,6 @@
 # 目的の文書のパス、集めた変更、目の出力が、判定のステップの入力に入り、AI のノードに届き、判定を返して完了する。
-# 確かめる字は、目的のパスから目の出力の頭までで、3 つの値が見出しを付けて 1 つの入力に入り、目の名前が見出しに付き、目の出力が JSON のまま届くことを見る。集めた変更が、目の AI のノードに届くことも見る（どの目も同じ配線なので 1 つで見る）。
+# 確かめる字は、目的のパスから目の出力の頭までで、3 つの値が見出しを付けて 1 つの入力に入り、目の名前が見出しに付き、目の出力が JSON のまま届くことを見る。集めた変更が、目の AI のノードに届くことも見る（目的を受け取らない目は同じ配線なので 1 つで見る）。丸ごと消す目には、目的のパスと、見る範囲としての集めた変更が、見出しを付けて届くことを見る。
+pick-purpose: { path: /work/purpose.md }
 collect: { diff_path: /artifacts/collect/change.diff }
 tree-before: { state: s }
 tree-after: { state: s }
@@ -16,6 +17,8 @@ silent-failures__assemble: { system: "stub persona", prompt: "stub assembled pro
 silent-failures__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+prune__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
 judge__run: { purpose: read, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
 judge__followup: { purpose: read, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
@@ -25,6 +28,7 @@ fixture:
   reached:
     [
       collect,
+      pick-purpose,
       tree-before,
       review__assemble,
       review__run,
@@ -38,6 +42,8 @@ fixture:
       silent-failures__run,
       type-design__assemble,
       type-design__run,
+      prune__assemble,
+      prune__run,
       tree-after,
       judge__assemble,
       judge__run,
@@ -45,4 +51,5 @@ fixture:
     ]
   resolved-text-contains:
     review__run: /artifacts/collect/change.diff
+    prune__run: "## 目的\n/work/purpose.md\n\n## 見る範囲\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
     judge__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## 指摘\n\n### review\n{\"status\":\"done\""

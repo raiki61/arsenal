@@ -1,0 +1,9 @@
+# 部品の文が AI のノードのプロンプトに届く。役は systemPrompt に入るので、役の取り違えはここでは見つけられない。
+run: { status: done, reason: "", scope: "stub scope", findings: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input: /artifacts/shoot/top.png" }
+  resolved-text-contains:
+    run: "# 画面の指摘の重さ"
+exec-code: true

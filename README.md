@@ -15,7 +15,7 @@
 - `tests/`: 答えの例（AI を呼ばずに配線を確かめる）
 - `aliases.yaml`: モデルの別名（ステップの `model` が指す、モデルと effort（推論の強さ）の組）
 
-`engine/`（展開、起動、つなぐコード、検査、ひな形の仕組み）は、読まなくてよい。
+`engine/`（展開、起動、つなぐコード、検査、ひな形、流れの図の仕組み）は、読まなくてよい。
 
 ## 必要なもの
 
@@ -32,7 +32,9 @@
   claude plugin install pr-review-toolkit@claude-plugins-official
   ```
 
-bun、Archon、pr-review-toolkit は、自動では入れない。
+- Chrome 系のブラウザ: `design-review`（画面の見た目の講評）が、画面を撮るのに使う。探す名前は `scripts/cdp.ts` の `BROWSERS` にあり、どれかを `PATH` に置く。無いと、撮る所で `cdp: no Chrome-family browser` と、探した名前を出して失敗する。
+
+bun、Archon、pr-review-toolkit、ブラウザは、自動では入れない。
 
 Archon は、次の 1 行で入れる。`<arsenal>` は arsenal の場所である（clone か、プラグインの入った場所。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/arsenal/arsenal/<commit の先頭 12 桁>/` に入る）。パスを探さなくても、Archon が無いか版が違うと、起動が `launch: version-mismatch` で止まり、パスを埋めたこの 1 行を出す。
 
@@ -52,13 +54,13 @@ arsenal は、Claude Code のプラグインとして入れて、会話から使
    claude plugin install arsenal --marketplace raiki61/arsenal
    ```
 
-2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「arsenal で、この変更をレビューして」（名前で呼ぶなら `/arsenal:deep-review`）。「arsenal で」を付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](docs/trials.md) の検証 23）。レビューするのは、いまのブランチが基準のブランチ（比べる元のブランチ。Archon が、リモート `origin` の既定のブランチ（`origin` の `HEAD` の指す先。ふつうは `main`）にする）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。そのため、`origin` があり、その `HEAD` が実在するブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。レビューは、目を 6 つ並べるワークフローで動くので重い。記録の実測では、このワークフローを 12 回動かして 5.5〜21 分、3.8〜37 ドル（中央は約 14 分・約 18 ドル）で、変更が大きいほど伸びる。
+2. 作業の対象のリポジトリで Claude Code の会話を開き、頼む。例: 「arsenal で、この変更をレビューして」（名前で呼ぶなら `/arsenal:deep-review`）。「arsenal で」を付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](docs/trials.md) の検証 23）。レビューするのは、いまのブランチが基準のブランチ（比べる元のブランチ。Archon が、リモート `origin` の既定のブランチ（`origin` の `HEAD` の指す先。ふつうは `main`）にする）から分かれた所から、作業ツリーまでの差分である。commit していない変更と、新しいファイルも入る。そのため、`origin` があり、その `HEAD` が実在するブランチを指している必要がある（確かめ方: `git ls-remote --symref origin HEAD`）。無いと、差分を集める所で止まる（`--no-worktree` と `--base` は一緒に使えないので、`--base` では替えられない）。レビューは、目を 7 つ並べるワークフローで動くので重い。記録の実測（目が 6 つのとき）では、このワークフローを 12 回動かして 5.5〜21 分、3.8〜37 ドル（中央は約 14 分・約 18 ドル）で、変更が大きいほど伸びる。
 
 会話からの入口は、ワークフローと同じ名前のスキルである（例: `/arsenal:deep-review`）。会話で頼むと、頼み方に合うスキルを会話の AI が選ぶ。名前を打って呼んでもよい。どのスキルも、ワークフローの定義の説明と、共通の手順（`skills/run-workflow/SKILL.md`。スキルの一覧には出ない）から作ってある。会話から使うには、会話から打つコマンドに認証が届く必要がある。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、届かない。届く形は、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。届く仕組みが無ければ、下の「会話を使わずに動かす」で動かす。初めて使うときは、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）の導入（`provider add claude`）も、スキルが打つ。スキルは、起動した後、終わりを裏で待つ（Claude Code の Bash のツールの裏の実行）。待つ間も、同じ会話でほかの事を頼め、終わるか質問で止まると、会話の AI が結果か質問を返す。
 
 新しい版に上げるときは、`claude plugin update arsenal@arsenal` を打つ。自動では上がらない。`arsenal@arsenal` は「プラグインの名前@一覧の名前」で、手順 1 で、一覧（このリポジトリの `.claude-plugin/marketplace.json`）が `arsenal` の名前で登録される。上げた版で `ARCHON_VERSION` が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で Archon も入れ直す。
 
-起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。ワークフローは、push、PR の作成、コメントの投稿をしない。対象のリポジトリのファイルを書き換えるのは、定義の `description` で、作業ツリーのファイルを書き換えると書いた物だけで、書き換えた所は commit せずに作業ツリーに残す（何を見てから取り込むかは、使う人が決める）。ほかのワークフローは、読むだけである。ただし、変更をレビューするワークフロー（`deep-review`）が並べる 6 つの目（観点ごとのレビュー）のうち、セキュリティの目だけは、コマンドを実行する道具を持ち、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく形である（守られない物と訳は、[方式設計書](docs/design.md) の 2.8）。
+起動スクリプトが書くのは `~/.arsenal/` の下だけで、プラグインの場所と対象のリポジトリには書かない（[方式設計書](docs/design.md) の 3.3）。スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。ワークフローは、push、PR の作成、コメントの投稿をしない。対象のリポジトリのファイルを書き換えるのは、定義の `description` で、作業ツリーのファイルを書き換えると書いた物だけで、書き換えた所は commit せずに作業ツリーに残す（何を見てから取り込むかは、使う人が決める）。ほかのワークフローは、読むだけである。ただし、変更をレビューするワークフロー（`deep-review`）が並べる 6 つの目（観点ごとのレビュー）のうち、セキュリティの目だけは、コマンドを実行する道具を持ち、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく形である（守られない物と訳は、[方式設計書](docs/design.md) の 2.8）。また、`design-review` では、UX の役が書いた操作（押す、キーを送るなど）が、渡したページ（ファイルでも URL でも）の上で実際に動く。押した先の通信は止めないので、押すとデータが変わるページは渡さない（守られない物と訳は、[方式設計書](docs/design.md) の 2.8）。
 
 ### 会話を使わずに動かす
 
@@ -140,6 +142,8 @@ bun run --cwd dev workflow-test  # Archon（上の「必要なもの」で入れ
 - 失敗の理由に `Claude plugin not installed` が出る: 「必要なもの」の pr-review-toolkit を入れる。
 
 - 失敗の理由に `tree-state: the working tree of the target repository changed` が出る: 目が見ている間に、対象の作業ツリー（HEAD を含む）が変わった。理由の文の直し方に従う。
+
+- 失敗の理由が `pick-fixes:` で始まり、`is in no group`、`more than one group`、`does not exist` を含む: 指摘を束ねる AI が、指摘を落とすか、2 つのまとまりに入れるか、無い指摘を指した（[検証記録](docs/trials.md) の検証 30）。実行し直す。
 
 - 失敗の理由が `collect:`（変更を集める所）で始まる: 対象のブランチに変更が無いと、指摘 0 件ではなく失敗になる。リモート `origin` が無いか、`origin` の `HEAD` が実在しないブランチを指していると、基準のブランチが決まらずに失敗する。失敗の理由の文に、直し方が続く。理由は、「起動した後に失敗する」の `workflow get --verbose` か `workflow logs` で見る。
 

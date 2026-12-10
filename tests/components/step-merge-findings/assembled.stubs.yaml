@@ -1,0 +1,9 @@
+# 部品の文が AI のノードのプロンプトに届く。
+run: { groups: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: '{"findings":[]}' }
+  resolved-text-contains:
+    run: "# 束ねる手順"
+exec-code: true

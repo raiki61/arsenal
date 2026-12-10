@@ -1,0 +1,54 @@
+# ステップ「指摘を束ねる」。
+name: step-merge-findings
+description: One merging step. Groups the findings of several lenses that name the same problem at the same place. Does not judge or grade them. Reads only; changes no file.
+inputs:
+  input: { description: "The findings of all lenses, each with the name of its lens and its index within that lens." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/merger]
+      prompt: [instructions/merge-findings]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@merge"
+    # 入力だけで束ねるので、ツールを渡さない（空の並びは、組み込みのツールが無い。Archon の文書の allowed_tools の項）。
+    allowed_tools: []
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # 指摘は写させず、入力で指摘に付いた目の名前と番号で指させる。写すと、重さなどの値を AI が書き換えうるため。
+    output_format:
+      type: object
+      properties:
+        groups:
+          type: array
+          description: "One group per problem. An empty array when no lens has a finding."
+          items:
+            type: object
+            properties:
+              key: { type: string, pattern: "^[^\\n]*$", description: "A short name of the problem: where and what, in English on one line." }
+              problem: { type: string, pattern: "^[^\\n]*$", description: "The problem the findings share, in one English sentence on one line." }
+              members:
+                type: array
+                minItems: 1
+                description: "The findings in this group."
+                items:
+                  type: object
+                  properties:
+                    lens: { type: string, description: "The lens name given with the finding." }
+                    index: { type: integer, minimum: 0, description: "The index given with the finding." }
+                  required: [lens, index]
+            required: [key, problem, members]
+      required: [groups]
