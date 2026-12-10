@@ -118,7 +118,7 @@ bun run --cwd dev workflow-test  # Archon（上の「必要なもの」で入れ
 
 - 起動が `launch: version-mismatch` か `launch: expand-failed` で止まる: [起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）を見る。版の比べ方は 6 章、置き場の決まりは 3 章にある。版が違うときは、出た 1 行で入れ直す（「必要なもの」）。
 
-- 起動が `Project "<名前>" is already registered at <パス>, a different clone of the same remote` で止まる: Archon は、リポジトリごとに作業場所を 1 つ登録し、作業ツリー（git worktree）は、その本体（作業ツリーを作った元の clone。`git worktree list` の 1 行目のパス）が登録されているときだけ通す（[検証記録](docs/trials.md) の検証 25）。出力が勧める `/update-project` は、いまの作業ツリーへの付け替えなので使わず、下のコマンドで本体へ付け替える。ただし、`<パス>` が残っていて `git worktree list` に出ないときは別の clone なので、打たない（打つと、そちらから動かせなくなる）。
+- 起動が `Project "<名前>" is already registered at <パス>, a different clone of the same remote` で止まる: 同じリモートの別の clone（いまのリポジトリの作業ツリーでない物）が、Archon に登録されている。Archon は、リポジトリごとに作業場所を 1 つ登録する。起動スクリプトは、起動の前に登録先を本体（作業ツリーを作った元の clone。`git worktree list` の 1 行目のパス）へそろえるが、生きた別の clone からは奪わない（どの登録を付け替えるかは、[起動スクリプトの仕様](docs/specs/launch.md) の 3 章の「Archon の登録をそろえる」）。`<パス>` の clone から動かすか、その clone をもう使わないなら、下のコマンドで、いまのリポジトリの本体へ付け替える。出力が勧める `/update-project` は、いまの作業ツリーへの付け替えなので使わない。
 
   ```sh
   bun <arsenal>/engine/launch/arsenal.ts chat '/update-project "<名前>" <本体のパス>'

@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { expand } from "../expand/expand";
 
 const repo = join(import.meta.dir, "../..");
@@ -28,6 +28,26 @@ try {
 }
 if (installed !== pinned) fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but the installed archon is ${installed ?? "unknown"}${why}${install}`);
 
+// Archon の登録先を、いまのリポジトリの本体（`git worktree list` の 1 行目）にそろえる。どの登録を付け替えるかは、docs/specs/launch.md の 3 章の「Archon の登録をそろえる」。
+// Archon が、作業ツリーから起動したときに本体を登録するようになれば外せる（開発ルール 4.3）。
+function register() {
+  const git = (...a: string[]) =>
+    Bun.spawnSync(["git", ...a], { stderr: "ignore" })
+      .stdout.toString()
+      .trim();
+  const trees = [...git("worktree", "list", "--porcelain").matchAll(/^worktree (.+)$/gm)].map((m) => resolve(m[1] as string));
+  const primary = trees[0];
+  if (primary === undefined) return; // git の外。登録は Archon に任せる
+  const listed = Bun.spawnSync(["archon", "project", "list", "--json"], { env, stderr: "ignore" });
+  if (listed.exitCode !== 0) return; // 一覧が読めない。登録は Archon に任せる
+  const origin = git("remote", "get-url", "origin");
+  const projects: { name: string; default_cwd: string; repository_url: string | null }[] = JSON.parse(listed.stdout.toString()).projects;
+  const ours = projects.find((p) => trees.includes(resolve(p.default_cwd)) || p.repository_url === origin);
+  const movable = (path: string) => path !== primary && (trees.includes(path) || !existsSync(path));
+  if (ours === undefined) Bun.spawnSync(["archon", "project", "add", primary], { env, stdout: "ignore", stderr: "ignore" });
+  else if (movable(resolve(ours.default_cwd))) Bun.spawnSync(["archon", "chat", `/update-project "${ours.name}" "${primary}"`], { env, stdout: 2, stderr: 2 }); // `--json` の出力に混ぜない
+}
+
 // 呼び出し元の引数の後ろ（`--` があれば、その前）に足す。Archon は、重なったオプションの後ろの値を使い、`--` の後ろはオプションとして読まない。
 // 渡すのは、リポジトリではなく、動かす直前に作った展開先と、展開がその中に作った設定である（docs/specs/launch.md の 3 章）。
 const args = process.argv.slice(2);
@@ -40,6 +60,7 @@ if (args[0] === "workflow" && args[1] === "run") {
   }
   const end = args.indexOf("--");
   args.splice(end < 0 ? args.length : end, 0, "--workflow-source", source, "--config", join(source, ".config/run-config.yaml"));
+  register();
 }
 const child = Bun.spawn(["archon", ...args], { env, stdio: ["inherit", "inherit", "inherit"] });
 process.exit(await child.exited);
