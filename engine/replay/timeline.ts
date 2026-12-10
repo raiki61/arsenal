@@ -26,7 +26,7 @@ export type Row = { type: string; ts: string; step?: string; error?: string; cau
 // AI のツールの出来事のうち、読む物。Archon は、出来事を Archon の決めた種類（tool_call など）で渡す（Archon の文書 reference/cli.md の workflow logs。欄は、検証記録の検証 28 で確かめた物）。
 // call はツールの呼び出し（raw は引数。名前と引数の欄は AI のツールの物のままなので、下の claude が読み替える）、failed はツールの失敗、said は発言、
 // sub はサブエージェント（id は、頼んだ呼び出しの id。running の last は、サブエージェントが直前に呼んだツールの名前で、記録に無いこともある）。
-export type Event =
+type Event =
   | { k: "call"; id: string; name: string; raw: Record<string, unknown> }
   | { k: "failed"; output: string }
   | { k: "said"; text: string }
