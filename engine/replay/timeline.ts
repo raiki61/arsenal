@@ -2,27 +2,38 @@
 // 読む物は 3 つ: 実行の要約（archon workflow get <run-id> --json --verbose。ノードごとの出力の全文と、切れたかの印）、
 // 実行の記録（archon workflow logs <run-id>。JSON の行。ノードの始まりと終わり、AI の発言、ツール、サブエージェント）、流れの図が今の定義から組んだ図（箱ごとの、記録のノードと、AI に渡す文。engine/figure/figure.ts の Work）。
 // 定義の YAML は、ここでは読まない（読み方と、文の中の記号の切り方は、図の側の 1 か所にだけある）。
-// Archon の出力は、境目（readRun、readRows、readLatest）で 1 回だけ読み、読む欄の形を確かめた型にする。形が違えば、Archon の出力が変わったとして止める（開発ルールの参考資料 8）。
+// Archon の出力は、境目（readRun、readRows とその中の readEvent、readLatest）で 1 回だけ読み、読む欄の形を確かめた型にする。形が違えば、Archon の出力が変わったとして止める（開発ルールの参考資料 8）。
 // 文は切らない。記録の側で切れている物（Archon が出力の印 outputTruncated を立てた物）は、そのまま出して、切れていると印を付ける。
 // AI に実際に渡った文は、Archon の記録に残らないので、図が付けた文の記号に、実行の記録の値を入れて組み直す（組み直した物だと、ページに出す）。渡されなかった入力は、定義の既定の値（default）を入れる。
 // 記録から分からない物（値の無い記号、記録に無い出力、どの答えを使ったか）は、空や「使わなかった」にせず、分からないと印を付ける。
 // 止める所: 定義に workflow: のノードがある（図の枠（figure.frames）で、記録を並べる前に止める。loop_group: のノードは、図が組めないので、その前に図を組む所で止まる）、記録の行が繰り返しか fan-out の中の物（loopPath、fanOutPath）、記録のノードが今の定義に無い、
 // 済んだ実行で、定義のノードが記録に無い（どちらも、定義が実行の後で変わった）。実行のワークフローの定義が無い（実行の後で名前を替えたか消した）ときは、その前に図を組む所で止まる。扱えない実行を、いつどう見せるかは、方式設計書の「決めていない事項」にある。
-// 止めるときの文は英語にする（再生を使う人の画面に出る。開発ルールの「定義に書くこと」）。
+// 止めるときは、英語の文で Stop（engine/figure/figure.ts）を投げる（再生を使う人の画面に出る。開発ルールの「定義に書くこと」）。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 
-import { type Box, type Chunk, type Figure, workflowFile } from "../figure/figure";
+import { type Box, type Chunk, type Figure, Stop, workflowFile } from "../figure/figure";
 import { isObj } from "./template/words";
 
 // 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 28）。
 export type Run = { workflow_name: string; status: string; inputs?: Record<string, unknown>; nodes: RunNode[] };
 // output は、ノードの出力の全文と、記録の側で切れたか（Archon の印 outputTruncated）。出力の無いノードは持たない。
-type RunNode = { nodeId: string; state: string; output?: { text: string; truncated?: true } };
-// 実行の記録の 1 行のうち、読む所。event は、AI のツール（プロバイダー）の出来事を、そのまま入れた物（Archon の文書 reference/cli.md の workflow logs）。
+type RunNode = { nodeId: string; output?: { text: string; truncated?: true } };
+// 実行の記録の 1 行のうち、読む所。event は、AI のツール（プロバイダー）の出来事のうち、読む物（Event）。
 // nested は、繰り返しか fan-out の中の行（execution.invocation の loopPath か fanOutPath が空でない）。
 // origin は、AI のノードの会話の始まり方（execution.binding.sessionOrigin。fresh、resumed など。Archon の文書 reference/node-execution.md）。記録に無ければ省く。
-export type Row = { type: string; ts: string; step?: string; error?: string; cause?: unknown; cost_usd?: number; nested: boolean; origin?: string; event?: Record<string, unknown> };
+export type Row = { type: string; ts: string; step?: string; error?: string; cause?: unknown; cost_usd?: number; nested: boolean; origin?: string; event?: Event };
+// AI のツールの出来事のうち、読む物。Archon は、出来事を Archon の決めた種類（tool_call など）で渡す（Archon の文書 reference/cli.md の workflow logs。欄は、検証記録の検証 28 で確かめた物）。
+// call はツールの呼び出し（raw は引数。名前と引数の欄は AI のツールの物のままなので、下の claude が読み替える）、failed はツールの失敗、said は発言、
+// sub はサブエージェント（id は、頼んだ呼び出しの id。running の last は、サブエージェントが直前に呼んだツールの名前で、記録に無いこともある）。
+export type Event =
+  | { k: "call"; id: string; name: string; raw: Record<string, unknown> }
+  | { k: "failed"; output: string }
+  | { k: "said"; text: string }
+  | { k: "warning"; code: string; message: string }
+  | { k: "sub"; id: string; status: "started" }
+  | { k: "sub"; id: string; status: "running"; last?: string }
+  | { k: "sub"; id: string; status: "completed"; summary: string };
 
 // 記録から引いた値。JSON として読めて形のある物は value、ほかは文のまま text。truncated は、記録の側で切れた物。
 type Got = ({ text: string } | { value: unknown }) & { truncated?: true };
@@ -63,7 +74,7 @@ export type Timeline = { workflow: string; run: string; status: string; started:
 const QUIET = 15000; // AI のステップで、記録がこれより長く無い間は、1 行の「記録なし」にする
 
 // ---- Archon の出力を、境目で 1 回だけ読む ----
-const changed = (what: string) => new Error(`Archon's output changed (${what}); the replay cannot read it. Check that Archon is the version in ARCHON_VERSION`);
+const changed = (what: string) => new Stop(`Archon's output changed (${what}); the replay cannot read it. Check that Archon is the version in ARCHON_VERSION`);
 const json = (text: string, what: string): unknown => {
   const x = parse(text);
   if (x === undefined) throw changed(`${what} is not JSON`);
@@ -74,9 +85,8 @@ export function readRun(text: string): Run {
   const x = json(text, "workflow get");
   if (!isObj(x) || typeof x.workflow_name !== "string" || typeof x.status !== "string" || !Array.isArray(x.nodes)) throw changed("workflow get has no workflow_name, status or nodes");
   const nodes = x.nodes.map((n): RunNode => {
-    if (!isObj(n) || typeof n.nodeId !== "string" || typeof n.state !== "string" || (n.output !== undefined && typeof n.output !== "string"))
-      throw changed("a node of workflow get has no nodeId or state");
-    return { nodeId: n.nodeId, state: n.state, ...(typeof n.output === "string" ? { output: { text: n.output, ...(n.outputTruncated === true ? { truncated: true as const } : {}) } } : {}) };
+    if (!isObj(n) || typeof n.nodeId !== "string" || (n.output !== undefined && typeof n.output !== "string")) throw changed("a node of workflow get has no nodeId");
+    return { nodeId: n.nodeId, ...(typeof n.output === "string" ? { output: { text: n.output, ...(n.outputTruncated === true ? { truncated: true as const } : {}) } } : {}) };
   });
   const inputs = isObj(x.metadata) && isObj(x.metadata.inputs) ? x.metadata.inputs : undefined;
   return { workflow_name: x.workflow_name, status: x.status, ...(inputs === undefined ? {} : { inputs }), nodes };
@@ -93,6 +103,7 @@ export function readRows(text: string): Row[] {
       const invocation = isObj(x.execution) && isObj(x.execution.invocation) ? x.execution.invocation : {};
       const origin = isObj(x.execution) && isObj(x.execution.binding) ? x.execution.binding.sessionOrigin : undefined;
       const some = (y: unknown) => Array.isArray(y) && y.length > 0;
+      const event = x.type === "provider_event" ? readEvent(x.event) : undefined;
       return {
         type: x.type,
         ts: x.ts,
@@ -102,16 +113,41 @@ export function readRows(text: string): Row[] {
         ...(typeof x.cost_usd === "number" ? { cost_usd: x.cost_usd } : {}),
         nested: some(invocation.loopPath) || some(invocation.fanOutPath),
         ...(typeof origin === "string" ? { origin } : {}),
-        ...(isObj(x.event) ? { event: x.event } : {}),
+        ...(event === undefined ? {} : { event }),
       };
     });
   if (rows[0]?.type !== "workflow_start") throw changed("workflow logs does not begin with workflow_start");
   return rows;
 }
+// provider_event の行の event。読む種類の出来事で、要る欄が無ければ止める。知らない種類と、読まない状態（ツールの済んだ知らせなど）と、頼みの呼び出しから始まっていないサブタスクは、undefined（読まずに通す）。
+export function readEvent(e: unknown): Event | undefined {
+  if (!isObj(e) || typeof e.type !== "string") throw changed("a provider_event has no event type");
+  const { type } = e;
+  const str = (key: string) => {
+    const value = e[key];
+    if (typeof value !== "string") throw changed(`a ${type} event has no ${key}`);
+    return value;
+  };
+  if (type === "tool_call") {
+    if (!isObj(e.rawInput)) throw changed("a tool_call event has no rawInput");
+    return { k: "call", id: str("toolCallId"), name: str("name"), raw: e.rawInput };
+  }
+  if (type === "tool_call_update") return e.status === "failed" ? { k: "failed", output: str("output") } : undefined;
+  if (type === "agent_message_chunk") return { k: "said", text: str("text") };
+  if (type === "warning") return { k: "warning", code: str("code"), message: str("message") };
+  if (type !== "subtask" || typeof e.parentToolCallId !== "string") return undefined;
+  const id = e.parentToolCallId;
+  if (e.status === "started") return { k: "sub", id, status: "started" };
+  if (e.status === "running") return { k: "sub", id, status: "running", ...(typeof e.lastToolName === "string" ? { last: e.lastToolName } : {}) };
+  if (e.status === "completed") return { k: "sub", id, status: "completed", summary: str("summary") };
+  return undefined;
+}
 // workflow runs --json --limit 1 の、直近の実行の ID。実行が無ければ undefined。
+// いまの場所が Archon に登録されていない git の作業ツリーだと、Archon は全部のプロジェクトの実行を返し、scopeFallback を true にする（Archon の文書 reference/cli.md の workflow runs）。そのときは、別のプロジェクトの実行を選ばないように止める。
 export function readLatest(text: string): string | undefined {
   const x = json(text, "workflow runs");
   if (!isObj(x) || !Array.isArray(x.runs)) throw changed("workflow runs has no runs");
+  if (x.scopeFallback === true) throw new Stop("Archon does not know this folder as a project, so it listed the runs of every project; pass a run id");
   const first: unknown = x.runs[0];
   if (first === undefined) return undefined;
   if (!isObj(first) || typeof first.id !== "string") throw changed("a run of workflow runs has no id");
@@ -141,7 +177,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
   const file = workflowFile(run.workflow_name);
   const changedAfter = "the definition changed after the run";
   const call = figure.frames[0];
-  if (call !== undefined) throw new Error(`${run.workflow_name}: node ${call.id} calls another workflow; replaying a run with such a node is not supported yet`);
+  if (call !== undefined) throw new Stop(`${run.workflow_name}: node ${call.id} calls another workflow; replaying a run with such a node is not supported yet`);
   const slots: { step: Step }[] = []; // 図の箱ごとの、いまの出来事と状態。定義の順。状態が替わったら、step を替える
   const owner = new Map<string, { slot: { step: Step }; node: NonNullable<Box["work"]>["nodes"][number]; exit: string }>(); // 記録のノードの名前と、そのノードと、それが属する図の箱と、箱の済みと出力を決めるノード
   const ids = new Set(figure.boxes.flatMap((box) => (box.work === undefined ? [] : [box.id]))); // ワークフローのノードの箱（入口と返す物の札は、work を持たない）
@@ -201,8 +237,8 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
     if (row.type === "workflow_error") failure = row.error;
     if (row.step === undefined) continue;
     const at = owner.get(row.step);
-    if (at === undefined) throw new Error(`the run's records name node ${row.step}, which the current definition (${file}) does not have; ${changedAfter}`);
-    if (row.nested) throw new Error(`node ${row.step} ran in a loop or a fan-out; replaying those is not supported yet`);
+    if (at === undefined) throw new Stop(`the run's records name node ${row.step}, which the current definition (${file}) does not have; ${changedAfter}`);
+    if (row.nested) throw new Stop(`node ${row.step} ran in a loop or a fan-out; replaying those is not supported yet`);
     const { slot } = at;
     const { step } = slot;
     const { id: box, items } = step;
@@ -241,58 +277,52 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
         const { text, value, ...cut } = found;
         push({ t, k: "out", ...(value === undefined ? { text } : { value }), ...cut });
       }
-    } else if (row.type === "provider_event" && row.event !== undefined) {
-      event(row.step, row.event, t, items);
+    } else if (row.event !== undefined) {
+      event(row.step, at.exit, row.event, t, items);
     }
   }
   // 済んだ実行では、定義のノードはどれも、動いたか飛ばされたかで記録に残る。どちらにも無いノードは、実行の後で足された物（取り込んだステップの中に足されたノードも。箱で見ると、足された返すノードを待って、箱が済まないままになる）
   if (run.status === "completed")
-    for (const name of owner.keys()) if (!named.has(name)) throw new Error(`the current definition (${file}) has node ${name}, which the run's records do not name; ${changedAfter}`);
+    for (const name of owner.keys()) if (!named.has(name)) throw new Stop(`the current definition (${file}) has node ${name}, which the run's records do not name; ${changedAfter}`);
 
-  // AI のツールの出来事 1 つを、箱の出来事にする。ツールの名前と引数は、AI ごとの読み替え（claude）を通して読む。
-  function event(path: string, e: Record<string, unknown>, t: number, items: Item[]) {
-    const raw = isObj(e.rawInput) ? e.rawInput : {};
-    const asText = (x: unknown) => (typeof x === "string" ? x : x === undefined ? "" : JSON.stringify(x));
+  // AI のツールの出来事 1 つを、箱の出来事にする。path は記録のノード、exit は、その箱の出力を決めるノード。ツールの名前と引数は、AI ごとの読み替え（claude）を通して読む。
+  function event(path: string, exit: string, e: Event, t: number, items: Item[]) {
     const live = calls.get(path) ?? [];
     calls.set(path, live);
-    if (e.type === "tool_call") {
-      const name = asText(e.name);
-      const id = asText(e.toolCallId);
-      const call = claude(name, raw);
+    if (e.k === "call") {
+      const { id, name } = e;
+      const call = claude(name, e.raw);
       if (call.k === "ask") {
         if (call.waits) sole.add(id);
         items.push({ t, k: "ask", id, to: call.to, ...(call.type === undefined ? {} : { type: call.type }), text: call.text });
       } else if (call.k === "skill") items.push({ t, k: "skill", name: call.name, text: call.text });
       else if (call.k === "answer") {
         // 箱が渡すのは、exit のノードの出力（実行の要約）。exit より前のノードの答えは、使われない。exit の答えは、その出力と同じ物を使った物にする。出力が JSON として読めなければ（切れた出力など）、どの答えを使ったかは決められない。
-        const exit = owner.get(path)?.exit ?? path;
         const final = outputs.get(exit)?.value;
-        items.push({ t, k: "answer", value: raw, ...(exit !== path ? { used: false } : final === undefined ? {} : { used: Bun.deepEquals(final, raw) }) });
+        items.push({ t, k: "answer", value: e.raw, ...(exit !== path ? { used: false } : final === undefined ? {} : { used: Bun.deepEquals(final, e.raw) }) });
       } else {
         const [only] = live;
         // 下の subtask の running で、持ち主が分かれば付け直す
         const who = live.length === 1 && only !== undefined && sole.has(only) ? { sub: only } : live.length > 0 ? ("unsure" as const) : ("ai" as const);
         items.push({ t, k: "tool", name, line: call.line, who });
       }
-    } else if (e.type === "tool_call_update" && e.status === "failed") items.push({ t, k: "fail", text: asText(e.output) });
-    else if (e.type === "agent_message_chunk") items.push({ t, k: "say", text: asText(e.text) });
-    else if (e.type === "warning") items.push({ t, k: "warning", code: asText(e.code), message: asText(e.message) });
-    else if (e.type === "subtask" && typeof e.parentToolCallId === "string") {
-      const id = e.parentToolCallId;
-      if (e.status === "started" && !live.includes(id)) live.push(id);
-      else if (e.status === "running" && typeof e.lastToolName === "string") {
-        // サブエージェントが直前に呼んだツールの名前が来る。直前のツールの呼び出しが同じ名前なら、その持ち主はこのサブエージェント
-        const last = items.findLast((item) => item.k === "tool");
-        if (last?.k === "tool" && last.name === e.lastToolName && typeof last.who === "string") last.who = { sub: id };
-      } else if (e.status === "completed") {
-        const at = live.indexOf(id);
-        if (at >= 0) live.splice(at, 1);
-        const text = asText(e.summary);
-        // サブエージェントの返事は、記録に 2 度入る（頼んだ AI の発言と、ここ）。発言の側を消し、ここで 1 度だけ出す
-        const twice = items.findLastIndex((item) => item.k === "say" && item.text === text);
-        if (twice >= 0) items.splice(twice, 1);
-        items.push({ t, k: "reply", id, text });
-      }
+    } else if (e.k === "failed") items.push({ t, k: "fail", text: e.output });
+    else if (e.k === "said") items.push({ t, k: "say", text: e.text });
+    else if (e.k === "warning") items.push({ t, k: "warning", code: e.code, message: e.message });
+    else if (e.status === "started") {
+      if (!live.includes(e.id)) live.push(e.id);
+    } else if (e.status === "running") {
+      // サブエージェントが直前に呼んだツールの名前が来る。直前のツールの呼び出しが同じ名前なら、その持ち主はこのサブエージェント
+      const last = items.findLast((item) => item.k === "tool");
+      if (e.last !== undefined && last?.k === "tool" && last.name === e.last && typeof last.who === "string") last.who = { sub: e.id };
+    } else {
+      const at = live.indexOf(e.id);
+      if (at >= 0) live.splice(at, 1);
+      const text = e.summary;
+      // サブエージェントの返事は、記録に 2 度入る（頼んだ AI の発言と、ここ）。発言の側を消し、ここで 1 度だけ出す
+      const twice = items.findLastIndex((item) => item.k === "say" && item.text === text);
+      if (twice >= 0) items.splice(twice, 1);
+      items.push({ t, k: "reply", id: e.id, text });
     }
   }
 

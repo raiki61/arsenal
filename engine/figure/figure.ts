@@ -392,26 +392,29 @@ function readPlaced(text: string): Placed | undefined {
 }
 
 // repo のワークフロー 1 本を、組んだ位置の控えから組む。カードは YAML から作り、位置は控えから引く（配置の道具を使わない）。
+// 使う人の画面に出す、止める訳（英語）。図を使う物は、これを投げた所を止める所として文だけを出し、ほかの失敗（コードの誤り）と分ける。
+export class Stop extends Error {}
+
 // 控えは、YAML から組む物と 1 対 1 で合うときだけ使う（箱の id が重なりなく同じ、幅が同じで高さが下回らない、呼んだワークフローの枠が同じ、線が数も含めて同じ）。合わなければ止める。
-// 読むのは配置の道具の無い所（使う人の手元）なので、止める文は英語にする。YAML から組めないとき（図にしていないキーなど）も、組む所の日本語の文を、英語の文で包んで止める。
+// 読むのは配置の道具の無い所（使う人の手元）なので、止めるときは英語の文で Stop を投げる。YAML から組めないとき（図にしていないキーなど）は、組む所の日本語の文を cause に入れ、使う人に打てる次の手を英語で言う。
 export function load(repo: string, workflow: string): Figure {
   // 定義の無いワークフロー（名前を替えたか消した物）は、組めない訳を、組む所の文で包まずに言う
-  if (!existsSync(join(repo, workflowFile(workflow)))) throw new Error(`the workflow ${workflow} has no definition (${workflowFile(workflow)}) in this repository`);
+  if (!existsSync(join(repo, workflowFile(workflow)))) throw new Stop(`the workflow ${workflow} has no definition (${workflowFile(workflow)}) in this repository`);
   let composed: ReturnType<typeof compose>;
   try {
     composed = compose(repo, workflow);
   } catch (error) {
-    throw new Error(
-      `the flow figure of ${workflow} cannot be built from its current definition: the definition uses something the figure does not draw yet, or it is broken (bun run --cwd dev check in arsenal names the cause)`,
+    throw new Stop(
+      `the flow figure of ${workflow} cannot be built from its current definition: the definition uses something the figure does not draw yet (such as a loop_group: node), or it is broken. Report the workflow name to the arsenal maintainers; in a clone of arsenal with dev/ installed, bun run --cwd dev check names the cause`,
       { cause: error },
     );
   }
   const { cards, frames, laid, works } = composed;
   const file = flowFile(workflow, "json");
   const stale = `${file} does not match the workflow definition; regenerate it with bun run --cwd dev fix`;
-  if (!existsSync(join(repo, file))) throw new Error(`${file} is missing; generate it with bun run --cwd dev fix`);
+  if (!existsSync(join(repo, file))) throw new Stop(`${file} is missing; generate it with bun run --cwd dev fix`);
   const stored = readPlaced(readFileSync(join(repo, file), "utf8"));
-  if (stored === undefined) throw new Error(`${file} is not in the shape the figure writes; regenerate it with bun run --cwd dev fix`);
+  if (stored === undefined) throw new Stop(`${file} is not in the shape the figure writes; regenerate it with bun run --cwd dev fix`);
   // 箱、枠、線を、並べ替えてつないだ字で比べる（YAML から組む側の箱と枠の id は重ならないので、控えの側の重なりも、ここで違いになる）
   const key = (xs: Iterable<string>) => [...xs].sort().join("\n");
   const lines = (edges: { from: string; to: string }[]) => key(edges.map((e) => `${e.from} ${e.to}`));
@@ -421,10 +424,10 @@ export function load(repo: string, workflow: string): Figure {
     key(stored.frames.map((f) => `${f.id} ${f.workflow}`)) !== key([...frames].map(([id, called]) => `${id} ${called}`)) ||
     lines(stored.edges) !== lines(wanted(laid))
   )
-    throw new Error(stale);
+    throw new Stop(stale);
   const boxes = stored.boxes.map(({ id, x, y, w, h }) => {
     const card = cards.get(id);
-    if (card === undefined || card.w !== w || h < card.h) throw new Error(stale);
+    if (card === undefined || card.w !== w || h < card.h) throw new Stop(stale);
     return { id, x, y, h, card, work: works.get(id) };
   });
   return { workflow: stored.workflow, w: stored.w, h: stored.h, frames: stored.frames, boxes, edges: stored.edges };

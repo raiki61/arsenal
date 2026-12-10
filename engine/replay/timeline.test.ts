@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { build } from "../figure/figure";
-import { type Row, type Run, readRows, readRun, type Timeline, timeline } from "./timeline";
+import { type Row, type Run, readEvent, readLatest, readRows, readRun, type Timeline, timeline } from "./timeline";
 
 let repo: string;
 const put = (file: string, body: string) => {
@@ -44,16 +44,20 @@ const run = (over: Partial<Run> = {}): Run => ({
   status: "completed",
   inputs: { goal: "fix it" },
   nodes: [
-    { nodeId: "collect", state: "completed", output: { text: LONG } },
-    { nodeId: "look__assemble", state: "completed", output: { text: ASSEMBLED } },
-    { nodeId: "look__run", state: "completed", output: { text: JSON.stringify(ANSWER) } },
+    { nodeId: "collect", output: { text: LONG } },
+    { nodeId: "look__assemble", output: { text: ASSEMBLED } },
+    { nodeId: "look__run", output: { text: JSON.stringify(ANSWER) } },
   ],
   ...over,
 });
 // 見本の記録の行。nested を書かない行は、繰り返しと fan-out の外の行。
 type Line = Omit<Row, "nested"> & { nested?: boolean };
 const lines = (list: Line[]): Row[] => list.map((row) => ({ nested: false, ...row }));
-const event = (s: number, step: string, e: Record<string, unknown>): Line => ({ type: "provider_event", ts: at(s), step, event: e });
+// AI のツールの出来事の行。出来事は、Archon の形で書き、境目（readEvent）で読んだ物を入れる
+const event = (s: number, step: string, e: Record<string, unknown>): Line => {
+  const read = readEvent(e);
+  return { type: "provider_event", ts: at(s), step, ...(read === undefined ? {} : { event: read }) };
+};
 const rows = (middle: Line[]): Row[] =>
   lines([
     { type: "workflow_start", ts: at(0) },
@@ -101,7 +105,7 @@ const refs = (tl: Timeline, step = 1) => {
   return prompt?.k === "prompt" ? prompt.parts.filter((p) => "ref" in p && p.ref !== "$assemble.output.prompt") : [];
 };
 test("記録の側で切れた値には印を付け、渡されなかった入力には、定義の既定の値を入れる", async () => {
-  const cut = run({ inputs: undefined, nodes: [{ nodeId: "collect", state: "completed", output: { text: "tail", truncated: true } }, ...run().nodes.slice(1)] });
+  const cut = run({ inputs: undefined, nodes: [{ nodeId: "collect", output: { text: "tail", truncated: true } }, ...run().nodes.slice(1)] });
   expect(refs(await play("r", cut, rows([])))).toEqual([
     { ref: "$INPUTS.goal", text: "by default" },
     { ref: "$collect.output", text: "tail", truncated: true },
@@ -113,7 +117,7 @@ test("記録から分からない物は、空や「使わなかった」にせ�
     "weapons/w.yaml",
     readFileSync(join(repo, "weapons/w.yaml"), "utf8").replace(' { default: "by default" }', " {}").replace("diff $collect.output", "diff $collect.output.files in $ARTIFACTS_DIR"),
   );
-  const cut = run({ inputs: undefined, nodes: [{ nodeId: "collect", state: "completed", output: { text: '{"fi', truncated: true } }] }); // look__run の出力も無い
+  const cut = run({ inputs: undefined, nodes: [{ nodeId: "collect", output: { text: '{"fi', truncated: true } }] }); // look__run の出力も無い
   const tl = await play("r", cut, rows([answer(8, ANSWER)]));
   expect(refs(tl)).toEqual([
     { ref: "$INPUTS.goal", missing: true },
@@ -122,7 +126,7 @@ test("記録から分からない物は、空や「使わなかった」にせ�
   ]);
   expect(tl.steps[1]?.items.at(-1)).toEqual({ t: 8000, k: "answer", value: ANSWER }); // 使ったかは決められない
   // 出力が JSON として読めなければ、答えを 2 回出しても、どちらも「使わなかった」にしない
-  const unread = run({ nodes: [{ nodeId: "look__run", state: "completed", output: { text: '{"findings": [', truncated: true } }] });
+  const unread = run({ nodes: [{ nodeId: "look__run", output: { text: '{"findings": [', truncated: true } }] });
   const twice = (await play("r", unread, rows([answer(4, {}), answer(8, ANSWER)]))).steps[1]?.items.filter((item) => item.k === "answer");
   expect(twice?.map((item) => "used" in item)).toEqual([false, false]);
   const none = await play("r", run({ nodes: [] }), rows([]));
@@ -146,7 +150,7 @@ test("失敗した実行: 失敗した箱と、飛ばされた箱と、失敗の
     { type: "node_skipped", ts: at(1), step: "look__run", cause: { kind: "upstream_failed", origin: "collect" } },
     { type: "workflow_error", ts: at(1), error: "node collect failed" },
   ]);
-  const tl = await play("r2", run({ status: "failed", nodes: [{ nodeId: "collect", state: "failed" }] }), failed);
+  const tl = await play("r2", run({ status: "failed", nodes: [{ nodeId: "collect" }] }), failed);
   expect(tl.failure).toBe("node collect failed");
   expect(tl.steps.map((s) => [s.id, s.state])).toEqual([
     ["collect", "failed"],
@@ -186,7 +190,7 @@ const withFollowup = () =>
       .replace("prompt: [instructions/b] }", "prompt: [instructions/b], followup: [instructions/b] }")
       .concat('  - id: followup\n    depends_on: [run]\n    context: { resume: run }\n    model: "@m"\n    systemPrompt: $assemble.output.system\n    prompt: "$assemble.output.followup\\n"\n'),
   );
-const done = { nodeId: "look__followup", state: "completed", output: { text: JSON.stringify(FOLLOWED) } };
+const done = { nodeId: "look__followup", output: { text: JSON.stringify(FOLLOWED) } };
 
 test("同じ会話を続ける 2 つ目の AI のノード: 1 つ目の答えは代わられて渡らず、2 つ目の答えが使われ、2 つ目に渡した文に続けた元を付ける", async () => {
   withFollowup();
@@ -206,7 +210,7 @@ test("同じ会話を続ける 2 つ目の AI のノード: 1 つ目の答えは
   expect(unsaid?.k === "prompt" && unsaid.resumes).toEqual({ node: "look__run" });
   // 2 つ目が出力を出さなくても（失敗した）、箱が渡すのは 2 つ目の出力なので、1 つ目の答えは使われない
   const broke = lines([...followed("resumed").slice(0, 11), { type: "node_error", ts: at(6), step: "look__followup", error: "boom" }, { type: "workflow_error", ts: at(6), error: "boom" }]);
-  const failed = (await play("r", run({ status: "failed", nodes: [...run().nodes, { nodeId: "look__followup", state: "failed" }] }), broke)).steps[1];
+  const failed = (await play("r", run({ status: "failed", nodes: [...run().nodes, { nodeId: "look__followup" }] }), broke)).steps[1];
   expect(failed).toMatchObject({ state: "failed", to: 6000 });
   expect(failed?.items.filter((item) => item.k === "answer")).toEqual([{ t: 4000, k: "answer", value: ANSWER, used: false }]);
 });
@@ -322,4 +326,12 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   expect(() => readRows("")).toThrow(changed);
   expect(() => readRows(text.slice(1).join("\n"))).toThrow(changed);
   expect(() => readRows(`${text[0]}\n{"type":"node_start"}`)).toThrow(changed);
+  // AI のツールの出来事: 読む種類で要る欄が無ければ止め、知らない種類と、読まない状態の物と、頼みの呼び出しから始まっていないサブタスクは通す
+  expect(() => readEvent({ type: "tool_call", name: "Read", rawInput: {} })).toThrow(changed);
+  expect(() => readEvent({ type: "subtask", status: "completed", parentToolCallId: "a1" })).toThrow(changed);
+  for (const passed of [{ type: "heartbeat" }, { type: "tool_call_update", status: "completed" }, { type: "subtask", status: "started", taskId: "x" }]) expect(readEvent(passed)).toBeUndefined();
+  // 直近の実行: いまの場所が Archon に登録されていなくて、全部のプロジェクトの実行が返ったら止める
+  expect(readLatest(JSON.stringify({ runs: [{ id: "r1" }, { id: "r0" }], scopeFallback: false }))).toBe("r1");
+  expect(readLatest(JSON.stringify({ runs: [], scopeFallback: false }))).toBeUndefined();
+  expect(() => readLatest(JSON.stringify({ runs: [{ id: "r1" }], scopeFallback: true }))).toThrow("pass a run id");
 });
