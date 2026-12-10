@@ -1,4 +1,2 @@
 # 取り出すときの改行を、OS によらず LF にする。Windows の git は、既定で CRLF に替えて取り出し、ARCHON_VERSION の版が読めなくなった（CI の other-os で起きた）。
 * text=auto eol=lf
-# 流れの図は YAML から作り直す生成物で、手で直さない（engine/figure/）。GitHub の PR の差分で、既定で畳ませる（GitHub の文書「Customizing how changed files appear on GitHub」）。
-docs/flows/** linguist-generated=true

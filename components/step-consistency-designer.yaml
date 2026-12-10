@@ -22,7 +22,7 @@ nodes:
     context: fresh
     # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@critique"
-    # 画像と元の文を開く Read だけにする。画像は Read で開ける（検証 26）。書くツールとコマンドを実行するツールは渡さない（方式設計書の 2.8）。
+    # 画像と元の文を開く Read だけにする。画像は Read で開ける（検証 27）。書くツールとコマンドを実行するツールは渡さない（方式設計書の 2.8）。
     allowed_tools: [Read]
     # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
