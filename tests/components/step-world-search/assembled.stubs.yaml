@@ -1,0 +1,14 @@
+# つなぐコードを実際に動かし、方針、知識、手順の部品の文が AI のノードのプロンプトに届く。見出しの確かめは、最後の手順で代表させる。AI のノードだけを差し替える。
+run:
+  classes:
+    - id: c1
+      excerpts: [{ id: x1, url: "https://example.org/doc", excerpt: "stub excerpt of twenty characters or more" }]
+      rows:
+        - { kind: product, name: stub, version: "", layer: architecture, practice: "stub practice", sources: [x1], applies: "", not_applies: "", found: true, searched: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input" }
+  resolved-text-contains:
+    run: "\n# 世の中の解き方を探す手順\n"
+exec-code: true

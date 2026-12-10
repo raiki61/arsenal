@@ -1,0 +1,49 @@
+# ステップ「一般の構造を描く」。問題の種類だけを読み、その問題を持つ仕組みが一般にどう組まれるかを描く。依頼も手段も見ない読み手の行として、比べる相手に足す。
+# 探すステップとは別にする。web で見つけた物に引きずられず、依頼も見ずに描かせるため（開発ルール 3.1 の 2）。探すステップと並んで動く（3.1 の 4）。
+name: step-world-general
+description: One step that, from the problem classes alone, draws how a system with each problem is generally divided into parts. No tools.
+inputs:
+  input: { description: "The problem classes, each with its id and problem, under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/general-drawer]
+      prompt: [knowledge/layers, instructions/world-general]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@general"
+    # 渡された文だけから考えさせるので、ツールを渡さない。
+    allowed_tools: []
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        classes:
+          type: array
+          description: "One entry for every problem class given."
+          items:
+            type: object
+            properties:
+              id: { type: string, description: "The id of the problem class, as given." }
+              general: { type: string, pattern: "^[^\\n]*$", description: "The general structure with the reasons, in English on one line." }
+              layer: { type: string, enum: [architecture, contract, implementation], description: "architecture: 構造; contract: 約束; implementation: 実装." }
+              not_found: { type: boolean, description: "true when nothing can be said beyond statements that fit any system." }
+            required: [id, general, layer, not_found]
+      required: [classes]

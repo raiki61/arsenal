@@ -1,0 +1,9 @@
+# つなぐコードを実際に動かし、手順の部品の文が AI のノードのプロンプトに届く。AI のノードだけを差し替える。
+run: { classes: [{ id: c1, general: "stub structure", layer: architecture, not_found: false }] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input" }
+  resolved-text-contains:
+    run: "\n# 一般の構造を描く手順\n"
+exec-code: true

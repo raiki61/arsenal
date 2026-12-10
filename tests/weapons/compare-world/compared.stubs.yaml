@@ -1,0 +1,58 @@
+# 仕組みが 1 つの変更で、言い直しが通り、探す役の行と一般の構造の行が組まれ、比べる役の違うの答えが、出どころの URL と一緒に結果に届く。
+# AI のノード、差分を集める所、依存と名前を拾う所（作業ツリーと git を読む）、抜き書きの取り直し（網に出る）を差し替え、言い直しの確かめ、種類へのまとめ、行の組み、結果のまとめは実際に動かす。
+# 繰り返しは 1 回で抜ける（Archon の workflow test は until_bash を動かさない）。回をまたぐ受け継ぎは、スクリプトのテストが確かめる。
+collect: { diff_path: /artifacts/collect/change.diff }
+pick-purpose: { path: /work/purpose.md }
+outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+outline__run:
+  { purpose: "stub purpose", purpose_read: true, means: ["a retry queue"], mechanisms: [{ mechanism: "Builds a retry queue.", premise: "Needed because the sender drops messages." }], none_reason: "" }
+list-deps: { deps: [], notes: [] }
+mark-names:
+  lines: [{ n: 1, where: "mechanism 1", text: "Builds a retry queue. Premise: Needed because the sender drops messages." }]
+  purpose: "stub purpose"
+  purpose_read: true
+  means: ["a retry queue"]
+  own_names: []
+  means_words: []
+lines__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+lines__run:
+  {
+    classes:
+      [
+        {
+          n: 1,
+          problem: "Messages must reach the receiver even when a send fails.",
+          activity: "reliable delivery",
+          proposed: "a retry queue",
+          arises_from: 0,
+          queries: ["reliable message delivery practice"],
+          deps: [],
+          deps_why: "",
+        },
+      ],
+  }
+leak__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+leak__run: { items: [{ n: 1, presupposes: false, why: "" }] }
+search__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+search__run:
+  classes:
+    - id: c1
+      excerpts: [{ id: x1, url: "https://example.org/delivery", excerpt: "the broker redelivers a message until it is acknowledged" }]
+      rows:
+        - { kind: product, name: "stub broker", version: "", layer: architecture, practice: "The broker owns redelivery.", sources: [x1], applies: "", not_applies: "", found: true, searched: [] }
+general__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+general__run: { classes: [{ id: c1, general: "A delivery layer owns retries.", layer: architecture, not_found: false }] }
+recheck: { status: { "c1/x1": { state: kept, why: "" } }, offline: false }
+compare__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+compare__run:
+  items:
+    - { class: c1, row: R1, n: 1, verdict: differs, challenge: "The request does retries in the sender; the broker owns redelivery. Choose the broker unless no broker is used.", why: "stub why" }
+    - { class: c1, row: G, n: 1, verdict: same, challenge: "", why: "stub why" }
+fixture:
+  expect: completed
+  reached: [collect, pick-purpose, outline__run, list-deps, mark-names, lines__run, leak__run, check, group, search__run, general__run, recheck, pair, compare__run, tally]
+  resolved-text-contains:
+    outline__run: "## 目的\n/work/purpose.md\n\n## 変更\n"
+    search__run: "## 問題の種類\n"
+    compare__run: "## 問題の種類と、比べる行\n"
+exec-code: true

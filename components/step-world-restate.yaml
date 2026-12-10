@@ -1,0 +1,68 @@
+# ステップ「問題の種類に言い直す」。仕組みの行ごとに、依頼が選んだ手段と対象の名前を外した問題の種類、検索語、関わる依存を返す。
+# ツールを渡さない。対象から離し、仕組みから作業の種類へ 1 段上がらせるため。外へ出る検索語を書く役が、対象の中身を読めないようにするためでもある（方式設計書の 2.8）。
+# 繰り返しの中で動き、前の回の答えを機械と 2 人目の読み手が差し戻した訳を、入力で受け取る（訳はワークフローの定義の頭）。
+name: step-world-restate
+description: One step that restates each request line as a problem class without the means the request chose or the target's names, with search queries and the dependencies that bear on it. No tools.
+inputs:
+  input: { description: "The request lines, the purpose, the means, the dependencies of the target, and why the previous answer was sent back (empty on the first round), each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/restater]
+      prompt: [knowledge/problem-class, instructions/world-restate]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@restate"
+    # 入力だけで言い直すので、ツールを渡さない（空の並びは、組み込みのツールが無い。Archon の文書の allowed_tools の項）。
+    allowed_tools: []
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # 行の番号で返させ、照合はスクリプトがする（開発ルール 5.2）。文の欄は 1 行に縛る。
+    output_format:
+      type: object
+      properties:
+        classes:
+          type: array
+          description: "One entry for every request line."
+          items:
+            type: object
+            properties:
+              n: { type: integer, description: "The number of the request line." }
+              problem: { type: string, pattern: "^[^\\n]*$", description: "The problem class, in one English sentence on one line, in the words of the work practitioners do." }
+              activity: { type: string, pattern: "^[^\\n]*$", description: "A short English name for the kind of work." }
+              proposed: { type: string, pattern: "^[^\\n]*$", description: "The means the request chose for this line, in words of the means, on one line. Empty when it chose none." }
+              arises_from:
+                {
+                  type: integer,
+                  minimum: 0,
+                  description: "The number of the other line whose means alone gives rise to this problem; 0 when the problem does not arise only from another line's means.",
+                }
+              queries:
+                type: array
+                description: "1 to 3 English search queries asking how practitioners solve this class."
+                items: { type: string, pattern: "^[^\\n]*$" }
+              deps: { type: array, description: "Names from the dependency list, exactly as written there.", items: { type: string } }
+              deps_why:
+                {
+                  type: string,
+                  pattern: "^[^\\n]*$",
+                  description: "When dependencies are marked as imported by the changed files and none of them is picked, why, in one English sentence. Empty otherwise.",
+                }
+            required: [n, problem, activity, proposed, arises_from, queries, deps, deps_why]
+      required: [classes]

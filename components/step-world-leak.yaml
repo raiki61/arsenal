@@ -1,0 +1,49 @@
+# ステップ「手段の漏れを確かめる」。言い直した問題の種類が、依頼の選んだ手段を前提にしていないかを、行ごとに決める。
+# 言い直したステップとは別の会話と別のモデル（別名の定義）で、先入観なしに確かめさせる（開発ルール 3.1 の 2）。開発ルール 3.2 の例外で、確かめる対象の言い直しそのものは渡す。
+# 機械の照合は、識別子の形の名前しか見られない。普通の言葉で手段を運ぶ漏れを見るのが、このステップである。
+name: step-world-leak
+description: One step that checks, for each restated problem class, whether it presupposes the means the request chose. No tools.
+inputs:
+  input: { description: "The restated problem classes, each with the means its request line chose and the line whose means it arises from, under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/second-reader]
+      prompt: [knowledge/problem-class, instructions/world-leak]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。言い直す役と別のモデルにしてある。
+    model: "@second-reader"
+    # 入力だけで決めるので、ツールを渡さない。
+    allowed_tools: []
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        items:
+          type: array
+          description: "One entry for every restated line."
+          items:
+            type: object
+            properties:
+              n: { type: integer, description: "The number of the request line." }
+              presupposes: { type: boolean, description: "true when the problem class, the activity or a query presupposes the line's own means." }
+              why: { type: string, pattern: "^[^\\n]*$", description: "For true: why, in one English sentence quoting the words that carry the means. Empty for false." }
+            required: [n, presupposes, why]
+      required: [items]

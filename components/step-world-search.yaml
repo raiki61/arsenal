@@ -1,0 +1,86 @@
+# ステップ「世の中の解き方を探す」。問題の種類ごとに、依存、同じ種類の製品、標準がどう解いているかを web で探し、抜き書きと、相手ごとの行を返す。
+# web のツールを持つ。渡すのは問題の種類と依存の名前だけで、読むツールを渡さないので、対象のリポジトリも差分も読めない。外へ出る問い合わせに乗りうる対象の中身は、
+#   スクリプトが対象の名前を照合し、2 人目の読み手が手段の漏れを確かめた問題の種類までである（決めた訳は方式設計書の 5.3）。
+# 抜き書きは、後のスクリプトが同じ URL を取り直して照合する。AI の取得の道具は本文を要約して返すので、AI の見た字は原文の記録にならないため。
+# 種類の数は実行まで分からないので、1 つのステップの中で、AI がサブエージェントに分けて探す（開発ルール 3.3）。
+name: step-world-search
+description: One step that finds on the web how dependencies, products of the same kind and standards solve each problem class, with verbatim excerpts. Has web search and fetch only; cannot read the repository.
+inputs:
+  input: { description: "The problem classes, each with its id, problem, activity, search queries and the dependencies that bear on it, under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/searcher]
+      prompt: [policies/outside-query, knowledge/layers, instructions/world-search]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@search"
+    # web の検索と取得と、それを分けて頼むサブエージェントだけにする。読むツールが無いので、対象を読んで問い合わせに乗せられない（方式設計書の 5.3）。
+    allowed_tools: [WebSearch, WebFetch, Agent]
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        classes:
+          type: array
+          description: "One entry for every problem class given."
+          items:
+            type: object
+            properties:
+              id: { type: string, description: "The id of the problem class, as given." }
+              excerpts:
+                type: array
+                description: "At most 6 excerpts, each at least 20 characters, copied word for word from a page fetched with the fetch tool."
+                items:
+                  type: object
+                  properties:
+                    id: { type: string, description: "A name such as x1, unique within the class." }
+                    url: { type: string, description: "The URL of the fetched page." }
+                    excerpt: { type: string, description: "The text copied word for word." }
+                  required: [id, url, excerpt]
+              rows:
+                type: array
+                description: "One row per counterpart looked at, per layer."
+                items:
+                  type: object
+                  properties:
+                    kind: { type: string, enum: [dependency, product, standard] }
+                    name: { type: string, description: "The name of the counterpart; for a dependency, exactly as given. Empty for a row that found nothing." }
+                    version: { type: string, description: "The version of the dependency or the specification read, or empty." }
+                    layer: { type: string, enum: [architecture, contract, implementation], description: "architecture: 構造; contract: 約束; implementation: 実装." }
+                    practice:
+                      {
+                        type: string,
+                        pattern: "^[^\\n]*$",
+                        description: "How this counterpart solves the class at this layer, in 1 to 3 English sentences on one line; for a row that found nothing, what was looked for.",
+                      }
+                    sources: { type: array, description: "The ids of the excerpts the row rests on. Empty when none.", items: { type: string } }
+                    applies: { type: string, pattern: "^[^\\n]*$", description: "What kind of situation in this class the practice fits, in one English line." }
+                    not_applies:
+                      {
+                        type: string,
+                        pattern: "^[^\\n]*$",
+                        description: "Where the practice does not fit, shown by facts outside any one project, in one English line; empty when none. A row with it cites an excerpt of its own.",
+                      }
+                    found: { type: boolean, description: "false when nothing was found for this counterpart." }
+                    searched: { type: array, description: "The queries run and the URLs opened for this row. Required when found is false.", items: { type: string } }
+                  required: [kind, name, version, layer, practice, sources, applies, not_applies, found, searched]
+            required: [id, excerpts, rows]
+      required: [classes]

@@ -1,0 +1,10 @@
+# 変更に仕組みが 1 つも無いと、比べる物が無いので、名前を拾う所で、仕組みを書き出す役の書いた訳を付けて失敗する。名前を拾う所は実際に動かす。
+collect: { diff_path: /artifacts/collect/change.diff }
+pick-purpose: { path: "" }
+outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+outline__run: { purpose: "", purpose_read: false, means: [], mechanisms: [], none_reason: "Only a version number changes." }
+list-deps: { deps: [], notes: [] }
+fixture:
+  expect: failed
+  fail-node: mark-names
+exec-code: true

@@ -1,0 +1,55 @@
+# ステップ「世の中の解き方と比べる」。問題の種類ごとに、依頼の行が選んだ手段と、相手の行（依存、製品、標準、一般の構造）のやり方を、行の層で比べる。
+# 探すステップと分ける訳: 探す役に依頼の手段を見せず、見つけた物を手段に寄せさせないため（開発ルール 3.1 の 2）。相手の行と抜き書きは、スクリプトが照合した後の物だけを渡す。
+# 組ごとの判定を返させ、組の漏れと判定の当てはまり（比べる物が無いときだけ none）は、後のスクリプトが確かめる（開発ルール 5.2）。
+name: step-world-compare
+description: One step that compares, for each problem class, the means each request line chose with how each counterpart solves the class, at the counterpart's layer. No tools.
+inputs:
+  input: { description: "The problem classes, each with its request lines and the means each chose, and the counterpart rows, under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/comparer]
+      prompt: [knowledge/layers, instructions/world-compare]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@compare"
+    # 渡された文だけで比べるので、ツールを渡さない。
+    allowed_tools: []
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        items:
+          type: array
+          description: "One entry for every pair of a row and a request line in each class."
+          items:
+            type: object
+            properties:
+              class: { type: string, description: "The id of the problem class." }
+              row: { type: string, description: "The id of the row (R1, G, ...)." }
+              n: { type: integer, description: "The number of the request line." }
+              verdict: { type: string, enum: [same, differs, none], description: "same: 同じ; differs: 違う; none: 比べる物が無い." }
+              challenge:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "For differs only, in English on one line, at least 20 characters: 'The request does X; <the counterpart> does Y. Choose Y unless …', naming the condition under which X is right. Empty otherwise."
+              why: { type: string, pattern: "^[^\\n]*$", description: "What decided the verdict, in one English sentence." }
+            required: [class, row, n, verdict, challenge, why]
+      required: [items]
