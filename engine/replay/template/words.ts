@@ -85,10 +85,9 @@ export const summary = (n: Step, it: Item): string | null => {
   if (it.k === "skipped") return "skipped";
   return null;
 };
-// 記録の無い間。who は、返事を待っているサブエージェント（居なければ、記録が無いだけ）。いまの時刻 T がその間の中なら（on）、続いている長さを、済んでいれば間の長さを、tail に出す
+// 記録の無い間。who は、返事を待っているサブエージェント（居なければ、記録が無いだけ）。いまの時刻 T がその間の中なら、続いている長さを、済んでいれば間の長さを、tail に出す
 export const lull = (n: Step, it: Extract<Item, { k: "wait" }>, T: number) => {
-  const on = T < it.t + it.d;
-  return { on, who: pending(n, it.t), tail: on ? `… ${span(T - it.t)}` : `for ${span(it.d)}` };
+  return { who: pending(n, it.t), tail: T < it.t + it.d ? `… ${span(T - it.t)}` : `for ${span(it.d)}` };
 };
 // 一覧の行の、最後の出来事の字。「名前 数」の組の中では折り返さず、「 · 」でだけ折り返す（組の中の空白を、折り返さない空白にする）
 export const keepPairs = (line: string) =>

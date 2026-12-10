@@ -7,7 +7,7 @@ import type { Played } from "./state";
 import { keepPairs } from "./words";
 
 // 行 1 つに出す物。sel は見せているステップ、hov はマウスが乗ったステップ。state は状態の字（待っている間は出さない）
-export type RowLook = { mode: Played["mode"]; kind: Played["kind"]; line: string; state: string; sel: boolean; hov: boolean };
+type RowLook = { mode: Played["mode"]; kind: Played["kind"]; line: string; state: string; sel: boolean; hov: boolean };
 
 // 一覧を el に置く。pick は、行を選んだときに呼ぶ（byMouse は、マウスで押したか）。hover は、行にマウスが乗ったときと離れたときに呼ぶ
 export function roster(el: HTMLElement, ids: string[], on: { pick: (id: string, byMouse: boolean) => void; hover: (id: string | null) => void }) {

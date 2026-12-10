@@ -15,7 +15,7 @@ import { type Mode, PLAY } from "./state";
 import { FAR, fitView, PILL, pillPlace, tagPlace, type View, zoomAt } from "./zoom";
 
 // 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ（一覧の行か、名前の札）、pill は右上の札の字、got は、待っている間に入力が 1 つでも届いたか（届くまで札を出さない）
-export type Look = { mode: Mode; sel: boolean; hot: boolean; pill: string; got: boolean };
+type Look = { mode: Mode; sel: boolean; hot: boolean; pill: string; got: boolean };
 
 // 点だけのとき、選んだ箱の名前を出す向き: 上（""）、右、左、下の順に試す
 const SIDES = ["", "side", "lside", "under"] as const;

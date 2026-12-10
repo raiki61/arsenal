@@ -15,9 +15,9 @@ import { type Agent, count, dedent, flat, isObj, looks, short, sub, UNKNOWN } fr
 export const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
 export type Jump = { group: (typeof GROUPS)[number]; text: string; at: Element; cls: "" | "ans" | "old" | "amb" | "sm"; agent?: Agent };
 // 出来事 1 件を作った物。kind は、通（msg）、道具の行（tool。続く道具の行は 1 つの表にまとめる）、記録の無い間（lull。字は時刻で変わるので、使う側が書き直す）、ほか（other）
-export type Drawn = { node: HTMLElement; jumps: Jump[] } & ({ kind: "msg" | "tool" | "other" } | { kind: "lull"; it: Extract<Item, { k: "wait" }> });
+type Drawn = { node: HTMLElement; jumps: Jump[] } & ({ kind: "msg" | "tool" | "other" } | { kind: "lull"; it: Extract<Item, { k: "wait" }> });
 // 作るのに要る、ステップの外の事。to は、答えか出力を渡した先のステップ（渡していなければ空）。prev は、同じステップの 1 つ前の出来事
-export type Context = { to: string[]; clock: (ms: number) => string; prev?: Item };
+type Context = { to: string[]; clock: (ms: number) => string; prev?: Item };
 // AI に渡した文は、Archon の記録に残らないので、今の定義に実行の値を入れて組み直した物だと、prompt の頭の行で断る（systemPrompt の頭の行には付けていない）
 const REBUILT = "What the AI received is rebuilt from the workflow and step definitions in this repository, filled with the values from the run's records. Archon does not keep the text as sent.";
 
@@ -127,11 +127,11 @@ const parts = (list: Piece[]) => {
       box.append(d);
       return;
     }
-    const d = make("div", `part ref${"value" in p ? " data" : ""}`);
+    const d = make("div", `part${"value" in p ? " data" : ""}`);
     const h = make("div", "ph");
     const cut = p.truncated ? " — cut short in the run's records" : "";
     const note = "missing" in p ? (cut === "" ? " — no value in the run's records" : `${cut}, before this value`) : `${"value" in p && count(p.value) !== "" ? ` — ${count(p.value)}` : ""}${cut}`;
-    h.append(make("span", "src", p.ref), note);
+    h.append(make("span", "", p.ref), note);
     d.append(h);
     if (lead.trim() !== "") d.append(md(lead.trim()));
     lead = "";
@@ -162,7 +162,7 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
   // asks は、サブエージェントへの頼みの、頼んだ先（何をしたの所に、その丸と名前を出す）
   const msg = (cls: string, from: "W" | "AI" | Agent, title: string, meta: string, body: Element, opt: { asks?: Agent; role?: [string, string]; tag?: HTMLElement } = {}) => {
     const { asks, role } = opt;
-    const m = make("div", `msg ${cls}`);
+    const m = make("div", cls === "" ? "msg" : `msg ${cls}`);
     const av = from === "W" ? make("div", "av wfav", "W") : from === "AI" ? make("div", "av aiav", "AI") : paint(make("div", "av sav", from.num), from);
     const w = make("div", "who");
     w.append(txt("ttl", title));
@@ -216,7 +216,7 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
       return other(make("div", "warn", `tool failed: ${it.text}`));
     case "system": {
       const { said, tag } = resumed(it.resumes);
-      const m = msg("quiet wf", "W", "Workflow", `sent systemPrompt${said}`, parts(it.parts).box);
+      const m = msg("wf", "W", "Workflow", `sent systemPrompt${said}`, parts(it.parts).box);
       jump("Sent", `systemPrompt${tag}`, m);
       return drawn(m);
     }
@@ -226,7 +226,7 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
       const rebuilt = txt("meta", "rebuilt from the definitions");
       rebuilt.title = REBUILT;
       const { said, tag } = resumed(it.resumes);
-      const m = msg("input wf", "W", "Workflow", `sent prompt${said}`, box, { tag: rebuilt });
+      const m = msg("wf", "W", "Workflow", `sent prompt${said}`, box, { tag: rebuilt });
       jump("Sent", `prompt${tag}`, m);
       for (const [ref, d] of refs) jump("Sent", ref, d, "amb");
       return drawn(m);
@@ -234,19 +234,19 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
     case "say":
       return drawn(msg("me", "AI", "AI", "said", md(it.text)));
     case "skill": {
-      const m = msg("out", "AI", "AI", `calls skill ${it.name}`, md(it.text === "" ? "(no arguments)" : it.text));
+      const m = msg("", "AI", "AI", `calls skill ${it.name}`, md(it.text === "" ? "(no arguments)" : it.text));
       jump("Calls", "skill call", m);
       return drawn(m);
     }
     case "ask": {
       const s = sub(n, it.id);
-      const m = msg("out sub", "AI", "AI", s.name, md(it.text), { asks: s });
+      const m = msg("", "AI", "AI", s.name, md(it.text), { asks: s });
       jump("Sub-agents", "ask", m, "sm", s);
       return drawn(m);
     }
     case "reply": {
       const s = sub(n, it.id);
-      const m = msg("in sub", s, s.name, "replied", md(it.text));
+      const m = msg("", s, s.name, "replied", md(it.text));
       jump("Sub-agents", "reply", m, "sm", s);
       return drawn(m);
     }

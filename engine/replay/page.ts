@@ -10,6 +10,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type Figure, toStage } from "../figure/figure";
+import { ROOT } from "../figure/stage";
 import type { Data } from "./template/state";
 import { isObj } from "./template/words";
 import type { Timeline } from "./timeline";
@@ -44,11 +45,11 @@ export function tilde<T>(value: T, home: string): T {
 
 // ページ 1 枚。殻の HTML（template/index.html）を、CSS とスクリプトを中に入れた 1 枚にまとめ、実行ごとに変わる物（data。JSON の入れ物）だけを差す。見出しの字、図、会話の列は、ページの中のスクリプトが、データから書く。
 // 図は、カードの中身と位置だけをデータに入れ、ページの中で、流れの図の描く所（engine/figure/stage.ts）が描く（図を描く所を 2 つ作らない）。
-// データは、スクリプトとして動かない JSON の入れ物に入れる。< を逃がして、記録の字が入れ物を閉じないようにする。
+// 流れの図と同じ色と字体の CSS の変数（stage.ts の ROOT）も、ここで入れる（殻の CSS に写さない）。データは、スクリプトとして動かない JSON の入れ物に入れる。< を逃がして、記録の字が入れ物を閉じないようにする。
 export async function page(figure: Figure, timeline: Timeline): Promise<string> {
   const data: Data = { timeline: tilde(timeline, homedir()), figure: toStage(figure) };
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
-  return (await shell()).replace("</head>", () => `<script type="application/json" id="data">${json}</script></head>`);
+  return (await shell()).replace("</head>", () => `<style>${ROOT}</style><script type="application/json" id="data">${json}</script></head>`);
 }
 
 // 殻の HTML を、読むファイル（CSS と、template/main.ts から読むスクリプト）を中に入れた 1 枚にまとめる。node_modules も、書き込める置き場も要らない（ファイルに書かない）。

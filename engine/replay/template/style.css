@@ -5,19 +5,12 @@
    - 先の決まりを後で消すだけの決まりは書かず、当たる所だけに書く。
    試作のまま残した癖は、その決まりの所に訳を書く。 */
 
-/* 名前の付いた値。灰の段と藍（--accent）は流れの図と同じ。ほかの色は、試作が使った Tailwind の色の段の名前で呼ぶ */
+/* 名前の付いた値。流れの図と同じ色（--strong、--body、--muted、--faint、--line、--soft、--bg、--accent）と字体（--font）は、ここに書かず、
+   ページを作る engine/replay/page.ts が、流れの図の値（engine/figure/stage.ts の ROOT）を :root に入れる。ほかの色は、試作が使った Tailwind の色の段の名前で呼ぶ */
 :root {
-  --ink: #0f172a;
-  --body: #334155;
   --slate-600: #475569;
-  --muted: #64748b;
-  --faint: #94a3b8;
   --slate-300: #cbd5e1;
-  --line: #e2e8f0;
-  --soft: #f1f5f9;
-  --bg: #f8fafc;
   --paper: #fff;
-  --accent: #4f46e5;
   --indigo-50: #eef2ff;
   --indigo-100: #e0e7ff;
   --indigo-200: #c7d2fe;
@@ -47,11 +40,10 @@
   --red-500: #ef4444;
   --red-600: #dc2626;
   --red-700: #b91c1c;
-  --shade: 15, 23, 42; /* 影と薄い地の色（--ink）の成分。透かして使う */
+  --shade: 15, 23, 42; /* 影と薄い地の色（--strong）の成分。透かして使う */
   --accent-rgb: 79, 70, 229;
   --ok-rgb: 5, 150, 105;
   --paper-rgb: 255, 255, 255;
-  --font: Inter, "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
   --ui: system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Noto Sans Mono", monospace;
   --mono-short: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -111,7 +103,7 @@
 }
 html {
   color-scheme: light;
-  color: var(--ink);
+  color: var(--strong);
   background: var(--bg);
 }
 html,
@@ -121,7 +113,7 @@ body {
 }
 body {
   font-family: var(--font);
-  color: var(--ink);
+  color: var(--strong);
   background: var(--bg);
 }
 a,
@@ -176,7 +168,7 @@ header .meta > span {
   white-space: nowrap;
 }
 header b {
-  color: var(--ink);
+  color: var(--strong);
 }
 /* 実行が完了で終わらなかったときの、終わりの状態の字 */
 .bad {
@@ -306,7 +298,7 @@ button.b {
   font-size: var(--text-ui);
   font-weight: 700;
   white-space: nowrap;
-  color: var(--ink);
+  color: var(--strong);
   background: var(--paper);
   cursor: pointer;
 }
@@ -501,7 +493,7 @@ button.b:disabled {
   margin: 22px 0 6px;
   font-size: var(--text-heading);
   font-weight: 600;
-  color: var(--ink);
+  color: var(--strong);
 }
 /* 文の頭の見出しは、上を空けない。code の中に入った見出し（` の対が、見出しの行をまたいだ物。実際の記録にある）は、頭に来ても空ける */
 .md > .h:first-child {
@@ -537,7 +529,7 @@ button.b:disabled {
   font: var(--text-ui) / 1.55 var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--ink);
+  color: var(--strong);
   background: var(--soft);
 }
 .md .add {
@@ -615,7 +607,7 @@ button.b:disabled {
   border-radius: 6px;
   font: var(--text-ui) / 1.55 var(--mono);
   white-space: pre-wrap;
-  color: var(--ink);
+  color: var(--strong);
   background: var(--soft);
 }
 .sl {
@@ -717,7 +709,7 @@ button.b:disabled {
 .tools .tn {
   font-size: var(--text-small);
   font-weight: 500;
-  color: var(--ink);
+  color: var(--strong);
 }
 .tools .dir {
   font-size: var(--text-small);
@@ -727,7 +719,7 @@ button.b:disabled {
   display: inline-block;
   font-weight: 600;
   white-space: nowrap;
-  color: var(--ink);
+  color: var(--strong);
 }
 .tools .at {
   padding-right: 16px;
@@ -863,7 +855,7 @@ button.b:disabled {
 .ttl {
   font-size: var(--text-name);
   font-weight: 600;
-  color: var(--ink);
+  color: var(--strong);
   white-space: nowrap;
 }
 .who .meta {
@@ -871,7 +863,7 @@ button.b:disabled {
 }
 .meta.to {
   font-weight: 500;
-  color: var(--ink);
+  color: var(--strong);
 }
 .role {
   flex: none;
@@ -1211,7 +1203,7 @@ footer {
   padding: 3px 8px;
   border-radius: 8px;
   font: 600 var(--text-small) / 1.2 var(--ui);
-  color: var(--ink);
+  color: var(--strong);
   text-align: center;
   white-space: nowrap;
   background: var(--paper);
@@ -1297,7 +1289,7 @@ footer {
   border-radius: 3px;
   font-size: var(--text-note);
   white-space: nowrap;
-  color: var(--ink);
+  color: var(--strong);
   background: rgba(var(--paper-rgb), 0.9);
 }
 /* 向きの class は、選んだ札にだけ付く */

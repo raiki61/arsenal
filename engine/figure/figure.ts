@@ -19,7 +19,7 @@ import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/
 import { FIELDS, parts } from "../assemble/assemble";
 import { KINDS, NAME, PLACE } from "../expand/expand";
 import { esc, fields, layers, render as renderSpans, spans } from "./spans";
-import { body, DEFS, type Edge, type Face, FONT, FRAME, type Frame, INK, measure, PAD, type Point, type Stage, stageSvg, text, title, width } from "./stage";
+import { body, DEFS, type Edge, type Face, FONT, FRAME, type Frame, INK, measure, PAD, type Point, ROOT, type Stage, stageSvg, text, title, width } from "./stage";
 import { STYLE } from "./style";
 import { viewer } from "./viewer";
 
@@ -60,10 +60,6 @@ const COLOR: Record<keyof typeof KINDS, { tint: string; deep: string }> = {
   instructions: { tint: "#f59e0b", deep: "#b45309" },
   "runtime-notes": { tint: "#64748b", deep: "#475569" },
 };
-// 色（INK）を CSS の変数にした宣言。流れの図の HTML が、:root に入れる。
-const VARS = Object.entries(INK)
-  .map(([name, color]) => `--${name}:${color}`)
-  .join(";");
 const HEAD = 92; // SVG 版の、頭の見出しの高さ
 const cardOf = (face: Face, dialog?: Card["dialog"]): Card => ({ face, ...measure(face), ...(dialog === undefined ? {} : { dialog }) });
 
@@ -165,8 +161,8 @@ const LAYOUT = {
   "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
 };
 
-// HTML 版の CSS。決まりは style.ts に書き、ここは、色（INK）と字体（FONT）を変数にして 1 度だけ渡す。
-const CSS = `:root{${VARS};--font:${FONT}}${STYLE}`;
+// HTML 版の CSS。決まりは style.ts に書き、ここは、色（INK）と字体（FONT）を変数にした宣言（stage.ts の ROOT）を 1 度だけ渡す。
+const CSS = `${ROOT}${STYLE}`;
 
 // 組んだ図。ワークフロー 1 本を、箱と線と、その位置にした物。描く関数（draw）と、同じ図の上に重ねて描く物が引く。位置と id の決まりは、描く図（stage.ts の Stage）と同じ。
 export type Box = { id: string; x: number; y: number; h: number; card: Card; work?: Work }; // カード 1 枚。幅は card.w。h は配置で決まった高さ（同じ段で揃えて伸ばすと、card.h より高い）

@@ -1,7 +1,8 @@
 // 流れの図の HTML 版の CSS。engine/figure/figure.ts が、HTML の style に埋める。1 行に 1 つの決まりを書く。
-// 色（--strong など）と字体（--font）の変数は、figure.ts が INK と FONT から渡す（SVG と同じ値を使うため）。
+// 色（--strong など）と字体（--font）の変数は、figure.ts が stage.ts の ROOT（INK と FONT から作る）で渡す（SVG と同じ値を使うため）。
 // 色は全部ページの側で決め、見る側の既定に任せない（頭の 2 行と、dialog の地）。VS Code のビューアは、暗いテーマのとき、ページの前に暗い画面の色（字、code、a、blockquote、kbd）を足し、地を透明にするため。
-// CSS のファイルにしない訳: engine/ のコードは TypeScript だけにする決まり（検査 code-is-typescript）。CSS の静的検査はしていない（作った HTML は git に入れず、Biome は git が無視するファイルを見ない）。
+// CSS のファイルにしない訳: engine/ に置ける TypeScript 以外のファイルは、検査 code-is-typescript が名指しした物だけで、CSS は再生のページの殻（engine/replay/template/style.css）だけである。流れの図の CSS は、まだ .css に寄せていない（寄せるなら、検査の名指しを足し、figure.ts が読んで埋める）。
+// TS の字の中なので、Biome の CSS の検査は、ここを見ない（作った HTML も git に入れないので、Biome は見ない）。
 // 入れた日: 2026-12-10
 // 外す条件: 流れの図（figure.ts）を外すとき。
 export const STYLE = `
@@ -9,7 +10,7 @@ html{color-scheme:light;color:var(--strong);background:var(--bg)}
 a,code,kbd,blockquote{color:inherit;background:none}
 html,body{height:100%;overflow:hidden}
 body{font-family:var(--font);margin:0;color:var(--strong)}
-#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(#eceff3 1px,transparent 1.5px) 0 0/24px 24px #f8fafc}
+#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(#eceff3 1px,transparent 1.5px) 0 0/24px 24px var(--bg)}
 #stage.drag,#stage.drag *{cursor:grabbing}
 #stage svg{position:absolute;left:0;top:0;transform-origin:0 0}
 .top{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;align-items:flex-end;padding:18px 28px 14px;background:#f8fafcd9;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}

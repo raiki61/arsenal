@@ -38,8 +38,8 @@ test("一覧の行の字と、記録の無い間は、返事を待っている�
   expect([ask, reply, wait, answer].map((it) => (it === undefined ? null : summary(n, it)))).toEqual(["→ sub-agent 1", "← reply 1", "waiting for 2", "findings 2"]);
   if (wait?.k !== "wait") throw new Error("the fixture has no wait");
   const judge = { num: "2", c: "#c026d3", name: "judge (judge)" };
-  expect(lull(n, wait, 63000)).toEqual({ on: true, who: [judge], tail: "… 1m00s" });
-  expect(lull(n, wait, 93000)).toEqual({ on: false, who: [judge], tail: "for 1m30s" });
+  expect(lull(n, wait, 63000)).toEqual({ who: [judge], tail: "… 1m00s" });
+  expect(lull(n, wait, 93000)).toEqual({ who: [judge], tail: "for 1m30s" });
 });
 
 test("一覧の行と時間の線と会話の列の字: 組の中で折り返さず、長い字が入らなければ短い字、まだ何も無いステップは始まる時刻と届いた入力", () => {

@@ -83,7 +83,6 @@ export class Thread {
     let found = this.rows.get(j.group);
     if (found === undefined) {
       const row = make("div", "grp");
-      row.dataset.g = j.group;
       const items = make("span", "gi");
       row.append(make("span", "gl", j.group), items);
       const after = GROUPS.slice(GROUPS.indexOf(j.group) + 1).find((g) => this.rows.has(g));
@@ -96,8 +95,7 @@ export class Thread {
       let e = this.agents.get(j.agent.num);
       if (e === undefined) {
         e = make("span", "ent");
-        e.dataset.sid = j.agent.num;
-        e.append(disc(j.agent), make("span", "en", j.agent.name));
+        e.append(disc(j.agent), make("span", "", j.agent.name));
         found.items.append(e);
         this.agents.set(j.agent.num, e);
       }
@@ -149,8 +147,7 @@ export class Thread {
   // 記録の無い間の字を、いまの時刻 T で書き直す: 返事を待っているサブエージェントの丸（居なければ、記録が無いだけ）と、長さ
   retime(T: number) {
     for (const w of this.lulls) {
-      const { on, who, tail } = lull(w.n, w.it, T);
-      w.node.classList.toggle("live", on);
+      const { who, tail } = lull(w.n, w.it, T);
       w.node.textContent = "";
       if (who.length === 0) w.node.append("no log entries ");
       else {

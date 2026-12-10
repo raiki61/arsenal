@@ -8,6 +8,10 @@ import { esc } from "./spans";
 // 色の決まり。図と HTML で同じ物を使う。
 export const INK = { strong: "#0f172a", body: "#334155", muted: "#64748b", faint: "#94a3b8", line: "#e2e8f0", soft: "#f1f5f9", accent: "#4f46e5", bg: "#f8fafc" }; // bg は、図の地の色
 export const FONT = "Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif";
+// 色（INK）と字体（FONT）を、CSS の変数（--strong などと --font）にした :root の宣言。図を HTML に入れるページ（流れの図の HTML 版と、再生のページ）が、自分の CSS の前に入れる。
+export const ROOT = `:root{${Object.entries(INK)
+  .map(([name, color]) => `--${name}:${color}`)
+  .join(";")};--font:${FONT}}`;
 // 線の矢じりと、カードの影。図の本体が使うので、SVG 版にも HTML 版にも入れる。
 export const DEFS =
   `<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#cbd5e1"/></marker>` +
