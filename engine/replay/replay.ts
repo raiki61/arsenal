@@ -35,9 +35,9 @@ try {
   };
   const id = process.argv[2] ?? latest();
   const run = readRun(archon("workflow", "get", id, "--json", "--verbose"));
-  // 記録を先に並べる（扱えない実行は、ここで、その訳を言って止まる）。図の位置は、組んだ位置の控えから引く（配置の道具の無い、プラグインで入れた環境でも動く）
-  const steps = timeline(repo, id, run, readRows(archon("workflow", "logs", id)));
-  process.stdout.write(page(load(repo, run.workflow_name), steps));
+  // 図は、今の定義から組み、位置は組んだ位置の控えから引く（配置の道具の無い、プラグインで入れた環境でも動く）。記録は、図の箱に並べる（扱えない実行は、ここで、その訳を言って止まる）
+  const figure = load(repo, run.workflow_name);
+  process.stdout.write(page(figure, timeline(figure, id, run, readRows(archon("workflow", "logs", id)))));
 } catch (error) {
   // 止める所で投げた物（Error）は、その文だけを出す。ほかの失敗（コードの誤り）は、どこで起きたかが要るので、スタックも出す
   console.error(`replay: ${error instanceof Error && error.constructor === Error ? error.message : error instanceof Error ? error.stack : String(error)}`);

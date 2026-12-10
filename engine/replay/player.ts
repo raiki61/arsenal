@@ -2,6 +2,7 @@
 // ここに書く訳: 文字列の中に書くと、整形も、静的検査も、型の検査も当たらないため。関数の外の物（読み込んだ物、このファイルのほかの値）は、字にしたときに付いて来ないので、使わない（型だけは使ってよい。字にすると消える）。
 // 左は流れの図で、上に載せるのは状態だけ（待ち・動いている・済みの枠、経過の札、出力が線を渡る札）。右は、選んだステップの出来事を時刻の順に、文を切らずに並べる。
 // 右の通は、左の欄の印で送り手を分ける（W はワークフロー、AI、番号の丸は sub-agent）。頭の行は「誰が・何をした」の 1 つの言い方にし、ステップの名前は出さない（右の列の見出しにある）。
+// 答えの中の字の値は、欄の名前を見ずに値の形で見せ方を決める: 空白の無い 1 語で / か「.字」を含む値はパス（等幅の札）、字下げか // か /* で始まるか、; { } で終わる値はコード（等幅の塊）、ほかは Markdown の文。入れ子の値の見出しは、濃い字にする。
 // 再生は時刻に比例させず、出来事ごとに進める。記録の無い間は縮め、発言の所では字数に応じて止まる。箱の位置と線の道筋は、ページに埋めたデータ（流れの図を組む関数の返す値）から引く。図の SVG から読むのは、大きさ（viewBox）だけである。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
@@ -150,9 +151,12 @@ export function player(): void {
     if (inner.length !== 1 || !isObj(body) || !rest.every(([, y]) => short(y)) || rest.some(([k]) => k in body)) return x;
     return { ...Object.fromEntries(rest), ...body };
   };
-  const chip = (k: string, text: string) => {
+  // 字の値の形（頭のコメントの決まり）。
+  const looks = (s: string) => (/^\S+$/.test(s) && /\/|\.\w/.test(s) && !s.endsWith(".") ? "path" : /^[ \t]|^\/[/*]|[;{}]\s*$/.test(s) ? "code" : "text");
+  const str = (s: string) => (looks(s) === "text" ? md(s) : make("div", "code", s));
+  const chip = (k: string, text: string, mono: boolean) => {
     const c = make("span", "chip2");
-    c.append(make("b", "", k), text);
+    c.append(make("b", "", k), mono ? make("span", "mono", text) : text);
     return c;
   };
   const value = (v: unknown): HTMLElement => {
@@ -163,7 +167,7 @@ export function player(): void {
         const list = make("ul", "sl");
         for (const x of v) {
           const li = make("li");
-          li.append(md(String(x)));
+          li.append(typeof x === "string" ? str(x) : md(String(x)));
           list.append(li);
         }
         return list;
@@ -176,13 +180,14 @@ export function player(): void {
       });
       return box;
     }
-    if (typeof v !== "object") return md(String(v));
+    if (typeof v !== "object") return typeof v === "string" ? str(v) : md(String(v));
     const o = make("div", "obj");
     const chips = make("div", "chips");
     o.append(chips);
     for (const [k, x] of Object.entries(v)) {
-      if (short(x)) {
-        chips.append(chip(k, x === null || x === undefined || x === "" ? "—" : String(x)));
+      const shape = typeof x === "string" ? looks(x) : "text";
+      if (short(x) && shape !== "code") {
+        chips.append(chip(k, x === null || x === undefined || x === "" ? "—" : String(x), shape === "path"));
         continue;
       }
       const f = make("div", `f${typeof x === "object" ? " nest" : ""}`);
@@ -283,7 +288,7 @@ export function player(): void {
   };
   // 飛び先の一覧の札と、その飛び先。いま読んでいる所の札を探すのに使う
   const targets = new WeakMap<Element, Element>();
-  const GROUPS = ["Answer", "Sent", "Sub-agents"] as const;
+  const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
   const lulls: { node: HTMLElement; it: Extract<Item, { k: "wait" }>; who: string }[] = [];
   let pinned = true; // 読み手が一番下に居るか。居れば、新しい通が来たら下へ送る
   const bubble = (n: View, it: Item, fresh: boolean): Element | undefined => {
@@ -293,7 +298,7 @@ export function player(): void {
       thread.append(node);
       return node;
     };
-    // 飛び先の一覧: 組（Answer、Sent、Sub-agents）ごとの行に札を足す。組の行は、使うときに作り、GROUPS の順に並べる
+    // 飛び先の一覧: 組（Answer、Sent、Sub-agents、Calls）ごとの行に札を足す。組の行は、使うときに作り、GROUPS の順に並べる
     const group = (name: (typeof GROUPS)[number]) => {
       const rows = [...jumps.querySelectorAll<HTMLElement>(".grp")];
       const found = rows.find((g) => g.dataset.g === name)?.lastElementChild;
@@ -410,7 +415,7 @@ export function player(): void {
         return msg("", "AI", "AI", "", ["said"], md(it.text));
       case "skill": {
         const m = msg("call", "AI", "AI", "", [`calls skill ${it.name}`], md(it.text === "" ? "(no arguments)" : it.text));
-        jump("Sub-agents", "skill call", m);
+        jump("Calls", "skill call", m);
         return m;
       }
       case "ask": {

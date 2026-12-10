@@ -169,7 +169,7 @@ const STYLE = [
   "#tState{font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}",
   "#thead .sp{margin-left:auto}",
   ".about{margin:0;padding:5px 14px;font-size:11px;color:var(--muted);border-bottom:1px solid var(--line)}",
-  // 飛び先の一覧: 左に組の名前（Answer、Sent、Sub-agents）、右に札を並べる。札は 1 種類（薄い地、角 4px、枠なし）にし、色は点だけで出す（ほかのステップから入れた値は琥珀の点と等幅の字）。
+  // 飛び先の一覧: 左に組の名前（Answer、Sent、Sub-agents、Calls）、右に札を並べる。札は 1 種類（薄い地、角 4px、枠なし）にし、色は点だけで出す（ほかのステップから入れた値は琥珀の点と等幅の字）。
   // 答えの札だけ緑の地にし、先に置く。いま読んでいる所の札（here）は藍の地にする
   "#jump{display:block;padding:6px 24px 8px;border-bottom:1px solid var(--line);background:#fff}",
   "#jump:empty{display:none}",
@@ -250,10 +250,13 @@ const STYLE = [
   ".chips{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 4px}",
   ".chip2{color:var(--body);background:var(--soft);border-radius:4px;padding:1px 7px;font-size:12px}",
   ".chip2 b{color:var(--muted);margin-right:4px;font-size:10.5px;font-weight:500}",
+  ".chip2 .mono{font:11.5px var(--mono)}",
+  // パスとコードの値（player.ts の頭の決まり）。切らずに折り返す
+  ".code{display:inline-block;max-width:100%;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft);color:var(--strong);border-radius:6px;padding:2px 8px;font:12px/1.55 var(--mono)}",
   ".f{display:grid;grid-template-columns:64px minmax(0,1fr);gap:2px 12px;margin-top:8px;align-items:baseline}",
   ".f.nest{display:block;margin-top:14px}",
   ".f>.k{font-size:12px;font-weight:500;color:var(--muted)}",
-  ".f>.k.sec{margin:0 0 4px;font-size:11px}",
+  ".f>.k.sec{margin:0 0 4px;font-weight:600;color:var(--body)}",
   "ul.sl{margin:0;padding-left:20px}",
   ".sl li{margin:2px 0}",
   ".empty{color:var(--muted);font-style:italic}",
