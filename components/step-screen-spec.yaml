@@ -1,6 +1,4 @@
-# ステップ「画面の仕様を書く」。直す前のファイルと、直しを積み重ねた試作のファイルと、最後の画像と、最後の講評の判定を読み、画面の見た目と動きの仕様を Markdown の 1 枚の文で返す。ファイルは書き換えない（ファイルにするのは、このステップの外のスクリプト。方式設計書の 2 章、開発ルール 2.2）。
-# 受け取る側への断り（試作を土台にしない）は、手順の部品（instructions/screen-spec）の 1 か所だけに持つ。
-# 返すのは、組み直す人が読む要件で、コードの直し方ではない（持ち主の考え: AI のデザイナーが作るのは土台のコードではなく、見た目だけ）。
+# ステップ「画面の仕様を書く」。
 name: step-screen-spec
 description: One step that writes a screen's look-and-behaviour spec. Reads the page before fixing, the prototype after fixing and the last screenshots, and returns, as one Markdown text, the rules a person can rebuild the screen from. Reads only; changes no file.
 inputs:
@@ -20,13 +18,9 @@ nodes:
 
   - id: run
     depends_on: [assemble]
-    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
     context: fresh
-    # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@spec"
-    # ファイルと画像を開く Read だけにする（方式設計書の 2.8）。
     allowed_tools: [Read]
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt

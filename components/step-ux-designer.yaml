@@ -1,5 +1,4 @@
-# ステップ「UX のデザイナーの目」。ページを動かして撮った画像と、止まった画像と、元の文で、読む人が用事を果たせるかを見て、指摘を重さ付きで返す。ほかの目の指摘は知らずに見る（開発ルール 3.1 の 4）。
-# 動かした場面の画像は、受け取った物を見るだけで、ページを自分では動かさない（コマンドを実行するツールを渡さない。方式設計書の 2.8、最小の権限）。
+# ステップ「UX のデザイナーの目」。
 name: step-ux-designer
 description: One screen lens as a UX designer. Looks at screenshots of operated scenes and still screens, with the page source, and returns graded findings, each saying whether it was seen by operating the page. Reads only; changes no file.
 inputs:
@@ -19,21 +18,16 @@ nodes:
 
   - id: run
     depends_on: [assemble]
-    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
     context: fresh
-    # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@critique"
-    # 画像と元の文を開く Read だけにする（検証 27）。書くツールとコマンドを実行するツールは渡さない（方式設計書の 2.8）。
     allowed_tools: [Read]
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
 
       # 入力
       $INPUTS.input
-    # 形は、根の output-types.yaml の札 screen-lens に、確かめ方（basis）を足した物。札の形と違うので、札は書かない。
-    # basis は、動かして確かめた指摘と、推した指摘を見分けるため。
+    # screen-lens に basis を足した形なので、札（output_type）は書かない。
     output_format:
       type: object
       properties:

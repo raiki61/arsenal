@@ -1,4 +1,3 @@
-// ファイルを写すスクリプト（copy-file.ts）のテスト。テストはスクリプトの隣に置く（方式設計書の「置き場と依存の向き」）。
 // 写す → 写しに直しを当てる流れを、2 つのスクリプトを続けて動かして確かめる。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

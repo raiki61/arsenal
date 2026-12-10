@@ -1,5 +1,4 @@
-# ステップ「UX の動かす場面を決める」。見る物の元の文と画像を読み、読む人の用事を確かめるために、ページの上で行う操作の場面を返す。
-# 返すのは場面だけで、ページを自分では動かさず、撮らない（コマンドを実行するツールを渡さない。方式設計書の 2.8、最小の権限）。
+# ステップ「UX の動かす場面を決める」。
 name: step-ux-scenes
 description: One planning step for the UX lens. Reads the page source and the screenshots and returns the scenes to shoot after operating the page (JavaScript run in the page), each with what to check. Reads only; changes no file.
 inputs:
@@ -19,20 +18,16 @@ nodes:
 
   - id: run
     depends_on: [assemble]
-    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
     context: fresh
-    # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@critique"
-    # 元の文と画像を開く Read だけにする。書くツールとコマンドを実行するツールは渡さない（方式設計書の 2.8）。
     allowed_tools: [Read]
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
 
       # 入力
       $INPUTS.input
-    # 式（run）は、ページで実行する字なので、1 行に縛らない。名前は、撮った画像のファイルの名前になるので、字を絞る。
+    # run はページで実行する字なので 1 行に縛らない。name は画像のファイル名になるので字を絞る。
     output_format:
       type: object
       properties:

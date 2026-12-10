@@ -1,5 +1,4 @@
-// Chrome 系のブラウザを、ヘッドレスで、DevTools のプロトコル（CDP）から動かす口。受け取るのは、ブラウザの設定を置くフォルダ（閉じるときに消す）。
-// 返すのは、1 つのページに命令を送る send、出来事を待つ event、閉じる close（命令は CDP の文書 https://chromedevtools.github.io/devtools-protocol/ のとおり）。ブラウザは、PATH にある物を BROWSERS の順に探し、無ければ失敗する。
+// Chrome 系のブラウザをヘッドレスで、DevTools のプロトコル（CDP）から動かす。
 import { rmSync } from "node:fs";
 
 const BROWSERS = ["chrome-headless-shell", "chromium", "chromium-browser", "google-chrome", "google-chrome-stable"];
@@ -7,9 +6,9 @@ const BROWSERS = ["chrome-headless-shell", "chromium", "chromium-browser", "goog
 export async function open(profile: string) {
   const browser = BROWSERS.map((name) => Bun.which(name)).find(Boolean);
   if (!browser) throw new Error(`cdp: no Chrome-family browser; put one of ${BROWSERS.join(", ")} on PATH.`);
-  const proc = Bun.spawn([browser, "--headless", "--hide-scrollbars", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"], { stdout: "ignore", stderr: "pipe" }); // 空の設定で、使う人の Chrome の設定に触れない。ポートは 0 でブラウザに選ばせ、標準エラーの URL から読む（並んで動く実行とぶつからない）
+  const proc = Bun.spawn([browser, "--headless", "--hide-scrollbars", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"], { stdout: "ignore", stderr: "pipe" }); // ポートは 0 で選ばせ、標準エラーの URL から読む（並んで動く実行とぶつからない）
 
-  setTimeout(() => proc.kill(), 300_000).unref(); // 止まったブラウザは 5 分で落とし、待っている命令を失敗させる。unref で、済んだ後の終わりを待たせない
+  setTimeout(() => proc.kill(), 300_000).unref(); // 止まったブラウザは 5 分で落とす
   const close = () => {
     proc.kill();
     return proc.exited.then(() => rmSync(profile, { recursive: true, force: true })); // 落ちきる前に消すと、ブラウザが設定のフォルダを書き戻す

@@ -29,7 +29,7 @@ export type Card = { w: number; h: number; draw: (x: number, y: number, h: numbe
 export type Point = { x: number; y: number };
 type Aliases = Record<string, Record<string, string>>;
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、黙って落とさずに止め、ここを広げる。
-// when: は、枠（呼んだワークフロー、取り込んだワークフロー、繰り返し）の見出しにだけ出す。ほかの段に書いたら止める。trigger_rule: は図にしない（線は depends_on で描く）。
+// trigger_rule: は図にしない（線は depends_on で描く）。
 const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "loop_group", "when", "trigger_rule", "runtime", "with", "output_format"]);
 // ステップの AI のノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、同じく止める（skills: と plugins: を黙って落とし、渡した道具が図から読めなかった。issue #56）。
 const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools", "skills", "plugins", "systemPrompt", "prompt", "output_type", "output_format"]);
@@ -235,7 +235,7 @@ const PAD = 28; // 図の本体の周りの余白
 // 組んだ図。ワークフロー 1 本を、箱と線と、その位置にした物。描く関数（draw）と、同じ図の上に重ねて描く物が引く。
 // 位置は、図の本体の左上を原点にした値（描くときに足す余白と見出しを含まない）。id は、ワークフローのノードの id を、呼んだワークフローの枠の id と / でつないだ物。
 // 入口の札と返す物の札の id は、(入力) と (返す)。
-export type Frame = { id: string; title: string; x: number; y: number; w: number; h: number }; // 取り込んだワークフローか繰り返しの枠。title は、枠の見出し（何を呼ぶか・取り込むか、繰り返しの上限、条件）
+export type Frame = { id: string; title: string; x: number; y: number; w: number; h: number }; // 呼んだ・取り込んだワークフローか繰り返しの枠
 export type Box = { id: string; x: number; y: number; w: number; h: number; card: Card }; // カード 1 枚。h は配置で決まった高さ（同じ段で揃えて伸ばすと、card.h より高い）
 export type Edge = { from: string; to: string; points: Point[] }; // 線 1 本。from と to は、箱か枠の id。points は、始めから終わりまでの折れ目
 export type Figure = { workflow: string; w: number; h: number; frames: Frame[]; boxes: Box[]; edges: Edge[] }; // 枠と箱の並びは、YAML に書いた順（呼んだワークフローの中の物は、枠の位置に入る。入口と返す物の札は最後）
@@ -250,7 +250,6 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
   const steps: ElkNode[] = []; // ステップのカードの箱（呼んだワークフローの中の物も）。配置の後で、同じ段の物の高さを揃える
   const edges: [string, string][] = [];
   // 1 本のワークフローの段を足し、入口の段と、親へ返す段（returns）を返す。呼んだワークフローは、枠の中に同じく足す。
-  // given は、ファイルでなく、繰り返しの中の段（loop_group の nodes）を描くときに渡す。
   const add = (name: string, prefix: string, calling: string[], given?: Doc): { nodes: ElkNode[]; entries: string[]; exit?: string } => {
     if (calling.includes(name)) throw new Error(`${[...calling, name].join(" → ")}: ワークフローの呼び出しが輪になっている`);
     const file = `${PLACE.workflow}/${name}.yaml`;
@@ -262,7 +261,6 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
       const id = `${prefix}${node.id}`;
       const unknown = Object.keys(node).filter((key) => !KNOWN.has(key));
       if (unknown.length > 0) throw new Error(`${name} の ${node.id}: 図にしていないキー（${unknown.join(", ")}）。engine/figure/figure.ts を広げる`);
-      // 枠にする段: 呼んだワークフロー（workflow:）、取り込んだワークフロー（include: の先が weapons/ にある物）、繰り返し（loop_group:）。
       const group = node.loop_group as { nodes: Node[]; max_iterations?: number } | undefined;
       const called =
         typeof node.workflow === "string" ? node.workflow : typeof node.include === "string" && existsSync(join(repo, `${PLACE.workflow}/${node.include}.yaml`)) ? node.include : undefined;

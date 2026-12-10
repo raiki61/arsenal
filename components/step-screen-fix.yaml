@@ -1,5 +1,4 @@
-# ステップ「画面を直す」。直す指摘と、画面の元のファイルを読み、直しを、置き換える前と後の字の組で返す。ファイルは書き換えない（当てるのは、このステップの外のスクリプト。開発ルール 2.2）。
-# 指摘を出した会話とは別の会話で直しを決める（開発ルール 3.1 の 2）。
+# ステップ「画面を直す」。
 name: step-screen-fix
 description: One fixing step for a screen. Reads the findings to fix and the page source and returns edits as exact text replacements, with the findings it did not fix and why. Reads only; changes no file.
 inputs:
@@ -19,20 +18,16 @@ nodes:
 
   - id: run
     depends_on: [assemble]
-    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
     context: fresh
-    # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@fix"
-    # 元のファイルを読む Read だけにする。書くツールを渡さず、直しは字の組で返させる（方式設計書の 2.8）。
     allowed_tools: [Read]
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
 
       # 入力
       $INPUTS.input
-    # old と new は、ファイルの字そのものなので、1 行に縛らない。
+    # old と new はファイルの字そのものなので、1 行に縛らない。
     output_format:
       type: object
       properties:

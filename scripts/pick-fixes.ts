@@ -1,9 +1,4 @@
-// 束ねた指摘から、直す物を選び、終わりかを決める。受け取るのは、目ごとの出力（INPUTS_LENSES。目の名前から、その出力への JSON の対応表）と、
-// 束ね（INPUTS_GROUPS。{ groups: [{ key, problem, members: [{ lens, index }] }] }。index は、その目の findings の何番目か）。
-// まとまりの重さは、中の指摘の一番重い物にし、言った目の数は、目の名前の重なりを除いて数える（AI に数えさせず、ここで数える）。
-// 直す物は、blocker と high の全部と、2 つ以上の目が言った medium。終わりは、blocker と high が無く、どの目も見終えた（status が done）とき。
-// どの指摘も、ちょうど 1 つのまとまりに入っていなければ失敗する。束ねで落ちた指摘や、無い指摘を指す束ねを、黙って通さないため。
-// 返すのは { done, fix, rest, not_seen }。fix と rest はまとまり { key, problem, severity, lenses, findings: [{ lens, ...指摘 }] } の並び、not_seen は見終えていない目 { lens, status, reason } の並び。
+// 束ねた指摘から直す物を選び、終わりかを決める。重さと目の数は AI に数えさせず、ここで数える。どの指摘もちょうど 1 つのまとまりに入っていなければ失敗する。
 const SEVERITY = ["blocker", "high", "medium", "nit"];
 type Lens = { status: string; reason: string; findings: { severity: string }[] };
 const fail = (why: string): never => {
@@ -30,6 +25,5 @@ const not_seen = Object.entries(lenses)
   .filter(([, lens]) => lens.status !== "done")
   .map(([name, lens]) => ({ lens: name, status: lens.status, reason: lens.reason }));
 const done = not_seen.length === 0 && !judged.some(heavy);
-// 重い順に並べる（同じ重さは、言った目の多い順）。
 const order = (a: (typeof judged)[number], b: (typeof judged)[number]) => SEVERITY.indexOf(a.severity) - SEVERITY.indexOf(b.severity) || b.lenses.length - a.lenses.length;
 process.stdout.write(JSON.stringify({ done, fix: judged.filter(fixes).sort(order), rest: judged.filter((g) => !fixes(g)).sort(order), not_seen }));

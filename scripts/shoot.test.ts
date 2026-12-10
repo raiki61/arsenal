@@ -1,4 +1,4 @@
-// 画面を撮るスクリプト（shoot.ts）のテスト。ブラウザの要らない所（場面の確かめ）だけを見る。撮る所はブラウザが要り、CI の OS ごとに有無が違うので、ここでは見ない。
+// 撮る所は見ない。ブラウザが要り、CI の OS ごとに有無が違うため。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

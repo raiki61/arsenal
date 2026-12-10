@@ -1,5 +1,4 @@
-# 最初の講評で終わっていれば（blocker と high が無い）、繰り返しに入らず、最初の判定から仕様を書く。選ぶスクリプトと、新しい方の判定を選ぶスクリプトと、ファイルに書くスクリプトを実際に動かす。
-# 講評の中身は design-review の答えの例と同じ値で、選ぶスクリプトは high のまとまりを直す物に入れる。ここでは、最初の判定を done にするため、high の指摘を medium に下げた。
+# 最初の講評に blocker と high が無ければ、繰り返しに入らず、最初の判定から仕様を書く（design-review の例の high を medium に下げてある）。
 copy: { path: /artifacts/copy/page.html }
 first__shoot: { images: [{ scene: top, path: /artifacts/shoot/top.png }] }
 first__information-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }

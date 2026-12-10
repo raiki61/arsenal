@@ -1,6 +1,4 @@
-// 直しをファイルに当てる。受け取るのは、当てるファイル（INPUTS_FILE。絶対パス）と、直し（INPUTS_EDITS。{ edits: [{ key, old, new }], skipped: [...] } の JSON）。
-// 直しは、書いた順に、前の直しを当てた後の字に当てる。old が、その時点の字の中にちょうど 1 回出るときだけ当てる。1 つでも当てられなければ、どれも書かずに失敗する（半分だけ当たった画面を残さない）。
-// 返すのは { file, applied: [{ key, old, new }], skipped }。次の回が、前の回の直しを逆に戻していないかを見るのに使う。AI にはファイルを書かせず、ここで書く（開発ルール 2.2）。
+// 直し（INPUTS_EDITS）を、書いた順にファイル（INPUTS_FILE）へ当てる。old がちょうど 1 回出る直しだけを当て、1 つでも当たらなければ何も書かない（半分だけ直った画面を残さない）。
 import { readFileSync, writeFileSync } from "node:fs";
 
 const fail = (why: string): never => {

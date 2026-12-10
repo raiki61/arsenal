@@ -1,6 +1,4 @@
-# 撮る所と AI のノードを差し替え、直す物を選ぶスクリプトを実際に動かす。目ごとの出力と束ねが、選ぶスクリプトの入力の JSON として読める形で届き、
-# 選ぶスクリプトが失敗せずに終わる（何を直す物に選ぶかは、答えの例では見られないので、選ぶスクリプトのテストが見る）。目の入力に、画像と見る物が届く。
-# 目ごとの指摘は、番号を付けるスクリプトを実際に動かして、目の名前と番号付きで束ねに届く。UX の役が返した場面は、文をファイルに書くスクリプトを実際に動かして書き、そのパスが UX の目の入力に届く。
+# 目ごとの出力が番号付きで束ねに届き、選ぶスクリプトが失敗せずに終わる。UX の目に、書いた場面のパスが届く。
 shoot: { images: [{ scene: top, path: /artifacts/shoot/top.png }] }
 information-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 information-designer__run:

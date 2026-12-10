@@ -1,5 +1,4 @@
-// 文をファイルに書く。受け取るのは、書く文（INPUTS_TEXT）、ファイルの名前（INPUTS_NAME。英小文字・数字・ハイフン・点）、ARTIFACTS_DIR。
-// 文は字のまま ARTIFACTS_DIR/save/<名前> に書き、JSON にはパスだけを入れる（開発ルール 2.2 の、AI が返した文をファイルにするノード）。同じ名前は、書き直す（開発ルール 2.3）。
+// INPUTS_TEXT を ARTIFACTS_DIR/save/<INPUTS_NAME> に字のまま書く。
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 

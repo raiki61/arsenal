@@ -1,6 +1,4 @@
-# 最初の講評に high が残れば、繰り返しに入り、直して、当てて、講評し直す。講評し直した判定に blocker と high が無ければ、1 回で止まり、その判定を返す。
-# 新しい方の判定を選ぶスクリプトと、選ぶスクリプトと、ファイルに書くスクリプトを実際に動かす。写すスクリプト、直しを当てるスクリプト、撮るスクリプトは、例の中に元のファイルが無いので差し替える。
-# 直す役の入力に、最初の判定の直す物と、使う人のファイルでなく写しのパスが届く。仕様を書く役に、直す前のファイルと写しの両方が届く。写しに当たって元が変わらないことは、スクリプトのテスト（scripts/copy-file.test.ts）で確かめる。
+# 最初の講評に high が残れば 1 回直して講評し直し、blocker と high が無くなれば止まる。直す役には写しのパスが届く。
 copy: { path: /artifacts/copy/page.html }
 first__shoot: { images: [{ scene: top, path: /artifacts/shoot/top.png }] }
 first__information-designer__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
