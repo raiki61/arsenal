@@ -248,7 +248,7 @@ export function timeline(figure: Figure, run: Run, rows: Row[]): Timeline {
     if (row.nested) throw new Stop(`node ${row.step} ran in a loop or a fan-out; replaying those is not supported yet`);
     const { slot } = at;
     const { step } = slot;
-    const { id: box, items } = step;
+    const { items } = step;
     named.add(row.step);
     const from = step.state === "waiting" ? t : step.from;
     const push = (item: Item) => items.push(item);
@@ -276,13 +276,13 @@ export function timeline(figure: Figure, run: Run, rows: Row[]): Timeline {
         change(slot, { state: "skipped", from });
         push({ t, k: "skipped", cause: row.cause ?? null });
       }
-    } else if (row.type === "exec_output" && row.step === box) {
+    } else if (row.type === "exec_output" && row.step === at.exit) {
       // スクリプトの出力は、記録の行では末尾だけに切れている（Archon の文書 guides/script-nodes.md）ので、実行の要約から全文を引く
       const found = outputs.get(row.step);
       if (found === undefined) push({ t, k: "out", missing: true });
       else {
         const { text, value, ...cut } = found;
-        push({ t, k: "out", ...(value === undefined ? { text } : { value }), ...cut });
+        push({ t, k: "out", ...textOrValue(text, value), ...cut });
       }
     } else if (row.event !== undefined) {
       event(row.step, at.exit, row.event, t, items);
@@ -348,10 +348,14 @@ export function timeline(figure: Figure, run: Run, rows: Row[]): Timeline {
   return { workflow: run.workflow_name, status: run.status, started, total, cost, failure, steps: slots.map((slot) => quiet(slot.step)) };
 }
 
-// 値の記号 1 つの中身。文字の値は、JSON として読めて形があれば形のある値に、ほかは文のまま。文字でない値は、形のある値。value は、文字の値を JSON として読んだ物（読んだ物があれば渡す）。
+// 値の記号 1 つの中身。文字の値は、textOrValue で分ける。文字でない値は、形のある値。value は、文字の値を JSON として読んだ物（読んだ物があれば渡す）。
 function shaped(ref: string, got: unknown, value = typeof got === "string" ? parse(got) : undefined): Piece {
   if (typeof got !== "string") return { ref, value: got };
-  return isObj(value) || Array.isArray(value) ? { ref, value } : { ref, text: got };
+  return { ref, ...textOrValue(got, value) };
+}
+// 記録の字 1 つ（Got の値の所）。JSON として読めて形があれば（value が、字を JSON として読んだ物で、物か並び）形のある値に、ほかは文のまま。値の記号と、スクリプトの出力が使う。
+function textOrValue(text: string, value: unknown): { text: string } | { value: unknown } {
+  return isObj(value) || Array.isArray(value) ? { value } : { text };
 }
 // JSON として読めれば、読んだ値。読めなければ undefined。
 function parse(text: string): unknown {

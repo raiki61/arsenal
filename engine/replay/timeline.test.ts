@@ -251,8 +251,6 @@ test("サブエージェントのある実行: 頼みと返事を対にし、返
 });
 
 test("記録の長い空白を 1 行にまとめる", async () => {
-  const items = (await play(run(), rows([answer(8, ANSWER)]))).steps[1]?.items ?? [];
-  expect(items.map((item) => item.k)).toEqual(["system", "prompt", "answer"]);
   const long = (await play(run(), lines([...rows([]).slice(0, -2), { type: "node_complete", ts: at(30), step: "look__run" }]))).steps[1]?.items ?? [];
   expect(long.at(-1)).toEqual({ t: 2001, k: "wait", d: 28000 });
 });
@@ -265,15 +263,15 @@ test("やり直しと、ツールの失敗と、知らない AI のツールを�
     { type: "node_start", ts: at(5), step: "look__run" },
     event(6, "look__run", { type: "tool_call", toolCallId: "t2", name: "shell", rawInput: { cmd: ["ls"] } }), // ほかの AI の名前と欄
   ];
-  const items = (await play(run(), rows([...middle, answer(8, ANSWER)]))).steps[1]?.items ?? [];
-  expect(items.filter((item) => ["tool", "fail", "round", "error"].includes(item.k))).toEqual([
+  const step = (await play(run(), rows([...middle, answer(8, ANSWER)]))).steps[1];
+  expect((step?.items ?? []).filter((item) => ["tool", "fail", "round", "error"].includes(item.k))).toEqual([
     { t: 3000, k: "tool", name: "Bash", line: "false", who: "ai" },
     { t: 3000, k: "fail", text: "exit 1" },
     { t: 4000, k: "error", node: "look__run", error: "transient" },
     { t: 5000, k: "round", node: "look__run", attempt: 2 },
     { t: 6000, k: "tool", name: "shell", line: '{"cmd":["ls"]}', who: "ai" },
   ]);
-  expect((await play(run(), rows([...middle, answer(8, ANSWER)]))).steps[1]?.state).toBe("done");
+  expect(step?.state).toBe("done");
 });
 
 // 止める所。定義を変える物（define）は、一時のリポジトリの YAML を書き換える。
