@@ -158,7 +158,7 @@ export function timeline(figure: Figure, id: string, run: Run, rows: Row[]): Tim
       return got === undefined ? { ref, missing: true, ...cutOf(found) } : { ...shaped(ref, got), ...cutOf(found) };
     }
     if (chunk.input !== undefined && Object.hasOwn(given, chunk.input)) return shaped(ref, given[chunk.input]);
-    return Object.hasOwn(chunk, "value") ? shaped(ref, chunk.value) : { ref, missing: true };
+    return chunk.value !== undefined ? shaped(ref, chunk.value) : { ref, missing: true };
   };
 
   // ---- 記録を、箱ごとに並べる ----

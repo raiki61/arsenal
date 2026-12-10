@@ -250,8 +250,8 @@ export type Figure = { workflow: string; w: number; h: number; frames: Frame[]; 
 // exit は、箱の済みと出力を決めるノードの名前（取り込んだステップなら returns のノード。returns が無ければ、最後のノード）。種類（AI のステップかスクリプトか）と依存は、使う側が nodes と、箱どうしの線から出す。
 type Work = { exit: string; nodes: { name: string; ai?: { system?: Chunk[]; prompt: Chunk[] } }[] };
 // AI に渡る文の、ひと続き。text は、定義に書いた字。ほかは $ の記号（ref）で、値の出どころを付ける: node は、記録のノードの出力（path は、出力の JSON の中の欄の道）。
-// input は、実行に渡す入力の名前。value は、定義が決めた値（入力の既定の値か、ワークフローがステップの入力に渡す、字でない値）。出どころの無い記号（$ARTIFACTS_DIR など、Archon が動かすときに入れる値）は、ref だけ。
-export type Chunk = { text: string } | { ref: string; node: string; path: string[] } | { ref: string; input?: string; value?: unknown };
+// input は、実行に渡す入力の名前。value は、定義が決めた値（入力の既定の値か、ワークフローがステップの入力に渡す、字でない値。無ければ undefined）。出どころの無い記号（$ARTIFACTS_DIR など、Archon が動かすときに入れる値）は、ref だけ。
+export type Chunk = { text: string } | { ref: string; node: string; path: string[] } | { ref: string; input?: string; value: unknown };
 
 // repo のワークフロー 1 本の、カードと、配置の道具に渡す箱と線（位置はまだ無い）。
 // ワークフローとステップの YAML に、図にしていないキーや、無い物の名指しがあれば、止める。
@@ -310,7 +310,6 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
   const { doc, finals } = top;
   // 図の本体のワークフローのノードの箱ごとの、動かしたときの形（Work）。呼んだワークフローの中の箱には付けない（記録のノードの名前の付き方を、確かめていない）。
   const works = new Map<string, Work>();
-  const known = (value: unknown) => (value === undefined ? {} : { value });
   // 記号の出どころ。ステップの文の記号は、そのステップの中のノードの出力か、ステップの入力（渡されなければ、ステップの既定の値）。
   // ステップの入力に、ワークフローが渡す値の中の記号は、ワークフローのノードの出力（取り込んだステップなら、その出力を返すノード）か、実行に渡す入力（渡されなければ、ワークフローの既定の値）。
   // 後の段を指す記号もあるので、段を全部足してから作る。
@@ -323,10 +322,10 @@ function compose(repo: string, workflow: string): { cards: Map<string, Card>; fr
         const { ref } = at;
         if (layer.within === "workflow") {
           if ("node" in at) return { ref, node: finals.get(at.node)?.exit ?? at.node, path: at.path };
-          return at.input === undefined ? { ref } : { ref, input: at.input, ...known(doc.inputs?.[at.input]?.default) };
+          return at.input === undefined ? { ref, value: undefined } : { ref, input: at.input, value: doc.inputs?.[at.input]?.default };
         }
         if ("node" in at) return { ref, node: inner(id, at.node), path: at.path };
-        return at.input === undefined ? { ref } : { ref, ...known(passed[at.input] !== undefined ? passed[at.input] : step?.inputs?.[at.input]?.default) };
+        return { ref, value: at.input === undefined ? undefined : passed[at.input] !== undefined ? passed[at.input] : step?.inputs?.[at.input]?.default };
       });
     const own =
       step === undefined

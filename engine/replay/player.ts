@@ -60,6 +60,7 @@ export function player(): void {
   const thread = need<HTMLElement>("#thread");
   const jumps = need<HTMLElement>("#jump");
   const newer = need<HTMLElement>("#newer");
+  const roster = need<HTMLElement>("#roster");
   const VB = svg.viewBox.baseVal;
   const [W, H] = [VB.width, VB.height];
   world.style.width = `${W}px`;
@@ -70,7 +71,11 @@ export function player(): void {
   type View = Step & {
     fig: { box: Placed["boxes"][number]; veil: Element; glow: Element; pill: Element; pillBox: Element; pillText: Element }; // 図の上の部品
     tag: HTMLElement; // 縮めたときに箱に重ねる名前の札
-    row: HTMLElement;
+    tagName: HTMLElement; // 札の名前と、状態の字
+    tagSt: HTMLElement;
+    row: HTMLElement; // 一覧の行と、その最後の出来事と状態の字
+    last: HTMLElement;
+    st: HTMLElement;
     bar?: HTMLElement;
     seen: Item[];
     line: string;
@@ -93,9 +98,20 @@ export function player(): void {
     shape("title", {}, hit).textContent = s.id;
     const tag = make("div", "ntag");
     tag.title = s.id;
-    tag.append(make("b", "", s.id), make("small"));
+    const [tagName, tagSt] = [make("b", "", s.id), make("small")];
+    tag.append(tagName, tagSt);
     stage.append(tag);
-    const n: View = { ...s, fig, tag, row: make("div"), seen: [], line: "", answered: false, mode: "wait", asks: s.items.filter((it) => it.k === "ask") };
+    const row = make("div", "row wait");
+    // 一覧の行は、キーボードでも選べる（Tab で移り、Enter で選ぶ）
+    row.tabIndex = 0;
+    row.setAttribute("role", "button");
+    // 名前は切らずに折り返す。全部の名前は、説明（title）にも置く
+    const name = make("span", "nm", s.id);
+    name.title = s.id;
+    const [last, st] = [make("span", "last"), make("span", "st")];
+    row.append(make("span", "dot"), name, last, st);
+    roster.append(row);
+    const n: View = { ...s, fig, tag, tagName, tagSt, row, last, st, seen: [], line: "", answered: false, mode: "wait", asks: s.items.filter((it) => it.k === "ask") };
     hit.addEventListener("click", () => {
       if (!moved) pick(n);
     });
@@ -106,6 +122,16 @@ export function player(): void {
     };
     tag.onmouseenter = () => hovering(n);
     tag.onmouseleave = () => hovering(null);
+    row.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") pick(n);
+    });
+    // マウスで選んだら、キーの入力（Space、矢印）を会話の列へ移す。キーボードで選んだとき（Enter）は、行に残す
+    row.onclick = (e) => {
+      pick(n);
+      if (e.detail > 0) thread.focus({ preventScroll: true });
+    };
+    row.onmouseenter = () => hovering(n);
+    row.onmouseleave = () => hovering(null);
     return n;
   });
   const byId = new Map(steps.map((s) => [s.id, s]));
@@ -251,7 +277,7 @@ export function player(): void {
     if (it.k === "ask") return `→ sub-agent ${sub(n, it.id).num}`;
     if (it.k === "skill") return `→ skill ${it.name}`;
     if (it.k === "reply") return `← reply ${sub(n, it.id).num}`;
-    if (it.k === "answer") return `answer${count(it.value) === "" ? "" : `: ${count(it.value)}`}`;
+    if (it.k === "answer") return count(it.value) || "answer"; // 一覧の行に出す形: 並びの数があれば数だけ
     if (it.k === "tool") return `${typeof it.who === "string" ? "" : `${sub(n, it.who.sub).num} `}tool ${it.name}`;
     if (it.k === "wait") return waiting(pending(n, it.t).join(""));
     if (it.k === "out") return "output";
@@ -344,16 +370,17 @@ export function player(): void {
       e.append(link(what, node));
     };
     const txt = (cls: string, text: string) => make("span", cls, text);
-    // 通: 左の欄に送り手の印（W、AI、サブエージェントの番号の丸）、カードの頭の行に「誰が（title）・役（role）・何をした（meta）」と、始まりからの時刻。
-    // 何をした（meta）は 1 つの塊にする。会話の列が狭いときは、この塊を 2 行目へ送る
-    const msg = (cls: string, by: "W" | "AI" | Agent, title: string, role: string, meta: (string | Element)[], body: Element) => {
+    // 通: 左の欄に送り手の印（W、AI、サブエージェントの番号の丸）、カードの頭の行に「誰が（送り手から決める）・役（role）・何をした（meta）」と、始まりからの時刻。
+    // 何をした（meta）は 1 つの塊にする。会話の列が狭いときは、この塊を 2 行目へ送る。tip は、何をしたの塊の説明（title）
+    const msg = (cls: string, by: "W" | "AI" | Agent, role: string, meta: (string | Element)[], body: Element, tip?: string) => {
       const m = make("div", `msg${cls === "" ? "" : ` ${cls}`}`);
       const av = typeof by === "string" ? make("div", `av ${by === "W" ? "wfav" : "aiav"}`, by) : make("div", "av sav", by.num);
       if (typeof by !== "string") m.style.setProperty("--c", by.c);
       const w = make("div", "who");
       const what = make("span", "meta");
       what.append(...meta);
-      w.append(txt("ttl", title), ...(role === "" ? [] : [txt("role", role)]), what, txt("when", `+${clock(it.t)}`));
+      if (tip !== undefined) what.title = tip;
+      w.append(txt("ttl", by === "W" ? "Workflow" : by === "AI" ? "AI" : by.name), ...(role === "" ? [] : [txt("role", role)]), what, txt("when", `+${clock(it.t)}`));
       const bd = make("div", "body");
       bd.append(body);
       const b = make("div", "bub");
@@ -409,34 +436,34 @@ export function player(): void {
       case "fail":
         return add(make("div", "notice", `tool failed: ${it.text}`));
       case "system": {
-        const m = msg("wf", "W", "Workflow", "", ["sent systemPrompt (rebuilt)"], parts(it.parts).box);
+        const m = msg("wf", "W", "", ["sent systemPrompt (rebuilt)"], parts(it.parts).box);
         jump("Sent", "systemPrompt", m);
         return m;
       }
       case "prompt": {
         // 値の塊の札は、prompt の札の後ろに並べる
         const { box, refs } = parts(it.parts);
-        const m = msg("wf", "W", "Workflow", "", ["sent prompt (rebuilt)"], box);
+        const m = msg("wf", "W", "", ["sent prompt (rebuilt)"], box);
         jump("Sent", "prompt", m);
         for (const [ref, d] of refs) jump("Sent", ref, d, "ref");
         return m;
       }
       case "say":
-        return msg("", "AI", "AI", "", ["said"], md(it.text));
+        return msg("", "AI", "", ["said"], md(it.text));
       case "skill": {
-        const m = msg("call", "AI", "AI", "", [`calls skill ${it.name}`], md(it.text === "" ? "(no arguments)" : it.text));
+        const m = msg("", "AI", "", [`calls skill ${it.name}`], md(it.text === "" ? "(no arguments)" : it.text));
         jump("Calls", "skill call", m);
         return m;
       }
       case "ask": {
         const s = sub(n, it.id);
-        const m = msg("call", "AI", "AI", "", ["asks ", disc(s), " ", txt("to", s.name)], md(it.text));
+        const m = msg("", "AI", "", ["asks ", disc(s), " ", txt("to", s.name)], md(it.text));
         agentJump(s, "ask", m);
         return m;
       }
       case "reply": {
         const s = sub(n, it.id);
-        const m = msg("", s, s.name, "", ["replied"], md(it.text));
+        const m = msg("", s, "", ["replied"], md(it.text));
         agentJump(s, "reply", m);
         return m;
       }
@@ -445,7 +472,6 @@ export function player(): void {
         const m = msg(
           "answer",
           "W",
-          "Workflow",
           "OUTPUT",
           [`${handed()}${"truncated" in it && it.truncated ? " (cut short in the run's records)" : ""}`],
           // 空の出力は、空の塊にせず「—」。実行の要約に出力が無ければ、無いと書く
@@ -468,17 +494,15 @@ export function player(): void {
         const given = handed();
         const to = old || !delivers(n) ? "" : given === "" ? "→ returned by the workflow" : given;
         const text = [[which, count(it.value)].filter((x) => x !== "").join(" · "), to].filter((x) => x !== "").join(" ");
-        const m = msg(`answer${old ? " replaced" : ""}`, "AI", "AI", "ANSWER", [text], value(it.value));
-        if (all.length > 1) {
-          const head = m.querySelector<HTMLElement>(".who .meta");
-          if (head !== null)
-            head.title =
-              it.used === undefined
-                ? "The run's records do not say which answer the workflow used"
-                : it.used
-                  ? "The answer the workflow used"
-                  : "Not the answer the workflow used: the AI answered again, and the workflow used another answer";
-        }
+        const tip =
+          all.length < 2
+            ? undefined
+            : it.used === undefined
+              ? "The run's records do not say which answer the workflow used"
+              : it.used
+                ? "The answer the workflow used"
+                : "Not the answer the workflow used: the AI answered again, and the workflow used another answer";
+        const m = msg(`answer${old ? " replaced" : ""}`, "AI", "ANSWER", [text], value(it.value), tip);
         if (old) group("Answer").append(link(`answer ${nth} (replaced)`, m, "old"));
         else group("Answer").prepend(link("answer", m, "ans"));
         return m;
@@ -524,32 +548,10 @@ export function player(): void {
     pinned = true;
   };
   const finished = (n: View | null) => n !== null && (n.mode === "done" || n.mode === "fail" || n.mode === "skip");
-  const roster = need<HTMLElement>("#roster");
   const hovering = (n: View | null) => {
     hover = n;
     paint();
   };
-  for (const n of steps) {
-    n.row.className = "row wait";
-    // 一覧の行は、キーボードでも選べる（Tab で移り、Enter で選ぶ）
-    n.row.tabIndex = 0;
-    n.row.setAttribute("role", "button");
-    n.row.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") pick(n);
-    });
-    // 名前は切らずに折り返す。全部の名前は、説明（title）にも置く
-    const name = make("span", "nm", n.id);
-    name.title = n.id;
-    n.row.append(make("span", "dot"), name, make("span", "last"), make("span", "st"));
-    roster.append(n.row);
-    // マウスで選んだら、キーの入力（Space、矢印）を会話の列へ移す。キーボードで選んだとき（Enter）は、行に残す
-    n.row.onclick = (e) => {
-      pick(n);
-      if (e.detail > 0) thread.focus({ preventScroll: true });
-    };
-    n.row.onmouseenter = () => hovering(n);
-    n.row.onmouseleave = () => hovering(null);
-  }
   const apply = ({ n, it }: { n: View; it: Item }, fresh: boolean) => {
     n.seen.push(it);
     n.line = oneLine(n, it) ?? n.line;
@@ -723,18 +725,15 @@ export function player(): void {
     }
     for (const n of steps) {
       n.row.className = `row ${n.mode} ${n.kind}${n === shown ? " sel" : ""}${n === hover ? " hov" : ""}`;
-      const [, , lastLine, state] = n.row.children;
       // 一覧の行の、最後の出来事。「名前 数」の組の中では折り返さず、「 · 」でだけ折り返す
-      if (lastLine !== undefined)
-        lastLine.textContent =
-          n.mode === "wait"
-            ? ""
-            : n.line
-                .replace(/^answer: /, "")
-                .split(" · ")
-                .map((x) => x.replace(/ /g, "\u00a0"))
-                .join(" · ");
-      if (state !== undefined) state.textContent = n.mode === "wait" ? "" : stateText(n);
+      n.last.textContent =
+        n.mode === "wait"
+          ? ""
+          : n.line
+              .split(" · ")
+              .map((x) => x.replace(/ /g, "\u00a0"))
+              .join(" · ");
+      n.st.textContent = n.mode === "wait" ? "" : stateText(n);
       const { veil, glow, pill, pillText } = n.fig;
       veil.classList.toggle("off", n.mode !== "wait" && n.mode !== "skip");
       glow.setAttribute("class", `glow ${n.mode === "wait" ? "" : n.mode}${n === shown ? " sel" : ""}${n === hover ? " hot" : ""}`);
@@ -967,9 +966,9 @@ export function player(): void {
       const [x, y, w, h] = [ox + (box.x - VB.x) * k, oy + (box.y - VB.y) * k, box.w * k, box.h * k];
       const fill = w >= FAR.fillPx && !dots;
       n.tag.className = `ntag ${n.mode}${fill ? " fill" : ""}${n === shown ? " sel" : ""}${n === hover ? " hot" : ""}`;
-      if (n.tag.lastChild !== null) n.tag.lastChild.textContent = n.mode === "done" ? "" : badge(n);
+      n.tagSt.textContent = n.mode === "done" ? "" : badge(n);
       n.tag.style.cssText = fill ? `left:${x}px;top:${y}px;width:${w}px;height:${h}px` : `left:${x + w / 2}px;top:${y + h / 2}px`;
-      if (!dots || n !== shown) n.tag.firstElementChild?.removeAttribute("style");
+      if (!dots || n !== shown) n.tagName.removeAttribute("style");
       // 箱の札（経過の時間か、届いた入力の数）は、箱の右上に、縮めても読める大きさで置く
       const pw = n.mode === "run" ? PILL.run : PILL.other;
       const s = Math.max(1, Math.min(PILL.maxScreenPx / k, (box.w * PILL.maxOfCard) / PILL.run));
@@ -981,8 +980,8 @@ export function player(): void {
   }
   // 点だけの図で、選んだステップの点に名前を添える。上、右、左、下の順に、ほかの点を覆わない最初の所に置き、図の枠の内へ押し戻す
   function nameDot() {
-    const name = shown?.tag.firstElementChild;
-    if (shown === null || !(name instanceof HTMLElement)) return;
+    if (shown === null) return;
+    const name = shown.tagName;
     const at = (b: Placed["boxes"][number]) => ({ x: ox + (b.x - VB.x + b.w / 2) * k, y: oy + (b.y - VB.y + b.h / 2) * k });
     const c = at(shown.fig.box);
     const [w, h] = [name.offsetWidth, name.offsetHeight];
