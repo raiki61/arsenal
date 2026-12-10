@@ -1,8 +1,10 @@
 {
   "$schema": "./dev/node_modules/@biomejs/biome/configuration_schema.json",
-  // Biome は、TypeScript、JSON、YAML、Markdown の整形と静的検査をする（2.6 から YAML と Markdown も既定で対象）。SVG（文書の図）は、HTML の規則で静的検査だけをする（整形はしない）。流れの図（docs/flows/ の SVG と HTML）は git に入れないので、見ない（useIgnoreFile）。規則は、道具の推奨のままにし、足した物だけを下に書く。
+  // Biome は、TypeScript、JSON、YAML、Markdown の整形と静的検査をする（2.6 から YAML と Markdown も既定で対象）。SVG（文書の図）と、再生のページの殻の HTML（engine/replay/template/）は、HTML の規則で静的検査だけをする（整形はしない）。CSS（再生のページの殻）は、整形と静的検査をする。流れの図（docs/flows/ の SVG と HTML）は git に入れないので、見ない（useIgnoreFile）。流れの図の位置の控え（docs/flows/*.json）は git に入れ、整形しない（下の overrides）。規則は、道具の推奨のままにし、足した物だけを下に書く。
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "formatter": { "indentStyle": "space", "lineWidth": 200 },
+  // 位置の控えを整形しない。理由: 書き手を engine/figure/figure.ts の 1 つにする（check は、書いた字と入れた字を比べる）。入れた日: 2026-12-10。外す条件: 控えを機械で書かなくなったとき。
+  "overrides": [{ "includes": ["docs/flows/*.json"], "formatter": { "enabled": false } }],
   "linter": {
     "rules": {
       "nursery": {
