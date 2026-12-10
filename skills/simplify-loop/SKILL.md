@@ -1,7 +1,7 @@
 ---
 
 name: simplify-loop
-description: "arsenal のワークフロー simplify-loop。Simplifies the change on the current branch by editing the files in your working tree, and leaves the edits uncommitted for you to review. Use it when asked to simplify the change with arsenal until little is left (for example 「arsenal で、この変更を簡素化して」), or when simplify-loop is named. Your repository's checks run after each round. Each round, Claude Code's bundled simplify skill reviews the change and fixes what it agrees with. It stops when a round fixes nothing that matters in the main logic of the change (only cosmetic problems, real problems only in tests, docs and other surrounding code, or real problems the skill chose not to fix), or after 3 rounds. Returns, for each round, the problems found (file, whether it is in the main logic or around it, whether it matters or is cosmetic, and what it says) and what was fixed, the real problems left unfixed, and why it stopped: trivial (no real problem in the last round), declined (real problems in the main logic left unfixed), edge (real problems only around the main logic) or limit (3 rounds ran out). The run fails, leaving the fixes made so far in the working tree, when the checks fail (including checks that failed before the run), when the simplify skill cannot be called, or, on arsenal itself, when files that people maintain were changed. Run it with --no-worktree, so that the fixes land in the working tree you are on, and pass the command that runs your repository's checks with --input gate='<command>'. Ask the user for that command when the repository's own documents do not say it; do not guess it."
+description: "arsenal のワークフロー simplify-loop。Simplifies the change on the current branch by editing the files in your working tree, and leaves the edits uncommitted for you to review. Use it when asked to simplify the change with arsenal until little is left (for example 「arsenal で、この変更を簡素化して」), or when simplify-loop is named."
 
 # 作った物: bun run --cwd dev fix が、weapons/simplify-loop.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
 
@@ -9,7 +9,13 @@ description: "arsenal のワークフロー simplify-loop。Simplifies the chang
 
 # arsenal のワークフロー `simplify-loop` を動かす
 
-この手順で動かすワークフローは `simplify-loop` で、定義は `${CLAUDE_PLUGIN_ROOT}/weapons/simplify-loop.yaml` である。
+この手順で動かすワークフローは `simplify-loop` で、定義は `${CLAUDE_PLUGIN_ROOT}/weapons/simplify-loop.yaml` である。定義の `description` の全文は、次のとおりである。
+
+```text
+Simplifies the change on the current branch by editing the files in your working tree, and leaves the edits uncommitted for you to review. Use it when asked to simplify the change with arsenal until little is left (for example 「arsenal で、この変更を簡素化して」), or when simplify-loop is named.
+
+Your repository's checks run after each round. Each round, Claude Code's bundled simplify skill reviews the change and fixes what it agrees with. It stops when a round fixes nothing that matters in the main logic of the change (only cosmetic problems, real problems only in tests, docs and other surrounding code, or real problems the skill chose not to fix), or after 3 rounds. Returns, for each round, the problems found (file, whether it is in the main logic or around it, whether it matters or is cosmetic, and what it says) and what was fixed, the real problems left unfixed, and why it stopped: trivial (no real problem in the last round), declined (real problems in the main logic left unfixed), edge (real problems only around the main logic) or limit (3 rounds ran out). The run fails, leaving the fixes made so far in the working tree, when the checks fail (including checks that failed before the run), when the simplify skill cannot be called, or, on arsenal itself, when files that people maintain were changed. Run it with --no-worktree, so that the fixes land in the working tree you are on, and pass the command that runs your repository's checks with --input gate='<command>'. Ask the user for that command when the repository's own documents do not say it; do not guess it.
+```
 
 arsenal のワークフローは、起動スクリプトを通してだけ動かす。`archon` を直接は打たない。
 
@@ -17,7 +23,7 @@ arsenal のワークフローは、起動スクリプトを通してだけ動か
 
 ## 1. ワークフローを確かめる
 
-動かすワークフローは、この手順を本文に入れた入口のスキルが、頭に書いた物である（この手順は、入口のスキルを作る元で、単独では使わない）。その定義の `description` を読む。`description` に、起動のときに付けるオプションが書いてあれば、それに従う。
+動かすワークフローは、この手順を本文に入れた入口のスキルが、頭に書いた物である（この手順は、入口のスキルを作る元で、単独では使わない）。入口のスキルは、この手順の前に、その定義の `description` の全文を載せている。スキルの説明に出るのは最初の段落だけなので、全文を読む。`description` に、起動のときに付けるオプションが書いてあれば、それに従う。
 
 動かす場所は、`description` が選択肢を示していても、いつも `--no-worktree`（いまの作業ツリー）にする。横の作業ツリーを作ると、対象のリポジトリにブランチができる。
 

@@ -1,7 +1,7 @@
 ---
 
 name: find-removable
-description: "arsenal のワークフロー find-removable。Look for whole parts (files, mechanisms, options, document sections) of the repository, or of some paths in it, that its purpose does not need and that can be removed. Removes nothing and changes no file. Use it when asked to look for what can be removed whole with arsenal, without a change to review (for example 「arsenal で、ごっそり消せる所がないか探して」), or when find-removable is named. Returns them as JSON (the lens shape: status, scope, findings), largest first, each with the evidence that it is not needed (as far as it was read) and what goes away with it; what was not checked is said to be not checked. Run it with --no-worktree or --from <branch>. Pass the paths to look at with --input paths=\"<path> <path> ...\" (relative to the repository root; leave it out for the whole repository, which is the default .), and the purpose with --input purpose=<absolute path of a document stating what those paths are for>; without it, the README.md at the repository root is taken as the purpose. The scope field says which document the purpose was read from."
+description: "arsenal のワークフロー find-removable。Look for whole parts (files, mechanisms, options, document sections) of the repository, or of some paths in it, that its purpose does not need and that can be removed. Removes nothing and changes no file. Use it when asked to look for what can be removed whole with arsenal, without a change to review (for example 「arsenal で、ごっそり消せる所がないか探して」), or when find-removable is named."
 
 # 作った物: bun run --cwd dev fix が、weapons/find-removable.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
 
@@ -9,7 +9,13 @@ description: "arsenal のワークフロー find-removable。Look for whole part
 
 # arsenal のワークフロー `find-removable` を動かす
 
-この手順で動かすワークフローは `find-removable` で、定義は `${CLAUDE_PLUGIN_ROOT}/weapons/find-removable.yaml` である。
+この手順で動かすワークフローは `find-removable` で、定義は `${CLAUDE_PLUGIN_ROOT}/weapons/find-removable.yaml` である。定義の `description` の全文は、次のとおりである。
+
+```text
+Look for whole parts (files, mechanisms, options, document sections) of the repository, or of some paths in it, that its purpose does not need and that can be removed. Removes nothing and changes no file. Use it when asked to look for what can be removed whole with arsenal, without a change to review (for example 「arsenal で、ごっそり消せる所がないか探して」), or when find-removable is named.
+
+Returns them as JSON (the lens shape: status, scope, findings), largest first, each with the evidence that it is not needed (as far as it was read) and what goes away with it; what was not checked is said to be not checked. Run it with --no-worktree or --from <branch>. Pass the paths to look at with --input paths="<path> <path> ..." (relative to the repository root; leave it out for the whole repository, which is the default .), and the purpose with --input purpose=<absolute path of a document stating what those paths are for>; without it, the README.md at the repository root is taken as the purpose. The scope field says which document the purpose was read from.
+```
 
 arsenal のワークフローは、起動スクリプトを通してだけ動かす。`archon` を直接は打たない。
 
@@ -17,7 +23,7 @@ arsenal のワークフローは、起動スクリプトを通してだけ動か
 
 ## 1. ワークフローを確かめる
 
-動かすワークフローは、この手順を本文に入れた入口のスキルが、頭に書いた物である（この手順は、入口のスキルを作る元で、単独では使わない）。その定義の `description` を読む。`description` に、起動のときに付けるオプションが書いてあれば、それに従う。
+動かすワークフローは、この手順を本文に入れた入口のスキルが、頭に書いた物である（この手順は、入口のスキルを作る元で、単独では使わない）。入口のスキルは、この手順の前に、その定義の `description` の全文を載せている。スキルの説明に出るのは最初の段落だけなので、全文を読む。`description` に、起動のときに付けるオプションが書いてあれば、それに従う。
 
 動かす場所は、`description` が選択肢を示していても、いつも `--no-worktree`（いまの作業ツリー）にする。横の作業ツリーを作ると、対象のリポジトリにブランチができる。
 

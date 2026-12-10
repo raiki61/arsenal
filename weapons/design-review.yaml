@@ -8,6 +8,7 @@ description: >-
   plus a UX lens that picks scenes, has the page operated (JavaScript run in the page) and shot, and judges whether the reader's tasks work,
   group the findings that name the same problem, and pick what to fix: every blocker and high group, and medium groups raised by two or more lenses.
   Use it when asked to review how a screen looks with arsenal (for example 「arsenal で、この画面を講評して」), or when design-review is named.
+
   Done when no blocker or high is left, every lens reported that it saw every image, and every scene's JavaScript ran without error.
   Changes no file, but runs AI-written JavaScript in the page without blocking the page's network requests. Needs a Chrome-family browser on PATH.
   Pass --input page=<absolute path of an HTML file, or a URL> and --input scenes=<absolute path of a JSON file, each scene with its own name:

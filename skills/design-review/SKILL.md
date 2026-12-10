@@ -1,7 +1,7 @@
 ---
 
 name: design-review
-description: "arsenal のワークフロー design-review。Review how a screen looks: take screenshots of an HTML page or URL in the given scenes, have four lenses (three designers for information design, typography and visual consistency, and a first-time user) grade what they see without seeing each other's findings, plus a UX lens that picks scenes, has the page operated (JavaScript run in the page) and shot, and judges whether the reader's tasks work, group the findings that name the same problem, and pick what to fix: every blocker and high group, and medium groups raised by two or more lenses. Use it when asked to review how a screen looks with arsenal (for example 「arsenal で、この画面を講評して」), or when design-review is named. Done when no blocker or high is left, every lens reported that it saw every image, and every scene's JavaScript ran without error. Changes no file, but runs AI-written JavaScript in the page without blocking the page's network requests. Needs a Chrome-family browser on PATH. Pass --input page=<absolute path of an HTML file, or a URL> and --input scenes=<absolute path of a JSON file, each scene with its own name: {\"scenes\": [{\"name\": \"top\", \"width\": 1500, \"height\": 950, \"run\": \"optional body of an async JavaScript function run after the page loads\"}]}>. Ask the user the width they usually view the screen at and include a scene at that width; other widths alone miss what breaks there. Write that width in the constraints document too, so that the UX lens picks its scene widths from it. Optional: --input constraints=<absolute path of a document listing what must not change>, --input reference=<absolute path of an image to match>. Returns the groups to fix, the other groups, whether it is done, and the lenses and scenes that were not seen as asked, as JSON."
+description: "arsenal のワークフロー design-review。Review how a screen looks: take screenshots of an HTML page or URL in the given scenes, have four lenses (three designers for information design, typography and visual consistency, and a first-time user) grade what they see without seeing each other's findings, plus a UX lens that picks scenes, has the page operated (JavaScript run in the page) and shot, and judges whether the reader's tasks work, group the findings that name the same problem, and pick what to fix: every blocker and high group, and medium groups raised by two or more lenses. Use it when asked to review how a screen looks with arsenal (for example 「arsenal で、この画面を講評して」), or when design-review is named."
 
 # 作った物: bun run --cwd dev fix が、weapons/design-review.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
 
@@ -9,7 +9,13 @@ description: "arsenal のワークフロー design-review。Review how a screen 
 
 # arsenal のワークフロー `design-review` を動かす
 
-この手順で動かすワークフローは `design-review` で、定義は `${CLAUDE_PLUGIN_ROOT}/weapons/design-review.yaml` である。
+この手順で動かすワークフローは `design-review` で、定義は `${CLAUDE_PLUGIN_ROOT}/weapons/design-review.yaml` である。定義の `description` の全文は、次のとおりである。
+
+```text
+Review how a screen looks: take screenshots of an HTML page or URL in the given scenes, have four lenses (three designers for information design, typography and visual consistency, and a first-time user) grade what they see without seeing each other's findings, plus a UX lens that picks scenes, has the page operated (JavaScript run in the page) and shot, and judges whether the reader's tasks work, group the findings that name the same problem, and pick what to fix: every blocker and high group, and medium groups raised by two or more lenses. Use it when asked to review how a screen looks with arsenal (for example 「arsenal で、この画面を講評して」), or when design-review is named.
+
+Done when no blocker or high is left, every lens reported that it saw every image, and every scene's JavaScript ran without error. Changes no file, but runs AI-written JavaScript in the page without blocking the page's network requests. Needs a Chrome-family browser on PATH. Pass --input page=<absolute path of an HTML file, or a URL> and --input scenes=<absolute path of a JSON file, each scene with its own name: {"scenes": [{"name": "top", "width": 1500, "height": 950, "run": "optional body of an async JavaScript function run after the page loads"}]}>. Ask the user the width they usually view the screen at and include a scene at that width; other widths alone miss what breaks there. Write that width in the constraints document too, so that the UX lens picks its scene widths from it. Optional: --input constraints=<absolute path of a document listing what must not change>, --input reference=<absolute path of an image to match>. Returns the groups to fix, the other groups, whether it is done, and the lenses and scenes that were not seen as asked, as JSON.
+```
 
 arsenal のワークフローは、起動スクリプトを通してだけ動かす。`archon` を直接は打たない。
 
@@ -17,7 +23,7 @@ arsenal のワークフローは、起動スクリプトを通してだけ動か
 
 ## 1. ワークフローを確かめる
 
-動かすワークフローは、この手順を本文に入れた入口のスキルが、頭に書いた物である（この手順は、入口のスキルを作る元で、単独では使わない）。その定義の `description` を読む。`description` に、起動のときに付けるオプションが書いてあれば、それに従う。
+動かすワークフローは、この手順を本文に入れた入口のスキルが、頭に書いた物である（この手順は、入口のスキルを作る元で、単独では使わない）。入口のスキルは、この手順の前に、その定義の `description` の全文を載せている。スキルの説明に出るのは最初の段落だけなので、全文を読む。`description` に、起動のときに付けるオプションが書いてあれば、それに従う。
 
 動かす場所は、`description` が選択肢を示していても、いつも `--no-worktree`（いまの作業ツリー）にする。横の作業ツリーを作ると、対象のリポジトリにブランチができる。
 
