@@ -7,5 +7,5 @@ fix__run: { status: done, reason: "", findings: [{ path: a.ts, place: edge, weig
 fixture:
   expect: completed
   inputs: { gate: "true" }
-  reached: [guard-before, gate-before, collect, fix__assemble, fix__run, count, gate, guard, report]
+  reached: [guard-before, collect, fix__assemble, fix__run, count, gate, guard, report]
 exec-code: true

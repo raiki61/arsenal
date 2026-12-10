@@ -1,5 +1,5 @@
 # ワークフロー「簡素化を繰り返す」。変更に簡素化の道具をかけて、採った指摘を直すのを繰り返す。対象のリポジトリの作業ツリーを書き換える。
-# 始めに、守る所の状態を取り、検査が直す前から通るかを確かめる。1 回 = 差分を集める → 直す → 対象のリポジトリの検査（ゲート）→ 守る所の確かめ。回ごとに差分を集め直し、直すステップは新しい会話で始まる。前の回の経緯は渡さない（開発ルール 3.2）。
+# 始めに、守る所の状態を取る。直す前の検査は置かない（持ち主の判断。前から通らないリポジトリでは、1 回分直してから止まる）。1 回 = 差分を集める → 直す → 対象のリポジトリの検査（ゲート）→ 守る所の確かめ。回ごとに差分を集め直し、直すステップは新しい会話で始まる。前の回の経緯は渡さない（開発ルール 3.2）。
 # 止めるのは、変更の中心に当たった実のある指摘を、その回に 1 つも直さなかった回である（オーナーの判断と、窓口の決定）。指摘がささいな物だけの回、実のある指摘が端にしか無い回、
 #   中心の実のある指摘を道具が直さないと決めた回が、これに当たる。直さないと決めた指摘を数えると、同じ指摘で回がまわり続けた（実機で、3 回目は 2 件のうち直したのは 1 件）。
 #   直さずに残った実のある指摘は、結果の left に並べる。前の回の指摘の場所と比べるスクリプトを置く形より軽いので、こちらを採った。
@@ -17,13 +17,13 @@ name: simplify-loop
 description: >-
   Simplifies the change on the current branch by editing the files in your working tree, and leaves the edits uncommitted for you to review.
   Use it when asked to simplify the change with arsenal until little is left (for example 「arsenal で、この変更を簡素化して」), or when simplify-loop is named.
-  Your repository's checks run before the first round and after each round. Each round, Claude Code's bundled simplify skill reviews the change and fixes what it agrees with.
+  Your repository's checks run after each round. Each round, Claude Code's bundled simplify skill reviews the change and fixes what it agrees with.
   It stops when a round fixes nothing that matters in the main logic of the change (only cosmetic problems, real problems only in tests, docs and other surrounding code,
   or real problems the skill chose not to fix), or after 3 rounds.
   Returns, for each round, the problems found (file, whether it is in the main logic or around it, whether it matters or is cosmetic, and what it says) and what was fixed,
   the real problems left unfixed, and why it stopped: trivial (no real problem in the last round), declined (real problems in the main logic left unfixed),
   edge (real problems only around the main logic) or limit (3 rounds ran out).
-  The run fails, leaving the fixes made so far in the working tree, when the checks fail (before the first round as well),
+  The run fails, leaving the fixes made so far in the working tree, when the checks fail (including checks that failed before the run),
   when the simplify skill cannot be called, or, on arsenal itself, when files that people maintain were changed.
   Run it with --no-worktree, so that the fixes land in the working tree you are on, and pass the command that runs your repository's checks with --input gate='<command>'.
   Ask the user for that command when the repository's own documents do not say it; do not guess it.
@@ -47,16 +47,8 @@ nodes:
       properties: { state: { type: string }, paths: { type: string }, marker: { type: string } }
       required: [state, paths, marker]
 
-  # 検査が、直す前から通るかを確かめる。前から通らないのに直しの回を始めると、費用を使ってから、直しのせいに見える失敗になるため。
-  - id: gate-before
-    script: gate
-    runtime: bun
-    depends_on: [guard-before]
-    with: { command: $INPUTS.gate }
-    output_format: { type: object, properties: { command: { type: string } }, required: [command] }
-
   - id: rounds
-    depends_on: [guard-before, gate-before]
+    depends_on: [guard-before]
     loop_group:
       # 上限は、上の止める訳がどちらも出ないときの保険である。3 回にした訳: 1 回目で採った指摘を直し、2 回目で直しが新しく生んだ指摘を直し、3 回目で収まったかを見る。
       # 3 回目でも中心に実のある指摘が出るなら、同じ所を言い換えて直し続けている見込みが高く、回を足すより人が見るほうが早い。上限で止まった回数が積もったら見直す。
