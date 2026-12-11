@@ -406,7 +406,7 @@ Claude Code への依存（AI のアダプター）は、ワークフローと�
     recommendation: { option: plan-a, why: "影響が小さい" }
 ```
 
-質問を取る、答えるコマンドの打ち方は、README の「使い方」と共通の手順（`skills/run-workflow/SKILL.md`）にある。
+質問を取る、答えるコマンドの打ち方は、README の「会話を使わずに動かす」と共通の手順（`skills/run-workflow/SKILL.md`）にある。
 
 - **一時停止**: 実行は一時停止の状態になり、プロセスは終了する。待機中に動いているプロセスはない。待機に期限はなく、状態は Archon が保持する。
 - **質問の取得**: 未回答の質問を、選択肢と推奨案つきの JSON で取得できる（`workflow attention`）。
@@ -424,12 +424,12 @@ Claude Code への依存（AI のアダプター）は、ワークフローと�
 
 arsenal のワークフローは、起動スクリプト（`engine/launch/arsenal.ts`）を通した Archon の CLI だけで使える。呼び出し元は、作業の対象のリポジトリの中で、起動スクリプトを実行する。arsenal の場所は、clone か、Claude Code のプラグインとして入った場所のどちらでもよい。対象のリポジトリに、arsenal を入れる必要はない。Archon に渡すオプション（`--workflow-source` と `--config`）は、起動スクリプトが足すので、呼び出し元は書かない（2.8）。呼び出し元が人でも、他のツールでも、手順は同じである。
 
-起動、待つ、結果を取るコマンドは、README の「使い方」と、会話から使う共通の手順（`skills/run-workflow/SKILL.md`）にある。質問に答える手順（`workflow attention` と `workflow respond`）と、実行の再生を書き出すコマンド（`engine/replay/replay.ts`）も、同じ 2 か所にある。人向けと会話の AI 向けで 2 か所に置くので、片方を直したら、もう片方も直す。待つコマンドは、完了するか、質問で一時停止すると戻る（Archon の文書 `reference/cli.md` の `workflow wait`）。
+起動、待つ、結果を取るコマンドは、README の「会話を使わずに動かす」（再生は「実行を再生する」）と、会話から使う共通の手順（`skills/run-workflow/SKILL.md`）にある。質問に答える手順（`workflow attention` と `workflow respond`）と、実行の再生を書き出すコマンド（`engine/replay/replay.ts`）も、同じ 2 か所にある。人向けと会話の AI 向けで 2 か所に置くので、片方を直したら、もう片方も直す。待つコマンドは、完了するか、質問で一時停止すると戻る（Archon の文書 `reference/cli.md` の `workflow wait`）。
 
 - 結果を返すワークフローは、`returns:` を宣言する。宣言が無いと、結果の値は空になる（Archon の文書 `reference/workflow-language.md`）。
 - 認証が無い場合は、AI のノードの前に、終了コード 1 で失敗する（検証 12）。
 - 対象のリポジトリの側で、ワークツリーが残る場合がある（コミットしていない変更がある、対象のリポジトリにリモートが無い）。その片付けは、呼び出し元が行う（Archon の文書 `guides/worktrees.md`）。
-- 成否は、結果の JSON の `status` で見る（見方は README の「使い方」とスキル）。終了コードで判定しないのは、ワークフローが宣言した結果が失敗でも、終了コードが 0 になるためである（Archon の文書 `reference/cli.md`）。
+- 成否は、結果の JSON の `status` で見る（見方は README の「会話を使わずに動かす」とスキル）。終了コードで判定しないのは、ワークフローが宣言した結果が失敗でも、終了コードが 0 になるためである（Archon の文書 `reference/cli.md`）。
 - ワークフローは、外へ出す操作をしない（開発ルール 3.5）。
 - 依存の方向は、呼び出し元から arsenal への一方向とする。ワークフローは、呼び出し元のツールを呼ばない。呼び出し元ごとの専用のコードは、arsenal に置かない。
 - 依頼の受付、通知、どの端末から回答するか、同じ依頼を二重に実行しないための制御は、呼び出し元の担当とし、arsenal の設計の対象外とする。

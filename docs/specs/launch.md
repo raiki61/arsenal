@@ -48,7 +48,7 @@
 
 - 場所を変えるための環境変数やオプションは、作らない。リポジトリの中には置かない。
 - Archon のホームは、実行ごとには作らない。すべての実行が、同じフォルダを使う。同じフォルダを使って、2 つの実行を同時に動かしても、記録は実行ごとに分かれ、混ざらなかった（検証 10）。
-- Archon のホームには、初回に、Claude 用のプロバイダーの導入と、既定のアシスタントの指定が要る（Archon の文書 `reference/cli.md` の `provider add`）。既定のアシスタントは、`engine/launch/archon-config.yaml` の `assistant: claude` を設定に入れて渡すので、手順は、プロバイダーの導入の 1 つだけ残る（打ち方は README の「使い方」）。フォルダは、Archon が自分で作る。
+- Archon のホームには、初回に、Claude 用のプロバイダーの導入と、既定のアシスタントの指定が要る（Archon の文書 `reference/cli.md` の `provider add`）。既定のアシスタントは、`engine/launch/archon-config.yaml` の `assistant: claude` を設定に入れて渡すので、手順は、プロバイダーの導入の 1 つだけ残る（打ち方は README の「会話を使わずに動かす」）。フォルダは、Archon が自分で作る。
 - Claude Code の設定フォルダ（`CLAUDE_CONFIG_DIR`）は、向け直さない。呼び出し元の値のまま渡す（無ければ、Claude Code の既定の場所になる）。
   - そのため、AI のノードの会話の記録は、呼び出し元の設定フォルダに入る。消えるのは、Claude Code の既定（`cleanupPeriodDays`、30 日）による。Archon の実行の成果物は、Archon の既定（14 日。方式設計書の 1.2）で消える。消す仕組みは、作らない。
 - ホームディレクトリそのものも、向け直さない。
