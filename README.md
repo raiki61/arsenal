@@ -94,9 +94,9 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 - 書き換える物:
   - 起動スクリプトが書くのは `~/.arsenal/` の下だけである。ワークフローは、push、PR の作成、コメントの投稿をしない。
   - 対象のファイルを書き換えるのは、定義の `description` に書き換えると書いた物だけで、commit せずに残す。取り込むかは、使う人が決める。
-- 読むだけでない所（守られない物と訳は、[方式設計書の 8.2](docs/design.md#82-書き込みとコマンドの守り) と、`compare-world` の定義〔[`arsenal/weapons/compare-world.yaml`](arsenal/weapons/compare-world.yaml)〕の頭）:
+- 読むだけでない所（守られない物と訳は、[方式設計書の 8.2](docs/design.md#82-書き込みとコマンドの守り) と、`design-review` と `compare-world` の定義〔[`arsenal/weapons/design-review.yaml`](arsenal/weapons/design-review.yaml)、[`arsenal/weapons/compare-world.yaml`](arsenal/weapons/compare-world.yaml)〕の頭）:
   - `deep-review` のセキュリティの目は、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく。
-  - `design-review` では、UX の役が書いた操作（押す、キーを送るなど）が、渡したページの上で実際に動く。押した先の通信は止めないので、押すとデータが変わるページは渡さない。
+  - `design-review` では、UX の役が書いた操作（押す、キーを送るなど）が、渡したページの上で実際に動く。ページの通信は止めないので、押すとデータが変わるページは渡さない（外へ出る物の一覧は、上の括弧の定義の頭）。
   - `compare-world` は、外のサービスに問い合わせる。リポジトリと差分は渡さないが、変更が作る仕組みを言い直した一般の問題と、対象の依存の名前と版は届く（外へ出る物の一覧は、上の括弧の定義の頭）。公開していないリポジトリにかけるかは、使う人が決める。
 - 新しい版に上げる: `claude plugin update arsenal@raiki61` を打つ（自動では上がらない）。Archon の版が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で入れ直す。前に `arsenal@arsenal`（このリポジトリを直に指す一覧）から入れたなら、`claude plugin uninstall arsenal@arsenal` で外す（両方あると、同じ名前のプラグインが 2 つ読まれる）。
 
