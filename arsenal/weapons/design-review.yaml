@@ -1,6 +1,14 @@
 # 画面を撮り、立場の違う目に講評させ、同じ問題を束ね、直す物と終わりかを決める（1 回分）。ファイルは書き換えない。
 # UX の目は、動かす場面を決めるステップ（ux-scenes）と、撮った画像を講評するステップ（ux-designer）に分け、間で撮るスクリプトがページを動かす（AI にコマンドを打たせない。方式設計書の「書き込みとコマンドの守り」）。
 # 指摘ごとの重さは目が決め、まとまりの重さ（一番重い指摘の重さ）、言った目の数、直す物、終わりかは、スクリプトが決める（開発ルールの「合否は、AI の外にある基準で判定する」）。
+# 外へ問い合わせるツール（web の検索と取得）は、どのステップにも渡さない（方式設計書の「設計の考え方」の柱の下の小さな決まり。外へ出る物の一覧をここに置く決めも、同じ所にある）。
+# 外へ出る物の一覧（正本）:
+#   - 撮る（shoot、shoot-ux。撮るスクリプト shoot）: 使う人の機械のブラウザが、渡した見る物を開き、場面ごとの JavaScript（場面の run）をページの中で動かす。URL なら、その宛先へ取りに行く。ページが読み込む物（スクリプト、画像、字体など）と、ページのスクリプトや場面の run が送る通信（押した先の送信を含む）は、止めずに出る。宛先は、ページと run が決める。ブラウザの開き方（何を持ち越さないか）は、撮るスクリプトの頭のコメントにある。
+#   - 場面の run を書くのは、shoot では使う人（--input scenes）、shoot-ux では UX の場面を決めるステップ（ux-scenes）である。
+# 守られない物:
+#   - ページの通信を止めないので、押すとデータが変わるページでは、実際に変わる（方式設計書の「書き込みとコマンドの守り」。使う人への注意は README）。
+#   - 場面を決めるステップは、画像と、見る物がファイルならその中身を読み、読むツール（Read）は渡したファイルの外も読める。ページの中の字がそのステップを操ると、読んだ物を run に入れて、ページから外へ送らせうる。止める仕組みは無い（同じ所の、ページの中の字が AI の書くコードを操る余地。使う人への注意は README）。
+#   - ブラウザそのものが出す通信（更新の確かめなど）は、確かめていない。
 name: design-review
 description: >-
   Reviews how a screen looks: takes screenshots of an HTML page or URL in the given scenes, has four lenses
@@ -10,7 +18,7 @@ description: >-
   Use it when asked to review how a screen looks with arsenal (for example 「arsenal で、この画面を講評して」), or when design-review is named.
 
   Done when no blocker or high is left, every lens reported that it saw every image, and every scene's JavaScript ran without error.
-  Changes no file, but runs AI-written JavaScript in the page without blocking the page's network requests. Needs a Chrome-family browser on PATH.
+  Changes no file, but runs AI-written JavaScript in the page without blocking the page's network requests (the full list of what goes out is in the comments at the head of arsenal/weapons/design-review.yaml). Needs a Chrome-family browser on PATH.
   Pass --input page=<absolute path of an HTML file, or a URL> and --input scenes=<absolute path of a JSON file, each scene with its own name:
   {"scenes": [{"name": "top", "width": 1500, "height": 950, "run": "optional body of an async JavaScript function run after the page loads"}]}>.
   Ask the user the width they usually view the screen at and include a scene at that width; other widths alone miss what breaks there.
