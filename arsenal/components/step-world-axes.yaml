@@ -1,0 +1,58 @@
+# ステップ「違いを軸で束ねる」。変更と世の中の違いを、世の中の側の軸で束ね、変更が選んだ考え方に照らして、軸ごとに、欠けているか省いてよいかを決める。
+name: step-world-axes
+description: One step that groups the places where a change differs from the world along axes on the world's side, and decides for each axis whether the change's way of thinking needs what it lacks there or makes it fine to leave out. No tools.
+inputs:
+  input:
+    { description: "The way of thinking the change chose (empty when none is written), the purpose of the change, and the places where it differs from the world, each with its id, under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/weigher]
+      prompt: [instructions/world-axes]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@weigh"
+    # 渡された文だけで決めるので、ツールを渡さない。
+    allowed_tools: []
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # 違いは番号で指させる。どの違いもちょうど 1 つの軸に入ったかは、数えずに済む形で、後ろのスクリプトが確かめる（開発ルール 5.2）。文の欄は 1 行に縛る（開発ルール 2.2）。
+    output_format:
+      type: object
+      properties:
+        axes:
+          type: array
+          description: "One entry per axis. Every difference given is in exactly one axis."
+          items:
+            type: object
+            properties:
+              axis: { type: string, pattern: "^[^\\n]*$", description: "The axis on the world's side, as a choice between two or more ways, in one English line." }
+              change_side: { type: string, pattern: "^[^\\n]*$", description: "Where the change stands on the axis, in one English line." }
+              world_side: { type: string, pattern: "^[^\\n]*$", description: "Where the counterparts stand on the axis, in one English line." }
+              verdict:
+                type: string
+                enum: [lacking, omittable, unjudged]
+                description: "lacking: 欠けている (the way of thinking needs what the world side has and the change lacks it); omittable: 省いてよい (the way of thinking makes it fine to leave out, or the axis does not bear on it); unjudged: 決めない (only when no way of thinking is given)."
+              why:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "For lacking, what is needed and missing and which part of the way of thinking needs it; for omittable, which part of the way of thinking makes it fine, or why the axis does not bear on it; for unjudged, empty. One English sentence."
+              differs: { type: array, description: "The ids of the differences in this axis.", items: { type: string } }
+            required: [axis, change_side, world_side, verdict, why, differs]
+      required: [axes]

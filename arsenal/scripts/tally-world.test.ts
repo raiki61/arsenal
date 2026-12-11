@@ -45,6 +45,7 @@ test("違う組を、仕組み、相手、世の中の解き方、問い直し�
   const { out } = run([item("R1", "differs", "The request does X; nR1 does Y. Choose Y unless Z."), item("R2", "none"), item("R3", "same")]);
   expect(out.differs).toEqual([
     {
+      id: "d1",
       n: 1,
       mechanism: "mechanism text 1",
       level: "line",
@@ -58,6 +59,7 @@ test("違う組を、仕組み、相手、世の中の解き方、問い直し�
       sources: ["https://e.example.org/R1"],
     },
   ]);
+  expect(out.elsewhere).toEqual([]);
   expect([out.same, out.none]).toEqual([1, 1]);
   expect(out.none_by).toEqual({ no_means: 0, not_found: 1, untouched: 0 });
   expect(out.missing).toEqual([
@@ -105,6 +107,14 @@ test("別の行の手段から生まれる問題の行（origin）は、見つ�
   expect(out.invalid).toEqual([{ class: "c1", row: "R1", n: 1, why: "verdict none does not fit (the line has means and the row found something)" }]);
   expect(out.none).toBe(1);
   expect(out.none_by).toEqual({ no_means: 0, not_found: 0, untouched: 1 });
+});
+
+test("別の部品の仕事を受け持つ相手の組（elsewhere）は、違うにも同じにも数えずに訳と一緒に返し、何も見つけていない行には許さない", () => {
+  const out = run([item("R1", "elsewhere"), item("R2", "elsewhere"), item("R3", "differs", "The request does X; nR3 does Y. Choose Y unless Z.")]).out;
+  expect(out.elsewhere).toEqual([{ n: 1, mechanism: "mechanism text 1", class: "c1", against: { kind: "product", name: "nR1", version: "" }, layer: "architecture", why: "w" }]);
+  expect(out.differs.map((d: { id: string }) => d.id)).toEqual(["d1"]);
+  expect(out.invalid).toEqual([{ class: "c1", row: "R2", n: 1, why: "verdict elsewhere does not fit (none when the line has no means or the row found nothing)" }]);
+  expect([out.same, out.none]).toEqual([0, 0]);
 });
 
 test("比べた組が 1 つも無ければ、組ごとの訳を付けて失敗する", () => {

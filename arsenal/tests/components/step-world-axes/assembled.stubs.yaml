@@ -1,0 +1,9 @@
+# 組み立てのコードを実際に動かし、手順の部品の文（ただ 1 つの部品なので、プロンプトの頭）が AI のノードのプロンプトに届く。AI のノードだけを差し替える。
+run: { axes: [{ axis: "stub axis", change_side: "stub change side", world_side: "stub world side", verdict: lacking, why: "stub why", differs: [d1] }] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input" }
+  resolved-text-contains:
+    run: "# 世の中との違いを軸で束ねる手順\n"
+exec-code: true

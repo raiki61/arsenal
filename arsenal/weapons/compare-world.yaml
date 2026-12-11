@@ -1,4 +1,4 @@
-# ワークフロー「世の中の解き方と比べる」。変更が作る仕組みごとに、依存、同じ種類の製品、標準がその種類の問題をどう解いているかを探し、変更の解き方と層ごとに比べる。対象のリポジトリは読むだけで、書き換えない。
+# ワークフロー「世の中の解き方と比べる」。変更が作る仕組みごとに、依存、同じ種類の製品、標準がその種類の問題をどう解いているかを探し、変更の解き方と層ごとに比べ、違いを世の中の側の軸で束ねて、変更の考え方に欠けている軸を先頭に返す。対象のリポジトリは読むだけで、書き換えない。
 # 入力は作業ツリーの変更と、目的の文書のパスだけで、単独で起動できる（開発ルール 3.4）。外へ出す操作はしない（開発ルール 3.5）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
 # 守る性質は 2 つで、どちらも AI の申告でなく、形とスクリプトで守る。何をどこで守るかと、外へ出る物の一覧の正本は、方式設計書の 5.3 で、各スクリプトの約束は、その頭のコメントにある。
 #   - 解き方を前提にしない言い直し（restate の繰り返し）。
@@ -11,12 +11,16 @@ description: >-
   Compares the way the change on the current branch solves its problems with how the world solves them:
   names each mechanism the change builds, restates it as a problem class without the change's own means (checked by a script and by a second model),
   searches the web for how its dependencies, products of the same kind and standards solve that class, fetches every cited page again to check the excerpts word for word,
-  and compares the change's means with each of them at the layer they speak to (who does what, what crosses a boundary, how one part works inside).
+  compares the change's means with each of them at the layer they speak to (who does what, what crosses a boundary, how one part works inside),
+  leaving out counterparts whose practice is the work of a different part than the one the change builds,
+  and groups the differences along axes on the world's side, judged against the way of thinking the change states in its reasons.
   Use it when asked to compare a change with how others solve the same problem with arsenal (for example 「arsenal で、この変更を世の中の解き方と比べて」), or when compare-world is named.
 
   Changes no file, but sends search queries and page fetches to outside services: the restated problem classes and queries, and the names, versions and ecosystems of the target's dependencies; the repository and the diff are not given to the searcher (the full list is in docs/design.md 5.3).
-  Returns, as JSON, every place where the change differs from the world (which mechanism, against what, the world's practice, a challenge to the change, and the sources),
-  the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons.
+  Returns, as JSON, first the axes where the way of thinking needs what the change lacks, then the axes it makes fine to leave out (folded, with the reason),
+  and then every place where the change differs from the world (which mechanism, against what, the world's practice, a challenge to the change, and the sources),
+  the pairs left out as the work of a different part, the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons.
+  When the purpose document and the change write no reason for their way of thinking, the axes are returned unjudged.
   Run it with --no-worktree or --from <branch>.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
@@ -25,7 +29,7 @@ inputs:
   purpose:
     default: ""
     description: "Absolute path of a document that states the purpose of the change, such as the pull request description or the plan. Empty when there is none."
-returns: tally
+returns: fold
 nodes:
   - id: collect
     script: collect
@@ -234,10 +238,15 @@ nodes:
   - id: compare
     # 探す段と分ける訳: 外へ出る問い合わせをする役（探す役）に、依頼の手段を見せないため（方式設計書の 5.3）。比べる役には、相手の行を、抜き書きを外し、照合の結果を basis（web か knowledge）にして渡す。
     # 組の漏れと判定の当てはまり（比べる物が無いときだけ none）は、後の tally-world が確かめる（開発ルール 5.2）。
+    # 依頼の行の仕組みの文も渡す。相手の行が、仕組みと同じ部品の仕事を受け持つかを決める材料にするため。比べる役は外へ問い合わせないので、対象の名前を含んでもよい。
+    # 変更の考え方は渡さない。手段を好意的に読み替えずに比べさせ、考え方に照らすのは、後の axes だけにする。
     include: step-world-compare
-    depends_on: [pair]
+    depends_on: [mark-names, pair]
     with:
       input: |
+        ## 依頼の行
+        $mark-names.output.lines
+
         ## 問題の種類と、比べる行
         $pair.output.compare
 
@@ -253,7 +262,8 @@ nodes:
       restated: $restate.output
       checked: $recheck.output
       deps: $list-deps.output
-    output_format:
+    # 形は、fold が tally の欄でそのまま返すので、参照（&tallied）で 1 つを 2 か所から引く。
+    output_format: &tallied
       type: object
       properties:
         purpose: { type: string, description: "The purpose of the change as the step that named the mechanisms wrote it." }
@@ -264,6 +274,7 @@ nodes:
           items:
             type: object
             properties:
+              id: { type: string, description: "The id of the difference (d1, d2, ...), as the axes name it." }
               n: { type: integer, description: "The number of the request line (mechanism)." }
               mechanism: { type: string, description: "The mechanism the change builds, with the premise it compensates for." }
               level: { type: string, enum: [line, origin], description: "line, or origin when the line is compared in the class of the line whose means gives rise to its problem." }
@@ -276,7 +287,21 @@ nodes:
               why: { type: string }
               basis: { type: string, enum: [web, knowledge], description: "web when an excerpt was confirmed by fetching the page again; knowledge otherwise." }
               sources: { type: array, items: { type: string } }
-            required: [n, mechanism, level, class, against, layer, practice, challenge, why, basis, sources]
+            required: [id, n, mechanism, level, class, against, layer, practice, challenge, why, basis, sources]
+        elsewhere:
+          type: array
+          description: "Every pair not compared because the counterpart's practice is the work of a different part than the one the mechanism takes on, with the reason."
+          items:
+            type: object
+            properties:
+              n: { type: integer }
+              mechanism: { type: string }
+              class: { type: string }
+              against:
+                { type: object, properties: { kind: { type: string, enum: [dependency, product, standard] }, name: { type: string }, version: { type: string } }, required: [kind, name, version] }
+              layer: { type: string, enum: [architecture, contract, implementation] }
+              why: { type: string }
+            required: [n, mechanism, class, against, layer, why]
         same: { type: integer }
         same_by:
           type: object
@@ -306,4 +331,72 @@ nodes:
               items: { type: object, properties: { excerpt: { type: string }, state: { type: string, enum: [dropped, unchecked] }, why: { type: string } }, required: [excerpt, state, why] }
           required: [kept, dropped, unchecked, reasons]
         notes: { type: array, items: { type: string } }
-      required: [purpose, purpose_read, differs, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes]
+      required: [purpose, purpose_read, differs, elsewhere, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes]
+
+  - id: axes
+    # 違いを比べた段と分ける訳: 比べる役には考え方を見せずに比べさせ、考え方に照らして決めるのは、別の会話のここだけにする（開発ルール 3.1 の 2）。1 つずつの組の判定のままでは、複数の組にまたがる同じ欠けがまとまらなかった（issue #127）。
+    # 考え方は、仕組みを書き出す段が、違いを見る前に、書かれた理由だけから書いた物を渡す。違いを見た後に書かせると、違いを省いてよいと言うための考え方になりうるため。
+    include: step-world-axes
+    depends_on: [outline, mark-names, tally]
+    with:
+      input: |
+        ## 考え方
+        $outline.output.stance
+
+        ## 目的
+        $mark-names.output.purpose
+
+        ## 違い
+        $tally.output.differs
+
+  - id: fold
+    # 軸を、違いの番号と考え方に当てて確かめ、欠けている軸を先頭に並べる（開発ルール 5.2）。
+    script: fold-axes
+    runtime: bun
+    depends_on: [outline, tally, axes]
+    with: { tallied: $tally.output, axes: $axes.output, stance: $outline.output.stance }
+    output_format:
+      type: object
+      properties:
+        stance:
+          { type: string, description: "The way of thinking the change chose, from the reasons written in the purpose document or the change. Empty when none is written; then no axis is judged." }
+        lacking:
+          type: array
+          description: "The axes on the world's side where the way of thinking needs what the change lacks, most damaging first."
+          items: &axis
+            type: object
+            properties:
+              axis: { type: string }
+              change_side: { type: string }
+              world_side: { type: string }
+              verdict: { type: string, enum: [lacking, omittable, unjudged] }
+              why: { type: string }
+              differs: { type: array, description: "The ids of the differences (tally.differs) in this axis.", items: { type: string } }
+            required: [axis, change_side, world_side, verdict, why, differs]
+        unjudged: { type: array, description: "The axes left unjudged because no way of thinking is written.", items: *axis }
+        omittable:
+          type: array
+          description: "The axes the way of thinking makes fine to leave out, folded to the reason and the ids."
+          items: { type: object, properties: { axis: { type: string }, why: { type: string }, differs: { type: array, items: { type: string } } }, required: [axis, why, differs] }
+        misjudged:
+          type: array
+          description: "Axes whose verdict does not fit the way of thinking or that lack a reason, with the problem; in no other list."
+          items:
+            type: object
+            properties:
+              axis: { type: string }
+              change_side: { type: string }
+              world_side: { type: string }
+              verdict: { type: string }
+              why: { type: string }
+              differs: { type: array, items: { type: string } }
+              problem: { type: string }
+            required: [axis, change_side, world_side, verdict, why, differs, problem]
+        unbundled:
+          {
+            type: array,
+            description: "Differences not in exactly one axis, and ids naming no difference, with why.",
+            items: { type: object, properties: { id: { type: string }, why: { type: string } }, required: [id, why] },
+          }
+        tally: *tallied
+      required: [stance, lacking, unjudged, omittable, misjudged, unbundled, tally]
