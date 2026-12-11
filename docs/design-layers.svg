@@ -54,7 +54,7 @@
   <rect class="place" x="374" y="188" width="350" height="216" rx="8"/>
   <text class="place-t h" x="388" y="210">置き場（人が保守する。使うほど貯まる）</text>
   <rect class="place" x="388" y="222" width="96" height="30" rx="5"/>
-  <text class="place-t" x="406" y="242">フィクスチャ</text>
+  <text class="place-t" x="400" y="242">フィクスチャ</text>
   <rect class="place" x="388" y="262" width="96" height="34" rx="5"/>
   <text class="place-t" x="398" y="284">ワークフロー</text>
   <rect class="place" x="510" y="262" width="80" height="34" rx="5"/>
