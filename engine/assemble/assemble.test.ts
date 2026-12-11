@@ -13,6 +13,7 @@ const MATERIALS: Record<string, string> = {
   "personas/a": "# 役 A\n",
   "policies/b": "方針 B。$INPUTS.input と $run.output と {{x}} は、ただの字である。\n",
   "instructions/c": "手順 C\n",
+  "knowledge/d": "<!-- 頭の書き添え -->\n知識 D\n<!--\n複数行の書き添え\n-->\n\n<!-- 出所: 題（<https://example.com/>） -->\n",
 };
 
 beforeEach(() => {
@@ -49,6 +50,10 @@ test("部品ごとの範囲（parts）は、順につなぐと、返す文と同
   expect(list).toEqual([{ path: "instructions/c", text: MATERIALS["instructions/c"] ?? "" }, { text: "\n" }, { path: "policies/b", text: MATERIALS["policies/b"] ?? "" }]);
   const r = assemble({ SYSTEM: [], PROMPT: ["instructions/c", "policies/b"] });
   expect(JSON.parse(r.stdout).prompt).toBe(list.map((part) => part.text).join(""));
+});
+
+test("部品の中の Markdown のコメントは、前の空行ごと取り除いて渡す", () => {
+  expect(JSON.parse(assemble({ SYSTEM: [], PROMPT: ["knowledge/d"] }).stdout).prompt).toBe("\n知識 D\n");
 });
 
 test("空の並びは、空の文字列になる", () => {

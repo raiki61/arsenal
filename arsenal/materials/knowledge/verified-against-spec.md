@@ -2,4 +2,4 @@
 
 形式検証で証明した成果物が正しいのは、渡した仕様に照らしてだけである。仕様が制約不足（振る舞いを変えた実装も満たす）か空虚（ほとんど何も縛らない）なら、検証器が受け入れても、使う人の実際の意図を満たさないコードになりうる。Lean4Commit0 は、仕様の悪さを実行で探す。参照実装の入出力が仕様を満たすかで、満たす実装の無い仕様（充足不能）を見つけ、参照実装に振る舞いを変える変異を入れてもまだ仕様を満たすかで、制約不足を見つける。この選別を通しても、参照のテストが動かさない使い方に対しては、仕様がわずかに制約不足のまま残りうる。
 
-出所: P³: Joint Program-and-Proof Planning for Verified Code Generation（<https://arxiv.org/abs/2608.09277>）
+<!-- 出所: P³: Joint Program-and-Proof Planning for Verified Code Generation（<https://arxiv.org/abs/2608.09277>） -->
