@@ -1,6 +1,6 @@
 # 組み立てのコードを実際に動かし、部品（知識、方針、手順）の文が AI のノードのプロンプトに届く。見出しの確かめは、先頭の知識と、続きの問いの手順で代表させる。AI のノードだけを差し替える。入力が届くことは、ワークフローのフィクスチャで確かめる。
-run: { purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
-followup: { purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+run: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+followup: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
 fixture:
   expect: completed
   reached: [assemble, run, followup]
