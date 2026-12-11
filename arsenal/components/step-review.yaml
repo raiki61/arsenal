@@ -8,9 +8,11 @@ nodes:
   - id: assemble
     script: assemble
     runtime: bun
+    # 直し残しの知識と、古い名前でリポジトリ全体を探す手順を並べる。フォルダを動かす変更で図の札が、章を移す変更で別の文書の案内が、
+    # 変更が触っていないファイルに古い名前のまま残り、差分だけを読むレビューで見つからなかったため。字の参照の全部を見る検査が入ったら外す。
     with:
       system: [personas/reviewer]
-      prompt: [policies/review, instructions/read-rules, instructions/review]
+      prompt: [knowledge/stale-references, policies/review, instructions/read-rules, instructions/review]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -55,7 +57,7 @@ nodes:
               excerpt:
                 type: string
                 pattern: "^[^\\n]*$"
-                description: "One line copied as is from the changed file, to find the place by search. No line number. Omit for something missing, such as a test."
+                description: "One line copied as is from the file at path, to find the place by search. No line number. Omit for something missing, such as a test."
               problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
               reason:
                 type: string
