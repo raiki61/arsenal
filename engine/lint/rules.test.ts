@@ -24,25 +24,25 @@ function checkTree(files: Record<string, string>): string[] {
 // 例。file に text を置くと、errors のとおりに報告される。見落としが見つかったら、テストを足さずに、ここに例を足す。
 type Example = { file: string; text: string; errors: string[] };
 const cases: Example[] = [
-  { file: "materials/bad.sh", text: "# コード\n", errors: ["materials/bad.sh: error[content-is-not-code]"] },
+  { file: "arsenal/materials/bad.sh", text: "# コード\n", errors: ["arsenal/materials/bad.sh: error[content-is-not-code]"] },
   { file: "engine/bad.sh", text: "# TypeScript 以外\n", errors: ["engine/bad.sh: error[code-is-typescript]"] },
   { file: "engine/launch/arsenal.test.ts", text: "export {};\n", errors: [] },
   // 通る例（直し方で置いてよいと約束した物）: 再生のページの殻
   { file: "engine/replay/template/style.css", text: "a { color: red; }\n", errors: [] },
-  { file: "scripts/pkg.ts", text: 'import { z } from "zod";\n', errors: ['scripts/pkg.ts:1（from "）: error[script-node-no-packages]'] },
+  { file: "arsenal/scripts/pkg.ts", text: 'import { z } from "zod";\n', errors: ['arsenal/scripts/pkg.ts:1（from "）: error[script-node-no-packages]'] },
   // 見落とした書き方（展開すると、スクリプトの置き場の外は写らない）
   { file: "engine/assemble/up.ts", text: 'import { b } from "./../b";\n', errors: ['engine/assemble/up.ts:1（from "）: error[script-node-no-packages]'] },
   // 通る例（直し方で使ってよいと約束した書き方）: 標準の機能、同じフォルダのファイル、Archon が渡す物
-  { file: "scripts/ok.ts", text: 'import { join } from "node:path";\nimport { a } from "./a";\nimport { input } from "archon:script";\n', errors: [] },
-  { file: "weapons/w-env.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["weapons/w-env.yaml:1（CLAUDE_CONFIG_DIR）: error[config-dir-not-set]"] },
+  { file: "arsenal/scripts/ok.ts", text: 'import { join } from "node:path";\nimport { a } from "./a";\nimport { input } from "archon:script";\n', errors: [] },
+  { file: "arsenal/weapons/w-env.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["arsenal/weapons/w-env.yaml:1（CLAUDE_CONFIG_DIR）: error[config-dir-not-set]"] },
   // 名指ししてはいけない物（上の例のワークフロー w-env）の名前を持つ。2 行目は、名前を含む別の語なので当たらない。
-  { file: "aliases.yaml", text: "aliases: { fast: {} }\n# w-envelope、xw-env\n# w-env から呼ぶ\n", errors: ["aliases.yaml:3（w-env）: error[naming-follows-direction]"] },
-  // 誤って失敗した書き方を直した例: 1 語のスクリプトの名前（上の例の scripts/ok.ts）と 1 語の別名（上の例の fast）が、コードのふつうの語に当たっていた
+  { file: "arsenal/aliases.yaml", text: "aliases: { fast: {} }\n# w-envelope、xw-env\n# w-env から呼ぶ\n", errors: ["arsenal/aliases.yaml:3（w-env）: error[naming-follows-direction]"] },
+  // 誤って失敗した書き方を直した例: 1 語のスクリプトの名前（上の例の arsenal/scripts/ok.ts）と 1 語の別名（上の例の fast）が、コードのふつうの語に当たっていた
   { file: "engine/ok-word.ts", text: "const fast = res.ok;\n", errors: [] },
   // 型から外れたステップ: ノードの名前が違う、無い部品を指す、context: fresh が無い、型に無いキー（JavaScript の組み込みの名前）がある、
   // 任意の欄の値が違う（スキルが並びでない）、札の形が出力の形の正本と違う。
   {
-    file: "components/step-bad.yaml",
+    file: "arsenal/components/step-bad.yaml",
     text: `name: step-bad
 description: d
 inputs: { input: { description: d } }
@@ -69,17 +69,17 @@ nodes:
     output_format: { type: object }
 `,
     errors: [
-      'components/step-bad.yaml（nodes.0.id: "assemble" でない（"build"））: error[step-has-the-shape]',
-      "components/step-bad.yaml（nodes.0.with.system.0: materials/personas/none.md が無い）: error[step-has-the-shape]",
-      "components/step-bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
-      "components/step-bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
-      'components/step-bad.yaml（nodes.1.skills: 並びでない（"some-skill"））: error[step-has-the-shape]',
-      'components/step-bad.yaml（nodes.1.output_format: output-types.yaml の "other" の形と同じでない）: error[output-matches-its-type]',
+      'arsenal/components/step-bad.yaml（nodes.0.id: "assemble" でない（"build"））: error[step-has-the-shape]',
+      "arsenal/components/step-bad.yaml（nodes.0.with.system.0: arsenal/materials/personas/none.md が無い）: error[step-has-the-shape]",
+      "arsenal/components/step-bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
+      "arsenal/components/step-bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
+      'arsenal/components/step-bad.yaml（nodes.1.skills: 並びでない（"some-skill"））: error[step-has-the-shape]',
+      'arsenal/components/step-bad.yaml（nodes.1.output_format: arsenal/output-types.yaml の "other" の形と同じでない）: error[output-matches-its-type]',
     ],
   },
   // 続きの問いを持つステップ: returns が followup でない、組み立ての with: に followup の並びが無い、続きのノードの値が run と違う（キャッシュが外れる）。
   {
-    file: "components/step-follow.yaml",
+    file: "arsenal/components/step-follow.yaml",
     text: `name: step-follow
 description: d
 inputs: { input: { description: d } }
@@ -113,24 +113,24 @@ nodes:
     output_format: { type: object, properties: { b: { type: string } } }
 `,
     errors: [
-      'components/step-follow.yaml（returns: "followup" でない（"run"））: error[step-has-the-shape]',
-      "components/step-follow.yaml（nodes.0.with.followup: 無い）: error[step-has-the-shape]",
-      "components/step-follow.yaml（nodes.2.output_format.properties.b: 型に無いキー）: error[step-has-the-shape]",
-      "components/step-follow.yaml（nodes.2.output_format.properties.a: 無い）: error[step-has-the-shape]",
+      'arsenal/components/step-follow.yaml（returns: "followup" でない（"run"））: error[step-has-the-shape]',
+      "arsenal/components/step-follow.yaml（nodes.0.with.followup: 無い）: error[step-has-the-shape]",
+      "arsenal/components/step-follow.yaml（nodes.2.output_format.properties.b: 型に無いキー）: error[step-has-the-shape]",
+      "arsenal/components/step-follow.yaml（nodes.2.output_format.properties.a: 無い）: error[step-has-the-shape]",
     ],
   },
-  { file: "output-types.yaml", text: "other: { type: object, properties: { x: { type: string } } }\n", errors: [] },
-  { file: "components/step-broken.yaml", text: "nodes: [\n", errors: ["components/step-broken.yaml: error[cannot-check]"] },
+  { file: "arsenal/output-types.yaml", text: "other: { type: object, properties: { x: { type: string } } }\n", errors: [] },
+  { file: "arsenal/components/step-broken.yaml", text: "nodes: [\n", errors: ["arsenal/components/step-broken.yaml: error[cannot-check]"] },
 ];
 // 表は、一時のリポジトリごとの組に分ける。上の例と同じリポジトリに置けない例は、別の組に置く。
-// 形の違う aliases.yaml（aliases: が対応表でない）: 別名を見る名指しの検査が、黙って通さずに、置き場ごとに止まる。上の例は、正しい aliases.yaml を使う。
+// 形の違う arsenal/aliases.yaml（aliases: が対応表でない）: 別名を見る名指しの検査が、黙って通さずに、置き場ごとに止まる。上の例は、正しい arsenal/aliases.yaml を使う。
 const trees: Example[][] = [
   cases,
   [
     {
-      file: "aliases.yaml",
+      file: "arsenal/aliases.yaml",
       text: "aliases: []\n",
-      errors: ["engine: error[cannot-check]", "weapons: error[cannot-check]", "scripts: error[cannot-check]", "materials: error[cannot-check]"],
+      errors: ["engine: error[cannot-check]", "arsenal/weapons: error[cannot-check]", "arsenal/scripts: error[cannot-check]", "arsenal/materials: error[cannot-check]"],
     },
   ],
 ];

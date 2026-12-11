@@ -1,6 +1,6 @@
 // 繰り返しの回ごとの出力（with: の rounds。INPUTS_ROUNDS）を、回の順に並べ、回ごとの数と、止まった訳を足して返す。
 // rounds は、Archon が札で集めた配列で、1 件が { loop: [{ iteration }], value } の形（Archon の文書 reference/workflow-language.md の「Binding every output of a type」）。
-// value の形は、根の output-types.yaml の札 simplify-round。止まった訳は、最後の回の指摘から決める: その回に直した中心の実のある指摘が残れば（回数の上限に届いた）limit、
+// value の形は、置き場の output-types.yaml の札 simplify-round。止まった訳は、最後の回の指摘から決める: その回に直した中心の実のある指摘が残れば（回数の上限に届いた）limit、
 // 実のある指摘が 0 なら trivial、中心の実のある指摘が直さずに残れば declined、端にだけ残れば edge。続けるかの決め方は、繰り返しを止める数え方と同じ物（finding.ts）を使う。
 // 最後の回の、直さずに残った実のある指摘は、left に並べる。道具を呼べなかった回があれば、指摘が 0 件に見え、収まったと読み違えるので、失敗させる。
 // 失敗の文には、全部の回の直した所を挙げる。直した所は作業ツリーに残るため。

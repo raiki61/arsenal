@@ -1,6 +1,6 @@
-# ステップ「欠陥の目」。ほかの人のプラグイン pr-review-toolkit のコマンド review-pr（欠陥の見直しの全体）を呼ぶ。
-name: step-defects
-description: One lens for defects. Calls the review-pr skill of pr-review-toolkit on the change and returns its findings. Reads only.
+# ステップ「型の設計の目」。pr-review-toolkit を名指しし、観点に合う役（type-design-analyzer）を AI が選んで動かす。
+name: step-type-design
+description: One lens for type design. Runs the type-design-analyzer agent of pr-review-toolkit on the change and returns its findings. Reads only.
 inputs:
   input: { description: "The change to look at, as the path of a file holding it as a unified diff." }
 returns: run
@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/reviewer]
-      prompt: [policies/lens, policies/tool, runtime-notes/call-lens-tool, instructions/defects]
+      prompt: [policies/lens, policies/tool, runtime-notes/call-lens-tool, instructions/type-design]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -22,9 +22,9 @@ nodes:
     context: fresh
     # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
     model: "@review"
+    # 役（サブエージェント）は、プラグインを名指しすると、Agent のツールで動かせる（検証 22）。どの役を動かすかは、手順の観点から AI が選ぶ（役の一覧と説明は、Agent のツールが見せる）。役の名前を部品に書かないため。
     # 読むツールと、役を動かすツールだけにする。書くツールが無いので、ファイルを書き換えられない。ツールの制限は、スキルとサブエージェントにも効く（検証 22）。
     allowed_tools: [Read, Grep, Glob, Agent]
-    skills: [pr-review-toolkit:review-pr]
     plugins: [pr-review-toolkit@claude-plugins-official]
     systemPrompt: $assemble.output.system
     prompt: |
@@ -32,7 +32,7 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 出力の形の正本は、根の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
+    # 出力の形の正本は、置き場の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
     output_type: lens
     output_format:
       type: object

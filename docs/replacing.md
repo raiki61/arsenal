@@ -7,8 +7,8 @@ Archon（ワークフロー実行ツール）の版を上げるときと、AI �
 更新は専用の PR 1 本で行う（方式設計書の 1.3）。その PR の手順:
 
 1. リリースノートの Breaking と Changed を読み、影響する箇所を洗い出す。
-2. `weapons/`、`components/`、`scripts/`、`tests/`、`aliases.yaml`、`engine/` と、Archon のコマンドを書いた共通の手順（`skills/run-workflow/SKILL.md`）、README の手順、Archon のコマンドや動きを書いた文書（`docs/`。確かめ直した結果は検証記録へ）を修正する。`engine/` のうち、実行の再生が Archon の出力を読む所は、`engine/replay/archon.ts` の 1 つに閉じてある。
-3. AI を呼ばないフィクスチャ（`tests/`）を、`bun run --cwd dev workflow-test` で実行する。あわせて、手元でワークフロー 1 本を通しで動かす。CI では AI を呼ばない（方式設計書の 7.1）。更新 PR のブランチで、CI のジョブ `other-os` を手で動かし（打ち方は `.github/workflows/check.yml` のコメント）、macOS と Windows でも、新しい照合の値で入ってフィクスチャが通ることを、main に入れる前に確かめる。
+2. `arsenal/weapons/`、`arsenal/components/`、`arsenal/scripts/`、`arsenal/tests/`、`arsenal/aliases.yaml`、`engine/` と、Archon のコマンドを書いた共通の手順（`skills/run-workflow/SKILL.md`）、README の手順、Archon のコマンドや動きを書いた文書（`docs/`。確かめ直した結果は検証記録へ）を修正する。`engine/` のうち、実行の再生が Archon の出力を読む所は、`engine/replay/archon.ts` の 1 つに閉じてある。
+3. AI を呼ばないフィクスチャ（`arsenal/tests/`）を、`bun run --cwd dev workflow-test` で実行する。あわせて、手元でワークフロー 1 本を通しで動かす。CI では AI を呼ばない（方式設計書の 7.1）。更新 PR のブランチで、CI のジョブ `other-os` を手で動かし（打ち方は `.github/workflows/check.yml` のコメント）、macOS と Windows でも、新しい照合の値で入ってフィクスチャが通ることを、main に入れる前に確かめる。
 4. 設計が頼っている動きのうち、Archon の文書に無いもの（[検証記録](trials.md) で、見出しの下に「Archon の版を上げたら確かめ直す」と書いた検証）を、新しい版で確かめ直す（開発ルール 4.4）。
 5. バージョン、影響した変更、修正箇所、かかった工数を記録する。記録の置き先は、まだ無い。最初の更新のときに作る。
 
