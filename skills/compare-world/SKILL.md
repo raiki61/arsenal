@@ -1,7 +1,7 @@
 ---
 
 name: compare-world
-description: "arsenal のワークフロー compare-world。Compares the way the change on the current branch solves its problems with how the world solves them: names each mechanism the change builds, restates it as a problem class without the change's own means (checked by a script and by a second model), searches the web for how its dependencies, products of the same kind and standards solve that class, fetches every cited page again to check the excerpts word for word, and compares the change's means with each of them at the layer they speak to (who does what, what crosses a boundary, how one part works inside). Use it when asked to compare a change with how others solve the same problem with arsenal (for example 「arsenal で、この変更を世の中の解き方と比べて」), or when compare-world is named."
+description: "arsenal のワークフロー compare-world。Compares the way the change on the current branch solves its problems with how the world solves them: names each mechanism the change builds, restates it as a problem class without the change's own means (checked by a script and by a second model), searches the web for how its dependencies, products of the same kind and standards solve that class, fetches every cited page again to check the excerpts word for word, compares the change's means with each of them at the layer they speak to (who does what, what crosses a boundary, how one part works inside), leaving out counterparts whose practice is the work of a different part than the one the change builds, and groups the differences along axes on the world's side, judged against the way of thinking the change states in its reasons. Use it when asked to compare a change with how others solve the same problem with arsenal (for example 「arsenal で、この変更を世の中の解き方と比べて」), or when compare-world is named."
 
 # 作った物: bun run --cwd dev fix が、arsenal/weapons/compare-world.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
 
@@ -12,9 +12,9 @@ description: "arsenal のワークフロー compare-world。Compares the way the
 この手順で動かすワークフローは `compare-world` で、定義は `${CLAUDE_PLUGIN_ROOT}/arsenal/weapons/compare-world.yaml` である。定義の `description` の全文は、次のとおりである。
 
 ```text
-Compares the way the change on the current branch solves its problems with how the world solves them: names each mechanism the change builds, restates it as a problem class without the change's own means (checked by a script and by a second model), searches the web for how its dependencies, products of the same kind and standards solve that class, fetches every cited page again to check the excerpts word for word, and compares the change's means with each of them at the layer they speak to (who does what, what crosses a boundary, how one part works inside). Use it when asked to compare a change with how others solve the same problem with arsenal (for example 「arsenal で、この変更を世の中の解き方と比べて」), or when compare-world is named.
+Compares the way the change on the current branch solves its problems with how the world solves them: names each mechanism the change builds, restates it as a problem class without the change's own means (checked by a script and by a second model), searches the web for how its dependencies, products of the same kind and standards solve that class, fetches every cited page again to check the excerpts word for word, compares the change's means with each of them at the layer they speak to (who does what, what crosses a boundary, how one part works inside), leaving out counterparts whose practice is the work of a different part than the one the change builds, and groups the differences along axes on the world's side, judged against the way of thinking the change states in its reasons. Use it when asked to compare a change with how others solve the same problem with arsenal (for example 「arsenal で、この変更を世の中の解き方と比べて」), or when compare-world is named.
 
-Changes no file, but sends search queries and page fetches to outside services: the restated problem classes and queries, and the names, versions and ecosystems of the target's dependencies; the repository and the diff are not given to the searcher (the full list is in the compare-world section of docs/design.md). Returns, as JSON, every place where the change differs from the world (which mechanism, against what, the world's practice, a challenge to the change, and the sources), the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons. Run it with --no-worktree or --from <branch>. Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>, taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
+Changes no file, but sends search queries and page fetches to outside services: the restated problem classes and queries, and the names, versions and ecosystems of the target's dependencies; the repository and the diff are not given to the searcher (the full list is in the compare-world section of docs/design.md). Returns, as JSON, first the axes where the way of thinking needs what the change lacks, then the axes it makes fine to leave out (folded, with the reason), the axes and differences that did not fit the checks (misjudged, unbundled; an empty list of lacking axes is clean only when these are empty too), and then every place where the change differs from the world (which mechanism, against what, the world's practice, a challenge to the change, and the sources), the pairs left out as the work of a different part, the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons. When the purpose document and the change write no reason for their way of thinking, the axes are returned unjudged. Run it with --no-worktree or --from <branch>. Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>, taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
 ```
 
 arsenal のワークフローは、起動スクリプトを通してだけ動かす。`archon` を直接は打たない。
@@ -47,15 +47,15 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
 - 道具を入れる、ログインする、など使う人の環境を変える直しは、使う人に頼む。代わりにしない。`launch: version-mismatch` のときは、出力の末尾の入れる 1 行（`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/install-archon.ts"`）を、使う人に打ってもらう。
 - 出力が `Credential preflight failed` を含むときは、代わりに直さず、出力の全文と次を使う人に伝えて止まる。
   - 起動スクリプトに認証が届いていない。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` は、会話から打つコマンドに届かない。ログインしていないときも、同じ文になる。
-  - 直し方: 端末から起動スクリプトを打つ（`${CLAUDE_PLUGIN_ROOT}/README.md` の「会話を使わずに動かす」）。会話から使い続けるなら、使う人の側の仕組みが認証を自分の子の環境に入れ、起動スクリプトをその子として呼ぶ形にする（HOME の `.bashrc` で `export` しても消える。`${CLAUDE_PLUGIN_ROOT}/docs/specs/launch.md` の 5 章）。
-- 出力が `Project "<名前>" is already registered at <パス>, a different clone of the same remote` を含むときは、出力が勧める `/update-project` は打たず、`git worktree list` で `<パス>` を分ける。
-  - `<パス>` が一覧に出るか、`test -e <パス>` で無いとき: 問わずに次を打ち（`<本体のパス>` は一覧の 1 行目）、断られた `workflow run` を 1 回だけ打ち直す。付け替えの成否は、終了コードでなく、打ち直しの結果で見る。また断られたら、両方の出力を見せて止まる。付け替えた事は、結果と一緒に 1 行で伝える。
+  - 直し方: 端末から起動スクリプトを打つ（`${CLAUDE_PLUGIN_ROOT}/README.md` の「会話を使わずに動かす」）。会話から使い続けるなら、使う人の側の仕組みが認証を自分の子の環境に入れ、起動スクリプトをその子として呼ぶ形にする（HOME の `.bashrc` で `export` しても消える。`${CLAUDE_PLUGIN_ROOT}/docs/specs/launch.md` の「認証」）。
+- 出力が `Project "<名前>" is already registered at <パス>, a different clone of the same remote` を含むときは、出力が勧める `/update-project` は、そのままでは打たず、`git worktree list` を打ち、`<パス>` が次のどちらに当たるかで分ける。
+  - `<パス>` が一覧に出る、または `test -e <パス>` で存在しないとき（作業ツリーの跡か、消えた場所）: 問わずに次を打ち（`<本体のパス>` は一覧の 1 行目）、断られた `workflow run` を 1 回だけ打ち直す。付け替えの成否は、終了コードでなく、打ち直しの結果で見る。また断られたら、両方の出力を見せて止まる。付け替えた事は、結果と一緒に 1 行で伝える。
 
     ```sh
     bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" chat '/update-project "<名前>" <本体のパス>'
     ```
 
-  - それ以外（別の clone）: 打たずに、出力の全文と README のこの項を伝えて止まる。
+  - 一覧に出ず、`<パス>` も存在するとき（別の clone）: 打たずに、出力の全文と README のこの項を伝えて止まる。
 - 直し方が分からないときと、直しても同じ失敗になるときは、出力をそのまま使う人に見せて止まる。
 
 ## 3. 待つ

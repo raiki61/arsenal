@@ -19,7 +19,6 @@ nodes:
 
   - id: run
     depends_on: [assemble]
-    # 前のノードの会話を引き継がせない（方式設計書の「決めたこと」の 6）。
     context: fresh
     # 値と、その理由は、別名の定義（aliases.yaml）にある。言い直す役と別のモデルにしてある。
     model: "@second-reader"

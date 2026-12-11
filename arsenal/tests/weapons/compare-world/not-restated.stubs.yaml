@@ -3,7 +3,7 @@
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-purpose: { path: "" }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-outline__run: { purpose: "stub purpose", means: [], mechanisms: [{ mechanism: "Builds retry_queue.ts.", premise: "stub premise" }], none_reason: "" }
+outline__run: { purpose: "stub purpose", means: [], mechanisms: [{ mechanism: "Builds retry_queue.ts.", premise: "stub premise" }], none_reason: "", stance: "stub stance" }
 list-deps: { deps: [], notes: [] }
 mark-names:
   lines: [{ n: 1, where: "mechanism 1", text: "Builds retry_queue.ts. Premise: stub premise" }]

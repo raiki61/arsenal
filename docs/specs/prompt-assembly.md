@@ -44,7 +44,7 @@ nodes:
     output_format: { ... }
 ```
 
-この形は、検査が正本である（`engine/lint/rules.ts` の `step-has-the-shape`）。外れると、`bun run --cwd dev check` が、違う場所と直し方を出す。人が書くのは、`name:` の `<名前>`（ファイル名と同じ `step-<名前>`）、`inputs.input.description` の文、`with:` に並べる部品、`run` の `model`、`allowed_tools`、`output_format`、それと `description` の文だけである。新しいステップは、`bun run --cwd dev new-step step-<名前>` で、この型のひな形から作る。人が書く所は、仮の値（`TODO`、`@TODO`、空の並び、項目の無い `output_format`）で埋まっていて、ファイルの 1 行目に場所が並ぶ。作った直後のファイルは、検査をそのまま通る（`engine/scaffold/new-step.test.ts` が確かめる）。任意の欄として、出力の札（`output_type`。札の形は`arsenal/output-types.yaml` で、同じかは検査 `output-matches-its-type` が見る）、スキルの名指し（`skills`）、プラグインの名指し（`plugins`）を書ける。札は同じ形を返すステップと、出力を札で集めて読まれるステップだけが（[方式設計書の「置き場と依存の向き」](../design.md#5-置き場と依存の向き)の出力の形の決定）、スキルとプラグインはほかの人の道具に乗るステップだけが書き、ひな形には置かない（例は `arsenal/components/` の目のステップ）。型に無いキー（`denied_tools`、`sandbox` など。[方式設計書の 8.1](../design.md#81-実行時の設定) の表と、その下の箇条書き）が要るステップを作るときは、検査の型（`engine/lint/rules.ts` の `stepForm`。人が書く所には、ひな形に置く仮の値も書く）と、この例を一緒に広げる。流れの図も、AI のノードに描き方を決めていないキーがあると作る所で止まるので（黙って落とすと、渡した物が図から読めない）、図にするか、図にしないと決めて、`engine/figure/figure.ts` の `KNOWN_AI` に足す。
+この形は、検査が正本である（`engine/lint/rules.ts` の `step-has-the-shape`）。外れると、`bun run --cwd dev check` が、違う場所と直し方を出す。人が書くのは、`name:` の `<名前>`（ファイル名と同じ `step-<名前>`）、`inputs.input.description` の文、`with:` に並べる部品、`run` の `model`、`allowed_tools`、`output_format`、それと `description` の文だけである。新しいステップは、`bun run --cwd dev new-step step-<名前>` で、この型のひな形から作る。人が書く所は、仮の値（`TODO`、`@TODO`、空の並び、項目の無い `output_format`）で埋まっていて、ファイルの 1 行目に場所が並ぶ。作った直後のファイルは、検査をそのまま通る（`engine/scaffold/new-step.test.ts` が確かめる）。任意の欄として、出力の札（`output_type`。札の形は`arsenal/output-types.yaml` で、同じかは検査 `output-matches-its-type` が見る）、スキルの名指し（`skills`）、プラグインの名指し（`plugins`）を書ける。札は、同じ形を返すステップと、出力を札で集めて読まれるステップだけが書き（[方式設計書の「置き場と依存の向き」](../design.md#5-置き場と依存の向き)の出力の形の決定）、スキルとプラグインは、ほかの人の道具に乗るステップだけが書く。ひな形には置かない（例は `arsenal/components/` の目のステップ）。型に無いキー（`denied_tools`、`sandbox` など。[方式設計書の 8.1](../design.md#81-実行時の設定) の表と、その下の箇条書き）が要るステップを作るときは、検査の型（`engine/lint/rules.ts` の `stepForm`。人が書く所には、ひな形に置く仮の値も書く）と、この例を一緒に広げる。流れの図も、AI のノードに描き方を決めていないキーがあると作る所で止まるので（黙って落とすと、渡した物が図から読めない）、図にするか、図にしないと決めて、`engine/figure/figure.ts` の `KNOWN_AI` に足す。
 
 `output_format` の項目は、短い値（数、真偽、ID、1 行の文字列）なら、型を付けてそのまま返させる。1 行に縛る `pattern` は、この短い値にだけ付ける。複数行の文章は、`output_format` の文字列で返させ（`pattern` を付けない）、すぐ後のスクリプトのノードがファイルに書く（[開発ルール 2.2](../rules.md#22-小さな値は型を付けた-json-で長い文章はファイルで渡す)）。AI にファイルを書かせるために、`allowed_tools` に書くツールを足さない。
 
@@ -62,7 +62,7 @@ nodes:
 
 - `engine/assemble/assemble.ts` の 1 本である。ステップの `script: assemble` から呼ばれる。
 - `with:` の `system` と `prompt` に書いた部品を、書いた順に後ろへ足し、`{ system, prompt }` の 2 本を JSON で返す。`with:` に `followup`（続きの問い。[2 章](#2-ステップの型)）があれば、その 1 本も足して返す。部品の間には改行を 1 つ挟む。部品の本文は、Markdown のコメント（`<!-- … -->`。前の空行ごと）を取り除くほかは変えない（コメントの決まりは [4 章](#4-部品)）。
-- つなぎ方は、関数 `parts`（部品ごとの範囲の並びを返す。範囲の字を順につなぐと、返す文になる）の 1 か所が持つ。返す 2 本も、流れの図（`engine/figure/`）が見せる部品ごとの範囲も、この関数から作る。範囲は Archon には返さない（要るのは図だけで、返すと全部のステップの `output_format` が変わる）。
+- つなぎ方は、関数 `parts`（部品ごとの範囲の並びを返す。範囲は、返す文のうち、その部品が占める字の区間で、並びの順につなぐと、返す文になる）の 1 か所が持つ。返す 2 本も、流れの図（`engine/figure/`）が見せる部品ごとの範囲も、この関数から作る。範囲は Archon には返さない（要るのは図だけで、返すと全部のステップの `output_format` が変わる）。
 - 部品の名前は、`arsenal/materials/` からの、拡張子を除いたパスで書く（例: `personas/reviewer`）。展開先を Archon が写したコピーの根（`PACK_DIR`）の `materials/<名前>.md` を読む。
 - 無い部品を書くと、失敗して何も返さない。Archon は、そのステップを失敗にし、AI は呼ばれない。
 - 行数に上限を置く。検査が正本である（`engine/lint/rules.ts` の `script-node-stays-thin`）。

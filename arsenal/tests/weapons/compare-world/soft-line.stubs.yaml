@@ -4,7 +4,14 @@
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-purpose: { path: /work/purpose.md }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-outline__run: { purpose: "stub purpose", means: ["a retry queue"], mechanisms: [{ mechanism: "Builds a retry queue.", premise: "Needed because the sender drops messages." }], none_reason: "" }
+outline__run:
+  {
+    purpose: "stub purpose",
+    means: ["a retry queue"],
+    mechanisms: [{ mechanism: "Builds a retry queue.", premise: "Needed because the sender drops messages." }],
+    none_reason: "",
+    stance: "stub stance",
+  }
 list-deps: { deps: [], notes: [] }
 mark-names:
   lines: [{ n: 1, where: "mechanism 1", text: "Builds a retry queue. Premise: Needed because the sender drops messages." }]
@@ -42,7 +49,10 @@ compare__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 compare__run:
   items:
     - { class: c1, row: R1, n: 1, verdict: differs, challenge: "The request does retries in the sender; the broker owns redelivery. Choose the broker unless no broker is used.", why: "stub why" }
+axes__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+axes__run: { axes: [{ axis: "stub axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1] }] }
+axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1] }] }
 fixture:
   expect: completed
-  reached: [collect, pick-purpose, outline__run, list-deps, mark-names, restated__run, leak__run, check, group, search__run, recheck, pair, compare__run, tally]
+  reached: [collect, pick-purpose, outline__run, list-deps, mark-names, restated__run, leak__run, check, group, search__run, recheck, pair, compare__run, tally, axes__run, axes__followup, fold]
 exec-code: true

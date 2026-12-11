@@ -1,6 +1,6 @@
-# ステップ「仕組みを書き出す」。変更が作る仕組みを 1 つずつ、それが補う前提と一緒に書き、変更の目的と手段を書き分ける。読むだけで、ファイルは書き換えない。
+# ステップ「仕組みを書き出す」。変更が作る仕組みを 1 つずつ、それが補う前提と一緒に書き、変更の目的と手段と、変更が選んだ考えを書き分ける。読むだけで、ファイルは書き換えない。
 name: step-world-lines
-description: One step that reads a change and names each mechanism it builds with the premise the mechanism compensates for, and the purpose of the change apart from its means. Reads only.
+description: One step that reads a change and names each mechanism it builds with the premise the mechanism compensates for, the purpose of the change apart from its means, and the way of thinking it chose. Reads only.
 inputs:
   input:
     { description: "The purpose of the change (the path of a document stating it, or empty when there is none) and the path of a file holding the change as a unified diff, each under a heading." }
@@ -19,7 +19,6 @@ nodes:
 
   - id: run
     depends_on: [assemble]
-    # 前のノードの会話を引き継がせない（方式設計書の「決めたこと」の 6）。
     context: fresh
     # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@outline"
@@ -51,4 +50,10 @@ nodes:
               premise: { type: string, pattern: "^[^\\n]*$", description: "What breaks without it, in one English sentence on one line: 'needed because Y does not have Z'." }
             required: [mechanism, premise]
         none_reason: { type: string, pattern: "^[^\\n]*$", description: "Why no mechanism can be named, in one English line. Empty when mechanisms is not empty." }
-      required: [purpose, means, mechanisms, none_reason]
+        stance:
+          {
+            type: string,
+            pattern: "^[^\\n]*$",
+            description: "The way of thinking the change chose, in one English sentence on one line, from the reasons written in the purpose document or in the change itself. Empty when no reason is written.",
+          }
+      required: [purpose, means, mechanisms, none_reason, stance]

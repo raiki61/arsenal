@@ -212,7 +212,7 @@ export const stepForm = (file: string, has: (path: string) => boolean, doc?: unk
   const runForm = {
     id: "run",
     depends_on: ["assemble"],
-    context: "fresh",
+    context: "fresh", // AI のノードは、前のノードの会話を引き継がずに始める（方式設計書の「決めたこと」）
     model: alias,
     allowed_tools: strings,
     // 出力の種類の札（Archon の output_type）。書いたステップは、output_format を、置き場の出力の形の正本の、その札の形と同じにする（上の sameOutput）。

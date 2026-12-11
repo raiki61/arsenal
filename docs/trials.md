@@ -6,7 +6,7 @@ arsenal の外の物（Archon、Claude Code、OS、GitHub）について、そ�
 
 - arsenal 自身の振る舞い: テストとフィクスチャ（`arsenal/tests/`、`engine/` と `arsenal/scripts/` のテスト）
 - その PR で動かした確かめ: PR の本文
-- まだ確かめていない事と、決めていない事: [方式設計書](design.md#決めていない事項)か各仕様（[組み立ての仕様](specs/prompt-assembly.md#7-決めていない事項)、[起動スクリプトの仕様](specs/launch.md#9-決めていない事項)）の末尾の「決めていない事項」
+- まだ確かめていない事と、決めていない事: [方式設計書の「決めていない事項」](design.md#決めていない事項)と、そこから指す各仕様の末尾の「決めていない事項」
 - 外の道具の文書に書いてある動き: 書かずに、その文書を指す
 
 ほかの文書からは「検証 8」のように番号で参照し、結果は写さない。検証を消すときは、「検証 <番号>」で引いている所を探して直す。番号は振り直さない。検証の中のパスと、出力の引用は、確かめた時の名前のまま残す（書き換えると、確かめた事実でなくなる）。
@@ -54,7 +54,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - スクリプトのノードが出した約 10 万文字と約 20 万文字のプロンプト（英数字）は、切り詰められずに全文が渡った。変わる決定: 組み立てた文を、1 つの文字列で AI のノードに渡す形（組み立ての仕様）。
 - AI のノードの途中で Archon のプロセスを強制終了すると、実行は「実行中」で残り、作業ツリーと書きかけのファイルも残った。子プロセス（Claude Code と実行中のコマンド）は、数秒で自分で消えた（スクリプトのノードとは違う。検証 8）。`workflow resume <実行 ID>` では、AI のノードが新しい会話で最初からやり直され、済んでいたコマンドも、もう一度実行された。変わる決定: [起動スクリプトの仕様の 3 章](specs/launch.md#3-環境変数向け直す場所展開)の、ノードをやり直されても結果が変わらないように作る決まり。
 - 同じ設定フォルダと `ARCHON_HOME` で、ワークツリーで 2 つ同時に動かすと、両方完了し、会話の記録、実行記録、作業ツリー、ブランチは混ざらなかった。変わる決定: [起動スクリプトの仕様の 3 章](specs/launch.md#3-環境変数向け直す場所展開)の、Archon のホームをすべての実行で共有する決まり。
-- サンドボックスの、絶対パスの `denyWrite` と、作業フォルダの外への書き込みは、止まった。相対パスの禁止は、横でもその場でも止まらなかった。変わる決定: [起動スクリプトの仕様の 4 章](specs/launch.md#4-呼び出し元の設定を入れない方法)の、禁止するパスを絶対パスで書く決まり。
+- サンドボックスの、絶対パスの `denyWrite` と、作業フォルダの外への書き込みは、止まった。相対パスの禁止は、対象のフォルダで直接動かしても（その場）、作業ツリーを分けて動かしても（横）止まらなかった。変わる決定: [起動スクリプトの仕様の 4 章](specs/launch.md#4-呼び出し元の設定を入れない方法)の、禁止するパスを絶対パスで書く決まり。
 - 子プロセスの環境変数からプロキシの指定を落とすと、プロキシが要る環境では、AI のノードは、失敗せずに、応答の無いまま再試行を続けた。変わる決定: [起動スクリプトの仕様の 3 章](specs/launch.md#3-環境変数向け直す場所展開)の、プロキシの指定を落とさない決まり。
 
 ## 検証 11: 別のリポジトリから動かすとき、スクリプトが外部のパッケージを読めるか
@@ -116,7 +116,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **取り込んだステップの `context: fresh` のノードは、取り込んだ側の会話を引き継がない**（会話の ID が別）。`context: shared` なら引き継いだ。変わる決定: [組み立ての仕様の 2 章](specs/prompt-assembly.md#2-ステップの型)の、`run` を `context: fresh` にする形。
 - **パックの中では、フォルダが違ってもファイル名が重なれない**（例: `probe/probe.yaml` と `step-probe/probe.yaml`）: 「Workflow filename collision across packaged folders」で止まった。ステップを `step-<名前>/step-<名前>.yaml` にすると通った。変わる決定: [方式設計書の「置き場と依存の向き」](design.md#5-置き場と依存の向き)の、ステップの名前を `step-` で始める決まり。
 - **`workflow test` は、展開先をそのまま渡すとフィクスチャを見つけない**（「No fixtures found」）。使い捨てのプロジェクトの `.archon/workflows/arsenal/` に写して commit すると通った。変わる決定: `engine/launch/workflow-test.ts` の、使い捨てのプロジェクトへ写して commit する作り。
-- **`workflow test` は、モデルの別名を解決しない**: 無い別名でも通る（Archon の文書に記述が無い）。変わる決定: README の「足し方」の、別名の足し忘れは動かすまで分からないという注意と、CI（フィクスチャ）が別名の書き間違いを拾わない前提。別名を確かめるなら、フィクスチャとは別の確かめ方が要る。
+- **`workflow test` は、モデルの別名を解決しない**: 無い別名でも通る（Archon の文書に記述が無い）。変わる決定: [README の「足し方」](../README.md#足し方)の、別名の足し忘れは動かすまで分からないという注意と、CI（フィクスチャ）が別名の書き間違いを拾わない前提。別名を確かめるなら、フィクスチャとは別の確かめ方が要る。
 - **`archon validate workflows` は使えない**: `--config` を受け付けず、別名を知らずに「Unknown alias」で失敗する。変わる決定: [方式設計書 13.1](design.md#131-ci) の、`archon validate workflows` を使わない決まり。
 
 ## 検証 17: 会話から打つコマンドに、認証の環境変数が届くか
@@ -206,7 +206,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 ### 結果（入っていないとき、依存の宣言。実機で確かめた事実）
 
-- 入っていないプラグインを `plugins:` に書くと、AI を呼ぶ前に終了コード 1 で止まった。文は「``Claude plugin not installed: not-installed-plugin@claude-plugins-official. Installed: pr-review-toolkit@claude-plugins-official, ... Name plugins by their exact `name@marketplace` id from `claude plugin list`.``」で、入れ方は書かれない。頼っている所: README の「必要なもの」と「動かないとき」、スキル `run-workflow`。
+- 入っていないプラグインを `plugins:` に書くと、AI を呼ぶ前に終了コード 1 で止まった。文は「``Claude plugin not installed: not-installed-plugin@claude-plugins-official. Installed: pr-review-toolkit@claude-plugins-official, ... Name plugins by their exact `name@marketplace` id from `claude plugin list`.``」で、入れ方は書かれない。頼っている所: [README の「必要なもの」](../README.md#必要なもの)と「動かないとき」、スキル `run-workflow`。
 - 依存の一覧を足していない HOME で、`dependencies` を書いたプラグインを入れると、「`dependency "pr-review-toolkit@claude-plugins-official" was not installed (no marketplace you have added lists it). "probe" will not load without it`」と出て、`probe` が「`failed to load`」になった。頼っている所: [起動スクリプトの仕様の 9 章](specs/launch.md#9-決めていない事項)の、依存を宣言に書かない訳。
 - `claude-plugins-official` には、2026-12-09 の時点で `pr-review-toolkit--v` で始まるタグが無い（読んで分かったこと）。頼っている所: [起動スクリプトの仕様の 9 章](specs/launch.md#9-決めていない事項)の、版の変化に気づく方法。
 
@@ -214,7 +214,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 変わる決定:
 
-- README の「できる事」と「はじめる」の手順 3 と、ワークフローの定義の `description` の例（入口のスキルの説明になる）の、「arsenal で」を付ける頼み方。
+- [README の「できる事」](../README.md#できる事)と「はじめる」の手順 3 と、ワークフローの定義の `description` の例（入口のスキルの説明になる）の、「arsenal で」を付ける頼み方。
 - [方式設計書の 4.1](design.md#41-呼び出し元の層と-arsenal-の層)と、[起動スクリプトの仕様の 5 章](specs/launch.md#5-認証)の、呼び出し元の層が、認証を自分の子プロセスの環境変数に入れて、起動スクリプトをその子プロセスとして起動する形。この形で届かないなら、会話から使う道が無くなる。
 
 目的: 会話から頼んで、指摘が会話に返るか。認証は、呼び出し元の層（会話を起こし、アカウントと認証を決める、arsenal の外の側。[方式設計書の 4.1](design.md#41-呼び出し元の層と-arsenal-の層)）の仕組みが、自分の子プロセスの環境変数に入れて渡す。2026-12-09。
@@ -252,11 +252,11 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **ステップの `skills:` に書いた同梱のスキル（`simplify`、`security-review`）とプラグインのスキル（`pr-review-toolkit:review-pr`）を、取り込んだステップの中で呼べた。`plugins:` だけを書いたステップでは、AI が手順の観点に合うプラグインの役を選び、`Agent` のツールで動かした**（役の名前は、AI に渡す文に無い）。
 - **道具を呼べない（`plugins:` を外した）目は、ノードが成功し、状態 `tool-not-called` を返し、自分で見た指摘を代わりに返さなかった**。
 - **プラグインが入っていないと、名指しした目のノードだけが AI を呼ぶ前に止まり、ほかの目は最後まで動いてから、ワークフローが失敗した。理由は `workflow get --verbose` に、止まったノードとプラグインの名前まで出て、結果の JSON には出なかった**。
-- **使い捨ての HOME の Claude Code 2.1.339 では、既定のプラグインの一覧の名前が `anthropic-plugin-directory` で、`pr-review-toolkit@claude-plugins-official` は入れられなかった。`claude plugin marketplace add anthropics/claude-plugins-official` で一覧を足すと、その名前で入った**。頼っている所: README の「必要なもの」。
+- **使い捨ての HOME の Claude Code 2.1.339 では、既定のプラグインの一覧の名前が `anthropic-plugin-directory` で、`pr-review-toolkit@claude-plugins-official` は入れられなかった。`claude plugin marketplace add anthropics/claude-plugins-official` で一覧を足すと、その名前で入った**。頼っている所: [README の「必要なもの」](../README.md#必要なもの)。
 - **`review-pr` が動かす役の数は、目の手順の文で変わった**（観点を絞る文では 1 つ、道具の観点の全部で見させる文では 6 つ）。頼っている所: `arsenal/materials/instructions/defects.md` と `arsenal/materials/runtime-notes/call-lens-tool.md`。
 - **目の AI が役を裏で動かすと、結果が届く前に、一度出力（`tool-not-called`、指摘 0 件）を返したことがあった。Archon が待たせ、後で返した出力（指摘あり）に置き換わった**（Archon の文書 `reference/workflow-language.md` の「Claude waits for background work」の動き）。頼っている所: `engine/launch/archon-config.yaml` の `env:`。
 - **セキュリティの目に `Agent` を渡すと、`security-review` は誤検知を外す下請けを別の会話で動かした。下請けが使ったツールは、目に渡したツール（読む物と `Bash`）の内で、打ったのは読むコマンドだけだった**。頼っている所: `steps/step-security.yaml` の `allowed_tools`。
-- **`output_type` を書いた AI のノードは、実行ごとのフォルダに出力の写し（`nodes/<id>.md` と `nodes/<id>.meta.json`）を書くだけで、結果は札の無いときと同じだった**。
+- **`output_type` を書いた AI のノードは、実行ごとのフォルダに出力の写し（`nodes/<id>.md` と `nodes/<id>.meta.json`）を書くだけで、結果は、出力の札（`output_type`。出力の形の名前）を書かないときと同じだった**。
 
 ### 結果（作業ツリーの変化の見つけ方。実機で確かめた事実）
 
@@ -274,7 +274,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
-変わる決定: スキル `run-workflow` と README の「動かないとき」の、登録で断られたときに、付け替える先を作業ツリーの本体（git の primary checkout）にする直し方。作業ツリーが、本体の登録で通らないなら、この直し方では済まず、Archon に無い物を足す話になる（[方式設計書の 4.2](design.md#42-archon-に任せる機能とarsenal-が持つ機能)）。
+変わる決定: スキル `run-workflow` と [README の「動かないとき」](../README.md#動かないとき)の、Archon へのリポジトリの登録（作業フォルダのパスを覚えさせる）で断られたときに、登録のパスを付け替える先を作業ツリーの本体（git の primary checkout）にする直し方。作業ツリーが、本体のパスで登録しても通らないなら、この直し方では済まず、Archon に無い物を足す話になる（[方式設計書の 4.2](design.md#42-archon-に任せる機能とarsenal-が持つ機能)）。
 
 目的: 同じリポジトリの作業ツリーを替えて動かすときに、Archon が登録で断る条件と、断られなくなる登録の形。2026-12-10。
 

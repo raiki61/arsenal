@@ -12,7 +12,7 @@ Claude Code の会話で「arsenal で、〜して」と頼むと、決まった
 
 Claude Code の会話で、「arsenal で、この変更をレビューして」のように頼む。変更のレビューなど、決まった手順の作業を頼める。
 
-ワークフローの一覧と、それぞれの頼み方、返る物、読むだけか書き換えるかは、会話からの入口のスキル（`skills/<名前>/SKILL.md`。ワークフローの定義から作る）の `description` にある。Claude Code の会話で `/arsenal:` と打つと、候補に出る。
+ワークフローの一覧は `arsenal/weapons/` にあり、それぞれの頼み方、返る物、読むだけか書き換えるかは、定義（`arsenal/weapons/<名前>.yaml`）の `description` にある。会話からの入口のスキル（`skills/<名前>/SKILL.md`）は、この全文を本文に写して作る。Claude Code の会話で `/arsenal:` と打つと、候補に出る。
 
 ## はじめる
 
