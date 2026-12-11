@@ -83,9 +83,10 @@ const tick = (at: number) => {
   const dt = Math.min(100, at - last);
   if (player.playing) {
     seek(player.V + dt * player.speed, true);
-    page.flight(dt);
     if (player.V >= VT) setPlaying(false);
   }
+  // 線を渡る札は、再生が終わった後も、渡り終えるまで進める（止めると、渡しきらない札が線の上に残る）
+  if (player.playing || player.V >= VT) page.flight(dt);
   last = at;
   requestAnimationFrame(tick);
 };

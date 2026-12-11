@@ -5,7 +5,7 @@
 //   読み手がつかむかホイールで動かしたら、その値を保ち、Fit map で全体が入る値に戻す。
 // - 縮めたとき（far）は、カードの中身を隠し、線と、箱ごとの名前の札（.ntag）を見せる。全体が入る値で、札どうしが重なるか欄からはみ出るなら、札を点だけにする（dots）。
 //   点だけのときも、箱ごとの名前を、ほかの点と名前にかからない向きに出す（aside）。置けない名前は出さず、選んだ箱の名前は先に置く。
-// - 出力は、図の線の上を、渡す先の箱へ札（.chip）が渡る。縮めたとき（far）は、札を字の無い点にする（受け手の多いステップで、札が重なって欄の外で切れたため。issue #101）。
+// - 出力は、図の線の上を、渡す先の箱へ札（.chip）が渡る。縮めたとき（far）は、札を字の無い横長の粒にする（受け手の多いステップで、札が重なって欄の外で切れたため。issue #101）。
 // 図をつかんで動かす所と、拡大と縮小をする所は、流れの図の部品（engine/figure/panzoom.ts）に任せる。見え方の計算は zoom.ts にある。ここは、見え方が変わるたびに、図の上に重ねた物を置き直す。札の字の大きさは置いた後にしか分からないので、重なりとはみ出しは、置いてから測る（crowded と aside の 2 か所）。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
@@ -18,8 +18,8 @@ import { FAR, FIT, PILL, pillPlace, tagPlace } from "./zoom";
 // 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ（一覧の行か、名前の札）、pill は右上の札の字、got は、待っている間に入力が 1 つでも届いたか（届くまで札を出さない）
 type Look = { mode: Mode; sel: boolean; hot: boolean; pill: string; got: boolean };
 
-// 点だけのとき、箱の名前を出す向き: 上（""）、右、左、下の順に試す
-const SIDES = ["", "side", "lside", "under"] as const;
+// 点だけのとき、箱の名前を出す向き: 上（""）、右、左、下、1 段離した上と下の順に試す（後の 2 つは、ステップの多い図で、近い向きが全部ふさがったとき）
+const SIDES = ["", "side", "lside", "under", "over2", "under2"] as const;
 type Side = (typeof SIDES)[number];
 const CLEAR = { gap: 2, edge: 2, top: 1 }; // 札どうしの間に空ける幅と、点だけのときの名前を欄の横と上の端から離す幅
 const CHIP_PX = 12; // 線を渡る札の、画面の上の字の大きさ
@@ -191,9 +191,9 @@ const aside = (stage: HTMLElement, cards: Map<string, Card>, dots: boolean) => {
   const order = [...all.filter((c) => c.look.sel), ...all.filter((c) => !c.look.sel)];
   const taken: DOMRect[] = [];
   for (const s of order) {
-    const others = [...all.filter((c) => c !== s).map((c) => c.tag.getBoundingClientRect()), ...taken];
+    const others = [...all.map((c) => c.tag.getBoundingClientRect()), ...taken]; // 自分の点も入れる（欄の端で寄せた名前が、自分の点にかぶらない）
     const put = (side: Side) => {
-      s.tag.classList.remove("side", "lside", "under");
+      s.tag.classList.remove("side", "lside", "under", "over2", "under2");
       if (side !== "") s.tag.classList.add(side);
       s.name.style.translate = "";
       const { dx, dy } = nudge(s.name.getBoundingClientRect(), pane);
