@@ -18,7 +18,7 @@ nodes:
 
   - id: run
     depends_on: [assemble]
-    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
+    # 前のノードの会話を引き継がせない（方式設計書の 7.2 の 6）。
     context: fresh
     # 変更を直す役の別名。値と理由は aliases.yaml にある。
     model: "@fix"
