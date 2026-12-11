@@ -1,6 +1,6 @@
 # arsenal の入れ替えの作業
 
-Archon（ワークフロー実行ツール）の版を上げるときと、AI のツールを Claude Code から別の物に替えるときに、する事と直す所である。その作業のときに読む。上げ方と替え方の決定と訳は、[方式設計書](design.md) の 1.3 と 2.8 にある。
+Archon（ワークフロー実行ツール）の版を上げるときと、AI のツールを Claude Code から別の物に替えるときと、モデルを替えるときに、する事と直す所である。その作業のときに読む。上げ方と替え方の決定と訳は、[方式設計書](design.md) の 1.3 と 2.8 にある。
 
 ## Archon の版を上げる
 
@@ -24,3 +24,17 @@ Claude Code への依存（AI のアダプター）を閉じ込めた場所は�
 - 続きの問い（開発ルール 3.6）で、前のノードの会話を分岐して続けること（Archon は、元と同じ AI のツールが対応しているときだけ続ける）と、キャッシュのために続きのノードの値を前とそろえる検査（そろえないと外れることは、Claude Code で確かめた。検証 29）
 
 ステップごとの、使えるツール、スキル、サンドボックスの指定と、`systemPrompt` は、ステップの YAML に直接書く Archon の書式で、分けられない（方式設計書の 2.8）。そのため、ステップごとに書き直し、ステップの型の検査（`engine/lint/rules.ts` の `stepForm`）と組み立ての仕様の 2 章の例も直す。流れの図も、AI のノードに描き方を決めていないキーがあると止まるので、`engine/figure/figure.ts` の `KNOWN_AI` を一緒に直す。
+
+あわせて、次の「見直す物を探す」の手順で、道具に頼る部品と前提を確かめ直す。
+
+## モデルを替える
+
+別名の先（`arsenal/aliases.yaml`）を替える。そのうえで、次の「見直す物を探す」の手順で、モデルに頼る部品と前提を確かめ直す。
+
+## 見直す物を探す
+
+AI のツールかモデルを替えるときに、見直す物は、フォルダではなく検索で探す。部品のフォルダは、その文が答える問いで分けてあり、何に左右されるかでは分けていない（実行環境の注意と知識の見分け方は、開発ルールの 4.5）。
+
+1. `arsenal/materials/` を、製品の名前（Claude Code、Claude API、GitHub、MCP など）と、出所のコメントのドメイン（`code.claude.com`、`platform.claude.com` など）で検索し（例: `grep -rlE 'Claude Code|Claude API|GitHub|MCP|code\.claude\.com|platform\.claude\.com' arsenal/materials`）、当たった部品の文が、替えた先でも正しいかを見直す。
+2. `arsenal/components/` の前提と外す条件のコメント（例: `step-judge.yaml` の、部品 `many-units` の幅を測ったモデル）と、`arsenal/aliases.yaml` の、モデルの別名ごとの根拠のコメントを検索し（例: `grep -rn '外す条件' arsenal/components`）、替えた先で確かめ直す。
+3. `arsenal/materials/runtime-notes/` の部品は、1 つずつ外して結果を比べ、効いていなければ消す（開発ルールの 1.3）。
