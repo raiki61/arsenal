@@ -1,4 +1,5 @@
 // 見る物（INPUTS_PAGE。ファイルの絶対パスか URL）を、場面の一覧の JSON（INPUTS_SCENES。そのパス）の場面ごとに新しいブラウザで開いて撮り、ARTIFACTS_DIR/shoot-<INPUTS_INTO>-*/ に画像を置き、{ images: [{ scene, path, result | error }] } を返す。run が投げた誤りは止めずに撮って error に入れる（押しても変わらないことを見分けるため）。ほかの失敗（開けない、HTTP のエラー〔Chrome は errorText に出さない〕、ブラウザの誤り）は、全体を失敗させる。
+// ブラウザは場面ごとに、ARTIFACTS_DIR の下の空のプロファイルで開き直す。使う人のブラウザのログインの状態や cookie も、前の場面の操作と保存した状態も持ち越さない。ページの通信は止めない。
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { open } from "./cdp";
@@ -17,7 +18,7 @@ const into = /^[a-z0-9-]+$/.test(env("INPUTS_INTO")) ? env("INPUTS_INTO") : fail
 const dir = mkdtempSync(join(env("ARTIFACTS_DIR"), `shoot-${into}-`)); // 同じ実行で 2 回撮っても上書きしない
 const images = [];
 for (const s of scenes) {
-  const { send, event, close } = await open(join(dir, ".profile")); // 場面ごとに開き直し、前の場面の操作と保存した状態を持ち越さない
+  const { send, event, close } = await open(join(dir, ".profile"));
   try {
     await send("Page.enable");
     await send("Emulation.setDeviceMetricsOverride", { width: s.width, height: s.height, deviceScaleFactor: 1, mobile: false });
