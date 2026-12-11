@@ -112,7 +112,12 @@ export const keepPairs = (line: string) =>
     .map((x) => x.replace(/ /g, "\u00a0"))
     .join(" · ");
 // 縮めた間の札の字。full は帯に出す字、short は帯からはみ出るときの短い字、title は説明
-export const gapLabel = (ms: number) => ({ full: `${span(ms)} of silence squeezed`, short: `${span(ms)} squeezed`, title: `${span(ms)} with no log entries, shortened on the timeline` });
+// 近くて重なる間は、1 枚の札にまとめ、長さを点線の並ぶ順に " · " でつなぐ（lanes.ts の fit）
+export const gapLabel = (ms: number[]) => {
+  const spans = ms.map(span).join(" · ");
+  return { full: `${spans} of silence squeezed`, short: `${spans} squeezed` };
+};
+export const gapTitle = (ms: number) => `${span(ms)} with no log entries, shortened on the timeline`;
 // まだ何も出ていないステップの、会話の列の真ん中の字。from は始まる時刻、ready は届いた入力の数、inputs は入力の数
 export const notYet = (id: string, from: number | undefined, ready: number, inputs: number, clock: (ms: number) => string) =>
   from !== undefined ? `${id} starts at +${clock(from)}${inputs > 0 ? ` · ${ready} of ${inputs} inputs ready` : ""}. ` : "Nothing from this step yet. ";

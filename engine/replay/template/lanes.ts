@@ -5,8 +5,9 @@
 import type { Step } from "../timeline";
 import { make } from "./dom";
 import type { pace } from "./state";
-import { gapLabel } from "./words";
+import { gapLabel, gapTitle } from "./words";
 
+const GAP_PX = 6; // 縮めた間の札どうしに空ける幅
 type Parts = { lanes: HTMLElement; past: HTMLElement; headline: HTMLElement; clock: HTMLElement };
 
 // 時間の線を置く。steps は棒を引くステップ（始まっていない物は引かない）、paced は縮めた時刻（state.ts の pace）、seek は、押した所の縮めた時刻を受ける物
@@ -23,15 +24,14 @@ export function lanes(el: Parts, steps: Step[], paced: ReturnType<typeof pace>, 
     bars.set(n.id, bar);
   });
   // 縮めた間の札。帯の右の 3 割にある札（end）は、点線の左へ字を出す
-  const gaps = squeezed.map(({ at, ms }) => {
-    const words = gapLabel(ms);
+  const gaps = squeezed.map(({ at, ms }): Gap => {
     const end = at > 70;
-    const g = make("div", end ? "squeeze end" : "squeeze", words.full);
+    const g = make("div", end ? "squeeze end" : "squeeze");
     if (end) g.style.right = `${100 - at}%`;
     else g.style.left = `${at}%`;
-    g.title = words.title;
+    g.title = gapTitle(ms);
     el.lanes.append(g);
-    return { g, ...words };
+    return { g, ms, end };
   });
   // 押すか引くと、その時刻へ
   let scrub = false;
@@ -62,14 +62,39 @@ export function lanes(el: Parts, steps: Step[], paced: ReturnType<typeof pace>, 
     select(id: string | undefined) {
       for (const [at, bar] of bars) bar.classList.toggle("sel", at === id);
     },
-    // 縮めた間の札の字が帯からはみ出るなら、短い字にする。字の幅は、置いた後に測るしかない
-    fit() {
-      const L = el.lanes.getBoundingClientRect();
-      for (const { g, full, short } of gaps) {
-        g.textContent = full;
-        const r = g.getBoundingClientRect();
-        if (r.left < L.left || r.right > L.right) g.textContent = short;
-      }
-    },
+    // 縮めた間の札を、帯の幅に合わせて置き直す
+    fit: () => fitGaps(el.lanes, gaps),
   };
+}
+
+type Gap = { g: HTMLElement; ms: number; end: boolean };
+// 縮めた間の札を置く。左から順に、帯からはみ出るなら短い字にし、それでも左の札に当たるなら、左の札にまとめる（まとめた札が、さらに左に当たる間は続ける）。札が帯の右寄りに集まる実行で、字が重なって読めなかったため（issue #101）。
+// まとめた札の字は 1 つの点線にだけ出す（最後が右寄せ（end）ならその点線、でなければ最初の点線）。点線は全部残す。字の幅は、置いた後に測るしかない
+function fitGaps(lanes: HTMLElement, gaps: Gap[]) {
+  const L = lanes.getBoundingClientRect();
+  const groups: Gap[][] = [];
+  const hits = (a: DOMRect, b: DOMRect | undefined) => b !== undefined && a.left < b.right + GAP_PX && b.left < a.right + GAP_PX;
+  for (const gap of gaps) {
+    let group = [gap];
+    let r = showGroup(group, L);
+    while (r !== undefined && groups.length > 0 && hits(r, showGroup(groups[groups.length - 1] ?? [], L))) {
+      group = [...(groups.pop() ?? []), ...group];
+      r = showGroup(group, L);
+    }
+    groups.push(group);
+  }
+}
+// まとめた札 1 枚の字を出し、その矩形を返す。帯（L）からはみ出るなら短い字にする
+function showGroup(group: Gap[], L: DOMRect): DOMRect | undefined {
+  for (const { g } of group) g.textContent = "";
+  const last = group[group.length - 1];
+  const first = group[0];
+  if (last === undefined || first === undefined) return undefined;
+  const { g } = last.end ? last : first;
+  const words = gapLabel(group.map((x) => x.ms));
+  g.textContent = words.full;
+  const r = g.getBoundingClientRect();
+  if (r.left >= L.left && r.right <= L.right) return r;
+  g.textContent = words.short;
+  return g.getBoundingClientRect();
 }
