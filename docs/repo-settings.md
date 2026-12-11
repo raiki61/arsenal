@@ -52,7 +52,7 @@ gh api -X PUT repos/{owner}/{repo}/rulesets/<ID> --input .github/rulesets/main.j
 gh api -X PUT repos/{owner}/{repo}/actions/permissions --input .github/actions-permissions.json
 ```
 
-ルールセットがまだない場合は、3〜4 行目の代わりに、新しく作成する。
+ルールセットが無い場合は、3〜4 行目の代わりに、作成する。
 
 ```sh
 gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/main.json

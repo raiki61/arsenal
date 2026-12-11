@@ -6,7 +6,7 @@
 
 // 範囲 1 つ。text を順につなぐと、AI に渡る文（動かすときに入る値は、$ の記号のまま）と一字も違わない。
 export type Span =
-  | { from: "material"; path: string; text: string } // 部品。path は、with: に書いた名前（種類/名前）
+  | { from: "material"; path: string; text: string } // 部品。path は、with: に書いた部品の名前（arsenal/materials/ からのパス）
   | { from: "join"; text: string } // 部品の間の、組み立てのコードが挟んだ字
   | { from: "step"; text: string } // ステップの YAML が直に書いた字
   | { from: "workflow"; text: string } // ワークフローの YAML が、ステップの入力に渡す値として書いた字

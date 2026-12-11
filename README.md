@@ -40,7 +40,7 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
 
 `Credential preflight failed` で止まったら、起動スクリプトに Claude の認証が届いていない。会話から認証を届ける仕組みを入れるか、端末から動かす（「[必要なもの](#必要なもの)」の Claude の認証）。
 
-`design-review`、`find-removable`、`compare-world` で渡す物（見る画面、撮る場面、見る範囲、変更の目的など）は、会話の AI が、足りなければ聞く。
+ワークフローに渡す物（見る画面、撮る場面、見る範囲、変更の目的など）は、会話の AI が、足りなければ聞く。
 
 ### 返る物の例
 
@@ -98,7 +98,7 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
   - `deep-review` のセキュリティの目は、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく。
   - `design-review` では、UX の役が書いた操作（押す、キーを送るなど）が、渡したページの上で実際に動く。ページの通信は止めないので、押すとデータが変わるページは渡さない。信用できないページは、中の字が AI を操り、手元のファイルを読ませてページから外へ送らせうるので、渡すかは使う人が決める。
   - `compare-world` は、外のサービスに問い合わせる。リポジトリと差分は渡さないが、変更が作る仕組みを言い直した一般の問題と、対象の依存の名前と版は届く。公開していないリポジトリにかけるかは、使う人が決める。
-- 新しい版に上げる: `claude plugin update arsenal@raiki61` を打つ（自動では上がらない）。Archon の版が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で入れ直す。前に `arsenal@arsenal`（このリポジトリを直に指す一覧）から入れたなら、`claude plugin uninstall arsenal@arsenal` で外す（両方あると、同じ名前のプラグインが 2 つ読まれる）。
+- arsenal の版を上げる: `claude plugin update arsenal@raiki61` を打つ（自動では上がらない）。Archon の版が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で入れ直す。前に `arsenal@arsenal`（このリポジトリを直に指す一覧）から入れたなら、`claude plugin uninstall arsenal@arsenal` で外す（両方あると、同じ名前のプラグインが 2 つ読まれる）。
 
 ## 動かないとき
 
@@ -184,7 +184,7 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.tmp && mv replay.tmp 
 - ワークフローを動かした会話からは、「さっきの実行の再生を見せて」と頼めばよい。`~/.arsenal/replays/` に書き出して、場所を返す。
 - HTML には、AI に渡した文、AI の発言、ツールの呼び出しの引数などが、切らずに入る。ホームのパスは `~` に縮めるが、ほかの字はそのまま入るので、人に渡すときは相手を選ぶ。
 - Archon の記録は、実行が終わってから既定で 14 日で消え、その後は作れない。書き出した HTML は消えない。
-- 何を読み、どこで止まるかは `engine/replay/` の各ファイルの頭に、まだ再生できない実行は [方式設計書の「決めていない事項」](docs/design.md#決めていない事項)にある。
+- 何を読み、どこで止まるかは `engine/replay/` の各ファイルの頭に、再生できない実行は [方式設計書の「決めていない事項」](docs/design.md#決めていない事項)にある。
 
 ## 足し方
 
@@ -194,7 +194,7 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.tmp && mv replay.tmp 
 
 足す作業は、arsenal の clone の中で行い、arsenal への PR にする（プラグインとして入った写しは書き換えない。merge は arsenal のオーナーが決める）。先に [開発ルール](docs/rules.md) を読み、`bun install --cwd dev` を 1 回打つ。今あるワークフローとステップを写して直すと早い。書き方の決まりは [組み立ての仕様](docs/specs/prompt-assembly.md) にある。
 
-1. 部品を足す: `arsenal/materials/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様の 4 章](docs/specs/prompt-assembly.md#4-部品)）。
+1. 部品を足す: `arsenal/materials/<種類>/<名前>.md` に Markdown で書く（置き場所、種類、書き方は、[組み立ての仕様の 4 章](docs/specs/prompt-assembly.md#4-部品)）。
    - 部品の中の Markdown のコメント（`<!-- … -->`）は、人のための書き添えで、AI には渡らない。出所や足した訳は、末尾のコメントに書く。
    - 知識（`knowledge`）の部品は、使うステップが無くても、資産として置いてよい。一覧は作らず、フォルダの中身と 1 行目の見出しで探す。
 2. ステップを足す: `bun run --cwd dev new-step step-<名前>` で、ステップとそのフィクスチャのひな形を作り、`TODO` や空の値の所を埋める（埋める所の一覧は、作られたファイルの 1 行目。型は[組み立ての仕様の 2 章](docs/specs/prompt-assembly.md#2-ステップの型)）。
