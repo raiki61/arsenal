@@ -121,7 +121,7 @@ Archon にないため、arsenal が持つ機能:
   arsenal/
     weapons/<名前>.yaml         ワークフロー: 何を、どの順でやるか
     components/step-<名前>.yaml ステップ: どの部品を並べ、何を返すか
-    materials/                  部品: AI に渡す文の Markdown。種類ごとのフォルダに分ける（種類は用語集）
+    materials/                  部品: AI に渡す文の Markdown。種類ごとのフォルダに分ける（種類は用語集。知識はその下を主題で分ける）
     scripts/                    スクリプト: AI を呼ばない処理（差分を集める、合否を判定する）
     tests/                      フィクスチャ: AI を呼ばずに配線を確かめるための、ワークフローとステップごとの例
     aliases.yaml                モデルの別名: ステップの model が指す、モデルと effort の組（「モデルと effort」）

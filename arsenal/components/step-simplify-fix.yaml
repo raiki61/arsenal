@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/fixer]
-      prompt: [knowledge/finding-weight, policies/tool, instructions/read-rules, instructions/simplify, instructions/simplify-fix]
+      prompt: [knowledge/review/finding-weight, policies/tool, instructions/read-rules, instructions/simplify, instructions/simplify-fix]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
