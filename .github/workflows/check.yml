@@ -38,7 +38,7 @@ jobs:
       - run: bun run --cwd dev check
       - run: bun run --cwd dev test
 
-  # フィクスチャ（tests/）で、ワークフローとステップの配線を、AI を呼ばずに確かめる。
+  # フィクスチャ（arsenal/tests/）で、ワークフローとステップの配線を、AI を呼ばずに確かめる。
   # AI を呼ばないので、シークレットもプロバイダーの設定も要らない。
   workflow-test:
     # ARCHON_VERSION の linux-arm64 の行の成果物を使うため、arm64 のランナーで動かす。版の付いた名前で固定する。

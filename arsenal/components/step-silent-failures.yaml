@@ -1,18 +1,16 @@
-# ステップ「レビュー」。input が指す変更を読み、指摘を JSON で返す。差分そのものはファイルで渡す（開発ルール 2.2）。
-name: step-review
-description: One review step. Reads the change the input points to and returns the findings. Reads only; changes no file.
+# ステップ「黙った失敗の目」。pr-review-toolkit を名指しし、観点に合う役（silent-failure-hunter）を AI が選んで動かす。
+name: step-silent-failures
+description: One lens for silent failures. Runs the silent-failure-hunter agent of pr-review-toolkit on the change and returns its findings. Reads only.
 inputs:
-  input: { description: "The change to review, such as the path of a file holding it as a unified diff." }
+  input: { description: "The change to look at, as the path of a file holding it as a unified diff." }
 returns: run
 nodes:
   - id: assemble
     script: assemble
     runtime: bun
-    # 直し残しの知識と、古い名前でリポジトリ全体を探す手順を並べる。フォルダを動かす変更で図の札が、章を移す変更で別の文書の案内が、
-    # 変更が触っていないファイルに古い名前のまま残り、差分だけを読むレビューで見つからなかったため。字の参照の全部を見る検査が入ったら外す。
     with:
       system: [personas/reviewer]
-      prompt: [knowledge/stale-references, policies/review, instructions/read-rules, instructions/review]
+      prompt: [policies/lens, policies/tool, runtime-notes/call-lens-tool, instructions/silent-failures]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -22,20 +20,20 @@ nodes:
     depends_on: [assemble]
     # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
     context: fresh
-    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
     model: "@review"
-    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の 2.8）。
-    allowed_tools: [Read, Grep, Glob]
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    # 役（サブエージェント）は、プラグインを名指しすると、Agent のツールで動かせる（検証 22）。どの役を動かすかは、手順の観点から AI が選ぶ（役の一覧と説明は、Agent のツールが見せる）。役の名前を部品に書かないため。
+    # 読むツールと、役を動かすツールだけにする。書くツールが無いので、ファイルを書き換えられない。ツールの制限は、スキルとサブエージェントにも効く（検証 22）。
+    allowed_tools: [Read, Grep, Glob, Agent]
+    plugins: [pr-review-toolkit@claude-plugins-official]
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
 
       # 入力
       $INPUTS.input
-    # 出力の形の正本は、根の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
+    # 出力の形の正本は、置き場の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
     output_type: lens
-    # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、動かして確かめたときにずれたため。
     output_format:
       type: object
       properties:

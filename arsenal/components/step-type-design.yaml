@@ -1,22 +1,16 @@
-# ステップ「丸ごと消す目」。見る範囲（差分、パスの並び、リポジトリ全体）の物のうち、目的に要る所を決め、残りから丸ごと消せるまとまりと、一緒に要らなくなる物を返す。
-# 変更のレビューの中でも、変更の無いリポジトリを探すときも、この 1 本を使う（開発ルール 1.4）。そのため、役と手順の文は、対象を変更に限らない。
-# 目的は、ほかの目と違って入力で受け取る（任意）。目的が無いと、要る所を決められないため。どの文書を目的にするかは、呼ぶ側が決めて渡す。ほかの目の指摘は受け取らない（開発ルール 3.2）。
-# 簡素化の目は、12 回の実行で指摘 200 件を出したが、丸ごと消す提案は 1 件も無かった。オーナーが別のリポジトリでレビューの後に同じ問いを手で出すと、新しいスクリプトごと消す提案などが出て、必須の指摘も一緒に消えた。足した訳はこれで、簡素化の目が丸ごと消す提案を出すようになったら外せる。
-name: step-prune
-description: One lens for removal. Decides how much of what it looks at (a change, some paths or the whole repository) the purpose needs and returns the whole parts (files, mechanisms, options, sections) that can be removed, largest first, with the evidence and what goes away with them. Reads only.
+# ステップ「型の設計の目」。pr-review-toolkit を名指しし、観点に合う役（type-design-analyzer）を AI が選んで動かす。
+name: step-type-design
+description: One lens for type design. Runs the type-design-analyzer agent of pr-review-toolkit on the change and returns its findings. Reads only.
 inputs:
-  input:
-    {
-      description: "The purpose of what is looked at (the path of a document stating it, or empty when there is none) and what to look at (the path of a file holding a change as a unified diff, or a list of paths, where . is the whole repository), each under a heading.",
-    }
+  input: { description: "The change to look at, as the path of a file holding it as a unified diff." }
 returns: run
 nodes:
   - id: assemble
     script: assemble
     runtime: bun
     with:
-      system: [personas/pruner]
-      prompt: [policies/lens, instructions/prune]
+      system: [personas/reviewer]
+      prompt: [policies/lens, policies/tool, runtime-notes/call-lens-tool, instructions/type-design]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -28,16 +22,17 @@ nodes:
     context: fresh
     # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
     model: "@review"
-    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の 2.8）。
-    allowed_tools: [Read, Grep, Glob]
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    # 役（サブエージェント）は、プラグインを名指しすると、Agent のツールで動かせる（検証 22）。どの役を動かすかは、手順の観点から AI が選ぶ（役の一覧と説明は、Agent のツールが見せる）。役の名前を部品に書かないため。
+    # 読むツールと、役を動かすツールだけにする。書くツールが無いので、ファイルを書き換えられない。ツールの制限は、スキルとサブエージェントにも効く（検証 22）。
+    allowed_tools: [Read, Grep, Glob, Agent]
+    plugins: [pr-review-toolkit@claude-plugins-official]
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
 
       # 入力
       $INPUTS.input
-    # 出力の形の正本は、根の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
+    # 出力の形の正本は、置き場の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
     output_type: lens
     output_format:
       type: object

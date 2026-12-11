@@ -1,4 +1,4 @@
-# 仕組みの側の Archon の設定。展開が、このファイルを、モデルの別名（根の aliases.yaml）の後ろにつなげ、起動スクリプトが --config で渡す。
+# 仕組みの側の Archon の設定。展開が、このファイルを、モデルの別名（arsenal/aliases.yaml）の後ろにつなげ、起動スクリプトが --config で渡す。
 # 同じキーは、後ろのこのファイルが勝つ。aliases: は、ここに書かない。理由は docs/specs/launch.md の 3 章と 4 章。
 # 既定のアシスタント。Archon のホームの初回の準備を、プロバイダーの導入 1 つにするため。Archon が既定で claude を選ぶようになったら外せる。
 assistant: claude

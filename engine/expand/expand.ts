@@ -1,4 +1,4 @@
-// 起動のときの展開。人が見る置き場から、Archon が読める平らなパックを作る。置き場は写し、Archon に渡す設定は 2 つのファイルの字をつなげる。読むのは置き場と engine/assemble/、engine/launch/archon-config.yaml、書くのは展開先だけ。
+// 起動のときの展開。人が見る置き場（arsenal/）から、Archon が読める平らなパックを作る。置き場は写し、Archon に渡す設定は 2 つのファイルの字をつなげる。読むのは置き場と engine/assemble/、engine/launch/archon-config.yaml、書くのは展開先だけ。
 // 対応、止める場合、展開先の名前、作り方と消し方の理由は、docs/specs/launch.md の 3 章が正本。
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
@@ -7,7 +7,7 @@ import { dirname, join, sep } from "node:path";
 const KEEP_MS = 24 * 60 * 60 * 1000; // 使われずにこの時間が過ぎた展開先を消す
 type Entry = [path: string, body: Buffer];
 const byPath = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : 1);
-// ワークフロー、ステップ、部品の置き場のフォルダの名前（tests/ の下のフィクスチャのフォルダも同じ名前）。検査とひな形もここから引く。
+export const ARSENAL = "arsenal"; // 置き場の全部を入れる根のフォルダ。下の PLACE（ワークフロー、ステップ、部品の置き場のフォルダの名前。tests/ の下のフィクスチャのフォルダも同じ名前）は、どれもこの中。検査、ひな形、流れの図、入口のスキルもここから引く。
 // 展開先の部品のフォルダも、同じ名前にする。展開先で単独で動く組み立てのコード（engine/assemble/）だけは、その名前を字で持つ。
 export const PLACE = { workflow: "weapons", step: "components", material: "materials" } as const;
 // 部品の種類のフォルダ。この並びが正本である（日本語の呼び方と、種類ごとに何を書くかは、用語集の部品）。
@@ -25,7 +25,7 @@ export const STEP = "step-"; // ステップの名前の頭に要る字。ひな
 const yamls = (repo: string, dir: string, prefix = "") =>
   files(join(repo, dir)).map((file): [name: string, body: Buffer] => {
     const name = file.match(NAME)?.[1];
-    if (!name?.startsWith(prefix)) throw new Error(`${dir}/${file} is not ${prefix}<name>.yaml (lowercase letters, digits, hyphens)`);
+    if (!name?.startsWith(prefix)) throw new Error(`${ARSENAL}/${dir}/${file} is not ${prefix}<name>.yaml (lowercase letters, digits, hyphens)`);
     return [name, readFileSync(join(repo, dir, file))];
   });
 
@@ -36,27 +36,27 @@ const fixtures = (repo: string, owners: Record<string, string[]>): Entry[] =>
   files(join(repo, "tests")).map((file) => {
     const [kind = "", name = "", ...rest] = file.split("/");
     if (rest.length === 0 || !owners[kind]?.includes(name))
-      throw new Error(`tests/${file} is not under tests/${PLACE.workflow}/<name>/ or tests/${PLACE.step}/${STEP}<name>/ of an existing workflow or step`);
+      throw new Error(`${ARSENAL}/tests/${file} is not under tests/${PLACE.workflow}/<name>/ or tests/${PLACE.step}/${STEP}<name>/ of an existing workflow or step`);
     return [`${name}/fixtures/${rest.join("/")}`, readFileSync(join(repo, "tests", file))];
   });
 
-// 展開した物の、パックの根からのパスと中身を、パスの順に並べる（ハッシュを、読んだ順によらず同じにするため）。
-function layout(repo: string): Entry[] {
-  const workflows = yamls(repo, PLACE.workflow).sort(byPath); // 入口の並びを、読んだ順によらず同じにする
-  if (workflows.length === 0) throw new Error(`${PLACE.workflow}/ has no <name>.yaml`);
-  const steps = yamls(repo, PLACE.step, STEP);
+// 展開した物の、パックの根からのパスと中身を、パスの順に並べる（ハッシュを、読んだ順によらず同じにするため）。repo はリポジトリの根、place は置き場。
+function layout(repo: string, place = join(repo, ARSENAL)): Entry[] {
+  const workflows = yamls(place, PLACE.workflow).sort(byPath); // 入口の並びを、読んだ順によらず同じにする
+  if (workflows.length === 0) throw new Error(`${ARSENAL}/${PLACE.workflow}/ has no <name>.yaml`);
+  const steps = yamls(place, PLACE.step, STEP);
   const copy = (from: string, to: string) => files(join(repo, from)).map((file): Entry => [`${to}/${file}`, readFileSync(join(repo, from, file))]);
   const entrypoints = Object.fromEntries(workflows.map(([name]) => [name, yamlIn(name)]));
   const manifest = { schemaVersion: 1, kind: "workflow-pack", name: "arsenal", description: "arsenal workflows", entrypoints };
   const all: Entry[] = [
     ...workflows.map(([name, body]): Entry => [yamlIn(name), body]),
     ...steps.map(([name, body]): Entry => [yamlIn(name), body]),
-    ...fixtures(repo, { [PLACE.workflow]: workflows.map(([name]) => name), [PLACE.step]: steps.map(([name]) => name) }),
-    ...copy(PLACE.material, PLACE.material),
+    ...fixtures(place, { [PLACE.workflow]: workflows.map(([name]) => name), [PLACE.step]: steps.map(([name]) => name) }),
+    ...copy(`${ARSENAL}/${PLACE.material}`, PLACE.material),
     ...copy("engine/assemble", SCRIPTS), // 組み立てのコードと、ワークフローのスクリプトは、同じ所に写る
-    ...copy("scripts", SCRIPTS),
+    ...copy(`${ARSENAL}/scripts`, SCRIPTS),
     ["archon-plugin.json", Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)],
-    [".config/run-config.yaml", Buffer.from(["aliases.yaml", "engine/launch/archon-config.yaml"].map((file) => readFileSync(join(repo, file), "utf8")).join("\n"))],
+    [".config/run-config.yaml", Buffer.from([`${ARSENAL}/aliases.yaml`, "engine/launch/archon-config.yaml"].map((file) => readFileSync(join(repo, file), "utf8")).join("\n"))],
   ];
   all.sort(byPath);
   const twice = all.find(([path], i) => i > 0 && all[i - 1]?.[0] === path);
