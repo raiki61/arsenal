@@ -57,26 +57,32 @@ const chip = (k: string, text: string) => {
 };
 const value = (v: unknown): HTMLElement => {
   if (v === null || v === undefined || v === "") return make("span", "empty", "—");
-  if (Array.isArray(v)) {
-    if (v.length === 0) return make("span", "empty", "none");
-    if (v.every((x) => typeof x !== "object" || x === null)) {
-      const list = make("ul", "sl");
-      for (const x of v) {
-        const li = make("li");
-        li.append(md(String(x)));
-        list.append(li);
-      }
-      return list;
-    }
-    const box = make("div", "cards");
-    v.forEach((x, i) => {
-      const c = make("div", "card");
-      c.append(make("div", "n", `#${i + 1}`), value(flat(x)));
-      box.append(c);
-    });
-    return box;
-  }
+  if (Array.isArray(v)) return arrayValue(v);
   if (!isObj(v)) return md(String(v));
+  return objectValue(v);
+};
+// 並びの値: 短い値だけなら箇条、ほかは #番号のカード
+const arrayValue = (v: unknown[]) => {
+  if (v.length === 0) return make("span", "empty", "none");
+  if (v.every((x) => typeof x !== "object" || x === null)) {
+    const list = make("ul", "sl");
+    for (const x of v) {
+      const li = make("li");
+      li.append(md(String(x)));
+      list.append(li);
+    }
+    return list;
+  }
+  const box = make("div", "cards");
+  v.forEach((x, i) => {
+    const c = make("div", "card");
+    c.append(make("div", "n", `#${i + 1}`), value(flat(x)));
+    box.append(c);
+  });
+  return box;
+};
+// 欄のある値: 短い字の欄は札、ほかは名前の付いた塊
+const objectValue = (v: Record<string, unknown>) => {
   const o = make("div", "obj");
   const chips = make("div", "chips");
   o.append(chips);
@@ -86,13 +92,17 @@ const value = (v: unknown): HTMLElement => {
       chips.append(chip(k, x === null || x === undefined || x === "" ? "none" : String(x)));
       continue;
     }
-    const nested = typeof x === "object";
-    const f = make("div", `f${nested ? " nest" : ""}`);
-    f.append(make("div", `k${nested ? " sec" : ""}`, k + (Array.isArray(x) ? ` (${x.length})` : "")), typeof x === "string" && !plain ? make("div", "code", dedent(x)) : value(x));
-    o.append(f);
+    o.append(field(k, x, plain));
   }
   if (chips.children.length === 0) chips.remove();
   return o;
+};
+// 札にしない欄 1 つ。plain でない字の値は、等幅の塊にする
+const field = (k: string, x: unknown, plain: boolean) => {
+  const nested = typeof x === "object";
+  const f = make("div", `f${nested ? " nest" : ""}`);
+  f.append(make("div", `k${nested ? " sec" : ""}`, k + (Array.isArray(x) ? ` (${x.length})` : "")), typeof x === "string" && !plain ? make("div", "code", dedent(x)) : value(x));
+  return f;
 };
 
 // サブエージェントの色を、その色で塗る要素（番号の丸と、返事の通の送り手の印）に、CSS の変数 --agent で渡す。色は実行ごとに決まる値なので、CSS の class にしない
@@ -123,21 +133,28 @@ const parts = (list: Piece[]) => {
       box.append(d);
       return;
     }
-    const d = make("div", `part${"value" in p ? " data" : ""}`);
-    const h = make("div", "ph");
-    const cut = p.truncated ? " — cut short in the run's records" : "";
-    const note = "missing" in p ? (cut === "" ? " — no value in the run's records" : `${cut}, before this value`) : `${"value" in p && count(p.value) !== "" ? ` — ${count(p.value)}` : ""}${cut}`;
-    h.append(make("span", "", p.ref), note);
-    d.append(h);
-    if (lead.trim() !== "") d.append(md(lead.trim()));
+    const d = refPart(p, lead);
     lead = "";
-    if ("value" in p) {
-      refs.push([p.ref, d]);
-      d.append(value(p.value));
-    } else if ("text" in p) d.append(md(p.text));
+    if ("value" in p) refs.push([p.ref, d]);
     box.append(d);
   });
   return { box, refs };
+};
+// 値の記号の塊: 記号の札と、その後ろの字（refNote）、移した見出し（lead）、中身
+const refPart = (p: Extract<Piece, { ref: string }>, lead: string) => {
+  const d = make("div", `part${"value" in p ? " data" : ""}`);
+  const h = make("div", "ph");
+  h.append(make("span", "", p.ref), refNote(p));
+  d.append(h);
+  if (lead.trim() !== "") d.append(md(lead.trim()));
+  if ("value" in p) d.append(value(p.value));
+  else if ("text" in p) d.append(md(p.text));
+  return d;
+};
+// 記号の札の後ろの字: 記録に値が無いか、記録の側で切れたか、値が何を持つか
+const refNote = (p: Extract<Piece, { ref: string }>) => {
+  const cut = p.truncated ? " — cut short in the run's records" : "";
+  return "missing" in p ? (cut === "" ? " — no value in the run's records" : `${cut}, before this value`) : `${"value" in p && count(p.value) !== "" ? ` — ${count(p.value)}` : ""}${cut}`;
 };
 // 前のノードの会話を分岐して続けた AI のノードに渡した文の、頭の行に足す字（said）と、飛び先の札に足す字（tag）。記録が続けたと書いていなければ、そう断る
 const resumed = (r: Resumes | undefined) => {
@@ -148,58 +165,19 @@ const resumed = (r: Resumes | undefined) => {
 // 道具の行の、呼んだ者を見分ける字。同じ者が続く行は、丸の代わりに縦の線にする
 const caller = (it: Item) => (it.k !== "tool" ? undefined : typeof it.who === "string" ? it.who : it.who.sub);
 
+// 通の出来事（記録の出来事のうち、道具の行とほか〔other〕でない物）
+type Said = Exclude<Item, { k: "tool" | "round" | "error" | "skipped" | "warning" | "fail" | "wait" }>;
+// 飛び先の札 1 つ
+const jumpTo = (group: Jump["group"], text: string, at: Element, cls: Jump["cls"] = "", agent?: Agent): Jump => ({ group, text, at, cls, ...(agent === undefined ? {} : { agent }) });
+const txt = (cls: string, text: string) => make("span", cls, text);
+const drawn = (node: HTMLElement, ...jumps: Jump[]): Drawn => ({ node, kind: "msg", jumps });
+
 // 出来事 1 件を作る。
 export const render = (n: Step, it: Item, ctx: Context): Drawn => {
-  const jumps: Jump[] = [];
-  const jump = (group: Jump["group"], text: string, at: Element, cls: Jump["cls"] = "", agent?: Agent) => jumps.push({ group, text, at, cls, ...(agent === undefined ? {} : { agent }) });
-  const txt = (cls: string, text: string) => make("span", cls, text);
-  const other = (node: HTMLElement): Drawn => ({ node, kind: "other", jumps });
-  // 通: 左の欄に送り手の印（from。ワークフローとスクリプトの出力が W、AI、サブエージェントの返事がその番号の丸）、カードの頭の行に「誰が（title）・役（role）・何をした（meta）」と、始まりからの時刻。
-  // asks は、サブエージェントへの頼みの、頼んだ先（何をしたの所に、その丸と名前を出す）
-  const msg = (cls: string, from: "W" | "AI" | Agent, title: string, meta: string, body: Element, opt: { asks?: Agent; role?: [string, string]; tag?: HTMLElement } = {}) => {
-    const { asks, role } = opt;
-    const m = make("div", cls === "" ? "msg" : `msg ${cls}`);
-    const av = from === "W" ? make("div", "av wfav", "W") : from === "AI" ? make("div", "av aiav", "AI") : paint(make("div", "av sav", from.num), from);
-    const w = make("div", "who");
-    w.append(txt("ttl", title));
-    if (role !== undefined) w.append(txt(`role ${role[0]}`, role[1]));
-    if (asks !== undefined) w.append(txt("meta", "asks"), disc(asks), txt("meta to", meta));
-    else if (meta !== "") w.append(txt("meta", meta));
-    if (opt.tag !== undefined) w.append(opt.tag);
-    w.append(txt("when", `+${ctx.clock(it.t)}`));
-    const bd = make("div", "body");
-    bd.append(body);
-    const b = make("div", "bub");
-    b.append(w, bd);
-    m.append(av, b);
-    return m;
-  };
-  const drawn = (node: HTMLElement): Drawn => ({ node, kind: "msg", jumps });
-  const handed = ctx.to.length > 0 ? `→ handed to ${ctx.to.join(", ")}` : "";
+  const other = (node: HTMLElement): Drawn => ({ node, kind: "other", jumps: [] });
   switch (it.k) {
-    case "tool": {
-      // 表の 1 行: 呼んだ者の印、道具、引数、時刻。引数がパスなら、フォルダを薄く、ファイル名を濃く
-      const row = make("div");
-      let who: HTMLElement;
-      if (typeof it.who !== "string") {
-        const s = sub(n, it.who.sub);
-        who = disc(s);
-        who.title = s.name;
-      } else if (it.who === "unsure") {
-        who = disc({ num: "?", c: UNKNOWN });
-        who.title = "A sub-agent was running. The log does not say whose call this is.";
-      } else {
-        who = make("span", "disc ai", "AI");
-        who.title = n.id;
-      }
-      if (ctx.prev !== undefined && caller(ctx.prev) === caller(it)) who.classList.add("rep");
-      const arg = make("span", "arg");
-      const cut = /^[~/.][^\s]*\/[^\s/]+$/.test(it.line) ? it.line.lastIndexOf("/") + 1 : 0;
-      if (cut > 0) arg.append(make("span", "dir", it.line.slice(0, cut)), make("span", "base", it.line.slice(cut)));
-      else arg.append(it.line);
-      row.append(who, make("span", "tn", it.name), arg, make("span", "at", `+${ctx.clock(it.t)}`));
-      return { node: row, kind: "tool", jumps };
-    }
+    case "tool":
+      return { node: toolRow(n, it, ctx), kind: "tool", jumps: [] };
     case "round":
       return other(make("div", "round", `${it.node}: attempt ${it.attempt}`));
     case "error":
@@ -210,11 +188,44 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
       return other(make("div", "warn", `warning from the provider: ${it.code}: ${it.message}`));
     case "fail":
       return other(make("div", "warn", `tool failed: ${it.text}`));
+    case "wait":
+      return other(make("div", "lull"));
+    default:
+      return message(n, it, ctx);
+  }
+};
+// 道具の表の 1 行: 呼んだ者の印、道具、引数、時刻。引数がパスなら、フォルダを薄く、ファイル名を濃く
+const toolRow = (n: Step, it: Extract<Item, { k: "tool" }>, ctx: Context) => {
+  const row = make("div");
+  let who: HTMLElement;
+  if (typeof it.who !== "string") {
+    const s = sub(n, it.who.sub);
+    who = disc(s);
+    who.title = s.name;
+  } else if (it.who === "unsure") {
+    who = disc({ num: "?", c: UNKNOWN });
+    who.title = "A sub-agent was running. The log does not say whose call this is.";
+  } else {
+    who = make("span", "disc ai", "AI");
+    who.title = n.id;
+  }
+  if (ctx.prev !== undefined && caller(ctx.prev) === caller(it)) who.classList.add("rep");
+  const arg = make("span", "arg");
+  const cut = /^[~/.][^\s]*\/[^\s/]+$/.test(it.line) ? it.line.lastIndexOf("/") + 1 : 0;
+  if (cut > 0) arg.append(make("span", "dir", it.line.slice(0, cut)), make("span", "base", it.line.slice(cut)));
+  else arg.append(it.line);
+  row.append(who, make("span", "tn", it.name), arg, make("span", "at", `+${ctx.clock(it.t)}`));
+  return row;
+};
+// 通の出来事を作る。答えか出力を渡した先（handed）は、答えと出力の頭の行に書く
+const message = (n: Step, it: Said, ctx: Context): Drawn => {
+  const when = `+${ctx.clock(it.t)}`;
+  const handed = ctx.to.length > 0 ? `→ handed to ${ctx.to.join(", ")}` : "";
+  switch (it.k) {
     case "system": {
       const { said, tag } = resumed(it.resumes);
-      const m = msg("wf", "W", "Workflow", `sent systemPrompt${said}`, parts(it.parts).box);
-      jump("Sent", `systemPrompt${tag}`, m);
-      return drawn(m);
+      const m = bubble("wf", "W", "Workflow", `sent systemPrompt${said}`, parts(it.parts).box, when);
+      return drawn(m, jumpTo("Sent", `systemPrompt${tag}`, m));
     }
     case "prompt": {
       // 値の塊の札は、prompt の札の後ろに並べる
@@ -222,52 +233,68 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
       const rebuilt = txt("meta", "rebuilt from the definitions");
       rebuilt.title = REBUILT;
       const { said, tag } = resumed(it.resumes);
-      const m = msg("wf", "W", "Workflow", `sent prompt${said}`, box, { tag: rebuilt });
-      jump("Sent", `prompt${tag}`, m);
-      for (const [ref, d] of refs) jump("Sent", ref, d, "amb");
-      return drawn(m);
+      const m = bubble("wf", "W", "Workflow", `sent prompt${said}`, box, when, { tag: rebuilt });
+      return drawn(m, jumpTo("Sent", `prompt${tag}`, m), ...refs.map(([ref, d]) => jumpTo("Sent", ref, d, "amb")));
     }
     case "say":
-      return drawn(msg("me", "AI", "AI", "said", md(it.text)));
+      return drawn(bubble("me", "AI", "AI", "said", md(it.text), when));
     case "skill": {
-      const m = msg("", "AI", "AI", `calls skill ${it.name}`, md(it.text === "" ? "(no arguments)" : it.text));
-      jump("Calls", "skill call", m);
-      return drawn(m);
+      const m = bubble("", "AI", "AI", `calls skill ${it.name}`, md(it.text === "" ? "(no arguments)" : it.text), when);
+      return drawn(m, jumpTo("Calls", "skill call", m));
     }
     case "ask": {
       const s = sub(n, it.id);
-      const m = msg("", "AI", "AI", s.name, md(it.text), { asks: s });
-      jump("Sub-agents", "ask", m, "sm", s);
-      return drawn(m);
+      const m = bubble("", "AI", "AI", s.name, md(it.text), when, { asks: s });
+      return drawn(m, jumpTo("Sub-agents", "ask", m, "sm", s));
     }
     case "reply": {
       const s = sub(n, it.id);
-      const m = msg("", s, s.name, "replied", md(it.text));
-      jump("Sub-agents", "reply", m, "sm", s);
-      return drawn(m);
+      const m = bubble("", s, s.name, "replied", md(it.text), when);
+      return drawn(m, jumpTo("Sub-agents", "reply", m, "sm", s));
     }
-    case "out": {
-      // スクリプトのステップの出力。頭の行は、ステップの名前と、渡した先
-      const body = "value" in it ? value(it.value) : "missing" in it ? make("span", "empty", "no output in the run's records") : it.text === "" ? value("") : md(`\`\`\`\n${it.text}\n\`\`\``);
-      const m = msg("answer", "W", n.id, `${handed}${"truncated" in it && it.truncated ? " (cut short in the run's records)" : ""}`, body, { role: ["ans", "OUTPUT"] });
-      jump("Answer", "output", m, "ans");
-      return drawn(m);
-    }
-    case "wait":
-      return other(make("div", "lull"));
-    case "answer": {
-      // 渡さなかった答え（state.ts の hands。答えを 2 回出した AI の 1 回目と、同じ会話を続ける 2 つ目の AI のノードに代わられた答え）は、灰にし、渡した先を書かない
-      const all = n.items.filter((x) => x.k === "answer");
-      const nth = all.indexOf(it) + 1;
-      const old = !hands(it);
-      const which = all.length > 1 ? `${nth} of ${all.length}${it.used === undefined ? "" : ` · ${it.used ? "used" : "replaced"}`}` : "";
-      const to = old || !delivers(n) ? "" : handed !== "" ? ` ${handed}` : n.returns === true ? " → returned by the workflow" : "";
-      const m = msg(old ? "answer old" : "answer", "AI", "AI", `${[which, count(it.value)].filter((x) => x !== "").join(" · ")}${to}`, value(it.value), {
-        role: old ? ["old", "ANSWER"] : ["ans", "ANSWER"],
-      });
-      if (old) jump("Answer", `answer ${nth} (replaced)`, m, "old");
-      else jump("Answer", "answer", m, "ans");
-      return drawn(m);
-    }
+    case "out":
+      return output(n, it, handed, when);
+    case "answer":
+      return answer(n, it, handed, when);
   }
 };
+// 通: 左の欄に送り手の印（from。ワークフローとスクリプトの出力が W、AI、サブエージェントの返事がその番号の丸）、カードの頭の行に「誰が（title）・役（role）・何をした（meta）」と、始まりからの時刻（when）。
+// asks は、サブエージェントへの頼みの、頼んだ先（何をしたの所に、その丸と名前を出す）
+const bubble = (cls: string, from: "W" | "AI" | Agent, title: string, meta: string, body: Element, when: string, opt: { asks?: Agent; role?: [string, string]; tag?: HTMLElement } = {}) => {
+  const { asks, role } = opt;
+  const m = make("div", cls === "" ? "msg" : `msg ${cls}`);
+  const av = from === "W" ? make("div", "av wfav", "W") : from === "AI" ? make("div", "av aiav", "AI") : paint(make("div", "av sav", from.num), from);
+  const w = make("div", "who");
+  w.append(txt("ttl", title));
+  if (role !== undefined) w.append(txt(`role ${role[0]}`, role[1]));
+  if (asks !== undefined) w.append(txt("meta", "asks"), disc(asks), txt("meta to", meta));
+  else if (meta !== "") w.append(txt("meta", meta));
+  if (opt.tag !== undefined) w.append(opt.tag);
+  w.append(txt("when", when));
+  const bd = make("div", "body");
+  bd.append(body);
+  const b = make("div", "bub");
+  b.append(w, bd);
+  m.append(av, b);
+  return m;
+};
+// スクリプトのステップの出力。頭の行は、ステップの名前と、渡した先
+const output = (n: Step, it: Extract<Item, { k: "out" }>, handed: string, when: string) => {
+  const body = "value" in it ? value(it.value) : "missing" in it ? make("span", "empty", "no output in the run's records") : it.text === "" ? value("") : md(`\`\`\`\n${it.text}\n\`\`\``);
+  const m = bubble("answer", "W", n.id, `${handed}${"truncated" in it && it.truncated ? " (cut short in the run's records)" : ""}`, body, when, { role: ["ans", "OUTPUT"] });
+  return drawn(m, jumpTo("Answer", "output", m, "ans"));
+};
+// AI の答え。渡さなかった答え（state.ts の hands。答えを 2 回出した AI の 1 回目と、同じ会話を続ける 2 つ目の AI のノードに代わられた答え）は、灰にし、渡した先を書かない
+const answer = (n: Step, it: Extract<Item, { k: "answer" }>, handed: string, when: string) => {
+  const all = n.items.filter((x) => x.k === "answer");
+  const nth = all.indexOf(it) + 1;
+  const old = !hands(it);
+  const which = all.length > 1 ? `${nth} of ${all.length}${it.used === undefined ? "" : ` · ${it.used ? "used" : "replaced"}`}` : "";
+  const to = old ? "" : deliveredTo(n, handed);
+  const m = bubble(old ? "answer old" : "answer", "AI", "AI", `${[which, count(it.value)].filter((x) => x !== "").join(" · ")}${to}`, value(it.value), when, {
+    role: old ? ["old", "ANSWER"] : ["ans", "ANSWER"],
+  });
+  return drawn(m, old ? jumpTo("Answer", `answer ${nth} (replaced)`, m, "old") : jumpTo("Answer", "answer", m, "ans"));
+};
+// 渡した答えの頭の行に足す、渡した先の字。失敗したステップは何も渡していない
+const deliveredTo = (n: Step, handed: string) => (!delivers(n) ? "" : handed !== "" ? ` ${handed}` : n.returns === true ? " → returned by the workflow" : "");

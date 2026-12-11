@@ -1,16 +1,38 @@
 {
   "$schema": "./dev/node_modules/@biomejs/biome/configuration_schema.json",
-  // Biome は、TypeScript、JSON、YAML、Markdown の整形と静的検査をする（2.6 から YAML と Markdown も既定で対象）。SVG（文書の図）と、再生のページの殻の HTML（engine/replay/template/）は、HTML の規則で静的検査だけをする（整形はしない）。CSS（再生のページの殻）は、整形と静的検査をする。流れの図（docs/flows/ の SVG と HTML）は git に入れないので、見ない（useIgnoreFile）。流れの図の位置の控え（docs/flows/*.json）は git に入れ、整形しない（下の overrides）。規則は、道具の推奨のままにし、足した物だけを下に書く。
+  // Biome は、TypeScript、JSON、YAML、Markdown の整形と静的検査をする（2.6 から YAML と Markdown も既定で対象）。SVG（文書の図）と、再生のページの殻の HTML（engine/replay/template/）は、HTML の規則で静的検査だけをする（整形はしない）。CSS（再生のページの殻）は、整形と静的検査をする。流れの図（docs/flows/ の SVG と HTML）は git に入れないので、見ない（useIgnoreFile）。流れの図の位置の控え（docs/flows/*.json）は git に入れ、整形しない（下の overrides）。規則は、道具の推奨のままにし、足した物と、名指しで検討して入れなかった物だけを下に書く。
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "formatter": { "indentStyle": "space", "lineWidth": 200 },
   // 位置の控えを整形しない。理由: 書き手を engine/figure/figure.ts の 1 つにする（check は、書いた字と入れた字を比べる）。入れた日: 2026-12-10。外す条件: 控えを機械で書かなくなったとき。
   "overrides": [{ "includes": ["docs/flows/*.json"], "formatter": { "enabled": false } }],
   "linter": {
     "rules": {
+      "complexity": {
+        // 関数の読みにくさ（認知の複雑さ）と、関数の長さ。理由: 持ち主が、関数を小さく保つことを機械で守ると決めた（2026-12-10）。閾値は Biome の既定（15 点と 50 行）のまま。変える訳になる事実が無い。ESLint の max-lines-per-function の既定も 50。入れた日: 2026-12-11
+        // 前提: 当たったら関数を分けて直す。分けると読みにくくなる所が出たら、その箇所を黙らせる行（biome-ignore）は書かず、上の overrides で範囲から外し、訳を書く（開発ルールの「検査を増やしすぎない」）。外す所が増え続けたら、閾値を見直す。
+        "noExcessiveCognitiveComplexity": "error",
+        "noExcessiveLinesPerFunction": "error"
+        // 入れない: ファイルの行数（noExcessiveLinesPerFile）。ファイルの行数は、自作の検査（engine/lint/rules.ts の行数の上限）が置き場の役ごとに数えていて、数える仕組みを 2 つにしない。当たるのは、検査の定義を並べたファイルと再生のページの CSS で、分けても読みやすくならない。
+        // 入れない: 引数の数（useMaxParams）。当たるのは、座標を並べて受け取る図の描画の関数で、まとめても読みやすくならず、外す書き方を足すことになる（開発ルール 1.1 の、設定を育てる側）。
+      },
+      "suspicious": {
+        // ファイルの間の import の輪。理由: 輪になると、読み込んだ値が読む時期によって undefined になる（Biome の文書）。依存の向き（方式設計書の「置き場と依存の向き」）を、ファイルの間でも機械で守る。入れた日: 2026-12-11
+        "noImportCycles": "error"
+      },
       "nursery": {
+        // 前提（この組の全部）: nursery（試しの段）の規則で、Biome の版を上げると、名前や段が変わりうる。Biome は、知らない規則の名前を設定に書くと失敗するので、版を上げる PR の check で分かる。そのときは、Biome の変更の記録で新しい名前を見て直す。推奨に入ったら、ここから消す。
         // YAML の重複したキー。理由: YAML の読み手には、重複したキーを誤りにせず、黙って後の値で読む物がある。前に書いた値が効かないことに、読んでも気づけない。入れた日: 2026-12-09
-        // 前提: nursery（試しの段）の規則で、Biome の版を上げると、名前や段が変わりうる。Biome は、知らない規則の名前を設定に書くと失敗するので、版を上げる PR の check で分かる。そのときは、Biome の変更の記録で新しい名前を見て直す。推奨に入ったら、ここから消す。
-        "noDuplicateMapKeys": "error"
+        "noDuplicateMapKeys": "error",
+        // 型を見る規則（Biome が types 領域で推奨する 7 つ）。理由: 待たずに捨てた Promise などは、型を見ないと見つからない。持ち主が、放置した Promise を止めると決めた（2026-12-10）。入れた日: 2026-12-11
+        // 規則を名指しする訳: 領域の推奨を入れる書き方（"domains": { "types": "recommended" }）は、2.6.10 では nursery の規則を 1 つも有効にせず、誤りも出さなかった（違反を置いて確かめた）。名指しなら、名前が変わったとき上の前提のとおり check が失敗する。
+        // 限界: Biome の型の推論は、自分のコードと標準の型の Promise しか見ない。Bun.write などを待ち忘れても当たらない。
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error",
+        "noArrayDelete": "error",
+        "noUnsafeUnaryMinus": "error",
+        "noUselessTypeAssertion": "error",
+        "useExhaustiveSwitchCases": "error",
+        "useStringStartsEndsWith": "error"
       }
     }
   }

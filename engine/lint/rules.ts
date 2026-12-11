@@ -1,6 +1,6 @@
 // リポジトリの検査。定義は、下の rules の配列だけに書く。
 // 例外は、検査そのものが調べられない場合の報告（調べる場所が git の管理下にない、ファイルを読めない）で、
-// これは定義ではないので、末尾の check に直接書いてある。
+// これは定義ではないので、末尾の check と、check が呼ぶ関数に直接書いてある。
 // 使い方: bun engine/lint/rules.ts（どこから実行しても、このリポジトリのルートを調べる）。手元では bun run --cwd dev check が呼ぶ。
 // 読むのは、tests/ を除く置き場と、engine/ である。置き場のフォルダの名前は、展開（engine/expand/expand.ts の PLACE）から引く。
 // ここのステップの型（stepForm）を読むのは、ひな形（engine/scaffold/new-step.ts）だけである。
@@ -383,9 +383,48 @@ function tracked(root: string): { files: string[] } | { error: string } {
   return { files: [...new Set(git.stdout.toString().split("\0").filter(Boolean))].filter(onDisk) };
 }
 
+// 検査そのものが調べられない場合の報告の文。
+const unchecked = (where: string, what: string, note: string) => `${where}: error[cannot-check]: ${what}。理由: 調べないまま通すと、違反を見逃す。\n = 直し方: ${note}`;
+type Text = { file: string; text: string }; // 調べるファイルと、その中身
+type Report = (where: string) => void; // 定義 1 件の違反を、場所を付けて報告する
+
+// yaml の定義 1 件で、ファイルを 1 本ずつ調べる。YAML として読めないファイルは、調べられないと報告する。
+function checkYaml(yaml: NonNullable<Rule["yaml"]>, texts: Text[], has: (path: string) => boolean, load: (path: string) => unknown, report: Report, errors: Set<string>) {
+  for (const { file, text } of texts) {
+    let doc: unknown;
+    try {
+      doc = Bun.YAML.parse(text);
+    } catch (error) {
+      errors.add(unchecked(file, `YAML として読めない（${error instanceof Error ? error.message : String(error)}）`, "YAML の書き方を直す。"));
+      continue;
+    }
+    for (const difference of yaml(doc, file, has, load)) report(`${file}（${difference}）`);
+  }
+}
+// forbid の定義 1 件で、ファイルを 1 本ずつ調べる。語を作れなければ、調べられないと報告する。dir は、定義の dir。
+function checkForbid(rule: NonNullable<Rule["forbid"]>, dir: string, texts: Text[], files: string[], read: Read, report: Report, errors: Set<string>) {
+  let forbid: RegExp | undefined;
+  try {
+    forbid = typeof rule === "function" ? rule(files, read) : rule;
+  } catch (error) {
+    errors.add(unchecked(dir, `調べる語を作れない（${error instanceof Error ? error.message : String(error)}）`, "括弧の中のファイルを直す。"));
+    return;
+  }
+  if (forbid === undefined) return;
+  for (const { file, text } of texts) {
+    const at = text.search(forbid); // search は、g の付いた正規表現でも、前の検索の位置を引き継がない
+    if (at >= 0) report(`${file}:${text.slice(0, at).split("\n").length}（${text.slice(at).match(forbid)?.[0]}）`); // 当たった語を添える
+  }
+}
+// maxLines の定義 1 件で、行数を数える（per: "dir" は合計、"file" は 1 本ごと）。
+function checkLines(rule: { dir: string; maxLines: number; per: "dir" | "file" }, texts: Text[], report: Report) {
+  const sizes = texts.map(({ file, text }) => ({ where: file, lines: countLines(text) }));
+  const targets = rule.per === "file" ? sizes : [{ where: rule.dir, lines: sizes.reduce((sum, size) => sum + size.lines, 0) }];
+  for (const { where, lines } of targets) if (lines > rule.maxLines) report(`${where}（${lines} 行）`);
+}
+
 // root は、git のリポジトリのルートを渡す。途中のディレクトリを渡すと、パスが定義の dir と合わず、何も調べない。
 export function check(root: string): string[] {
-  const unchecked = (where: string, what: string, note: string) => `${where}: error[cannot-check]: ${what}。理由: 調べないまま通すと、違反を見逃す。\n = 直し方: ${note}`;
   const listed = tracked(root);
   if ("error" in listed) return [unchecked(root, `git で、ファイルの一覧を取れない（${listed.error}）`, "git のエラーの文に従って直す。")];
   const { files } = listed;
@@ -413,7 +452,7 @@ export function check(root: string): string[] {
     const report = (where: string) => errors.add(`${where}: error[${rule.id}]: ${rule.message}\n = ${rule.note}`);
     const all = files.filter((file) => file === rule.dir || file.startsWith(`${rule.dir}/`));
     if (rule.allow !== undefined) {
-      for (const file of all) if (!rule.allow.test(file)) report(file);
+      for (const file of all.filter((file) => !rule.allow.test(file))) report(file);
       continue;
     }
     const texts = all
@@ -422,35 +461,9 @@ export function check(root: string): string[] {
         const text = read(file);
         return text === undefined ? [] : [{ file, text }];
       });
-    if (rule.yaml !== undefined) {
-      for (const { file, text } of texts) {
-        let doc: unknown;
-        try {
-          doc = Bun.YAML.parse(text);
-        } catch (error) {
-          errors.add(unchecked(file, `YAML として読めない（${error instanceof Error ? error.message : String(error)}）`, "YAML の書き方を直す。"));
-          continue;
-        }
-        for (const difference of rule.yaml(doc, file, (path) => present.has(path), load)) report(`${file}（${difference}）`);
-      }
-    } else if (rule.forbid !== undefined) {
-      let forbid: RegExp | undefined;
-      try {
-        forbid = typeof rule.forbid === "function" ? rule.forbid(files, read) : rule.forbid;
-      } catch (error) {
-        errors.add(unchecked(rule.dir, `調べる語を作れない（${error instanceof Error ? error.message : String(error)}）`, "括弧の中のファイルを直す。"));
-        continue;
-      }
-      if (forbid === undefined) continue;
-      for (const { file, text } of texts) {
-        const at = text.search(forbid); // search は、g の付いた正規表現でも、前の検索の位置を引き継がない
-        if (at >= 0) report(`${file}:${text.slice(0, at).split("\n").length}（${text.slice(at).match(forbid)?.[0]}）`); // 当たった語を添える
-      }
-    } else {
-      const sizes = texts.map(({ file, text }) => ({ where: file, lines: countLines(text) }));
-      const targets = rule.per === "file" ? sizes : [{ where: rule.dir, lines: sizes.reduce((sum, size) => sum + size.lines, 0) }];
-      for (const { where, lines } of targets) if (lines > rule.maxLines) report(`${where}（${lines} 行）`);
-    }
+    if (rule.yaml !== undefined) checkYaml(rule.yaml, texts, (path) => present.has(path), load, report, errors);
+    else if (rule.forbid !== undefined) checkForbid(rule.forbid, rule.dir, texts, files, read, report, errors);
+    else checkLines(rule, texts, report);
   }
   return [...errors];
 }
