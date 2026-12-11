@@ -1,5 +1,5 @@
 # 出力の形の正本。札（Archon の output_type）ごとに、その札を書いたステップの AI のノードが返す形（output_format）を書く。
-# 札を書いたステップは、output_format を、ここの形と同じにする（YAML として読んだ後の形で比べる。検査 output-matches-its-type が見る）。値の意味と書き方の文は、形の description に書く（方式設計書の 2.2 の 4）。
+# 札を書いたステップは、output_format を、ここの形と同じにする（YAML として読んだ後の形で比べる。検査 output-matches-its-type が見る）。値の意味と書き方の文は、形の description に書く（方式設計書の 7.2 の 4）。
 # Archon は、このファイルを読まない（展開は写さない）。ステップの output_format が、実行の形である。
 lens:
   type: object

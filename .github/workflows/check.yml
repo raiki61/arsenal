@@ -53,7 +53,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      # 固定した版の Archon を、SHA-256 を照合してから入れる。使う人と同じスクリプトを使う（理由は docs/design.md の 1.2）。
+      # 固定した版の Archon を、SHA-256 を照合してから入れる。使う人と同じスクリプトを使う（理由は docs/design.md の 6.1）。
       - name: Archon を入れる
         run: |
           bun engine/launch/install-archon.ts
@@ -65,7 +65,7 @@ jobs:
   # Archon の main と dev のブランチへの push で動かす（PR が、そのジョブの確かめる所か、全部のジョブを壊しうる所を触ったときを除く）:
   # https://github.com/coleam00/Archon/blob/v0.18.0/.github/workflows/test.yml
   # 確かめる対象は、arsenal の自前のスクリプト（入れる、起動する、展開する）である。Archon が各 OS で動く事は、Archon の CI が見ている。
-  # PR では動かさない（気づいたときの扱いは docs/design.md の 7.1）。ci の needs には足さない。
+  # PR では動かさない（気づいたときの扱いは docs/design.md の 13.1）。ci の needs には足さない。
   other-os:
     if: github.event_name != 'pull_request'
     strategy:

@@ -54,7 +54,7 @@ const configDir = (dir: string): Rule => ({
   message:
     "ワークフローと、そこから呼ぶスクリプトに、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダは呼び出し元が決める。arsenal の中で替えると、呼び出し元のログインが AI のノードから見えなくなる。",
   note: "直し方: この記述を消す。設定フォルダは呼び出し元が決め、arsenal の中では替えない（docs/specs/launch.md の 3 章）。",
-  fact: "起動スクリプトが設定フォルダを専用の場所に向け直していたときは、呼び出し元のログインが使えず、認証を渡す仕組みを arsenal が持つことになった（docs/design.md の「全体構成」の、分ける理由）。",
+  fact: "起動スクリプトが設定フォルダを専用の場所に向け直していたときは、呼び出し元のログインが使えず、認証を渡す仕組みを arsenal が持つことになった（docs/design.md の 4.1 の、分ける理由）。",
   premise: "Claude Code が、設定とログインを別の場所に持つようになったら見直す。",
   added,
 });
@@ -289,7 +289,7 @@ const structural: Rule[] = [
 // 名指しを許さない所のファイルの全文に、その物の名前が出たら止める。どこで何を許さないかは、下の rules の naming(...) の並びにある。
 // 名前は、置き場に今あるファイルの名前（拡張子を除く。部品は「種類/名前」、別名は aliases.yaml のキー）から作るので、足すたびに検査を直さない。tests/ は見ない。
 // 同じ置き場の中どうし（ステップが別のステップを、など）は見ない。ファイルは自分の名前（name: など）を持つので、自分だけを除く書き方が要り、それで困った事実がまだ無い。
-// 呼び出し元（arsenal の外）の名前は見ない。名前の一覧を arsenal に置くと、それ自体が呼び出し元を名指しすることになるため（方式設計書の「全体構成」の境界の文で守る）。
+// 呼び出し元（arsenal の外）の名前は見ない。名前の一覧を arsenal に置くと、それ自体が呼び出し元を名指しすることになるため（方式設計書の 4.1 の境界の文で守る）。
 type Kind = "workflow" | "step" | "material" | "script" | "alias";
 const KIND_JA: Record<Kind, string> = { workflow: "ワークフロー", step: "ステップ", material: "部品", script: "スクリプト", alias: "モデルの別名" };
 const DIR: Record<Exclude<Kind, "alias">, string> = { ...PLACE, script: "scripts" }; // 物の種類ごとの置き場のフォルダ（arsenal/ の中）

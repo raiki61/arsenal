@@ -1,4 +1,4 @@
-// 実行の再生の、Archon の出力を読む所。Archon の版が変わって、読む物の形が変わったら、直すのはここだけにする（方式設計書 2.8 と、docs/replacing.md の版を上げる手順）。
+// 実行の再生の、Archon の出力を読む所。Archon の版が変わって、読む物の形が変わったら、直すのはここだけにする（方式設計書 8.4 と、docs/replacing.md の版を上げる手順）。
 // 読む物は 2 つ: 実行の要約（archon workflow get <run-id> --json --verbose。ノードごとの出力の全文と、切れたかの印）と、
 // 実行の記録（archon workflow logs <run-id>。JSON の行。ノードの始まりと終わり、AI の発言、ツール、サブエージェント）。
 // どちらも、ここ（readRun、readRows とその中の readEvent）で 1 回だけ読み、読む欄の形を確かめた型（Run、Row）にする。形が違えば、Archon の出力が変わったとして止める（開発ルールの参考資料 8）。

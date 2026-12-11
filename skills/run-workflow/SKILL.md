@@ -9,7 +9,7 @@ description: arsenal のワークフローを会話から動かす共通の手�
 
 # 本文には、会話の AI がすることだけを書き、訳は書かない（Claude Code の文書 skills の「State what to do rather than narrating how or why」。本文は呼ばれるたびに会話に載る）。訳と出どころは、ここに書く。
 
-# - いつも --no-worktree にする: ワークツリーを作ると、対象のリポジトリに、会話の知らないブランチができる（方式設計書 3.3 の「動かす場所」）。
+# - いつも --no-worktree にする: ワークツリーを作ると、対象のリポジトリに、会話の知らないブランチができる（方式設計書 9.4）。
 
 # - Credential preflight failed: 環境変数 CLAUDE_CODE_OAUTH_TOKEN は会話から打つコマンドに届かない（検証 17）。ほかの認証の環境変数は確かめていない。
 

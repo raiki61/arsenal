@@ -1,6 +1,6 @@
 # ワークフロー「世の中の解き方と比べる」。変更が作る仕組みごとに、依存、同じ種類の製品、標準がその種類の問題をどう解いているかを探し、変更の解き方と層ごとに比べる。対象のリポジトリは読むだけで、書き換えない。
 # 入力は作業ツリーの変更と、目的の文書のパスだけで、単独で起動できる（開発ルール 3.4）。外へ出す操作はしない（開発ルール 3.5）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
-# 守る性質は 2 つで、どちらも AI の申告でなく、形とスクリプトで守る。何をどこで守るかと、外へ出る物の一覧の正本は、方式設計書の 5.3 で、各スクリプトの約束は、その頭のコメントにある。
+# 守る性質は 2 つで、どちらも AI の申告でなく、形とスクリプトで守る。何をどこで守るかと、外へ出る物の一覧の正本は、方式設計書の「世の中の解き方と比べる」で、各スクリプトの約束は、その頭のコメントにある。
 #   - 解き方を前提にしない言い直し（restate の繰り返し）。
 #   - 根拠の抜き書きの取り直しと照合（recheck と pair）。
 # 問題の種類の数は実行まで分からないので、探すと比べるは、種類ごとに分けず、1 つのステップが全部の種類を受け持つ（開発ルール 3.3。Archon の include: と fan_out: の組は、フィクスチャで確かめられない。Archon の文書 reference/cli.md）。
@@ -14,7 +14,7 @@ description: >-
   and compares the change's means with each of them at the layer they speak to (who does what, what crosses a boundary, how one part works inside).
   Use it when asked to compare a change with how others solve the same problem with arsenal (for example 「arsenal で、この変更を世の中の解き方と比べて」), or when compare-world is named.
 
-  Changes no file, but sends search queries and page fetches to outside services: the restated problem classes and queries, and the names, versions and ecosystems of the target's dependencies; the repository and the diff are not given to the searcher (the full list is in docs/design.md 5.3).
+  Changes no file, but sends search queries and page fetches to outside services: the restated problem classes and queries, and the names, versions and ecosystems of the target's dependencies; the repository and the diff are not given to the searcher (the full list is in the compare-world section of docs/design.md).
   Returns, as JSON, every place where the change differs from the world (which mechanism, against what, the world's practice, a challenge to the change, and the sources),
   the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons.
   Run it with --no-worktree or --from <branch>.
@@ -44,7 +44,7 @@ nodes:
     output_format: { type: object, properties: { path: { type: string } }, required: [path] }
 
   - id: outline
-    # 言い直す段と分ける訳: 外へ出る検索語を書く役（言い直す役）に、対象を読むツールを渡さないため（方式設計書の「設計の考え方」の 3 の最小の権限と、5.3）。言い直す役は、ここが書いた行だけを読む。
+    # 言い直す段と分ける訳: 外へ出る検索語を書く役（言い直す役）に、対象を読むツールを渡さないため（方式設計書の「設計の考え方」の 3 の最小の権限と、「世の中の解き方と比べる」）。言い直す役は、ここが書いた行だけを読む。
     include: step-world-lines
     depends_on: [collect, pick-purpose]
     with:
@@ -174,7 +174,7 @@ nodes:
       required: [search, classes]
 
   - id: search
-    # 外へ出る物の一覧は、方式設計書の 5.3 にある。
+    # 外へ出る物の一覧は、方式設計書の「世の中の解き方と比べる」にある。
     include: step-world-search
     depends_on: [group]
     with:
@@ -185,7 +185,7 @@ nodes:
   - id: recheck
     # 探す段の抜き書きを、同じ URL から取り直して照合する。AI の取得の道具は本文を要約して返すので、AI の見た字は原文の記録にならないため。
     # 抜き書きの数（種類ごとに 6 つ）と長さ（20 字以上）は、探す手順の部品と、このスクリプトの 2 か所にある。値は、手順の部品のほうはステップの例が、スクリプトのほうはスクリプトのテストが、同じ値で確かめる。
-    # 取り直しの宛先は、探す役が引いた URL で、問い合わせは使う人の機械から出る（方式設計書の 5.3）。
+    # 取り直しの宛先は、探す役が引いた URL で、問い合わせは使う人の機械から出る（方式設計書の「世の中の解き方と比べる」）。
     script: recheck-excerpts
     runtime: bun
     depends_on: [search]
@@ -232,7 +232,7 @@ nodes:
       required: [classes, compare, notes]
 
   - id: compare
-    # 探す段と分ける訳: 外へ出る問い合わせをする役（探す役）に、依頼の手段を見せないため（方式設計書の 5.3）。比べる役には、相手の行を、抜き書きを外し、照合の結果を basis（web か knowledge）にして渡す。
+    # 探す段と分ける訳: 外へ出る問い合わせをする役（探す役）に、依頼の手段を見せないため（方式設計書の「世の中の解き方と比べる」）。比べる役には、相手の行を、抜き書きを外し、照合の結果を basis（web か knowledge）にして渡す。
     # 組の漏れと判定の当てはまり（比べる物が無いときだけ none）は、後の tally-world が確かめる（開発ルール 5.2）。
     include: step-world-compare
     depends_on: [pair]
