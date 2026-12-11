@@ -1,6 +1,5 @@
 # ステップ「問題の種類に言い直す」。仕組みの行ごとに、依頼が選んだ手段と対象の名前を外した問題の種類、検索語、関わる依存を返す。
 # ツールを渡さない。対象から離し、仕組みから作業の種類へ 1 段上がらせるため。外へ出る検索語を書く役が、対象の中身を読めないようにするためでもある（方式設計書の 2.8）。
-# 繰り返しの中で動き、前の回の答えを機械と 2 人目の読み手が差し戻した訳を、入力で受け取る（訳はワークフローの定義の頭）。
 name: step-world-restate
 description: One step that restates each request line as a problem class without the means the request chose or the target's names, with search queries and the dependencies that bear on it. No tools.
 inputs:
@@ -33,7 +32,7 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 行の番号で返させ、照合はスクリプトがする（開発ルール 5.2）。文の欄は 1 行に縛る。
+    # 行の番号で返させる。文の欄は 1 行に縛る（開発ルール 2.2）。
     output_format:
       type: object
       properties:

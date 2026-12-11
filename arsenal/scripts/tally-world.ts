@@ -1,8 +1,8 @@
-// 比べる役の答え（INPUTS_COMPARED）を、組んだ相手の行（INPUTS_PAIRED）に当てて確かめ（下の verdicts）、結果をまとめる。黙って落とす物を作らない。比べた組が 1 つも無ければ失敗させる。
-// 返す物: purpose と purpose_read（仕組みを書き出す役が書いた目的と、目的の文書が渡されたか。INPUTS_PURPOSE の目的の文書のパスで決める）、differs（違う組の全部。どの仕組みか、相手、層、世の中の解き方、問い直し、出どころ）、same と none の数、same_by（same の、出どころで確かめた web と、知識だけの knowledge の数）、none_by（none の訳ごとの数）、missing（言い直しで落ちた行と、探す役が答えなかった種類の行）、invalid（確かめに合わない組と訳）、
-//   unchecked（軽い問題が残ったまま比べた言い直しの行）、excerpts（抜き書きの状態ごとの数と、取り直しが網に届いたか）、notes（ほかのスクリプトの書いた訳。渡す側が、スクリプトごとの並びを並べて渡す）。
+// 組ごとの判定（INPUTS_COMPARED）を、組んだ相手の行（INPUTS_PAIRED）に当てて確かめ（下の verdicts）、結果をまとめる。黙って落とす物を作らない。比べた組が 1 つも無ければ失敗させる。
+// 返す物: purpose と purpose_read（INPUTS_NAMES の目的と、目的の文書が渡されたか。INPUTS_PURPOSE の目的の文書のパスで決める）、differs（違う組の全部。どの仕組みか、相手、層、世の中の解き方、問い直し、出どころ）、same と none の数、same_by（same の、出どころで確かめた web と、知識だけの knowledge の数）、none_by（none の訳ごとの数）、missing（言い直しで落ちた行と、探す役が答えなかった種類の行）、invalid（確かめに合わない組と訳）、
+//   unchecked（軽い問題が残ったまま比べた言い直しの行）、excerpts（抜き書きの状態ごとの数と、取り直しが網に届いたか）、notes（INPUTS_NOTES の訳の並びの並びを、1 つの並びにした物）。
 // 受け取る物は、ほかに、依頼の行（INPUTS_NAMES）、言い直しの結果（INPUTS_RESTATED）、抜き書きの照合（INPUTS_CHECKED）。
-// verdicts: 比べる役の答えを、組んだ相手の行と依頼の行の組に当てて確かめる関数。
+// verdicts: 判定を、組んだ相手の行と依頼の行の組に当てて確かめる関数。
 // 組ごとに、ちょうど 1 つの答えがあるか、none が当てはまるか（依頼の行が手段を持たないか、行が何も見つけていないときは none だけ。別の行の手段から生まれる問題の行は none も許す）、differs に 20 字以上の問い直しがあるかを見る。
 // 合う組は valid に、合わない組と、どの組にも当たらない答えは、訳と一緒に invalid に返す。答えを直して合わせることはしない（AI の答えの欠けを、コードで吸わない）。
 type Row = { id: string; kind: string; name: string; version: string; layer: string; practice: string; found: boolean; basis: string; sources: { url: string }[] };

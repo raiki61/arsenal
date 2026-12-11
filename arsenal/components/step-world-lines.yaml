@@ -1,5 +1,4 @@
 # ステップ「仕組みを書き出す」。変更が作る仕組みを 1 つずつ、それが補う前提と一緒に書き、変更の目的と手段を書き分ける。読むだけで、ファイルは書き換えない。
-# 言い直すステップと分ける訳: 言い直す役を対象から離して、仕組みから作業の種類へ 1 段上がらせるため（開発ルール 3.1 の 2）。言い直す役は、ここが書いた行だけを読む。
 name: step-world-lines
 description: One step that reads a change and names each mechanism it builds with the premise the mechanism compensates for, and the purpose of the change apart from its means. Reads only.
 inputs:
@@ -33,7 +32,7 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 文の欄は 1 行に縛る。後のスクリプトが、行の番号を付けて言い直す役に渡す値にするため（開発ルール 2.2）。
+    # 文の欄は 1 行に縛る（開発ルール 2.2）。
     output_format:
       type: object
       properties:

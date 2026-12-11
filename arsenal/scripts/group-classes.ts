@@ -1,5 +1,5 @@
-// 言い直しの結果（INPUTS_RESTATED の accepted）を、同じ問題の種類ごとにまとめ、探す役に渡す種類（search。手段を含まない）と、
-// 比べる役に渡す種類と依頼の行（classes）を返す。依存の名前は、依存の一覧（INPUTS_DEPS）の版と一緒に渡す。
+// 言い直しの結果（INPUTS_RESTATED の accepted）を、同じ問題の種類ごとにまとめ、手段を含まない種類（search）と、
+// 手段と依頼の行を含む種類（classes）を返す。依存の名前は、依存の一覧（INPUTS_DEPS）の版と一緒に渡す。
 // 種類は、問題の文を小文字にして空白を詰めた物が同じ行を 1 つにする。別の行（N 行目）の手段から生まれる問題の行は、自分の種類に加えて、N 行目の種類にも、N 行目の水準の行として入れる。
 // 違う回で決まった行どうしで、名指した元の行が合わなくなった名指しは外し、notes に書く（同じ回の中の確かめは、言い直しを差し戻すスクリプトがする）。
 type Row = { n: number; where: string; problem: string; activity: string; proposed: string; arises_from: number; queries: string[]; deps: string[]; unchecked: string[] };

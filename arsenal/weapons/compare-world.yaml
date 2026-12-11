@@ -45,6 +45,7 @@ nodes:
     output_format: { type: object, properties: { path: { type: string } }, required: [path] }
 
   - id: outline
+    # 言い直す段と分ける訳: 言い直す役を対象から離して、仕組みから作業の種類へ 1 段上がらせるため（開発ルール 3.1 の 2）。言い直す役は、ここが書いた行だけを読む。
     include: step-world-lines
     depends_on: [collect, pick-purpose]
     with:
@@ -71,6 +72,7 @@ nodes:
       required: [deps, notes]
 
   - id: mark-names
+    # 仕組みの行に番号を付け、言い直す役と確かめるスクリプトに渡す値にする。そのため、書き出す段には、文の欄を 1 行で返させる（開発ルール 2.2）。
     script: mark-names
     runtime: bun
     depends_on: [outline]
@@ -113,6 +115,7 @@ nodes:
               ## 前の答えを差し戻した訳
               $LOOP_PREV.check.output.rejection
         - id: leak
+          # 言い直した段とは別の会話と別のモデル（別名の定義）で、先入観なしに確かめさせる（開発ルール 3.1 の 2）。check-restate の照合は識別子の形の名前しか見られないので、普通の言葉の漏れをここで見る。
           include: step-world-leak
           depends_on: [restated]
           with:
@@ -120,6 +123,7 @@ nodes:
               ## 言い直し
               $restated.output
         - id: check
+          # 言い直す段には行の番号で返させ、照合はここでする（開発ルール 5.2）。
           script: check-restate
           runtime: bun
           depends_on: [restated, leak]
@@ -150,6 +154,7 @@ nodes:
       required: [search, classes, notes]
 
   - id: search
+    # 外へ出る問い合わせに乗りうる対象の中身は、check-restate が対象の名前を照合し、2 人目の読み手が手段の漏れを確かめた問題の種類までである（方式設計書の 5.3）。
     include: step-world-search
     depends_on: [group]
     with:
@@ -158,6 +163,8 @@ nodes:
         $group.output.search
 
   - id: recheck
+    # 探す段の抜き書きを、同じ URL から取り直して照合する。AI の取得の道具は本文を要約して返すので、AI の見た字は原文の記録にならないため。
+    # 抜き書きの数（種類ごとに 6 つ）と長さ（20 字以上）は、探す手順の部品と、このスクリプトの 2 か所にある。値は、手順の部品のほうはステップの例が、スクリプトのほうはスクリプトのテストが、同じ値で確かめる。
     script: recheck-excerpts
     runtime: bun
     depends_on: [search]
@@ -183,6 +190,8 @@ nodes:
       required: [classes, compare, notes]
 
   - id: compare
+    # 探す段と分ける訳: 探す役に依頼の手段を見せず、見つけた物を手段に寄せさせないため（開発ルール 3.1 の 2）。相手の行と抜き書きは、照合した後の物だけを渡す。
+    # 組の漏れと判定の当てはまり（比べる物が無いときだけ none）は、後の tally-world が確かめる（開発ルール 5.2）。
     include: step-world-compare
     depends_on: [pair]
     with:

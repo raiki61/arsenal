@@ -1,6 +1,5 @@
 # ステップ「世の中の解き方と比べる」。問題の種類ごとに、依頼の行が選んだ手段と、相手の行（依存、製品、標準）のやり方を、行の層で比べる。
-# 探すステップと分ける訳: 探す役に依頼の手段を見せず、見つけた物を手段に寄せさせないため（開発ルール 3.1 の 2）。相手の行と抜き書きは、スクリプトが照合した後の物だけを渡す。
-# 組ごとの判定を返させ、組の漏れと判定の当てはまり（比べる物が無いときだけ none）は、後のスクリプトが確かめる（開発ルール 5.2）。
+# 組ごとに、判定を 1 つずつ返す。
 name: step-world-compare
 description: One step that compares, for each problem class, the means each request line chose with how each counterpart solves the class, at the counterpart's layer. No tools.
 inputs:
