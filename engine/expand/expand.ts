@@ -36,7 +36,7 @@ const fixtures = (repo: string, owners: Record<string, string[]>): Entry[] =>
   files(join(repo, "tests")).map((file) => {
     const [kind = "", name = "", ...rest] = file.split("/");
     if (rest.length === 0 || !owners[kind]?.includes(name))
-      throw new Error(`${ARSENAL}/tests/${file} is not under tests/${PLACE.workflow}/<name>/ or tests/${PLACE.step}/${STEP}<name>/ of an existing workflow or step`);
+      throw new Error(`${ARSENAL}/tests/${file} is not under ${ARSENAL}/tests/${PLACE.workflow}/<name>/ or ${ARSENAL}/tests/${PLACE.step}/${STEP}<name>/ of an existing workflow or step`);
     return [`${name}/fixtures/${rest.join("/")}`, readFileSync(join(repo, "tests", file))];
   });
 

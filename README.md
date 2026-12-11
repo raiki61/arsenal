@@ -181,7 +181,7 @@ bun "<arsenal>/engine/launch/install-archon.ts"
 
 - ワークフローの中の AI は、Archon の Claude 用のプロバイダー（Claude Code を呼ぶ）で動く。
 - レビューの目の一部は、Claude Code に同梱のスキル（`simplify`、`security-review`）と、ほかの人のプラグイン（`pr-review-toolkit`）に乗る。
-- Codex など、ほかの AI のツール向けの物は、まだ無い。作りは Claude Code に縛られない方針で、方針と、Claude Code に頼る所の一覧は、[方式設計書](docs/design.md) の 2.8 にある。
+- Codex など、ほかの AI のツール向けの物は、まだ無い。作りは Claude Code に縛られない方針で、方針と、Claude Code に頼る所は [方式設計書](docs/design.md) の 2.8 に、替えるときに作り直す物の一覧は [入れ替えの作業](docs/replacing.md) にある。
 
 ## 会話を使わずに動かす
 
