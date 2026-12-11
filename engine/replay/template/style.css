@@ -1,4 +1,4 @@
-/* 実行の再生のページ（index.html）の見た目。見た目と動きは、オーナーが選んだデザイナーの試作のまま（1 画素も変えない）で、書き方だけを次にそろえる。
+/* 実行の再生のページ（index.html）の見た目。見た目と動きは、オーナーが選んだデザイナーの試作のまま（1 画素も変えない。ステップの多い実行で読めなかった所だけ、オーナーが選んだ形に直した。issue #101）で、書き方だけを次にそろえる。
    - 値（色、字の大きさ、字体、幅）は、:root の名前の付いた値から引く。部品の決まりに、生の色を書かない。
    - ID は、1 つしか無い欄を、ID だけで選ぶときに使う。部品と、部品の中の物は、それぞれの class で選ぶ。部品の class から下って選ぶのは、同じ class が別の部品にもある所（header と .who の下の .meta など）だけにする。
    - 状態（.run 実行中、.done 済み、.fail 失敗、.wait 待ち、.skip 飛ばし、.sel 選んだ）は、部品に重ねる class にする。状態の色は「状態の色」の 1 か所で決め、部品はその値を引く。
@@ -245,9 +245,6 @@ header b {
   min-width: 0;
   font-weight: 700;
   overflow-wrap: anywhere;
-}
-.row.exec .nm {
-  font-weight: 500;
 }
 .row.wait .nm {
   color: var(--faint);
@@ -1036,17 +1033,28 @@ footer {
   top: 0;
   bottom: 0;
   font-size: var(--text-micro);
-  white-space: nowrap;
-  color: var(--faint);
   pointer-events: none;
 }
 .squeeze:not(.end) {
-  padding: 1px 0 0 3px;
+  padding: 0 0 0 3px;
   border-left: 1px dashed var(--slate-300);
 }
 .squeeze.end {
-  padding: 1px 3px 0 0;
+  padding: 0 3px 0 0;
   border-right: 1px dashed var(--slate-300);
+}
+/* 札の字。棒と、いまの時刻の線より上に出し、地を帯の色で塗る（線と棒が字にかからない）。2 つ以上をまとめた札は、字の中の改行で 2 行にする */
+.gap-words {
+  position: relative;
+  z-index: 1;
+  display: block;
+  padding: 1px 2px 0;
+  white-space: pre;
+  color: var(--muted);
+  background: var(--bg);
+}
+.squeeze.end .gap-words {
+  text-align: right;
 }
 #past {
   position: absolute;
@@ -1184,6 +1192,15 @@ footer {
   box-shadow: 0 4px 12px rgba(var(--ok-rgb), 0.4);
   pointer-events: none;
 }
+/* 縮めた図（far）では、渡る札を字の無い横長の粒にする（どの札も字は output なので、失う物が無い。丸い箱の点と見分けるため、横長にする） */
+.far .chip {
+  width: 1.1em;
+  height: 0.45em;
+  padding: 0;
+}
+.far .chip span {
+  display: none;
+}
 /* 縮めた図（far）: カードの中身を隠し、線と名前の札を見せる。札は、広い箱では箱の大きさ（fill）、狭い箱では箱の真ん中に置く。
    線（.edge）は svg の直の子なので、ほかの子を隠し、その中身は隠れを継ぐ */
 .far svg > :not(.edge) {
@@ -1262,7 +1279,7 @@ footer {
 .ntag.run small {
   color: var(--state-ink);
 }
-/* 点だけの図（dots）: 札を点にし、選んだ箱の名前だけを、ほかの点にかからない向き（side、lside、under。無ければ上）に出す */
+/* 点だけの図（dots）: 札を点にし、箱の名前を、ほかの点と名前にかからない向き（map.ts の SIDES の順。選んだ箱の名前は、無ければ上）に出す。選んでいない名前は薄い字、置けない名前（bare）は出さない */
 .dots .ntag {
   width: 12px;
   height: 12px;
@@ -1271,13 +1288,10 @@ footer {
   border-radius: 50%;
   background: var(--paper);
 }
-.dots .ntag b {
-  display: none;
-}
 .dots .ntag.sel {
   z-index: 3;
 }
-.dots .ntag.sel b {
+.dots .ntag b {
   display: block;
   position: absolute;
   left: 50%;
@@ -1285,12 +1299,19 @@ footer {
   transform: translateX(-50%);
   padding: 0 3px;
   border-radius: 3px;
-  font-size: var(--text-note);
+  font-size: var(--text-tiny);
   white-space: nowrap;
-  color: var(--strong);
+  color: var(--muted);
   background: rgba(var(--paper-rgb), 0.9);
 }
-/* 向きの class は、選んだ札にだけ付く */
+.dots .ntag.sel b {
+  font-weight: 700;
+  color: var(--strong);
+}
+.dots .ntag.bare b {
+  display: none;
+}
+/* 向きの class は、名前を置いた札に付く */
 .dots .ntag.side b {
   left: 14px;
   top: 50%;
@@ -1304,4 +1325,10 @@ footer {
 }
 .dots .ntag.under b {
   top: 14px;
+}
+.dots .ntag.over2 b {
+  top: -33px;
+}
+.dots .ntag.under2 b {
+  top: 28px;
 }
