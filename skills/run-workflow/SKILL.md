@@ -9,7 +9,7 @@ description: arsenal のワークフローを会話から動かす共通の手�
 
 # 本文には、会話の AI がすることだけを書き、訳は書かない（Claude Code の文書 skills の「State what to do rather than narrating how or why」。本文は呼ばれるたびに会話に載る）。訳と出どころは、ここに書く。
 
-# - いつも --no-worktree にする: 横の作業ツリーを作ると、対象のリポジトリに、会話の知らないブランチができる（方式設計書 3.3 の「動かす場所」）。
+# - いつも --no-worktree にする: ワークツリーを作ると、対象のリポジトリに、会話の知らないブランチができる（方式設計書 3.3 の「動かす場所」）。
 
 # - Credential preflight failed: 環境変数 CLAUDE_CODE_OAUTH_TOKEN は会話から打つコマンドに届かない（検証 17）。ほかの認証の環境変数は確かめていない。
 
@@ -102,7 +102,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow result <実行 ID>
 
 - 実行 ID は、2 か所に同じ値で渡す。
 - 成否は、JSON の `status` で判定する。成功なら `completed`、失敗なら `failed` である。終了コードでは判定しない。
-- 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取り、使う人に見せて止まる。理由が `BASE_BRANCH is not set` で始まるときは、その文に続く直し方（リモートを足し、その `HEAD` を基準のブランチに向けて、`git ls-remote --symref origin HEAD` で確かめる）を、そのまま使う人に伝える。代わりに直さない。理由が `Claude plugin not installed` を含むときは、どのノードが、どのプラグインが無くて止まったかを伝え、`${CLAUDE_PLUGIN_ROOT}/README.md` の「必要なもの」の入れ方を使う人に案内する。代わりに入れない。
+- 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取り、使う人に見せて止まる。理由が `BASE_BRANCH is not set` で始まるときは、その文に続く直し方（リモートを足し、その `HEAD` をベースブランチに向けて、`git ls-remote --symref origin HEAD` で確かめる）を、そのまま使う人に伝える。代わりに直さない。理由が `Claude plugin not installed` を含むときは、どのノードが、どのプラグインが無くて止まったかを伝え、`${CLAUDE_PLUGIN_ROOT}/README.md` の「必要なもの」の入れ方を使う人に案内する。代わりに入れない。
 - ワークフローの返した値は、`result.value` にある。
 - 結果の JSON の中身を、使う人に分かる形にまとめて返す。指摘の一覧を返すワークフローなら、指摘ごとに、ワークフローが返した欄（場所、問題、理由など）を省かずに返す。
 - 結果のうち、見ていない物や、まだ決まっていない物を表す値は、省かずに返す。

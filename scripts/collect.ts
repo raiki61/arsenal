@@ -15,7 +15,7 @@ const git = (args: string[], ok = [0]): string => {
   return run.stdout.toString();
 };
 process.chdir(git(["rev-parse", "--show-toplevel"]).trim()); // ls-files は今いるフォルダの下しか見ないので、根に移る
-// Archon は作業ツリーをリモートの基準のブランチから作る。手元の基準のブランチが古いとほかの人の変更が混ざるので、リモートを先に使う。
+// Archon は作業ツリーをリモートのベースブランチから作る。手元のベースブランチが古いとほかの人の変更が混ざるので、リモートを先に使う。
 const noBase =
   " Archon could not find the base branch: the repository has no remote, or the remote's HEAD points to a branch that does not exist. Fix: add a remote and make its HEAD point to the base branch (on a bare repository, git --git-dir <remote> symbolic-ref HEAD refs/heads/<branch>; on GitHub, the default branch), then check it with git ls-remote --symref origin HEAD.";
 const name = env("BASE_BRANCH", noBase);
