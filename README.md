@@ -260,7 +260,7 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.tmp && mv replay.tmp 
 
 ![ワークフローの組み立て。ワークフローはステップを取り込み、スクリプトを呼ぶ。ステップは部品を並べて AI に渡す。フィクスチャは、AI を呼ばずに配線を確かめる](docs/building-blocks.svg)
 
-ワークフローを読んだり足したりするときに触るのは、次の置き場（`arsenal/` の下。上の図の札は、その中のフォルダの名前）である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
+ワークフローを読んだり足したりするときに触るのは、次の置き場（`arsenal/` の下。上の図の点線の枠）である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
 
 - `arsenal/weapons/`: ワークフロー。ノードのつながりは、流れの図（`docs/flows/<名前>.svg`。AI に渡る文まで見るなら、同じ名前の `.html`）で見る。図は git に入れていないので、`bun run --cwd dev fix` で作る（[流れの図](docs/flows/README.md)）。
 - `arsenal/components/`: ステップ（AI に 1 回仕事をさせる単位。Claude Code のプラグインの中身ではない）
