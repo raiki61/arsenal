@@ -1,5 +1,5 @@
 // ひな形（new-step.ts）を確かめる。作った直後のファイルが、そのまま検査を通ることと、在るファイルを上書きしないこと。
-// フィクスチャの模擬実行（workflow-test）は Archon が要るので、ここでは確かめない（2026-12-09 に手で確かめた。続きの問いを選んだ形は 2026-12-11。組み立ての仕様の 2 章）。
+// フィクスチャの模擬実行（workflow-test）は Archon が要るので、ここでは確かめない（2026-12-09 に手で確かめた。続きの問いを選んだ形は 2026-12-11。組み立ての仕様の「ステップの型」）。
 import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

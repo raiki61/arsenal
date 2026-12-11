@@ -1,5 +1,5 @@
 // 起動のときの展開。人が見る置き場（arsenal/）から、Archon が読める平らなパックを作る。置き場は写し、Archon に渡す設定は 2 つのファイルの字をつなげる。読むのは置き場と engine/assemble/、engine/launch/archon-config.yaml、書くのは展開先だけ。
-// 対応、止める場合、展開先の名前、作り方と消し方の理由は、docs/specs/launch.md の 3 章が正本。
+// 対応、止める場合、展開先の名前、作り方と消し方の理由は、docs/specs/launch.md の「環境変数、向け直す場所、展開」が正本。
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";

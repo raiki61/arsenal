@@ -2,7 +2,7 @@
 // Archon の workflow test は、例をプロジェクトの .archon/workflows/ の下でしか探さず、展開先をそのまま渡すと例を見つけない。
 // そこで、展開した形を、使い捨てのプロジェクトの .archon/workflows/arsenal/ に写して commit し、起動スクリプトを通して動かす。
 // commit するのは、exec-code の例が HEAD の作業ツリーで動くためである。展開先も使い捨ての場所に作り、~/.arsenal/packs には書かない。
-// Archon の workflow test が --workflow-source の下の例を読むようになったら、このファイルは外せる（開発ルール 4.3）。
+// Archon の workflow test が --workflow-source の下の例を読むようになったら、このファイルは外せる（開発ルールの「Archon に無い機能を、自作で補わない」）。
 import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
