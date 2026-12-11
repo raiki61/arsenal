@@ -7,7 +7,7 @@
 // 足した訳: ワークフローの YAML は、ステップを include: で取り込むので、1 枚だけ読んでも流れが分からず、オーナーが PR #48 の流れを追えなかった（issue #54）。
 // 手で書いた流れの説明は、YAML が変わるたびに直す写しになるので、図は YAML から作り、写しを持たない（開発ルール 1.5）。
 // ここが持つのは、図の組み方（YAML から、カードの中身と並べ方を決める）と、SVG と HTML へのまとめ方だけである（図の本体の描き方は stage.ts）。ほかの知識は、持ち主から引く: 置き場のフォルダの名前と部品の種類の呼び方（KINDS）は展開（engine/expand/）、
-// モデルの値は aliases.yaml。AI に渡る文と、その中の部品ごとの範囲は、組み立てのコード（engine/assemble/assemble.ts の parts）を呼んで作る（つなぎ方を、ここに写さない）。
+// モデルの値は arsenal/aliases.yaml。AI に渡る文と、その中の部品ごとの範囲は、組み立てのコード（engine/assemble/assemble.ts の parts）を呼んで作る（つなぎ方を、ここに写さない）。
 // 箱の位置と線の道筋は、配置の道具（ELK の layered。elkjs を dev/package.json で版を固定）に任せる。見た目は、オーナーが選んだ試作を下限にした。
 // 繰り返し（loop_group:）は、中の段を囲む枠にし、枠の見出しの下に、抜ける条件と回数の上限などを YAML の値のまま出し、右の余白に、回の終わりから頭へ戻る矢印を描く（issue #6。描き方は stage.ts）。
 // 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。図の本体（枠、線、カード）を SVG にする所は、ブラウザの中でも動くように stage.ts に分けてある（描く図は Stage。Figure から toStage で作る）。図の上に別の物を重ねて描く物は、Figure か Stage を受け取り、HTML を読まない。配置の道具の無い所で図を組むときは、位置を控えから引く load.ts の load で Figure を得る。
@@ -20,7 +20,7 @@ import { join } from "node:path";
 import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/elk-api";
 import { FIELDS, parts } from "../assemble/assemble";
 import { onePage } from "../common/one-page";
-import { KINDS, NAME, PLACE } from "../expand/expand";
+import { ARSENAL, KINDS, NAME, PLACE } from "../expand/expand";
 import { esc, fields, type Layer, layers, render as renderSpans, spans, type Tag } from "./spans";
 import { body, DEFS, type Edge, type Face, FONT, FRAME, type Frame, type Framed, INK, loopTop, measure, PAD, type Point, RETURNS, ROOT, START, type Stage, stageSvg, text, width } from "./stage";
 import { STYLE } from "./style";
@@ -34,8 +34,8 @@ type Doc = { inputs?: Record<string, { default?: unknown } | null>; returns?: st
 // 定義の YAML を 1 枚読む。file は、repo の根からのパス。ワークフローとステップの置き場のパスは、ここだけで組む。
 const readYaml = <T>(repo: string, file: string): T => Bun.YAML.parse(readFileSync(join(repo, file), "utf8")) as T;
 const readDoc = (repo: string, file: string) => readYaml<Doc>(repo, file);
-export const workflowFile = (name: string) => `${PLACE.workflow}/${name}.yaml`;
-const readStep = (repo: string, include: string): Doc => readDoc(repo, `${PLACE.step}/${include}.yaml`);
+export const workflowFile = (name: string) => `${ARSENAL}/${PLACE.workflow}/${name}.yaml`;
+const readStep = (repo: string, include: string): Doc => readDoc(repo, `${ARSENAL}/${PLACE.step}/${include}.yaml`);
 // AI のノード（prompt: を持つ物）か。
 const isAi = (node: Node): node is Node & { prompt: string } => typeof node.prompt === "string";
 // ワークフローの YAML が、ステップの入力に渡す値（取り込むノードの with:）のうち、字の値を名前で引く。字でない値（並びなど）を渡すワークフローは、まだ無い。来たら、記号のまま出る。
@@ -142,12 +142,12 @@ function fillText(step: string, template: string, assemble: Assemble, tags: Map<
 }
 
 // ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚のカード（描く中身の Face）にする。
-// AI に渡る文は、組み立てのコードを呼んで作る。repo は、部品を読む根。passed は、ワークフローの YAML が、このステップの入力に渡す値（取り込むノードの with:）。
+// AI に渡る文は、組み立てのコードを呼んで作る。repo は、部品を読む根（置き場の arsenal/）。passed は、ワークフローの YAML が、このステップの入力に渡す値（取り込むノードの with:）。
 function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: string, passed: Record<string, unknown>): Card {
   const { ai, follow, assemble } = stepNodes(step, doc);
   const { groups, tags } = materialGroups(step, ai, follow, assemble);
   const alias = aliases[ai.model];
-  if (alias === undefined) throw new Error(`${step}: モデルの別名 ${ai.model} が aliases.yaml に無い`);
+  if (alias === undefined) throw new Error(`${step}: モデルの別名 ${ai.model} が ${ARSENAL}/aliases.yaml に無い`);
   const model = `${alias.model} · effort ${alias.effort ?? "-"}`;
   const detail = [`model: ${ai.model}`, ...(ai.context === "fresh" ? ["context: fresh"] : []), ...(follow === undefined ? [] : [`${follow.id}: resume`])].join("  ·  ");
   // 渡す道具（使えるツール、スキル、プラグイン）。YAML の値をそのまま、AI の箱の中に、札を付けた行で出す（ツールは 1 行にまとめ、スキルとプラグインは 1 つ 1 行）。書いていない物の行は出さない。
@@ -176,7 +176,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   };
   return cardOf(face, {
     id: name,
-    html: `<dialog id="${name}">\n${head}\n<section tabindex="-1">\n<p class="legend">Each block's tag on the right names its source: a file in materials/, the step YAML or the workflow YAML.<br><mark>$…</mark> is a value filled in at run time.</p>\n${body}\n</section>\n</dialog>`,
+    html: `<dialog id="${name}">\n${head}\n<section tabindex="-1">\n<p class="legend">Each block's tag on the right names its source: a file in arsenal/materials/, the step YAML or the workflow YAML.<br><mark>$…</mark> is a value filled in at run time.</p>\n${body}\n</section>\n</dialog>`,
   });
 }
 
@@ -291,7 +291,7 @@ function placeCard(ctx: Composing, id: string, node: Node, name: string): { box:
   let final: Final;
   if (typeof node.include === "string") {
     const step = readStep(ctx.repo, node.include);
-    card = stepCard(id, node.include, step, ctx.aliases, ctx.repo, (node.with ?? {}) as Record<string, unknown>);
+    card = stepCard(id, node.include, step, ctx.aliases, join(ctx.repo, ARSENAL), (node.with ?? {}) as Record<string, unknown>);
     const exit = step.returns ?? step.nodes.at(-1)?.id;
     if (exit === undefined || !step.nodes.some((n) => n.id === exit)) throw new Error(`${name} の ${node.id}: 取り込んだ ${node.include} に、返すノード（${exit ?? "最後のノード"}）が無い`);
     final = { node, exit: inner(node.id, exit), step };
@@ -335,7 +335,7 @@ function workOf(id: string, { node, exit, step }: Final, doc: Doc, finals: Map<s
 // repo のワークフロー 1 本の、カードと、配置の道具に渡す箱と線（位置はまだ無い）。
 // ワークフローとステップの YAML に、図にしていないキーや、無い物の名指しがあれば、止める。
 export function compose(repo: string, workflow: string): { cards: Map<string, Card>; frames: Map<string, Framed>; steps: ElkNode[]; laid: ElkNode; works: Map<string, Work> } {
-  const aliases = readYaml<{ aliases: Aliases }>(repo, "aliases.yaml").aliases;
+  const aliases = readYaml<{ aliases: Aliases }>(repo, `${ARSENAL}/aliases.yaml`).aliases;
   const ctx: Composing = { repo, aliases, cards: new Map(), frames: new Map(), steps: [], edges: [] };
   const { cards, frames, steps, edges } = ctx;
   const top = addWorkflow(ctx, workflow, "", []);
@@ -488,7 +488,7 @@ export async function draw(figure: Figure): Promise<{ svg: string; html: string 
 
 // 全部の図を、書かずに作る（作れなければ build が投げる）。want は、書く物（根からのパスと中身）。have は、書く物（図と控え）のうち、置き場にある物
 async function figures(repo: string) {
-  const workflows = readdirSync(join(repo, PLACE.workflow)).flatMap((file) => file.match(NAME)?.[1] ?? []);
+  const workflows = readdirSync(join(repo, ARSENAL, PLACE.workflow)).flatMap((file) => file.match(NAME)?.[1] ?? []);
   const want = new Map<string, string>();
   for (const name of workflows) {
     const figure = await build(repo, name);
@@ -525,7 +525,7 @@ if (import.meta.main) {
   globalThis.onmessage = null;
   if (check && files.length > 0) {
     console.error(
-      `${files.join(", ")}: error[placement-matches-yaml]: 流れの図の位置の控えが、ワークフローの YAML（取り込んだステップ、部品、aliases.yaml を含む）から組んだ図と合わない。理由: 配置の道具の無い所で図を組むときは、位置を控えから読むので、古い控えは図を誤って見せる。`,
+      `${files.join(", ")}: error[placement-matches-yaml]: 流れの図の位置の控えが、ワークフローの YAML（取り込んだステップ、部品、arsenal/aliases.yaml を含む）から組んだ図と合わない。理由: 配置の道具の無い所で図を組むときは、位置を控えから読むので、古い控えは図を誤って見せる。`,
     );
     console.error(" = 直し方: bun run --cwd dev fix で作り直し、控えを commit する。控えは手で直さない。");
     process.exitCode = 1;

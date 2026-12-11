@@ -1,22 +1,22 @@
 // ステップのひな形を作る。使い方: bun run --cwd dev new-step step-<名前>
-// 作るのは、ステップの定義と、そのフィクスチャの 2 つだけである（置き場は、展開の PLACE）。作った後は、普通のファイルとして人が直す。
+// 作るのは、ステップの定義と、そのフィクスチャの 2 つだけである（置き場は、展開の ARSENAL と PLACE）。作った後は、普通のファイルとして人が直す。
 // 中身は、検査の型（engine/lint/rules.ts の stepForm）から作り、ひな形の写しを別に持たない（型を変えたときに直す所を 1 つにするため）。
 // --followup を付けると、続きの問い（開発ルール 3.6）のノードも置く。続きのノードの output_format は、run の物を YAML の参照で引き、1 か所を埋めれば済むようにする（組み立ての仕様の 2 章）。
 // --followup を足した訳と外す条件は、開発ルール 1.4 の例外にある。
 // ここが型について知っているのは、inputs のキーと、ノードの id と、AI のノード（script の無いノード）の output_format だけである。
 // 部品のファイルは作らない（with: の並びは空にする）。どの部品を並べるかはステップごとに選ぶ物で、在る部品を使うこともあるため。
-// モデルの別名も作らない（model は仮の値 @TODO にし、aliases.yaml は触らない）。どの別名を使うかもステップごとに選ぶ物で、在る別名を使うこともあるため。
+// モデルの別名も作らない（model は仮の値 @TODO にし、arsenal/aliases.yaml は触らない）。どの別名を使うかもステップごとに選ぶ物で、在る別名を使うこともあるため。
 // Archon がステップのひな形を作れるようになったら、このファイルは外せる（開発ルール 4.3）。
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { NAME, PLACE, STEP } from "../expand/expand";
+import { ARSENAL, NAME, PLACE, STEP } from "../expand/expand";
 import { blank, stepForm } from "../lint/rules";
 
 // root は、リポジトリの根。作ったファイルの、根からのパスを返す。
 // followup は、続きの問いのノードを置くか。
 export function newStep(root: string, name: string, followup = false): string[] {
   if (!name.startsWith(STEP) || !NAME.test(`${name}.yaml`)) throw new Error(`${name}: ステップの名前は step-<名前>（英小文字、数字、ハイフン）にする`);
-  const step = `${PLACE.step}/${name}.yaml`;
+  const step = `${ARSENAL}/${PLACE.step}/${name}.yaml`;
   const { value, fill } = blank(stepForm(step, () => true, undefined, followup));
   const form = value as { inputs: Record<string, unknown>; nodes: { id: string; script?: string; output_format?: unknown }[] };
   const ai = form.nodes.filter((node) => node.script === undefined);
@@ -35,7 +35,7 @@ export function newStep(root: string, name: string, followup = false): string[] 
   const file = (fill: string, rewrite: string, body: unknown) => `# 埋める所: ${fill}。埋めたら、この行を、${rewrite}の 1 行に書き換える。\n${yaml(body)}\n`;
   const files: Record<string, string> = {
     [step]: file(`${fill.filter((place) => !shared.includes(place)).join(", ")}（組み立ての仕様の 2 章）`, "ステップが何をするか", value),
-    [`tests/${PLACE.step}/${name}/assembled.stubs.yaml`]: file(
+    [`${ARSENAL}/tests/${PLACE.step}/${name}/assembled.stubs.yaml`]: file(
       `${ai.map((node) => `${node.id}:`).join(", ")}（AI のノードの答えの代わり。output_format に合う値）。部品を並べたら、fixture.resolved-text-contains に部品の見出しを足す（組み立ての仕様の 6 章）`,
       "この例が何を確かめるか",
       example,
