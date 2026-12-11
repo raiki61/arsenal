@@ -102,7 +102,7 @@ bun "<arsenal>/engine/launch/install-archon.ts"
 
 ### Chrome 系のブラウザ
 
-`design-review` が、画面を撮るのに使う。探す名前は `scripts/cdp.ts` の `BROWSERS` にあり、どれかを `PATH` に置く。無いと、撮る所で `cdp: no Chrome-family browser` と、探した名前を出して失敗する。
+`design-review` が、画面を撮るのに使う。探す名前は `arsenal/scripts/cdp.ts` の `BROWSERS` にあり、どれかを `PATH` に置く。無いと、撮る所で `cdp: no Chrome-family browser` と、探した名前を出して失敗する。
 
 ## 使うときに知っておく事
 
@@ -172,7 +172,7 @@ bun "<arsenal>/engine/launch/install-archon.ts"
 - 会話からの入口は、ワークフローと同じ名前のスキルである（例: `/arsenal:deep-review`）。会話の AI が、頼み方に合うスキルを選ぶ。
 - スキルは、ワークフローの定義の説明と、共通の手順（`skills/run-workflow/SKILL.md`。スキルの一覧には出ない）から作ってある。
 - スキルは、いつも、いまの作業ツリーで動かす（`--no-worktree`）。初めてのときは、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）の導入（`provider add claude`）も、スキルが打つ。
-- 貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。`materials/` の Markdown）である。
+- 貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文。`arsenal/materials/` の Markdown）である。
 
 いま対応している AI のツールは、Claude Code だけである。
 
@@ -190,7 +190,7 @@ bun "<arsenal>/engine/launch/install-archon.ts"
 bun <arsenal>/engine/launch/arsenal.ts provider add claude
 ```
 
-`deep-review` を例に、レビューする対象のリポジトリの中で、次を順に打つ。ほかのワークフローも同じ手順で動かす。足すオプション（`--input` など）と返す物は、そのワークフローの定義（`weapons/<名前>.yaml`）の `description` にある。
+`deep-review` を例に、レビューする対象のリポジトリの中で、次を順に打つ。ほかのワークフローも同じ手順で動かす。足すオプション（`--input` など）と返す物は、そのワークフローの定義（`arsenal/weapons/<名前>.yaml`）の `description` にある。
 
 1. 起動する。裏で動き、出力の JSON に実行 ID が出る。`--no-worktree` は、いまの作業ツリーをそのまま読む指定である（commit していない変更も入る）。
 
@@ -260,30 +260,30 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.tmp && mv replay.tmp 
 
 ![ワークフローの組み立て。ワークフローはステップを取り込み、スクリプトを呼ぶ。ステップは部品を並べて AI に渡す。フィクスチャは、AI を呼ばずに配線を確かめる](docs/building-blocks.svg)
 
-ワークフローを読んだり足したりするときに触るのは、次の置き場である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
+ワークフローを読んだり足したりするときに触るのは、次の置き場（`arsenal/` の下。上の図の点線の枠）である（構成と、そう分けた訳は、[方式設計書](docs/design.md) の「置き場と依存の向き」）。
 
-- `weapons/`: ワークフロー。ノードのつながりは、流れの図（`docs/flows/<名前>.svg`。AI に渡る文まで見るなら、同じ名前の `.html`）で見る。図は git に入れていないので、`bun run --cwd dev fix` で作る（[流れの図](docs/flows/README.md)）。
-- `components/`: ステップ（AI に 1 回仕事をさせる単位。Claude Code のプラグインの中身ではない）
-- `materials/`: 部品
-- `scripts/`: スクリプト（AI を呼ばない処理。例: 差分を集める）
-- `tests/`: フィクスチャ（AI を呼ばずに配線を確かめる）
-- `aliases.yaml`: モデルの別名（ステップの `model` が指す、モデルと effort（推論の強さ）の組）
+- `arsenal/weapons/`: ワークフロー。ノードのつながりは、流れの図（`docs/flows/<名前>.svg`。AI に渡る文まで見るなら、同じ名前の `.html`）で見る。図は git に入れていないので、`bun run --cwd dev fix` で作る（[流れの図](docs/flows/README.md)）。
+- `arsenal/components/`: ステップ（AI に 1 回仕事をさせる単位。Claude Code のプラグインの中身ではない）
+- `arsenal/materials/`: 部品
+- `arsenal/scripts/`: スクリプト（AI を呼ばない処理。例: 差分を集める）
+- `arsenal/tests/`: フィクスチャ（AI を呼ばずに配線を確かめる）
+- `arsenal/aliases.yaml`: モデルの別名（ステップの `model` が指す、モデルと effort（推論の強さ）の組）
 
 `engine/`（展開、起動、組み立てのコード、検査、ひな形、流れの図と実行の再生の仕組み）は、読まなくてよい。使う人が打つ `engine/` の中のコマンドは、上の「必要なもの」「会話を使わずに動かす」「実行を再生する」に挙げた物だけである。
 
-足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする。会話から使うプラグインとして入った写しは、書き換えない。merge は arsenal のオーナーが決める。例は、`weapons/` の今あるワークフローを写して直すと早い。先に `bun install --cwd dev` を 1 回打つ（検査の道具が `dev/` に入る）。
+足す作業と下のコマンドは、arsenal の clone の中で行い、arsenal への PR にする。会話から使うプラグインとして入った写しは、書き換えない。merge は arsenal のオーナーが決める。例は、`arsenal/weapons/` の今あるワークフローを写して直すと早い。先に `bun install --cwd dev` を 1 回打つ（検査の道具が `dev/` に入る）。
 
-1. 部品を足す。AI に渡す文を、`materials/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
-2. ステップを足す。`bun run --cwd dev new-step step-<名前>` で、ステップ（`components/step-<名前>.yaml`）と、そのフィクスチャ（`tests/components/step-<名前>/assembled.stubs.yaml`）を作る。同じ AI に続きの問いを出すステップは、`--followup` を付ける（組み立ての仕様の 2 章）。
-   - 人が書く所（説明の文、並べる部品、`model`、`allowed_tools`、`output_format`）だけが、`TODO` や空の値になっている。その場所の一覧は、作られた各ファイルの 1 行目のコメントにある。そこを埋める（書き方は組み立ての仕様の 2 章。埋めた例は `components/` の今あるステップ）。
+1. 部品を足す。AI に渡す文を、`arsenal/materials/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様](docs/specs/prompt-assembly.md) の 4 章）。
+2. ステップを足す。`bun run --cwd dev new-step step-<名前>` で、ステップ（`arsenal/components/step-<名前>.yaml`）と、そのフィクスチャ（`arsenal/tests/components/step-<名前>/assembled.stubs.yaml`）を作る。同じ AI に続きの問いを出すステップは、`--followup` を付ける（組み立ての仕様の 2 章）。
+   - 人が書く所（説明の文、並べる部品、`model`、`allowed_tools`、`output_format`）だけが、`TODO` や空の値になっている。その場所の一覧は、作られた各ファイルの 1 行目のコメントにある。そこを埋める（書き方は組み立ての仕様の 2 章。埋めた例は `arsenal/components/` の今あるステップ）。
    - `output_format` を埋めたら、フィクスチャの `run:` の行（AI の答えの代わりの値）も、その形の値に直す。例: 項目が `findings` の並びなら `run: { findings: [] }`。直さないと `workflow-test` が失敗する。
-   - 新しいモデルの別名が要るときは、`aliases.yaml` に、今ある別名の行を写して足す。`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない（[検証記録](docs/trials.md) の検証 13）。
-3. ワークフローを足す。`weapons/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。今あるワークフローを写して直す（組み立ての仕様の 5 章）。
+   - 新しいモデルの別名が要るときは、`arsenal/aliases.yaml` に、今ある別名の行を写して足す。`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない（[検証記録](docs/trials.md) の検証 13）。
+3. ワークフローを足す。`arsenal/weapons/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ。今あるワークフローを写して直す（組み立ての仕様の 5 章）。
    - 流れの図は、`bun run --cwd dev fix` が作る（手で描かない）。
-   - AI を呼ばない処理（差分を集める、合否を判定する）は、`scripts/<名前>.ts` に書き、`script: <名前>` で呼ぶ。そのテストは、スクリプトの隣に置く（`scripts/<名前>.test.ts`）。
+   - AI を呼ばない処理（差分を集める、合否を判定する）は、`arsenal/scripts/<名前>.ts` に書き、`script: <名前>` で呼ぶ。そのテストは、スクリプトの隣に置く（`arsenal/scripts/<名前>.test.ts`）。
    - 会話からの入口のスキル（`skills/<名前>/SKILL.md`）は、`fix` が定義から作るので、手で書かない。
    - 上の「できる事」の表と頼み方の例に、そのワークフローの行を 1 つずつ足す（手で書いている）。
-4. ワークフローのフィクスチャを足す。AI の答えの代わりの値を、`tests/weapons/<名前>/` に置く。`tests/weapons/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章。ステップのフィクスチャは、手順 2 で作ってある）。
+4. ワークフローのフィクスチャを足す。AI の答えの代わりの値を、`arsenal/tests/weapons/<名前>/` に置く。`arsenal/tests/weapons/` の下の今の例を写して直す（書き方は、組み立ての仕様の 6 章。ステップのフィクスチャは、手順 2 で作ってある）。
 
 書く場所と書き方が、上の手順と仕様に無いときは、[方式設計書](docs/design.md) の「設計の考え方」で決める。決められないときは、近い所に置かずに止める。
 
@@ -296,7 +296,7 @@ bun run --cwd dev workflow-test  # Archon（上の「必要なもの」で入れ
 
 足すときに検査が落ちたら:
 
-- `check` が失敗する: 整形の違いだけなら、`bun run --cwd dev fix` で直る。arsenal の検査は、`error[<検査の名前>]` の行と `直し方:` の文を出すので、それに従う（Biome、`tsc`、rumdl は、それぞれの道具の形で出す）。ステップの形が型（組み立ての仕様の 2 章）と違うときは `error[step-has-the-shape]` が出て、ファイル名の後の括弧に、違うキーとその違いが出る（例: `components/step-x.yaml（nodes.1.context: 無い）`）。
+- `check` が失敗する: 整形の違いだけなら、`bun run --cwd dev fix` で直る。arsenal の検査は、`error[<検査の名前>]` の行と `直し方:` の文を出すので、それに従う（Biome、`tsc`、rumdl は、それぞれの道具の形で出す）。ステップの形が型（組み立ての仕様の 2 章）と違うときは `error[step-has-the-shape]` が出て、ファイル名の後の括弧に、違うキーとその違いが出る（例: `arsenal/components/step-x.yaml（nodes.1.context: 無い）`）。
 
 - `workflow-test` が失敗する: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` が落ちたら、確かめた字がノードに届いていない。ステップの例なら、ステップの `with:` に部品を並べ忘れていないかを見る（並べていない部品は、検査では見つからない）。ワークフローの例なら、ワークフローの `with:` の入力の配線を見る。`failed to load` は、無いステップ、スクリプト、`returns:` の id を指している（`returns:` は、組み立ての仕様の 5 章）。
 

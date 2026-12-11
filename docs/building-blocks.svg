@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 420" width="560" height="420" role="img" aria-labelledby="t" font-family="Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif">
-  <title id="t">ワークフローの組み立て。ワークフローはステップを取り込み、スクリプトを呼ぶ。ステップは部品を並べて AI に渡す。部品は普通の Markdown。フィクスチャは、AI を呼ばずに配線を確かめる。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 584 460" width="584" height="460" role="img" aria-labelledby="t" font-family="Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif">
+  <title id="t">ワークフローの組み立て。ワークフローはステップを取り込み、スクリプトを呼ぶ。ステップは部品を並べて AI に渡す。部品は普通の Markdown。どれも置き場のフォルダ arsenal/ の下に置く。フィクスチャは、AI を呼ばずに配線を確かめる。</title>
   <defs>
     <marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#94a3b8"/></marker>
     <filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.08"/></filter>
@@ -14,9 +14,14 @@
     .chip { fill: #eff6ff; }
     .line { stroke: #94a3b8; stroke-width: 1.5; fill: none; marker-end: url(#ar); }
     .tag { fill: #f1f5f9; }
+    .frame { fill: none; stroke: #94a3b8; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .root { fill: #e0e7ff; }
   </style>
-  <rect width="560" height="420" rx="16" fill="#f8fafc"/>
+  <rect width="584" height="460" rx="16" fill="#f8fafc"/>
   <text class="eye" x="24" y="32" style="fill:#4f46e5">BUILDING BLOCKS</text>
+  <rect class="frame" x="24" y="56" width="536" height="388" rx="18"/>
+  <rect class="root" x="40" y="46" width="76" height="20" rx="6"/><text class="path" x="48" y="60">arsenal/</text>
+  <g transform="translate(12,28)">
 
   <rect class="card" x="24" y="48" width="340" height="84" rx="14"/>
   <path d="M38 48H350" stroke="#2563eb" stroke-width="4" stroke-linecap="round"/>
@@ -63,4 +68,5 @@
   <rect class="tag" x="372" y="146" width="48" height="22" rx="11"/><text class="m" x="383" y="162">呼ぶ</text>
   <path class="line" d="M120 272V320"/>
   <rect class="tag" x="130" y="284" width="64" height="22" rx="11"/><text class="m" x="141" y="300">並べる</text>
+  </g>
 </svg>

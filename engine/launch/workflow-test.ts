@@ -1,4 +1,4 @@
-// フィクスチャ（tests/）で、ワークフローとステップの配線を、AI を呼ばずに確かめる。使い方: bun run --cwd dev workflow-test
+// フィクスチャ（arsenal/tests/）で、ワークフローとステップの配線を、AI を呼ばずに確かめる。使い方: bun run --cwd dev workflow-test
 // Archon の workflow test は、例をプロジェクトの .archon/workflows/ の下でしか探さず、展開先をそのまま渡すと例を見つけない。
 // そこで、展開した形を、使い捨てのプロジェクトの .archon/workflows/arsenal/ に写して commit し、起動スクリプトを通して動かす。
 // commit するのは、exec-code の例が HEAD の作業ツリーで動くためである。展開先も使い捨ての場所に作り、~/.arsenal/packs には書かない。

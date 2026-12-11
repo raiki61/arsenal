@@ -3,13 +3,13 @@
 name: simplify-loop
 description: "arsenal のワークフロー simplify-loop。Simplifies the change on the current branch by editing the files in your working tree, and leaves the edits uncommitted for you to review. Use it when asked to simplify the change with arsenal until little is left (for example 「arsenal で、この変更を簡素化して」), or when simplify-loop is named."
 
-# 作った物: bun run --cwd dev fix が、weapons/simplify-loop.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
+# 作った物: bun run --cwd dev fix が、arsenal/weapons/simplify-loop.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
 
 ---
 
 # arsenal のワークフロー `simplify-loop` を動かす
 
-この手順で動かすワークフローは `simplify-loop` で、定義は `${CLAUDE_PLUGIN_ROOT}/weapons/simplify-loop.yaml` である。定義の `description` の全文は、次のとおりである。
+この手順で動かすワークフローは `simplify-loop` で、定義は `${CLAUDE_PLUGIN_ROOT}/arsenal/weapons/simplify-loop.yaml` である。定義の `description` の全文は、次のとおりである。
 
 ```text
 Simplifies the change on the current branch by editing the files in your working tree, and leaves the edits uncommitted for you to review. Use it when asked to simplify the change with arsenal until little is left (for example 「arsenal で、この変更を簡素化して」), or when simplify-loop is named.

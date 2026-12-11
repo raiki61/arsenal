@@ -1,5 +1,5 @@
 // 組み立てのコード。ステップの assemble のノードが呼ぶ。決まりは docs/specs/prompt-assembly.md の 3 章が正本。
-// 展開で、scripts/ と同じ所（展開先の .shared/scripts/）へ写り、そこで単独で動く。外部のパッケージに依存しない（開発ルール 4.6）。
+// 展開で、arsenal/scripts/ と同じ所（展開先の .shared/scripts/）へ写り、そこで単独で動く。外部のパッケージに依存しない（開発ルール 4.6）。
 // with: の値は、Archon が JSON にして INPUTS_<名前> に入れる。
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

@@ -14,7 +14,9 @@
 //   外す条件: スキルの説明の長さに上限が無くなったとき。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { NAME, PLACE } from "../expand/expand";
+import { ARSENAL, NAME, PLACE } from "../expand/expand";
+
+const WORKFLOWS = `${ARSENAL}/${PLACE.workflow}`; // ワークフローの定義の置き場の、根からのパス
 
 const SKILLS = "skills"; // 入口のスキルの置き場
 const LIMIT = 1024; // スキルの説明の上限の字数（頭のコメントの entry-description-fits）
@@ -44,7 +46,7 @@ function entry(name: string, file: string, description: string, body: string): s
   const length = [...when].length;
   if (length > LIMIT)
     throw new Error(
-      `${PLACE.workflow}/${file}: error[entry-description-fits]: description の最初の段落から作る入口のスキルの説明が ${length} 字で、上限の ${LIMIT} 字を超える。理由: スキルの説明は、いつも会話に載り、上限を超えると切れて、切れた先が会話の AI に届かない。\n = 直し方: description の最初の段落には、何をするかと、いつ使うか（頼み方の例）だけを書き、起動のオプション、返す物、失敗する条件は、空行の後の段落に移す（全文はスキルの本文に入る）。`,
+      `${WORKFLOWS}/${file}: error[entry-description-fits]: description の最初の段落から作る入口のスキルの説明が ${length} 字で、上限の ${LIMIT} 字を超える。理由: スキルの説明は、いつも会話に載り、上限を超えると切れて、切れた先が会話の AI に届かない。\n = 直し方: description の最初の段落には、何をするかと、いつ使うか（頼み方の例）だけを書き、起動のオプション、返す物、失敗する条件は、空行の後の段落に移す（全文はスキルの本文に入る）。`,
     );
   return [
     "---",
@@ -52,13 +54,13 @@ function entry(name: string, file: string, description: string, body: string): s
     `name: ${name}`,
     `description: ${JSON.stringify(when)}`,
     "",
-    `# 作った物: bun run --cwd dev fix が、${PLACE.workflow}/${name}.yaml の description と ${skillFile(SOURCE)} から作る（engine/entry/entry.ts）。手で直さない。`,
+    `# 作った物: bun run --cwd dev fix が、${WORKFLOWS}/${name}.yaml の description と ${skillFile(SOURCE)} から作る（engine/entry/entry.ts）。手で直さない。`,
     "",
     "---",
     "",
     `# arsenal のワークフロー \`${name}\` を動かす`,
     "",
-    `この手順で動かすワークフローは \`${name}\` で、定義は \`\${CLAUDE_PLUGIN_ROOT}/${PLACE.workflow}/${name}.yaml\` である。定義の \`description\` の全文は、次のとおりである。`,
+    `この手順で動かすワークフローは \`${name}\` で、定義は \`\${CLAUDE_PLUGIN_ROOT}/${WORKFLOWS}/${name}.yaml\` である。定義の \`description\` の全文は、次のとおりである。`,
     "",
     "```text",
     parts.join("\n\n"),
@@ -73,11 +75,11 @@ function entry(name: string, file: string, description: string, body: string): s
 function entries(root: string): Map<string, string> {
   const body = procedure(root);
   const want = new Map<string, string>();
-  for (const file of readdirSync(join(root, PLACE.workflow)).sort()) {
+  for (const file of readdirSync(join(root, WORKFLOWS)).sort()) {
     const name = file.match(NAME)?.[1];
     if (name === undefined) continue; // 名前の決まりに合わない物は、展開が止める
-    const doc = Bun.YAML.parse(readFileSync(join(root, PLACE.workflow, file), "utf8")) as { description?: unknown };
-    if (typeof doc?.description !== "string" || doc.description.trim() === "") throw new Error(`${PLACE.workflow}/${file}: description が無い（入口のスキルの説明に使う）`);
+    const doc = Bun.YAML.parse(readFileSync(join(root, WORKFLOWS, file), "utf8")) as { description?: unknown };
+    if (typeof doc?.description !== "string" || doc.description.trim() === "") throw new Error(`${WORKFLOWS}/${file}: description が無い（入口のスキルの説明に使う）`);
     want.set(skillFile(name), entry(name, file, doc.description, body));
   }
   return want;

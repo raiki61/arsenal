@@ -3,13 +3,13 @@
 name: deep-review
 description: "arsenal のワークフロー deep-review。Reviews the change on the current branch with several lenses in parallel (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need) and groups the findings by root cause, dropping the findings shown to be wrong. Use it when asked to review the change with arsenal (for example 「arsenal で、この変更をレビューして」), or when deep-review is named."
 
-# 作った物: bun run --cwd dev fix が、weapons/deep-review.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
+# 作った物: bun run --cwd dev fix が、arsenal/weapons/deep-review.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
 
 ---
 
 # arsenal のワークフロー `deep-review` を動かす
 
-この手順で動かすワークフローは `deep-review` で、定義は `${CLAUDE_PLUGIN_ROOT}/weapons/deep-review.yaml` である。定義の `description` の全文は、次のとおりである。
+この手順で動かすワークフローは `deep-review` で、定義は `${CLAUDE_PLUGIN_ROOT}/arsenal/weapons/deep-review.yaml` である。定義の `description` の全文は、次のとおりである。
 
 ```text
 Reviews the change on the current branch with several lenses in parallel (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need) and groups the findings by root cause, dropping the findings shown to be wrong. Use it when asked to review the change with arsenal (for example 「arsenal で、この変更をレビューして」), or when deep-review is named.

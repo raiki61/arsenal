@@ -1,6 +1,6 @@
-# ステップ「簡素化の目」。Claude Code に同梱のスキル simplify を、直させずに呼ぶ。
-name: step-simplify
-description: One lens for simplification. Calls the bundled simplify skill without letting it fix anything and returns its findings. Reads only.
+# ステップ「セキュリティの目」。Claude Code に同梱のスキル security-review を呼ぶ。
+name: step-security
+description: One lens for security. Calls the bundled security-review skill on the change and returns its findings. Can run commands; does not stop writes.
 inputs:
   input: { description: "The change to look at, as the path of a file holding it as a unified diff." }
 returns: run
@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/reviewer]
-      prompt: [policies/lens, policies/tool, runtime-notes/call-lens-tool, instructions/simplify]
+      prompt: [policies/lens, policies/tool, runtime-notes/call-lens-tool, instructions/security]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -22,16 +22,18 @@ nodes:
     context: fresh
     # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
     model: "@review"
-    # 読むツールと、役を動かすツールだけにする。書くツールが無いので、ファイルを書き換えられない。ツールの制限は、スキルとサブエージェントにも効く（検証 22）。
-    allowed_tools: [Read, Grep, Glob, Agent]
-    skills: [simplify]
+    # security-review は、呼ばれたときに git を打って差分を集めるので、コマンドを実行するツールが要る（検証 22）。
+    # Agent は、security-review が誤検知を外す下請けを別の会話で動かすために要る（検証 24）。
+    # コマンドを実行するツールでは書き込めるが、止める仕組みは付けていない。このステップは書き込みを止めない（訳と、守られない物は、方式設計書の 2.8）。
+    allowed_tools: [Read, Grep, Glob, Bash, Agent]
+    skills: [security-review]
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
 
       # 入力
       $INPUTS.input
-    # 出力の形の正本は、根の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
+    # 出力の形の正本は、置き場の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
     output_type: lens
     output_format:
       type: object
