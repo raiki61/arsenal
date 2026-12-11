@@ -1,0 +1,9 @@
+# 組み立てのコードを実際に動かし、手順の部品の文（ただ 1 つの部品なので、プロンプトの頭）が AI のノードのプロンプトに届く。AI のノードだけを差し替える。
+run: { purpose: "stub purpose", means: ["stub means"], mechanisms: [{ mechanism: "stub mechanism", premise: "stub premise" }], none_reason: "" }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input" }
+  resolved-text-contains:
+    run: "# 仕組みと目的を書き出す手順\n"
+exec-code: true

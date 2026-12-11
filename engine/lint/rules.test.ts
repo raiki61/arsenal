@@ -141,8 +141,8 @@ test("例を調べた結果の全部が、期待と一致する", () => {
   expect(actual.sort()).toEqual([...expected].sort());
 });
 
-// 対象のディレクトリだけが違う同じ名前の定義は、1 つだけ確かめる（docs/rules.md の「検査そのものを確かめる範囲」）。
-const sized = [...new Map(rules.filter((rule) => rule.maxLines !== undefined).map((rule) => [rule.id, rule])).values()];
+// 対象のディレクトリだけが違う同じ名前と同じ上限の定義は、1 つだけ確かめる（docs/rules.md の「検査そのものを確かめる範囲」）。上限が違えば、それぞれ確かめる。
+const sized = [...new Map(rules.filter((rule) => rule.maxLines !== undefined).map((rule) => [`${rule.id}/${rule.maxLines}`, rule])).values()];
 
 for (const id of new Set(rules.filter((rule) => rule.maxLines === undefined).map((rule) => rule.id))) {
   test(`${id}: 違反する例がある`, () => {
@@ -157,7 +157,7 @@ for (const rule of sized) {
     return { [`${rule.dir}/a.ts`]: "//\n".repeat(first), [`${rule.dir}/b.ts`]: "//\n".repeat(lines - first) };
   };
   const over = (lines: number) => checkTree(tree(lines)).filter((error) => error.endsWith(`error[${rule.id}]`));
-  test(`${rule.id}: 上限ちょうどは通り、1 行超えると失敗する`, () => {
+  test(`${rule.id}（${rule.dir}）: 上限ちょうどは通り、1 行超えると失敗する`, () => {
     expect(over(rule.maxLines)).toBeEmpty();
     expect(over(rule.maxLines + 1)).toHaveLength(1);
   });

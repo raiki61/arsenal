@@ -1,0 +1,32 @@
+// 言い直しの結果（INPUTS_RESTATED の accepted）を、同じ問題の種類ごとにまとめ、手段を含まない種類（search）と、
+// 手段と依頼の行を含む種類（classes）を返す。依存の名前は、依存の一覧（INPUTS_DEPS）の版と一緒に渡す。
+// 種類は、問題の文を小文字にして空白を詰めた物が同じ行を 1 つにする。別の行（N 行目。arises_from）の手段から生まれる問題の行は、自分の種類に加えて、N 行目の種類にも、level を origin にして入れる。
+// arises_from は、accepted の中の、手段を持つ別の行を指す物として受け取る。
+type Row = { n: number; where: string; problem: string; activity: string; proposed: string; arises_from: number; queries: string[]; deps: string[]; unchecked: string[] };
+type Dep = { name: string; version: string; ecosystem: string };
+const read = (name: string) => JSON.parse(process.env[name] || "null") ?? fail(`${name} is not set.`);
+function fail(why: string): never {
+  throw new Error(`group-classes: ${why}`);
+}
+const { accepted, missing }: { accepted: Row[]; missing: { n: number; why: string }[] } = read("INPUTS_RESTATED");
+if (accepted.length === 0) fail(`no request line was restated without the target's names: ${missing.map((m) => m.why).join(" / ")}`);
+const deps: Dep[] = read("INPUTS_DEPS").deps;
+const byN = new Map(accepted.map((row) => [row.n, row]));
+const key = (problem: string) => problem.toLowerCase().replace(/\s+/g, " ").trim();
+const keys = [...new Set(accepted.map((row) => key(row.problem)))];
+const idOf = (row: Row | undefined) => (row ? `c${keys.indexOf(key(row.problem)) + 1}` : "");
+const classes = keys.map((k, i) => {
+  const rows = accepted.filter((row) => key(row.problem) === k);
+  const own = rows.map((r) => ({ n: r.n, where: r.where, proposed: r.proposed, level: "line", arises_from: r.arises_from }));
+  const inner = accepted.filter((r) => r.arises_from > 0 && idOf(byN.get(r.arises_from)) === `c${i + 1}` && key(r.problem) !== k);
+  const origin = inner.map((r) => ({ n: r.n, where: r.where, proposed: r.proposed, level: "origin", arises_from: r.arises_from, problem: r.problem }));
+  const names = [...new Set(rows.flatMap((r) => r.deps.map((d) => d.toLowerCase())))];
+  const first = rows[0] as Row;
+  const picked = deps.filter((d) => names.includes(d.name.toLowerCase()));
+  return { id: `c${i + 1}`, problem: first.problem, activity: first.activity, queries: first.queries, deps: picked, members: [...own, ...origin] };
+});
+const search = classes.map(({ id, problem, activity, queries, deps }) => ({ id, problem, activity, queries, deps }));
+// process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
+process.stdout.write(JSON.stringify({ search, classes }));
+
+export {}; // モジュールにして、ほかのスクリプトと名前をぶつけない

@@ -2,7 +2,7 @@
 // 見る物: HEAD（paths を渡したときは、HEAD のうち paths の下の中身。paths の外への commit では変わらない）、git status（追跡していないファイルを含む）、HEAD からの差分（index と作業ツリー）、追跡していないファイルの中身
 // （シンボリックリンクは指す先の字、フォルダ（入れ子のリポジトリ）は名前だけ）。
 // 見ない物: .gitignore などで無視されるファイル、.git/ の中、タグ、ブランチ、stash の一覧（作業ツリーをまたいで共有されるので、ほかの作業ツリーでの操作で変わる）、git の設定、追跡していないファイルの権限の変化（追跡しているファイルの権限は、core.fileMode が false のときだけ見ない）。
-// 作業ツリーの状態を比べるスクリプトが読み込む、共有の関数である。Archon が script: で呼ぶ物ではない（置き場は、方式設計書の「置き場と依存の向き」）。
+// git を呼ぶ関数（git は 0 でない終了で投げる。repoRoot は作業ツリーの根）と合わせて、スクリプトが読み込む共有の関数である。Archon が script: で呼ぶ物ではない（置き場は、方式設計書の「置き場と依存の向き」）。
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 
