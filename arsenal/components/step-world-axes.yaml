@@ -22,7 +22,7 @@ nodes:
 
   - id: run
     depends_on: [assemble]
-    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
+    # 前のノードの会話を引き継がせない（方式設計書の 7.2 の 6）。
     context: fresh
     # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@weigh"
