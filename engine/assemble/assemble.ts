@@ -11,9 +11,11 @@ export const FIELDS = ["system", "prompt", "followup"] as const;
 const OPTIONAL: readonly string[] = ["followup"];
 // つないだ文の中の範囲。text を順につなぐと、返す文になる。path のある範囲は部品の本文、無い範囲は、部品の間に挟む字。
 export type Part = { path?: string; text: string };
+// 部品の中の Markdown のコメント（<!-- … -->）は、人のための書き添えで、AI には渡さない。前の空行ごと取り除く。
+const COMMENT = /\n*<!--[\s\S]*?-->/g;
 // names の部品を、書いた順に、改行を 1 つ挟んで並べる。つなぎ方は、ここだけが持つ。
 export const parts = (pack: string, names: string[]): Part[] =>
-  names.flatMap((path, i) => [...(i === 0 ? [] : [{ text: "\n" }]), { path, text: readFileSync(join(pack, MATERIALS, `${path}.md`), "utf8") }]);
+  names.flatMap((path, i) => [...(i === 0 ? [] : [{ text: "\n" }]), { path, text: readFileSync(join(pack, MATERIALS, `${path}.md`), "utf8").replace(COMMENT, "") }]);
 
 if (import.meta.main) {
   const env = (name: string): string => {

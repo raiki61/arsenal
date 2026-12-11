@@ -2,4 +2,4 @@
 
 ポストモーテムは、障害とその影響、抑えるか直すために取った手、根本の原因、繰り返さないための後の手を書いた記録である。書くかどうかは、障害の前に決めた条件で決める。よくある条件は、利用者に見える停止か劣化が一定を超えた、どんな形でもデータを失った、当番が手を入れた（ロールバック、流量の付け替えなど）、直るまでの時間が一定を超えた、見張りが失敗した（人が手で見つけた）、である。ポストモーテムは責めない形で書き、個人やチームの振る舞いを咎めずに、関わった全員がその時の情報で正しく振る舞ったと置いて、寄与した原因を探す。人は直せないが、人が正しく選べるように仕組みと手順は直せる、という考え方による。後の手は、抑える手に偏らず、繰り返しを防ぐ手と見つける手も入れ、「改善する」のようなあいまいな語を避け、優先度に差を付け、それぞれに追跡のチケットを付ける。追跡しない後の手は忘れられ、同じ障害につながる。レビューしていないポストモーテムは、無かったのと同じである。
 
-出所: Site Reliability Engineering: Postmortem Culture: Learning from Failure（<https://sre.google/sre-book/postmortem-culture/>）、The Site Reliability Workbook: Postmortem Culture: Learning from Failure（<https://sre.google/workbook/postmortem-culture/>）
+<!-- 出所: Site Reliability Engineering: Postmortem Culture: Learning from Failure（<https://sre.google/sre-book/postmortem-culture/>）、The Site Reliability Workbook: Postmortem Culture: Learning from Failure（<https://sre.google/workbook/postmortem-culture/>） -->
