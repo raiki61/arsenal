@@ -34,7 +34,7 @@ export function lanes(el: Parts, steps: Step[], paced: ReturnType<typeof pace>, 
     const label = make("span", "gap-words");
     g.append(label);
     el.lanes.append(g);
-    return { g, label, ms, end };
+    return { label, ms, end };
   });
   // 押すか引くと、その時刻へ
   let scrub = false;
@@ -70,31 +70,31 @@ export function lanes(el: Parts, steps: Step[], paced: ReturnType<typeof pace>, 
   };
 }
 
-type Gap = { g: HTMLElement; label: HTMLElement; ms: number; end: boolean };
+type Gap = { label: HTMLElement; ms: number; end: boolean };
+type Group = [Gap, ...Gap[]];
 // 縮めた間の札を置く。左から順に、帯からはみ出るなら短い字にし、それでも左の札に当たるなら、左の札にまとめる（まとめた札が、さらに左に当たる間は続ける）。札が帯の右寄りに集まる実行で、字が重なって読めなかったため（issue #101）。
-// まとめた札の字は 1 つの点線にだけ出す（最後が右寄せ（end）ならその点線、でなければ最初の点線）。点線は全部残す。字の幅は、置いた後に測るしかない
+// まとめた札の字は 1 つの点線にだけ出す（最後が右寄せ（end）ならその点線、でなければ最初の点線）。点線は全部残す。字の幅は、置いた後に測るしかない。
+// 置いた札の矩形は、右に札を足しても変わらない（どの札も帯の中の決まった所に置く）ので、置いたときに測った物を使う
 function fitGaps(lanes: HTMLElement, gaps: Gap[]) {
   const L = lanes.getBoundingClientRect();
-  const groups: Gap[][] = [];
-  const hits = (a: DOMRect, b: DOMRect | undefined) => b !== undefined && a.left < b.right + GAP_PX && b.left < a.right + GAP_PX;
+  const groups: { group: Group; r: DOMRect }[] = [];
+  const hits = (a: DOMRect, b: DOMRect) => a.left < b.right + GAP_PX && b.left < a.right + GAP_PX;
   for (const gap of gaps) {
-    let group = [gap];
+    let group: Group = [gap];
     let r = showGroup(group, L);
-    while (r !== undefined && groups.length > 0 && hits(r, showGroup(groups[groups.length - 1] ?? [], L))) {
-      group = [...(groups.pop() ?? []), ...group];
+    for (let left = groups.at(-1); left !== undefined && hits(r, left.r); left = groups.at(-1)) {
+      groups.pop();
+      group = [...left.group, ...group];
       r = showGroup(group, L);
     }
-    groups.push(group);
+    groups.push({ group, r });
   }
 }
 // まとめた札 1 枚の字を出し、その矩形を返す。2 つ以上をまとめた札は、点線の近くに置くため、長さの並びと説明の 2 行にする（words.ts の gapLabel）。帯（L）からはみ出るなら短い字にする
-function showGroup(group: Gap[], L: DOMRect): DOMRect | undefined {
-  for (const { label } of group) {
-    label.textContent = "";
-  }
-  const last = group[group.length - 1];
+function showGroup(group: Group, L: DOMRect): DOMRect {
+  for (const { label } of group) label.textContent = "";
   const first = group[0];
-  if (last === undefined || first === undefined) return undefined;
+  const last = group[group.length - 1] ?? first;
   const { label } = last.end ? last : first;
   const words = gapLabel(group.map((x) => x.ms));
   const put = (text: string) => {

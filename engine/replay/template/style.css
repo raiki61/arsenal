@@ -1033,8 +1033,6 @@ footer {
   top: 0;
   bottom: 0;
   font-size: var(--text-micro);
-  white-space: nowrap;
-  color: var(--faint);
   pointer-events: none;
 }
 .squeeze:not(.end) {
@@ -1281,7 +1279,7 @@ footer {
 .ntag.run small {
   color: var(--state-ink);
 }
-/* 点だけの図（dots）: 札を点にし、箱の名前を、ほかの点と名前にかからない向き（side、lside、under。無ければ上）に出す。選んでいない名前は薄い字、置けない名前（bare）は出さない */
+/* 点だけの図（dots）: 札を点にし、箱の名前を、ほかの点と名前にかからない向き（map.ts の SIDES の順。選んだ箱の名前は、無ければ上）に出す。選んでいない名前は薄い字、置けない名前（bare）は出さない */
 .dots .ntag {
   width: 12px;
   height: 12px;

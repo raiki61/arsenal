@@ -188,12 +188,11 @@ const drawMoves = ({ player, thread, buttons }: Screen) => {
     b.title = b.disabled ? `${none[fin ? 0 : 1]} ${shown?.id ?? "this step"}` : tip;
   }
 };
-// 時刻を動かして出た出来事を描く。back は、時刻を戻したか（図の札と会話の列を空にしてから、出た出来事を足し直す。会話の列は、次に描くときに作り直す）
+// 時刻を動かして出た出来事を描く。back は、時刻を戻したか（図の札と会話の列を空にしてから、出た出来事を足し直す。会話の列は、次に描くときに作り直す）。
+// 再生でなく飛んだとき（fresh でない）も、線を渡っている札を消す（飛んだ先では、渡っている途中の札は無い）
 const moved = (s: Screen, { back, arrived: list }: ReturnType<Player["seek"]>, fresh: boolean) => {
-  // 再生でなく飛んだとき（fresh でない）も、線を渡っている札を消す（飛んだ先では、渡っている途中の札は無い）
-  if (!fresh) s.figure.clear();
+  if (back || !fresh) s.figure.clear();
   if (back) {
-    s.figure.clear();
     s.thread.clear();
     s.drawn = null;
   }

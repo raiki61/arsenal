@@ -182,38 +182,45 @@ const placePill = (c: Card, k: number) => {
   c.pillText.setAttribute("x", String(w / 2));
   c.pill.setAttribute("transform", transform);
 };
-// 点だけのとき、どの箱の名前も、上、右、左、下のうち、ほかの点と置き終えた名前にかからない最初の向きに出し、欄の中に収める。選んだ箱を先に置く。
+// 点だけのとき、どの箱の名前も、SIDES の順に、ほかの点と置き終えた名前にかからない最初の向きに出し、欄の中に収める。選んだ箱を先に置く。
 // どの向きにも置けない名前は出さない（bare。点の title と一覧に名前がある）。選んだ箱の名前は、置けなくても上に出す
 const aside = (stage: HTMLElement, cards: Map<string, Card>, dots: boolean) => {
   if (!dots) return;
   const pane = stage.getBoundingClientRect();
   const all = [...cards.values()];
+  // 点の矩形は、名前の向きとずらしで変わらない（名前は点の外に出す子）ので、先に 1 回だけ測る
+  const spot = new Map(all.map((c) => [c, c.tag.getBoundingClientRect()]));
   const order = [...all.filter((c) => c.look.sel), ...all.filter((c) => !c.look.sel)];
   const taken: DOMRect[] = [];
   for (const s of order) {
-    const own = s.tag.getBoundingClientRect();
-    const points = all.filter((c) => c !== s).map((c) => c.tag.getBoundingClientRect());
+    const own = spot.get(s) ?? s.tag.getBoundingClientRect();
+    const points = all.filter((c) => c !== s).map((c) => spot.get(c) ?? c.tag.getBoundingClientRect());
     // 自分の点も入れる（欄の端で寄せた名前が、自分の点にかぶらない）
     const others = [own, ...points, ...taken];
     // 名前の真ん中が、自分の点より、ほかの点の近くに来る向きは使わない（どの点の名前か取り違える）
     const astray = (r: DOMRect) => points.some((d) => apart(r, d) < apart(r, own));
     const put = (side: Side) => {
-      s.tag.classList.remove("side", "lside", "under", "over2", "under2");
+      s.tag.classList.remove(...SIDES.filter((x) => x !== ""));
       if (side !== "") s.tag.classList.add(side);
       s.name.style.translate = "";
-      const { dx, dy } = nudge(s.name.getBoundingClientRect(), pane);
+      const r = s.name.getBoundingClientRect();
+      const { dx, dy } = nudge(r, pane);
       if (dx !== 0 || dy !== 0) s.name.style.translate = `${dx}px ${dy}px`;
-      return s.name.getBoundingClientRect();
+      return new DOMRect(r.x + dx, r.y + dy, r.width, r.height);
     };
-    const side = SIDES.find((x) => {
-      const r = put(x);
-      return !others.some((o) => overlaps(r, o)) && !astray(r);
-    });
-    if (side === undefined && !s.look.sel) {
+    let placed: DOMRect | undefined;
+    for (const side of SIDES) {
+      const r = put(side);
+      if (!others.some((o) => overlaps(r, o)) && !astray(r)) {
+        placed = r;
+        break;
+      }
+    }
+    if (placed === undefined && !s.look.sel) {
       s.tag.classList.add("bare");
       continue;
     }
-    taken.push(side === undefined ? put("") : s.name.getBoundingClientRect());
+    taken.push(placed ?? put(""));
   }
 };
 // 2 つの矩形の真ん中どうしの距離
@@ -258,7 +265,7 @@ const flights = (world: HTMLElement, svg: SVGSVGElement, onWorld: ToWorld, k: ()
         return true;
       });
     },
-    // 札を全部消す（時刻を戻したとき）
+    // 札を全部消す（時刻を戻したときと、再生でなく飛んだとき）
     clear() {
       for (const f of flying) f.c.remove();
       flying = [];
