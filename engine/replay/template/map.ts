@@ -21,6 +21,7 @@ type Look = { mode: Mode; sel: boolean; hot: boolean; pill: string; got: boolean
 // 点だけのとき、箱の名前を出す向き: 上（""）、右、左、下、1 段離した上と下の順に試す（後の 2 つは、ステップの多い図で、近い向きが全部ふさがったとき）
 const SIDES = ["", "side", "lside", "under", "over2", "under2"] as const;
 type Side = (typeof SIDES)[number];
+const SIDE_CLASSES = SIDES.filter((x) => x !== ""); // 向きの class（上は class を付けない）
 const CLEAR = { gap: 2, edge: 2, top: 1 }; // 札どうしの間に空ける幅と、点だけのときの名前を欄の横と上の端から離す幅
 const CHIP_PX = 12; // 線を渡る札の、画面の上の字の大きさ
 const NS = "http://www.w3.org/2000/svg";
@@ -188,19 +189,18 @@ const aside = (stage: HTMLElement, cards: Map<string, Card>, dots: boolean) => {
   if (!dots) return;
   const pane = stage.getBoundingClientRect();
   const all = [...cards.values()];
-  // 点の矩形は、名前の向きとずらしで変わらない（名前は点の外に出す子）ので、先に 1 回だけ測る
-  const spot = new Map(all.map((c) => [c, c.tag.getBoundingClientRect()]));
-  const order = [...all.filter((c) => c.look.sel), ...all.filter((c) => !c.look.sel)];
+  // 点の矩形は、名前の向きとずらしで変わらない（名前は点の外に出す子）ので、先に 1 回だけ測り、箱と組にして持つ
+  const spots = all.map((c) => ({ s: c, own: c.tag.getBoundingClientRect() }));
+  const order = [...spots.filter((x) => x.s.look.sel), ...spots.filter((x) => !x.s.look.sel)];
   const taken: DOMRect[] = [];
-  for (const s of order) {
-    const own = spot.get(s) ?? s.tag.getBoundingClientRect();
-    const points = all.filter((c) => c !== s).map((c) => spot.get(c) ?? c.tag.getBoundingClientRect());
+  for (const { s, own } of order) {
+    const points = spots.filter((x) => x.s !== s).map((x) => x.own);
     // 自分の点も入れる（欄の端で寄せた名前が、自分の点にかぶらない）
     const others = [own, ...points, ...taken];
     // 名前の真ん中が、自分の点より、ほかの点の近くに来る向きは使わない（どの点の名前か取り違える）
     const astray = (r: DOMRect) => points.some((d) => apart(r, d) < apart(r, own));
     const put = (side: Side) => {
-      s.tag.classList.remove(...SIDES.filter((x) => x !== ""));
+      s.tag.classList.remove(...SIDE_CLASSES);
       if (side !== "") s.tag.classList.add(side);
       s.name.style.translate = "";
       const r = s.name.getBoundingClientRect();

@@ -93,9 +93,8 @@ function fitGaps(lanes: HTMLElement, gaps: Gap[]) {
 // まとめた札 1 枚の字を出し、その矩形を返す。2 つ以上をまとめた札は、点線の近くに置くため、長さの並びと説明の 2 行にする（words.ts の gapLabel）。帯（L）からはみ出るなら短い字にする
 function showGroup(group: Group, L: DOMRect): DOMRect {
   for (const { label } of group) label.textContent = "";
-  const first = group[0];
-  const last = group[group.length - 1] ?? first;
-  const { label } = last.end ? last : first;
+  const last = group.at(-1) ?? group[0];
+  const { label } = last.end ? last : group[0];
   const words = gapLabel(group.map((x) => x.ms));
   const put = (text: string) => {
     label.textContent = text;
