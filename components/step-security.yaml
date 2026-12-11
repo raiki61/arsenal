@@ -56,7 +56,7 @@ nodes:
               excerpt:
                 type: string
                 pattern: "^[^\\n]*$"
-                description: "One line copied as is from the changed file, to find the place by search. No line number. Omit for something missing, such as a test."
+                description: "One line copied as is from the file at path, to find the place by search. No line number. Omit for something missing, such as a test."
               problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
               reason:
                 type: string
