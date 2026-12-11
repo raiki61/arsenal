@@ -112,10 +112,11 @@ export const keepPairs = (line: string) =>
     .map((x) => x.replace(/ /g, "\u00a0"))
     .join(" · ");
 // 縮めた間の札の字。full は帯に出す字、short は帯からはみ出るときの短い字、title は説明
-// 近くて重なる間は、1 枚の札にまとめ、長さを点線の並ぶ順に " · " でつなぐ（lanes.ts の fit）
+// 近くて重なる間は、1 枚の札にまとめ、長さを点線の並ぶ順に " · " でつなぐ（lanes.ts の fit）。まとめた札は、長さの並びと説明を 2 行に分ける（最後の長さが説明に付いて、合計に読めないように）
 export const gapLabel = (ms: number[]) => {
   const spans = ms.map(span).join(" · ");
-  return { full: `${spans} of silence squeezed`, short: `${spans} squeezed` };
+  const sep = ms.length > 1 ? "\n" : " ";
+  return { full: `${spans}${sep}of silence squeezed`, short: `${spans}${sep}squeezed` };
 };
 export const gapTitle = (ms: number) => `${span(ms)} with no log entries, shortened on the timeline`;
 // まだ何も出ていないステップの、会話の列の真ん中の字。from は始まる時刻、ready は届いた入力の数、inputs は入力の数

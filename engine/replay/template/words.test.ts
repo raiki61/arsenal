@@ -45,7 +45,7 @@ test("一覧の行の字と、記録の無い間は、返事を待っている�
 test("一覧の行と時間の線と会話の列の字: 組の中で折り返さず、長い字が入らなければ短い字、まだ何も無いステップは始まる時刻と届いた入力", () => {
   expect(keepPairs("findings 3 · lens 2")).toBe("findings\u00a03 · lens\u00a02");
   expect(gapLabel([65000])).toEqual({ full: "1m05s of silence squeezed", short: "1m05s squeezed" });
-  expect(gapLabel([65000, 20000])).toEqual({ full: "1m05s · 20s of silence squeezed", short: "1m05s · 20s squeezed" });
+  expect(gapLabel([65000, 20000])).toEqual({ full: "1m05s · 20s\nof silence squeezed", short: "1m05s · 20s\nsqueezed" });
   expect(gapTitle(65000)).toBe("1m05s with no log entries, shortened on the timeline");
   const clock = (ms: number) => `${ms / 1000}s`;
   expect(notYet("judge", 2000, 1, 2, clock)).toBe("judge starts at +2s · 1 of 2 inputs ready. ");

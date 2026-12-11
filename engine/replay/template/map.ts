@@ -191,7 +191,12 @@ const aside = (stage: HTMLElement, cards: Map<string, Card>, dots: boolean) => {
   const order = [...all.filter((c) => c.look.sel), ...all.filter((c) => !c.look.sel)];
   const taken: DOMRect[] = [];
   for (const s of order) {
-    const others = [...all.map((c) => c.tag.getBoundingClientRect()), ...taken]; // 自分の点も入れる（欄の端で寄せた名前が、自分の点にかぶらない）
+    const own = s.tag.getBoundingClientRect();
+    const points = all.filter((c) => c !== s).map((c) => c.tag.getBoundingClientRect());
+    // 自分の点も入れる（欄の端で寄せた名前が、自分の点にかぶらない）
+    const others = [own, ...points, ...taken];
+    // 名前が、自分の点より、ほかの点の近くに来る向きは使わない（どの点の名前か取り違える）
+    const astray = (r: DOMRect) => points.some((d) => gap(r, d) < gap(r, own));
     const put = (side: Side) => {
       s.tag.classList.remove("side", "lside", "under", "over2", "under2");
       if (side !== "") s.tag.classList.add(side);
@@ -200,7 +205,10 @@ const aside = (stage: HTMLElement, cards: Map<string, Card>, dots: boolean) => {
       if (dx !== 0 || dy !== 0) s.name.style.translate = `${dx}px ${dy}px`;
       return s.name.getBoundingClientRect();
     };
-    const side = SIDES.find((x) => !others.some((o) => overlaps(put(x), o)));
+    const side = SIDES.find((x) => {
+      const r = put(x);
+      return !others.some((o) => overlaps(r, o)) && !astray(r);
+    });
     if (side === undefined && !s.look.sel) {
       s.tag.classList.add("bare");
       continue;
@@ -208,6 +216,8 @@ const aside = (stage: HTMLElement, cards: Map<string, Card>, dots: boolean) => {
     taken.push(side === undefined ? put("") : s.name.getBoundingClientRect());
   }
 };
+// 2 つの矩形の間の、いちばん近い所の距離
+const gap = (a: DOMRect, b: DOMRect) => Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
 // 点だけのときの名前（r）を、欄（pane）の横と上の端から CLEAR だけ離して収めるのに、ずらす幅
 const nudge = (r: DOMRect, pane: DOMRect) => ({
   dx: r.left < pane.left + CLEAR.edge ? pane.left + CLEAR.edge - r.left : r.right > pane.right - CLEAR.edge ? pane.right - CLEAR.edge - r.right : 0,

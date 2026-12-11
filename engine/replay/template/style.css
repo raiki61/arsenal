@@ -1024,6 +1024,7 @@ footer {
   background: var(--faint);
 }
 .bar.sel {
+  z-index: 1;
   height: 4px;
   background: var(--sel-mark);
 }
@@ -1045,9 +1046,10 @@ footer {
   padding: 1px 3px 0 0;
   border-right: 1px dashed var(--slate-300);
 }
-/* 札の字。地を帯の色で塗り、いまの時刻の線と棒が字にかからないようにする。2 つ以上をまとめた札は、幅をスクリプトが決めて 2 行に折り返す */
+/* 札の字。地を帯の色で塗り、いまの時刻の線が字にかからないようにする（見せているステップの棒（.bar.sel）は、地の上に出す）。2 つ以上をまとめた札は、字の中の改行で 2 行にする */
 .gap-words {
   display: block;
+  white-space: pre;
   background: rgba(var(--bg-rgb), 0.92);
 }
 .squeeze.end .gap-words {

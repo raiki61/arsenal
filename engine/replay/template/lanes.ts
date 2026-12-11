@@ -9,7 +9,6 @@ import { gapLabel, gapTitle } from "./words";
 
 const GAP_PX = 6; // 縮めた間の札どうしに空ける幅
 const EDGE_PX = 4; // 縮めた間の札を、帯の端から離す幅
-const WRAP_SLACK_PX = 24; // 2 行に折り返す札の幅に足す余り（語の切れ目で折り返すので、半分の幅では 3 行になることがある）
 type Parts = { lanes: HTMLElement; past: HTMLElement; headline: HTMLElement; clock: HTMLElement };
 
 // 時間の線を置く。steps は棒を引くステップ（始まっていない物は引かない）、paced は縮めた時刻（state.ts の pace）、seek は、押した所の縮めた時刻を受ける物
@@ -88,12 +87,10 @@ function fitGaps(lanes: HTMLElement, gaps: Gap[]) {
     groups.push(group);
   }
 }
-// まとめた札 1 枚の字を出し、その矩形を返す。2 つ以上をまとめた札は、点線の近くに置くため、2 行に折り返す。帯（L）からはみ出るなら短い字にする
+// まとめた札 1 枚の字を出し、その矩形を返す。2 つ以上をまとめた札は、点線の近くに置くため、長さの並びと説明の 2 行にする（words.ts の gapLabel）。帯（L）からはみ出るなら短い字にする
 function showGroup(group: Gap[], L: DOMRect): DOMRect | undefined {
   for (const { label } of group) {
     label.textContent = "";
-    label.style.width = "";
-    label.style.whiteSpace = "";
   }
   const last = group[group.length - 1];
   const first = group[0];
@@ -102,12 +99,6 @@ function showGroup(group: Gap[], L: DOMRect): DOMRect | undefined {
   const words = gapLabel(group.map((x) => x.ms));
   const put = (text: string) => {
     label.textContent = text;
-    label.style.width = "";
-    label.style.whiteSpace = "";
-    if (group.length > 1) {
-      label.style.width = `${Math.ceil(label.getBoundingClientRect().width / 2) + WRAP_SLACK_PX}px`;
-      label.style.whiteSpace = "normal";
-    }
     return label.getBoundingClientRect();
   };
   const r = put(words.full);
