@@ -18,13 +18,12 @@ nodes:
 
   - id: run
     depends_on: [assemble]
-    # 前のノードの会話を引き継がせない（方式設計書の 7.2 の 6）。
     context: fresh
     # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
     model: "@review"
     # security-review は、呼ばれたときに git を打って差分を集めるので、コマンドを実行するツールが要る（検証 22）。
     # Agent は、security-review が誤検知を外す下請けを別の会話で動かすために要る（検証 24）。
-    # コマンドを実行するツールでは書き込めるが、止める仕組みは付けていない。このステップは書き込みを止めない（訳と、守られない物は、方式設計書の 8.2）。
+    # コマンドを実行するツールでは書き込めるが、止める仕組みは付けていない。このステップは書き込みを止めない（訳と、守られない物は、方式設計書の「書き込みとコマンドの守り」）。
     allowed_tools: [Read, Grep, Glob, Bash, Agent]
     skills: [security-review]
     systemPrompt: $assemble.output.system

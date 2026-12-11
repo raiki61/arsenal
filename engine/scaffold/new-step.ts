@@ -1,12 +1,12 @@
 // ステップのひな形を作る。使い方: bun run --cwd dev new-step step-<名前>
 // 作るのは、ステップの定義と、そのフィクスチャの 2 つだけである（置き場は、展開の ARSENAL と PLACE）。作った後は、普通のファイルとして人が直す。
 // 中身は、検査の型（engine/lint/rules.ts の stepForm）から作り、ひな形の写しを別に持たない（型を変えたときに直す所を 1 つにするため）。
-// --followup を付けると、続きの問い（開発ルール 3.6）のノードも置く。続きのノードの output_format は、run の物を YAML の参照で引き、1 か所を埋めれば済むようにする（組み立ての仕様の 2 章）。
-// --followup を足した訳と外す条件は、開発ルール 1.4 の例外にある。
+// --followup を付けると、続きの問い（開発ルールの「同じ AI への続きの問いは、ステップの中で、同じ会話に出す」）のノードも置く。続きのノードの output_format は、run の物を YAML の参照で引き、1 か所を埋めれば済むようにする（組み立ての仕様の「ステップの型」）。
+// --followup を足した訳と外す条件は、開発ルールの「やり方は 1 つにする」の例外にある。
 // ここが型について知っているのは、inputs のキーと、ノードの id と、AI のノード（script の無いノード）の output_format だけである。
 // 部品のファイルは作らない（with: の並びは空にする）。どの部品を並べるかはステップごとに選ぶ物で、在る部品を使うこともあるため。
 // モデルの別名も作らない（model は仮の値 @TODO にし、arsenal/aliases.yaml は触らない）。どの別名を使うかもステップごとに選ぶ物で、在る別名を使うこともあるため。
-// Archon がステップのひな形を作れるようになったら、このファイルは外せる（開発ルール 4.3）。
+// Archon がステップのひな形を作れるようになったら、このファイルは外せる（開発ルールの「Archon に無い機能を、自作で補わない」）。
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ARSENAL, NAME, PLACE, STEP } from "../expand/expand";
@@ -23,7 +23,7 @@ export function newStep(root: string, name: string, followup = false): string[] 
   const [run, ...later] = ai;
   for (const node of later) node.output_format = run?.output_format; // 同じ物を置き、YAML の参照（& と *）にする
   const shared = later.map((node) => `nodes.${form.nodes.indexOf(node)}.output_format`); // 埋めるのは run の 1 か所
-  // フィクスチャの形は、Archon の workflow test の fixtures（組み立ての仕様の 6 章）。AI のノードの答えは、型の output_format の仮の値（rules.ts の map）に合う {} にする。
+  // フィクスチャの形は、Archon の workflow test の fixtures（組み立ての仕様の「テスト項目」）。AI のノードの答えは、型の output_format の仮の値（rules.ts の map）に合う {} にする。
   const example = {
     ...Object.fromEntries(ai.map((node) => [node.id, {}])),
     fixture: { expect: "completed", reached: form.nodes.map((node) => node.id), inputs: Object.fromEntries(Object.keys(form.inputs).map((key) => [key, "stub input"])) },
@@ -34,9 +34,9 @@ export function newStep(root: string, name: string, followup = false): string[] 
   const yaml = (body: unknown) => Bun.YAML.stringify(body, null, 2).replace(/:\n\s+([&*]\w+)/g, ": $1");
   const file = (fill: string, rewrite: string, body: unknown) => `# 埋める所: ${fill}。埋めたら、この行を、${rewrite}の 1 行に書き換える。\n${yaml(body)}\n`;
   const files: Record<string, string> = {
-    [step]: file(`${fill.filter((place) => !shared.includes(place)).join(", ")}（組み立ての仕様の 2 章）`, "ステップが何をするか", value),
+    [step]: file(`${fill.filter((place) => !shared.includes(place)).join(", ")}（組み立ての仕様の「ステップの型」）`, "ステップが何をするか", value),
     [`${ARSENAL}/tests/${PLACE.step}/${name}/assembled.stubs.yaml`]: file(
-      `${ai.map((node) => `${node.id}:`).join(", ")}（AI のノードの答えの代わり。output_format に合う値）。部品を並べたら、fixture.resolved-text-contains に部品の見出しを足す（組み立ての仕様の 6 章）`,
+      `${ai.map((node) => `${node.id}:`).join(", ")}（AI のノードの答えの代わり。output_format に合う値）。部品を並べたら、fixture.resolved-text-contains に部品の見出しを足す（組み立ての仕様の「テスト項目」）`,
       "この例が何を確かめるか",
       example,
     ),

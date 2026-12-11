@@ -8,7 +8,7 @@
 // 定義に書くこと（理由は docs/rules.md の「検査の書き方」）
 //   message  何に違反したかと、理由（1 行）
 //   note     直し方（1 行）
-//   fact     根拠にした事実。実際に何が起きたか（docs/rules.md の 1.1）
+//   fact     根拠にした事実。実際に何が起きたか（docs/rules.md の「実際に困った事実があるときだけ足す」）
 //   premise  前提。何が起きたら、この検査を外せるか
 //   added    入れた日
 //
@@ -53,8 +53,8 @@ const configDir = (dir: string): Rule => ({
   forbid: /CLAUDE_CONFIG_DIR/,
   message:
     "ワークフローと、そこから呼ぶスクリプトに、Claude Code の設定フォルダの指定（CLAUDE_CONFIG_DIR）がある。理由: 設定フォルダは呼び出し元が決める。arsenal の中で替えると、呼び出し元のログインが AI のノードから見えなくなる。",
-  note: "直し方: この記述を消す。設定フォルダは呼び出し元が決め、arsenal の中では替えない（docs/specs/launch.md の 3 章）。",
-  fact: "起動スクリプトが設定フォルダを専用の場所に向け直していたときは、呼び出し元のログインが使えず、認証を渡す仕組みを arsenal が持つことになった（docs/design.md の 4.1 の、分ける理由）。",
+  note: "直し方: この記述を消す。設定フォルダは呼び出し元が決め、arsenal の中では替えない（docs/specs/launch.md の「環境変数、向け直す場所、展開」）。",
+  fact: "起動スクリプトが設定フォルダを専用の場所に向け直していたときは、呼び出し元のログインが使えず、認証を渡す仕組みを arsenal が持つことになった（docs/design.md の「呼び出し元の層と arsenal の層」の、分ける理由）。",
   premise: "Claude Code が、設定とログインを別の場所に持つようになったら見直す。",
   added,
 });
@@ -92,7 +92,7 @@ const noPackages = (dir: string): Rule => ({
 });
 
 // 行数の上限は、置き場ごとに分ける。組み立てのコードは 40 行、スクリプトは 120 行（2026-12-11 に分けた。オーナーの判断で、PR #95 の中で上げた）。
-// 40 の元にした事実（issue #23）は、組み立てのコードが判断を持って育った物である。スクリプトは、判断を置く場所（docs/rules.md の 4.2）で、
+// 40 の元にした事実（issue #23）は、組み立てのコードが判断を持って育った物である。スクリプトは、判断を置く場所（docs/rules.md の「ワークフローと、仕組みのコードには、つなぐ処理だけを置く」）で、
 // 40 行のままでは、読み手が 1 つしかない共有のファイルが増えた（PR #95 で 13 本のうち 5 本）。関数の大きさは、Biome の関数ごとの検査（長さ 50 行、認知の複雑さ 15）が守るので、
 // スクリプトの上限は、1 本に役目を 2 つ詰めるのを止める天井として残す。120 は、分けた時点のいちばん長いスクリプト（98 行）に余裕を足した値。
 // 見直す時: 役目が 1 つのままで 120 を超えるスクリプトが要ったとき、または、120 の下で役目を 2 つ持つスクリプトが見つかったとき（そのときは、形で守る検査を考える）。
@@ -196,7 +196,7 @@ function sameOutput(doc: unknown, load: (path: string) => unknown): string[] {
   return Bun.deepEquals(run.output_format, types[run.output_type], true) ? [] : [`${at}: ${OUTPUT_TYPES} の ${show(run.output_type)} の形と同じでない`];
 }
 
-// ステップの型。この形が正本である。docs/specs/prompt-assembly.md の 2 章は、型の例と、型にした理由を持つ。
+// ステップの型。この形が正本である。docs/specs/prompt-assembly.md の「ステップの型」は、型の例と、型にした理由を持つ。
 // doc は、調べるステップ。followup は、続きの問いの形を足すか。渡さなければ、doc が 3 つ目のノードを持つかで決まる。ひな形は doc を渡さず、followup を選ぶ。
 export const stepForm = (file: string, has: (path: string) => boolean, doc?: unknown, followup?: boolean): unknown => {
   const nodes = isObj(doc) && Array.isArray(doc.nodes) ? doc.nodes : [];
@@ -212,7 +212,7 @@ export const stepForm = (file: string, has: (path: string) => boolean, doc?: unk
   const runForm = {
     id: "run",
     depends_on: ["assemble"],
-    context: "fresh",
+    context: "fresh", // AI のノードは、前のノードの会話を引き継がずに始める（方式設計書の「決めたこと」）
     model: alias,
     allowed_tools: strings,
     // 出力の種類の札（Archon の output_type）。書いたステップは、output_format を、置き場の出力の形の正本の、その札の形と同じにする（上の sameOutput）。
@@ -225,7 +225,7 @@ export const stepForm = (file: string, has: (path: string) => boolean, doc?: unk
     output_format: map,
   };
   return {
-    // 名前は、ファイル名と同じにする（決まった値なので、ひな形はファイル名から置く）。step- で始めることは、展開が止める（docs/specs/launch.md の 3 章）。
+    // 名前は、ファイル名と同じにする（決まった値なので、ひな形はファイル名から置く）。step- で始めることは、展開が止める（docs/specs/launch.md の「環境変数、向け直す場所、展開」）。
     name: basename(file, ".yaml"),
     description: string,
     inputs: { input: { description: string } },
@@ -263,7 +263,7 @@ const structural: Rule[] = [
     files: /./,
     yaml: (doc, file, has) => differ(stepForm(file, has, doc), doc, ""),
     message: "ステップが、決めた型（このファイルの stepForm）と違う。理由: 型から外れたステップは、ステップごとに読み方が変わり、誤りの一部は動かすまで分からない。",
-    note: `直し方: 括弧の中の場所を、組み立ての仕様の 2 章の例に合わせる。部品が無いときは、${inPlace(PLACE.material)}/ に足すか、名前を直す。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。`,
+    note: `直し方: 括弧の中の場所を、組み立ての仕様の「ステップの型」の例に合わせる。部品が無いときは、${inPlace(PLACE.material)}/ に足すか、名前を直す。型そのものを変えるなら、stepForm と仕様の例を一緒に直す。`,
     fact: "型が文書にだけあったとき、ステップ（当時の steps/review.yaml）の入力の説明が引用符なしのカンマで切れ、残りが別のキーになっていた。bun run workflow-test は通り、この検査を入れて初めて見つかった（issue #26）。",
     premise: "ステップの YAML の全部を、人が書かずに仕組みが作るようになったら外せる（ひな形は、人が書く所を仮の値で残すので、当たらない）。",
     added: "2026-12-08",
@@ -289,7 +289,7 @@ const structural: Rule[] = [
 // 名指しを許さない所のファイルの全文に、その物の名前が出たら止める。どこで何を許さないかは、下の rules の naming(...) の並びにある。
 // 名前は、置き場に今あるファイルの名前（拡張子を除く。部品は「種類/名前」、別名は aliases.yaml のキー）から作るので、足すたびに検査を直さない。tests/ は見ない。
 // 同じ置き場の中どうし（ステップが別のステップを、など）は見ない。ファイルは自分の名前（name: など）を持つので、自分だけを除く書き方が要り、それで困った事実がまだ無い。
-// 呼び出し元（arsenal の外）の名前は見ない。名前の一覧を arsenal に置くと、それ自体が呼び出し元を名指しすることになるため（方式設計書の 4.1 の境界の文で守る）。
+// 呼び出し元（arsenal の外）の名前は見ない。名前の一覧を arsenal に置くと、それ自体が呼び出し元を名指しすることになるため（方式設計書の「呼び出し元の層と arsenal の層」の境界の文で守る）。
 type Kind = "workflow" | "step" | "material" | "script" | "alias";
 const KIND_JA: Record<Kind, string> = { workflow: "ワークフロー", step: "ステップ", material: "部品", script: "スクリプト", alias: "モデルの別名" };
 const DIR: Record<Exclude<Kind, "alias">, string> = { ...PLACE, script: "scripts" }; // 物の種類ごとの置き場のフォルダ（arsenal/ の中）
@@ -336,7 +336,7 @@ const naming = (dir: string, kinds: Kind[]): Rule => ({
   files: /./,
   forbid: nameIn(kinds),
   message: `${dir} が、名指ししてはいけない物（${kinds.map((kind) => KIND_JA[kind]).join("、")}）の名前を持っている（括弧の中）。理由: 名指しされる側が、名指しする側を知ると、名指しする側に物を足すたびに、名指しされる側を直すことになる。`,
-  note: "直し方は、方式設計書の「設計の考え方」の 1 で決まる。コメントや理由なら、使う側の名前ではなく、自分の役と、受け取る物・返す物で書く（開発ルール 1.2）。受け取る側が、出す側の違いを名前で見分けて埋めているなら、出す側を約束の形にそろえる。ほかの物の値を持っているなら、変わる速さと効く範囲の合う置き場へ移し、置き場が無ければ、近い所に置かずに置き場を先に決める（開発ルール 4.7）。例が要るなら、置き場に無い名前を使うか、仕様の章を指す。許す向きは、このファイルの「名指しの向き」にある。",
+  note: "直し方は、方式設計書の「設計の考え方」の 1 で決まる。コメントや理由なら、使う側の名前ではなく、自分の役と、受け取る物・返す物で書く（開発ルールの「足す理由と前提を 1 行で記録する」）。受け取る側が、出す側の違いを名前で見分けて埋めているなら、出す側を約束の形にそろえる。ほかの物の値を持っているなら、変わる速さと効く範囲の合う置き場へ移し、置き場が無ければ、近い所に置かずに置き場を先に決める（開発ルールの「置き場の無い物は、近い所に置かない」）。例が要るなら、置き場に無い名前を使うか、仕様の章を指す。許す向きは、このファイルの「名指しの向き」にある。",
   fact: "engine/launch/archon-config.yaml がステップの名前と役の訳を持ち、ステップを足すたびに engine/ を直していた（PR #42）。別名を aliases.yaml へ移した後も、そのコメントがステップを名指ししていた。差分を集めるスクリプトの頭のコメントが、呼ぶワークフローを名指しし、呼ぶ側を足すたびに直す形になっていた（PR #25）。2 本目のワークフローの、結果をまとめるスクリプトが、特定のステップの名前と癖（状態を返さない）を中で埋めていた（PR #40）。どれも、向きを決めた文書があっても、人のレビューと道具のレビューで見落とされた。",
   premise: "置き場の物が、名前の字ではなく、Archon が解く宣言（include: など）だけで互いを指すようになったら外せる。",
   added: "2026-12-09",

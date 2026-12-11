@@ -19,11 +19,10 @@ nodes:
 
   - id: run
     depends_on: [assemble]
-    # 前のノードの会話を引き継がせない（方式設計書の 7.2 の 6）。
     context: fresh
     # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@outline"
-    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の 8.1）。
+    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の「実行時の設定」）。
     allowed_tools: [Read, Grep, Glob]
     # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
@@ -32,7 +31,7 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 文の欄は 1 行に縛る（開発ルール 2.2）。
+    # 文の欄は 1 行に縛る（開発ルールの「小さな値は型を付けた JSON で、長い文章はファイルで渡す」）。
     output_format:
       type: object
       properties:
