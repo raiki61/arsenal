@@ -40,7 +40,7 @@ nodes:
     script: guard-paths
     runtime: bun
     with:
-      paths: "weapons components materials scripts tests aliases.yaml output-types.yaml engine"
+      paths: "arsenal engine"
       marker: engine/launch/arsenal.ts
       before: ""
     output_format:

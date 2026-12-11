@@ -10,20 +10,20 @@ let parent: string;
 
 // テスト用の小さい置き場。本物のワークフローは使わない。
 const SOURCE: Record<string, string> = {
-  "weapons/hello.yaml": "name: hello\n",
-  "components/step-greet.yaml": "name: step-greet\n",
-  "materials/personas/friend.md": "# 友人\n\n$INPUTS.input は変数ではなく文である。\n",
-  "materials/instructions/greet.md": "挨拶する。\n",
+  "arsenal/weapons/hello.yaml": "name: hello\n",
+  "arsenal/components/step-greet.yaml": "name: step-greet\n",
+  "arsenal/materials/personas/friend.md": "# 友人\n\n$INPUTS.input は変数ではなく文である。\n",
+  "arsenal/materials/instructions/greet.md": "挨拶する。\n",
   "engine/assemble/assemble.ts": "export {};\n",
-  "scripts/hello.ts": "export {};\n",
-  "aliases.yaml": 'aliases:\n  "@greet": { provider: claude, model: haiku }\n',
+  "arsenal/scripts/hello.ts": "export {};\n",
+  "arsenal/aliases.yaml": 'aliases:\n  "@greet": { provider: claude, model: haiku }\n',
   "engine/launch/archon-config.yaml": "assistant: claude\n",
-  "tests/weapons/hello/ok.stubs.yaml": "nodes: {}\n",
-  "tests/components/step-greet/ok.stubs.yaml": "nodes: { run: {} }\n",
+  "arsenal/tests/weapons/hello/ok.stubs.yaml": "nodes: {}\n",
+  "arsenal/tests/components/step-greet/ok.stubs.yaml": "nodes: { run: {} }\n",
   // エディターや OS が作るファイルは、写らず、止めもしない。
-  "weapons/.hello.yaml.swp": "x",
-  "materials/.DS_Store": "x",
-  "materials/personas/friend.md~": "x",
+  "arsenal/weapons/.hello.yaml.swp": "x",
+  "arsenal/materials/.DS_Store": "x",
+  "arsenal/materials/personas/friend.md~": "x",
 };
 
 const put = (root: string, files: Record<string, string>) => {
@@ -50,7 +50,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(tmp, { recursive: true }));
 
-test("対応の表どおりに、中身を変えずに写り、入口は weapons/ の一覧から作られる", () => {
+test("対応の表どおりに、中身を変えずに写り、入口は arsenal/weapons/ の一覧から作られる", () => {
   const out = tree(expand(repo, parent));
   expect(JSON.parse(out["archon-plugin.json"] as string)).toEqual({
     schemaVersion: 1,
@@ -61,16 +61,16 @@ test("対応の表どおりに、中身を変えずに写り、入口は weapons
   });
   delete out["archon-plugin.json"];
   expect(out).toEqual({
-    "hello/hello.yaml": SOURCE["weapons/hello.yaml"],
-    "step-greet/step-greet.yaml": SOURCE["components/step-greet.yaml"],
-    "hello/fixtures/ok.stubs.yaml": SOURCE["tests/weapons/hello/ok.stubs.yaml"],
-    "step-greet/fixtures/ok.stubs.yaml": SOURCE["tests/components/step-greet/ok.stubs.yaml"],
-    "materials/personas/friend.md": SOURCE["materials/personas/friend.md"],
-    "materials/instructions/greet.md": SOURCE["materials/instructions/greet.md"],
+    "hello/hello.yaml": SOURCE["arsenal/weapons/hello.yaml"],
+    "step-greet/step-greet.yaml": SOURCE["arsenal/components/step-greet.yaml"],
+    "hello/fixtures/ok.stubs.yaml": SOURCE["arsenal/tests/weapons/hello/ok.stubs.yaml"],
+    "step-greet/fixtures/ok.stubs.yaml": SOURCE["arsenal/tests/components/step-greet/ok.stubs.yaml"],
+    "materials/personas/friend.md": SOURCE["arsenal/materials/personas/friend.md"],
+    "materials/instructions/greet.md": SOURCE["arsenal/materials/instructions/greet.md"],
     ".shared/scripts/assemble.ts": SOURCE["engine/assemble/assemble.ts"],
-    ".shared/scripts/hello.ts": SOURCE["scripts/hello.ts"],
+    ".shared/scripts/hello.ts": SOURCE["arsenal/scripts/hello.ts"],
     // Archon に渡す設定は、別名の後ろに仕組みの設定をつなげて作る（同じキーがあると、後ろが勝つ）。
-    ".config/run-config.yaml": `${SOURCE["aliases.yaml"]}\n${SOURCE["engine/launch/archon-config.yaml"]}`,
+    ".config/run-config.yaml": `${SOURCE["arsenal/aliases.yaml"]}\n${SOURCE["engine/launch/archon-config.yaml"]}`,
   });
 });
 
@@ -81,7 +81,7 @@ test("同じ中身なら同じ展開先を使い、中身を変えると別の�
   // 1 日より前に作った展開先も、使い直せば使った時刻が残り、次の起動の掃除で消えない。
   utimesSync(first, OLD, OLD);
   expect(expand(repo, parent)).toBe(first);
-  put(repo, { "materials/instructions/greet.md": "別の挨拶をする。\n" });
+  put(repo, { "arsenal/materials/instructions/greet.md": "別の挨拶をする。\n" });
   const second = expand(repo, parent);
   expect(second).not.toBe(first);
   expect(packs()).toHaveLength(2);
@@ -90,7 +90,7 @@ test("同じ中身なら同じ展開先を使い、中身を変えると別の�
 // Windows には、書けるファイルの大きさの上限（ulimit）が無く、写している途中で止められないので、確かめない。
 test.skipIf(process.platform === "win32")("途中で止まった展開は、展開先として使われない", () => {
   // 大きい部品を写している途中で、書けるファイルの大きさの上限に当てて止める。
-  put(repo, { "materials/knowledge/large.md": "x".repeat(4 * 1024 * 1024) });
+  put(repo, { "arsenal/materials/knowledge/large.md": "x".repeat(4 * 1024 * 1024) });
   const script = `import { expand } from ${JSON.stringify(join(import.meta.dir, "expand.ts"))}; expand(process.argv[1], process.argv[2]);`;
   const killed = Bun.spawnSync(["sh", "-c", `ulimit -f 1024; exec "$0" -e "$1" "$2" "$3"`, process.execPath, script, repo, parent]);
   expect(killed.exitCode).not.toBe(0);
@@ -116,16 +116,16 @@ test("使われずに 1 日を過ぎた展開先と、作りかけの残りは�
 test("置き場の決まりの外のファイルがあると、展開せずに止める", () => {
   // エラーの文には、ファイルの名前が出る。同じパスに写る 2 つのときは、写す先のパスが出る。
   const cases: [file: string, error?: string][] = [
-    ["weapons/notes.md"],
-    ["components/Greet.yaml"],
-    ["components/greet.yaml"],
-    ["weapons/sub/x.yaml"],
-    ["tests/weapons/none/a.yaml"],
-    ["tests/components/a.yaml"],
-    ["tests/a.yaml"],
-    ["tests/other/hello/a.yaml"],
-    ["weapons/step-greet.yaml", "step-greet/step-greet.yaml"],
-    ["scripts/assemble.ts", ".shared/scripts/assemble.ts"],
+    ["arsenal/weapons/notes.md"],
+    ["arsenal/components/Greet.yaml"],
+    ["arsenal/components/greet.yaml"],
+    ["arsenal/weapons/sub/x.yaml"],
+    ["arsenal/tests/weapons/none/a.yaml"],
+    ["arsenal/tests/components/a.yaml"],
+    ["arsenal/tests/a.yaml"],
+    ["arsenal/tests/other/hello/a.yaml"],
+    ["arsenal/weapons/step-greet.yaml", "step-greet/step-greet.yaml"],
+    ["arsenal/scripts/assemble.ts", ".shared/scripts/assemble.ts"],
   ];
   // 例ごとのフォルダは、番号で分ける。名前で分けると、大文字と小文字を区別しない macOS と Windows で、Greet と greet が同じフォルダになる。
   for (const [i, [file, error = file]] of cases.entries()) {
@@ -135,10 +135,10 @@ test("置き場の決まりの外のファイルがあると、展開せずに�
   }
   // ワークフローが 1 本も無いと、空のパックを作らずに止める。
   const empty = join(tmp, "empty");
-  put(empty, Object.fromEntries(Object.entries(SOURCE).filter(([file]) => !file.startsWith("weapons/") && !file.startsWith("tests/"))));
-  expect(() => expand(empty, parent)).toThrow("weapons/");
+  put(empty, Object.fromEntries(Object.entries(SOURCE).filter(([file]) => !file.startsWith("arsenal/weapons/") && !file.startsWith("arsenal/tests/"))));
+  expect(() => expand(empty, parent)).toThrow("arsenal/weapons/");
   // Archon に渡す設定の元が無いと、別名の無い設定を作らずに止める。
-  for (const file of ["aliases.yaml", "engine/launch/archon-config.yaml"]) {
+  for (const file of ["arsenal/aliases.yaml", "engine/launch/archon-config.yaml"]) {
     const missing = join(tmp, `missing-${basename(file)}`);
     put(missing, Object.fromEntries(Object.entries(SOURCE).filter(([path]) => path !== file)));
     expect(() => expand(missing, parent)).toThrow(basename(file)); // Windows では、エラーの文のパスが \ で区切られる

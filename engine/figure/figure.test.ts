@@ -62,12 +62,12 @@ const put = (file: string, body: string) => {
 
 beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), "figure-"));
-  put("aliases.yaml", 'aliases:\n  "@m": { provider: claude, model: opus, effort: high }\n');
-  put("materials/personas/a.md", "# 役 A\n");
-  put("materials/instructions/b.md", "手順 B\n");
-  put("components/step-a.yaml", STEP);
-  put("weapons/inner.yaml", INNER);
-  put("weapons/outer.yaml", OUTER);
+  put("arsenal/aliases.yaml", 'aliases:\n  "@m": { provider: claude, model: opus, effort: high }\n');
+  put("arsenal/materials/personas/a.md", "# 役 A\n");
+  put("arsenal/materials/instructions/b.md", "手順 B\n");
+  put("arsenal/components/step-a.yaml", STEP);
+  put("arsenal/weapons/inner.yaml", INNER);
+  put("arsenal/weapons/outer.yaml", OUTER);
 });
 afterEach(() => rmSync(repo, { recursive: true }));
 afterAll(() => {
@@ -120,17 +120,17 @@ test("ステップのカードだけが、押すと開く文を持つ", async ()
 });
 
 test("図にしていないキーが来たら、黙って落とさずに止める", async () => {
-  put("weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    when: "true"\n'));
+  put("arsenal/weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    when: "true"\n'));
   await expect(build(repo, "outer")).rejects.toThrow("outer の collect: 図にしていないキー（when）");
-  put("components/step-a.yaml", STEP.replace("    context: fresh\n", "    context: fresh\n    hooks: {}\n"));
+  put("arsenal/components/step-a.yaml", STEP.replace("    context: fresh\n", "    context: fresh\n    hooks: {}\n"));
   await expect(build(repo, "inner")).rejects.toThrow("step-a の run: 図にしていないキー（hooks）");
 });
 
 test("呼んだワークフローが無いときと、呼び出しが輪のときは止める", async () => {
-  put("weapons/inner.yaml", INNER.replace("include: step-a\n    depends_on: [first]", "workflow: outer\n    depends_on: [first]"));
+  put("arsenal/weapons/inner.yaml", INNER.replace("include: step-a\n    depends_on: [first]", "workflow: outer\n    depends_on: [first]"));
   await expect(build(repo, "outer")).rejects.toThrow("outer → inner → outer: ワークフローの呼び出しが輪になっている");
-  rmSync(join(repo, "weapons/inner.yaml"));
-  await expect(build(repo, "outer")).rejects.toThrow("outer: 呼んだワークフロー inner（weapons/inner.yaml）が無い");
+  rmSync(join(repo, "arsenal/weapons/inner.yaml"));
+  await expect(build(repo, "outer")).rejects.toThrow("outer: 呼んだワークフロー inner（arsenal/weapons/inner.yaml）が無い");
 });
 
 test("組んだ位置の控えから、YAML と配置の道具で組む物と同じ図を組む", async () => {
@@ -154,9 +154,9 @@ const box = (placed: Placed, id: string) => {
   return found;
 };
 const STOPS: { name: string; change: () => void; error: string }[] = [
-  { name: "ワークフローの定義が無い", change: () => rmSync(join(repo, "weapons/outer.yaml")), error: "the workflow outer has no definition (weapons/outer.yaml) in this repository" },
+  { name: "ワークフローの定義が無い", change: () => rmSync(join(repo, "arsenal/weapons/outer.yaml")), error: "the workflow outer has no definition (arsenal/weapons/outer.yaml) in this repository" },
   { name: "控えが無い", change: () => rmSync(join(repo, "docs/flows/outer.json")), error: "docs/flows/outer.json is missing" },
-  { name: "線が YAML と違う", change: () => put("weapons/outer.yaml", OUTER.replace("    depends_on: [call, side]\n", "    depends_on: [call]\n")), error: STALE },
+  { name: "線が YAML と違う", change: () => put("arsenal/weapons/outer.yaml", OUTER.replace("    depends_on: [call, side]\n", "    depends_on: [call]\n")), error: STALE },
   { name: "線が 1 本多い", change: edit((p) => p.edges.push(p.edges[0] ?? { from: "", to: "", points: [] })), error: STALE },
   { name: "箱の幅が違う", change: edit((p) => (box(p, "side").w += 1)), error: STALE },
   { name: "箱の高さが、カードの中身より低い", change: edit((p) => (box(p, "side").h = 1)), error: STALE },
@@ -164,7 +164,7 @@ const STOPS: { name: string; change: () => void; error: string }[] = [
   { name: "呼んだワークフローの枠が違う", change: edit((p) => (p.frames[0] = { ...(p.frames[0] ?? { id: "", x: 0, y: 0, w: 0, h: 0 }), kind: "workflow", workflow: "other" })), error: STALE },
   {
     name: "YAML に、図にしていないキーがある",
-    change: () => put("weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    when: "true"\n')),
+    change: () => put("arsenal/weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    when: "true"\n')),
     error: "the flow figure of outer cannot be built from its current definition",
   },
 ];
@@ -189,7 +189,7 @@ test("check は書かずに作り、控えだけを入れた物と比べ、fix �
 });
 
 test("check は、作れない図があれば失敗する", async () => {
-  put("weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    when: "true"\n'));
+  put("arsenal/weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    when: "true"\n'));
   await expect(staleFigures(repo)).rejects.toThrow("図にしていないキー（when）");
 });
 
@@ -212,7 +212,7 @@ nodes:
 `;
 
 test("繰り返しは枠にし、中の段を枠の id を頭に付けて枠の中に置き、抜ける条件と上限を YAML の値のまま持つ", async () => {
-  put("weapons/looped.yaml", LOOPED);
+  put("arsenal/weapons/looped.yaml", LOOPED);
   const figure = await build(repo, "looped");
   expect(ids(figure)).toEqual({ frames: ["rounds"], boxes: ["rounds/work", "rounds/check", "after", "(start)"] });
   expect(figure.frames[0]).toMatchObject({ kind: "loop", loop: ['until_bash: n=$check.output.n; [ "$n" = 0 ]', "max_iterations: 3"] });
@@ -229,10 +229,10 @@ test("繰り返しは枠にし、中の段を枠の id を頭に付けて枠の�
 });
 
 test("繰り返しの、図にしていないキーが来たら止める", async () => {
-  put("weapons/looped.yaml", LOOPED.replace("      max_iterations: 3\n", "      max_iterations: 3\n      retry: 2\n"));
+  put("arsenal/weapons/looped.yaml", LOOPED.replace("      max_iterations: 3\n", "      max_iterations: 3\n      retry: 2\n"));
   await expect(build(repo, "looped")).rejects.toThrow("looped の rounds: 繰り返しの図にしていないキー（retry）");
-  put("weapons/looped.yaml", LOOPED.replace(/ {6}nodes:\n[\s\S]*? {2}- id: after/, "  - id: after"));
+  put("arsenal/weapons/looped.yaml", LOOPED.replace(/ {6}nodes:\n[\s\S]*? {2}- id: after/, "  - id: after"));
   await expect(build(repo, "looped")).rejects.toThrow("looped の rounds: 繰り返しの図にしていないキー（nodes が無い）");
-  put("weapons/looped.yaml", "name: looped\nnodes:\n  - id: rounds\n    loop_group: 3\n");
+  put("arsenal/weapons/looped.yaml", "name: looped\nnodes:\n  - id: rounds\n    loop_group: 3\n");
   await expect(build(repo, "looped")).rejects.toThrow("looped の rounds: 繰り返しの図にしていない形");
 });

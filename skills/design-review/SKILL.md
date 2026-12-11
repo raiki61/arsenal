@@ -3,13 +3,13 @@
 name: design-review
 description: "arsenal のワークフロー design-review。Reviews how a screen looks: takes screenshots of an HTML page or URL in the given scenes, has four lenses (three designers for information design, typography and visual consistency, and a first-time user) grade what they see without seeing each other's findings, plus a UX lens that picks scenes, has the page operated (JavaScript run in the page) and shot, and judges whether the reader's tasks work, groups the findings that name the same problem, and picks what to fix: every blocker and high group, and medium groups raised by two or more lenses. Use it when asked to review how a screen looks with arsenal (for example 「arsenal で、この画面を講評して」), or when design-review is named."
 
-# 作った物: bun run --cwd dev fix が、weapons/design-review.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
+# 作った物: bun run --cwd dev fix が、arsenal/weapons/design-review.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
 
 ---
 
 # arsenal のワークフロー `design-review` を動かす
 
-この手順で動かすワークフローは `design-review` で、定義は `${CLAUDE_PLUGIN_ROOT}/weapons/design-review.yaml` である。定義の `description` の全文は、次のとおりである。
+この手順で動かすワークフローは `design-review` で、定義は `${CLAUDE_PLUGIN_ROOT}/arsenal/weapons/design-review.yaml` である。定義の `description` の全文は、次のとおりである。
 
 ```text
 Reviews how a screen looks: takes screenshots of an HTML page or URL in the given scenes, has four lenses (three designers for information design, typography and visual consistency, and a first-time user) grade what they see without seeing each other's findings, plus a UX lens that picks scenes, has the page operated (JavaScript run in the page) and shot, and judges whether the reader's tasks work, groups the findings that name the same problem, and picks what to fix: every blocker and high group, and medium groups raised by two or more lenses. Use it when asked to review how a screen looks with arsenal (for example 「arsenal で、この画面を講評して」), or when design-review is named.

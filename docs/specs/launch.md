@@ -55,23 +55,23 @@
 
 ### 展開
 
-起動スクリプトは、ワークフローを起動する直前に、置き場から Archon の読める平らな形（展開先）を作る。置き場の中身は変えず、写すだけである。写さずに作るのは、表の「（作る）」の 2 つだけで、どちらも中身を解釈しない。展開を置く理由は、方式設計書の「置き場と依存の向き」にある。
+起動スクリプトは、ワークフローを起動する直前に、置き場（`arsenal/`）から Archon の読める平らな形（展開先）を作る。置き場の中身は変えず、写すだけである。写さずに作るのは、表の「（作る）」の 2 つだけで、どちらも中身を解釈しない。展開を置く理由は、方式設計書の「置き場と依存の向き」にある。
 
-| 写す元                          | 展開先                                                                    |
-| ------------------------------- | ------------------------------------------------------------------------- |
-| `weapons/<名前>.yaml`           | `<名前>/<名前>.yaml`                                                      |
-| `components/step-<名前>.yaml`   | `step-<名前>/step-<名前>.yaml`                                            |
-| `tests/weapons/<名前>/`         | `<名前>/fixtures/`                                                        |
-| `tests/components/step-<名前>/` | `step-<名前>/fixtures/`                                                   |
-| `materials/`                    | `materials/`                                                              |
-| `engine/assemble/`              | `.shared/scripts/`                                                        |
-| `scripts/`                      | `.shared/scripts/`                                                        |
-| （作る）                        | `archon-plugin.json`（パックの入口。`weapons/` の全ワークフローを並べる） |
-| （作る）                        | `.config/run-config.yaml`（Archon に渡す設定。下の項）                    |
+| 写す元                                  | 展開先                                                                            |
+| --------------------------------------- | --------------------------------------------------------------------------------- |
+| `arsenal/weapons/<名前>.yaml`           | `<名前>/<名前>.yaml`                                                              |
+| `arsenal/components/step-<名前>.yaml`   | `step-<名前>/step-<名前>.yaml`                                                    |
+| `arsenal/tests/weapons/<名前>/`         | `<名前>/fixtures/`                                                                |
+| `arsenal/tests/components/step-<名前>/` | `step-<名前>/fixtures/`                                                           |
+| `arsenal/materials/`                    | `materials/`                                                                      |
+| `engine/assemble/`                      | `.shared/scripts/`                                                                |
+| `arsenal/scripts/`                      | `.shared/scripts/`                                                                |
+| （作る）                                | `archon-plugin.json`（パックの入口。`arsenal/weapons/` の全ワークフローを並べる） |
+| （作る）                                | `.config/run-config.yaml`（Archon に渡す設定。下の項）                            |
 
-- `weapons/` と `components/` には、`<名前>.yaml`（名前は英小文字、数字、ハイフン。`components/` の物は `step-` で始める）だけを 1 段で置く。`tests/` のフィクスチャ（Archon の `workflow test` の fixtures）は、あるワークフローかステップの名前のフォルダの下にだけ置く。ほかのファイルがあるとき、`components/` の名前が `step-` で始まらないとき、2 つの置き場が同じパスに写るとき（例: `weapons/step-a.yaml` と `components/step-a.yaml`、`scripts/assemble.ts` と `engine/assemble/assemble.ts`）、ワークフローが 1 本も無いときは、`expand-failed` で止める。無いフォルダは、空として扱う。エディターや OS が作るファイル（`.` で始まる名前、`~` で終わる名前）は、写さない。
+- `arsenal/weapons/` と `arsenal/components/` には、`<名前>.yaml`（名前は英小文字、数字、ハイフン。`arsenal/components/` の物は `step-` で始める）だけを 1 段で置く。`arsenal/tests/` のフィクスチャ（Archon の `workflow test` の fixtures）は、あるワークフローかステップの名前のフォルダの下にだけ置く。ほかのファイルがあるとき、`arsenal/components/` の名前が `step-` で始まらないとき、2 つの置き場が同じパスに写るとき（例: `arsenal/weapons/step-a.yaml` と `arsenal/components/step-a.yaml`、`arsenal/scripts/assemble.ts` と `engine/assemble/assemble.ts`）、ワークフローが 1 本も無いときは、`expand-failed` で止める。無いフォルダは、空として扱う。エディターや OS が作るファイル（`.` で始まる名前、`~` で終わる名前）は、写さない。
 - ステップの名前に `step-` を付ける訳と、捨てた案は、方式設計書の「置き場と依存の向き」にある。
-- Archon に渡す設定（`.config/run-config.yaml`）は、`aliases.yaml` と `engine/launch/archon-config.yaml` の字を、この順に、改行を 1 つ挟んでつなげた物である。YAML として読まず、書き換えない。`--config` が受け取るのは 1 つのファイルだからである（分けた訳と、つなぐ順の訳は、方式設計書の「置き場と依存の向き」）。置くのは `.` で始まるフォルダの中で、Archon は、`.` で始まるフォルダをワークフローとして読まない（固定した版の Archon の文書 `guides/global-workflows.md` の、パックの形）。2 つのファイルのどちらかが無いときも、`expand-failed` で止める。
+- Archon に渡す設定（`.config/run-config.yaml`）は、`arsenal/aliases.yaml` と `engine/launch/archon-config.yaml` の字を、この順に、改行を 1 つ挟んでつなげた物である。YAML として読まず、書き換えない。`--config` が受け取るのは 1 つのファイルだからである（分けた訳と、つなぐ順の訳は、方式設計書の「置き場と依存の向き」）。置くのは `.` で始まるフォルダの中で、Archon は、`.` で始まるフォルダをワークフローとして読まない（固定した版の Archon の文書 `guides/global-workflows.md` の、パックの形）。2 つのファイルのどちらかが無いときも、`expand-failed` で止める。
 - 展開先は、`~/.arsenal/packs/<ハッシュ>/` に作る。リポジトリの中には作らない。実行の状態と同じく、起動のたびに書き込むためである。Archon は、渡されたフォルダを、自分でも写して固定する。
 - 名前のハッシュは、展開先のすべてのファイルの、パスと中身を、パスの順に並べ、最後に展開のコード自身（`engine/expand/expand.ts`）を足した SHA-256 の先頭 16 桁（64 ビット）である。パスを入れるのは、中身が同じで置き場だけが違うときに、別の物として扱うためである。展開のコードを入れるのは、展開の仕方を変えたときに、古い展開先を使わないためである。
 - 作るときも消すときも、別の名前（`.tmp-<乱数>`、`.del-<乱数>`）で行ってから付け替える。途中で止まっても、ハッシュの名前のフォルダは、出来上がった物だけになる。同じ名前の展開先が既にあれば、作り直さずに使う。
@@ -96,7 +96,7 @@
 - 範囲を空にすると、設定フォルダの指示ファイル、フック、設定ファイルの環境変数、プラグインと、対象のリポジトリの指示ファイルと設定は、AI のノードに入らない（検証 12）。例外は、ステップが `plugins:` で名指ししたプラグインで、範囲が空でも、設定フォルダに入っていれば読まれ、そのフックと役（サブエージェント）も入る（検証 22。MCP サーバーが入るかは、まだ確かめていない。9 章）。対象のリポジトリに、範囲を広げる設定がコミットされていても、`--config` で渡した指定が勝つ（Archon の文書 `reference/cli.md` の `--config`）。「その場」（ワークツリーを作らずに、呼び出し元の作業ツリーでそのまま動かす場合。用語集）でも同じである。
 - 範囲を「ユーザー設定だけ」にはしない。設定フォルダが呼び出し元の物なので、呼び出し元の指示ファイル、フック、設定ファイルの環境変数が入る（検証 12）。
 - `.archon/config.yaml` には、この指定を書かない（理由は、方式設計書の 2.8）。
-- `engine/launch/archon-config.yaml` には、ほかに、既定のアシスタント（`assistant: claude`。3 章）を書く。モデルと effort の別名（`aliases:`。方式設計書の 2.8）は、根の `aliases.yaml` に書き、展開が 1 つの設定につなげる（3 章）。`--config` で渡せる項目は、限られる。`worktree:` を含めると、実行の前に失敗する（Archon の文書 `reference/cli.md` の `--config`）。
+- `engine/launch/archon-config.yaml` には、ほかに、既定のアシスタント（`assistant: claude`。3 章）を書く。モデルと effort の別名（`aliases:`。方式設計書の 2.8）は、`arsenal/aliases.yaml` に書き、展開が 1 つの設定につなげる（3 章）。`--config` で渡せる項目は、限られる。`worktree:` を含めると、実行の前に失敗する（Archon の文書 `reference/cli.md` の `--config`）。
 - 対象のリポジトリの指示ファイル（`CLAUDE.md`）は、この範囲では読まれない。`AGENTS.md` は、Claude Code がもともと読まない（Claude Code の文書）。AI のノードへの決まりの渡し方は、開発ルールの冒頭にある。
 
 分かっている限界:

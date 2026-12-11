@@ -41,9 +41,9 @@ beforeEach(() => {
   writeFileSync(join(bin, "version"), readFileSync(join(source, "ARCHON_VERSION"), "utf8").split("\n")[0] as string);
   // 起動スクリプトは、自分の置かれたリポジトリから展開する。テスト用の小さい置き場を持つ写しから起動する。
   repo = join(tmp, "repo");
-  for (const path of ["ARCHON_VERSION", "aliases.yaml", "engine"]) cpSync(join(source, path), join(repo, path), { recursive: true });
-  mkdirSync(join(repo, "weapons"));
-  writeFileSync(join(repo, "weapons/hello.yaml"), "name: hello\n");
+  for (const path of ["ARCHON_VERSION", "arsenal/aliases.yaml", "engine"]) cpSync(join(source, path), join(repo, path), { recursive: true });
+  mkdirSync(join(repo, "arsenal/weapons"));
+  writeFileSync(join(repo, "arsenal/weapons/hello.yaml"), "name: hello\n");
 });
 afterEach(() => rmSync(tmp, { recursive: true }));
 

@@ -4,7 +4,7 @@ arsenal の外の物（Archon、Claude Code、OS、GitHub）について、そ�
 
 書かない物の行き先:
 
-- arsenal 自身の振る舞い: テストとフィクスチャ（`tests/`、`engine/` と `scripts/` のテスト）
+- arsenal 自身の振る舞い: テストとフィクスチャ（`arsenal/tests/`、`engine/` と `arsenal/scripts/` のテスト）
 - その PR で動かした確かめ: PR の本文
 - まだ確かめていない事と、決めていない事: 方式設計書か各仕様の末尾の「決めていない事項」
 - 外の道具の文書に書いてある動き: 書かずに、その文書を指す
@@ -157,7 +157,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
-変わる決定: 方式設計書の「置き場と依存の向き」の、`aliases.yaml` と仕組みの設定の字をつなぎ、別名を先、仕組みの設定を後に置く形。同じキーの中身が合わさったり、文書の区切りで指定が黙って外れたりするなら、字でつなぐ形をやめる。
+変わる決定: 方式設計書の「置き場と依存の向き」の、`arsenal/aliases.yaml` と仕組みの設定の字をつなぎ、別名を先、仕組みの設定を後に置く形。同じキーの中身が合わさったり、文書の区切りで指定が黙って外れたりするなら、字でつなぐ形をやめる。
 
 方法（結果を変えうる条件）: 2026-12-09。
 
@@ -166,8 +166,8 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 ### 結果（実機で確かめた事実）
 
-- **同じキーが 2 度あると、後ろが丸ごと効く**: `Bun.YAML.parse` は 2 度目の値を返し、中身は合わさらなかった（`{"a":{"x":[]},"b":1}`）。`aliases.yaml` に `assistants:` を足しても、Archon は断らなかった。
-- **文書の区切りを書くと、起動の前に止まる**: `aliases.yaml` の末尾に `...` を足すと、`Invalid run config at 'document': expected an object` で断られた。切り離しの指定が黙って外れることは無かった。
+- **同じキーが 2 度あると、後ろが丸ごと効く**: `Bun.YAML.parse` は 2 度目の値を返し、中身は合わさらなかった（`{"a":{"x":[]},"b":1}`）。`arsenal/aliases.yaml` に `assistants:` を足しても、Archon は断らなかった。
+- **文書の区切りを書くと、起動の前に止まる**: `arsenal/aliases.yaml` の末尾に `...` を足すと、`Invalid run config at 'document': expected an object` で断られた。切り離しの指定が黙って外れることは無かった。
 
 ## 検証 22: AI のノードから、Claude Code に同梱のスキルと、ほかの人のプラグインを呼ぶ
 
@@ -237,7 +237,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
-変わる決定: 方式設計書 5.1 の、目をほかの人の道具に乗せる形と、目が落ちたときの扱い。2.8 の、セキュリティの目の守りを作業ツリーの比べ（`scripts/tree-state.ts`）にし、Archon のノードの欄 `mutates_checkout: false` を使わない決定。組み立ての仕様の 2 章の、ステップの型の任意の欄（`skills`、`plugins`、`output_type`）と、方式設計書の「置き場と依存の向き」の出力の形の決定。
+変わる決定: 方式設計書 5.1 の、目をほかの人の道具に乗せる形と、目が落ちたときの扱い。2.8 の、セキュリティの目の守りを作業ツリーの比べ（`arsenal/scripts/tree-state.ts`）にし、Archon のノードの欄 `mutates_checkout: false` を使わない決定。組み立ての仕様の 2 章の、ステップの型の任意の欄（`skills`、`plugins`、`output_type`）と、方式設計書の「置き場と依存の向き」の出力の形の決定。
 
 目的: 目のステップがほかの人のスキルと役に乗る形が、起動スクリプトと展開を通して動くか。作業ツリーが変わったことを、Archon の欄で見つけられるか。2026-12-09。
 
@@ -253,7 +253,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **道具を呼べない（`plugins:` を外した）目は、ノードが成功し、状態 `tool-not-called` を返し、自分で見た指摘を代わりに返さなかった**。
 - **プラグインが入っていないと、名指しした目のノードだけが AI を呼ぶ前に止まり、ほかの目は最後まで動いてから、ワークフローが失敗した。理由は `workflow get --verbose` に、止まったノードとプラグインの名前まで出て、結果の JSON には出なかった**。
 - **使い捨ての HOME の Claude Code 2.1.339 では、既定のプラグインの一覧の名前が `anthropic-plugin-directory` で、`pr-review-toolkit@claude-plugins-official` は入れられなかった。`claude plugin marketplace add anthropics/claude-plugins-official` で一覧を足すと、その名前で入った**。頼っている所: README の「必要なもの」。
-- **`review-pr` が動かす役の数は、目の手順の文で変わった**（観点を絞る文では 1 つ、道具の観点の全部で見させる文では 6 つ）。頼っている所: `materials/instructions/defects.md` と `materials/runtime-notes/call-lens-tool.md`。
+- **`review-pr` が動かす役の数は、目の手順の文で変わった**（観点を絞る文では 1 つ、道具の観点の全部で見させる文では 6 つ）。頼っている所: `arsenal/materials/instructions/defects.md` と `arsenal/materials/runtime-notes/call-lens-tool.md`。
 - **目の AI が役を裏で動かすと、結果が届く前に、一度出力（`tool-not-called`、指摘 0 件）を返したことがあった。Archon が待たせ、後で返した出力（指摘あり）に置き換わった**（Archon の文書 `reference/workflow-language.md` の「Claude waits for background work」の動き）。頼っている所: `engine/launch/archon-config.yaml` の `env:`。
 - **セキュリティの目に `Agent` を渡すと、`security-review` は誤検知を外す下請けを別の会話で動かした。下請けが使ったツールは、目に渡したツール（読む物と `Bash`）の内で、打ったのは読むコマンドだけだった**。頼っている所: `steps/step-security.yaml` の `allowed_tools`。
 - **`output_type` を書いた AI のノードは、実行ごとのフォルダに出力の写し（`nodes/<id>.md` と `nodes/<id>.meta.json`）を書くだけで、結果は札の無いときと同じだった**。
@@ -262,7 +262,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 - **`mutates_checkout: false` のノードがファイルを書くと、ノードが失敗し、書いたパスを名指しした**（「``Node `p` declared `mutates_checkout: false` but modified the working tree: probe-written.txt``」）。書いたファイルは残った。
 - **同じ欄で、ファイルを足して commit した、中身を変えない commit をした、別のブランチへ切り替えた（追跡しているファイルの中身が変わった）ときは、ノードもワークフローも成功した**。Archon の文書（`reference/workflow-language.md` のノードの `mutates_checkout`）が比べると書く物は、git の状態と、dirty か追跡していないパスの中身で、HEAD の移動は書かれていない。
-- `scripts/tree-state.ts` は、HEAD を比べに含めるので、どちらの commit とブランチの切り替えも見つける（テスト `scripts/tree-state.test.ts`）。
+- `arsenal/scripts/tree-state.ts` は、HEAD を比べに含めるので、どちらの commit とブランチの切り替えも見つける（テスト `arsenal/scripts/tree-state.test.ts`）。
 
 ### 未確認の点
 
@@ -368,7 +368,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 ## 検証 30: 複数の目の指摘を束ねる AI が、指摘を配列の位置で指すとき、数え違えるか
 
-変わる決定: 指摘を束ねる AI に、指摘を写させず、目の名前と番号で指させる形（`components/step-merge-findings.yaml`）と、指す番号を AI に数えさせず、スクリプトが振って渡す形（`scripts/number-findings.ts`）。束ねから落ちた指摘と、無い指摘を指す束ねで、実行ごと失敗させる決まり（`scripts/pick-fixes.ts`）は変えない。失敗が増えたら、この決まりを見直す材料にする。
+変わる決定: 指摘を束ねる AI に、指摘を写させず、目の名前と番号で指させる形（`arsenal/components/step-merge-findings.yaml`）と、指す番号を AI に数えさせず、スクリプトが振って渡す形（`arsenal/scripts/number-findings.ts`）。束ねから落ちた指摘と、無い指摘を指す束ねで、実行ごと失敗させる決まり（`arsenal/scripts/pick-fixes.ts`）は変えない。失敗が増えたら、この決まりを見直す材料にする。
 
 目的: 束ねる AI が、目ごとの出力の JSON をそのまま読み、指摘を `findings` の配列の位置（0 から数える）で指すとき、位置を誤るか。2026-12-10。
 

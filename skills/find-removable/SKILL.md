@@ -3,13 +3,13 @@
 name: find-removable
 description: "arsenal のワークフロー find-removable。Looks for whole parts (files, mechanisms, options, document sections) of the repository, or of some paths in it, that its purpose does not need and that can be removed. Removes nothing and changes no file. Use it when asked to look for what can be removed whole with arsenal, without a change to review (for example 「arsenal で、ごっそり消せる所がないか探して」), or when find-removable is named."
 
-# 作った物: bun run --cwd dev fix が、weapons/find-removable.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
+# 作った物: bun run --cwd dev fix が、arsenal/weapons/find-removable.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
 
 ---
 
 # arsenal のワークフロー `find-removable` を動かす
 
-この手順で動かすワークフローは `find-removable` で、定義は `${CLAUDE_PLUGIN_ROOT}/weapons/find-removable.yaml` である。定義の `description` の全文は、次のとおりである。
+この手順で動かすワークフローは `find-removable` で、定義は `${CLAUDE_PLUGIN_ROOT}/arsenal/weapons/find-removable.yaml` である。定義の `description` の全文は、次のとおりである。
 
 ```text
 Looks for whole parts (files, mechanisms, options, document sections) of the repository, or of some paths in it, that its purpose does not need and that can be removed. Removes nothing and changes no file. Use it when asked to look for what can be removed whole with arsenal, without a change to review (for example 「arsenal で、ごっそり消せる所がないか探して」), or when find-removable is named.

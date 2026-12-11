@@ -17,15 +17,15 @@ const put = (file: string, body: string) => {
 // 図を組むのに要る、モデルの別名と部品も置く。
 beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), "timeline-"));
-  put("aliases.yaml", 'aliases:\n  "@m": { provider: claude, model: opus, effort: high }\n');
-  put("materials/personas/a.md", "you are A\n");
-  put("materials/instructions/b.md", "do B\n");
+  put("arsenal/aliases.yaml", 'aliases:\n  "@m": { provider: claude, model: opus, effort: high }\n');
+  put("arsenal/materials/personas/a.md", "you are A\n");
+  put("arsenal/materials/instructions/b.md", "do B\n");
   put(
-    "weapons/w.yaml",
+    "arsenal/weapons/w.yaml",
     'name: w\ninputs: { goal: { default: "by default" } }\nnodes:\n  - id: collect\n    script: collect\n  - id: look\n    include: step-a\n    depends_on: [collect]\n    with: { input: "goal $INPUTS.goal\\ndiff $collect.output" }\n',
   );
   put(
-    "components/step-a.yaml",
+    "arsenal/components/step-a.yaml",
     'name: step-a\nreturns: run\nnodes:\n  - id: assemble\n    script: assemble\n    with: { system: [personas/a], prompt: [instructions/b] }\n  - id: run\n    depends_on: [assemble]\n    model: "@m"\n    systemPrompt: $assemble.output.system\n    prompt: "$assemble.output.prompt\\n# input\\n$INPUTS.input\\n"\n',
   );
 });
@@ -102,11 +102,11 @@ test("成功した実行: 箱ごとに出来事を並べ、AI に渡した文を
 });
 
 test("取り込んだステップに returns: が無ければ、最後のノードで箱が済み、ワークフローが返す箱にだけ、返す印を付ける", async () => {
-  put("components/step-a.yaml", readFileSync(join(repo, "components/step-a.yaml"), "utf8").replace("returns: run\n", ""));
+  put("arsenal/components/step-a.yaml", readFileSync(join(repo, "arsenal/components/step-a.yaml"), "utf8").replace("returns: run\n", ""));
   const plain = await play(run(), rows([answer(8, ANSWER)]));
   expect(plain.steps[1]).toMatchObject({ state: "done", to: 9000 });
   expect(plain.steps.map((step) => step.returns)).toEqual([undefined, undefined]); // ワークフローが returns: を書いていない
-  put("weapons/w.yaml", `${readFileSync(join(repo, "weapons/w.yaml"), "utf8")}returns: look\n`);
+  put("arsenal/weapons/w.yaml", `${readFileSync(join(repo, "arsenal/weapons/w.yaml"), "utf8")}returns: look\n`);
   expect((await play(run(), rows([answer(8, ANSWER)]))).steps.map((step) => step.returns)).toEqual([undefined, true]);
 });
 
@@ -126,8 +126,8 @@ test("記録の側で切れた値には印を付け、渡されなかった入�
 
 test("記録から分からない物は、空や「使わなかった」にせず、分からないと印を付ける", async () => {
   put(
-    "weapons/w.yaml",
-    readFileSync(join(repo, "weapons/w.yaml"), "utf8").replace(' { default: "by default" }', " {}").replace("diff $collect.output", "diff $collect.output.files in $ARTIFACTS_DIR"),
+    "arsenal/weapons/w.yaml",
+    readFileSync(join(repo, "arsenal/weapons/w.yaml"), "utf8").replace(' { default: "by default" }', " {}").replace("diff $collect.output", "diff $collect.output.files in $ARTIFACTS_DIR"),
   );
   const cut = run({ inputs: undefined, nodes: [{ nodeId: "collect", output: { text: '{"fi', truncated: true } }] }); // look__run の出力も無い
   const tl = await play(cut, rows([answer(8, ANSWER)]));
@@ -199,8 +199,8 @@ const followed = (origin?: Origin): Row[] =>
   ]);
 const withFollowup = () =>
   put(
-    "components/step-a.yaml",
-    readFileSync(join(repo, "components/step-a.yaml"), "utf8")
+    "arsenal/components/step-a.yaml",
+    readFileSync(join(repo, "arsenal/components/step-a.yaml"), "utf8")
       .replace("returns: run", "returns: followup")
       .replace("prompt: [instructions/b] }", "prompt: [instructions/b], followup: [instructions/b] }")
       .concat('  - id: followup\n    depends_on: [run]\n    context: { resume: run }\n    model: "@m"\n    systemPrompt: $assemble.output.system\n    prompt: "$assemble.output.followup\\n"\n'),
@@ -280,7 +280,7 @@ test("やり直しと、ツールの失敗と、知らない AI のツールを�
 
 // 止める所。定義を変える物（define）は、一時のリポジトリの YAML を書き換える。
 const STOPS: { name: string; define?: () => void; rows: Line[]; status?: Run["status"]; error: string }[] = [
-  { name: "今の定義に無いノードの記録", rows: [{ type: "node_start", ts: at(0), step: "gone" }], error: "node gone, which the current definition (weapons/w.yaml) does not have" },
+  { name: "今の定義に無いノードの記録", rows: [{ type: "node_start", ts: at(0), step: "gone" }], error: "node gone, which the current definition (arsenal/weapons/w.yaml) does not have" },
   {
     name: "繰り返しか fan-out の中の記録（どちらで nested になるかは、下の境目のテスト）",
     rows: [{ type: "node_start", ts: at(0), step: "collect", nested: true }],
@@ -289,8 +289,8 @@ const STOPS: { name: string; define?: () => void; rows: Line[]; status?: Run["st
   {
     name: "ほかのワークフローを呼ぶノード",
     define: () => {
-      put("weapons/w.yaml", "name: w\nnodes:\n  - id: call\n    workflow: other\n");
-      put("weapons/other.yaml", "name: other\nnodes:\n  - id: only\n    script: only\n");
+      put("arsenal/weapons/w.yaml", "name: w\nnodes:\n  - id: call\n    workflow: other\n");
+      put("arsenal/weapons/other.yaml", "name: other\nnodes:\n  - id: only\n    script: only\n");
     },
     rows: [],
     error: "w: node call calls another workflow",
@@ -298,21 +298,21 @@ const STOPS: { name: string; define?: () => void; rows: Line[]; status?: Run["st
   {
     name: "繰り返すノード",
     define: () =>
-      put("weapons/w.yaml", "name: w\nnodes:\n  - id: rounds\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: only\n          script: only\n"),
+      put("arsenal/weapons/w.yaml", "name: w\nnodes:\n  - id: rounds\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: only\n          script: only\n"),
     rows: [],
     error: "w: node rounds repeats its nodes in a loop",
   },
   {
     name: "済んだ実行の記録に無い、定義のノード",
-    define: () => put("weapons/w.yaml", `${readFileSync(join(repo, "weapons/w.yaml"), "utf8")}  - id: added\n    script: added\n`),
+    define: () => put("arsenal/weapons/w.yaml", `${readFileSync(join(repo, "arsenal/weapons/w.yaml"), "utf8")}  - id: added\n    script: added\n`),
     rows: rows([]),
-    error: "the current definition (weapons/w.yaml) has node added, which the run's records do not name",
+    error: "the current definition (arsenal/weapons/w.yaml) has node added, which the run's records do not name",
   },
   {
     name: "済んだ実行の記録に無い、取り込んだステップの中のノード",
-    define: () => put("components/step-a.yaml", `${readFileSync(join(repo, "components/step-a.yaml"), "utf8")}  - id: later\n    depends_on: [run]\n    script: later\n`),
+    define: () => put("arsenal/components/step-a.yaml", `${readFileSync(join(repo, "arsenal/components/step-a.yaml"), "utf8")}  - id: later\n    depends_on: [run]\n    script: later\n`),
     rows: rows([]),
-    error: "the current definition (weapons/w.yaml) has node look__later, which the run's records do not name",
+    error: "the current definition (arsenal/weapons/w.yaml) has node look__later, which the run's records do not name",
   },
 ];
 for (const stop of STOPS)
