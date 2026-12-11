@@ -1,8 +1,8 @@
 // 抜き書きを取り直して照合するスクリプト（recheck-excerpts.ts）のテスト。網に出ずに確かめられる所だけを確かめる（取り直しの宛先は、名前の引けない .invalid にする）。
-// 字のままあるかの照合の形は、照合の形の関数（excerpt-text.ts）を直に呼んで確かめる。
+// 字のままあるかの照合の形は、同じファイルの照合の形の関数（normalize と safeUrl）を直に呼んで確かめる（スクリプトの本体は、import.meta.main のときだけ動く）。
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { normalize, safeUrl } from "./excerpt-text";
+import { normalize, safeUrl } from "./recheck-excerpts";
 
 function run(classes: object[]) {
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "recheck-excerpts.ts")], { env: { PATH: process.env.PATH ?? "", INPUTS_FOUND: JSON.stringify({ classes }) } });

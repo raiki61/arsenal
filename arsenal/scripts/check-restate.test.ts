@@ -1,4 +1,4 @@
-// 言い直しを確かめて回をまたいで重ねるスクリプト（check-restate.ts）のテスト。問題の重い軽いは restate-problems.ts と restate-origins.ts で、ここから確かめる。
+// 言い直しを確かめて回をまたいで重ねるスクリプト（check-restate.ts）のテスト。問題の重い軽い（同じファイルの problems と origins）も、ここから確かめる。
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 

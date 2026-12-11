@@ -1,9 +1,60 @@
 // 言い直しの 1 回分（INPUTS_RESTATED）を、機械の照合と、2 人目の読み手の答え（INPUTS_LEAK）で確かめ、前の回までの結果（INPUTS_PREV。最初の回は空）に重ねて返す。
-// 受け取る物: 依頼の行と対象の名前と手段の語（INPUTS_NAMES）、依存の一覧（INPUTS_DEPS）。問題の重い軽いは restate-problems.ts。
+// 受け取る物: 依頼の行と対象の名前と手段の語（INPUTS_NAMES）、依存の一覧（INPUTS_DEPS）。問題の重い軽いは、下の problems が決める。
 // 問題の無い行は、その回の答えで決まり、後の回では差し替えない（clean）。軽い問題だけの行は、直近の答えを残す（soft）。どの回の後でも、その時点の結果を返す:
 //   accepted は、決まった行と、軽い問題だけの答えがどれかの回にあった行（直近のその答えと、残った問題を unchecked に）。missing は、どの回にも重い問題の無い答えが無かった行。done は、全部の行が決まったとき。
 // rejection は、次の回の言い直しに渡す、差し戻した訳の全部（前の回の分を含む）である。
-import { type Dep, type Names, type Problem, problems, type Restated } from "./restate-problems";
+import { identifiers, meansIn, namesIn } from "./names";
+
+type Restated = { n: number; problem: string; activity: string; proposed: string; arises_from: number; queries: string[]; deps: string[] };
+type Problem = { msg: string; soft: boolean };
+type Names = { lines: { n: number; where: string; text: string }[]; own_names: string[]; means_words: string[] };
+type Dep = { name: string; version: string; ecosystem: string };
+const blank = (s: unknown) => typeof s !== "string" || s.trim() === "";
+// fields: 1 行の答えの欄を見る。
+function fields(c: Restated, own: string[], names: Names, deps: Dep[], add: (n: number, msg: string, soft?: boolean) => void) {
+  if (c.queries.length < 1 || c.queries.length > 3) add(c.n, "queries must be 1 to 3 strings");
+  for (const [key, text] of [["problem", c.problem], ["activity", c.activity], ...c.queries.map((q) => ["queries", q])] as [string, string][]) {
+    if (blank(text)) add(c.n, `${key} is empty`);
+    const found = namesIn(text, own);
+    if (found.length) add(c.n, `${key} has names of the target ${JSON.stringify(found)}`);
+    const words = meansIn(text, names.means_words);
+    const kana = words.every((w) => !/[A-Za-z0-9]/.test(w));
+    if (words.length) add(c.n, `${key} has words of the means ${JSON.stringify(words)}`, kana);
+  }
+  const stray = c.deps.filter((d) => !deps.some((dep) => dep.name.toLowerCase() === d.toLowerCase()));
+  if (stray.length) add(c.n, `deps ${JSON.stringify(stray)} are not in the dependency list`);
+}
+// problems: 言い直した行の、機械で見つかる問題を、行の番号ごとに返す。
+// 重い問題（soft: false）は行を差し戻し、どの回の答えにも残れば行を落とす: 対象の名前（検索語は外のサービスに出るので、対象の名前は出さない）、識別子の形の手段の語、欠けた欄、合わない番号、一覧に無い依存。軽い問題（soft: true）だけの答えは、決まらなくても、印を付けて比べに進める: 漢字かカタカナの手段の語（問題そのものの語であることが多い。移す元で、4 本の変更で落ちた 19 行のうち 13 行がこれで落ちた）。
+function problems(classes: Restated[], names: Names, deps: Dep[]) {
+  const count = names.lines.length;
+  const byN = new Map<number, Problem[]>();
+  const add = (n: number, msg: string, soft = false) => byN.set(n, [...(byN.get(n) ?? []), { msg: `line ${n}: ${msg}`, soft }]);
+  const third = new Set(deps.flatMap((d) => [d.name, d.version, ...identifiers(d.name)]).map((x) => x.toLowerCase())); // 依存の名前と版は、世の中の物の名前で、対象の名前でない
+  const own = names.own_names.filter((name) => !third.has(name.toLowerCase()));
+  const rows = new Map<number, Restated>();
+  for (const c of classes.filter((c) => Number.isInteger(c.n) && c.n >= 1 && c.n <= count)) {
+    if (rows.has(c.n)) add(c.n, "a second entry for the same line");
+    rows.set(c.n, rows.get(c.n) ?? c);
+    fields(c, own, names, deps, add);
+  }
+  for (const { n } of names.lines) if (!rows.has(n)) add(n, "no entry (give one entry for every request line)");
+  origins(rows, count, add);
+  return { byN, rows };
+}
+// origins: 言い直した行が、問題の生まれる元に名指した行（arises_from）を確かめる。
+// 名指せるのは、自分の手段を持つ別の行で、名指し返していない行だけである。名指しの無い行は 0 にする。
+function origins(rows: Map<number, Restated>, count: number, add: (n: number, msg: string) => void) {
+  for (const [n, c] of rows) {
+    const from = c.arises_from;
+    if (!Number.isInteger(from) || from < 0 || from > count || from === n) add(n, `arises_from must be 0 or the number of another line, 1 to ${count}`);
+    if (!Number.isInteger(from) || from < 1 || from > count || from === n) continue;
+    const origin = rows.get(from);
+    if (origin === undefined) add(n, `arises_from names line ${from}, which has no entry`);
+    else if (blank(origin.proposed)) add(n, `arises_from names line ${from}, which proposes no means`);
+    else if (origin.arises_from === n) add(n, `arises_from names line ${from}, whose arises_from names line ${n} back (one of the two must be 0)`);
+  }
+}
 
 type Soft = { c: Restated; problems: string[] };
 type State = { round: number; clean: Record<string, Restated>; soft: Record<string, Soft>; rejection: string[] };

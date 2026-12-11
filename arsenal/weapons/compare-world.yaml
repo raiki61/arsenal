@@ -161,7 +161,7 @@ nodes:
     script: recheck-excerpts
     runtime: bun
     depends_on: [search]
-    # 取り直しは 1 つ 30 秒で切る（page-text.ts）。全部の URL を並べて取るので、ノード全体の上限は、それより長くしておく。
+    # 取り直しは 1 つ 30 秒で切る（recheck-excerpts.ts の pageText）。全部の URL を並べて取るので、ノード全体の上限は、それより長くしておく。
     timeout: 300000
     with: { found: $search.output }
     output_format:

@@ -1,4 +1,4 @@
-// 比べた結果をまとめるスクリプト（tally-world.ts）のテスト。組ごとの確かめは pair-verdicts.ts で、ここから確かめる。
+// 比べた結果をまとめるスクリプト（tally-world.ts）のテスト。組ごとの確かめ（同じファイルの verdicts）も、ここから確かめる。
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 
