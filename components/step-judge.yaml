@@ -16,7 +16,7 @@ nodes:
     with:
       system: [personas/judge]
       prompt: [knowledge/judging, policies/judge, instructions/read-rules, instructions/judge]
-      followup: [instructions/roots]
+      followup: [knowledge/many-units, instructions/roots]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string }, followup: { type: string } }
@@ -45,9 +45,50 @@ nodes:
     # key と questions は、回をまたいで同じ原因と同じ問いを突き合わせられる形で返させる（方式設計書の 5.1）。
     # questions は、人への質問を wait: だけで出す決まり（開発ルール 5.3）の例外である。このステップは人に聞かずに並べるだけで、聞くのはこのステップの外である。
     # roots は、1 回目は空で返させ、続きの問いで埋めさせる。形は followup と同じ 1 つにする（&judged。違うと followup が run の会話をキャッシュから読めない。検証 29）。
+    # strain（苦しい所）と why_many（ユニットが多いか）は、続きの問いで、根を並べた後に埋めさせる。欄の先頭に置くのは、読む人が直しの一覧より先に受け取るため。
+    # 足した訳: 判定は、数が多いことを、変更の作りかレビューを疑う合図として返していなかった（オーナーの頼み）。多いかを決まった数で切らないのは、ユニットの数が変更の大きさにつれて増え、数からは疑うべき変更を拾えなかったため。strain を多いかと切り離して毎回返すのは、多いかの線をどこに引いても取りこぼしたため（経緯と実行の記録は PR #93 の本文）。
+    # 前提と外す条件: 部品 knowledge/many-units の大きさごとの幅は、今の目の並びと別名 @judge のモデルで、2026-12-09〜10 の完了した実行 36 回から測った。目の並びかモデルを替えたら、測り直すか幅を外す。strain は、これからの実物で、その 1 行が根と一撃の言い直しにとどまると読む人が判じたら外す。
     output_format: &judged
       type: object
       properties:
+        strain:
+          type: string
+          pattern: "^[^\\n]*$"
+          description: "苦しい所, whether or not the units are many, in one English sentence: the part of the change (path or mechanism) where the units gather most and what it strains against; or that there is none and why. Empty in the first answer; filled when asked to look again from one level up."
+        why_many:
+          type: object
+          description: "Whether the units are many for this change, and if so why. Left unjudged in the first answer; judged when asked to look again from one level up."
+          properties:
+            verdict:
+              type: string
+              enum: [unjudged, many, not-many]
+              description: "unjudged in the first answer; many or not-many (多いか) when asked to look again from one level up."
+            why:
+              type: string
+              pattern: "^[^\\n]*$"
+              description: "Why the units are or are not many, in one English sentence comparing their number with the change's size (added lines) and purpose. Empty when unjudged."
+            reasons:
+              type: array
+              description: "多い訳: for many only, one entry per reason. Empty otherwise."
+              items:
+                type: object
+                properties:
+                  side:
+                    type: string
+                    enum: [design, review, scope]
+                    description: "design: 変更の設計; review: レビュー; scope: 変更の範囲."
+                  why:
+                    {
+                      type: string,
+                      pattern: "^[^\\n]*$",
+                      description: "Why this makes the units many, in one English sentence, with the counts that show it; for review, which lenses say what, and how.",
+                    }
+                  units:
+                    type: array
+                    description: "The keys of the units this reason explains."
+                    items: { type: string, pattern: "^[^\\n]*$" }
+                required: [side, why, units]
+          required: [verdict, why, reasons]
         purpose:
           type: string
           enum: [read, missing, unreadable]
@@ -181,7 +222,7 @@ nodes:
               finding: { type: object, description: "The finding as it came in, unchanged." }
               why: { type: string, pattern: "^[^\\n]*$", description: "What shows the finding is wrong, in English on one line, with the path of what was read." }
             required: [lens, finding, why]
-      required: [purpose, not_covered, units, roots, leverage, questions, dropped]
+      required: [strain, why_many, purpose, not_covered, units, roots, leverage, questions, dropped]
 
   - id: followup
     depends_on: [run]
