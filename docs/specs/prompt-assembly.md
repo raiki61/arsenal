@@ -1,6 +1,6 @@
 # プロンプト組み立ての仕様
 
-- ステータス: 実装済み（組み立てのコードは `engine/assemble/assemble.ts`）。ステップとワークフローの配線は、固定した版（`ARCHON_VERSION`）の Archon で、フィクスチャ（`bun run --cwd dev workflow-test`）が確かめる。
+- 組み立てのコードは `engine/assemble/assemble.ts` である。ステップとワークフローの配線は、固定した版（`ARCHON_VERSION`）の Archon で、フィクスチャ（`bun run --cwd dev workflow-test`）が確かめる。
 - 位置づけ: [方式設計書の 7 章](../design.md#7-プロンプトの構成と値の受け渡し)で決めた方式を、ステップを書く人のための決まりとして具体化したもの。方式を選んだ理由は方式設計書にある。
 - 読み手: ワークフロー（`arsenal/weapons/`）、ステップ（`arsenal/components/`）、部品（`arsenal/materials/`）、スクリプト（`arsenal/scripts/`）、フィクスチャ（`arsenal/tests/`）を書く人と、組み立てのコードを保守する人。
 - 用語: [用語集](../terms.md) にある（ステップ、部品、組み立てのコードなど）。Archon は、ワークフロー実行ツールである。

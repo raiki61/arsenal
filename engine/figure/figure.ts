@@ -38,7 +38,7 @@ export const workflowFile = (name: string) => `${ARSENAL}/${PLACE.workflow}/${na
 const readStep = (repo: string, include: string): Doc => readDoc(repo, `${ARSENAL}/${PLACE.step}/${include}.yaml`);
 // AI のノード（prompt: を持つ物）か。
 const isAi = (node: Node): node is Node & { prompt: string } => typeof node.prompt === "string";
-// ワークフローの YAML が、ステップの入力に渡す値（取り込むノードの with:）のうち、字の値を名前で引く。字でない値（並びなど）を渡すワークフローは、まだ無い。来たら、記号のまま出る。
+// ワークフローの YAML が、ステップの入力に渡す値（取り込むノードの with:）のうち、字の値を名前で引く。字でない値（並びなど）は、記号のまま出る。
 const stringsOf = (passed: Record<string, unknown>) => (name: string) => (typeof passed[name] === "string" ? passed[name] : undefined);
 // 取り込んだステップの中のノードの、記録に出る名前（<箱の id>__<ノードの id>。Archon の文書 reference/workflow-language.md の「Namespacing」）。
 const inner = (box: string, id: string) => `${box}__${id}`;
