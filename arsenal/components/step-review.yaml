@@ -12,7 +12,7 @@ nodes:
     # 変更が触っていないファイルに古い名前のまま残り、差分だけを読むレビューで見つからなかったため。字の参照の全部を見る検査が入ったら外す。
     with:
       system: [personas/reviewer]
-      prompt: [knowledge/stale-references, policies/review, instructions/read-rules, instructions/review]
+      prompt: [knowledge/review/stale-references, policies/review, instructions/read-rules, instructions/review]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

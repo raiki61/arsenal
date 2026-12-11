@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/ux-designer]
-      prompt: [knowledge/screen-severity, policies/screen-lens, policies/ux-lens, instructions/ux-review]
+      prompt: [knowledge/review/screen-severity, policies/screen-lens, policies/ux-lens, instructions/ux-review]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
