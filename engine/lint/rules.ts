@@ -189,7 +189,7 @@ export const stepForm = (file: string, has: (path: string) => boolean, doc?: unk
     context: "fresh",
     model: alias,
     allowed_tools: strings,
-    // 出力の種類の札（Archon の output_type）。書いたステップは、output_format を、根の出力の形の正本の、その札の形と同じにする（上の sameOutput）。
+    // 出力の種類の札（Archon の output_type）。書いたステップは、output_format を、置き場の出力の形の正本の、その札の形と同じにする（上の sameOutput）。
     output_type: optional(string),
     // スキルとプラグインは、ほかの人の道具に乗るステップだけが書く。
     skills: optional(strings),
@@ -247,7 +247,7 @@ const structural: Rule[] = [
     dir: inPlace(PLACE.step),
     files: /./,
     yaml: (doc, _file, _has, load) => sameOutput(doc, load),
-    message: `札（output_type）を書いたステップの出力の形が、根の ${OUTPUT_TYPES} の、その札の形と違う。理由: 同じ形を返すステップの写しが、黙ってずれる。`,
+    message: `札（output_type）を書いたステップの出力の形が、${OUTPUT_TYPES} の、その札の形と違う。理由: 同じ形を返すステップの写しが、黙ってずれる。`,
     note: `直し方: output_format を、${OUTPUT_TYPES} のその札の形と同じにする。形そのものを変えるなら、${OUTPUT_TYPES} と、札を書いたステップの全部を一緒に直す。`,
     fact: "PR #40 で、同じ形を返す目のステップ 6 つが出力の形を手で写していて、ステップごとに欄の説明と必須の欄がずれた（commit 7c7b58e で、そろえ直した）。",
     premise: "Archon が、出力の形を 1 か所に書いて引く機能を持ったら外せる（そのときは、その機能に替える）。",
