@@ -1,9 +1,10 @@
 # ステップ「世の中の解き方と比べる」。問題の種類ごとに、依頼の行が選んだ手段と、相手の行（依存、製品、標準）のやり方を、行の層で比べる。
-# 組ごとに、判定を 1 つずつ返す。
+# 組ごとに、判定を 1 つずつ返す。比べる前に、相手の行が依頼の行と同じ部品の仕事を受け持つかを決め、受け持たない組は比べずに elsewhere と返す（受け持ちの決め方は、手順の部品にある）。
 name: step-world-compare
 description: One step that compares, for each problem class, the means each request line chose with how each counterpart solves the class, at the counterpart's layer. No tools.
 inputs:
-  input: { description: "The problem classes, each with its request lines and the means each chose, and the counterpart rows, under a heading." }
+  input:
+    { description: "The request lines with the mechanism each builds, and the problem classes, each with its request lines and the means each chose, and the counterpart rows, each under a heading." }
 returns: run
 nodes:
   - id: assemble
@@ -47,13 +48,18 @@ nodes:
               verdict:
                 {
                   type: string,
-                  enum: [same, differs, none],
-                  description: "same: 同じ; differs: 違う; none: 比べる物が無い (the line has no means, the row found nothing, or, for a line compared in the class of the line its problem arises from, the row says nothing about it).",
+                  enum: [same, differs, none, elsewhere],
+                  description: "same: 同じ; differs: 違う; none: 比べる物が無い (the line has no means, the row found nothing, or, for a line compared in the class of the line its problem arises from, the row says nothing about it); elsewhere: 受け持ちが違う (the row's practice is the work of a different part than the one the line's mechanism takes on).",
                 }
               challenge:
                 type: string
                 pattern: "^[^\\n]*$"
                 description: "For differs only, in English on one line, at least 20 characters: 'The request does X; <the counterpart> does Y. Choose Y unless …', naming the condition under which X is right. Empty otherwise."
-              why: { type: string, pattern: "^[^\\n]*$", description: "What decided the verdict, in one English sentence." }
+              why:
+                {
+                  type: string,
+                  pattern: "^[^\\n]*$",
+                  description: "What decided the verdict, in one English sentence; for elsewhere, which part the row's practice belongs to and which part the line takes on.",
+                }
             required: [class, row, n, verdict, challenge, why]
       required: [items]
