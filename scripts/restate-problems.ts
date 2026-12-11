@@ -7,6 +7,20 @@ export type Problem = { msg: string; soft: boolean };
 export type Names = { lines: { n: number; where: string; text: string }[]; own_names: string[]; means_words: string[] };
 export type Dep = { name: string; version: string; ecosystem: string };
 export const blank = (s: unknown) => typeof s !== "string" || s.trim() === "";
+// 1 行の答えの欄を見る。
+function fields(c: Restated, own: string[], names: Names, deps: Dep[], add: (n: number, msg: string, soft?: boolean) => void) {
+  if (c.queries.length < 1 || c.queries.length > 3) add(c.n, "queries must be 1 to 3 strings");
+  for (const [key, text] of [["problem", c.problem], ["activity", c.activity], ...c.queries.map((q) => ["queries", q])] as [string, string][]) {
+    if (blank(text)) add(c.n, `${key} is empty`);
+    const found = namesIn(text, own);
+    if (found.length) add(c.n, `${key} has names of the target ${JSON.stringify(found)}`);
+    const words = meansIn(text, names.means_words);
+    const kana = words.every((w) => !/[A-Za-z0-9]/.test(w));
+    if (words.length) add(c.n, `${key} has words of the means ${JSON.stringify(words)}`, kana);
+  }
+  const stray = c.deps.filter((d) => !deps.some((dep) => dep.name.toLowerCase() === d.toLowerCase()));
+  if (stray.length) add(c.n, `deps ${JSON.stringify(stray)} are not in the dependency list`);
+}
 export function problems(classes: Restated[], names: Names, deps: Dep[]) {
   const count = names.lines.length;
   const byN = new Map<number, Problem[]>();
@@ -17,17 +31,7 @@ export function problems(classes: Restated[], names: Names, deps: Dep[]) {
   for (const c of classes.filter((c) => Number.isInteger(c.n) && c.n >= 1 && c.n <= count)) {
     if (rows.has(c.n)) add(c.n, "a second entry for the same line");
     rows.set(c.n, rows.get(c.n) ?? c);
-    if (c.queries.length < 1 || c.queries.length > 3) add(c.n, "queries must be 1 to 3 strings");
-    for (const [key, text] of [["problem", c.problem], ["activity", c.activity], ...c.queries.map((q) => ["queries", q])] as [string, string][]) {
-      if (blank(text)) add(c.n, `${key} is empty`);
-      const found = namesIn(text, own);
-      if (found.length) add(c.n, `${key} has names of the target ${JSON.stringify(found)}`);
-      const words = meansIn(text, names.means_words);
-      const kana = words.every((w) => !/[A-Za-z0-9]/.test(w));
-      if (words.length) add(c.n, `${key} has words of the means ${JSON.stringify(words)}`, kana);
-    }
-    const stray = c.deps.filter((d) => !deps.some((dep) => dep.name.toLowerCase() === d.toLowerCase()));
-    if (stray.length) add(c.n, `deps ${JSON.stringify(stray)} are not in the dependency list`);
+    fields(c, own, names, deps, add);
   }
   for (const { n } of names.lines) if (!rows.has(n)) add(n, "no entry (give one entry for every request line)");
   origins(rows, count, add);

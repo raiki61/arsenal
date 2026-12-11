@@ -2,16 +2,14 @@
 // 識別子の形: 3 字以上で文字を含み、_ . / - か数字を含むか、小文字の後に大文字が続く語。/ を含む語は、段ごとの識別子の形の物と、最後の段（3 字以上）も足す。バッククォートで囲んだ 2 字以上の字も足す。
 // それ以外の普通の語（作業の名、略語）は数えない。問題の言葉を奪わないため。パスの最後の段は、ファイルやフォルダの名なので、普通の語の形でも足す。
 const shaped = (word: string) => word.length >= 3 && /[A-Za-z]/.test(word) && (/[_./\-0-9]/.test(word) || /[a-z][A-Z]/.test(word));
+function wordNames(raw: string): string[] {
+  const word = (raw.replace(/[.\-/]+$/, "").split(":")[0] as string) ?? "";
+  const parts = word.includes("/") ? word.split("/").filter(Boolean) : [];
+  const last = parts.at(-1);
+  return [word, ...parts].filter(shaped).concat(last !== undefined && last.length >= 3 ? [last] : []);
+}
 export function identifiers(text: string): Set<string> {
-  const out = new Set<string>();
-  for (const raw of text.match(/[A-Za-z0-9_.][A-Za-z0-9_./-]*/g) ?? []) {
-    const word = (raw.replace(/[.\-/]+$/, "").split(":")[0] as string) ?? "";
-    if (shaped(word)) out.add(word);
-    const parts = word.includes("/") ? word.split("/").filter(Boolean) : [];
-    for (const part of parts) if (shaped(part)) out.add(part);
-    const last = parts.at(-1);
-    if (last !== undefined && last.length >= 3) out.add(last);
-  }
+  const out = new Set((text.match(/[A-Za-z0-9_.][A-Za-z0-9_./-]*/g) ?? []).flatMap(wordNames));
   for (const [, ticked] of text.matchAll(/`([^`\n]{2,})`/g)) if (ticked?.trim()) out.add(ticked.trim());
   return out;
 }
