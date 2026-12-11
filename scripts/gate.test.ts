@@ -1,4 +1,4 @@
-// ゲート（gate.ts）のテスト。いつも通すだけのゲートが、ここで落ちることを確かめる（合否を AI の外で決める。開発ルール 5.2）。
+// 合否判定（gate.ts）のテスト。いつも通すだけの合否判定が、ここで落ちることを確かめる（合否を AI の外で決める。開発ルール 5.2）。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

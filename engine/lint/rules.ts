@@ -57,9 +57,9 @@ const configDir = (dir: string): Rule => ({
   added,
 });
 
-// script: から呼ぶコードの置き場。つなぐコード（engine/assemble/）と、スクリプト（scripts/）。
+// script: から呼ぶコードの置き場。組み立てのコード（engine/assemble/）と、スクリプト（scripts/）。
 // どちらも、展開で同じ所（.shared/scripts/）へ写るので、同じ検査をかける。
-// 検査の名前の script-node は、Archon のスクリプトのノード（script:）が動かすコードを指す。つなぐコードとスクリプトの両方である。
+// 検査の名前の script-node は、Archon のスクリプトのノード（script:）が動かすコードを指す。組み立てのコードとスクリプトの両方である。
 // テスト（*.test.ts）も、コードの隣に置き、展開で一緒に写る。Archon が動かすのは script: に書いた物だけなので、
 // 行数と外部のパッケージの検査は、テストを数えない（SOURCE）。テストは bun:test を読み込む。
 const SCRIPT_DIRS = ["engine/assemble", "scripts"];
@@ -130,7 +130,7 @@ function differ(form: unknown, value: unknown, at: string): string[] {
 }
 const string = byHand("TODO", (value, at) => (typeof value === "string" ? [] : [`${at}: 文字列でない（${show(value)}）`]));
 const strings = byHand([], (value, at) => (Array.isArray(value) ? value.flatMap((item, i) => string(item, `${at}.${i}`)) : [`${at}: 並びでない（${show(value)}）`]));
-// ひな形の output_format は、項目の無い object にする。答えの例の AI の答えは、空の対応表（{}）で合う。
+// ひな形の output_format は、項目の無い object にする。フィクスチャの AI の答えは、空の対応表（{}）で合う。
 const map = byHand({ type: "object", properties: {} }, (value, at) => (isObj(value) ? [] : [`${at}: キーと値の対応表でない（${show(value)}）`]));
 const alias = byHand("@TODO", (value, at) => (typeof value === "string" && value.startsWith("@") ? [] : [`${at}: モデルの別名（@ で始まる）でない（${show(value)}）`]));
 
@@ -173,7 +173,7 @@ function sameOutput(doc: unknown, load: (path: string) => unknown): string[] {
 export const stepForm = (file: string, has: (path: string) => boolean, doc?: unknown, followup?: boolean): unknown => {
   const nodes = isObj(doc) && Array.isArray(doc.nodes) ? doc.nodes : [];
   const follows = followup ?? nodes.length > 2;
-  // 部品が在るかも見る。無い部品は、つなぐコードを実際に動かす答えの例（exec-code）が無いステップでは、AI を呼ぶまで分からないため。
+  // 部品が在るかも見る。無い部品は、組み立てのコードを実際に動かすフィクスチャ（exec-code）が無いステップでは、AI を呼ぶまで分からないため。
   const materials = byHand([], (value, at) => {
     const wrong = strings(value, at);
     if (wrong.length > 0) return wrong;
@@ -337,7 +337,7 @@ export const rules: Rule[] = [
     per: "dir",
     message: "engine/launch/ のコードの合計が 110 行を超えた。理由: 起動スクリプトは、環境を整えて Archon に渡すだけに保つ。",
     note: `直し方: 足した処理を、Archon の設定でできないかを先に調べる。${notSplit}`,
-    fact: "旧ファクトリーは、起動の処理でホームディレクトリまで向け直し、鍵の保管場所の探索や git の設定の扱いなど、周辺の処理が増えた。上限は、初めの 100 から 110 に上げた。Windows では、Archon の成果物の名前（archon-windows-x64.exe）が、元の名前の作り方（archon-win32-x64）と合わず、名前と置く名前を決める 1 行が要ったため（CI で、入れる所から答えの例まで通るのを確かめた）。",
+    fact: "旧ファクトリーは、起動の処理でホームディレクトリまで向け直し、鍵の保管場所の探索や git の設定の扱いなど、周辺の処理が増えた。上限は、初めの 100 から 110 に上げた。Windows では、Archon の成果物の名前（archon-windows-x64.exe）が、元の名前の作り方（archon-win32-x64）と合わず、名前と置く名前を決める 1 行が要ったため（CI で、入れる所からフィクスチャまで通るのを確かめた）。",
     premise: "起動スクリプトをやめたら外せる。",
     added,
   },

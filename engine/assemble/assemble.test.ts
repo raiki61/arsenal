@@ -1,4 +1,4 @@
-// つなぐコード（assemble.ts）のテスト。テストはコードの隣に置き、展開でコードと一緒に写る（方式設計書の「置き場と依存の向き」）。
+// 組み立てのコード（assemble.ts）のテスト。テストはコードの隣に置き、展開でコードと一緒に写る（方式設計書の「置き場と依存の向き」）。
 // Archon と同じ渡し方（PACK_DIR と INPUTS_<名前> の環境変数）で起動し、標準出力を見る。部品ごとの範囲を返す関数（parts。流れの図が呼ぶ）は、直に呼ぶ。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

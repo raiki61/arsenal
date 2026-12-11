@@ -7,8 +7,8 @@ import { dirname, join, sep } from "node:path";
 const KEEP_MS = 24 * 60 * 60 * 1000; // 使われずにこの時間が過ぎた展開先を消す
 type Entry = [path: string, body: Buffer];
 const byPath = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : 1);
-// ワークフロー、ステップ、部品の置き場のフォルダの名前（tests/ の下の答えの例のフォルダも同じ名前）。検査とひな形もここから引く。
-// 展開先の部品のフォルダも、同じ名前にする。展開先で単独で動くつなぐコード（engine/assemble/）だけは、その名前を字で持つ。
+// ワークフロー、ステップ、部品の置き場のフォルダの名前（tests/ の下のフィクスチャのフォルダも同じ名前）。検査とひな形もここから引く。
+// 展開先の部品のフォルダも、同じ名前にする。展開先で単独で動く組み立てのコード（engine/assemble/）だけは、その名前を字で持つ。
 export const PLACE = { workflow: "weapons", step: "components", material: "materials" } as const;
 // 部品の種類のフォルダ。この並びが正本である（日本語の呼び方と、種類ごとに何を書くかは、用語集の部品）。
 export const KINDS = ["personas", "knowledge", "policies", "instructions", "runtime-notes"] as const;
@@ -53,7 +53,7 @@ function layout(repo: string): Entry[] {
     ...steps.map(([name, body]): Entry => [yamlIn(name), body]),
     ...fixtures(repo, { [PLACE.workflow]: workflows.map(([name]) => name), [PLACE.step]: steps.map(([name]) => name) }),
     ...copy(PLACE.material, PLACE.material),
-    ...copy("engine/assemble", SCRIPTS), // つなぐコードと、ワークフローのスクリプトは、同じ所に写る
+    ...copy("engine/assemble", SCRIPTS), // 組み立てのコードと、ワークフローのスクリプトは、同じ所に写る
     ...copy("scripts", SCRIPTS),
     ["archon-plugin.json", Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)],
     [".config/run-config.yaml", Buffer.from(["aliases.yaml", "engine/launch/archon-config.yaml"].map((file) => readFileSync(join(repo, file), "utf8")).join("\n"))],

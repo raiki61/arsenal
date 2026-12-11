@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 420" width="560" height="420" role="img" aria-labelledby="t" font-family="Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif">
-  <title id="t">ワークフローの組み立て。ワークフローはステップを取り込み、スクリプトを呼ぶ。ステップは部品を並べて AI に渡す。部品は普通の Markdown。答えの例は、AI を呼ばずに配線を確かめる。</title>
+  <title id="t">ワークフローの組み立て。ワークフローはステップを取り込み、スクリプトを呼ぶ。ステップは部品を並べて AI に渡す。部品は普通の Markdown。フィクスチャは、AI を呼ばずに配線を確かめる。</title>
   <defs>
     <marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#94a3b8"/></marker>
     <filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.08"/></filter>
@@ -29,7 +29,7 @@
   <path d="M398 48H522" stroke="#2563eb" stroke-width="4" stroke-linecap="round"/>
   <text class="eye" x="400" y="76">TESTS</text>
   <rect class="chip" x="456" y="63" width="62" height="20" rx="6"/><text class="path" x="464" y="77">tests/</text>
-  <text class="h" x="400" y="100">答えの例</text>
+  <text class="h" x="400" y="100">フィクスチャ</text>
   <text class="m" x="400" y="120">AI 無しで確かめる</text>
 
   <rect class="card" x="24" y="186" width="340" height="84" rx="14"/>
