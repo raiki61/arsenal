@@ -30,7 +30,7 @@ const fieldOf = (at: Ref, node: string) => ("node" in at && at.node === node && 
 
 // 文を、書いた YAML ごとの字と、記号に分ける（部品の範囲には、まだ分けない）。記号には、読んだ出どころ（at）を付ける。下の spans と fields と、記号に値の出どころを付ける側が、この切り方を使う。
 // template は、AI のノードの文。passed は、ワークフローの YAML が、ステップの入力（$INPUTS.<名前>）に渡す値。渡していれば、記号の代わりにその値を出す（値の中の記号は、動かすときに入る値なので、記号のまま）。
-type Layer = Extract<Span, { from: "step" | "workflow" }> | (Extract<Span, { from: "input" }> & { at: Ref });
+export type Layer = Extract<Span, { from: "step" | "workflow" }> | (Extract<Span, { from: "input" }> & { at: Ref });
 export function layers(template: string, passed: (name: string) => string | undefined): Layer[] {
   const out: Layer[] = [];
   for (const [i, part] of tokens(template).entries()) {
@@ -41,11 +41,15 @@ export function layers(template: string, passed: (name: string) => string | unde
     }
     const at = read(part);
     const value = "node" in at || at.input === undefined ? undefined : passed(at.input);
-    if (value !== undefined) {
-      for (const [k, piece] of tokens(value).entries())
-        if (piece !== "") out.push(k % 2 === 0 ? { from: "workflow", text: piece } : { from: "input", text: piece, within: "workflow", at: read(piece) });
-    } else out.push({ from: "input", text: part, within: "step", at });
+    if (value !== undefined) out.push(...passedLayers(value));
+    else out.push({ from: "input", text: part, within: "step", at });
   }
+  return out;
+}
+// ワークフローが、ステップの入力に渡す値を、字と記号に分ける（値の中の記号は、動かすときに入る値なので、記号のまま）。
+function passedLayers(value: string): Layer[] {
+  const out: Layer[] = [];
+  for (const [k, piece] of tokens(value).entries()) if (piece !== "") out.push(k % 2 === 0 ? { from: "workflow", text: piece } : { from: "input", text: piece, within: "workflow", at: read(piece) });
   return out;
 }
 // template が指している、組み立てのコードの出力の欄の名前。node は、つなぐノードの id。
