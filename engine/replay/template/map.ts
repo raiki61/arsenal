@@ -195,8 +195,8 @@ const aside = (stage: HTMLElement, cards: Map<string, Card>, dots: boolean) => {
     const points = all.filter((c) => c !== s).map((c) => c.tag.getBoundingClientRect());
     // 自分の点も入れる（欄の端で寄せた名前が、自分の点にかぶらない）
     const others = [own, ...points, ...taken];
-    // 名前が、自分の点より、ほかの点の近くに来る向きは使わない（どの点の名前か取り違える）
-    const astray = (r: DOMRect) => points.some((d) => gap(r, d) < gap(r, own));
+    // 名前の真ん中が、自分の点より、ほかの点の近くに来る向きは使わない（どの点の名前か取り違える）
+    const astray = (r: DOMRect) => points.some((d) => apart(r, d) < apart(r, own));
     const put = (side: Side) => {
       s.tag.classList.remove("side", "lside", "under", "over2", "under2");
       if (side !== "") s.tag.classList.add(side);
@@ -216,8 +216,8 @@ const aside = (stage: HTMLElement, cards: Map<string, Card>, dots: boolean) => {
     taken.push(side === undefined ? put("") : s.name.getBoundingClientRect());
   }
 };
-// 2 つの矩形の間の、いちばん近い所の距離
-const gap = (a: DOMRect, b: DOMRect) => Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
+// 2 つの矩形の真ん中どうしの距離
+const apart = (a: DOMRect, b: DOMRect) => Math.hypot(a.x + a.width / 2 - (b.x + b.width / 2), a.y + a.height / 2 - (b.y + b.height / 2));
 // 点だけのときの名前（r）を、欄（pane）の横と上の端から CLEAR だけ離して収めるのに、ずらす幅
 const nudge = (r: DOMRect, pane: DOMRect) => ({
   dx: r.left < pane.left + CLEAR.edge ? pane.left + CLEAR.edge - r.left : r.right > pane.right - CLEAR.edge ? pane.right - CLEAR.edge - r.right : 0,

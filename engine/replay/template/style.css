@@ -1038,11 +1038,11 @@ footer {
   pointer-events: none;
 }
 .squeeze:not(.end) {
-  padding: 1px 0 0 3px;
+  padding: 0 0 0 3px;
   border-left: 1px dashed var(--slate-300);
 }
 .squeeze.end {
-  padding: 1px 3px 0 0;
+  padding: 0 3px 0 0;
   border-right: 1px dashed var(--slate-300);
 }
 /* 札の字。棒と、いまの時刻の線より上に出し、地を帯の色で塗る（線と棒が字にかからない）。2 つ以上をまとめた札は、字の中の改行で 2 行にする */
@@ -1050,7 +1050,7 @@ footer {
   position: relative;
   z-index: 1;
   display: block;
-  padding: 0 2px;
+  padding: 1px 2px 0;
   white-space: pre;
   color: var(--muted);
   background: var(--bg);
