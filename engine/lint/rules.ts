@@ -287,7 +287,7 @@ const structural: Rule[] = [
 // 名指しは、ほかの物の名前を、コメントを含めて字で書くこと。矢印の元は、先の物を名指ししてよい。矢印で結ばれていない物どうし（ステップとスクリプトなど）も、名指ししない。
 //   ワークフロー → ステップとスクリプト。ステップ → 部品と aliases.yaml。置き場の全部 → engine/assemble/（script: assemble だけ）。arsenal/tests/ は、配線を確かめるので、全部を名指ししてよい。
 // 名指しを許さない所のファイルの全文に、その物の名前が出たら止める。どこで何を許さないかは、下の rules の naming(...) の並びにある。
-// 名前は、置き場に今あるファイルの名前（拡張子を除く。部品は「種類/名前」、別名は aliases.yaml のキー）から作るので、足すたびに検査を直さない。tests/ は見ない。
+// 名前は、置き場に今あるファイルの名前（拡張子を除く。部品は arsenal/materials/ からのパス、別名は aliases.yaml のキー）から作るので、足すたびに検査を直さない。tests/ は見ない。
 // 同じ置き場の中どうし（ステップが別のステップを、など）は見ない。ファイルは自分の名前（name: など）を持つので、自分だけを除く書き方が要り、それで困った事実がまだ無い。
 // 呼び出し元（arsenal の外）の名前は見ない。名前の一覧を arsenal に置くと、それ自体が呼び出し元を名指しすることになるため（方式設計書の「呼び出し元の層と arsenal の層」の境界の文で守る）。
 type Kind = "workflow" | "step" | "material" | "script" | "alias";
@@ -296,7 +296,7 @@ const DIR: Record<Exclude<Kind, "alias">, string> = { ...PLACE, script: "scripts
 const NAMED: Record<Exclude<Kind, "alias">, RegExp> = {
   workflow: new RegExp(`^${ARSENAL}/${DIR.workflow}/([^/]+)\\.yaml$`),
   step: new RegExp(`^${ARSENAL}/${DIR.step}/([^/]+)\\.yaml$`),
-  material: new RegExp(`^${ARSENAL}/${DIR.material}/(.+)\\.md$`), // 部品は、ステップが書くとおりの「種類/名前」
+  material: new RegExp(`^${ARSENAL}/${DIR.material}/(.+)\\.md$`), // 部品は、ステップが書くとおりの arsenal/materials/ からのパス
   script: new RegExp(`^${ARSENAL}/${DIR.script}/([^/]+?)(?<!\\.test)\\.ts$`), // テストは、script: から呼ぶ物ではないので、名前に数えない
 };
 function namesOf(kind: Kind, files: string[], read: Read): string[] {
