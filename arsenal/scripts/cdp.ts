@@ -1,5 +1,5 @@
 // Chrome 系のブラウザをヘッドレスで、DevTools のプロトコル（CDP）から動かす。
-// スクリプトは外部のパッケージを使えない（開発ルール 4.6）ので、CDP を直に話す。手書きで困る壊れ方が出たら、出来合いのクライアントに替えるかを決める（方式設計書の「決めていない事項」）。
+// スクリプトは外部のパッケージを使えない（開発ルールの「スクリプト（`arsenal/scripts/`）と組み立てのコード（`engine/assemble/`）は、外部のパッケージに依存させない」）ので、CDP を直に話す。手書きで困る壊れ方が出たら、出来合いのクライアントに替えるかを決める（方式設計書の「決めていない事項」）。
 import { rmSync } from "node:fs";
 
 const BROWSERS = ["chrome-headless-shell", "chromium", "chromium-browser", "google-chrome", "google-chrome-stable"];

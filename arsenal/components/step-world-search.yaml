@@ -1,6 +1,6 @@
 # ステップ「世の中の解き方を探す」。問題の種類ごとに、依存、同じ種類の製品、標準がどう解いているかを web で探し、抜き書きと、相手ごとの行を返す。
 # web のツールを持つ。受け取るのは問題の種類と依存の名前だけで、読むツールを持たないので、対象のリポジトリも差分も読めない（決めた訳は方式設計書の「世の中の解き方と比べる」）。
-# 種類の数は実行まで分からないので、1 つのステップの中で、AI がサブエージェントに分けて探す（開発ルール 3.3）。
+# 種類の数は実行まで分からないので、1 つのステップの中で、AI がサブエージェントに分けて探す（開発ルールの「ワークフローのステップを、実行中に増やさない」）。
 name: step-world-search
 description: One step that finds on the web how dependencies, products of the same kind and standards solve each problem class, with verbatim excerpts. Has web search, web fetch and subagents (Agent) only; cannot read the repository.
 inputs:
@@ -12,7 +12,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/searcher]
-      # 実行環境の注意（runtime-notes/call-web-tools）は、探す手順の部品から 2026-12-11 に移した（開発ルール 4.5。@search の別名は Sonnet 5.5）。訳は 2 つ:
+      # 実行環境の注意（runtime-notes/call-web-tools）は、探す手順の部品から 2026-12-11 に移した（開発ルールの「モデルや実行ツールに合わせる文は、実行環境の注意にだけ書く」。@search の別名は Sonnet 5.5）。訳は 2 つ:
       # Claude Code の WebFetch は、取得した内容をモデルで処理して返す（ツールの説明）ので、写した字が原文に無いことがある（PR #83 の差分にかけた実行で、取り直して落ちた抜き書きがあった）。
       # Agent のサブエージェントは、呼んだ会話を読まないので、手順と方針を頼みに写させる。
       prompt: [policies/outside-query, knowledge/layers, runtime-notes/call-web-tools, instructions/world-search]
@@ -23,7 +23,7 @@ nodes:
 
   - id: run
     depends_on: [assemble]
-    # 前のノードの会話を引き継がせない（方式設計書の 7.2 の 6）。
+    # 前のノードの会話を引き継がせない（方式設計書の「決めたこと」の 6）。
     context: fresh
     # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@search"

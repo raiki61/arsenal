@@ -6,28 +6,17 @@ Claude Code の会話で「arsenal で、〜して」と頼むと、決まった
 
 ![実行の再生の画面。deep-review を、arsenal 自身の変更に動かした実行を、後から途中まで進めた所。左上に流れの図、左下にステップごとの状態、右に選んだステップの AI に渡った文と発言、下に時間軸](docs/replay.png)
 
-上は、arsenal 自身の変更を `deep-review` でレビューした実行を、終わった後に再生した画面である。どのステップが動いているかが流れの図の上で分かり、右に、そのステップの AI に渡った文と、AI の発言が時刻の順に並ぶ（「実行を再生する」）。
+上は、arsenal 自身の変更を `deep-review` でレビューした実行を、終わった後に再生した画面である。どのステップが動いているかが流れの図の上で分かり、右に、そのステップの AI に渡った文と、AI の発言が時刻の順に並ぶ（「[実行を再生する](#実行を再生する)」）。
 
 ## できる事
 
-Claude Code の会話で、次のように頼む。
+Claude Code の会話で、「arsenal で、この変更をレビューして」のように頼む。変更のレビューなど、決まった手順の作業を頼める。
 
-| ワークフロー     | 頼み方                                           | 返る物                         |
-| ---------------- | ------------------------------------------------ | ------------------------------ |
-| `deep-review`    | 「arsenal で、この変更をレビューして」           | 原因ごとにまとめた指摘         |
-| `design-review`  | 「arsenal で、この画面を講評して」               | 直す所をまとめた指摘           |
-| `find-removable` | 「arsenal で、ごっそり消せる所がないか探して」   | 消せる物と、要らない根拠       |
-| `simplify-loop`  | 「arsenal で、この変更を簡素化して」             | 直したファイルと、直した物     |
-| `compare-world`  | 「arsenal で、この変更を世の中の解き方と比べて」 | 世の中と違う所と、その出どころ |
-
-- `deep-review` は、いくつもの目（観点ごとのレビュー。決まり、欠陥、簡素化、セキュリティ、丸ごと消せる物など）を並べて変更を見る。
-- `design-review` は、画面を撮り、デザイナーの目 3 つと、初見の人の目と、UX の目で講評する。
-- `compare-world` は、変更が作る仕組みを一般の問題に言い直し、依存、同じ種類の製品、標準がどう解いているかを web で探して比べる。出どころの抜き書きは、ページを取り直して字のままあるかを確かめる。
-- `simplify-loop` だけは、作業ツリーのファイルを書き換える（commit はしない）。ほかは読むだけ。
+ワークフローの一覧と、それぞれの頼み方、返る物、読むだけか書き換えるかは、会話からの入口のスキル（`skills/<名前>/SKILL.md`。ワークフローの定義から作る）の `description` にある。Claude Code の会話で `/arsenal:` と打つと、候補に出る。
 
 ## はじめる
 
-前に要る物: [bun](https://bun.sh/) と、ログインした Claude Code。ほかに要る物は「必要なもの」にある。
+前に要る物: [bun](https://bun.sh/) と、ログインした Claude Code。ほかに要る物は「[必要なもの](#必要なもの)」にある。
 
 1. arsenal を入れる。端末で次の 2 行を打つ。1 行目でプラグインの一覧 [raiki61/claude-plugins](https://github.com/raiki61/claude-plugins) を足し、2 行目で入れる。
 
@@ -44,12 +33,12 @@ Claude Code の会話で、次のように頼む。
    ```
 
 3. レビューしたいリポジトリで Claude Code の会話を開き、「arsenal で、この変更をレビューして」と頼む。
-   - 初めては、ワークフローを動かす道具 Archon が無いので、`launch: version-mismatch` で止まる（決まった動きである）。出力に、Archon を入れる 1 行が出るので、端末でそのまま打ってから、もう一度頼む。先に入れておくなら、「必要なもの」の Archon の 1 行を打つ。
+   - 初めては、ワークフローを動かす道具 Archon が無いので、`launch: version-mismatch` で止まる（決まった動きである）。出力に、Archon を入れる 1 行が出るので、端末でそのまま打ってから、もう一度頼む。先に入れておくなら、「[必要なもの](#必要なもの)」の Archon の 1 行を打つ。
    - Archon の初めの設定（Claude 用のプロバイダーの導入）は、会話の AI が打つ。
    - 起動すると、会話の AI が裏で終わりを待つ。待つ間も、同じ会話でほかの事を頼める。
    - 終わると、結果が会話に返る。質問で止まったときは質問が返り、会話で答えると続きが動く。
 
-`Credential preflight failed` で止まったら、起動スクリプトに Claude の認証が届いていない。会話から認証を届ける仕組みを入れるか、端末から動かす（「必要なもの」の Claude の認証）。
+`Credential preflight failed` で止まったら、起動スクリプトに Claude の認証が届いていない。会話から認証を届ける仕組みを入れるか、端末から動かす（「[必要なもの](#必要なもの)」の Claude の認証）。
 
 `design-review`、`find-removable`、`compare-world` で渡す物（見る画面、撮る場面、見る範囲、変更の目的など）は、会話の AI が、足りなければ聞く。
 
@@ -80,32 +69,32 @@ bun "<arsenal>/engine/launch/install-archon.ts"
 ```
 
 - `<arsenal>` は arsenal の場所である。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/raiki61/arsenal/<commit の先頭 12 桁>/` に入る。探さなくても、Archon が無いか版が違えば、起動がパスを埋めたこの 1 行を出す。
-- 入れられる OS と CPU、失敗したときの動きは、[起動スクリプトの仕様](docs/specs/launch.md) の 6 章にある。
-- AI を呼ぶ所まで確かめたのは、Linux の arm64 だけである。macOS と Windows は、CI がフィクスチャ（AI を呼ばない）まで確かめている（起動スクリプトの仕様の 9 章）。
+- 入れられる OS と CPU、失敗したときの動きは、[起動スクリプトの仕様の 6 章](docs/specs/launch.md#6-版の確認)にある。
+- AI を呼ぶ所まで確かめたのは、Linux の arm64 だけである。macOS と Windows は、CI がフィクスチャ（AI を呼ばない）まで確かめている（[起動スクリプトの仕様の 9 章](docs/specs/launch.md#9-決めていない事項)）。
 
 ### Claude の認証
 
-arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワークフローの中の AI は、いまは Claude Code だけに対応する。
+arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワークフローの中の AI は、Claude Code だけに対応する。
 
 - 環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、会話から打つコマンドに届かない。普通のログイン（`claude` でログインした状態）で会話から届くかは、確かめていない。
-- 会話から認証を届ける仕組みの例に、[launch-auth@raiki61](https://github.com/raiki61/claude-plugins/tree/main/launch-auth) がある（`claude plugin install launch-auth@raiki61`。ほかの仕組みでもよい）。無ければ、「会話を使わずに動かす」で動かす。
-- どの形なら届くかは、[起動スクリプトの仕様](docs/specs/launch.md) の 5 章にある。
+- 会話から認証を届ける仕組みの例に、[launch-auth@raiki61](https://github.com/raiki61/claude-plugins/tree/main/launch-auth) がある（`claude plugin install launch-auth@raiki61`。ほかの仕組みでもよい）。無ければ、「[会話を使わずに動かす](#会話を使わずに動かす)」で動かす。
+- どの形なら届くかは、[起動スクリプトの仕様の 5 章](docs/specs/launch.md#5-認証)にある。
 
 ### pr-review-toolkit と、ブラウザ
 
-- pr-review-toolkit は、`deep-review` の目の一部が使う。入れ方は「はじめる」の手順 2。入っていないと、ワークフローが失敗する。
+- pr-review-toolkit は、`deep-review` の目の一部が使う。入れ方は「[はじめる](#はじめる)」の手順 2。入っていないと、ワークフローが失敗する。
 - Chrome 系のブラウザは、`design-review` が画面を撮るのに使う。`arsenal/scripts/cdp.ts` の `BROWSERS` に挙げた名前のどれかを `PATH` に置く。無いと、`cdp: no Chrome-family browser` で失敗する。
 
 ## 使うときに知っておく事
 
-- かかる時間と費用: `deep-review` は重い。手元の記録（目が 7 つの、完了した 20 回）では、6.5〜32 分、6〜43 ドルで、中央は約 15 分・約 18 ドルだった。変更が大きいほど伸びる。
+- かかる時間と費用: `deep-review` は重い。2026-12-11 に数えた手元の記録（目が 7 つの、完了した 20 回）では、6.5〜32 分、6〜43 ドルで、中央は約 15 分・約 18 ドルだった。変更が大きいほど伸びる。
 - 「arsenal で」を付けて頼む。付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](docs/trials.md) の検証 23）。名前で呼ぶなら `/arsenal:deep-review` と打つ。
 - `deep-review` が見るのは、いまのブランチがベースブランチから分かれた所から、作業ツリーまでの差分である（commit していない変更と新しいファイルも入る）。
   - ベースブランチは、リモート `origin` の既定のブランチ（`origin` の `HEAD` の指す先）になる。`origin` が無いか、`HEAD` が実在しないブランチを指していると、差分を集める所で止まる。確かめ方: `git ls-remote --symref origin HEAD`。
 - 書き換える物:
   - 起動スクリプトが書くのは `~/.arsenal/` の下だけである。ワークフローは、push、PR の作成、コメントの投稿をしない。
   - 対象のファイルを書き換えるのは、定義の `description` に書き換えると書いた物だけで、commit せずに残す。取り込むかは、使う人が決める。
-- 読むだけでない所（守られない物と訳は、[方式設計書](docs/design.md) の 8.2 と「世の中の解き方と比べる」）:
+- 読むだけでない所（守られない物と訳は、[方式設計書の 8.2](docs/design.md#82-書き込みとコマンドの守り) と[「世の中の解き方と比べる」](docs/design.md#世の中の解き方と比べるcompare-world)）:
   - `deep-review` のセキュリティの目は、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく。
   - `design-review` では、UX の役が書いた操作（押す、キーを送るなど）が、渡したページの上で実際に動く。押した先の通信は止めないので、押すとデータが変わるページは渡さない。
   - `compare-world` は、外のサービスに問い合わせる。リポジトリと差分は渡さないが、言い直した問題と検索語、対象の依存の名前と版は外の検索のサービスに届き、出どころの URL は使う人の機械から取りに行く。公開していないリポジトリにかけるかは、使う人が決める。
@@ -117,9 +106,9 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 
 - 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。直に打つと、Archon のホーム（`~/.arsenal/archon-home/`）ではなく `~/.archon/` に入る。
 
-- `launch: version-mismatch` か `launch: expand-failed` で止まる: 版が違うなら、出た 1 行で入れ直す。ほかは、[起動スクリプトの仕様](docs/specs/launch.md) の 7 章（エラーの種類）。
+- `launch: version-mismatch` か `launch: expand-failed` で止まる: 版が違うなら、出た 1 行で入れ直す。ほかは、[起動スクリプトの仕様の 7 章](docs/specs/launch.md#7-エラー)（エラーの種類）。
 
-- `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない（「必要なもの」の Claude の認証）。
+- `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない（「[必要なもの](#必要なもの)」の Claude の認証）。
 
 - `Project "<名前>" is already registered at <パス>, a different clone of the same remote` で止まる:
   - Archon は、リポジトリごとに作業場所を 1 つ登録し、作業ツリー（git worktree）は、その本体が登録されているときだけ通す（[検証記録](docs/trials.md) の検証 25）。本体は、`git worktree list` の 1 行目のパスである。
@@ -139,8 +128,8 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
   ```
 
   理由ごとの直し方:
-  - `Claude plugin not installed`: 「はじめる」の手順 2 の pr-review-toolkit を入れる。
-  - `collect:` で始まる: 対象のブランチに変更が無い（指摘 0 件ではなく失敗になる）か、`origin` の `HEAD` が決まらない（「使うときに知っておく事」）。
+  - `Claude plugin not installed`: 「[はじめる](#はじめる)」の手順 2 の pr-review-toolkit を入れる。
+  - `collect:` で始まる: 対象のブランチに変更が無い（指摘 0 件ではなく失敗になる）か、`origin` の `HEAD` が決まらない（「[使うときに知っておく事](#使うときに知っておく事)」）。
   - `tree-state:` で始まる: 目が見ている間に、対象の作業ツリー（HEAD を含む）が変わった。
   - `pick-fixes:` で始まる: 指摘を束ねる AI が、指摘を落とすか、2 つのまとまりに入れるか、無い指摘を指した（検証 30）。実行し直す。
 
@@ -150,12 +139,12 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 
 - 会話からの入口は、ワークフローと同じ名前のスキル（例: `/arsenal:deep-review`）である。会話の AI が、頼み方に合うスキルを選び、いつも、いまの作業ツリーで動かす（`--no-worktree`）。
 - スキルは、起動スクリプト（`engine/launch/arsenal.ts`）を通して Archon を動かす。起動スクリプトは、呼び出し元の Claude Code の設定がワークフローの中の AI に入らないようにする、ただ 1 つの入口である（[起動スクリプトの仕様](docs/specs/launch.md)）。
-- 貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文）である（「足し方」）。
-- いま対応している AI のツールは、Claude Code だけである。レビューの目の一部は、Claude Code に同梱のスキル（`simplify`、`security-review`）と pr-review-toolkit に乗る。作りは Claude Code に縛られない方針で、頼る所は [方式設計書](docs/design.md) の 8.4 に、替えるときの作業は [入れ替えの作業](docs/replacing.md) にある。
+- 貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文）である（「[足し方](#足し方)」）。
+- 対応している AI のツールは、Claude Code だけである。レビューの目の一部は、Claude Code に同梱のスキル（`simplify`、`security-review`）と pr-review-toolkit に乗る。作りは Claude Code に縛られない方針で、頼る所は [方式設計書の 8.4](docs/design.md#84-ai-のツールに縛られない作り) に、替えるときの作業は [入れ替えの作業](docs/replacing.md) にある。
 
 ## 会話を使わずに動かす
 
-端末から起動スクリプトを直に打つ（`archon` は直には打たない）。`<arsenal>` は arsenal の場所である（「必要なもの」の Archon）。初めて使う前に 1 回だけ、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）を入れる。
+端末から起動スクリプトを直に打つ（`archon` は直には打たない）。`<arsenal>` は arsenal の場所である（「[必要なもの](#必要なもの)」の Archon）。初めて使う前に 1 回だけ、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）を入れる。
 
 ```sh
 bun <arsenal>/engine/launch/arsenal.ts provider add claude
@@ -181,7 +170,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
    bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
    ```
 
-   - 成否は `status` で見る（成功は `completed`、失敗は `failed`）。終了コードは、失敗でも 0 になる。失敗の理由は「動かないとき」の「起動した後に失敗する」で見る。
+   - 成否は `status` で見る（成功は `completed`、失敗は `failed`）。終了コードは、失敗でも 0 になる。失敗の理由は「[動かないとき](#動かないとき)」の「起動した後に失敗する」で見る。
    - ワークフローが返した値は、`result.value` にある。形は、定義の `returns:` が指すノードの `output_format` にある。
 
 ## 実行を再生する
@@ -195,31 +184,24 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.tmp && mv replay.tmp 
 - ワークフローを動かした会話からは、「さっきの実行の再生を見せて」と頼めばよい。`~/.arsenal/replays/` に書き出して、場所を返す。
 - HTML には、AI に渡した文、AI の発言、ツールの呼び出しの引数などが、切らずに入る。ホームのパスは `~` に縮めるが、ほかの字はそのまま入るので、人に渡すときは相手を選ぶ。
 - Archon の記録は、実行が終わってから既定で 14 日で消え、その後は作れない。書き出した HTML は消えない。
-- 何を読み、どこで止まるかは `engine/replay/` の各ファイルの頭に、まだ再生できない実行は [方式設計書](docs/design.md) の「決めていない事項」にある。
+- 何を読み、どこで止まるかは `engine/replay/` の各ファイルの頭に、まだ再生できない実行は [方式設計書の「決めていない事項」](docs/design.md#決めていない事項)にある。
 
 ## 足し方
 
 ![ワークフローの組み立て。ワークフローはステップを取り込み、スクリプトを呼ぶ。ステップは部品を並べて AI に渡す。フィクスチャは、AI を呼ばずに配線を確かめる](docs/building-blocks.svg)
 
-足すときに触るのは、`arsenal/` の下の置き場である（上の図の点線の枠。分けた訳は [方式設計書](docs/design.md) の「置き場と依存の向き」）。`engine/`（展開、起動、組み立て、検査、図と再生の仕組み）は読まなくてよい。
-
-- `arsenal/weapons/`: ワークフロー
-- `arsenal/components/`: ステップ（AI に 1 回仕事をさせる単位）
-- `arsenal/materials/`: 部品（AI に渡す文。種類ごとのフォルダに分ける）
-- `arsenal/scripts/`: スクリプト（AI を呼ばない処理。例: 差分を集める）
-- `arsenal/tests/`: フィクスチャ（AI を呼ばずに配線を確かめる）
-- `arsenal/aliases.yaml`: モデルの別名（モデルと effort の組）
+足すときに触るのは、`arsenal/` の下の置き場である（上の図の点線の枠）。中のフォルダごとに何を置くかと、分けた訳は、[方式設計書の「置き場と依存の向き」](docs/design.md#5-置き場と依存の向き) にある。`engine/`（展開、起動、組み立て、検査、図と再生の仕組み）は読まなくてよい。
 
 足す作業は、arsenal の clone の中で行い、arsenal への PR にする（プラグインとして入った写しは書き換えない。merge は arsenal のオーナーが決める）。先に [開発ルール](docs/rules.md) を読み、`bun install --cwd dev` を 1 回打つ。今あるワークフローとステップを写して直すと早い。書き方の決まりは [組み立ての仕様](docs/specs/prompt-assembly.md) にある。
 
-1. 部品を足す: `arsenal/materials/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、組み立ての仕様の 4 章）。
+1. 部品を足す: `arsenal/materials/<種類>/<名前>.md` に Markdown で書く（種類と書き方は、[組み立ての仕様の 4 章](docs/specs/prompt-assembly.md#4-部品)）。
    - 部品の中の Markdown のコメント（`<!-- … -->`）は、人のための書き添えで、AI には渡らない。出所や足した訳は、末尾のコメントに書く。
    - 知識（`knowledge`）の部品は、使うステップが無くても、資産として置いてよい。一覧は作らず、フォルダの中身と 1 行目の見出しで探す。
-2. ステップを足す: `bun run --cwd dev new-step step-<名前>` で、ステップとそのフィクスチャのひな形を作り、`TODO` や空の値の所を埋める（埋める所の一覧は、作られたファイルの 1 行目。型は組み立ての仕様の 2 章）。
+2. ステップを足す: `bun run --cwd dev new-step step-<名前>` で、ステップとそのフィクスチャのひな形を作り、`TODO` や空の値の所を埋める（埋める所の一覧は、作られたファイルの 1 行目。型は[組み立ての仕様の 2 章](docs/specs/prompt-assembly.md#2-ステップの型)）。
    - `output_format` を埋めたら、フィクスチャの `run:` の値も、その形に直す（直さないと `workflow-test` が失敗する）。
    - 新しいモデルの別名は、`arsenal/aliases.yaml` に足す。`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない（検証 13）。
-3. ワークフローを足す: `arsenal/weapons/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ（組み立ての仕様の 5 章）。AI を呼ばない処理は `arsenal/scripts/<名前>.ts` に書き、テストを隣に置く。上の「できる事」の表に行を足す（手で書いている）。
-4. ワークフローのフィクスチャを、`arsenal/tests/weapons/<名前>/` に置く（組み立ての仕様の 6 章）。
+3. ワークフローを足す: `arsenal/weapons/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ（[組み立ての仕様の 5 章](docs/specs/prompt-assembly.md#5-ワークフローからの使い方)）。AI を呼ばない処理は `arsenal/scripts/<名前>.ts` に書き、テストを隣に置く。
+4. ワークフローのフィクスチャを、`arsenal/tests/weapons/<名前>/` に置く（[組み立ての仕様の 6 章](docs/specs/prompt-assembly.md#6-テスト項目)）。
 
 流れの図（`docs/flows/`）と、会話からの入口のスキル（`skills/<名前>/SKILL.md`）は、`bun run --cwd dev fix` が作るので、手で書かない（[流れの図](docs/flows/README.md)）。新しいファイルを `git add` してから、次の 2 つを通す（arsenal の検査は git が管理するファイルだけを見る。どちらも AI は呼ばない）。
 
@@ -231,21 +213,11 @@ bun run --cwd dev workflow-test  # Archon が要る
 - `check` が落ちたら: 整形の違いだけなら `bun run --cwd dev fix` で直る。arsenal の検査は `error[<検査の名前>]` の行と `直し方:` の文を出すので、それに従う。
 - `workflow-test` が落ちたら: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` なら、部品か入力がノードに届いていない（ステップの `with:` か、ワークフローの `with:` の配線を見る）。`failed to load` なら、無いステップ、スクリプト、`returns:` の id を指している。
 
-書く場所と書き方が決まりに無いときは、[方式設計書](docs/design.md) の「設計の考え方」で決める。決められないときは、近い所に置かずに止める。
+書く場所と書き方が決まりに無いときは、[方式設計書の「設計の考え方」](docs/design.md#3-設計の考え方)で決める。決められないときは、近い所に置かずに止める。
 
 ## 文書
 
-文書ごとの役目は、[方式設計書](docs/design.md) の冒頭の「関連する文書」にある。
-
-- [開発ルール](docs/rules.md)（足したり変えたりする前に読む）
-- [方式設計書](docs/design.md)
-- [用語集](docs/terms.md)
-- [プロンプト組み立ての仕様](docs/specs/prompt-assembly.md)
-- [起動スクリプトの仕様](docs/specs/launch.md)
-- [入れ替えの作業](docs/replacing.md)
-- [リポジトリの設定](docs/repo-settings.md)
-- [検証記録](docs/trials.md)
-- [AGENTS.md](AGENTS.md)（作業する AI への案内）
+足したり変えたりする前は、[開発ルール](docs/rules.md) を読む。文書の一覧と、それぞれが何を書く文書かは、[開発ルールの「文書の受け持ちと書き方」](docs/rules.md#17-文書の受け持ちと書き方) にある。
 
 ## ライセンス
 

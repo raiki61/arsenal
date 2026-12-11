@@ -113,7 +113,7 @@ test("workflow run 以外では、展開しない", async () => {
   expect(existsSync(join(home, ".arsenal/packs"))).toBe(false);
 });
 
-test("プラグインの宣言が起動のしかたとして示すのは、起動スクリプトの仕様 2 章の入口の 1 つで、その場所に在る", () => {
+test("プラグインの宣言が起動のしかたとして示すのは、起動スクリプトの仕様の「境界」の入口の 1 つで、その場所に在る", () => {
   const manifest = JSON.parse(readFileSync(join(source, ".claude-plugin/plugin.json"), "utf8"));
   const spec = readFileSync(join(source, "docs/specs/launch.md"), "utf8");
   const entry = /^## 2\.[\s\S]*?入口のファイルは `([^`]+)` の 1 つである/m.exec(spec)?.[1];
