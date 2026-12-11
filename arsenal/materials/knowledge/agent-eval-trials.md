@@ -2,4 +2,4 @@
 
 モデルの出力は実行ごとに変わるので、エージェントの評価は、同じ課題を何回か試す。k 回の試行の数え方は 2 つある。pass@k は、k 回のうち 1 回でも成功する見込みで、1 回の成功で足りる道具に合う。pass^k は、k 回すべてが成功する見込みで、毎回同じ振る舞いが求められるエージェント（利用者が直に使う物など）に合う。1 回の成功率が 75% なら、3 回すべてが成功する見込みは約 42% である。新しい力を測る評価は、低い通過率から始まる課題を選び、退行を見張る評価は、ほぼ 100% の通過率を保つ。最初の課題は、実際の失敗から取った 20〜50 個の簡単な物で足りる。
 
-出所: Demystifying evals for AI agents（<https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents>）
+<!-- 出所: Demystifying evals for AI agents（<https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents>） -->

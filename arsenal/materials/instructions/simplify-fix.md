@@ -5,4 +5,4 @@
 2. 道具が挙げた指摘の全部について、直した物も直さなかった物も、1 件ずつ、重さと、当たった場所と、直したかどうかを決める。
 3. 直した所を、ファイルごとに、何をどう変えたかで短くまとめる。
 
-出所: A Differential Fuzzing-Based Evaluation of Functional Equivalence in LLM-Generated Code Refactorings（<https://arxiv.org/abs/2602.15761>）、Optimizing the Score, Losing Sight of the Task: Reward Hacking Across Weights, Selection, and Prompts（<https://arxiv.org/abs/2609.25848>）
+<!-- 出所: A Differential Fuzzing-Based Evaluation of Functional Equivalence in LLM-Generated Code Refactorings（<https://arxiv.org/abs/2602.15761>）、Optimizing the Score, Losing Sight of the Task: Reward Hacking Across Weights, Selection, and Prompts（<https://arxiv.org/abs/2609.25848>） -->

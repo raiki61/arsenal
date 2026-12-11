@@ -14,4 +14,4 @@
 
 出さない物: まとまりの中の書き方を直す指摘（名前、重複、入れ子など）と、残す物を直す指摘。どちらも、この観点の外である。
 
-出所: Dead Code Detection On Class Level（<https://teamscale.com/hubfs/26978363/Publications/2014-dead-code-detection-on-class-level.pdf>）
+<!-- 出所: Dead Code Detection On Class Level（<https://teamscale.com/hubfs/26978363/Publications/2014-dead-code-detection-on-class-level.pdf>） -->

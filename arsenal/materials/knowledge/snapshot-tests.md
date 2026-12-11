@@ -2,4 +2,4 @@
 
 スナップショットテストは、前に記録した出力（スナップショット）と今の出力を比べ、違えば落ちる。Jest は、これを UI が意図せず変わらないことを確かめる道具とする。落ちた訳は、意図しない変化か、記録を新しい版に合わせる必要かのどちらかで、テストはその 2 つを区別しない。Jest では、`-u`（`--updateSnapshot`）で、落ちたスナップショットのすべてを今の出力で作り直せる。Jest の文書は、スナップショットを変更と一緒にコミットしてレビューし、落ちたときに原因を調べずに作り直す癖を避けるよう書く。
 
-出所: Jest の Snapshot Testing（<https://jestjs.io/docs/snapshot-testing>）
+<!-- 出所: Jest の Snapshot Testing（<https://jestjs.io/docs/snapshot-testing>） -->

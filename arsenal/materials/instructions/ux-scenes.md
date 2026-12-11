@@ -18,4 +18,4 @@
 6. 操作の後の状態だけでなく、操作の途中と、戻す操作（巻き戻す、止める、選び直す）の後の状態も撮る。状態の表示が操作に追いつかない誤りは、戻した後に出やすいため。
 7. 場面は、用事を確かめるのに要るだけにする。
 
-出所: Understanding SC 2.4.11: Focus Not Obscured (Minimum)（<https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html>）
+<!-- 出所: Understanding SC 2.4.11: Focus Not Obscured (Minimum)（<https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html>） -->

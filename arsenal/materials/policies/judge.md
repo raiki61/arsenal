@@ -30,4 +30,4 @@
 
 - 指摘は、レビューの素材である。素材が何を見て、何を見ていないかを確かめる。見ていないと言っている観点と、どの素材も見ていない観点は、見ていない観点として扱い、その訳も残す。見たうえで観点が当てはまらないと言っている物は、見ていない物ではない。見ていないことを、問題が無いことと読まない。
 
-出所: When AI Agrees Too Much: Manipulating Automated Code Review via Bias Injection（<https://arxiv.org/abs/2603.18740>）
+<!-- 出所: When AI Agrees Too Much: Manipulating Automated Code Review via Bias Injection（<https://arxiv.org/abs/2603.18740>） -->
