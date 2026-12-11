@@ -1,5 +1,5 @@
 // 差分を集めるスクリプト（collect.ts）のテスト。テストはスクリプトの隣に置き、展開でスクリプトと一緒に写る（方式設計書の「置き場と依存の向き」）。
-// ワークフローの答えの例は、このスクリプトのノードを差し替えるので、ここの処理を通らない。
+// ワークフローのフィクスチャは、このスクリプトのノードを差し替えるので、ここの処理を通らない。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,7 +46,7 @@ test("commit した変更、commit していない変更、追跡していない
   for (const line of ["+committed", "+uncommitted", "+new line"]) expect(text).toContain(line);
 });
 
-test("差分は、分かれた所からの物で、分かれた後に基準のブランチへ入った変更は入らない", () => {
+test("差分は、分かれた所からの物で、分かれた後にベースブランチへ入った変更は入らない", () => {
   write("branch.txt", "on branch\n");
   git("add", "-A");
   git("commit", "-qm", "branch");
@@ -60,7 +60,7 @@ test("差分は、分かれた所からの物で、分かれた後に基準の�
   expect(text).not.toContain("on main");
 });
 
-test("リモートの基準のブランチがあれば、手元の古い基準のブランチより先に使う", () => {
+test("リモートのベースブランチがあれば、手元の古いベースブランチより先に使う", () => {
   // リモートが先に進み、作業のブランチはそれに載せ直してあるが、手元の main は古いまま。
   git("checkout", "-q", "main");
   write("upstream.txt", "from others\n");
@@ -92,7 +92,7 @@ test("変更が無いと、レビューする変更が無いと言って失敗�
   expect(r.stderr).toContain("collect: no change: ");
 });
 
-test("Archon が基準のブランチを渡さないと、訳と直し方を言って失敗し、何も返さない", () => {
+test("Archon がベースブランチを渡さないと、訳と直し方を言って失敗し、何も返さない", () => {
   write("new.md", "new line\n");
   const r = collect(repo, "");
   expect(r.code).not.toBe(0);

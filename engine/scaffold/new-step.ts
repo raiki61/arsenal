@@ -1,5 +1,5 @@
 // ステップのひな形を作る。使い方: bun run --cwd dev new-step step-<名前>
-// 作るのは、ステップの定義と、その答えの例の 2 つだけである（置き場は、展開の PLACE）。作った後は、普通のファイルとして人が直す。
+// 作るのは、ステップの定義と、そのフィクスチャの 2 つだけである（置き場は、展開の PLACE）。作った後は、普通のファイルとして人が直す。
 // 中身は、検査の型（engine/lint/rules.ts の stepForm）から作り、ひな形の写しを別に持たない（型を変えたときに直す所を 1 つにするため）。
 // --followup を付けると、続きの問い（開発ルール 3.6）のノードも置く。続きのノードの output_format は、run の物を YAML の参照で引き、1 か所を埋めれば済むようにする（組み立ての仕様の 2 章）。
 // --followup を足した訳と外す条件は、開発ルール 1.4 の例外にある。
@@ -23,7 +23,7 @@ export function newStep(root: string, name: string, followup = false): string[] 
   const [run, ...later] = ai;
   for (const node of later) node.output_format = run?.output_format; // 同じ物を置き、YAML の参照（& と *）にする
   const shared = later.map((node) => `nodes.${form.nodes.indexOf(node)}.output_format`); // 埋めるのは run の 1 か所
-  // 答えの例の形は、Archon の workflow test の fixtures（組み立ての仕様の 6 章）。AI のノードの答えは、型の output_format の仮の値（rules.ts の map）に合う {} にする。
+  // フィクスチャの形は、Archon の workflow test の fixtures（組み立ての仕様の 6 章）。AI のノードの答えは、型の output_format の仮の値（rules.ts の map）に合う {} にする。
   const example = {
     ...Object.fromEntries(ai.map((node) => [node.id, {}])),
     fixture: { expect: "completed", reached: form.nodes.map((node) => node.id), inputs: Object.fromEntries(Object.keys(form.inputs).map((key) => [key, "stub input"])) },

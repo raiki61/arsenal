@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { fields, render, type Span, spans, type Tag } from "./spans";
 
-// テスト用の小さい範囲。つなぐコードが返す形（path のある範囲は部品、無い範囲は部品の間の字）を、手で作る。本物の部品とつなぐコードは使わない。
+// テスト用の小さい範囲。組み立てのコードが返す形（path のある範囲は部品、無い範囲は部品の間の字）を、手で作る。本物の部品と組み立てのコードは使わない。
 // HTML で意味を持つ字（& < > "）は、部品、ステップの字、札の字、色のどれにも入れて、どこも素通しにしないことを確かめる。
 const PARTS: Record<string, { path?: string; text: string }[]> = {
   system: [{ path: "personas/a", text: "# 役\n\nA である。\n" }],
@@ -51,11 +51,11 @@ test("ワークフローが入力に渡す値は、記号の代わりに出し�
   );
 });
 
-test("つなぐコードが返さない欄を指す記号は、止める", () => {
+test("組み立てのコードが返さない欄を指す記号は、止める", () => {
   expect(() => spans("$assemble.output.nothing", "assemble", parts, none)).toThrow("nothing");
 });
 
-test("文が指している、つなぐコードの出力の欄を挙げる", () => {
+test("文が指している、組み立てのコードの出力の欄を挙げる", () => {
   expect(fields("$assemble.output.system と $INPUTS.input と $assemble.output.prompt", "assemble")).toEqual(["system", "prompt"]);
 });
 

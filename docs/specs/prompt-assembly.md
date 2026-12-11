@@ -1,9 +1,9 @@
 # プロンプト組み立ての仕様
 
-- ステータス: 実装済み（つなぐコードは `engine/assemble/assemble.ts`）。ステップとワークフローの配線は、固定した版（`ARCHON_VERSION`）の Archon で、答えの例（`bun run --cwd dev workflow-test`）が確かめる。
+- ステータス: 実装済み（組み立てのコードは `engine/assemble/assemble.ts`）。ステップとワークフローの配線は、固定した版（`ARCHON_VERSION`）の Archon で、フィクスチャ（`bun run --cwd dev workflow-test`）が確かめる。
 - 位置づけ: [方式設計書](../design.md) の 2 章で決めた方式を、ステップを書く人のための決まりとして具体化したもの。方式を選んだ理由は方式設計書にある。
-- 読み手: ワークフロー（`weapons/`）、ステップ（`components/`）、部品（`materials/`）、スクリプト（`scripts/`）、答えの例（`tests/`）を書く人と、つなぐコードを保守する人。
-- 用語: [用語集](../terms.md) にある（ステップ、部品、つなぐコードなど）。Archon は、ワークフロー実行ツールである。
+- 読み手: ワークフロー（`weapons/`）、ステップ（`components/`）、部品（`materials/`）、スクリプト（`scripts/`）、フィクスチャ（`tests/`）を書く人と、組み立てのコードを保守する人。
+- 用語: [用語集](../terms.md) にある（ステップ、部品、組み立てのコードなど）。Archon は、ワークフロー実行ツールである。
 
 ## 1. 目的と境界
 
@@ -56,9 +56,9 @@ nodes:
 - `run` を `context: fresh` にするのは、新しい会話で始めるためである。取り込んだステップの `context: fresh` のノードが、取り込んだ側のワークフローの前のノードの会話を引き継がないことは、実機で確かめた（検証 13）。
 - 続きの問い（開発ルール 3.6）を出すステップは、3 つ目のノード `followup` を置く。`depends_on: [run]`、`context: { resume: run }` で `run` の会話を分岐して続け、`prompt` は `$assemble.output.followup` だけにする。ほかの値（`model`、`allowed_tools`、`systemPrompt`、`output_format` など）は、`run` と同じにする。違うと、要求の頭（道具の定義とシステムプロンプト）が変わり、`run` の会話をプロンプトのキャッシュから読めない（検証 29）。`output_format` は、YAML の参照（`&` と `*`）で 1 つを 2 か所から引く。`assemble` の `with:` と `output_format` に `followup` の欄を足し、`returns:` を `followup` にする。どれも検査が見る。新しいステップなら、`bun run --cwd dev new-step step-<名前> --followup` で、この形のひな形から作れる（`output_format` は参照で置かれ、`run` の 1 か所を埋めれば済む）。
 - `systemPrompt` に入る物、モデルを別名で書いて effort を書かない訳、出力の書き方の文の置き場は、方式設計書の 2.2 の 4 と 7、2.8 にある。
-- ステップの答えの例（Archon の `workflow test` の fixtures）の置き先は、起動スクリプトの仕様の 3 章にある。
+- ステップのフィクスチャ（Archon の `workflow test` の fixtures）の置き先は、起動スクリプトの仕様の 3 章にある。
 
-## 3. つなぐコード
+## 3. 組み立てのコード
 
 - `engine/assemble/assemble.ts` の 1 本である。ステップの `script: assemble` から呼ばれる。
 - `with:` の `system` と `prompt` に書いた部品を、書いた順に後ろへ足し、`{ system, prompt }` の 2 本を JSON で返す。`with:` に `followup`（続きの問い。2 章）があれば、その 1 本も足して返す。部品の間には改行を 1 つ挟む。部品の本文は変えない。
@@ -77,24 +77,24 @@ nodes:
 
 ワークフローに書ける物は、開発ルール 4.2 にある。繰り返し、分岐、並列は、ワークフローに Archon の書き方で書く。例は `weapons/` の実物で、ノードのつながりは、その流れの図（`docs/flows/<名前>.svg`。`bun run --cwd dev fix` で作る）で見る。
 
-- 置き場所は `weapons/<名前>.yaml` とする。AI を呼ばないスクリプト（`script:` で呼ぶ物）は、`scripts/` に置く（`<名前>.ts`。展開で、つなぐコードと同じ所に写るので、`assemble` という名前は使えない）。スクリプトは、ノードの `with:` の値を、環境変数 `INPUTS_<名前>` で受け取る（Archon の文書の `guides/script-nodes.md`）。取り込むステップとスクリプトが無いと、Archon が読み込みで止める（`bun run --cwd dev workflow-test` が失敗する）。
+- 置き場所は `weapons/<名前>.yaml` とする。AI を呼ばないスクリプト（`script:` で呼ぶ物）は、`scripts/` に置く（`<名前>.ts`。展開で、組み立てのコードと同じ所に写るので、`assemble` という名前は使えない）。スクリプトは、ノードの `with:` の値を、環境変数 `INPUTS_<名前>` で受け取る（Archon の文書の `guides/script-nodes.md`）。取り込むステップとスクリプトが無いと、Archon が読み込みで止める（`bun run --cwd dev workflow-test` が失敗する）。
 - `returns:` には、ワークフローの結果として返すノードの id を書く（流れの図では、`returns:` の札へ線が出る段）。無い id を書くと、Archon が読み込みで止める（`bun run --cwd dev workflow-test` が失敗する）。
-- ワークフローの答えの例の置き先は、起動スクリプトの仕様の 3 章にある。書き方は 6 章にある。
+- ワークフローのフィクスチャの置き先は、起動スクリプトの仕様の 3 章にある。書き方は 6 章にある。
 
 ## 6. テスト項目
 
-つなぐコードの自動のテストは、`engine/assemble/assemble.test.ts` が正本である。
+組み立てのコードの自動のテストは、`engine/assemble/assemble.test.ts` が正本である。
 
-ステップとワークフローの配線は、答えの例（`tests/`）を使い、`bun run --cwd dev workflow-test` で確かめる（AI を呼ばない。動かし方は `engine/launch/workflow-test.ts` の頭のコメント）。
+ステップとワークフローの配線は、フィクスチャ（`tests/`）を使い、`bun run --cwd dev workflow-test` で確かめる（AI を呼ばない。動かし方は `engine/launch/workflow-test.ts` の頭のコメント）。
 
-答えの例は、Archon の `workflow test` の fixtures の形で書く（Archon の文書の `reference/cli.md` の「`workflow test`」）。1 つの例が、1 つの `<名前>.stubs.yaml` である。決まったキーの外は、ノードの id ごとの答えの代わりの値になる。
+フィクスチャは、Archon の `workflow test` の fixtures の形で書く（Archon の文書の `reference/cli.md` の「`workflow test`」）。1 つの例が、1 つの `<名前>.stubs.yaml` である。決まったキーの外は、ノードの id ごとの答えの代わりの値になる。
 
 - `<ノードの id>: <値>`: そのノードの出力の代わり。AI のノードには、`output_format` の形の値を書く。取り込んだステップのノードは、`<取り込むノードの id>__assemble`、`<取り込むノードの id>__run` の id で書く（例: `review__run`）。
 - `fixture.expect`: 終わり方。`completed`（既定）、`failed` など。
 - `fixture.reached`: 完了するか、値を差し替えられるはずのノードの id の並び。
 - `fixture.inputs`: ワークフローかステップの `inputs:` に渡す値。ステップの例では `input`。
 - `fixture.resolved-text-contains`: ノードの id ごとに、そのノードに渡る文に入るはずの字。部品の見出しを書くと、部品が AI のノードに届いたかを確かめられる。
-- `exec-code: true`: `script:` のノードを、差し替えずに実際に動かす。ステップの例に書くと、つなぐコードが動き、部品の文が AI のノードの文に入るかまで確かめられる。
+- `exec-code: true`: `script:` のノードを、差し替えずに実際に動かす。ステップの例に書くと、組み立てのコードが動き、部品の文が AI のノードの文に入るかまで確かめられる。
 
 ## 7. 決めていない事項
 

@@ -1,13 +1,13 @@
 // 流れの図の、AI に渡る文の範囲。AI のノードの文（systemPrompt と prompt）の 1 本を、出どころごとの範囲に分け（spans）、範囲ごとに印を付けた HTML にする（render）。
 // 範囲のデータと、その見た目を、別の関数に分けて持つ。文を YAML ごとの字と記号に分ける所（layers）は、範囲に分ける前の段で、単独でも呼べる。配置の道具（elkjs）を読み込まないので、テストから単独で呼べる。
-// 部品の範囲は、つなぐコード（engine/assemble/assemble.ts の parts）が返す物をそのまま受ける。つなぎ方は、ここに写さない。
+// 部品の範囲は、組み立てのコード（engine/assemble/assemble.ts の parts）が返す物をそのまま受ける。つなぎ方は、ここに写さない。
 // 入れた日: 2026-12-10
 // 外す条件: AI に渡る文を出どころごとの範囲に分ける物が要らなくなったとき（ここを読み込む物が無くなったとき）。
 
 // 範囲 1 つ。text を順につなぐと、AI に渡る文（動かすときに入る値は、$ の記号のまま）と一字も違わない。
 export type Span =
   | { from: "material"; path: string; text: string } // 部品。path は、with: に書いた名前（種類/名前）
-  | { from: "join"; text: string } // 部品の間の、つなぐコードが挟んだ字
+  | { from: "join"; text: string } // 部品の間の、組み立てのコードが挟んだ字
   | { from: "step"; text: string } // ステップの YAML が直に書いた字
   | { from: "workflow"; text: string } // ワークフローの YAML が、ステップの入力に渡す値として書いた字
   | { from: "input"; text: string; within: "step" | "workflow" }; // 動かすときに入る値の記号（$<ノードの id>.output など）。within は、その記号を書いた YAML
@@ -25,7 +25,7 @@ const read = (ref: string): Ref => {
   const [, node, path = ""] = ref.match(/^\$([\w-]+)\.output((?:\.[\w-]+)*)$/) ?? [];
   return node === undefined ? { ref } : { ref, node, path: path.split(".").slice(1) };
 };
-// 記号が、ノード node（つなぐコードのノード）の出力の欄を指していれば、その欄の名前。
+// 記号が、ノード node（組み立てのコードのノード）の出力の欄を指していれば、その欄の名前。
 const fieldOf = (at: Ref, node: string) => ("node" in at && at.node === node && at.path.length > 0 ? at.path.join(".") : undefined);
 
 // 文を、書いた YAML ごとの字と、記号に分ける（部品の範囲には、まだ分けない）。記号には、読んだ出どころ（at）を付ける。下の spans と fields と、記号に値の出どころを付ける側が、この切り方を使う。
@@ -52,11 +52,11 @@ function passedLayers(value: string): Layer[] {
   for (const [k, piece] of tokens(value).entries()) if (piece !== "") out.push(k % 2 === 0 ? { from: "workflow", text: piece } : { from: "input", text: piece, within: "workflow", at: read(piece) });
   return out;
 }
-// template が指している、つなぐコードの出力の欄の名前。node は、つなぐノードの id。
+// template が指している、組み立てのコードの出力の欄の名前。node は、つなぐノードの id。
 export const fields = (template: string, node: string): string[] => layers(template, () => undefined).flatMap((layer) => (layer.from === "input" ? (fieldOf(layer.at, node) ?? []) : []));
-// layers の範囲のうち、つなぐコードの出力を指す記号（ステップの文の、$<node>.output.<欄> の記号）を、部品ごとの範囲に替える。node は、つなぐノードの id。
-// parts は、つなぐコードの出力の欄の、部品ごとの範囲（path の無い範囲は、部品の間の字。欄が無ければ undefined）。
-// 壊れた配線を、範囲でそれらしく見せないように、つなぐコードが返さない欄を指す記号では止める。
+// layers の範囲のうち、組み立てのコードの出力を指す記号（ステップの文の、$<node>.output.<欄> の記号）を、部品ごとの範囲に替える。node は、つなぐノードの id。
+// parts は、組み立てのコードの出力の欄の、部品ごとの範囲（path の無い範囲は、部品の間の字。欄が無ければ undefined）。
+// 壊れた配線を、範囲でそれらしく見せないように、組み立てのコードが返さない欄を指す記号では止める。
 export function spans(template: string, node: string, parts: (field: string) => { path?: string; text: string }[] | undefined, passed: (name: string) => string | undefined): Span[] {
   return layers(template, passed).flatMap((layer): Span[] => {
     if (layer.from !== "input") return [layer];
@@ -64,7 +64,7 @@ export function spans(template: string, node: string, parts: (field: string) => 
     const field = span.within === "step" ? fieldOf(at, node) : undefined;
     if (field === undefined) return [span];
     const found = parts(field);
-    if (found === undefined) throw new Error(`${span.text} の欄 ${field} を、つなぐコードが返さない`);
+    if (found === undefined) throw new Error(`${span.text} の欄 ${field} を、組み立てのコードが返さない`);
     return found.map(({ path, text }) => (path === undefined ? { from: "join", text } : { from: "material", path, text }));
   });
 }

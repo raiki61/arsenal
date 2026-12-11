@@ -1,5 +1,5 @@
 # 指摘がささいな物だけの回で、繰り返しを抜け、直すステップの回ごとの出力が札で集まって、集計に届く。
-# 直すステップの 2 つのノード（部品を並べるスクリプトと AI）と差分を集める所だけを差し替え、守る所の確かめ、検査（ゲート。input の true で通る）、集計は実際に動かす。
+# 直すステップの 2 つのノード（部品を並べるスクリプトと AI）と差分を集める所だけを差し替え、守る所の確かめ、検査（合否判定。input の true で通る）、集計は実際に動かす。
 # この確かめでは、繰り返しは 1 回で抜ける（Archon の workflow test は until_bash を動かさない。実行の記録に「'until_bash' is not executed in a dry run」と出る）。止まった訳の決め方は、スクリプトのテストが確かめる。
 collect: { diff_path: /artifacts/collect/change.diff }
 fix__assemble: { system: "stub persona", prompt: "stub assembled prompt" }

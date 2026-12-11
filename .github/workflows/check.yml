@@ -1,6 +1,6 @@
 name: check
 
-# マージ前の検査。ジョブは 3 つ: lint（dev/ の check と test）、workflow-test（答えの例）、ci（結果のまとめ）。
+# マージ前の検査。ジョブは 3 つ: lint（dev/ の check と test）、workflow-test（フィクスチャ）、ci（結果のまとめ）。
 # main に入った後と、手で動かしたときは、other-os（macOS と Windows）も動かす。
 # テストは、手元では全部を実行せず、ここで実行する（理由は docs/rules.md の冒頭）。
 # パスでは絞らない。絞ると、走らなかったときに必須チェックが待ちのまま残り、マージが止まる。
@@ -38,7 +38,7 @@ jobs:
       - run: bun run --cwd dev check
       - run: bun run --cwd dev test
 
-  # 答えの例（tests/）で、ワークフローとステップの配線を、AI を呼ばずに確かめる。
+  # フィクスチャ（tests/）で、ワークフローとステップの配線を、AI を呼ばずに確かめる。
   # AI を呼ばないので、シークレットもプロバイダーの設定も要らない。
   workflow-test:
     # ARCHON_VERSION の linux-arm64 の行の成果物を使うため、arm64 のランナーで動かす。版の付いた名前で固定する。
@@ -60,7 +60,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: bun run --cwd dev workflow-test
 
-  # macOS と Windows で、入れるスクリプトから答えの例までと、コードのテストを動かす。
+  # macOS と Windows で、入れるスクリプトからフィクスチャまでと、コードのテストを動かす。
   # OS ごとの確かめの分け方は、Archon の CI にならう。Archon は、PR では Linux のジョブを動かし、Windows と macOS のジョブは
   # Archon の main と dev のブランチへの push で動かす（PR が、そのジョブの確かめる所か、全部のジョブを壊しうる所を触ったときを除く）:
   # https://github.com/coleam00/Archon/blob/v0.18.0/.github/workflows/test.yml
@@ -87,7 +87,7 @@ jobs:
       # テストが、配置の道具（elkjs）を dev/ から読むので、lint と同じく dev/ の道具を入れる。
       - run: bun install --cwd dev --frozen-lockfile
       - run: bun run --cwd dev test
-      # テストが落ちても、入れる所と答えの例を動かし、どこまで通るかを見る。
+      # テストが落ちても、入れる所とフィクスチャを動かし、どこまで通るかを見る。
       - name: Archon を入れる
         if: ${{ !cancelled() }}
         run: bun engine/launch/install-archon.ts

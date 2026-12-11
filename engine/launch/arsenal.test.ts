@@ -60,7 +60,7 @@ async function launch(args: string[], extra: Record<string, string> = {}) {
   return { stdout, stderr, code, pick };
 }
 
-test("Archon のホームだけが専用フォルダを指し、呼び出し元の環境変数は、設定フォルダと認証を含めて、そのまま渡る", async () => {
+test("Archon のホームだけが arsenal 専用の場所を指し、呼び出し元の環境変数は、設定フォルダと認証を含めて、そのまま渡る", async () => {
   const r = await launch(["status"], { CLAUDE_CONFIG_DIR: "/elsewhere", ARCHON_HOME: "/callers", ANTHROPIC_API_KEY: "k", HTTPS_PROXY: "http://p" });
   expect(r.pick("ARCHON_HOME=")).toEqual([join(home, ".arsenal/archon-home")]);
   expect(r.pick("CLAUDE_CONFIG_DIR=")).toEqual(["/elsewhere"]);
