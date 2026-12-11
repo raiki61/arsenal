@@ -9,7 +9,7 @@
     .eye { font-size: 10.5px; font-weight: 700; letter-spacing: 2px; fill: #2563eb; }
     .h { font-size: 16px; font-weight: 700; fill: #0f172a; }
     .b { font-size: 13.5px; fill: #334155; }
-    .m { font-size: 12.5px; fill: #64748b; }
+    .m { font-size: 12.5px; fill: #475569; }
     .path { font-family: ui-monospace,'SF Mono',Menlo,monospace; font-size: 12px; fill: #1e40af; }
     .chip { fill: #eff6ff; }
     .line { stroke: #94a3b8; stroke-width: 1.5; fill: none; marker-end: url(#ar); }
@@ -19,35 +19,35 @@
   <text class="eye" x="24" y="32" style="fill:#4f46e5">BUILDING BLOCKS</text>
 
   <rect class="card" x="24" y="48" width="340" height="84" rx="14"/>
-  <rect x="24" y="48" width="340" height="5" rx="2.5" fill="#2563eb"/>
+  <path d="M38 48H350" stroke="#2563eb" stroke-width="4" stroke-linecap="round"/>
   <text class="eye" x="40" y="76">WORKFLOW</text>
   <rect class="chip" x="200" y="63" width="80" height="20" rx="6"/><text class="path" x="208" y="77">weapons/</text>
   <text class="h" x="40" y="100">ワークフロー</text>
   <text class="b" x="40" y="120">名前 1 つで起動する作業の単位</text>
 
   <rect class="card" x="384" y="48" width="152" height="84" rx="14"/>
-  <rect x="384" y="48" width="152" height="5" rx="2.5" fill="#2563eb"/>
+  <path d="M398 48H522" stroke="#2563eb" stroke-width="4" stroke-linecap="round"/>
   <text class="eye" x="400" y="76">TESTS</text>
   <rect class="chip" x="456" y="63" width="62" height="20" rx="6"/><text class="path" x="464" y="77">tests/</text>
   <text class="h" x="400" y="100">答えの例</text>
   <text class="m" x="400" y="120">AI 無しで確かめる</text>
 
   <rect class="card" x="24" y="186" width="340" height="84" rx="14"/>
-  <rect x="24" y="186" width="340" height="5" rx="2.5" fill="#2563eb"/>
+  <path d="M38 186H350" stroke="#2563eb" stroke-width="4" stroke-linecap="round"/>
   <text class="eye" x="40" y="214">STEP</text>
   <rect class="chip" x="200" y="201" width="104" height="20" rx="6"/><text class="path" x="208" y="215">components/</text>
   <text class="h" x="40" y="238">ステップ</text>
   <text class="b" x="40" y="258">部品を並べて、AI に 1 回仕事をさせる</text>
 
   <rect class="card" x="384" y="186" width="152" height="84" rx="14"/>
-  <rect x="384" y="186" width="152" height="5" rx="2.5" fill="#2563eb"/>
+  <path d="M398 186H522" stroke="#2563eb" stroke-width="4" stroke-linecap="round"/>
   <text class="eye" x="400" y="214">SCRIPT</text>
   <rect class="chip" x="466" y="201" width="66" height="20" rx="6"/><text class="path" x="471" y="215">scripts/</text>
   <text class="h" x="400" y="238">スクリプト</text>
   <text class="m" x="400" y="258">AI を呼ばない処理</text>
 
   <rect class="card" x="24" y="324" width="512" height="76" rx="14"/>
-  <rect x="24" y="324" width="512" height="5" rx="2.5" fill="#2563eb"/>
+  <path d="M38 324H522" stroke="#2563eb" stroke-width="4" stroke-linecap="round"/>
   <text class="eye" x="40" y="352">MATERIALS</text>
   <rect class="chip" x="200" y="339" width="94" height="20" rx="6"/><text class="path" x="208" y="353">materials/</text>
   <text class="h" x="40" y="380">部品</text>

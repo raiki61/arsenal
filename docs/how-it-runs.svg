@@ -1,70 +1,62 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 430" width="560" height="430" role="img" aria-labelledby="t" font-family="Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 618" width="400" height="618" role="img" aria-labelledby="t" font-family="Inter,'Noto Sans JP','Hiragino Sans',system-ui,sans-serif">
   <title id="t">頼んでから結果が返るまで。1 会話で頼む、2 arsenal が起動する、3 Archon がワークフローを動かし、ステップごとに AI が仕事をする、4 結果が会話に返る。質問で止まったら、会話で答えると続きが動く。</title>
   <defs>
     <marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#94a3b8"/></marker>
+    <marker id="ar-q" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0.5 L7,4 L0,7.5 z" fill="#4f46e5"/></marker>
     <filter id="lift" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.08"/></filter>
   </defs>
   <style>
     .card { fill: #ffffff; stroke: #e2e8f0; filter: url(#lift); }
-    .eye { font-size: 10.5px; font-weight: 700; letter-spacing: 2px; }
-    .h { font-size: 16px; font-weight: 700; fill: #0f172a; }
-    .b { font-size: 13.5px; fill: #334155; }
-    .m { font-size: 12.5px; fill: #64748b; }
+    .eye { font-size: 11px; font-weight: 700; letter-spacing: 2px; }
+    .h { font-size: 17px; font-weight: 700; fill: #0f172a; }
+    .b { font-size: 15px; fill: #334155; }
+    .m { font-size: 14px; fill: #475569; }
     .num { fill: #4f46e5; }
     .num-t { font-size: 12px; font-weight: 700; fill: #ffffff; }
     .line { stroke: #94a3b8; stroke-width: 1.5; fill: none; marker-end: url(#ar); }
-    .back { stroke: #4f46e5; stroke-dasharray: 5 4; marker-end: none; }
+    .back { stroke: #4f46e5; stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; marker-end: url(#ar-q); }
+    .chip { fill: #ede9fe; }
+    .chip-t { font-size: 14px; fill: #5b21b6; }
   </style>
-  <rect width="560" height="430" rx="16" fill="#f8fafc"/>
-  <text class="eye" x="24" y="32" fill="#4f46e5">HOW IT RUNS</text>
+  <rect width="400" height="618" rx="16" fill="#f8fafc"/>
+  <text class="eye" x="40" y="30" fill="#4f46e5">HOW IT RUNS</text>
 
-  <!-- 1 -->
-  <rect class="card" x="24" y="48" width="230" height="150" rx="14"/>
-  <rect x="24" y="48" width="230" height="5" rx="2.5" fill="#6b7280"/>
-  <circle class="num" cx="46" cy="80" r="12"/><text class="num-t" x="42" y="84">1</text>
-  <text class="eye" x="66" y="84" fill="#6b7280">CLAUDE CODE</text>
-  <text class="h" x="40" y="114">会話で頼む</text>
-  <rect x="40" y="128" width="198" height="50" rx="10" fill="#f1f5f9"/>
-  <text class="b" x="52" y="148">「arsenal で、この変更を</text>
-  <text class="b" x="52" y="168">レビューして」</text>
+  <rect class="card" x="40" y="46" width="344" height="104" rx="14"/>
+  <path d="M54 46H370" stroke="#6b7280" stroke-width="4" stroke-linecap="round"/>
+  <circle class="num" cx="64" cy="74" r="12"/><text class="num-t" x="60" y="78">1</text>
+  <text class="eye" x="84" y="78" fill="#4b5563">CLAUDE CODE</text>
+  <text class="h" x="56" y="106">会話で頼む</text>
+  <text class="b" x="56" y="134">「arsenal で、この変更をレビューして」</text>
 
-  <!-- 2 -->
-  <rect class="card" x="306" y="48" width="230" height="150" rx="14"/>
-  <rect x="306" y="48" width="230" height="5" rx="2.5" fill="#ea580c"/>
-  <circle class="num" cx="328" cy="80" r="12"/><text class="num-t" x="324" y="84">2</text>
-  <text class="eye" x="348" y="84" fill="#c2410c">ARSENAL</text>
-  <text class="h" x="322" y="114">起動する</text>
-  <text class="b" x="322" y="142">入口のスキルが、</text>
-  <text class="b" x="322" y="162">ワークフローを 1 つ選んで</text>
-  <text class="b" x="322" y="182">Archon に渡す</text>
+  <path class="line" d="M212 152V176"/>
 
-  <!-- 3 -->
-  <rect class="card" x="306" y="236" width="230" height="170" rx="14"/>
-  <rect x="306" y="236" width="230" height="5" rx="2.5" fill="#059669"/>
-  <circle class="num" cx="328" cy="268" r="12"/><text class="num-t" x="324" y="272">3</text>
-  <text class="eye" x="348" y="272" fill="#047857">ARCHON</text>
-  <text class="h" x="322" y="302">ステップを順に動かす</text>
-  <rect x="322" y="316" width="198" height="24" rx="12" fill="#ede9fe"/>
-  <text class="m" x="336" y="332" fill="#5b21b6" style="fill:#5b21b6">AI · ステップ 1</text>
-  <rect x="322" y="346" width="198" height="24" rx="12" fill="#ede9fe"/>
-  <text class="m" x="336" y="362" style="fill:#5b21b6">AI · ステップ 2</text>
-  <rect x="322" y="376" width="198" height="24" rx="12" fill="#f1f5f9"/>
-  <text class="m" x="336" y="392">…</text>
+  <rect class="card" x="40" y="178" width="344" height="104" rx="14"/>
+  <path d="M54 178H370" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/>
+  <circle class="num" cx="64" cy="206" r="12"/><text class="num-t" x="60" y="210">2</text>
+  <text class="eye" x="84" y="210" fill="#c2410c">ARSENAL</text>
+  <text class="h" x="56" y="238">起動する</text>
+  <text class="b" x="56" y="266">ワークフローを Archon に渡す</text>
 
-  <!-- 4 -->
-  <rect class="card" x="24" y="236" width="230" height="170" rx="14"/>
-  <rect x="24" y="236" width="230" height="5" rx="2.5" fill="#6b7280"/>
-  <circle class="num" cx="46" cy="268" r="12"/><text class="num-t" x="42" y="272">4</text>
-  <text class="eye" x="66" y="272" fill="#6b7280">CLAUDE CODE</text>
-  <text class="h" x="40" y="302">結果が会話に返る</text>
-  <text class="b" x="40" y="330">例: 指摘を原因ごとに</text>
-  <text class="b" x="40" y="350">まとめた物</text>
-  <text class="m" x="40" y="384">取り込むかは、人が決める</text>
+  <path class="line" d="M212 284V308"/>
 
-  <path class="line" d="M256 123H302"/>
-  <path class="line" d="M421 200V232"/>
-  <path class="line" d="M304 330H258"/>
-  <path class="line back" d="M306 250C280 250 280 210 160 210 L160 200"/>
-  <rect x="150" y="203" width="150" height="22" rx="11" fill="#eef2ff"/>
-  <text class="m" x="160" y="218" style="fill:#4338ca">質問 → 会話で答えて続く</text>
+  <rect class="card" x="40" y="310" width="344" height="152" rx="14"/>
+  <path d="M54 310H370" stroke="#059669" stroke-width="4" stroke-linecap="round"/>
+  <circle class="num" cx="64" cy="338" r="12"/><text class="num-t" x="60" y="342">3</text>
+  <text class="eye" x="84" y="342" fill="#047857">ARCHON</text>
+  <text class="h" x="56" y="370">ステップを順に動かす</text>
+  <rect class="chip" x="56" y="384" width="118" height="28" rx="14"/><text class="chip-t" x="70" y="403">AI · ステップ</text>
+  <rect class="chip" x="182" y="384" width="118" height="28" rx="14"/><text class="chip-t" x="196" y="403">AI · ステップ</text>
+  <rect x="308" y="384" width="56" height="28" rx="14" fill="#f1f5f9"/><text class="chip-t" x="326" y="403" style="fill:#475569">…</text>
+  <text class="m" x="56" y="442" style="fill:#4338ca">質問で止まったら、会話で答えると続く</text>
+
+  <path class="back" d="M40 436H22V98H36"/>
+
+  <path class="line" d="M212 464V488"/>
+
+  <rect class="card" x="40" y="490" width="344" height="110" rx="14"/>
+  <path d="M54 490H370" stroke="#6b7280" stroke-width="4" stroke-linecap="round"/>
+  <circle class="num" cx="64" cy="518" r="12"/><text class="num-t" x="60" y="522">4</text>
+  <text class="eye" x="84" y="522" fill="#4b5563">CLAUDE CODE</text>
+  <text class="h" x="56" y="550">結果が会話に返る</text>
+  <text class="b" x="56" y="578">例: 指摘を原因ごとにまとめた物</text>
 </svg>

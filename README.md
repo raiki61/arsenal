@@ -38,7 +38,7 @@ Claude Code の会話で「arsenal で、〜して」と頼むと、次のワー
       "label": "block",
       "cause": "The change writes a general judgment rule into the config header …",
       "fixes": [{ "kind": "zero", "how": "Delete the header bullets that state …" }],
-      "findings": [{ "lens": "review", "finding": { "path": "aliases.yaml", "problem": "…" } }, { "lens": "defects", "finding": { "path": "aliases.yaml", "problem": "…" } }]
+      "findings": [{ "lens": "review", "finding": { "problem": "…" } }, "…"]
     }
   ],
   "dropped": ["…"]
