@@ -1,0 +1,15 @@
+# 組み立てのコードを実際に動かし、方針、知識、手順の部品の文が AI のノードのプロンプトに届く。届いたかの確かめは、手順の中の抜き書きの上限の文で代表させる。AI のノードだけを差し替える。
+# 上限の値（種類ごとに 6 つ、1 つ 20 字以上）は、抜き書きを取り直して照合するスクリプトにもあり、そちらはスクリプトのテストが同じ値で確かめる。片方を変えたら、両方とこの例を直す。
+run:
+  classes:
+    - id: c1
+      excerpts: [{ id: x1, url: "https://example.org/doc", excerpt: "stub excerpt of twenty characters or more" }]
+      rows:
+        - { kind: product, name: stub, version: "", layer: architecture, practice: "stub practice", sources: [x1], found: true }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input" }
+  resolved-text-contains:
+    run: "抜き書きは、種類ごとに 6 つまで、1 つ 20 字以上にする。"
+exec-code: true

@@ -1,0 +1,54 @@
+# ステップ「仕組みを書き出す」。変更が作る仕組みを 1 つずつ、それが補う前提と一緒に書き、変更の目的と手段を書き分ける。読むだけで、ファイルは書き換えない。
+name: step-world-lines
+description: One step that reads a change and names each mechanism it builds with the premise the mechanism compensates for, and the purpose of the change apart from its means. Reads only.
+inputs:
+  input:
+    { description: "The purpose of the change (the path of a document stating it, or empty when there is none) and the path of a file holding the change as a unified diff, each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/outliner]
+      prompt: [instructions/world-lines]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    # 前のノードの会話を引き継がせない（方式設計書の 2.2 の 6）。
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@outline"
+    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の 2.8）。
+    allowed_tools: [Read, Grep, Glob]
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # 文の欄は 1 行に縛る（開発ルール 2.2）。
+    output_format:
+      type: object
+      properties:
+        purpose: { type: string, pattern: "^[^\\n]*$", description: "What the change is for, in one English sentence on one line, with every means taken out. Empty when nothing can be said." }
+        means:
+          type: array
+          description: "Each means the change chose, one item each, copied as the change or the purpose document words it."
+          items: { type: string, pattern: "^[^\\n]*$" }
+        mechanisms:
+          type: array
+          description: "Each mechanism the change builds, in the order of the change. Empty only when none can be named."
+          items:
+            type: object
+            properties:
+              mechanism: { type: string, pattern: "^[^\\n]*$", description: "The mechanism, in one English sentence on one line." }
+              premise: { type: string, pattern: "^[^\\n]*$", description: "What breaks without it, in one English sentence on one line: 'needed because Y does not have Z'." }
+            required: [mechanism, premise]
+        none_reason: { type: string, pattern: "^[^\\n]*$", description: "Why no mechanism can be named, in one English line. Empty when mechanisms is not empty." }
+      required: [purpose, means, mechanisms, none_reason]

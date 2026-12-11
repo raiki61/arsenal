@@ -1,0 +1,309 @@
+# ワークフロー「世の中の解き方と比べる」。変更が作る仕組みごとに、依存、同じ種類の製品、標準がその種類の問題をどう解いているかを探し、変更の解き方と層ごとに比べる。対象のリポジトリは読むだけで、書き換えない。
+# 入力は作業ツリーの変更と、目的の文書のパスだけで、単独で起動できる（開発ルール 3.4）。外へ出す操作はしない（開発ルール 3.5）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
+# 守る性質は 2 つで、どちらも AI の申告でなく、形とスクリプトで守る。何をどこで守るかと、外へ出る物の一覧の正本は、方式設計書の 5.3 で、各スクリプトの約束は、その頭のコメントにある。
+#   - 解き方を前提にしない言い直し（restate の繰り返し）。
+#   - 根拠の抜き書きの取り直しと照合（recheck と pair）。
+# 問題の種類の数は実行まで分からないので、探すと比べるは、種類ごとに分けず、1 つのステップが全部の種類を受け持つ（開発ルール 3.3。Archon の include: と fan_out: の組は、フィクスチャで確かめられない。Archon の文書 reference/cli.md）。
+# 言い直しの繰り返しは loop_group で書き、中でステップを include: する（開発ルール 3.4）。前の回の差し戻しの訳と、決まった行は、$LOOP_PREV でスクリプトが受け継ぐ（渡る形は、検証 34）。
+# 移す元は、探すと比べるにも、機械の確かめで差し戻す繰り返しを持つ。ここでは持たず、確かめに合わない物は、直さずに訳を付けて返す（探すの訳は pair-rows の notes、比べるの訳は tally-world の invalid）。実物で返らない物が出たら、繰り返しを足す。
+name: compare-world
+description: >-
+  Compares the way the change on the current branch solves its problems with how the world solves them:
+  names each mechanism the change builds, restates it as a problem class without the change's own means (checked by a script and by a second model),
+  searches the web for how its dependencies, products of the same kind and standards solve that class, fetches every cited page again to check the excerpts word for word,
+  and compares the change's means with each of them at the layer they speak to (who does what, what crosses a boundary, how one part works inside).
+  Use it when asked to compare a change with how others solve the same problem with arsenal (for example 「arsenal で、この変更を世の中の解き方と比べて」), or when compare-world is named.
+
+  Changes no file, but sends search queries and page fetches to outside services: the restated problem classes and queries, and the names, versions and ecosystems of the target's dependencies; the repository and the diff are not given to the searcher (the full list is in docs/design.md 5.3).
+  Returns, as JSON, every place where the change differs from the world (which mechanism, against what, the world's practice, a challenge to the change, and the sources),
+  the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons.
+  Run it with --no-worktree or --from <branch>.
+  Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
+  taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
+# 目的は任意にする（変更のレビューと同じ頼み方）。無ければ、仕組みを書き出すステップが差分から目的を書き、目的の文書が無かったことを結果に残す。
+inputs:
+  purpose:
+    default: ""
+    description: "Absolute path of a document that states the purpose of the change, such as the pull request description or the plan. Empty when there is none."
+returns: tally
+nodes:
+  - id: collect
+    script: collect
+    runtime: bun
+    output_format:
+      type: object
+      properties:
+        diff_path: { type: string, description: "Absolute path of the file holding the change as a unified diff. The file starts with lines that say what it covers." }
+      required: [diff_path]
+
+  # 目的の文書を決める。変更の目的は対象の文書からは読めないので、渡された物だけを見る（fallback は空）。渡された文書が読めなければ、AI を呼ぶ前に失敗する。
+  - id: pick-purpose
+    script: pick-purpose
+    runtime: bun
+    with: { given: $INPUTS.purpose, fallback: "" }
+    output_format: { type: object, properties: { path: { type: string } }, required: [path] }
+
+  - id: outline
+    # 言い直す段と分ける訳: 外へ出る検索語を書く役（言い直す役）に、対象を読むツールを渡さないため（方式設計書の「設計の考え方」の 3 の最小の権限と、5.3）。言い直す役は、ここが書いた行だけを読む。
+    include: step-world-lines
+    depends_on: [collect, pick-purpose]
+    with:
+      input: |
+        ## 目的
+        $pick-purpose.output.path
+
+        ## 変更
+        $collect.output
+
+  - id: list-deps
+    script: list-deps
+    runtime: bun
+    output_format:
+      type: object
+      properties:
+        deps:
+          type: array
+          items:
+            type: object
+            properties: { name: { type: string }, version: { type: string }, ecosystem: { type: string } }
+            required: [name, version, ecosystem]
+        notes: { type: array, items: { type: string } }
+      required: [deps, notes]
+
+  - id: mark-names
+    # 仕組みの行に番号を付け、言い直す役と確かめるスクリプトに渡す値にする。そのため、書き出す段には、文の欄を 1 行で返させる（開発ルール 2.2）。
+    script: mark-names
+    runtime: bun
+    depends_on: [outline]
+    with: { outline: $outline.output }
+    output_format:
+      type: object
+      properties:
+        lines: { type: array, items: { type: object, properties: { n: { type: integer }, where: { type: string }, text: { type: string } }, required: [n, where, text] } }
+        purpose: { type: string }
+        means: { type: array, items: { type: string } }
+        own_names: { type: array, items: { type: string } }
+        means_words:
+          type: array
+          items: { type: object, properties: { word: { type: string }, kind: { type: string, enum: [id, ja] } }, required: [word, kind] }
+      required: [lines, purpose, means, own_names, means_words]
+
+  - id: restate
+    depends_on: [mark-names, list-deps]
+    loop_group:
+      # 3 回は、移す元の上限である。最後の回でも重い問題が残った行は、結果の missing に訳と一緒に返り、軽い問題だけの行は、印を付けて比べに進む。
+      max_iterations: 3
+      on_exhausted: complete
+      fresh_context: true
+      until_bash: 'done=$check.output.done; [ "$done" = true ]'
+      nodes:
+        - id: restated
+          include: step-world-restate
+          with:
+            input: |
+              ## 依頼の行
+              $mark-names.output.lines
+
+              ## 目的
+              $mark-names.output.purpose
+
+              ## 手段
+              $mark-names.output.means
+
+              ## 依存
+              $list-deps.output.deps
+
+              ## 前の答えを差し戻した訳
+              $LOOP_PREV.check.output.rejection
+        - id: leak
+          # 言い直した段とは別の会話と別のモデル（別名の定義）で、先入観なしに確かめさせる（開発ルール 3.1 の 2）。check-restate の照合は、識別子の形の語と、漢字かカタカナが 4 字以上続く手段の語しか見られないので、普通の言葉の漏れをここで見る。
+          include: step-world-leak
+          depends_on: [restated]
+          with:
+            input: |
+              ## 言い直し
+              $restated.output
+        - id: check
+          # 言い直す段には行の番号で返させ、照合はここでする（開発ルール 5.2）。
+          script: check-restate
+          runtime: bun
+          depends_on: [restated, leak]
+          with: { restated: $restated.output, leak: $leak.output, names: $mark-names.output, deps: $list-deps.output, prev: $LOOP_PREV.check.output }
+          output_format:
+            type: object
+            properties:
+              done: { type: boolean }
+              round: { type: integer }
+              clean: { type: object }
+              soft: { type: object }
+              accepted:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    n: { type: integer }
+                    where: { type: string }
+                    problem: { type: string }
+                    activity: { type: string }
+                    proposed: { type: string }
+                    arises_from: { type: integer }
+                    queries: { type: array, items: { type: string } }
+                    deps: { type: array, items: { type: string } }
+                    unchecked: { type: array, items: { type: string } }
+                  required: [n, where, problem, activity, proposed, arises_from, queries, deps, unchecked]
+              missing: { type: array, items: { type: object, properties: { n: { type: integer }, why: { type: string } }, required: [n, why] } }
+              rejection: { type: array, items: { type: string } }
+            required: [done, round, clean, soft, accepted, missing, rejection]
+
+  - id: group
+    script: group-classes
+    runtime: bun
+    depends_on: [restate]
+    with: { restated: $restate.output, deps: $list-deps.output }
+    output_format:
+      type: object
+      properties:
+        search:
+          type: array
+          items:
+            type: object
+            properties:
+              { id: { type: string }, problem: { type: string }, activity: { type: string }, queries: { type: array, items: { type: string } }, deps: { type: array, items: { type: object } } }
+            required: [id, problem, activity, queries, deps]
+        classes: { type: array, items: { type: object, properties: { id: { type: string }, members: { type: array, items: { type: object } } }, required: [id, members] } }
+      required: [search, classes]
+
+  - id: search
+    # 外へ出る物の一覧は、方式設計書の 5.3 にある。
+    include: step-world-search
+    depends_on: [group]
+    with:
+      input: |
+        ## 問題の種類
+        $group.output.search
+
+  - id: recheck
+    # 探す段の抜き書きを、同じ URL から取り直して照合する。AI の取得の道具は本文を要約して返すので、AI の見た字は原文の記録にならないため。
+    # 抜き書きの数（種類ごとに 6 つ）と長さ（20 字以上）は、探す手順の部品と、このスクリプトの 2 か所にある。値は、手順の部品のほうはステップの例が、スクリプトのほうはスクリプトのテストが、同じ値で確かめる。
+    # 取り直しの宛先は、探す役が引いた URL で、問い合わせは使う人の機械から出る（方式設計書の 5.3）。
+    script: recheck-excerpts
+    runtime: bun
+    depends_on: [search]
+    # 取り直しは 1 つ 30 秒で切る（recheck-excerpts.ts の pageText）。全部の URL を並べて取るので、ノード全体の上限は、それより長くしておく。
+    timeout: 300000
+    with: { found: $search.output }
+    output_format:
+      type: object
+      properties:
+        status:
+          type: object
+          additionalProperties: { type: object, properties: { state: { type: string, enum: [kept, dropped, unchecked] }, why: { type: string } }, required: [state, why] }
+      required: [status]
+
+  - id: pair
+    script: pair-rows
+    runtime: bun
+    depends_on: [group, search, recheck]
+    with: { classes: $group.output, found: $search.output, checked: $recheck.output }
+    output_format:
+      type: object
+      properties:
+        classes:
+          {
+            type: array,
+            items:
+              {
+                type: object,
+                properties: { id: { type: string }, members: { type: array, items: { type: object } }, rows: { type: array, items: { type: object } }, missing: { type: string } },
+                required: [id, members, rows, missing],
+              },
+          }
+        compare:
+          {
+            type: array,
+            items:
+              {
+                type: object,
+                properties: { id: { type: string }, problem: { type: string }, members: { type: array, items: { type: object } }, rows: { type: array, items: { type: object } } },
+                required: [id, problem, members, rows],
+              },
+          }
+        notes: { type: array, items: { type: string } }
+      required: [classes, compare, notes]
+
+  - id: compare
+    # 探す段と分ける訳: 外へ出る問い合わせをする役（探す役）に、依頼の手段を見せないため（方式設計書の 5.3）。比べる役には、相手の行を、抜き書きを外し、照合の結果を basis（web か knowledge）にして渡す。
+    # 組の漏れと判定の当てはまり（比べる物が無いときだけ none）は、後の tally-world が確かめる（開発ルール 5.2）。
+    include: step-world-compare
+    depends_on: [pair]
+    with:
+      input: |
+        ## 問題の種類と、比べる行
+        $pair.output.compare
+
+  - id: tally
+    script: tally-world
+    runtime: bun
+    depends_on: [pick-purpose, mark-names, list-deps, restate, recheck, pair, compare]
+    with:
+      purpose: $pick-purpose.output.path
+      paired: $pair.output
+      compared: $compare.output
+      names: $mark-names.output
+      restated: $restate.output
+      checked: $recheck.output
+      deps: $list-deps.output
+    output_format:
+      type: object
+      properties:
+        purpose: { type: string, description: "The purpose of the change as the step that named the mechanisms wrote it." }
+        purpose_read: { type: boolean, description: "false when no purpose document was given; the purpose was then taken from the diff." }
+        differs:
+          type: array
+          description: "Every pair where the change's means differs from a counterpart's practice."
+          items:
+            type: object
+            properties:
+              n: { type: integer, description: "The number of the request line (mechanism)." }
+              mechanism: { type: string, description: "The mechanism the change builds, with the premise it compensates for." }
+              level: { type: string, enum: [line, origin], description: "line, or origin when the line is compared in the class of the line whose means gives rise to its problem." }
+              class: { type: string }
+              against:
+                { type: object, properties: { kind: { type: string, enum: [dependency, product, standard] }, name: { type: string }, version: { type: string } }, required: [kind, name, version] }
+              layer: { type: string, enum: [architecture, contract, implementation] }
+              practice: { type: string }
+              challenge: { type: string }
+              why: { type: string }
+              basis: { type: string, enum: [web, knowledge], description: "web when an excerpt was confirmed by fetching the page again; knowledge otherwise." }
+              sources: { type: array, items: { type: string } }
+            required: [n, mechanism, level, class, against, layer, practice, challenge, why, basis, sources]
+        same: { type: integer }
+        same_by:
+          type: object
+          description: "The same pairs by the basis of the counterpart row: web (an excerpt was confirmed by fetching the page again) or knowledge."
+          properties: { web: { type: integer }, knowledge: { type: integer } }
+          required: [web, knowledge]
+        none: { type: integer }
+        none_by:
+          type: object
+          description: "The none pairs by reason: no_means (the line chose no means), not_found (the counterpart was not found), untouched (a line compared in the class of the line its problem arises from, and the counterpart does not touch that problem)."
+          properties: { no_means: { type: integer }, not_found: { type: integer }, untouched: { type: integer } }
+          required: [no_means, not_found, untouched]
+        missing: { type: array, items: { type: object, properties: { n: { type: integer }, why: { type: string } }, required: [n, why] } }
+        invalid:
+          type: array
+          items: { type: object, properties: { class: { type: string }, row: { type: string }, n: { type: integer }, why: { type: string } }, required: [class, row, n, why] }
+        unchecked: { type: array, items: { type: object, properties: { n: { type: integer }, problems: { type: array, items: { type: string } } }, required: [n, problems] } }
+        excerpts:
+          type: object
+          properties:
+            kept: { type: integer }
+            dropped: { type: integer }
+            unchecked: { type: integer }
+            reasons:
+              type: array
+              description: "Every excerpt that was not kept, as class/excerpt id, with its state and why."
+              items: { type: object, properties: { excerpt: { type: string }, state: { type: string, enum: [dropped, unchecked] }, why: { type: string } }, required: [excerpt, state, why] }
+          required: [kept, dropped, unchecked, reasons]
+        notes: { type: array, items: { type: string } }
+      required: [purpose, purpose_read, differs, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes]

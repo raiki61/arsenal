@@ -1,0 +1,21 @@
+# 言い直しが対象の名前を残したまま回が尽きると、比べに進まず、種類にまとめる所で、行ごとの訳を付けて失敗する。外へ出る検索語に、対象の名前を乗せないため。
+# 言い直しの確かめと、種類へのまとめは実際に動かす。
+collect: { diff_path: /artifacts/collect/change.diff }
+pick-purpose: { path: "" }
+outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+outline__run: { purpose: "stub purpose", means: [], mechanisms: [{ mechanism: "Builds retry_queue.ts.", premise: "stub premise" }], none_reason: "" }
+list-deps: { deps: [], notes: [] }
+mark-names:
+  lines: [{ n: 1, where: "mechanism 1", text: "Builds retry_queue.ts. Premise: stub premise" }]
+  purpose: "stub purpose"
+  means: []
+  own_names: [retry_queue.ts]
+  means_words: []
+restated__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+restated__run: { classes: [{ n: 1, problem: "How to build retry_queue.ts.", activity: "queueing", proposed: "", arises_from: 0, queries: ["retry_queue.ts"], deps: [] }] }
+leak__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+leak__run: { items: [{ n: 1, presupposes: false, why: "" }] }
+fixture:
+  expect: failed
+  fail-node: group
+exec-code: true

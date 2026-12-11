@@ -1,0 +1,114 @@
+// 比べた結果をまとめるスクリプト（tally-world.ts）のテスト。組ごとの確かめ（同じファイルの verdicts）も、ここから確かめる。
+import { expect, test } from "bun:test";
+import { join } from "node:path";
+
+const r = (id: string, found = true) => ({
+  id,
+  kind: "product",
+  name: `n${id}`,
+  version: "",
+  layer: "architecture",
+  practice: `practice ${id}`,
+  found,
+  basis: "web",
+  sources: [{ url: `https://e.example.org/${id}` }],
+});
+const paired = [
+  { id: "c1", members: [{ n: 1, proposed: "a queue", level: "line" }], rows: [r("R1"), r("R2", false), r("R3")], missing: "" },
+  { id: "c2", members: [{ n: 2, proposed: "x", level: "line" }], rows: [], missing: "the searcher returned nothing for this class" },
+];
+const item = (row: string, verdict: string, challenge = "") => ({ class: "c1", row, n: 1, verdict, challenge, why: "w" });
+const names = { lines: [1, 2].map((n) => ({ n, text: `mechanism text ${n}` })), purpose: "p" };
+const restated = {
+  missing: [{ n: 3, why: "restate gave up after round 3" }],
+  accepted: [
+    { n: 1, unchecked: [] },
+    { n: 2, unchecked: ["soft"] },
+  ],
+};
+const checked = { status: { "c1/x1": { state: "kept", why: "" }, "c1/x2": { state: "dropped", why: "the fetch answered 404" }, "c1/x3": { state: "unchecked", why: "over the cap of 6 excerpts" } } };
+function run(items: object[], pairs: object[] = paired) {
+  const env = {
+    PATH: process.env.PATH ?? "",
+    INPUTS_PAIRED: JSON.stringify({ classes: pairs, notes: ["b"] }),
+    INPUTS_COMPARED: JSON.stringify({ items }),
+    INPUTS_NAMES: JSON.stringify(names),
+    INPUTS_RESTATED: JSON.stringify(restated),
+    INPUTS_CHECKED: JSON.stringify(checked),
+    INPUTS_DEPS: JSON.stringify({ deps: [], notes: ["a"] }),
+  };
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "tally-world.ts")], { env });
+  return { code: child.exitCode, out: child.exitCode === 0 ? JSON.parse(child.stdout.toString()) : null, stderr: child.stderr.toString() };
+}
+
+test("違う組を、仕組み、相手、世の中の解き方、問い直し、出どころと一緒に返し、同じと比べる物が無いを数え、返らなかった物を黙って落とさない", () => {
+  const { out } = run([item("R1", "differs", "The request does X; nR1 does Y. Choose Y unless Z."), item("R2", "none"), item("R3", "same")]);
+  expect(out.differs).toEqual([
+    {
+      n: 1,
+      mechanism: "mechanism text 1",
+      level: "line",
+      class: "c1",
+      against: { kind: "product", name: "nR1", version: "" },
+      layer: "architecture",
+      challenge: "The request does X; nR1 does Y. Choose Y unless Z.",
+      why: "w",
+      practice: "practice R1",
+      basis: "web",
+      sources: ["https://e.example.org/R1"],
+    },
+  ]);
+  expect([out.same, out.none]).toEqual([1, 1]);
+  expect(out.none_by).toEqual({ no_means: 0, not_found: 1, untouched: 0 });
+  expect(out.missing).toEqual([
+    { n: 3, why: "restate gave up after round 3" },
+    { n: 2, why: "class c2: the searcher returned nothing for this class" },
+  ]);
+  expect(out.unchecked).toEqual([{ n: 2, problems: ["soft"] }]);
+  expect(out.excerpts).toEqual({
+    kept: 1,
+    dropped: 1,
+    unchecked: 1,
+    reasons: [
+      { excerpt: "c1/x2", state: "dropped", why: "the fetch answered 404" },
+      { excerpt: "c1/x3", state: "unchecked", why: "over the cap of 6 excerpts" },
+    ],
+  });
+  expect(out.notes).toEqual(["a", "b"]);
+  expect([out.purpose, out.purpose_read]).toEqual(["p", false]);
+});
+
+test("答えの無い組、2 つある組、当てはまらない判定、短い問い直しは、直さずに invalid に訳を付けて返し、合う組だけを数える", () => {
+  const short = run([item("R1", "differs", "short"), item("R2", "none")]).out;
+  expect(short.invalid.map((i: { row: string; why: string }) => [i.row, i.why])).toEqual([
+    ["R1", "differs without a challenge of 20 characters"],
+    ["R3", "no entry"],
+  ]);
+  expect([short.differs, short.none]).toEqual([[], 1]);
+  const twice = run([item("R1", "same"), item("R2", "same"), item("R3", "same"), item("R3", "same")]).out;
+  expect(twice.invalid.map((i: { row: string; why: string }) => [i.row, i.why])).toEqual([
+    ["R2", "verdict same does not fit (none when the line has no means or the row found nothing)"],
+    ["R3", "more than one entry"],
+  ]);
+  expect(twice.same).toBe(1);
+  expect(twice.same_by).toEqual({ web: 1, knowledge: 0 });
+  const stray = run([item("R1", "same"), item("R2", "none"), item("R3", "same"), { ...item("R9", "same") }]).out;
+  expect(stray.invalid).toEqual([{ class: "c1", row: "R9", n: 1, why: "answers no pair" }]);
+});
+
+test("別の行の手段から生まれる問題の行（origin）は、見つけた相手にも none を許し、ふつうの行は許さない", () => {
+  const members = [
+    { n: 1, proposed: "a queue", level: "line" },
+    { n: 2, proposed: "tests for it", level: "origin" },
+  ];
+  const out = run([item("R1", "none"), { ...item("R1", "none"), n: 2 }], [{ id: "c1", members, rows: [r("R1")], missing: "" }]).out;
+  expect(out.invalid).toEqual([{ class: "c1", row: "R1", n: 1, why: "verdict none does not fit (the line has means and the row found something)" }]);
+  expect(out.none).toBe(1);
+  expect(out.none_by).toEqual({ no_means: 0, not_found: 0, untouched: 1 });
+});
+
+test("比べた組が 1 つも無ければ、組ごとの訳を付けて失敗する", () => {
+  const r2 = run([]);
+  expect(r2.code).not.toBe(0);
+  expect(r2.stderr).toContain("tally-world: no pair of a request line and a counterpart was compared: c1/R1/line 1: no entry");
+});
