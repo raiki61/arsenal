@@ -411,7 +411,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **`workflow logs` の `provider_event` の `event` の欄**: ツールの呼び出しは `tool_call`（`toolCallId`、`name`、`rawInput`）、失敗は `tool_call_update`（`status: failed`、`output`）、発言は `agent_message_chunk`（`text`）、サブエージェントは `subtask`（`status` が `started`・`running`・`completed`、`parentToolCallId`、`running` に `lastToolName`、`completed` に `summary`）、Archon の注意は `warning`（`code`、`message`）だった。構造化した答えは、`name` が `StructuredOutput` の呼び出しの `rawInput` に入る。
 - **サブエージェントの返事は、記録に 2 度入った**。頼んだ AI の発言（`agent_message_chunk`）と、`subtask` の `completed` の `summary` に、同じ字で入る。
 - **答えを 2 度出した AI のノードがあった**（`simplify__run`。PR #61 の前のワークフロー）。`workflow get` の出力は、後の答えと同じだった。
-- **組み直した `prompt` は、5 本の実行の 29 か所のすべてで、会話の記録の最初の発言と一致した**（末尾の改行の違いを除く）。組み直しに使ったのは、今の定義の YAML と、`workflow get` の、部品をつなぐノードの出力と前のノードの出力と `metadata.inputs` である。
+- **組み直した `prompt` は、5 本の実行の 29 か所のすべてで、会話の記録の最初の発言と一致した**（末尾の改行の違いを除く）。組み直しに使ったのは、その時点の定義の YAML と、`workflow get` の、部品をつなぐノードの出力と前のノードの出力と `metadata.inputs` である。
 
 ## 検証 32: 入口のスキルの説明を最初の段落だけにしても、頼み方で選ばれ、細かい事は本文から読まれるか
 

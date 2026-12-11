@@ -4,7 +4,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "check": "cd .. && biome check --error-on-warnings . && tsc && rumdl check --deny-config-warnings . && bun engine/lint/rules.ts && bun engine/figure/figure.ts --check && bun engine/entry/entry.ts --check",
+    "check": "cd .. && biome check --error-on-warnings . && tsc && rumdl check --deny-config-warnings . && textlint --rules-base-directory dev/node_modules '**/*.md' && bun engine/lint/rules.ts && bun engine/figure/figure.ts --check && bun engine/entry/entry.ts --check",
     "fix": "cd .. && bun engine/entry/entry.ts ; rumdl check --fix --deny-config-warnings . ; biome check --write . ; bun engine/figure/figure.ts",
     "new-step": "cd .. && bun engine/scaffold/new-step.ts",
     "test": "cd .. && bun test",
@@ -12,9 +12,12 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
+    "@textlint-ja/textlint-rule-no-synonyms": "1.3.0",
     "@types/bun": "1.4.5",
     "elkjs": "0.12.2",
     "rumdl": "0.3.11",
+    "sudachi-synonyms-dictionary": "20.0.1",
+    "textlint": "16.1.4",
     "typescript": "7.0.2"
   }
 }
