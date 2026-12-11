@@ -69,21 +69,35 @@ const pending = (n: Step, t: number) => {
 };
 // 一覧の行に出す、出来事の 1 行。行を変えない出来事は null
 export const summary = (n: Step, it: Item): string | null => {
-  if (it.k === "say") return "message";
-  if (it.k === "system" || it.k === "prompt") return `received its ${it.k}`;
-  if (it.k === "ask") return `→ sub-agent ${sub(n, it.id).num}`;
-  if (it.k === "skill") return `→ skill ${it.name}`;
-  if (it.k === "reply") return `← reply ${sub(n, it.id).num}`;
-  if (it.k === "answer") return count(it.value) || "answer"; // 並びの数があれば数だけ
-  if (it.k === "tool") return `${typeof it.who === "string" ? "" : `${sub(n, it.who.sub).num} `}tool ${it.name}`;
-  if (it.k === "wait") {
-    const who = pending(n, it.t);
-    return who.length === 0 ? waiting(who) : `${waiting(who)} ${who.map((a) => a.num).join(", ")}`;
+  switch (it.k) {
+    case "say":
+      return "message";
+    case "system":
+    case "prompt":
+      return `received its ${it.k}`;
+    case "ask":
+      return `→ sub-agent ${sub(n, it.id).num}`;
+    case "skill":
+      return `→ skill ${it.name}`;
+    case "reply":
+      return `← reply ${sub(n, it.id).num}`;
+    case "answer":
+      return count(it.value) || "answer"; // 並びの数があれば数だけ
+    case "tool":
+      return `${typeof it.who === "string" ? "" : `${sub(n, it.who.sub).num} `}tool ${it.name}`;
+    case "wait": {
+      const who = pending(n, it.t);
+      return who.length === 0 ? waiting(who) : `${waiting(who)} ${who.map((a) => a.num).join(", ")}`;
+    }
+    case "out":
+      return "output";
+    case "error":
+      return "failed";
+    case "skipped":
+      return "skipped";
+    default:
+      return null;
   }
-  if (it.k === "out") return "output";
-  if (it.k === "error") return "failed";
-  if (it.k === "skipped") return "skipped";
-  return null;
 };
 // 記録の無い間の頭の字。who は、返事を待っているサブエージェント（居なければ、記録が無いだけ）
 export const waiting = (who: Agent[]) => (who.length === 0 ? "no log entries" : "waiting for");

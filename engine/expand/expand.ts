@@ -94,9 +94,9 @@ export function expand(repo: string, parent: string): string {
       rmSync(tmp, { recursive: true, force: true });
     }
   }
-  for (const entry of readdirSync(parent)) {
+  const removeStale = (entry: string) => {
     const stat = statSync(join(parent, entry), { throwIfNoEntry: false }); // 別の起動が、同時に消していることがある
-    if (entry === name || stat === undefined || now.getTime() - stat.mtimeMs <= KEEP_MS) continue;
+    if (entry === name || stat === undefined || now.getTime() - stat.mtimeMs <= KEEP_MS) return;
     try {
       const trash = aside("del");
       renameSync(join(parent, entry), trash);
@@ -104,6 +104,7 @@ export function expand(repo: string, parent: string): string {
     } catch (error) {
       if (!gone(error)) console.error(`expand: cannot remove ${join(parent, entry)}: ${error instanceof Error ? error.message : String(error)}`);
     }
-  }
+  };
+  for (const entry of readdirSync(parent)) removeStale(entry);
   return target;
 }
