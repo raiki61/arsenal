@@ -1,4 +1,4 @@
-# 組み立てのコードを実際に動かし、知識と手順の部品の文が AI のノードのプロンプトに届く。見出しの確かめは、2 つ目の手順で代表させる。AI のノードだけを差し替える。
+# 組み立てのコードを実際に動かし、知識と手順の部品の文が AI のノードのプロンプトに届く。見出しの確かめは、2 つ目の部品（手順）で代表させる。AI のノードだけを差し替える。
 run: { classes: [{ n: 1, problem: "stub problem", activity: "stub activity", proposed: "stub means", arises_from: 0, queries: ["stub query"], deps: [] }] }
 fixture:
   expect: completed

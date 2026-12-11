@@ -1,7 +1,9 @@
 // 対象のリポジトリの直の依存の名前と版を、追跡しているマニフェスト（package.json、pyproject.toml の [project] の dependencies、go.mod の require）から取る。対象のリポジトリの作業ツリーで動く。
-// 依存は、外の検索に名前と版が出るので、次の物を外し、外した数を notes に書く: 版がローカル、VCS、workspace、別名（npm:）の形の物、追跡しているマニフェスト自身の名前の物、go.mod で置き換えた（replace）物と、間接の（// indirect）物。
+// 依存は、外の検索に名前と版が出るので、次の物を外し、外した数を notes に書く: 版がローカル、VCS、workspace、別名（npm:）の形の物、追跡しているマニフェスト自身の名前の物、go.mod で置き換えた（replace）物。
+// go.mod の間接の（// indirect）物は、読まない（数えない）。
 // 私的な登録所から入れた依存は、版が普通の形なので見分けられず、外さない。マニフェストが 1 つも無いときと、pyproject.toml から 1 つも読めないときも、訳を notes に書く。
 import { readFileSync } from "node:fs";
+import { git, repoRoot } from "./tree-hash";
 
 type Dep = { name: string; version: string; ecosystem: string };
 const KEYS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
@@ -20,8 +22,8 @@ const go = (text: string): Dep[] =>
 const read = (file: string, text: string): Dep[] => (file.endsWith("package.json") ? npm(text) : file.endsWith("pyproject.toml") ? python(text) : go(text));
 const ownName = (file: string, text: string): string | undefined =>
   file.endsWith("package.json") ? JSON.parse(text).name : /^name\s*=\s*"([^"]+)"|^module\s+(\S+)/m.exec(text)?.find((m, i) => i > 0 && m);
-process.chdir(Bun.spawnSync(["git", "rev-parse", "--show-toplevel"]).stdout.toString().trim()); // ls-files は今いるフォルダの下しか見ないので、根に移る
-const tracked = Bun.spawnSync(["git", "ls-files", "--", "package.json", "*/package.json", "pyproject.toml", "*/pyproject.toml", "go.mod", "*/go.mod"]).stdout.toString().split("\n").filter(Boolean);
+process.chdir(repoRoot()); // ls-files は今いるフォルダの下しか見ないので、根に移る
+const tracked = git(["ls-files", "--", "package.json", "*/package.json", "pyproject.toml", "*/pyproject.toml", "go.mod", "*/go.mod"]).toString().split("\n").filter(Boolean);
 const texts = tracked.map((file) => [file, readFileSync(file, "utf8")] as const);
 const all = texts.flatMap(([file, text]) => read(file, text));
 const own = texts.flatMap(([file, text]) => [ownName(file, text), ...(file.endsWith("go.mod") ? replaced(text) : [])]);

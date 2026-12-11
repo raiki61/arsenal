@@ -26,16 +26,16 @@ const restated = {
     { n: 2, unchecked: ["soft"] },
   ],
 };
-const checked = { status: { "c1/x1": { state: "kept" }, "c1/x2": { state: "dropped" }, "c1/x3": { state: "unchecked" } }, offline: false };
+const checked = { status: { "c1/x1": { state: "kept", why: "" }, "c1/x2": { state: "dropped", why: "the fetch answered 404" }, "c1/x3": { state: "unchecked", why: "over the cap of 6 excerpts" } } };
 function run(items: object[], pairs: object[] = paired) {
   const env = {
     PATH: process.env.PATH ?? "",
-    INPUTS_PAIRED: JSON.stringify(pairs),
+    INPUTS_PAIRED: JSON.stringify({ classes: pairs, notes: ["b"] }),
     INPUTS_COMPARED: JSON.stringify({ items }),
     INPUTS_NAMES: JSON.stringify(names),
     INPUTS_RESTATED: JSON.stringify(restated),
     INPUTS_CHECKED: JSON.stringify(checked),
-    INPUTS_NOTES: JSON.stringify([["a"], [], ["b"]]),
+    INPUTS_DEPS: JSON.stringify({ deps: [], notes: ["a"] }),
   };
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "tally-world.ts")], { env });
   return { code: child.exitCode, out: child.exitCode === 0 ? JSON.parse(child.stdout.toString()) : null, stderr: child.stderr.toString() };
@@ -65,7 +65,15 @@ test("違う組を、仕組み、相手、世の中の解き方、問い直し�
     { n: 2, why: "class c2: the searcher returned nothing for this class" },
   ]);
   expect(out.unchecked).toEqual([{ n: 2, problems: ["soft"] }]);
-  expect(out.excerpts).toEqual({ kept: 1, dropped: 1, unchecked: 1, offline: false });
+  expect(out.excerpts).toEqual({
+    kept: 1,
+    dropped: 1,
+    unchecked: 1,
+    reasons: [
+      { excerpt: "c1/x2", state: "dropped", why: "the fetch answered 404" },
+      { excerpt: "c1/x3", state: "unchecked", why: "over the cap of 6 excerpts" },
+    ],
+  });
   expect(out.notes).toEqual(["a", "b"]);
   expect([out.purpose, out.purpose_read]).toEqual(["p", false]);
 });

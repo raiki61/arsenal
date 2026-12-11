@@ -61,3 +61,10 @@ test("版がローカル、VCS、workspace の形の依存と、追跡してい�
   expect(out.deps.map((d: { name: string }) => d.name)).toEqual(["hono"]);
   expect(out.notes).toEqual(["4 local, VCS, aliased, replaced or own dependencies are left out."]);
 });
+
+test("git が失敗したら（リポジトリの外）、マニフェストが無いと読まずに失敗する", () => {
+  rmSync(join(repo, ".git"), { recursive: true });
+  const r = run();
+  expect(r.code).not.toBe(0);
+  expect(r.stderr).toContain("git rev-parse");
+});

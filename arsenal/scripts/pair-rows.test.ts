@@ -15,7 +15,7 @@ const found = {
         { id: "x1", url: "https://a.example.org/1", excerpt: "kept text" },
         { id: "x2", url: "https://a.example.org/2", excerpt: "dropped text" },
       ],
-      rows: [row({ sources: ["x1", "x2"] }), row({ kind: "standard", sources: ["x2"] })],
+      rows: [row({ sources: ["x1", "x2"] }), row({ kind: "standard", sources: ["x2", "x9"] })],
     },
   ],
 };
@@ -40,7 +40,7 @@ test("照合に残った抜き書きだけを出どころにし、出どころ�
   ]);
 });
 
-test("探す役が答えなかった種類は、訳を付けて比べに渡さず、依存と製品の行が無いことを notes に残す", () => {
+test("探す役が答えなかった種類は、訳を付けて比べに渡さず、依存と製品の行が無いことと、抜き書きに無い出どころの id を notes に残す", () => {
   const out = run();
   expect(out.classes[1].missing).toBe("the searcher returned nothing for this class");
   found.classes.push({ id: "c2", excerpts: [], rows: [] });
@@ -48,5 +48,5 @@ test("探す役が答えなかった種類は、訳を付けて比べに渡さ�
   found.classes.pop();
   expect(out.compare.map((c: { id: string }) => c.id)).toEqual(["c1"]);
   expect(JSON.stringify(out.compare)).not.toContain("https://");
-  expect(out.notes).toEqual(["c1: no row for the dependency hono"]);
+  expect(out.notes).toEqual(['c1/R2: sources ["x9"] name no excerpt', "c1: no row for the dependency hono"]);
 });

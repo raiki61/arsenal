@@ -31,14 +31,13 @@ test("同じ問題の行を 1 つの種類にし、探す役には手段を渡�
   expect(out.classes[0].members.map((m: { n: number }) => m.n)).toEqual([1, 2]);
 });
 
-test("別の行の手段から生まれる問題の行は、その行の種類にも、元の水準の行として入る。合わなくなった名指しは外して訳を残す", () => {
-  const { out } = run([row(1, "a"), row(2, "b", { arises_from: 1 }), row(3, "c", { arises_from: 4 })]);
+test("別の行の手段から生まれる問題の行は、その行の種類にも、level を origin にして入る", () => {
+  const { out } = run([row(1, "a"), row(2, "b", { arises_from: 1 }), row(3, "c")]);
   expect(out.classes[0].members).toEqual([
     { n: 1, where: "mechanism 1", proposed: "means 1", level: "line", arises_from: 0 },
     { n: 2, where: "mechanism 2", proposed: "means 2", level: "origin", arises_from: 1, problem: "b" },
   ]);
-  expect(out.classes[1].members[0].level).toBe("line");
-  expect(out.notes).toEqual(["line 3: arises_from 4 does not fit that line's accepted answer (none, no means, or naming line 3 back); compared on its own"]);
+  expect(out.classes[1].members).toEqual([{ n: 2, where: "mechanism 2", proposed: "means 2", level: "line", arises_from: 1 }]);
 });
 
 test("言い直しで決まった行が 1 つも無ければ、行ごとの訳を付けて失敗する", () => {

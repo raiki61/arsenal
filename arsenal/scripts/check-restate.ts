@@ -2,12 +2,13 @@
 // 受け取る物: 依頼の行と対象の名前と手段の語（INPUTS_NAMES）、依存の一覧（INPUTS_DEPS）。問題の重い軽いは、下の problems が決める。
 // 問題の無い行は、その回の答えで決まり、後の回では差し替えない（clean）。軽い問題だけの行は、直近の答えを残す（soft）。どの回の後でも、その時点の結果を返す:
 //   accepted は、決まった行と、軽い問題だけの答えがどれかの回にあった行（直近のその答えと、残った問題を unchecked に）。missing は、どの回にも重い問題の無い答えが無かった行。done は、全部の行が決まったとき。
-// rejection は、差し戻した訳の全部（前の回の分を含む）である。
-import { identifiers, meansIn, namesIn } from "./names";
+//   違う回で決まった行どうしで、名指した元の行（arises_from）が accepted の中で合わなくなったら、名指しを 0 にし、その訳を unchecked に足す。
+// rejection は、差し戻した訳の全部（前の回の分を含む）である。依頼の行の番号に当たらない答えも、訳にする。
+import { identifiers, type MeansWord, meansIn, namesIn } from "./names";
 
 type Restated = { n: number; problem: string; activity: string; proposed: string; arises_from: number; queries: string[]; deps: string[] };
 type Problem = { msg: string; soft: boolean };
-type Names = { lines: { n: number; where: string; text: string }[]; own_names: string[]; means_words: string[] };
+type Names = { lines: { n: number; where: string; text: string }[]; own_names: string[]; means_words: MeansWord[] };
 type Dep = { name: string; version: string; ecosystem: string };
 const blank = (s: unknown) => typeof s !== "string" || s.trim() === "";
 // fields: 1 行の答えの欄を見る。
@@ -18,8 +19,12 @@ function fields(c: Restated, own: string[], names: Names, deps: Dep[], add: (n: 
     const found = namesIn(text, own);
     if (found.length) add(c.n, `${key} has names of the target ${JSON.stringify(found)}`);
     const words = meansIn(text, names.means_words);
-    const kana = words.every((w) => !/[A-Za-z0-9]/.test(w));
-    if (words.length) add(c.n, `${key} has words of the means ${JSON.stringify(words)}`, kana);
+    if (words.length)
+      add(
+        c.n,
+        `${key} has words of the means ${JSON.stringify(words.map((w) => w.word))}`,
+        words.every((w) => w.kind === "ja"),
+      );
   }
   const stray = c.deps.filter((d) => !deps.some((dep) => dep.name.toLowerCase() === d.toLowerCase()));
   if (stray.length) add(c.n, `deps ${JSON.stringify(stray)} are not in the dependency list`);
@@ -33,42 +38,47 @@ function problems(classes: Restated[], names: Names, deps: Dep[]) {
   const third = new Set(deps.flatMap((d) => [d.name, d.version, ...identifiers(d.name)]).map((x) => x.toLowerCase())); // 依存の名前と版は、世の中の物の名前で、対象の名前でない
   const own = names.own_names.filter((name) => !third.has(name.toLowerCase()));
   const rows = new Map<number, Restated>();
-  for (const c of classes.filter((c) => Number.isInteger(c.n) && c.n >= 1 && c.n <= count)) {
+  const stray = classes.filter((c) => !names.lines.some((l) => l.n === c.n)).map((c) => `an entry names line ${JSON.stringify(c.n)}, which is not a request line (1 to ${count})`);
+  for (const c of classes.filter((c) => names.lines.some((l) => l.n === c.n))) {
     if (rows.has(c.n)) add(c.n, "a second entry for the same line");
     rows.set(c.n, rows.get(c.n) ?? c);
     fields(c, own, names, deps, add);
   }
   for (const { n } of names.lines) if (!rows.has(n)) add(n, "no entry (give one entry for every request line)");
   origins(rows, count, add);
-  return { byN, rows };
+  return { byN, rows, stray };
 }
 // origins: 言い直した行が、問題の生まれる元に名指した行（arises_from）を確かめる。
 // 名指せるのは、自分の手段を持つ別の行で、名指し返していない行だけである。名指しの無い行は 0 にする。
+// misfit: 名指しが、rows の中の元の行の答えに合わない訳（合えば空）。同じ回の答えにも、回をまたいで決まった行にも使う。
+function misfit(c: Restated, rows: Map<number, Restated>): string {
+  const origin = rows.get(c.arises_from);
+  if (origin === undefined) return `arises_from names line ${c.arises_from}, which has no entry`;
+  if (blank(origin.proposed)) return `arises_from names line ${c.arises_from}, which proposes no means`;
+  return origin.arises_from === c.n ? `arises_from names line ${c.arises_from}, whose arises_from names line ${c.n} back (one of the two must be 0)` : "";
+}
 function origins(rows: Map<number, Restated>, count: number, add: (n: number, msg: string) => void) {
   for (const [n, c] of rows) {
     const from = c.arises_from;
     if (!Number.isInteger(from) || from < 0 || from > count || from === n) add(n, `arises_from must be 0 or the number of another line, 1 to ${count}`);
-    if (!Number.isInteger(from) || from < 1 || from > count || from === n) continue;
-    const origin = rows.get(from);
-    if (origin === undefined) add(n, `arises_from names line ${from}, which has no entry`);
-    else if (blank(origin.proposed)) add(n, `arises_from names line ${from}, which proposes no means`);
-    else if (origin.arises_from === n) add(n, `arises_from names line ${from}, whose arises_from names line ${n} back (one of the two must be 0)`);
+    else if (from > 0 && misfit(c, rows)) add(n, misfit(c, rows));
   }
 }
 
 type Soft = { c: Restated; problems: string[] };
 type State = { round: number; clean: Record<string, Restated>; soft: Record<string, Soft>; rejection: string[] };
-const read = (name: string) => JSON.parse(process.env[name] || "null");
-const restated: { classes: Restated[] } = read("INPUTS_RESTATED") ?? fail("INPUTS_RESTATED is not set.");
-const leak: { items: { n: number; presupposes: boolean; why: string }[] } = read("INPUTS_LEAK") ?? fail("INPUTS_LEAK is not set.");
-const names: Names = read("INPUTS_NAMES") ?? fail("INPUTS_NAMES is not set.");
-const deps: Dep[] = (read("INPUTS_DEPS") ?? fail("INPUTS_DEPS is not set.")).deps;
-const prev: State = read("INPUTS_PREV") ?? { round: 0, clean: {}, soft: {}, rejection: [] };
+const read = (name: string) => JSON.parse(process.env[name] || "null") ?? fail(`${name} is not set.`);
+const restated: { classes: Restated[] } = read("INPUTS_RESTATED");
+const leak: { items: { n: number; presupposes: boolean; why: string }[] } = read("INPUTS_LEAK");
+const names: Names = read("INPUTS_NAMES");
+const deps: Dep[] = read("INPUTS_DEPS").deps;
+// 最初の回は、前の回の出力が無い（空の字が渡る）。2 回目からは、前の回の出力の JSON が渡る（検証 34）。
+const prev: State = JSON.parse(process.env.INPUTS_PREV || "null") ?? { round: 0, clean: {}, soft: {}, rejection: [] };
 function fail(why: string): never {
   throw new Error(`check-restate: ${why}`);
 }
 const round = prev.round + 1;
-const { byN, rows } = problems(restated.classes, names, deps);
+const { byN, rows, stray } = problems(restated.classes, names, deps);
 const hard = (n: number) => (byN.get(n) ?? []).some((p) => !p.soft);
 const add = (n: number, msg: string) => byN.set(n, [...(byN.get(n) ?? []), { msg: `line ${n}: ${msg}`, soft: true }]);
 for (const { n } of names.lines.filter((l) => rows.has(l.n) && !hard(l.n))) {
@@ -83,8 +93,15 @@ for (const { n } of names.lines.filter((l) => !clean[l.n] && rows.has(l.n) && !h
   if (msgs(n).length === 0) clean[n] = rows.get(n) as Restated;
   else soft[n] = { c: rows.get(n) as Restated, problems: msgs(n) };
 }
-const accepted = names.lines.flatMap(({ n, where }) => (clean[n] ? [{ ...clean[n], where, unchecked: [] }] : soft[n] ? [{ ...soft[n].c, where, unchecked: soft[n].problems }] : []));
-const missing = names.lines.filter(({ n }) => !clean[n] && !soft[n]).map(({ n }) => ({ n, why: `restate gave up after round ${round}: ${msgs(n).join(" / ")}` }));
-const rejection = [...prev.rejection, ...names.lines.filter(({ n }) => !clean[n]).flatMap(({ n }) => msgs(n).map((m) => `round ${round}: ${m}`))];
+const settled = new Map(names.lines.flatMap(({ n }) => (clean[n] ? [[n, clean[n]] as const] : soft[n] ? [[n, soft[n].c] as const] : [])));
+const unlink = (c: Restated) => (c.arises_from > 0 && misfit(c, settled) ? `line ${c.n}: ${misfit(c, settled)} among the accepted answers; compared on its own` : "");
+const accept = (c: Restated, where: string, problems: string[]) => (unlink(c) ? { ...c, arises_from: 0, where, unchecked: [...problems, unlink(c)] } : { ...c, where, unchecked: problems });
+const accepted = names.lines.flatMap(({ n, where }) => {
+  const c = settled.get(n);
+  return c ? [accept(c, where, soft[n] && !clean[n] ? soft[n].problems : [])] : [];
+});
+const missing = names.lines.filter(({ n }) => !settled.has(n)).map(({ n }) => ({ n, why: `restate gave up after round ${round}: ${msgs(n).join(" / ")}` }));
+const now = [...stray, ...names.lines.filter(({ n }) => !clean[n]).flatMap(({ n }) => msgs(n))];
+const rejection = [...prev.rejection, ...now.map((m) => `round ${round}: ${m}`)];
 // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
 process.stdout.write(JSON.stringify({ done: names.lines.every(({ n }) => clean[n]), round, clean, soft, accepted, missing, rejection }));

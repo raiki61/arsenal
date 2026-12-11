@@ -1,6 +1,7 @@
 // 問題の種類（INPUTS_CLASSES の classes）ごとに、比べる相手の行を組む: 見つかった相手の行（INPUTS_FOUND）に R1 から番号を付け、照合（INPUTS_CHECKED）に残った抜き書きだけを出どころに残す。
 // 見つかった行で出どころが残った物は web、ほかは knowledge の印を付ける。INPUTS_FOUND に答えの無い種類と、行を 1 つも返さなかった種類は、missing に訳を書く。
-// 返す物: classes（出どころの URL と抜き書きを持つ全部）、compare（同じ物から、種類の id、問題、依頼の行、行の欄だけを残し、出どころを除いた物）、notes（依存か製品の行が無い種類）。
+// 返す物: classes（出どころの URL と抜き書きを持つ全部）、compare（同じ物から、種類の id、問題、依頼の行、行の欄だけを残し、出どころを除いた物）、
+//   notes（依存か製品の行が無い種類と、抜き書きに無い id を出どころに挙げた行）。
 type Row = { kind: string; name: string; version: string; layer: string; practice: string; sources: string[]; found: boolean };
 type Found = { id: string; excerpts: { id: string; url: string; excerpt: string }[]; rows: Row[] };
 const read = (name: string) => JSON.parse(process.env[name] || "null") ?? fail(`${name} is not set.`);
@@ -15,6 +16,8 @@ const paired = classes.map((c) => {
   const f = found.find((x) => x.id === c.id);
   if (!f || f.rows.length === 0) return { ...c, rows: [], missing: f ? "the searcher returned no row for this class" : "the searcher returned nothing for this class" };
   const rows = f.rows.map((w, i) => {
+    const dangling = w.sources.filter((id) => !f.excerpts.some((x) => x.id === id));
+    if (dangling.length) notes.push(`${c.id}/R${i + 1}: sources ${JSON.stringify(dangling)} name no excerpt`);
     const kept = [...new Set(w.sources)].filter((id) => status[`${c.id}/${id}`]?.state === "kept");
     const sources = f.excerpts.filter((x) => kept.includes(x.id)).map(({ url, excerpt }) => ({ url, excerpt }));
     return { id: `R${i + 1}`, ...w, sources, basis: w.found && sources.length ? "web" : "knowledge" };

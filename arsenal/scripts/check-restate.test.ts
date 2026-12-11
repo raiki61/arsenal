@@ -3,7 +3,14 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 
 const lines = [1, 2].map((n) => ({ n, where: `mechanism ${n}`, text: `line ${n}` }));
-const names = { lines, own_names: ["retry_queue.ts", "hono"], means_words: ["retryQueue", "再送キュー方式"] };
+const names = {
+  lines,
+  own_names: ["retry_queue.ts", "hono"],
+  means_words: [
+    { word: "retryQueue", kind: "id" },
+    { word: "再送キュー方式", kind: "ja" },
+  ],
+};
 const deps = { deps: [{ name: "hono", version: "4.0.0", ecosystem: "npm" }], notes: [] };
 const line = (n: number, over: object = {}) => ({ n, problem: `need ${n}`, activity: "work", proposed: `means ${n}`, arises_from: 0, queries: [`how to ${n}`], deps: [], ...over });
 const yes = (n: number[]) => ({ items: n.map((i) => ({ n: i, presupposes: false, why: "" })) });
@@ -68,4 +75,14 @@ test("前の回で軽い問題だけだった行は、後の回に重い問題�
   const mutual = run([line(1, { arises_from: 2 }), line(2, { arises_from: 1 })], yes([1, 2]));
   expect(mutual.missing[0].why).toContain("whose arises_from names line 1 back");
   expect(run([line(1, { arises_from: 5 }), line(2)], yes([1, 2])).missing[0].why).toContain("arises_from must be 0 or the number of another line");
+});
+
+test("番号に当たらない答えと、1 から 3 でない検索語の数は差し戻す。前の回に決まった行どうしの合わない名指しは、0 にして訳を残す", () => {
+  const out = run([line(1, { queries: [] }), line(2), line(7)], yes([1, 2]));
+  expect(out.rejection).toEqual(["round 1: an entry names line 7, which is not a request line (1 to 2)", "round 1: line 1: queries must be 1 to 3 strings"]);
+  const first = run([line(1), line(2, { queries: ["retry_queue.ts design"] })], yes([1, 2]));
+  const second = run([line(1, { problem: "uses retryQueue" }), line(2, { arises_from: 1, proposed: "" })], yes([1, 2]), JSON.stringify(first));
+  expect(second.accepted[1]).toMatchObject({ n: 2, arises_from: 1 });
+  const third = run([line(1), line(2, { arises_from: 1 })], yes([1, 2]), JSON.stringify({ ...first, clean: { 1: line(1, { proposed: "" }) } }));
+  expect(third.accepted[1]).toMatchObject({ n: 2, arises_from: 0, unchecked: ["line 2: arises_from names line 1, which proposes no means among the accepted answers; compared on its own"] });
 });

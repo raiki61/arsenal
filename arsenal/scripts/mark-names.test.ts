@@ -22,7 +22,7 @@ function run(outline: unknown) {
 const outline = (mechanisms: { mechanism: string; premise: string }[]) => ({
   purpose: "p",
 
-  means: ["a retryQueue in src/retry_queue.ts", "再送キュー方式"],
+  means: ["a retryQueue in src/retry_queue.ts, answering HTTP 200 on 4.0.0", "再送キュー方式"],
   mechanisms,
   none_reason: "",
 });
@@ -33,11 +33,23 @@ test("仕組みに番号を付けて依頼の行にし、行の中の識別子�
   expect(out.lines).toEqual([{ n: 1, where: "mechanism 1", text: `${text} Premise: Needed because PostgreSQL drops idle connections.` }]);
   // 作業ツリーのフォルダの名は形によらず数え、パスの名とコードの定義の形も数える。コードで使うだけの名前、文書とコメントの中の言及、世の中の製品の名前は数えない。
   expect(out.own_names).toEqual([basename(repo), "retry_queue.ts", "sendWithRetry"].sort());
-  expect(out.means_words).toEqual(["retryQueue", "src/retry_queue.ts", "再送キュー方式"]);
+  // 文字を含まない語（HTTP の番号や版）は、手段の語にしない。
+  expect(out.means_words).toEqual([
+    { word: "retryQueue", kind: "id" },
+    { word: "src/retry_queue.ts", kind: "id" },
+    { word: "再送キュー方式", kind: "ja" },
+  ]);
 });
 
 test("仕組みが 1 つも無ければ、書き出した役の訳を添えて失敗する", () => {
   const r = run({ ...outline([]), none_reason: "Only a version number changes." });
   expect(r.code).not.toBe(0);
   expect(r.stderr).toContain("mark-names: the change has no mechanism to compare (Only a version number changes.)");
+});
+
+test("origin の持ち主と名前と、まだ追跡していない新しいファイルのパスも、対象の名前にする", () => {
+  Bun.spawnSync(["git", "remote", "add", "origin", "git@example.com:acme/widgets.git"], { cwd: repo, env: env() });
+  writeFileSync(join(repo, "src/fresh_cache.ts"), "export {};\n");
+  const { out } = run(outline([{ mechanism: "Adds fresh_cache.ts.", premise: "p" }]));
+  expect(out.own_names).toEqual([basename(repo), "acme", "fresh_cache.ts", "widgets"].sort());
 });

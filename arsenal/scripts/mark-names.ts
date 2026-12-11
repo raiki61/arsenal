@@ -4,6 +4,7 @@
 // 仕組みが 1 つも無ければ、比べる物が無いので、AI の書いた訳を添えて失敗させる。git が失敗したら、名前が無いと読まずに失敗させる（どちらも方式設計書の「設計の考え方」の 3。失敗に数えないのは、grep の 1「当たり無し」と remote get-url の 2「origin が無い」だけ）。
 import { basename } from "node:path";
 import { identifiers, literal, meansWords } from "./names";
+import { repoRoot } from "./tree-hash";
 
 type Outline = { purpose: string; means: string[]; mechanisms: { mechanism: string; premise: string }[]; none_reason: string };
 const outline: Outline = JSON.parse(process.env.INPUTS_OUTLINE || "null") ?? fail("INPUTS_OUTLINE is not set.");
@@ -15,7 +16,7 @@ const git = (args: string[], ok = [0]) => {
   const run = Bun.spawnSync(["git", ...args]);
   return ok.includes(run.exitCode) ? run.stdout.toString() : fail(`git ${args[0]} failed: ${run.stderr.toString().trim()}`);
 };
-const root = git(["rev-parse", "--show-toplevel"]).trim();
+const root = repoRoot();
 process.chdir(root); // ls-files と grep は今いるフォルダの下しか見ないので、根に移る
 const lines = outline.mechanisms.map((m, i) => ({ n: i + 1, where: `mechanism ${i + 1}`, text: `${m.mechanism} Premise: ${m.premise}` }));
 const files = git(["ls-files", "--cached", "--others", "--exclude-standard"]).split("\n").filter(Boolean);

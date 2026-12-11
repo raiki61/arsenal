@@ -42,7 +42,7 @@ nodes:
           items:
             type: object
             properties:
-              n: { type: integer, description: "The number of the request line." }
+              n: { type: integer, minimum: 1, description: "The number of the request line." }
               problem: { type: string, pattern: "^[^\\n]*$", description: "The problem class, in one English sentence on one line, in the words of the work practitioners do." }
               activity: { type: string, pattern: "^[^\\n]*$", description: "A short English name for the kind of work." }
               proposed: { type: string, pattern: "^[^\\n]*$", description: "The means the request chose for this line, in words of the means, on one line. Empty when it chose none." }
@@ -55,6 +55,8 @@ nodes:
               queries:
                 type: array
                 description: "1 to 3 English search queries asking how practitioners solve this class."
+                minItems: 1
+                maxItems: 3
                 items: { type: string, pattern: "^[^\\n]*$" }
               deps: { type: array, description: "Names from the dependency list, exactly as written there.", items: { type: string } }
             required: [n, problem, activity, proposed, arises_from, queries, deps]

@@ -96,24 +96,34 @@ const noPackages = (dir: string): Rule => ({
 // 40 行のままでは、読み手が 1 つしかない共有のファイルが増えた（PR #95 で 13 本のうち 5 本）。関数の大きさは、Biome の関数ごとの検査（長さ 50 行、認知の複雑さ 15）が守るので、
 // スクリプトの上限は、1 本に役目を 2 つ詰めるのを止める天井として残す。120 は、分けた時点のいちばん長いスクリプト（98 行）に余裕を足した値。
 // 見直す時: 役目が 1 つのままで 120 を超えるスクリプトが要ったとき、または、120 の下で役目を 2 つ持つスクリプトが見つかったとき（そのときは、形で守る検査を考える）。
-const thin: Record<string, { lines: number; fact: string; added: string }> = {
-  "engine/assemble": { lines: 40, fact: "arsenal の前の設計で、部品を並べるだけの組み立てが、値の仕分け、確かめ、字数の上限を持って 137 行に育った（issue #23）。", added: addedForLayout },
+const thin: Record<string, { lines: number; why: string; fix: string; fact: string; added: string }> = {
+  "engine/assemble": {
+    lines: 40,
+    why: "AI への文の組み立てに判断や整形が入ると、プロンプトを読んでも AI に渡る物が分からなくなる。",
+    fix: `AI への文に関わる判断は、部品（${inPlace(PLACE.material)}/）か Archon の機能に移す。役目が 2 つあるなら、スクリプトを分ける。`,
+    fact: "arsenal の前の設計で、部品を並べるだけの組み立てが、値の仕分け、確かめ、字数の上限を持って 137 行に育った（issue #23）。",
+    added: addedForLayout,
+  },
   [inPlace("scripts")]: {
     lines: 120,
+    why: "1 本に役目を 2 つ詰めると、ステップやワークフローが、そのスクリプトから何を受け取るかを、頭のコメントから読めなくなる。",
+    fix: "役目が 2 つあるなら、スクリプトを分け、ワークフローのノードを 1 つ足す。",
     fact: "組み立てのコードと同じ 40 行の上限をスクリプトにも掛けていたときは、関数を戻せず、読み手が 1 つしかない共有のファイルが、1 本のワークフローで 5 本できた（PR #95）。",
     added: "2026-12-11",
   },
 };
 const staysThin = (dir: string): Rule => {
-  const { lines, fact, added } = thin[dir] as (typeof thin)[string];
+  const entry = thin[dir];
+  if (entry === undefined) throw new Error(`script-node-stays-thin: ${dir} に行数の上限が無い（thin に足す）。`);
+  const { lines, why, fix, fact, added } = entry;
   return {
     id: "script-node-stays-thin",
     dir,
     files: SOURCE,
     maxLines: lines,
     per: "file",
-    message: `${dir}/ の中のコードが、1 本で ${lines} 行を超えた。理由: ステップやワークフローから呼ぶコードは、部品を並べる、合否を判定するなど、1 つの役目だけに保つ。AI への文の組み立てに判断や整形が入ると、プロンプトを読んでも AI に渡る物が分からなくなる。`,
-    note: `直し方: AI への文に関わる判断は、部品（${inPlace(PLACE.material)}/）か Archon の機能に移す。役目が 2 つあるなら、スクリプトを分ける。`,
+    message: `${dir}/ の中のコードが、1 本で ${lines} 行を超えた。理由: ステップやワークフローから呼ぶコードは、部品を並べる、合否を判定するなど、1 つの役目だけに保つ。${why}`,
+    note: `直し方: ${fix}`,
     fact,
     premise: "ステップやワークフローから呼ぶコードが要らなくなったら外せる。",
     added,
