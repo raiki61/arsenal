@@ -3,7 +3,8 @@
 name: step-world-compare
 description: One step that compares, for each problem class, the means each request line chose with how each counterpart solves the class, at the counterpart's layer. No tools.
 inputs:
-  input: { description: "The problem classes, each with its request lines and the means each chose, and the counterpart rows, under a heading." }
+  input:
+    { description: "The request lines with the mechanism each builds, and the problem classes, each with its request lines and the means each chose, and the counterpart rows, each under a heading." }
 returns: run
 nodes:
   - id: assemble

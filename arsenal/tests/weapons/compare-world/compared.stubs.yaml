@@ -59,6 +59,6 @@ fixture:
   resolved-text-contains:
     outline__run: "## 目的\n/work/purpose.md\n\n## 変更\n"
     search__run: "## 問題の種類\n"
-    compare__run: "## 依頼の行\n"
-    axes__run: "## 考え方\nDelivery is made reliable in the sender, not in the transport.\n\n## 目的\n"
+    compare__run: "Builds a retry queue. Premise: Needed because the sender drops messages."
+    axes__run: "## 選んだ考え\nDelivery is made reliable in the sender, not in the transport.\n\n## 違い\n"
 exec-code: true

@@ -1,9 +1,8 @@
-# ステップ「違いを軸で束ねる」。変更と世の中の違いを、世の中の側の軸で束ね、変更が選んだ考え方に照らして、軸ごとに、欠けているか省いてよいかを決める。
+# ステップ「違いを軸で束ねる」。変更と世の中の違いを、世の中の側の軸で束ね、変更が選んだ考えに照らして、軸ごとに、欠けているか省いてよいかを決める。
 name: step-world-axes
 description: One step that groups the places where a change differs from the world along axes on the world's side, and decides for each axis whether the change's way of thinking needs what it lacks there or makes it fine to leave out. No tools.
 inputs:
-  input:
-    { description: "The way of thinking the change chose (empty when none is written), the purpose of the change, and the places where it differs from the world, each with its id, under a heading." }
+  input: { description: "The way of thinking the change chose (empty when none is written) and the places where it differs from the world, each with its id, under a heading." }
 returns: run
 nodes:
   - id: assemble

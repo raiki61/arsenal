@@ -1,4 +1,4 @@
-# ステップ「仕組みを書き出す」。変更が作る仕組みを 1 つずつ、それが補う前提と一緒に書き、変更の目的と手段と、変更が選んだ考え方を書き分ける。読むだけで、ファイルは書き換えない。
+# ステップ「仕組みを書き出す」。変更が作る仕組みを 1 つずつ、それが補う前提と一緒に書き、変更の目的と手段と、変更が選んだ考えを書き分ける。読むだけで、ファイルは書き換えない。
 name: step-world-lines
 description: One step that reads a change and names each mechanism it builds with the premise the mechanism compensates for, the purpose of the change apart from its means, and the way of thinking it chose. Reads only.
 inputs:

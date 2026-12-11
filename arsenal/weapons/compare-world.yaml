@@ -1,4 +1,4 @@
-# ワークフロー「世の中の解き方と比べる」。変更が作る仕組みごとに、依存、同じ種類の製品、標準がその種類の問題をどう解いているかを探し、変更の解き方と層ごとに比べ、違いを世の中の側の軸で束ねて、変更の考え方に欠けている軸を先頭に返す。対象のリポジトリは読むだけで、書き換えない。
+# ワークフロー「世の中の解き方と比べる」。変更が作る仕組みごとに、依存、同じ種類の製品、標準がその種類の問題をどう解いているかを探し、変更の解き方と層ごとに比べ、違いを世の中の側の軸で束ねて、変更の選んだ考えに欠けている軸を先頭に返す。対象のリポジトリは読むだけで、書き換えない。
 # 入力は作業ツリーの変更と、目的の文書のパスだけで、単独で起動できる（開発ルール 3.4）。外へ出す操作はしない（開発ルール 3.5）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
 # 守る性質は 2 つで、どちらも AI の申告でなく、形とスクリプトで守る。何をどこで守るかと、外へ出る物の一覧の正本は、方式設計書の 5.3 で、各スクリプトの約束は、その頭のコメントにある。
 #   - 解き方を前提にしない言い直し（restate の繰り返し）。
@@ -7,12 +7,12 @@
 # 言い直しの繰り返しは loop_group で書き、中でステップを include: する（開発ルール 3.4）。前の回の差し戻しの訳と、決まった行は、$LOOP_PREV でスクリプトが受け継ぐ（渡る形は、検証 34）。
 # 移す元は、探すと比べるにも、機械の確かめで差し戻す繰り返しを持つ。ここでは持たず、確かめに合わない物は、直さずに訳を付けて返す（探すの訳は pair-rows の notes、比べるの訳は tally-world の invalid）。実物で返らない物が出たら、繰り返しを足す。
 # 違いの束ねと、受け持ちの絞り（issue #127。オーナーの判断で足した）:
-#   - 困った事実: ある公開していない変更にかけたとき、違うが 21 件返ったが、決め手の穴（変更の考え方が成り立つのに要る仕組みが無い）は、どの 1 件にも書かれず、同じ欠けが 4 か所の別々の違いに散った。効かない小さな違いも同じ重さで並び、変更と違う部品を受け持つ相手が 7 件ほど混ざった。
-#   - 束ねは、AI のステップ（axes）とスクリプト（fold）の組にした。軸を立てて束ね、考え方に照らして決めるのは意味の判断なので AI に、どの違いもちょうど 1 つの軸に入ったか、考え方と決めが合うか、訳があるかは字と値で決まるのでスクリプトに置く（開発ルール 5.2）。合わない物は直さず、訳を付けて返す。
-#   - 考え方は、outline が、違いを見る前に、目的の文書と変更に書かれた理由だけから書く。理由が無ければ空で、軸は決めずに返る（推測した考え方に照らすと、作者が選んでいない考えで欠けを省いてよいとしうる。設計の考え方の 3）。作者の返事は、目的の文書に入れて渡す（入力は足さない。開発ルール 1.1）。
-#   - 変更のレビューの根のまとめ（開発ルール 3.6 の続きの問い）は流用しない。束ねる軸が違う（根の原因ではなく、世の中の側の選びと、考え方との関係）。比べるステップの続きの問いにもしない。続きの問いには入力を足せず、考え方を比べる役に見せることになるため。
+#   - 困った事実: ある公開していない変更にかけたとき、違うが 21 件返ったが、決め手の穴（変更の選んだ考えが成り立つのに要る仕組みが無い）は、どの 1 件にも書かれず、同じ欠けが 4 か所の別々の違いに散った。効かない小さな違いも同じ重さで並び、変更と違う部品を受け持つ相手が 7 件ほど混ざった。
+#   - 束ねは、AI のステップ（axes）とスクリプト（fold）の組にした。軸を立てて束ね、選んだ考えに照らして決めるのは意味の判断なので AI に、どの違いもちょうど 1 つの軸に入ったか、選んだ考えと決めが合うか、訳があるかは字と値で決まるのでスクリプトに置く（開発ルール 5.2）。合わない物は直さず、訳を付けて返す。
+#   - 選んだ考えは、outline が、違いを見る前に、目的の文書と変更に書かれた理由だけから書く。書かれた理由から書いたかは、部品の文で頼むだけで、スクリプトは確かめない（確かめられるのは、空かどうかだけ）。理由が無ければ空で、軸は決めずに返る（推測した選んだ考えに照らすと、作者が選んでいない考えで欠けを省いてよいとしうる。設計の考え方の 3）。作者の返事は、目的の文書に入れて渡す（入力は足さない。開発ルール 1.1）。
+#   - 変更のレビューの根のまとめ（開発ルール 3.6 の続きの問い）は流用しない。束ねる軸が違う（根の原因ではなく、世の中の側の選びと、選んだ考えとの関係）。比べるステップの続きの問いにもしない。続きの問いには入力を足せず、選んだ考えを比べる役に見せることになるため。
 #   - 受け持ちは、比べるステップの中で、比べる前に決める。探す役は依頼の手段を見ない（外への問い合わせに乗せない）ので決められず、別のステップにすると、比べる役と同じ組を同じ材料で読み直す（開発ルール 3.1 の、分ける理由に当たらない）。同じ仕事を別の持ち場で受け持つ相手は絞らない（違う解き方として比べる値がある）。
-#   - 費用と時間の上限: 足す AI の呼び出しは 1 回で、入力は違いの一覧と考え方と目的だけ。足す前の 1 回の実行の費用と時間の 2 割までとし、超えたら、束ねる役の別名の effort を下げて比べる。測った値は、この形を入れた PR の本文にある。
+#   - 費用と時間の上限: 足す AI の呼び出しは 1 回で、入力は違いの一覧と選んだ考えだけ。足す前の 1 回の実行の費用と時間の 2 割までとし、超えたら、束ねる役の別名の effort を下げて比べる。測った値は、この形を入れた PR の本文にある。
 name: compare-world
 description: >-
   Compares the way the change on the current branch solves its problems with how the world solves them:
@@ -25,6 +25,7 @@ description: >-
 
   Changes no file, but sends search queries and page fetches to outside services: the restated problem classes and queries, and the names, versions and ecosystems of the target's dependencies; the repository and the diff are not given to the searcher (the full list is in docs/design.md 5.3).
   Returns, as JSON, first the axes where the way of thinking needs what the change lacks, then the axes it makes fine to leave out (folded, with the reason),
+  the axes and differences that did not fit the checks (misjudged, unbundled; an empty list of lacking axes is clean only when these are empty too),
   and then every place where the change differs from the world (which mechanism, against what, the world's practice, a challenge to the change, and the sources),
   the pairs left out as the work of a different part, the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons.
   When the purpose document and the change write no reason for their way of thinking, the axes are returned unjudged.
@@ -246,7 +247,7 @@ nodes:
     # 探す段と分ける訳: 外へ出る問い合わせをする役（探す役）に、依頼の手段を見せないため（方式設計書の 5.3）。比べる役には、相手の行を、抜き書きを外し、照合の結果を basis（web か knowledge）にして渡す。
     # 組の漏れと判定の当てはまり（比べる物が無いときだけ none）は、後の tally-world が確かめる（開発ルール 5.2）。
     # 依頼の行の仕組みの文も渡す。相手の行が、仕組みと同じ部品の仕事を受け持つかを決める材料にするため。比べる役は外へ問い合わせないので、対象の名前を含んでもよい。
-    # 変更の考え方は渡さない。手段を好意的に読み替えずに比べさせ、考え方に照らすのは、後の axes だけにする。
+    # 変更の選んだ考えは渡さない。手段を好意的に読み替えずに比べさせ、選んだ考えに照らすのは、後の axes だけにする。
     include: step-world-compare
     depends_on: [mark-names, pair]
     with:
@@ -282,13 +283,17 @@ nodes:
             type: object
             properties:
               id: { type: string, description: "The id of the difference (d1, d2, ...), as the axes name it." }
-              n: { type: integer, description: "The number of the request line (mechanism)." }
-              mechanism: { type: string, description: "The mechanism the change builds, with the premise it compensates for." }
-              level: { type: string, enum: [line, origin], description: "line, or origin when the line is compared in the class of the line whose means gives rise to its problem." }
+              n: &n { type: integer, description: "The number of the request line (mechanism)." }
+              mechanism: &mechanism { type: string, description: "The mechanism the change builds, with the premise it compensates for." }
+              level: &level { type: string, enum: [line, origin], description: "line, or origin when the line is compared in the class of the line whose means gives rise to its problem." }
               class: { type: string }
               against:
-                { type: object, properties: { kind: { type: string, enum: [dependency, product, standard] }, name: { type: string }, version: { type: string } }, required: [kind, name, version] }
-              layer: { type: string, enum: [architecture, contract, implementation] }
+                &against {
+                  type: object,
+                  properties: { kind: { type: string, enum: [dependency, product, standard] }, name: { type: string }, version: { type: string } },
+                  required: [kind, name, version],
+                }
+              layer: &layer { type: string, enum: [architecture, contract, implementation] }
               practice: { type: string }
               challenge: { type: string }
               why: { type: string }
@@ -301,14 +306,14 @@ nodes:
           items:
             type: object
             properties:
-              n: { type: integer }
-              mechanism: { type: string }
+              n: *n
+              mechanism: *mechanism
+              level: *level
               class: { type: string }
-              against:
-                { type: object, properties: { kind: { type: string, enum: [dependency, product, standard] }, name: { type: string }, version: { type: string } }, required: [kind, name, version] }
-              layer: { type: string, enum: [architecture, contract, implementation] }
+              against: *against
+              layer: *layer
               why: { type: string }
-            required: [n, mechanism, class, against, layer, why]
+            required: [n, mechanism, level, class, against, layer, why]
         same: { type: integer }
         same_by:
           type: object
@@ -341,23 +346,21 @@ nodes:
       required: [purpose, purpose_read, differs, elsewhere, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes]
 
   - id: axes
-    # 違いを比べた段と分ける訳: 比べる役には考え方を見せずに比べさせ、考え方に照らして決めるのは、別の会話のここだけにする（開発ルール 3.1 の 2）。1 つずつの組の判定のままでは、複数の組にまたがる同じ欠けがまとまらなかった（issue #127）。
-    # 考え方は、仕組みを書き出す段が、違いを見る前に、書かれた理由だけから書いた物を渡す。違いを見た後に書かせると、違いを省いてよいと言うための考え方になりうるため。
+    # 違いを比べた段と分ける訳: 比べる役に選んだ考えを見せないため。見せると、手段を選んだ考えに合わせて好意的に読み替えうる。比べる段の続きの問い（開発ルール 3.6）は入力を足せないので、選んだ考えを渡すには、別の会話に分けるしかない。
+    # これは開発ルール 3.1 の 4 つの理由のどれにも、書かれたとおりには当たらない（2 は前の段を見直す目で、ここは前の段の答えの上に新しい判定を足す）。オーナーが足すと決めた段として置き、3.1 に理由を足すかは、オーナーに問いとして返した（issue #127 を閉じる PR の本文）。
+    # 選んだ考えは、仕組みを書き出す段が、違いを見る前に、書かれた理由だけから書いた物を渡す。違いを見た後に書かせると、違いを省いてよいと言うための選んだ考えになりうるため。
     include: step-world-axes
-    depends_on: [outline, mark-names, tally]
+    depends_on: [outline, tally]
     with:
       input: |
-        ## 考え方
+        ## 選んだ考え
         $outline.output.stance
-
-        ## 目的
-        $mark-names.output.purpose
 
         ## 違い
         $tally.output.differs
 
   - id: fold
-    # 軸を、違いの番号と考え方に当てて確かめ、欠けている軸を先頭に並べる（開発ルール 5.2）。
+    # 軸を、違いの番号と選んだ考えに当てて確かめ、欠けている軸を先頭に並べる（開発ルール 5.2）。
     script: fold-axes
     runtime: bun
     depends_on: [outline, tally, axes]
@@ -394,7 +397,7 @@ nodes:
               axis: { type: string }
               change_side: { type: string }
               world_side: { type: string }
-              verdict: { type: string }
+              verdict: { type: string, enum: [lacking, omittable, unjudged] }
               why: { type: string }
               differs: { type: array, items: { type: string } }
               problem: { type: string }

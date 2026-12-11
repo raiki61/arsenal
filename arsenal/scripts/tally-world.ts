@@ -1,6 +1,6 @@
 // 組ごとの判定（INPUTS_COMPARED）を、組んだ相手の行（INPUTS_PAIRED）に当てて確かめ（下の verdicts）、結果をまとめる。黙って落とす物を作らない。比べた組が 1 つも無ければ失敗させる。
 // 返す物: purpose と purpose_read（INPUTS_NAMES の目的と、目的の文書が渡されたか。INPUTS_PURPOSE の目的の文書のパスで決める）、differs（違う組の全部。d1 からの番号、どの仕組みか、相手、層、世の中の解き方、問い直し、出どころ）、
-//   elsewhere（相手の行が、依頼の行の仕組みとは別の部品の仕事を受け持つとして比べなかった組。どの仕組みか、相手、層、訳）、same と none の数、same_by（same の、出どころで確かめた web と、知識だけの knowledge の数）、none_by（none の訳ごとの数）、missing（言い直しで落ちた行と、探す役が答えなかった種類の行）、invalid（確かめに合わない組と訳）、
+//   elsewhere（相手の行が、依頼の行の仕組みとは別の仕事のやり方を書くとして比べなかった組。differs と同じ欄から、問い直しと、世の中の解き方と出どころを除いた物）、same と none の数、same_by（same の、出どころで確かめた web と、知識だけの knowledge の数）、none_by（none の訳ごとの数）、missing（言い直しで落ちた行と、探す役が答えなかった種類の行）、invalid（確かめに合わない組と訳）、
 //   unchecked（軽い問題が残ったまま比べた言い直しの行）、excerpts（抜き書きの状態ごとの数と、残らなかった抜き書きの訳）、notes（依存の一覧と、組んだ結果の訳を 1 つの並びにした物）。
 // 受け取る物は、ほかに、依頼の行（INPUTS_NAMES）、言い直しの結果（INPUTS_RESTATED）、抜き書きの照合（INPUTS_CHECKED）、依存の一覧（INPUTS_DEPS の notes）。INPUTS_PAIRED は、組んだ結果の classes と notes。
 // verdicts: 判定を、組んだ相手の行と依頼の行の組に当てて確かめる関数。
@@ -10,7 +10,7 @@
 type Row = { id: string; kind: string; name: string; version: string; layer: string; practice: string; found: boolean; basis: string; sources: { url: string }[] };
 type Member = { n: number; proposed: string; level: string };
 type Paired = { id: string; members: Member[]; rows: Row[]; missing: string };
-type Item = { class: string; row: string; n: number; verdict: string; challenge: string; why: string };
+type Item = { class: string; row: string; n: number; verdict: "same" | "differs" | "none" | "elsewhere"; challenge: string; why: string };
 function problem(got: Item[], member: Member, row: Row): string {
   const it = got[0];
   if (!it) return "no entry";
@@ -60,7 +60,12 @@ const differ = ({ n, level, class: id, found: r, challenge, why }: (typeof valid
 const differs = valid
   .filter((v) => v.verdict === "differs")
   .map((v, i) => ({ id: `d${i + 1}`, ...differ(v), practice: v.found.practice, basis: v.found.basis, sources: v.found.sources.map((s) => s.url) }));
-const elsewhere = valid.filter((v) => v.verdict === "elsewhere").map(({ n, class: id, found: r, why }) => ({ n, mechanism: mechanism(n), class: id, against: against(r), layer: r.layer, why }));
+const elsewhere = valid
+  .filter((v) => v.verdict === "elsewhere")
+  .map((v) => {
+    const { challenge, ...rest } = differ(v);
+    return rest;
+  });
 const lost = paired.filter((c) => c.missing !== "").flatMap((c) => c.members.filter((m) => m.level === "line").map((m) => ({ n: m.n, why: `class ${c.id}: ${c.missing}` })));
 const states = Object.entries(checked.status);
 const tally = (state: string) => states.filter(([, s]) => s.state === state).length;
