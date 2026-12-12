@@ -20,7 +20,7 @@ export function load(repo: string, workflow: string): Figure {
     composed = compose(repo, workflow);
   } catch (error) {
     throw new Stop(
-      `the flow figure of ${workflow} cannot be built from its current definition: the definition uses something the figure does not draw yet (such as a retry: key), or it is broken. Report the workflow name to the arsenal maintainers; in a clone of arsenal with dev/ installed, bun run --cwd dev check names the cause`,
+      `the flow figure of ${workflow} cannot be built from its current definition: the definition uses something the figure does not draw yet (such as a node key it does not know), or it is broken. Report the workflow name to the arsenal maintainers; in a clone of arsenal with dev/ installed, bun run --cwd dev check names the cause`,
       { cause: error },
     );
   }

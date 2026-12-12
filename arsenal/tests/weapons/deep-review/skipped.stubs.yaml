@@ -1,0 +1,64 @@
+# 見分けがどの種類にも当たらないとし、CI の定義も触っていなければ、判断の種類の目は動かず、動かなかったことと訳が、目の出力の代わりに判定のステップの入力に入る。
+# 目の出力の代わりの値を作るスクリプトは、差し替えずに動かす（exec-code）。CI の定義を見たスクリプトの訳が、見分けの訳の前に入ることと、2 つの目の値が見出しの下にそろうことを見る。
+pick-purpose: { path: "" }
+collect: { diff_path: /artifacts/collect/change.diff }
+tree-before: { state: s }
+tree-after: { state: s }
+find-ci: { touched: false, reason: "No CI path." }
+kinds__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+kinds__run: { architecture: false, architecture_why: "stub architecture why", delivery: false, delivery_why: "stub delivery why" }
+review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+review__run: { status: done, reason: "", scope: "stub scope", findings: [] }
+defects__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+defects__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+simplify__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+simplify__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+security__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+security__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+silent-failures__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+silent-failures__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+docs__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+prune__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+judge__run: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+judge__followup: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+fixture:
+  expect: completed
+  reached:
+    [
+      collect,
+      pick-purpose,
+      tree-before,
+      review__assemble,
+      review__run,
+      defects__assemble,
+      defects__run,
+      simplify__assemble,
+      simplify__run,
+      security__assemble,
+      security__run,
+      silent-failures__assemble,
+      silent-failures__run,
+      type-design__assemble,
+      type-design__run,
+      docs__assemble,
+      docs__run,
+      prune__assemble,
+      prune__run,
+      find-ci,
+      kinds__assemble,
+      kinds__run,
+      architecture-note,
+      delivery-note,
+      tree-after,
+      judge__assemble,
+      judge__run,
+      judge__followup,
+    ]
+  resolved-text-contains:
+    judge__run: "### architecture\n{\"status\":\"not-run\",\"reason\":\"This lens did not run, so nothing was looked at from its viewpoint. Why it did not run: stub architecture why\",\"scope\":\"nothing\",\"findings\":[]}\n\n### delivery\n{\"status\":\"not-run\",\"reason\":\"This lens did not run, so nothing was looked at from its viewpoint. Why it did not run: No CI path. stub delivery why\",\"scope\":\"nothing\",\"findings\":[]}"
+exec-code: true

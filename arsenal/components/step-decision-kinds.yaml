@@ -1,0 +1,63 @@
+# ステップ「判断の種類を見分ける」。変更を読み、変更が判断の種類ごとに、その種類の判断を下しているかと訳を返す。問題は探さない。
+# 種類と、当たるとする物は、知識の部品（種類ごとに 1 本）が持ち、このステップは並べるだけにする。当たる物の書き方を 1 か所にするため（方式設計書の「設計の考え方」の 2）。
+# 足した訳: 判断の種類ごとの観点を、当たらない小さな直しにまで当てると、観点ごとに差分を読み直す費用がかかる（オーナーの頼み）。観点ごとの読み直しの費用が、見分けの費用より小さくなったら外す。
+# ステップを分ける訳: 開発ルールの「ステップを分ける理由は 5 つに限る」の 3。差分を読んで見分ける調べは長く、返す物は種類ごとの真偽と訳 1 文だけである。
+# 当たるか迷ったら、当たるとさせる（output_format の説明）。当たらないとした誤りは、その種類の観点の見落としにつながり、当たるとした誤りより重いため（方式設計書の「設計の考え方」の 3。判定できないときは止める側に倒す）。
+name: step-decision-kinds
+description: One sorting step. Reads the change and returns, for each kind of decision, whether the change makes one and why. Looks for no problem. Reads only.
+inputs:
+  input: { description: "The change to sort, as the path of a file holding it as a unified diff." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/sorter]
+      prompt: [knowledge/design/architecture-decision, knowledge/delivery/delivery-decision, instructions/decision-kinds]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    # 変更を読み、下している判断の種類を返す役の別名。値と理由は aliases.yaml にある。
+    model: "@sort"
+    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の「実行時の設定」）。
+    allowed_tools: [Read, Grep, Glob]
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # 種類ごとの真偽と訳を、平らな欄で返させる（種類ごとに、1 つの名前で読める形）。
+    output_format:
+      type: object
+      properties:
+        architecture:
+          {
+            type: boolean,
+            description: "true when the change makes an architecture decision, as the prompt defines it, and also when unsure, including when the whole diff was not read to its end; false only after reading the whole diff.",
+          }
+        architecture_why:
+          {
+            type: string,
+            pattern: "^[^\\n]*$",
+            description: "Why, in one English sentence: where the decision is made and what it chooses, or what the change touches and why none of it is such a decision.",
+          }
+        delivery:
+          {
+            type: boolean,
+            description: "true when the change makes a decision on how changes are checked and shipped, as the prompt defines it, and also when unsure, including when the whole diff was not read to its end; false only after reading the whole diff.",
+          }
+        delivery_why:
+          {
+            type: string,
+            pattern: "^[^\\n]*$",
+            description: "Why, in one English sentence: where the decision is made and what it chooses, or what the change touches and why none of it is such a decision.",
+          }
+      required: [architecture, architecture_why, delivery, delivery_why]
