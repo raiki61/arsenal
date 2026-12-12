@@ -1,0 +1,9 @@
+# 組み立てのコードを実際に動かし、部品（当たる物の知識、見るときの方針、決まりを読む手順、手順）の文が AI のノードのプロンプトに届く。見出しの確かめは、当たる物の知識とこの目の手順で代表させる。AI のノードだけを差し替える。
+run: { status: done, reason: "", scope: "stub scope", findings: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input: /artifacts/collect/change.diff" }
+  resolved-text-contains:
+    run: "# アーキテクチャの判断に当たる物\n"
+exec-code: true

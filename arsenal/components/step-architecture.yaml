@@ -1,0 +1,66 @@
+# ステップ「アーキテクチャの目」。変更が下しているアーキテクチャの判断（部分の分け方、つなぎ方、頼る物）を、採らなかった案と比べ、選び方が対象のリポジトリの目的と制約に合うかを見て、指摘を返す。
+# 受け持ち: 比べる相手は、採りえた案と、対象のリポジトリの中で読める力（目的、制約、既に下した判断）である。決まりに反するかは決まりを読むレビューの目が、外の製品と標準の解き方との比べは web を引くワークフローが受け持つので、ここでは見ない。
+# 足した訳: オーナーの頼み（「アーキテクチャはなにを選択していてほんとうにこれでいいのかの目」）。決まりを読む目は、決まりに反しない選びが妥当かを見ていなかった。ほかの目が選び方の妥当さを拾うようになったら外す。
+# 知識の部品（knowledge/design/）は並べない。どれも特定の主題（集約、マイクロサービスなど）の一般の知識で、毎回渡すと、主題に当たらない変更で文が長くなるだけのため（組み立ての仕様の「部品」の、一般の知識を並べる線）。並べない時に取りこぼす事実が出たら、効く部品を並べて比べ直す。
+name: step-architecture
+description: One lens for architecture. Looks at the architecture decisions the change makes (how parts are split and connected, what they rely on), compares each choice with the options not taken against the repository's purpose and constraints, and returns its findings. Reads only.
+inputs:
+  input: { description: "The change to look at, as the path of a file holding it as a unified diff." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/reviewer]
+      prompt: [knowledge/design/architecture-decision, policies/lens, instructions/read-rules, instructions/architecture]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
+    model: "@review"
+    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の「実行時の設定」）。
+    allowed_tools: [Read, Grep, Glob]
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # 出力の形の正本は、置き場の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
+    output_type: lens
+    output_format:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [done, not-applicable, tool-not-called]
+          description: "done when the lens looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the lens has a tool and could not call it."
+        reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
+        scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line; when the look was cut short by time or amount, where it stopped." }
+        findings:
+          type: array
+          description: >-
+            One finding per problem; a problem found in several places is one finding per place.
+            An empty array when there is no problem or nothing was looked at.
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Path of the file with the problem, relative to the repository root." }
+              excerpt:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "One line copied as is from the file at path, to find the place by search. No line number. Omit for something missing, such as a test."
+              problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
+              reason:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "Why it is wrong, in English on one line: the rule it breaks with the path of its document, or how it leads to a wrong result."
+            required: [path, problem, reason]
+      required: [status, reason, scope, findings]

@@ -47,8 +47,16 @@ const resumes = (box: string, context: unknown) =>
   typeof context === "object" && context !== null && "resume" in context && typeof context.resume === "string" ? { resumes: inner(box, context.resume) } : {};
 type Card = { face: Face; w: number; h: number; dialog?: { id: string; html: string } }; // face は描く中身、w と h はカードの幅と、中身が入る最小の高さ。dialog は、HTML 版でカードを押すと開く中身と、その名前
 type Aliases = Record<string, Record<string, string>>;
-// ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when: など）が来たら、黙って落とさずに止め、ここを広げる。
-const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "loop_group", "runtime", "timeout", "with", "output_format"]);
+// ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、黙って落とさずに止め、ここを広げる。
+const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "loop_group", "runtime", "timeout", "with", "output_format", "when", "trigger_rule"]);
+// 段が動くかを決めるキー。ステップとスクリプトのカードに、YAML の値のまま 1 行ずつ出す（飛ぶことのある段を、図から読めるようにする）。
+const GATE = ["when", "trigger_rule"];
+// 枠にする段（呼んだワークフローか繰り返し）の、動くかを決めるキーは、描く所が無いので止める。
+const refuseFramedGate = (name: string, node: Node) => {
+  if ((typeof node.workflow === "string" || node.loop_group !== undefined) && gateOf(node).length > 0)
+    throw new Error(`${name} の ${node.id}: 枠の段の、動くかを決めるキー（${GATE.join("、")}）は、図にしていない。engine/figure/figure.ts を広げる`);
+};
+const gateOf = (node: Node) => GATE.filter((key) => node[key] !== undefined).map((key) => `${key}: ${typeof node[key] === "string" ? node[key] : JSON.stringify(node[key])}`);
 // 繰り返し（loop_group:）のキー。nodes は枠の中の段に、ほかは枠の見出しの下に、YAML の値のまま出す（抜ける条件、回数の上限、上限に届いたときの扱い、会話の引き継ぎ）。ほかのキーが来たら止める。
 const LOOP = ["until_bash", "until", "max_iterations", "on_exhausted", "fresh_context"];
 // ステップの AI のノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、同じく止める（skills: と plugins: を黙って落とし、渡した道具が図から読めなかった。issue #56）。
@@ -143,7 +151,7 @@ function fillText(step: string, template: string, assemble: Assemble, tags: Map<
 
 // ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚のカード（描く中身の Face）にする。
 // AI に渡る文は、組み立てのコードを呼んで作る。repo は、部品を読む根（置き場の arsenal/）。passed は、ワークフローの YAML が、このステップの入力に渡す値（取り込むノードの with:）。
-function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: string, passed: Record<string, unknown>): Card {
+function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: string, passed: Record<string, unknown>, gate: string[]): Card {
   const { ai, follow, assemble } = stepNodes(step, doc);
   const { groups, tags } = materialGroups(step, ai, follow, assemble);
   const alias = aliases[ai.model];
@@ -169,6 +177,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
     kind: "step",
     id,
     step,
+    gate,
     groups,
     model,
     detail,
@@ -236,6 +245,7 @@ function placeNodes(ctx: Composing, name: string, list: Node[], prefix: string, 
     const id = `${prefix}${node.id}`;
     const unknown = Object.keys(node).filter((key) => !KNOWN.has(key));
     if (unknown.length > 0) throw new Error(`${name} の ${node.id}: 図にしていないキー（${unknown.join(", ")}）。engine/figure/figure.ts を広げる`);
+    refuseFramedGate(name, node);
     if (typeof node.workflow === "string") {
       const called = placeCall(ctx, id, node.workflow, name, calling);
       nodes.push(called.box);
@@ -291,12 +301,12 @@ function placeCard(ctx: Composing, id: string, node: Node, name: string): { box:
   let final: Final;
   if (typeof node.include === "string") {
     const step = readStep(ctx.repo, node.include);
-    card = stepCard(id, node.include, step, ctx.aliases, join(ctx.repo, ARSENAL), (node.with ?? {}) as Record<string, unknown>);
+    card = stepCard(id, node.include, step, ctx.aliases, join(ctx.repo, ARSENAL), (node.with ?? {}) as Record<string, unknown>, gateOf(node));
     const exit = step.returns ?? step.nodes.at(-1)?.id;
     if (exit === undefined || !step.nodes.some((n) => n.id === exit)) throw new Error(`${name} の ${node.id}: 取り込んだ ${node.include} に、返すノード（${exit ?? "最後のノード"}）が無い`);
     final = { node, exit: inner(node.id, exit), step };
   } else if (typeof node.script === "string") {
-    card = cardOf({ kind: "script", id, script: node.script });
+    card = cardOf({ kind: "script", id, script: node.script, gate: gateOf(node) });
     final = { node, exit: node.id };
   } else throw new Error(`${name} の ${node.id}: 図にしていない種類のノード。engine/figure/figure.ts を広げる`);
   ctx.cards.set(id, card);

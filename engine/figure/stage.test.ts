@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { measure, outlineOf, type Stage, stageSvg, viewBox } from "./stage";
 
-const script = { kind: "script" as const, id: "gather", script: "gather" };
+const script = { kind: "script" as const, id: "gather", script: "gather", gate: [] };
 const stage: Stage = {
   workflow: "w",
   w: 700,
@@ -24,7 +24,7 @@ const stage: Stage = {
   ],
 };
 
-const step = { kind: "step" as const, id: "look", step: "step-a", groups: [], model: "m", detail: "", tools: [] };
+const step = { kind: "step" as const, id: "look", step: "step-a", gate: [], groups: [], model: "m", detail: "", tools: [] };
 test("カードの外形は、描いたカードの枠と同じで、スクリプトのカードでは配置で伸ばされても伸ばさず、ステップのカードでは伸ばし、入口の札には無い。図の見える範囲は、描いた SVG の viewBox と同じ", () => {
   const drawn = (face: Stage["boxes"][number]["face"], h: number) => {
     const o = outlineOf(face, 10, 20, h);
@@ -35,6 +35,10 @@ test("カードの外形は、描いたカードの枠と同じで、スクリ�
     return o;
   };
   expect(drawn(script, 90)?.height).toBeLessThan(90);
+  // 条件の行があれば、その分だけ高くなり、描いたカードの枠も同じ高さになる
+  const gated = { ...script, gate: ["when: $a.output.b == 'true'"] };
+  expect(drawn(gated, 90)?.height).toBe(measure(gated).h);
+  expect(measure(gated).h).toBeGreaterThan(measure(script).h);
   expect(drawn(step, measure(step).h + 40)?.height).toBe(measure(step).h + 40);
   expect(outlineOf({ kind: "pill", label: "start" }, 0, 0, 32)).toBeUndefined();
   const v = viewBox(stage);

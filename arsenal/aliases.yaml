@@ -13,6 +13,9 @@ aliases:
   # レビューの指摘を確かめて、原因ごとにまとめる判定の役（変更と指摘を受け取り、根本の原因ごとのまとまりを返す）。素材を集める役（@review）とは別の役なので分ける（方式設計書の「モデルと effort」）。
   # 判定の誤り（正しい指摘を落とす、原因を取り違える）は、後ろの段が無く、そのまま使う人に渡るので、上位のモデルにする。
   "@judge": { provider: claude, model: opus, effort: medium }
+  # 変更を読み、下している判断の種類ごとに、下しているかと訳を返す役（変更を受け取り、種類ごとの真偽と訳 1 文を返す）。当たらないとした誤りは、後ろのどの段も拾わず、その種類の観点が見られないまま進む。そのため上位のモデルにする。
+  # 費用で困ったら、下位のモデルに下げ、過去の変更で見分けが変わらないかを比べる。
+  "@sort": { provider: claude, model: opus, effort: medium }
   # 変更を見て、採った指摘を直す役（変更を受け取り、作業ツリーを書き換え、指摘ごとの重さと場所、中心の実のある指摘の数、直した所を返す）。
   # 直しの誤りは後ろで止まる。直すたびに対象のリポジトリの検査が走って、通らなければ止まり、直しは commit せずに作業ツリーに残して人が見る。そのため下位のモデルを effort high で使う。
   # Sonnet 5.5 は low の effort では、頼まれない限り確かめずに済んだと言うことがある（Anthropic の手引きを引いた CodeRabbit のブログ: "at low effort it can report a code change as done without running a check unless the prompt asks for one"）。そのため effort は下げない。
