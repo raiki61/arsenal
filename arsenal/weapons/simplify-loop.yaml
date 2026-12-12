@@ -36,6 +36,8 @@ description: >-
   Later rounds re-read only those files: a fix made outside them is checked by your repository's checks but not looked at again.
   Findings on the files under the given paths count as main logic, so given documents keep the rounds going as code does.
   Keep the paths narrow: there is no size limit, and everything under them is read as one change.
+  The cost grows with the size of what the paths hold, since every round reads all of it, and later rounds cost no less than the first:
+  measured on 2026-12-12 (trial 38 in docs/trials.md), a 120 KB document (docs/design.md) cost about 3 dollars a round (2.65 to 3.33), so about 10 dollars for the full 3 rounds.
   Files git ignores and tracked files deleted from the working tree are left out, and a binary file is one line.
 inputs:
   paths:
