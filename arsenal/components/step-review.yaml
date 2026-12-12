@@ -1,4 +1,4 @@
-# ステップ「レビュー」。input が指す変更を読み、指摘を JSON で返す。差分そのものはファイルで渡す（開発ルールの「小さな値は型を付けた JSON で、長い文章はファイルで渡す」）。
+# ステップ「レビュー」。input が指す変更を読み、指摘を JSON で返す。差分そのものはファイルで渡す（開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」）。
 name: step-review
 description: One review step. Reads the change the input points to and returns the findings. Reads only; changes no file.
 inputs:
