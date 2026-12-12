@@ -1,8 +1,8 @@
 // 実行の再生の、Archon の出力を読む所。Archon の版が変わって、読む物の形が変わったら、直すのはここだけにする（方式設計書の「置き場と依存の向き」の実行の再生の決定と、docs/replacing.md の版を上げる手順）。
-// 読む物は 2 つ: 実行の要約（archon workflow get <run-id> --json --verbose。ノードごとの出力の全文と、切れたかの印）と、
+// 読む物は 2 つ: 実行の要約（archon workflow get <run-id> --json --verbose。ノードごとの出力の全文と、切れたかの印。繰り返しに入った実行は、回ごとのノードの出力も）と、
 // 実行の記録（archon workflow logs <run-id>。JSON の行。ノードの始まりと終わり、AI の発言、ツール、サブエージェント）。
 // どちらも、ここ（readRun、readRows とその中の readEvent）で 1 回だけ読み、読む欄の形を確かめた型（Run、Row）にする。形が違えば、Archon の出力が変わったとして止める（開発ルールの参考資料 8）。
-// 型の欄の名前と、行の種類の名前は、Archon v0.18.0 の物のまま。Archon が名前を替えたら、ここで今の名前に読み替え、出来事の並びを組む所（timeline.ts）は直さない。
+// 行の種類の名前と、型の欄の名前は、Archon v0.18.0 の物のまま（繰り返しの道の groupId だけは group にし、繰り返しの中のノードの名前は readRows でそろえる）。Archon が名前を替えたら、ここで今の名前に読み替え、出来事の並びを組む所（timeline.ts）は直さない。
 // 止めるときは、英語の文で Stop を投げる（再生を使う人の画面に出る）。
 // 入れた日: 2026-12-10（2026-12-11 に timeline.ts から分けた）
 // 外す条件: replay.ts の頭と同じ。
@@ -12,16 +12,37 @@ import { Stop } from "../common/stop";
 // 実行の要約（workflow get --json --verbose）のうち、読む所。inputs は、実行に渡した入力（metadata.inputs。文書に無い欄で、版を上げたら確かめ直す。検証記録の検証 31）。
 // status は、実行の状態（Archon の文書 reference/cli.md の workflow status に書かれた 6 つ）。
 const STATUSES = ["pending", "running", "paused", "completed", "failed", "cancelled"] as const;
-export type Run = { workflow_name: string; status: (typeof STATUSES)[number]; inputs?: Record<string, unknown>; nodes: RunNode[] };
+// rounds は、繰り返しの回ごとの、その回のノードの出力（loop_rounds。Archon の文書 reference/cli.md の workflow get）。nodes は、繰り返しの中のノードを、最後の回の物だけ持つ。
+export type Run = { workflow_name: string; status: (typeof STATUSES)[number]; inputs?: Record<string, unknown>; nodes: RunNode[]; rounds: Round[] };
 // output は、ノードの出力の全文と、記録の側で切れたか（Archon の印 outputTruncated）。出力の無いノードは持たない。
 export type RunNode = { nodeId: string; output?: { text: string; truncated?: true } };
+// 繰り返しの回 1 つ。path は、外の繰り返しから順の、繰り返しの id と、何回めか（1 から）。nodes は、その回に動いたノード（名前は <繰り返しの id>.<ノード>）。
+export type Round = { path: Loop[]; nodes: RunNode[] };
+export type Loop = { group: string; iteration: number };
 // 実行の記録の 1 行のうち、読む所。event は、AI のツール（プロバイダー）の出来事のうち、読む物（Event）。
-// nested は、繰り返しか fan-out の中の行（execution.invocation の loopPath か fanOutPath が空でない）。
+// step は、行のノードの名前。繰り返しの中のノードは、実行の要約と同じ <繰り返しの id>.<ノード> にそろえる（下の readRows）。
+// loop は、繰り返しの中の行の、外の繰り返しから順の、繰り返しと回（execution.invocation の loopPath。execution の無い行は、下の readRows が補う）。繰り返しの外の行は、空。
+// until は、繰り返しの抜ける条件（until_bash）を、その回の後に確かめた行の、繰り返しと回（exit_code に終了コード）。
+// fanOut は、fan-out の中の行（execution.invocation の fanOutPath が空でない）。
 // origin は、AI のノードの会話の始まり方（execution.binding.sessionOrigin。Archon の文書 reference/node-execution.md に書かれた 3 つ）。記録に無ければ省く。
 // type は、読む種類の行の種類。ほかの種類の行は other にする（比べる字を書き誤ると、型で分かる）。
 const TYPES = ["workflow_start", "workflow_complete", "workflow_error", "node_start", "node_complete", "node_error", "node_skipped", "exec_output", "provider_event"] as const;
 const ORIGINS = ["fresh", "resumed", "resume-failed-cold"] as const;
-export type Row = { type: (typeof TYPES)[number] | "other"; ts: string; step?: string; error?: string; cause?: unknown; cost_usd?: number; nested: boolean; origin?: Origin; event?: Event };
+export type Row = {
+  type: (typeof TYPES)[number] | "other";
+  ts: string;
+  step?: string;
+  error?: string;
+  cause?: unknown;
+  cost_usd?: number;
+  loop: Loop[];
+  until?: Loop & { exit_code?: number };
+  fanOut: boolean;
+  origin?: Origin;
+  event?: Event;
+};
+// 1 行だけを読んだ形。loop は、行が execution を持たなければ undefined（回が、その行からは分からない）
+type Read = Omit<Row, "loop"> & { loop?: Loop[] };
 export type Origin = (typeof ORIGINS)[number];
 const among = <T extends string>(list: readonly T[], x: unknown): x is T => list.includes(x as T);
 // AI のツールの出来事のうち、読む物。Archon は、出来事を Archon の決めた種類（tool_call など）で渡す（Archon の文書 reference/cli.md の workflow logs。欄は、検証記録の検証 31 で確かめた物）。
@@ -46,12 +67,36 @@ const json = (text: string, what: string): unknown => {
 export function readRun(text: string): Run {
   const x = json(text, "workflow get");
   if (!isObj(x) || typeof x.workflow_name !== "string" || !among(STATUSES, x.status) || !Array.isArray(x.nodes)) throw changed("workflow get has no workflow_name, known status or nodes");
-  const nodes = x.nodes.map((n): RunNode => {
-    if (!isObj(n) || typeof n.nodeId !== "string" || (n.output !== undefined && typeof n.output !== "string")) throw changed("a node of workflow get has no nodeId, or an output that is not text");
-    return { nodeId: n.nodeId, ...(typeof n.output === "string" ? { output: { text: n.output, ...(n.outputTruncated === true ? { truncated: true as const } : {}) } } : {}) };
-  });
+  const nodes = x.nodes.map((n): RunNode => readNode(n, "nodeId", "outputTruncated", "a node of workflow get"));
   const inputs = isObj(x.metadata) && isObj(x.metadata.inputs) ? x.metadata.inputs : undefined;
-  return { workflow_name: x.workflow_name, status: x.status, ...(inputs === undefined ? {} : { inputs }), nodes };
+  return { workflow_name: x.workflow_name, status: x.status, ...(inputs === undefined ? {} : { inputs }), nodes, rounds: readRounds(x.loop_rounds) };
+}
+// ノード 1 つの名前と出力。欄の名前は、実行の要約の nodes（nodeId、outputTruncated）と、回ごとのノード（node_id、output_truncated）で違う。what は、止める文に出す、どこの物か
+function readNode(n: unknown, id: string, truncated: string, what: string): RunNode {
+  if (!isObj(n) || typeof n[id] !== "string" || (n.output !== undefined && typeof n.output !== "string")) throw changed(`${what} has no ${id}, or an output that is not text`);
+  return { nodeId: n[id], ...(typeof n.output === "string" ? { output: { text: n.output, ...(n[truncated] === true ? { truncated: true as const } : {}) } } : {}) };
+}
+// 実行の要約の loop_rounds。繰り返しに入らなかった実行には無い（Archon の文書 reference/cli.md の workflow get）
+function readRounds(x: unknown): Round[] {
+  if (x === undefined) return [];
+  if (!Array.isArray(x)) throw changed("loop_rounds of workflow get is not a list");
+  return x.map((r): Round => {
+    if (!isObj(r) || !Array.isArray(r.nodes)) throw changed("a round of workflow get has no nodes");
+    const path = readLoops(r.loop_group_path, "a round of workflow get");
+    if (path.length === 0) throw changed("a round of workflow get has no loop_group_path");
+    return { path, nodes: r.nodes.map((n) => readNode(n, "node_id", "output_truncated", "a node of a round of workflow get")) };
+  });
+}
+// 繰り返しと回の並び（loop_rounds の loop_group_path と、記録の行の loopPath。形は同じ）。無ければ空
+function readLoops(x: unknown, what: string): Loop[] {
+  if (x === undefined) return [];
+  if (!Array.isArray(x)) throw changed(`${what} has a loop path that is not a list`);
+  return x.map((frame) => {
+    // 回は 1 から数える（Archon の文書 reference/cli.md の workflow get の loop_rounds）
+    if (!isObj(frame) || typeof frame.groupId !== "string" || !Number.isInteger(frame.iteration) || (frame.iteration as number) < 1)
+      throw changed(`${what} has a loop path without groupId or an iteration counted from 1`);
+    return { group: frame.groupId, iteration: frame.iteration as number };
+  });
 }
 // workflow logs <run-id>。行は足されることがあるので、知らない種類の行は読まずに通す（Archon の文書 reference/cli.md の workflow logs）。始まりの行の無い記録は、読めない。
 // provider_event の行より前の形の記録（AI の出来事が、ステップの無い assistant と tool の行にある。同じ文書）は、ステップの出来事を引けないので止める。
@@ -61,10 +106,33 @@ export function readRows(text: string): Row[] {
     .filter((line) => line.trim() !== "")
     .map(readRow);
   if (rows[0]?.type !== "workflow_start") throw changed("workflow logs does not begin with workflow_start");
-  return rows;
+  return inLoops(rows);
+}
+// 繰り返しの中のノードの行の、名前と回をそろえる。名前は、node_start などと exec_output の行では <ノード> だけ、provider_event の行では <繰り返しの id>.<ノード> で、
+// 回は、execution を持つ行（node_start など）にだけある（検証 35）。execution の無い行は、同じノードの、前に回を持った行の回を使う（繰り返しの回は、順に 1 つずつ動く。Archon の文書 guides/loop-nodes.md）。
+// 繰り返しの外で動いた行（loopPath が空）は、その名前の覚えを消す（繰り返しの外の同じ名前のノードを、繰り返しの物にしない）。
+function inLoops(rows: Read[]): Row[] {
+  const seen = new Map<string, Loop[]>(); // ノードの名前（両方の形）ごとの、最後に回を持った行の回
+  const named = (loop: Loop[], step: string) => {
+    const group = loop.at(-1)?.group;
+    return group === undefined || step.startsWith(`${group}.`) ? step : `${group}.${step}`;
+  };
+  return rows.map(({ loop, ...row }): Row => {
+    const { step } = row;
+    if (step === undefined) return { ...row, loop: [] };
+    if (loop !== undefined) {
+      const name = named(loop, step);
+      for (const key of [step, name])
+        if (loop.length > 0) seen.set(key, loop);
+        else seen.delete(key);
+      return { ...row, step: name, loop };
+    }
+    const found = seen.get(step) ?? [];
+    return { ...row, step: named(found, step), loop: found };
+  });
 }
 // 記録の 1 行
-function readRow(line: string): Row {
+function readRow(line: string): Read {
   const x = json(line, "a line of workflow logs");
   if (!isObj(x) || typeof x.type !== "string" || typeof x.ts !== "string" || Number.isNaN(Date.parse(x.ts))) throw changed("a line of workflow logs has no type or ts");
   if (x.step !== undefined && typeof x.step !== "string") throw changed("a line of workflow logs has a step that is not text");
@@ -78,19 +146,29 @@ function readRow(line: string): Row {
     ...(typeof x.error === "string" ? { error: x.error } : {}),
     ...(x.cause !== undefined ? { cause: x.cause } : {}),
     ...(typeof x.cost_usd === "number" ? { cost_usd: x.cost_usd } : {}),
+    ...readUntil(x),
     ...execution,
     ...(event === undefined ? {} : { event }),
   };
 }
-// 行の execution のうち、読む所（Row の nested と origin）
-function readExecution(execution: unknown): Pick<Row, "nested" | "origin"> {
-  const invocation = isObj(execution) && isObj(execution.invocation) ? execution.invocation : {};
+// 行の execution のうち、読む所（Row の loop と fanOut と origin）。invocation の無い行は、loop を持たない
+function readExecution(execution: unknown): Pick<Read, "loop" | "fanOut" | "origin"> {
+  const invocation = isObj(execution) && isObj(execution.invocation) ? execution.invocation : undefined;
   const origin = isObj(execution) && isObj(execution.binding) ? execution.binding.sessionOrigin : undefined;
   if (origin !== undefined && !among(ORIGINS, origin)) throw changed("a line of workflow logs has an unknown sessionOrigin");
-  return { nested: someIn(invocation.loopPath) || someIn(invocation.fanOutPath), ...(origin === undefined ? {} : { origin }) };
+  const fanOut = invocation?.fanOutPath;
+  return {
+    ...(invocation === undefined ? {} : { loop: readLoops(invocation.loopPath, "a line of workflow logs") }),
+    fanOut: Array.isArray(fanOut) && fanOut.length > 0,
+    ...(origin === undefined ? {} : { origin }),
+  };
 }
-// 中身のある並びか
-const someIn = (y: unknown) => Array.isArray(y) && y.length > 0;
+// 繰り返しの抜ける条件の確かめの行（exec_output で、step が <繰り返しの id>-iteration-<回>、content が <until_bash>。検証 35）なら、Row の until
+function readUntil(x: Record<string, unknown>): Pick<Row, "until"> {
+  const [, group, n] = (x.type === "exec_output" && x.content === "<until_bash>" && typeof x.step === "string" ? x.step.match(/^(.+)-iteration-(\d+)$/) : null) ?? [];
+  if (group === undefined || n === undefined) return {};
+  return { until: { group, iteration: Number(n), ...(typeof x.exit_code === "number" ? { exit_code: x.exit_code } : {}) } };
+}
 // provider_event の行の event。読む種類の出来事で、要る欄が無ければ止める。知らない種類と、読まない状態（ツールの済んだ知らせなど）と、頼みの呼び出しから始まっていないサブタスクは、undefined（読まずに通す）。
 export function readEvent(e: unknown): Event | undefined {
   if (!isObj(e) || typeof e.type !== "string") throw changed("a provider_event has no event type");

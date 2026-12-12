@@ -459,7 +459,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
-変わる決定: ワークフロー `compare-world` の言い直しの繰り返しで、前の回の確かめの結果（差し戻した訳と、決まった行）を、`$LOOP_PREV.check.output` で次の回のスクリプト（`check-restate`）に渡し、スクリプトが最初の回を空の入力で見分ける形。渡り方が違えば、回をまたぐ受け継ぎを、別の形（Archon の文書の「Binding every output of a type」など）で作り直す。
+変わる決定: ワークフロー `compare-world` の言い直しの繰り返しで、前の回の確かめの結果（差し戻した訳と、決まった行を書いたファイルのパス）を、`$LOOP_PREV.check.output` で次の回のスクリプト（`check-restate`）に渡し、スクリプトが最初の回を空の入力で見分ける形。渡り方が違えば、回をまたぐ受け継ぎを、別の形（Archon の文書の「Binding every output of a type」など）で作り直す。
 
 目的: Archon の文書は、`$LOOP_PREV` が最初の回に何に置き換わるかと、2 回目からスクリプトのノードの出力の JSON が丸ごと渡るかを書いていない。フィクスチャ（`workflow test`）は `until_bash` を動かさず、2 回目に入らないので確かめられない。2026-12-10。
 
@@ -472,3 +472,49 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 - **最初の回は、空として渡った**: 1 回目の `check` は失敗せずに `round` を 1 と返した（`JSON.parse` は、置き換わらない字のままの `$LOOP_PREV...` では失敗する）。
 - **2 回目は、前の回の出力が JSON として渡った**: 2 回目の `check` は `round` を 2 と返した（前の回の出力を JSON として読み、その `round` の 1 を受け取った）。
+
+## 検証 35: 実行の記録で、繰り返しの中のノードが、どの名前で、どの回の物として出るか
+
+Archon の版を上げたら確かめ直す（入れ替えの作業）。
+
+変わる決定: 実行の再生（`engine/replay/archon.ts` の `inLoops` と `readUntil`）が、繰り返しの中のノードの記録の行を、実行の要約の名前（`<繰り返しの id>.<ノード>`）と回に結び付ける形。名前の付き方か、回を持つ行が違えば、結び付け方を作り直す。
+
+目的: Archon の文書は、実行の要約と `loop_rounds` のノードの名前（`<繰り返しの id>.<ノード>`。`reference/cli.md` の `workflow runs` と `workflow get`）は書いているが、`workflow logs` の行の `step` の名前と、どの行が回を持つかを書いていない。2026-12-12。
+
+方法（結果を変えうる条件）:
+
+- Archon は v0.18.0。起動スクリプトから、終わった `compare-world` の実行 `fdc7d865` に `workflow logs` と `workflow get --json --verbose` を打った。言い直しの繰り返し（`restate`）が 3 回動いた実行である。
+
+### 結果（実機で確かめた事実）
+
+- **`node_start` と `node_complete` の行は、`step` が繰り返しの id の無い名前（`restated__run`、`check`）で、`execution.invocation.loopPath` に繰り返しの id と回（`[{ "groupId": "restate", "iteration": 1 }]`）を持った**。
+- **`exec_output` の行は、`step` が繰り返しの id の無い名前で、`execution` を持たなかった**（回が行から分からない）。
+- **`provider_event` の行は、`step` が繰り返しの id の付いた名前（`restate.restated__run`）で、`execution` を持たなかった**。
+- **繰り返しのノード自身は、`step` が繰り返しの id の `node_start` と `node_complete` の行を、`execution` 無しで持った**。
+- **繰り返しの抜ける条件（`until_bash`）は、回ごとに、`step` が `<繰り返しの id>-iteration-<回>`、`content` が `<until_bash>` の `exec_output` の行になり、`exit_code` に終了コードを持った**（1、1、0）。
+- 回ごとのノードの出力は、Archon の文書 `reference/cli.md` の `workflow get` にある `loop_rounds` のとおりだった。
+
+## 検証 36: 大きな `with:` の値を受け取るスクリプトのノードが、Linux で起動できるか
+
+Archon の版を上げたら確かめ直す（入れ替えの作業）。
+
+変わる決定: スクリプトの出力のうち、変更の大きさにつれて育つ値を、実行ごとのフォルダ（`$ARTIFACTS_DIR`）にファイルで書き、次のスクリプトにはパスを渡す形（`arsenal/scripts/run-file.ts` と、それを使うスクリプト）。Archon が大きな値を環境変数のほかの道で渡すようになれば、この形は要らない。残る分（AI の出力と、ステップへの入力）をどうするかは、[方式設計書の「決めていない事項」](design.md#決めていない事項)にある。
+
+目的: Archon の文書は、`with:` の値をスクリプトに環境変数（`INPUTS_<名前>`）で渡すと書くが、大きさの上限を書いていない。2026-12-12 に、`compare-world` の `tally` が大きな変更で落ちた（issue #156）。
+
+方法（結果を変えうる条件）:
+
+- Archon は v0.18.0、OS は Linux（arm64、ページの大きさは 4,096 バイト）、bun は 1.4.5。落ちた実行は `7e658091`（約 500 行の Markdown 1 本と SVG 5 枚を足した変更）。
+- 各ノードの出力の大きさは、その実行の記録で測った。落ちたノードを、同じ値を環境変数にした `Bun.spawnSync` で起こし直した。
+- 上限の境は、環境変数 1 本（`X=` と値）の値の長さを変えて、子プロセスを起こして測った。
+
+### 結果（実機で確かめた事実）
+
+- **環境変数 1 つ（名前、`=`、値、末尾の NUL）が 131,072 バイトを超えると、スクリプトのノードが起動できない**: 実行は `Script node 'tally' failed [error E2BIG]: E2BIG: argument list too long, posix_spawn 'bun'` で落ちた。`tally` の `with:` の `paired`（`pair` の出力）は 160,522 バイトだった。同じ値で起こし直すと、同じ誤りが出た。値の長さが 131,069 字なら起動でき、131,070 字では起動できなかった（`X=` と末尾の NUL を足して 131,072 バイト）。
+- **環境変数のまま残る値の、記録の中の一番大きな物**（上限の 131,072 バイトに対する割合）:
+  - `deep-review` の判定のステップへの入力（目の指摘の全部）: 約 103 KB（約 8 割）
+  - `compare-world` の違いを束ねるステップへの入力（`tally` の `differs`）: 約 83 KB（約 6 割）
+  - `compare-world` の探すステップの出力（`recheck` と `pair` が受け取る）: 75,614 バイト（約 6 割）
+  - `compare-world` の比べるステップへの入力（`pair` の `compare` と依頼の行）: 約 75 KB（約 6 割）
+  - `compare-world` の比べるステップの出力（`tally` が受け取る）: 49,493 バイト（約 4 割）
+  - `design-review` の目の出力の全部（`number` と `pick` が受け取る）: 39,912 バイト（約 3 割）

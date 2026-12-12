@@ -4,7 +4,10 @@
 //   accepted は、決まった行と、軽い問題だけの答えがどれかの回にあった行（直近のその答えと、残った問題を unchecked に）。missing は、どの回にも重い問題の無い答えが無かった行。done は、全部の行が決まったとき。
 //   違う回で決まった行どうしで、名指した元の行（arises_from）が accepted の中で合わなくなったら、名指しを 0 にし、その訳を unchecked に足す。
 // rejection は、差し戻した訳の全部（前の回の分を含む）である。依頼の行の番号に当たらない答えも、訳にする。
+// 結果の全部（done、round、clean、soft、accepted、missing、rejection）は、実行の入力につれて育つので、ARTIFACTS_DIR/restate/round-<回>.json に書き、パス（path）を返す（訳は run-file.ts）。
+// 出力に残すのは、繰り返しを止めるかを決める done、round、言い直す AI のプロンプトに入れる rejection と、path である。前の回の結果（INPUTS_PREV）も、その path から読む。
 import { identifiers, type MeansWord, meansIn, namesIn } from "./names";
+import { readRunFile, writeRunFile } from "./run-file";
 
 type Restated = { n: number; problem: string; activity: string; proposed: string; arises_from: number; queries: string[]; deps: string[] };
 type Problem = { msg: string; soft: boolean };
@@ -73,7 +76,8 @@ const leak: { items: { n: number; presupposes: boolean; why: string }[] } = read
 const names: Names = read("INPUTS_NAMES");
 const deps: Dep[] = read("INPUTS_DEPS").deps;
 // 最初の回は、前の回の出力が無い（空の字が渡る）。2 回目からは、前の回の出力の JSON が渡る（検証 34）。
-const prev: State = JSON.parse(process.env.INPUTS_PREV || "null") ?? { round: 0, clean: {}, soft: {}, rejection: [] };
+const before: { path: string } | null = JSON.parse(process.env.INPUTS_PREV || "null");
+const prev: State = before ? readRunFile(before.path || fail("INPUTS_PREV has no path.")) : { round: 0, clean: {}, soft: {}, rejection: [] };
 function fail(why: string): never {
   throw new Error(`check-restate: ${why}`);
 }
@@ -104,4 +108,6 @@ const missing = names.lines.filter(({ n }) => !settled.has(n)).map(({ n }) => ({
 const now = [...stray, ...names.lines.filter(({ n }) => !clean[n]).flatMap(({ n }) => msgs(n))];
 const rejection = [...prev.rejection, ...now.map((m) => `round ${round}: ${m}`)];
 // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
-process.stdout.write(JSON.stringify({ done: names.lines.every(({ n }) => clean[n]), round, clean, soft, accepted, missing, rejection }));
+const done = names.lines.every(({ n }) => clean[n]);
+const path = writeRunFile("restate", `round-${round}.json`, { done, round, clean, soft, accepted, missing, rejection });
+process.stdout.write(JSON.stringify({ done, round, rejection, path }));

@@ -70,6 +70,7 @@ export type Played = Step & {
   seen: Item[]; // いまの時刻までに出た出来事
   line: string; // 一覧の行の、最後の出来事
   outAt: number; // 答えか出力が出た時刻。出さないステップは Infinity
+  lastAt: number; // 最後に答えか出力が出た時刻。繰り返しの中の箱は回ごとに出すが、繰り返しの外へ渡るのは最後の回の物（Archon の文書 guides/loop-nodes.md の on_exhausted と、engine/figure/figure.ts の placeLoop）
   mode: Mode;
   settled: boolean; // 追っているときに、済んだのを見届けたか（見届けたら、答えを見せて止まるのを、もうしない）
 };
@@ -87,7 +88,12 @@ export const hands = (it: Item) => it.k === "out" || (it.k === "answer" && it.us
 // 失敗したステップは、何も渡していない（渡した先を書かず、入力が届いた数に数えず、線の上も渡らない）
 export const delivers = (n: Step) => n.state !== "failed";
 // いまの時刻までに、受け取るステップへ答えか出力を渡したか
-const answered = (n: Played | undefined, T: number) => n !== undefined && delivers(n) && n.outAt <= T;
+// to は、受け取るステップ。繰り返しの中の箱から外へは、最後の回の物が渡る
+const answered = (n: Played | undefined, to: Played, T: number) => n !== undefined && delivers(n) && (crosses(n, to) ? n.lastAt : n.outAt) <= T;
+// from から to へ渡る物が、繰り返しの枠を出るか
+export const crosses = (from: Step, to: Step) => from.loop !== undefined && from.loop !== to.loop;
+// from から to へ渡る物が通る、図の線の端（図は、繰り返しの枠をまたぐ線を、中の箱でなく枠に引く）
+export const lineEnds = (from: Step, to: Step): [string, string] => [from.loop !== to.loop ? (from.loop ?? from.id) : from.id, from.loop !== to.loop ? (to.loop ?? to.id) : to.id];
 // 追っているときに見せるステップ: 見せているステップが動いていればそのまま。ほかは、動いている AI のステップ、動いているステップ、見せているステップ（待ちでなければ）、定義の順で最後の済んだステップ、最初のステップの順
 export function followed(steps: Played[], shown: Played | null): Played | undefined {
   if (shown?.mode === "run") return shown;
@@ -100,7 +106,7 @@ const mark = (n: Played) => (n.mode === "fail" ? "✕" : "✓");
 export const stateText = (n: Played, T: number, clock: (ms: number) => string) =>
   n.mode === "wait" ? "waiting" : n.mode === "skip" ? "skipped" : n.mode === "run" ? `● ${clock(elapsed(n, T))}` : `${mark(n)} ${span(elapsed(n, T))}`;
 // 入力の数は、依存するステップの数。届いたのは、そのうち、いまの時刻までに答えか出力を渡した物
-export const arrived = (n: Played, T: number, byId: Map<string, Played>) => n.deps.filter((d) => answered(byId.get(d), T)).length;
+export const arrived = (n: Played, T: number, byId: Map<string, Played>) => n.deps.filter((d) => answered(byId.get(d), n, T)).length;
 // ready は、届いた入力の数（arrived）
 export const pill = (n: Played, T: number, clock: (ms: number) => string, ready: number) =>
   n.mode === "wait" ? `${ready}/${n.deps.length}` : n.mode === "run" ? clock(elapsed(n, T)) : n.mode === "skip" ? "skip" : mark(n);

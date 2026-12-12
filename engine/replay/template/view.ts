@@ -9,7 +9,7 @@ import { lanes } from "./lanes";
 import { map } from "./map";
 import type { Arrival, Player } from "./player";
 import { roster } from "./roster";
-import { arrived, type Data, followState, hands, over, type Played, pill, playLabel, spokenAt, stateText } from "./state";
+import { arrived, crosses, type Data, followState, hands, lineEnds, over, type Played, pill, playLabel, spokenAt, stateText } from "./state";
 import { Thread } from "./thread";
 import { notYet } from "./words";
 
@@ -129,7 +129,8 @@ const show = (s: Screen, n: Played) => {
 // Follow で見ている AI が答えたら、答えの頭に合わせる（済んだ後、答えを PLAY.holdMs だけ見せる）。再生の中で答えか出力が出たら、渡す先へ、線の上を札が渡る
 const arrive = (s: Screen, { n, it, i }: Arrival, fresh: boolean) => {
   const { thread, player } = s;
-  if (hands(it) && fresh && player.playing) for (const to of player.receivers(n)) s.figure.fly(n.id, to.id);
+  // 繰り返しの外へは、最後の回の物だけが渡る
+  if (hands(it) && fresh && player.playing) for (const to of player.receivers(n)) if (!crosses(n, to) || it.t === n.lastAt) s.figure.fly(...lineEnds(n, to));
   if (s.drawn !== n) return;
   const was = thread.pinned;
   const node = put(s, n, i, it, fresh);

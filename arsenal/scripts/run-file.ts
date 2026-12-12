@@ -1,0 +1,23 @@
+// スクリプトの出力のうち、実行の入力につれて育つ値を、実行ごとのフォルダ（ARTIFACTS_DIR）に JSON のファイルで書き、パスを返す関数と、そのパスから読む関数。
+// スクリプトが読み込む、共有の物である。Archon が script: で呼ぶ物ではない（置き場は、方式設計書の「置き場と依存の向き」）。
+// 訳と、どの値をファイルにするかは、開発ルールの「小さな値は型を付けた JSON で、長い文章はファイルで渡す」にある（環境変数の上限で、受け取るスクリプトが起動できない。検証 36）。
+// ファイルの形は、書くスクリプトの頭のコメントにあり、読む側は確かめずに読む（前の、環境変数の JSON を読む形も確かめていなかった）。
+// 外せる条件: Archon が、大きな with: の値を、環境変数のほかの道（ファイルなど）で named script に渡すようになったとき（Archon の issue 5938 が近い）。
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+// ARTIFACTS_DIR/<dir>/<name> に value を JSON で書き、そのパスを返す。呼ぶ側は、ほかのノードと重ならない dir と name を渡す（開発ルールの「ファイルの書き手は 1 つのノードだけとし、追記しない」）。
+export function writeRunFile(dir: string, name: string, value: unknown): string {
+  const artifacts = process.env.ARTIFACTS_DIR;
+  if (!artifacts) throw new Error(`${dir}: ARTIFACTS_DIR is not set.`);
+  const folder = join(artifacts, dir);
+  mkdirSync(folder, { recursive: true });
+  const path = join(folder, name);
+  writeFileSync(path, JSON.stringify(value));
+  return path;
+}
+
+// path のファイルを、JSON として読む。path が渡されていないときの失敗は、呼ぶ側が自分の fail で出す。
+export function readRunFile<T>(path: string): T {
+  return JSON.parse(readFileSync(path, "utf8")) as T;
+}
