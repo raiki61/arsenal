@@ -492,4 +492,4 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **`provider_event` の行は、`step` が繰り返しの id の付いた名前（`restate.restated__run`）で、`execution` を持たなかった**。
 - **繰り返しのノード自身は、`step` が繰り返しの id の `node_start` と `node_complete` の行を、`execution` 無しで持った**。
 - **繰り返しの抜ける条件（`until_bash`）は、回ごとに、`step` が `<繰り返しの id>-iteration-<回>`、`content` が `<until_bash>` の `exec_output` の行になり、`exit_code` に終了コードを持った**（1、1、0）。
-- **`workflow get --json --verbose` の `loop_rounds` は、回ごとに、その回のノードの出力を持った**。`nodes` の繰り返しの中のノードは、最後の回の物だけだった（文書のとおり）。
+- 回ごとのノードの出力は、Archon の文書 `reference/cli.md` の `workflow get` にある `loop_rounds` のとおりだった。

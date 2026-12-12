@@ -201,7 +201,8 @@ type Spot = { id: string; x: number; y: number; w: number; h: number }; // 箱 1
 // nodes は、記録に出るノード（取り込んだステップの中のノードの名前は inner の形。繰り返しの中のノードは、その前に <繰り返しの id>. が付く）と、AI のノードなら、渡す文（system は systemPrompt）。
 // resumes は、前のノードの会話を分岐して続ける AI のノード（context: { resume: <ノード> }）の、続ける元のノードの記録に出る名前。
 // exit は、箱の済みと出力を決めるノードの名前（取り込んだステップなら returns のノード。returns が無ければ、最後のノード）。種類（AI のステップかスクリプトか）と依存は、使う側が nodes と、箱どうしの線から出す。
-export type Work = { exit: string; nodes: { name: string; ai?: { system?: Chunk[]; prompt: Chunk[]; resumes?: string } }[] };
+// loop は、繰り返しの中の箱の、その繰り返しの id（枠の id と同じ）。
+export type Work = { exit: string; loop?: string; nodes: { name: string; ai?: { system?: Chunk[]; prompt: Chunk[]; resumes?: string } }[] };
 // AI に渡る文の、ひと続き。text は、定義に書いた字。ほかは $ の記号（ref）で、値の出どころを付ける: node は、記録のノードの出力（path は、出力の JSON の中の欄の道）。
 // node の prev は、繰り返しの中で、前の回の node の出力を指す記号（$LOOP_PREV.<ノード>.output…）。
 // input は、実行に渡す入力の名前。value は、定義が決めた値（入力の既定の値か、ワークフローがステップの入力に渡す、字でない値。無ければ undefined）。出どころの無い記号（$ARTIFACTS_DIR など、Archon が動かすときに入れる値）は、value が undefined。
@@ -311,6 +312,8 @@ function placeCard(ctx: Composing, id: string, node: Node, name: string): { box:
 // ステップの入力に、ワークフローが渡す値の中の記号は、ワークフローのノードの出力（取り込んだステップなら、その出力を返すノード）か、実行に渡す入力（渡されなければ、ワークフローの既定の値）。
 // 繰り返しの中のノードの、記録に出る名前の頭（<繰り返しの id>.。Archon の文書 reference/cli.md の workflow runs と workflow get）と、同じ繰り返しの中の段ごとの済ませるノード。図の本体の段には無い。
 type Within = { prefix: string; finals: Map<string, Final> };
+// 段の中のノードの、記録に出る名前（繰り返しの中なら、頭を付ける）
+const recorded = (x: string, loop?: Within) => `${loop?.prefix ?? ""}${x}`;
 // node と passed と step は、カードの段の定義と、その段の with: と、取り込んだステップの YAML。doc と finals は、図の本体のワークフローの YAML と、その段ごとの済ませるノード。
 // 繰り返しの中の段（loop）では、記録に出る名前に頭を付け、同じ繰り返しの段を指す記号は、その段の済ませるノードにする（ほかの段は、図の本体の段）。
 function chunkOf(layer: Layer, node: Node, passed: Record<string, unknown>, step: Doc | undefined, doc: Doc, finals: Map<string, Final>, loop?: Within): Chunk {
@@ -319,19 +322,19 @@ function chunkOf(layer: Layer, node: Node, passed: Record<string, unknown>, step
   const { ref } = at;
   if ("node" in at && (layer.within === "workflow" || at.prev !== undefined))
     return { ref, node: stepExit(at.node, finals, loop), path: at.path, ...(at.prev === undefined ? {} : { prev: true as const }) };
-  if ("node" in at) return { ref, node: `${loop?.prefix ?? ""}${inner(node.id, at.node)}`, path: at.path };
+  if ("node" in at) return { ref, node: recorded(inner(node.id, at.node), loop), path: at.path };
   if (layer.within === "workflow") return at.input === undefined ? { ref, value: undefined } : { ref, input: at.input, value: doc.inputs?.[at.input]?.default };
   return { ref, value: at.input === undefined ? undefined : passed[at.input] !== undefined ? passed[at.input] : step?.inputs?.[at.input]?.default };
 }
 // ワークフローの段 id を済ませるノードの、記録に出る名前。繰り返しの中の段（loop）からは、同じ繰り返しの段を先に探す。段が無ければ、id のまま
 function stepExit(id: string, finals: Map<string, Final>, loop?: Within): string {
   const sibling = loop?.finals.get(id);
-  return sibling !== undefined ? `${loop?.prefix}${sibling.exit}` : (finals.get(id)?.exit ?? id);
+  return sibling !== undefined ? recorded(sibling.exit, loop) : (finals.get(id)?.exit ?? id);
 }
 // カードの段 1 つの、動かしたときの形（Work）。後の段を指す記号もあるので、段を全部足してから作る。loop は、繰り返しの中の段のときの、その繰り返し。
 function workOf({ node, exit, step }: Final, doc: Doc, finals: Map<string, Final>, loop?: Within): Work {
   const passed = node.with ?? {};
-  const named = (x: string) => `${loop?.prefix ?? ""}${x}`;
+  const named = (x: string) => recorded(x, loop);
   const chunks = (template: string): Chunk[] => layers(template, stringsOf(passed)).map((layer) => chunkOf(layer, node, passed, step, doc, finals, loop));
   const own =
     step === undefined
@@ -362,7 +365,7 @@ export function compose(repo: string, workflow: string): { cards: Map<string, Ca
   for (const [id, final] of finals) works.set(id, workOf(final, doc, finals));
   for (const [group, looped] of ctx.loops) {
     if (group.includes("/")) continue; // 本体の直下でない繰り返し（呼んだワークフローか、繰り返しの中の物）
-    for (const [id, final] of looped) works.set(`${group}/${id}`, workOf(final, doc, finals, { prefix: `${group}.`, finals: looped }));
+    for (const [id, final] of looped) works.set(`${group}/${id}`, { ...workOf(final, doc, finals, { prefix: `${group}.`, finals: looped }), loop: group });
   }
   // 入力と、返す物のラベル。返す物は、returns を書いたワークフローにだけ出す。
   // 頭の札は `start`。線は、前を待たずに動き出す段へ引く（入力の値の行き先ではない。値をどの段が使うかは、段の開いた文に $INPUTS.<名前> で出る）。入力の名前は、札に添える。

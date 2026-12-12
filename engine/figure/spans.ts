@@ -26,7 +26,7 @@ const read = (ref: string): Ref => {
   const [, prev, node, path = ""] = ref.match(/^\$(LOOP_PREV\.)?([\w-]+)\.output((?:\.[\w-]+)*)$/) ?? [];
   return node === undefined ? { ref } : { ref, node, path: path.split(".").slice(1), ...(prev === undefined ? {} : { prev: true as const }) };
 };
-// 記号が、ノード node（組み立てのコードのノード）の出力の欄を指していれば、その欄の名前。
+// 記号が、ノード node（組み立てのコードのノード）の出力の欄を指していれば、その欄の名前（前の回を指す記号は、組み立てのコードの出力でないので除く）。
 const fieldOf = (at: Ref, node: string) => ("node" in at && at.prev === undefined && at.node === node && at.path.length > 0 ? at.path.join(".") : undefined);
 
 // 文を、書いた YAML ごとの字と、記号に分ける（部品の範囲には、まだ分けない）。記号には、読んだ出どころ（at）を付ける。下の spans と fields と、記号に値の出どころを付ける側が、この切り方を使う。

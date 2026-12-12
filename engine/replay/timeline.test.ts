@@ -1,5 +1,5 @@
 // 実行の再生の、出来事の並び（timeline）のテスト。一時のリポジトリに小さなワークフローを置いて流れの図を組み、Archon の実行の要約と記録の小さな見本を手で作って渡す。
-// 見本の形は、Archon v0.18.0 の workflow get --json --verbose と workflow logs の実物から、読む所だけを残した物（検証記録の検証 31）。
+// 見本の形は、Archon v0.18.0 の workflow get --json --verbose と workflow logs の実物から、読む所だけを残した物（検証記録の検証 31。繰り返しの記録は検証 35）。
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -279,11 +279,11 @@ test("やり直しと、ツールの失敗と、知らない AI のツールを�
   expect(step?.state).toBe("done");
 });
 
+// 繰り返し rounds の中で、step-a を取り込んだ look と、スクリプト check が回ごとに動き、look は前の回の check の出力の why を受け取る。collect が前に、after が後に動く
+const LOOPED =
+  "name: w\nnodes:\n  - id: collect\n    script: collect\n  - id: rounds\n    depends_on: [collect]\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: look\n          include: step-a\n          with: { input: \"prev $LOOP_PREV.check.output.why diff $collect.output\" }\n        - id: check\n          script: check\n          depends_on: [look]\n  - id: after\n    script: after\n    depends_on: [rounds]\n";
 test("繰り返し: 中の箱に全部の回を並べ、回の区切りを入れ、文と出力はその回の値で組み直す", async () => {
-  put(
-    "arsenal/weapons/w.yaml",
-    "name: w\nnodes:\n  - id: collect\n    script: collect\n  - id: rounds\n    depends_on: [collect]\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: look\n          include: step-a\n          with: { input: \"prev $LOOP_PREV.check.output.why diff $collect.output\" }\n        - id: check\n          script: check\n          depends_on: [look]\n  - id: after\n    script: after\n    depends_on: [rounds]\n",
-  );
+  put("arsenal/weapons/w.yaml", LOOPED);
   const verdict = (n: number) => JSON.stringify({ why: `w${n}` });
   const answerOf = (n: number) => ({ findings: [{ problem: `p${n}` }] });
   const roundNodes = (n: number) => [
@@ -335,6 +335,11 @@ test("繰り返し: 中の箱に全部の回を並べ、回の区切りを入れ
     { id: "after", deps: ["rounds/check"], state: "done" },
   ]);
   const [, look, check] = tl.steps;
+  // 箱は、最初の回で動き出してから、最後の回で済むまで動いている
+  expect([look, check].map((step) => (step !== undefined && "to" in step ? [step.from, step.to] : []))).toEqual([
+    [1000, 5000],
+    [3000, 6000],
+  ]);
   // 前の回を指す記号は、1 回めは空の字、2 回めは前の回の値。外の段を指す記号は、外の段の出力。どの回の答えも、その回の出力と同じなので使った物
   const prompts = (look?.items ?? []).flatMap((item) => (item.k === "prompt" ? [item.parts.filter((part) => "ref" in part)] : []));
   expect(prompts).toEqual([
@@ -366,6 +371,29 @@ test("繰り返し: 中の箱に全部の回を並べ、回の区切りを入れ
   ]);
 });
 
+test("繰り返し: 2 回めからの飛ばしは区切りと訳だけを並べ、回の上限などの繰り返しの失敗は最後の中の箱に書く", async () => {
+  put("arsenal/weapons/w.yaml", LOOPED);
+  const loop = (n: number) => [{ group: "rounds", iteration: n }];
+  const tl = await play(
+    run({ status: "failed", inputs: {}, nodes: [], rounds: [] }),
+    lines([
+      { type: "workflow_start", ts: at(0) },
+      { type: "node_start", ts: at(1), step: "rounds.check", loop: loop(1) },
+      { type: "node_complete", ts: at(2), step: "rounds.check", loop: loop(1) },
+      { type: "node_skipped", ts: at(3), step: "rounds.check", loop: loop(2), cause: { reason: "when" } },
+      { type: "node_error", ts: at(4), step: "rounds", error: "max_iterations" },
+    ]),
+  );
+  const check = tl.steps.find((step) => step.id === "rounds/check");
+  expect(check?.state).toBe("failed");
+  expect((check?.items ?? []).filter((item) => item.k !== "out")).toEqual([
+    { t: 1000, k: "iteration", loop: "rounds", n: 1 },
+    { t: 3000, k: "iteration", loop: "rounds", n: 2 },
+    { t: 3000, k: "skipped", cause: { reason: "when" } },
+    { t: 4000, k: "error", node: "rounds", error: "max_iterations" },
+  ]);
+});
+
 // 止める所。定義を変える物（define）は、一時のリポジトリの YAML を書き換える。
 const STOPS: { name: string; define?: () => void; rows: Line[]; status?: Run["status"]; error: string }[] = [
   { name: "今の定義に無いノードの記録", rows: [{ type: "node_start", ts: at(0), step: "gone" }], error: "node gone, which the current definition (arsenal/weapons/w.yaml) does not have" },
@@ -391,7 +419,7 @@ const STOPS: { name: string; define?: () => void; rows: Line[]; status?: Run["st
         "name: w\nnodes:\n  - id: outer\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: rounds\n          loop_group:\n            max_iterations: 2\n            until_bash: 'true'\n            nodes:\n              - id: only\n                script: only\n",
       ),
     rows: [],
-    error: "w: node outer/rounds repeats its nodes in a loop inside another loop",
+    error: "w: node outer is a loop that holds another loop",
   },
   {
     name: "済んだ実行の記録に無い、定義のノード",

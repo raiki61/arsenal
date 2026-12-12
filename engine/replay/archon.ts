@@ -2,7 +2,7 @@
 // 読む物は 2 つ: 実行の要約（archon workflow get <run-id> --json --verbose。ノードごとの出力の全文と、切れたかの印。繰り返しに入った実行は、回ごとのノードの出力も）と、
 // 実行の記録（archon workflow logs <run-id>。JSON の行。ノードの始まりと終わり、AI の発言、ツール、サブエージェント）。
 // どちらも、ここ（readRun、readRows とその中の readEvent）で 1 回だけ読み、読む欄の形を確かめた型（Run、Row）にする。形が違えば、Archon の出力が変わったとして止める（開発ルールの参考資料 8）。
-// 型の欄の名前と、行の種類の名前は、Archon v0.18.0 の物のまま。Archon が名前を替えたら、ここで今の名前に読み替え、出来事の並びを組む所（timeline.ts）は直さない。
+// 行の種類の名前と、型の欄の名前は、Archon v0.18.0 の物のまま（繰り返しの道の groupId だけは group にし、繰り返しの中のノードの名前は readRows でそろえる）。Archon が名前を替えたら、ここで今の名前に読み替え、出来事の並びを組む所（timeline.ts）は直さない。
 // 止めるときは、英語の文で Stop を投げる（再生を使う人の画面に出る）。
 // 入れた日: 2026-12-10（2026-12-11 に timeline.ts から分けた）
 // 外す条件: replay.ts の頭と同じ。
@@ -82,7 +82,9 @@ function readRounds(x: unknown): Round[] {
   if (!Array.isArray(x)) throw changed("loop_rounds of workflow get is not a list");
   return x.map((r): Round => {
     if (!isObj(r) || !Array.isArray(r.nodes)) throw changed("a round of workflow get has no nodes");
-    return { path: readLoops(r.loop_group_path, "a round of workflow get"), nodes: r.nodes.map((n) => readNode(n, "node_id", "output_truncated", "a node of a round of workflow get")) };
+    const path = readLoops(r.loop_group_path, "a round of workflow get");
+    if (path.length === 0) throw changed("a round of workflow get has no loop_group_path");
+    return { path, nodes: r.nodes.map((n) => readNode(n, "node_id", "output_truncated", "a node of a round of workflow get")) };
   });
 }
 // 繰り返しと回の並び（loop_rounds の loop_group_path と、記録の行の loopPath。形は同じ）。無ければ空
@@ -90,8 +92,10 @@ function readLoops(x: unknown, what: string): Loop[] {
   if (x === undefined) return [];
   if (!Array.isArray(x)) throw changed(`${what} has a loop path that is not a list`);
   return x.map((frame) => {
-    if (!isObj(frame) || typeof frame.groupId !== "string" || typeof frame.iteration !== "number") throw changed(`${what} has a loop path without groupId or iteration`);
-    return { group: frame.groupId, iteration: frame.iteration };
+    // 回は 1 から数える（Archon の文書 reference/cli.md の workflow get の loop_rounds）
+    if (!isObj(frame) || typeof frame.groupId !== "string" || !Number.isInteger(frame.iteration) || (frame.iteration as number) < 1)
+      throw changed(`${what} has a loop path without groupId or an iteration counted from 1`);
+    return { group: frame.groupId, iteration: frame.iteration as number };
   });
 }
 // workflow logs <run-id>。行は足されることがあるので、知らない種類の行は読まずに通す（Archon の文書 reference/cli.md の workflow logs）。始まりの行の無い記録は、読めない。
