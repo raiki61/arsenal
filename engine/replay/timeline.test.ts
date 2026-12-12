@@ -49,11 +49,12 @@ const run = (over: Partial<Run> = {}): Run => ({
     { nodeId: "look__assemble", output: { text: ASSEMBLED } },
     { nodeId: "look__run", output: { text: JSON.stringify(ANSWER) } },
   ],
+  rounds: [],
   ...over,
 });
-// 見本の記録の行。nested を書かない行は、繰り返しと fan-out の外の行。
-type Line = Omit<Row, "nested"> & { nested?: boolean };
-const lines = (list: Line[]): Row[] => list.map((row) => ({ nested: false, ...row }));
+// 見本の記録の行。loop と fanOut を書かない行は、繰り返しと fan-out の外の行。
+type Line = Omit<Row, "loop" | "fanOut"> & Partial<Pick<Row, "loop" | "fanOut">>;
+const lines = (list: Line[]): Row[] => list.map((row) => ({ loop: [], fanOut: false, ...row }));
 // AI のツールの出来事の行。出来事は、Archon の形で書き、境目（readEvent）で読んだ物を入れる
 const event = (s: number, step: string, e: Record<string, unknown>): Line => {
   const read = readEvent(e);
@@ -278,13 +279,100 @@ test("やり直しと、ツールの失敗と、知らない AI のツールを�
   expect(step?.state).toBe("done");
 });
 
+test("繰り返し: 中の箱に全部の回を並べ、回の区切りを入れ、文と出力はその回の値で組み直す", async () => {
+  put(
+    "arsenal/weapons/w.yaml",
+    "name: w\nnodes:\n  - id: collect\n    script: collect\n  - id: rounds\n    depends_on: [collect]\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: look\n          include: step-a\n          with: { input: \"prev $LOOP_PREV.check.output.why diff $collect.output\" }\n        - id: check\n          script: check\n          depends_on: [look]\n  - id: after\n    script: after\n    depends_on: [rounds]\n",
+  );
+  const verdict = (n: number) => JSON.stringify({ why: `w${n}` });
+  const answerOf = (n: number) => ({ findings: [{ problem: `p${n}` }] });
+  const roundNodes = (n: number) => [
+    { nodeId: "rounds.look__assemble", output: { text: ASSEMBLED } },
+    { nodeId: "rounds.look__run", output: { text: JSON.stringify(answerOf(n)) } },
+    { nodeId: "rounds.check", output: { text: verdict(n) } },
+  ];
+  const looped = run({
+    inputs: {},
+    nodes: [{ nodeId: "collect", output: { text: "D" } }, { nodeId: "rounds", output: { text: verdict(2) } }, ...roundNodes(2), { nodeId: "after", output: { text: "A" } }],
+    rounds: [1, 2].map((n) => ({ path: [{ group: "rounds", iteration: n }], nodes: roundNodes(n) })),
+  });
+  // 回 n の行。s は、その回の始まりの秒。名前と回は、境目（readRows）がそろえた後の形（そろえ方は、下の境目のテスト）
+  const pass = (n: number, s: number): Line[] => {
+    const loop = [{ group: "rounds", iteration: n }];
+    return [
+      { type: "node_start", ts: at(s), step: "rounds.look__assemble", loop },
+      { type: "exec_output", ts: at(s), step: "rounds.look__assemble", loop },
+      { type: "node_complete", ts: at(s), step: "rounds.look__assemble", loop },
+      { type: "node_start", ts: at(s), step: "rounds.look__run", loop },
+      { ...event(s + 1, "rounds.look__run", { type: "tool_call", toolCallId: `so${n}`, name: "StructuredOutput", rawInput: answerOf(n) }), loop },
+      { type: "node_complete", ts: at(s + 1), step: "rounds.look__run", loop },
+      { type: "node_start", ts: at(s + 2), step: "rounds.check", loop },
+      { type: "exec_output", ts: at(s + 2), step: "rounds.check", loop },
+      { type: "node_complete", ts: at(s + 2), step: "rounds.check", loop },
+      { type: "exec_output", ts: at(s + 2), step: `rounds-iteration-${n}`, until: { group: "rounds", iteration: n, exit_code: n === 2 ? 0 : 1 } },
+    ];
+  };
+  const tl = await play(
+    looped,
+    lines([
+      { type: "workflow_start", ts: at(0) },
+      { type: "node_start", ts: at(0), step: "collect" },
+      { type: "node_complete", ts: at(0), step: "collect" },
+      { type: "node_start", ts: at(1), step: "rounds" },
+      ...pass(1, 1),
+      ...pass(2, 4),
+      { type: "node_complete", ts: at(6), step: "rounds" },
+      { type: "node_start", ts: at(7), step: "after" },
+      { type: "node_complete", ts: at(7), step: "after" },
+      { type: "workflow_complete", ts: at(7), cost_usd: 0.1 },
+    ]),
+  );
+  // 枠をまたぐ線は、枠の中の入口と出口の箱につなぐ
+  expect(tl.steps.map(({ id, deps, state }) => ({ id, deps, state }))).toEqual([
+    { id: "collect", deps: [], state: "done" },
+    { id: "rounds/look", deps: ["collect"], state: "done" },
+    { id: "rounds/check", deps: ["rounds/look"], state: "done" },
+    { id: "after", deps: ["rounds/check"], state: "done" },
+  ]);
+  const [, look, check] = tl.steps;
+  // 前の回を指す記号は、1 回めは空の字、2 回めは前の回の値。外の段を指す記号は、外の段の出力。どの回の答えも、その回の出力と同じなので使った物
+  const prompts = (look?.items ?? []).flatMap((item) => (item.k === "prompt" ? [item.parts.filter((part) => "ref" in part)] : []));
+  expect(prompts).toEqual([
+    [
+      { ref: "$assemble.output.prompt", text: "do B" },
+      { ref: "$LOOP_PREV.check.output.why", text: "" },
+      { ref: "$collect.output", text: "D" },
+    ],
+    [
+      { ref: "$assemble.output.prompt", text: "do B" },
+      { ref: "$LOOP_PREV.check.output.why", text: "w1" },
+      { ref: "$collect.output", text: "D" },
+    ],
+  ]);
+  expect((look?.items ?? []).filter((item) => ["iteration", "round", "answer"].includes(item.k))).toEqual([
+    { t: 1000, k: "iteration", loop: "rounds", n: 1 },
+    { t: 2000, k: "answer", value: answerOf(1), used: true },
+    { t: 4000, k: "iteration", loop: "rounds", n: 2 },
+    { t: 5000, k: "answer", value: answerOf(2), used: true },
+  ]);
+  // 抜ける条件の確かめは、繰り返しの最後の中の箱に並べる
+  expect((check?.items ?? []).filter((item) => item.k !== "wait")).toEqual([
+    { t: 3000, k: "iteration", loop: "rounds", n: 1 },
+    { t: 3000, k: "out", value: { why: "w1" } },
+    { t: 3000, k: "until", loop: "rounds", n: 1, exit: 1 },
+    { t: 6000, k: "iteration", loop: "rounds", n: 2 },
+    { t: 6000, k: "out", value: { why: "w2" } },
+    { t: 6000, k: "until", loop: "rounds", n: 2, exit: 0 },
+  ]);
+});
+
 // 止める所。定義を変える物（define）は、一時のリポジトリの YAML を書き換える。
 const STOPS: { name: string; define?: () => void; rows: Line[]; status?: Run["status"]; error: string }[] = [
   { name: "今の定義に無いノードの記録", rows: [{ type: "node_start", ts: at(0), step: "gone" }], error: "node gone, which the current definition (arsenal/weapons/w.yaml) does not have" },
   {
-    name: "繰り返しか fan-out の中の記録（どちらで nested になるかは、下の境目のテスト）",
-    rows: [{ type: "node_start", ts: at(0), step: "collect", nested: true }],
-    error: "node collect ran in a loop or a fan-out",
+    name: "fan-out の中の記録（どちらで fanOut になるかは、下の境目のテスト）",
+    rows: [{ type: "node_start", ts: at(0), step: "collect", fanOut: true }],
+    error: "node collect ran in a fan-out",
   },
   {
     name: "ほかのワークフローを呼ぶノード",
@@ -296,11 +384,14 @@ const STOPS: { name: string; define?: () => void; rows: Line[]; status?: Run["st
     error: "w: node call calls another workflow",
   },
   {
-    name: "繰り返すノード",
+    name: "繰り返しの中の繰り返し",
     define: () =>
-      put("arsenal/weapons/w.yaml", "name: w\nnodes:\n  - id: rounds\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: only\n          script: only\n"),
+      put(
+        "arsenal/weapons/w.yaml",
+        "name: w\nnodes:\n  - id: outer\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: rounds\n          loop_group:\n            max_iterations: 2\n            until_bash: 'true'\n            nodes:\n              - id: only\n                script: only\n",
+      ),
     rows: [],
-    error: "w: node rounds repeats its nodes in a loop",
+    error: "w: node outer/rounds repeats its nodes in a loop inside another loop",
   },
   {
     name: "済んだ実行の記録に無い、定義のノード",
@@ -331,12 +422,14 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   expect(() => readRun(JSON.stringify({ workflow_name: "w", status: "completed", nodes: [{ id: "x" }] }))).toThrow(changed);
   expect(() => readRun(JSON.stringify({ workflow_name: "w", status: "done", nodes: [] }))).toThrow(changed); // 文書に無い状態
   expect(readRun(JSON.stringify({ ...rest, nodes: [{ nodeId: "collect", output: "tail", outputTruncated: true }] })).nodes).toEqual([{ nodeId: "collect", output: { text: "tail", truncated: true } }]);
-  const raw = (list: Row[]) => list.map(({ nested: _, ...row }) => JSON.stringify({ ...row, seq: 0 }));
+  const raw = (list: Row[]) => list.map(({ loop: _, fanOut: __, ...row }) => JSON.stringify({ ...row, seq: 0 }));
   const text = raw(rows([]));
   expect(readRows(text.join("\n"))).toEqual(rows([]));
-  // 繰り返しか fan-out の中の行は、nested にする（空の並びは、外の行）
-  const inner = (invocation: unknown) => readRows(raw(rows([{ type: "node_start", ts: at(2), step: "look__run", execution: { invocation } } as Line])).join("\n"))[8]?.nested;
-  expect([inner({ loopPath: [{ group: "g" }] }), inner({ fanOutPath: [{ index: 0 }] }), inner({ loopPath: [], fanOutPath: [] })]).toEqual([true, true, false]);
+  // 繰り返しの中の行は、回を読み、名前を <繰り返しの id>.<ノード> にそろえる。fan-out の中の行は fanOut にする（空の並びは、外の行）
+  const inner = (step: string, invocation: unknown) => readRows(raw(rows([{ type: "node_start", ts: at(2), step, execution: { invocation } } as Line])).join("\n"))[8];
+  expect(inner("x", { loopPath: [{ groupId: "g", iteration: 2 }] })).toMatchObject({ step: "g.x", loop: [{ group: "g", iteration: 2 }], fanOut: false });
+  expect([inner("x", { fanOutPath: [{ index: 0 }] })?.fanOut, inner("x", { loopPath: [], fanOutPath: [] })?.fanOut]).toEqual([true, false]);
+  expect(() => inner("x", { loopPath: [{ group: "g" }] })).toThrow(changed);
   // AI のノードの会話の始まり方は、execution.binding.sessionOrigin から読む
   expect(readRows(raw(rows([{ type: "node_start", ts: at(2), step: "look__run", execution: { binding: { sessionOrigin: "resumed" } } } as Line])).join("\n"))[8]?.origin).toBe("resumed");
   // 始まりの行の無い記録は読まない（空の記録を、済んだ実行に見せない。再生の始まりの時刻は、この行から引く）
@@ -345,7 +438,7 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   expect(() => readRows(`${text[0]}\n{"type":"node_start"}`)).toThrow(changed);
   // 行の欄の読み替え: 失敗の訳、飛ばした訳、AI のツールの出来事。知らない種類の行は other。文書に無い会話の始まり方は止める
   const one = (line: Record<string, unknown>) => readRows(`${text[0]}\n${JSON.stringify({ ts: at(1), ...line })}`)[1];
-  expect(one({ type: "node_error", step: "look__run", error: "boom" })).toEqual({ type: "node_error", ts: at(1), step: "look__run", error: "boom", nested: false });
+  expect(one({ type: "node_error", step: "look__run", error: "boom" })).toEqual({ type: "node_error", ts: at(1), step: "look__run", error: "boom", loop: [], fanOut: false });
   expect(one({ type: "node_skipped", step: "look__run", cause: { reason: "when" } })?.cause).toEqual({ reason: "when" });
   expect(one({ type: "provider_event", step: "look__run", event: { type: "tool_call", toolCallId: "s1", name: "Skill", rawInput: { skill: "x", args: "y" } } })?.event).toEqual({
     k: "call",
@@ -362,4 +455,40 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   expect(() => readEvent({ type: "subtask", status: "completed", parentToolCallId: "a1" })).toThrow(changed);
   expect(readEvent({ type: "warning", code: "c", message: "m" })).toEqual({ k: "warning", code: "c", message: "m" });
   for (const passed of [{ type: "heartbeat" }, { type: "tool_call_update", status: "completed" }, { type: "subtask", status: "started", taskId: "x" }]) expect(readEvent(passed)).toBeUndefined();
+});
+
+test("繰り返しの記録は、境目で回の出力と、行の名前と回をそろえて読む", () => {
+  const changed = "Archon's output changed";
+  const { inputs: _, nodes: __, ...rest } = run();
+  // 繰り返しの回ごとの出力（loop_rounds）は、回の道と、回のノードの出力にする。繰り返しに入らなかった実行には無い
+  const round = { loop_group_path: [{ groupId: "g", iteration: 1 }], nodes: [{ node_id: "g.x", state: "completed", output: "o", output_truncated: true }] };
+  expect(readRun(JSON.stringify({ ...rest, nodes: [], loop_rounds: [round] })).rounds).toEqual([
+    { path: [{ group: "g", iteration: 1 }], nodes: [{ nodeId: "g.x", output: { text: "o", truncated: true } }] },
+  ]);
+  expect(() => readRun(JSON.stringify({ ...rest, nodes: [], loop_rounds: [{ ...round, loop_group_path: [{ groupId: "g" }] }] }))).toThrow(changed);
+  const text = rows([]).map(({ loop: _, fanOut: __, ...row }) => JSON.stringify({ ...row, seq: 0 }));
+  // execution の無い行（exec_output と provider_event。名前の形は検証 35）は、同じノードの前に回を持った行の回を使い、繰り返しの外で動いた同じ名前のノードの行には使わない
+  const g2 = { invocation: { loopPath: [{ groupId: "g", iteration: 2 }] } };
+  const outside = { invocation: { loopPath: [] } };
+  const looped = readRows(
+    [
+      text[0],
+      ...[
+        { type: "node_start", step: "x", execution: g2 },
+        { type: "exec_output", step: "x" },
+        { type: "provider_event", step: "g.x", event: { type: "heartbeat" } },
+        { type: "exec_output", step: "g-iteration-2", content: "<until_bash>", exit_code: 1 },
+        { type: "node_start", step: "x", execution: outside },
+        { type: "exec_output", step: "x" },
+      ].map((line) => JSON.stringify({ ts: at(3), ...line })),
+    ].join("\n"),
+  ).slice(1);
+  expect(looped.map(({ step, loop, until }) => ({ step, loop, until }))).toEqual([
+    { step: "g.x", loop: [{ group: "g", iteration: 2 }], until: undefined },
+    { step: "g.x", loop: [{ group: "g", iteration: 2 }], until: undefined },
+    { step: "g.x", loop: [{ group: "g", iteration: 2 }], until: undefined },
+    { step: "g-iteration-2", loop: [], until: { group: "g", iteration: 2, exit_code: 1 } },
+    { step: "x", loop: [], until: undefined },
+    { step: "x", loop: [], until: undefined },
+  ]);
 });

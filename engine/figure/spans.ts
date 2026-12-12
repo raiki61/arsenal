@@ -17,16 +17,17 @@ export const esc = (body: string) => body.replaceAll("&", "&amp;").replaceAll("<
 // 文を、$ の記号（Archon が動かすときに値を入れる記号。$INPUTS.<名前>、$<ノード>.output.<欄>、$ARTIFACTS_DIR など）とそのほかの字に切る。偶数番めが字、奇数番めが記号。
 const tokens = (template: string) => template.split(/(\$[A-Za-z_][\w-]*(?:\.[\w-]+)*)/);
 // $ の記号 1 つと、その値の出どころ。input は、$INPUTS.<名前> の名前。node と path は、$<ノード>.output.<欄>… のノードの id と、出力の中の欄の道（欄の無い記号は、空の並び）。
+// prev は、繰り返しの中で、前の回の同じ繰り返しのノードの出力を指す記号（$LOOP_PREV.<ノード>.output…。Archon の文書 guides/loop-nodes.md の「Cross-iteration references」）。
 // ほかの記号（$ARTIFACTS_DIR など）は、ref だけ。記号は、ここで 1 度だけ読む。
-type Ref = { ref: string; input?: string } | { ref: string; node: string; path: string[] };
+type Ref = { ref: string; input?: string } | { ref: string; node: string; path: string[]; prev?: true };
 const read = (ref: string): Ref => {
   const input = ref.match(/^\$INPUTS\.([\w-]+)$/)?.[1];
   if (input !== undefined) return { ref, input };
-  const [, node, path = ""] = ref.match(/^\$([\w-]+)\.output((?:\.[\w-]+)*)$/) ?? [];
-  return node === undefined ? { ref } : { ref, node, path: path.split(".").slice(1) };
+  const [, prev, node, path = ""] = ref.match(/^\$(LOOP_PREV\.)?([\w-]+)\.output((?:\.[\w-]+)*)$/) ?? [];
+  return node === undefined ? { ref } : { ref, node, path: path.split(".").slice(1), ...(prev === undefined ? {} : { prev: true as const }) };
 };
 // 記号が、ノード node（組み立てのコードのノード）の出力の欄を指していれば、その欄の名前。
-const fieldOf = (at: Ref, node: string) => ("node" in at && at.node === node && at.path.length > 0 ? at.path.join(".") : undefined);
+const fieldOf = (at: Ref, node: string) => ("node" in at && at.prev === undefined && at.node === node && at.path.length > 0 ? at.path.join(".") : undefined);
 
 // 文を、書いた YAML ごとの字と、記号に分ける（部品の範囲には、まだ分けない）。記号には、読んだ出どころ（at）を付ける。下の spans と fields と、記号に値の出どころを付ける側が、この切り方を使う。
 // template は、AI のノードの文。passed は、ワークフローの YAML が、ステップの入力（$INPUTS.<名前>）に渡す値。渡していれば、記号の代わりにその値を出す（値の中の記号は、動かすときに入る値なので、記号のまま）。
