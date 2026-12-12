@@ -78,9 +78,9 @@ const CARD = { rx: 14, script: 54, gate: 15 }; // カードの角の丸みと、
 const gateH = (gate: string[]) => gate.length * CARD.gate;
 const gateW = (gate: string[]) => Math.max(0, ...gate.map((line) => width(line, 10.5) + 32));
 // YAML の値の行を、等幅の字で 1 行ずつ描く。繰り返しの枠の値の行と、カードの条件の行が使う。
-const valueLines = (lines: string[], x: number, y: number, step: number, fill: string) =>
+const drawMonoLines = (lines: string[], x: number, y: number, step: number, fill: string) =>
   lines.map((line, i) => text(x, y + i * step, line, `font-size="10.5" fill="${fill}" font-family="ui-monospace,monospace"`)).join("");
-const gateLines = (gate: string[], x: number, y: number) => valueLines(gate, x, y, CARD.gate, INK.muted);
+const gateLines = (gate: string[], x: number, y: number) => drawMonoLines(gate, x, y, CARD.gate, INK.muted);
 const chipWidth = (label: string, px = 10) => width(label, px) + 14;
 const chip = (x: number, y: number, label: string, fill: string, color: string, px = 10, stroke?: string) => {
   const w = chipWidth(label, px);
@@ -179,7 +179,7 @@ function frame(f: Frame): string {
   const [top, bottom] = [f.y + loopTop(f.loop) + 6, f.y + f.h - 14];
   return (
     outer(f, "loop_group", TONE.loop) +
-    valueLines(f.loop, f.x + FRAME.side, f.y + FRAME.top + 8, LOOP_LINE, TONE.loop.body) +
+    drawMonoLines(f.loop, f.x + FRAME.side, f.y + FRAME.top + 8, LOOP_LINE, TONE.loop.body) +
     `<path d="M${right - 10} ${bottom} H${right} V${top} H${right - 10}" fill="none" stroke="${TONE.loop.sub}" stroke-width="1.5" marker-end="url(#ar-loop)"/>`
   );
 }
