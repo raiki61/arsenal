@@ -13,7 +13,7 @@ const read = (name: string) => JSON.parse(process.env[name] || fail(`${name} is 
 const lenses: Record<string, Lens> = read("INPUTS_LENSES");
 const { groups }: { groups: { key: string; problem: string; members: { lens: string; index: number }[] }[] } = read("INPUTS_GROUPS");
 type Shot = { images: { scene: string; error?: string }[] };
-const shots: Shot[] = [readRunFile(process.env.INPUTS_SHOTS, "INPUTS_SHOTS"), readRunFile(process.env.INPUTS_UX_SHOTS, "INPUTS_UX_SHOTS")];
+const shots: Shot[] = [readRunFile(process.env.INPUTS_SHOTS || fail("INPUTS_SHOTS is not set.")), readRunFile(process.env.INPUTS_UX_SHOTS || fail("INPUTS_UX_SHOTS is not set."))];
 const seen = new Set<string>();
 const judged = groups.map(({ key, problem, members }) => {
   const findings = members.map(({ lens, index }) => {

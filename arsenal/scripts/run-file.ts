@@ -1,12 +1,12 @@
-// スクリプトの出力のうち、変更の大きさにつれて育つ値を、実行ごとのフォルダ（ARTIFACTS_DIR）に JSON のファイルで書き、パスを返す関数と、そのパスから読む関数。
+// スクリプトの出力のうち、実行の入力につれて育つ値を、実行ごとのフォルダ（ARTIFACTS_DIR）に JSON のファイルで書き、パスを返す関数と、そのパスから読む関数。
 // スクリプトが読み込む、共有の物である。Archon が script: で呼ぶ物ではない（置き場は、方式設計書の「置き場と依存の向き」）。
-// 訳: Archon は with: の値を 1 つずつ環境変数（INPUTS_<名前>）でスクリプトに渡し、Linux は環境変数 1 本を 128 KiB までにする。超えると、受け取るスクリプトが起動できない（E2BIG。issue #156）。
-// 大きな値はファイルに書いてパスを渡す形は、Archon の文書（reference/variables.md の「Artifact pointers in a result」）にあり、開発ルールの「小さな値は型を付けた JSON で、長い文章はファイルで渡す」とも同じである。
+// 訳と、どの値をファイルにするかは、開発ルールの「小さな値は型を付けた JSON で、長い文章はファイルで渡す」にある（環境変数の上限で、受け取るスクリプトが起動できない。検証 35）。
+// ファイルの形は、書くスクリプトの頭のコメントにあり、読む側は確かめずに読む（前の、環境変数の JSON を読む形も確かめていなかった）。
 // 外せる条件: Archon が、大きな with: の値を、環境変数のほかの道（ファイルなど）で named script に渡すようになったとき（Archon の issue 5938 が近い）。
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// ARTIFACTS_DIR/<dir>/<name> に value を JSON で書き、そのパスを返す。書き手は呼んだノードだけで、追記しない（開発ルールの「ファイルの書き手は 1 つのノードだけとし、追記しない」）。
+// ARTIFACTS_DIR/<dir>/<name> に value を JSON で書き、そのパスを返す。呼ぶ側は、ほかのノードと重ならない dir と name を渡す（開発ルールの「ファイルの書き手は 1 つのノードだけとし、追記しない」）。
 export function writeRunFile(dir: string, name: string, value: unknown): string {
   const artifacts = process.env.ARTIFACTS_DIR;
   if (!artifacts) throw new Error(`${dir}: ARTIFACTS_DIR is not set.`);
@@ -17,8 +17,7 @@ export function writeRunFile(dir: string, name: string, value: unknown): string 
   return path;
 }
 
-// writeRunFile が返したパスのファイルを、JSON として読む。what は、パスをどこから受け取ったか（INPUTS_<名前> など）で、パスが空のときの訳に使う。空と読まずに失敗させる。
-export function readRunFile<T>(path: string | undefined, what: string): T {
-  if (!path) throw new Error(`${what} is not set.`);
+// path のファイルを、JSON として読む。path が渡されていないときの失敗は、呼ぶ側が自分の fail で出す。
+export function readRunFile<T>(path: string): T {
   return JSON.parse(readFileSync(path, "utf8")) as T;
 }

@@ -9,7 +9,7 @@ const read = (name: string) => JSON.parse(process.env[name] || "null") ?? fail(`
 function fail(why: string): never {
   throw new Error(`fold-axes: ${why}`);
 }
-const tally: { differs: { id: string }[] } = readRunFile(process.env.INPUTS_TALLIED, "INPUTS_TALLIED");
+const tally: { differs: { id: string }[] } = readRunFile(process.env.INPUTS_TALLIED || fail("INPUTS_TALLIED is not set."));
 const axes: Axis[] = read("INPUTS_AXES").axes;
 // 選んだ考えは空でもよい値なので read を通さないが、渡されていないときは、空と読まずに失敗させる。空白だけの字は空と読む。
 const stance = (process.env.INPUTS_STANCE ?? fail("INPUTS_STANCE is not set.")).trim();

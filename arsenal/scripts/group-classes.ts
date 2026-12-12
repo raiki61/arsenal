@@ -1,6 +1,6 @@
-// 言い直しの結果（INPUTS_RESTATED の accepted）を、同じ問題の種類ごとにまとめ、手段を含まない種類（search）と、
-// 手段と依頼の行を含む種類（classes）を返す。依存の名前は、依存の一覧（INPUTS_DEPS）の版と一緒に渡す。
-// INPUTS_RESTATED は、言い直しの確かめが書いたファイルのパスである。classes は、変更の大きさにつれて育つので、ARTIFACTS_DIR/group/classes.json に書き、パス（path）だけを返す（訳は run-file.ts）。
+// 言い直しの結果（INPUTS_RESTATED のパスのファイルの accepted と missing）を、同じ問題の種類ごとにまとめ、手段を含まない種類（search）と、手段と依頼の行を含む種類（classes）を作る。
+// 依存の名前は、依存の一覧（INPUTS_DEPS）の版と一緒に渡す。
+// 返す物: search と、classes を書いたファイル（ARTIFACTS_DIR/group/classes.json。中身は { classes }）のパス（path）。classes は実行の入力につれて育つので、ファイルで渡す（run-file.ts）。
 // 種類は、問題の文を小文字にして空白を詰めた物が同じ行を 1 つにする。別の行（N 行目。arises_from）の手段から生まれる問題の行は、自分の種類に加えて、N 行目の種類にも、level を origin にして入れる。
 // arises_from は、accepted の中の、手段を持つ別の行を指す物として受け取る。
 import { readRunFile, writeRunFile } from "./run-file";
@@ -11,7 +11,7 @@ const read = (name: string) => JSON.parse(process.env[name] || "null") ?? fail(`
 function fail(why: string): never {
   throw new Error(`group-classes: ${why}`);
 }
-const { accepted, missing }: { accepted: Row[]; missing: { n: number; why: string }[] } = readRunFile(process.env.INPUTS_RESTATED, "INPUTS_RESTATED");
+const { accepted, missing }: { accepted: Row[]; missing: { n: number; why: string }[] } = readRunFile(process.env.INPUTS_RESTATED || fail("INPUTS_RESTATED is not set."));
 if (accepted.length === 0) fail(`no request line was restated without the target's names: ${missing.map((m) => m.why).join(" / ")}`);
 const deps: Dep[] = read("INPUTS_DEPS").deps;
 const byN = new Map(accepted.map((row) => [row.n, row]));

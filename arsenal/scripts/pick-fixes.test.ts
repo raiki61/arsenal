@@ -48,6 +48,8 @@ test("見終えていない目があれば、指摘が無くても終わらな�
 test("JavaScript が誤った場面があれば、指摘が無くても終わらない", () => {
   const r = run({ a: lens() }, [], [shot(undefined), shot(undefined, "Error: no button")]);
   expect(r.out).toMatchObject({ done: false, not_seen: [{ scene: "s1", reason: "Error: no button" }] });
+  const still = run({ a: lens() }, [], [shot("Error: no top"), shot()]);
+  expect(still.out).toMatchObject({ done: false, not_seen: [{ scene: "s0", reason: "Error: no top" }] });
 });
 
 test("同じ重さのまとまりは、言った目の多い順に並ぶ", () => {

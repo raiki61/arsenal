@@ -44,7 +44,7 @@ nodes:
         images:
           type: array
           items: { type: object, properties: { scene: { type: string }, path: { type: string }, result: {}, error: { type: string } }, required: [scene, path] }
-        path: { type: string, description: "Absolute path of the JSON file that holds the same images." }
+        path: { type: string, description: "Path of the JSON file that holds the same images (absolute in a run; a fixture that stubs this node gives one relative to the project root)." }
       required: [images, path]
 
   - id: information-designer
@@ -53,7 +53,7 @@ nodes:
     with: &look
       input: |
         ## 画像
-        $shoot.output
+        $shoot.output.images
 
         ## 見る物
         $INPUTS.page
@@ -85,7 +85,7 @@ nodes:
         $INPUTS.page
 
         ## 画像
-        $shoot.output
+        $shoot.output.images
 
         ## 制約
         $INPUTS.constraints
@@ -112,10 +112,10 @@ nodes:
         $save-ux-scenes.output.path
 
         ## 動かした場面の画像
-        $shoot-ux.output
+        $shoot-ux.output.images
 
         ## 止まった画面の画像
-        $shoot.output
+        $shoot.output.images
 
         ## 見る物
         $INPUTS.page

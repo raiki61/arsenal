@@ -24,7 +24,9 @@ function run(accepted: object[], missing: object[] = []) {
   const env = { PATH: process.env.PATH ?? "", ARTIFACTS_DIR: dir, INPUTS_RESTATED: join(dir, "restated.json"), INPUTS_DEPS: JSON.stringify(deps) };
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "group-classes.ts")], { env });
   if (child.exitCode !== 0) return { code: child.exitCode, out: null, stderr: child.stderr.toString() };
-  const { search, path } = JSON.parse(child.stdout.toString());
+  const stdout = JSON.parse(child.stdout.toString());
+  expect(Object.keys(stdout)).toEqual(["search", "path"]); // 育つ classes を、出力に戻さない
+  const { search, path } = stdout;
   return { code: 0, out: { search, path, ...JSON.parse(readFileSync(path, "utf8")) }, stderr: child.stderr.toString() };
 }
 
@@ -36,7 +38,7 @@ test("同じ問題の行を 1 つの種類にし、探す役には手段を渡�
   ]);
   expect(JSON.stringify(out.search)).not.toContain("means");
   expect(out.classes[0].members.map((m: { n: number }) => m.n)).toEqual([1, 2]);
-  expect(out.path).toEndWith("/group/classes.json");
+  expect(out.path).toEndWith(join("group", "classes.json"));
 });
 
 test("別の行の手段から生まれる問題の行は、その行の種類にも、level を origin にして入る", () => {

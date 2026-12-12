@@ -20,7 +20,7 @@
 #   - 訳: 2 つは、比べる物が違う。判定の段は、指摘を束ねた根の直し方を選ぶために、知っている範囲で世の中の解を添える（一次情報で確かめていない所は、確かめていないと書く。判定するステップの output_format）。ここは、変更が選んだ手段そのものを、探して照合した根拠と比べる。判定の段に探す役を足すと、レビューの費用と時間が比べる物の数だけ増え、差分を読む AI に web のツールを渡すことになる。
 #   - 選ばなかった案: 判定の段の欄を消し、このワークフローを呼ぶように案内する（根の直し方を選ぶ所で、世の中の解を見なくなる）。このワークフローをレビューの中に目として並べる（目の形〔output-types.yaml の lens〕は指摘の形で、比べの結果を入れられない。外への問い合わせが、レビューの全部の実行に付く）。
 # 問題の種類の数は実行まで分からないので、探すと比べるは、種類ごとに分けず、1 つのステップが全部の種類を受け持つ（開発ルールの「ワークフローのステップを、実行中に増やさない」。Archon の include: と fan_out: の組は、フィクスチャで確かめられない。Archon の文書 reference/cli.md の workflow test）。
-# 言い直しの繰り返しは loop_group で書き、中でステップを include: する（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。前の回の差し戻しの訳と、決まった行は、$LOOP_PREV でスクリプトが受け継ぐ（渡る形は、検証 34）。
+# 言い直しの繰り返しは loop_group で書き、中でステップを include: する（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。前の回の差し戻しの訳と、決まった行は、$LOOP_PREV でスクリプトが受け継ぐ（渡る形は、検証 34）。$LOOP_PREV に入るのは、終わりか、回、差し戻しの訳と、その回の結果の全部を書いたファイルのパスで、決まった行は、そのファイルから読む。
 # 移す元は、探すと比べるにも、機械の確かめで差し戻す繰り返しを持つ。ここでは持たず、確かめに合わない物は、直さずに訳を付けて返す（探すの訳は pair-rows の notes、比べるの訳は tally-world の invalid）。上の守る 2 つの性質ではないため。実物で返らない物が出たら、繰り返しを足す。
 # 実物の変更（PR #83 の差分）にかけて分かった事から直した所:
 #   - 探す役は、問題の種類が 2 つ以上なら、種類ごとにサブエージェントを 1 つずつ立て、名前を挙げられる候補を、ページを取得して確かめる前に、見つからなかったとしない（探す手順の部品）。訳: 3 回目の実行で、比べる物が無い 30 組は、どれも探す役が見つからなかったとした相手の行から出た。問題の種類ごとに最初の行を 1 つずつ選んだ 12 行を手で調べると、7 行は相手が実際に在り、その多くで、探す役は候補の名前を挙げながら、ページを取得していなかった。
@@ -182,11 +182,7 @@ nodes:
               done: { type: boolean }
               round: { type: integer }
               rejection: { type: array, items: { type: string } }
-              path:
-                {
-                  type: string,
-                  description: "Absolute path of the JSON file that holds the whole result (done, round, clean, soft, accepted, missing, rejection); the head of check-restate.ts says what each holds.",
-                }
+              path: { type: string, description: "Absolute path of the JSON file that holds the whole result of the round; the head of check-restate.ts says what it holds." }
             required: [done, round, rejection, path]
 
   - id: group

@@ -46,7 +46,9 @@ function run(items: object[], pairs: object[] = paired) {
   };
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "tally-world.ts")], { env });
   if (child.exitCode !== 0) return { code: child.exitCode, out: null, stderr: child.stderr.toString() };
-  const { path, differs } = JSON.parse(child.stdout.toString());
+  const stdout = JSON.parse(child.stdout.toString());
+  expect(Object.keys(stdout)).toEqual(["path", "differs"]); // 育つ結果の全部を、出力に戻さない
+  const { path, differs } = stdout;
   const out = JSON.parse(readFileSync(path, "utf8"));
   expect(differs).toEqual(out.differs);
   return { code: 0, out, stderr: child.stderr.toString() };
@@ -137,8 +139,8 @@ test("比べた組が 1 つも無ければ、組ごとの訳を付けて失敗�
   expect(r2.stderr).toContain("tally-world: no pair of a request line and a counterpart was compared: c1/R1/line 1: no entry");
 });
 
-// Linux は環境変数 1 本を 128 KiB までにする（issue #156。組んだ結果が 160 KB で、起動できずに落ちた）。ファイルで受け取るので、超えても動く。
-test("組んだ結果が環境変数 1 本の上限（128 KiB）を超えても、ファイルで受け取って動く", () => {
+// 環境変数 1 つに入れると起動できない大きさ（検証 35）の組んだ結果も、ファイルで受け取るので動く（issue #156）。
+test("環境変数 1 つに入らない大きさの組んだ結果も、ファイルで受け取って動く", () => {
   const big = [{ ...paired[0], rows: [r("R1"), r("R2", false), { ...r("R3"), practice: "x".repeat(200 * 1024) }] }];
   const { code, out, stderr } = run([item("R1", "same"), item("R2", "none"), item("R3", "same")], big);
   expect(stderr).toBe("");

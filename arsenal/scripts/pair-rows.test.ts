@@ -36,6 +36,7 @@ function run() {
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "pair-rows.ts")], { env });
   if (child.exitCode !== 0) throw new Error(child.stderr.toString());
   const out = JSON.parse(child.stdout.toString());
+  expect(Object.keys(out)).toEqual(["path", "compare"]); // 育つ classes と notes を、出力に戻さない
   return { ...out, ...JSON.parse(readFileSync(out.path, "utf8")) };
 }
 

@@ -1,8 +1,7 @@
 // 問題の種類（INPUTS_CLASSES のパスのファイルの classes）ごとに、比べる相手の行を組む: 見つかった相手の行（INPUTS_FOUND）に R1 から番号を付け、照合（INPUTS_CHECKED）に残った抜き書きだけを出どころに残す。
 // 見つかった行で出どころが残った物は web、ほかは knowledge の印を付ける。INPUTS_FOUND に答えの無い種類と、行を 1 つも返さなかった種類は、missing に訳を書く。
-// 返す物: classes（出どころの URL と抜き書きを持つ全部）、compare（同じ物から、種類の id、問題、依頼の行、行の欄だけを残し、出どころを除いた物）、
-//   notes（依存か製品の行が無い種類と、抜き書きに無い id を出どころに挙げた行）。
-// classes と notes は、変更の大きさにつれて育つので、ARTIFACTS_DIR/pair/classes.json に書き、パス（path）を返す（訳は run-file.ts）。compare は、比べる AI のプロンプトに入れるので、出力に残す。
+// 返す物: path（ARTIFACTS_DIR/pair/classes.json のパス。中身は、classes〔出どころの URL と抜き書きを持つ全部〕と notes〔依存か製品の行が無い種類と、抜き書きに無い id を出どころに挙げた行〕）、
+//   compare（classes から、種類の id、問題、依頼の行、行の欄だけを残し、出どころを除いた物。比べる AI のプロンプトに入れる）。classes と notes は実行の入力につれて育つので、ファイルで渡す（run-file.ts）。
 import { readRunFile, writeRunFile } from "./run-file";
 
 type Row = { kind: string; name: string; version: string; layer: string; practice: string; sources: string[]; found: boolean };
@@ -11,7 +10,7 @@ const read = (name: string) => JSON.parse(process.env[name] || "null") ?? fail(`
 function fail(why: string): never {
   throw new Error(`pair-rows: ${why}`);
 }
-const { classes }: { classes: { id: string; problem: string; deps: { name: string }[]; members: unknown[] }[] } = readRunFile(process.env.INPUTS_CLASSES, "INPUTS_CLASSES");
+const { classes }: { classes: { id: string; problem: string; deps: { name: string }[]; members: unknown[] }[] } = readRunFile(process.env.INPUTS_CLASSES || fail("INPUTS_CLASSES is not set."));
 const found: Found[] = read("INPUTS_FOUND").classes;
 const status: Record<string, { state: string }> = read("INPUTS_CHECKED").status;
 const notes: string[] = [];
