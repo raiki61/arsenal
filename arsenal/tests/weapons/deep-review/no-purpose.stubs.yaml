@@ -4,6 +4,11 @@ collect: { diff_path: /artifacts/collect/change.diff }
 pick-change: { diff_path: /artifacts/collect/change.diff } # 集めた変更をそのまま渡す形（パスの指定が無いとき）。渡し方は、スクリプトのテストが確かめる
 tree-before: { state: s }
 tree-after: { state: s }
+find-ci: { touched: false, reason: "No CI path." }
+kinds__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+kinds__run: { architecture: false, architecture_why: "stub why", delivery: false, delivery_why: "stub why" }
+architecture-note: { text: "{}" }
+delivery-note: { text: "{}" }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 review__run: { status: done, reason: "", scope: "stub scope", findings: [] }
 defects__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -47,6 +52,11 @@ fixture:
       docs__run,
       prune__assemble,
       prune__run,
+      find-ci,
+      kinds__assemble,
+      kinds__run,
+      architecture-note,
+      delivery-note,
       tree-after,
       judge__assemble,
       judge__run,

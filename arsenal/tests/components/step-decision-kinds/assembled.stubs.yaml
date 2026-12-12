@@ -1,0 +1,9 @@
+# 組み立てのコードを実際に動かし、部品（種類ごとの当たる物の知識と、手順）の文が AI のノードのプロンプトに届く。見出しの確かめは、手順で代表させる。AI のノードだけを差し替える。
+run: { architecture: true, architecture_why: "stub why", delivery: false, delivery_why: "stub why" }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input: /artifacts/collect/change.diff" }
+  resolved-text-contains:
+    run: "\n# 変更が下している判断の種類を見分ける手順\n"
+exec-code: true

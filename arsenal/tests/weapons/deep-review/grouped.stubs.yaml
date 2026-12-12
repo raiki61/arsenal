@@ -1,10 +1,16 @@
 # 目的の文書のパス、集めた変更、目の出力が、判定のステップの入力に入り、AI のノードに届き、判定を返して完了する。
 # 確かめる字は、目的のパスから目の出力の頭までで、3 つの値が見出しを付けて 1 つの入力に入り、目の名前が見出しに付き、目の出力が JSON のまま届くことを見る。集めた変更が、目の AI のノードに届くことも見る（目的を受け取らない目は同じ配線なので 1 つで見る）。丸ごと消す目には、目的のパスと、見る範囲としての集めた変更が、見出しを付けて届くことを見る。
+# 判断の種類の目は、見分けが当たるとした目（architecture）だけが動き、当たらず CI の定義も触らない目（delivery）は動かない（delivery のノードが reached に無く、差し替えの値も無いので、動けば止まる）。目の出力の代わりの値を作るスクリプトは、差し替えずに動かす（exec-code）。
 pick-purpose: { path: /work/purpose.md }
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-change: { diff_path: /artifacts/collect/change.diff } # 集めた変更をそのまま渡す形（パスの指定が無いとき）。渡し方は、スクリプトのテストが確かめる
 tree-before: { state: s }
 tree-after: { state: s }
+find-ci: { touched: false, reason: "No CI path." }
+kinds__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+kinds__run: { architecture: true, architecture_why: "stub architecture why", delivery: false, delivery_why: "stub delivery why" }
+architecture__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+architecture__run: { status: done, reason: "", scope: "stub scope", findings: [] }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 review__run:
   { status: done, reason: "", scope: "stub scope", findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] }
@@ -50,6 +56,13 @@ fixture:
       docs__run,
       prune__assemble,
       prune__run,
+      find-ci,
+      kinds__assemble,
+      kinds__run,
+      architecture__assemble,
+      architecture__run,
+      architecture-note,
+      delivery-note,
       tree-after,
       judge__assemble,
       judge__run,
@@ -59,3 +72,4 @@ fixture:
     review__run: /artifacts/collect/change.diff
     prune__run: "## 目的\n/work/purpose.md\n\n## 見る範囲\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
     judge__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## 指摘\n\n### review\n{\"status\":\"done\""
+exec-code: true

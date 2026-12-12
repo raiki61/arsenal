@@ -1,0 +1,34 @@
+# 動いた判断の種類の目（architecture）が失敗したら、飛ばした目の後に動くノードの規則（none_failed_min_one_success）でも、判定まで進まずに、実行が失敗で止まる。 目の失敗は、AI のノードに差し替えの値を置かないことで起こす（差し替えの無い AI のノードは、試しの中で失敗する）。
+pick-purpose: { path: /work/purpose.md }
+collect: { diff_path: /artifacts/collect/change.diff }
+tree-before: { state: s }
+tree-after: { state: s }
+find-ci: { touched: false, reason: "No CI path." }
+kinds__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+kinds__run: { architecture: true, architecture_why: "stub architecture why", delivery: false, delivery_why: "stub delivery why" }
+architecture__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+review__run:
+  { status: done, reason: "", scope: "stub scope", findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] }
+defects__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+defects__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+simplify__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+simplify__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+security__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+security__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+silent-failures__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+silent-failures__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+docs__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+prune__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+judge__run: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: read, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+judge__followup: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: read, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+fixture:
+  expect: failed
+  fail-node: architecture__run
+  inputs: { purpose: /work/purpose.md }
+exec-code: true

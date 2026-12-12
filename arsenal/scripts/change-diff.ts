@@ -6,11 +6,13 @@ import { lstatSync } from "node:fs";
 import { writeRunText } from "./run-file";
 import { git } from "./tree-hash";
 
+// 差分の形を、使う人の git の設定（色、前置きの a/ と b/、パスの引用）によらず同じにする。差分の字からパスを読む物（find-ci）が、設定で黙って読み違えないため。
+export const diffShape = ["-c", "core.quotePath=false", "diff", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"];
 // 1 つのファイルを、無い所から丸ごと足した差分にする。git diff --no-index は、差があると終了コード 1 を返すので通す。
 // フォルダ（git ls-files が名前だけを挙げる、入れ子のリポジトリ）と、差分が空の物は、黙って落とさずに失敗させる（方式設計書の「設計の考え方」の 3）。
 export const addedDiff = (who: string, file: string): string => {
   if (lstatSync(file).isDirectory()) throw new Error(`${who}: ${file} is a folder that git cannot show as a diff (a nested repository). Ignore it in git, or move it out of the working tree.`);
-  const text = git(["diff", "--no-ext-diff", "--no-index", "--", "/dev/null", file], [0, 1], who).toString();
+  const text = git([...diffShape, "--no-index", "--", "/dev/null", file], [0, 1], who).toString();
   if (text === "") throw new Error(`${who}: git diff --no-index ${file} gave no diff.`);
   return text;
 };

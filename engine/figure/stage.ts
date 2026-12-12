@@ -33,14 +33,15 @@ const LOOP_LINE = 16; // 繰り返しの枠の、見出しの下に出す値の 
 export const loopTop = (lines: string[]) => FRAME.top + lines.length * LOOP_LINE; // 繰り返しの枠の、見出しと値の行の高さ
 
 export type Point = { x: number; y: number };
-// カード 1 枚の中身。pill は入口と返す物の札、script はスクリプトのノード、step は取り込んだステップ（部品の並び、AI のモデル、渡す道具）。
+// カード 1 枚の中身。pill は入口と返す物の札、script はスクリプトのノード、step は取り込んだステップ（部品の並び、AI のモデル、渡す道具）。script と step の gate は、段が動くかを決める行（when: と trigger_rule: を YAML の値のまま。無ければ空）。
 export type Face =
   | { kind: "pill"; label: string }
-  | { kind: "script"; id: string; script: string; gate?: string[] } // gate は、動く条件の行（when: と trigger_rule: を YAML の値のまま）
+  | { kind: "script"; id: string; script: string; gate: string[] }
   | {
       kind: "step";
       id: string;
       step: string;
+      gate: string[];
       groups: { title: string; materials: { label: string; color: string; deep: string; name: string }[] }[];
       model: string;
       detail: string;
@@ -72,7 +73,14 @@ function path(points: Point[]): string {
 }
 export const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 export const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
-const CARD = { rx: 14, script: 54, gate: 16 }; // カードの角の丸みと、スクリプトのカードの基の高さ（条件の行が無いとき）と、条件の行 1 つで伸ばす高さ
+const CARD = { rx: 14, script: 54, gate: 15 }; // カードの角の丸みと、スクリプトのカードの高さ（条件の行を除く）と、条件の行 1 つの高さ
+// カードの条件の行（when: と trigger_rule: を YAML の値のまま）の、高さの計と、いちばん広い行の幅（左右の余白を含む）。
+const gateH = (gate: string[]) => gate.length * CARD.gate;
+const gateW = (gate: string[]) => Math.max(0, ...gate.map((line) => width(line, 10.5) + 32));
+// YAML の値の行を、等幅の字で 1 行ずつ描く。繰り返しの枠の値の行と、カードの条件の行が使う。
+const drawMonoLines = (lines: string[], x: number, y: number, step: number, fill: string) =>
+  lines.map((line, i) => text(x, y + i * step, line, `font-size="10.5" fill="${fill}" font-family="ui-monospace,monospace"`)).join("");
+const gateLines = (gate: string[], x: number, y: number) => drawMonoLines(gate, x, y, CARD.gate, INK.muted);
 const chipWidth = (label: string, px = 10) => width(label, px) + 14;
 const chip = (x: number, y: number, label: string, fill: string, color: string, px = 10, stroke?: string) => {
   const w = chipWidth(label, px);
@@ -88,28 +96,25 @@ const stepLayout = (face: Extract<Face, { kind: "step" }>) => {
     width(face.id, 15) + width(face.step, 10) + 70,
     width(face.model, 12) + 80,
     width(face.detail, 10.5) + 50,
+    gateW(face.gate),
     ...face.tools.map((tool) => chipWidth(tool.label, 9.5) + width(tool.name, 11) + 52),
     ...face.groups.flatMap((group) => group.materials.map((m) => width(m.name, 11.5) + col + 46)),
   );
   const box = 44 + (face.tools.length === 0 ? 0 : 4 + face.tools.length * 22);
-  return { col, w, box, h: 52 + rows * 24 + 20 + box };
+  return { col, w, box, h: 52 + gateH(face.gate) + rows * 24 + 20 + box };
 };
 // カードの幅と、中身が入る最小の高さ。
 export function measure(face: Face): { w: number; h: number } {
   if (face.kind === "pill") return { w: Math.max(96, width(face.label, 12.5) + 36), h: 32 };
-  if (face.kind === "script")
-    return {
-      w: Math.max(180, width(face.id, 13) + 76, ...[`script: ${face.script}`, ...(face.gate ?? [])].map((line) => width(line, 11) + 76)),
-      h: CARD.script + (face.gate ?? []).length * CARD.gate,
-    };
+  if (face.kind === "script") return { w: Math.max(180, width(face.id, 13) + 76, width(`script: ${face.script}`, 11) + 76, gateW(face.gate)), h: CARD.script + gateH(face.gate) };
   const { w, h } = stepLayout(face);
   return { w, h };
 }
 // カードの外形（rect.card）。入口と返す物の札には無い。h は配置で決まった高さ（スクリプトのカードは伸ばさない）。
 export function outlineOf(face: Face, x: number, y: number, h: number): Outline | undefined {
   if (face.kind === "pill") return undefined;
-  const own = measure(face);
-  return { x, y, width: own.w, height: face.kind === "script" ? own.h : h, rx: CARD.rx };
+  const size = measure(face);
+  return { x, y, width: size.w, height: face.kind === "script" ? size.h : h, rx: CARD.rx };
 }
 // カードの外形（図の座標）
 export type Outline = { x: number; y: number; width: number; height: number; rx: number };
@@ -129,7 +134,7 @@ function drawFace(face: Face, x: number, y: number, h: number): string {
       text(x + 28, y + 31, "{ }", `text-anchor="middle" font-size="11" font-weight="700" fill="${INK.muted}"`) +
       text(x + 54, y + 24, face.id, `font-size="13" font-weight="700" fill="${INK.strong}"`) +
       text(x + 54, y + 41, `script: ${face.script}`, `font-size="11" fill="${INK.muted}"`) +
-      (face.gate ?? []).map((line, i) => text(x + 54, y + 41 + (i + 1) * CARD.gate, line, `font-size="11" fill="${INK.muted}"`)).join("")
+      gateLines(face.gate, x + 16, y + CARD.script + 4)
     );
   }
   const { col, w, box } = stepLayout(face);
@@ -139,7 +144,8 @@ function drawFace(face: Face, x: number, y: number, h: number): string {
     chip(x + w - 14 - chipWidth(face.step), y + 14, face.step, INK.soft, INK.body),
     `<line x1="${x + 16}" y1="${y + 44}" x2="${x + w - 16}" y2="${y + 44}" stroke="${INK.soft}"/>`,
   ];
-  let top = y + 52;
+  out.push(gateLines(face.gate, x + 16, y + 64));
+  let top = y + 52 + gateH(face.gate);
   for (const group of face.groups) {
     out.push(text(x + 16, top + 13, group.title, `font-size="10.5" font-weight="600" letter-spacing="0.3" fill="${INK.muted}"`));
     top += 24;
@@ -173,7 +179,7 @@ function frame(f: Frame): string {
   const [top, bottom] = [f.y + loopTop(f.loop) + 6, f.y + f.h - 14];
   return (
     outer(f, "loop_group", TONE.loop) +
-    f.loop.map((line, i) => text(f.x + FRAME.side, f.y + FRAME.top + 8 + i * LOOP_LINE, line, `font-size="10.5" fill="${TONE.loop.body}" font-family="ui-monospace,monospace"`)).join("") +
+    drawMonoLines(f.loop, f.x + FRAME.side, f.y + FRAME.top + 8, LOOP_LINE, TONE.loop.body) +
     `<path d="M${right - 10} ${bottom} H${right} V${top} H${right - 10}" fill="none" stroke="${TONE.loop.sub}" stroke-width="1.5" marker-end="url(#ar-loop)"/>`
   );
 }
