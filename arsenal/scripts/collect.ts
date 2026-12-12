@@ -1,4 +1,4 @@
-// 差分を集める。対象のリポジトリの作業ツリーで動く。受け取るのは BASE_BRANCH と ARTIFACTS_DIR で、差分の範囲は、下の about に書いた。
+// 差分を集める。対象のリポジトリの作業ツリーで動く。受け取るのは BASE_BRANCH と ARTIFACTS_DIR で、差分の範囲は、下で writeChange に渡す about の行に書いた。
 // 差分のファイルの置き場と出力の形は、change-diff.ts の頭のコメントにある。
 import { addedDiff, writeChange } from "./change-diff";
 import { git as run } from "./tree-hash";

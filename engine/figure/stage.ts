@@ -72,7 +72,7 @@ function path(points: Point[]): string {
 }
 export const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 export const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
-const CARD = { rx: 14, script: 54, gate: 16 }; // カードの角の丸みと、スクリプトのカードの高さと、条件の行 1 つで伸ばす高さ
+const CARD = { rx: 14, script: 54, gate: 16 }; // カードの角の丸みと、スクリプトのカードの基の高さ（条件の行が無いとき）と、条件の行 1 つで伸ばす高さ
 const chipWidth = (label: string, px = 10) => width(label, px) + 14;
 const chip = (x: number, y: number, label: string, fill: string, color: string, px = 10, stroke?: string) => {
   const w = chipWidth(label, px);

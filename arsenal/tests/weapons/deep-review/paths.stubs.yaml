@@ -1,7 +1,7 @@
-# パスを指定すると、変更を集める所は動かず（差し替えを置かないので、動くと失敗する）、比べる変更を決める所が書いた差分が、目と判定に届いて完了する。
-# 比べる変更を決める所（作業ツリーと git を読む）は差し替える。中身の作り方は、スクリプトのテストが確かめる。ほかの差し替えは grouped の例と同じ。
+# パスを指定すると、変更を集める段は動かず（差し替えを置かないので、動くと、試しの作業ツリーにベースブランチが無く失敗する）、後へ渡す変更を決める段が書いた差分が、目と判定に届いて完了する。
+# 後へ渡す変更を決める段は、実際に動かす。Archon が $INPUTS.paths と if_skipped を解いて渡し、試しの作業ツリーにある展開した物（.archon/workflows/arsenal/ の下）から差分を書くことを見る。
+# 差分の中身は、スクリプトのテストが確かめる。ほかの差し替えは grouped の例と同じ。
 pick-purpose: { path: /work/purpose.md }
-pick-change: { diff_path: /artifacts/pick-change/change.diff }
 tree-before: { state: s }
 tree-after: { state: s }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -26,7 +26,7 @@ judge__run: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] },
 judge__followup: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: read, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
 fixture:
   expect: completed
-  inputs: { paths: "docs/design.md engine", purpose: /work/purpose.md }
+  inputs: { paths: ".archon/workflows/arsenal/deep-review .archon/workflows/arsenal/archon-plugin.json", purpose: /work/purpose.md }
   reached:
     [
       pick-change,
@@ -54,6 +54,7 @@ fixture:
       judge__followup,
     ]
   resolved-text-contains:
-    review__run: /artifacts/pick-change/change.diff
-    prune__run: "## 見る範囲\n{\"diff_path\":\"/artifacts/pick-change/change.diff\"}"
-    judge__run: "## 変更\n{\"diff_path\":\"/artifacts/pick-change/change.diff\"}"
+    review__run: /pick-change/change.diff"}
+    prune__run: "## 見る範囲\n{\"diff_path\":\"/"
+    judge__run: "## 変更\n{\"diff_path\":\"/"
+exec-code: true

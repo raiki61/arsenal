@@ -1,6 +1,6 @@
-# パスを指定すると、変更を集める所は動かず（差し替えを置かないので、動くと、試しの作業ツリーにベースブランチが無く失敗する）、比べる変更を決める所が書いた差分が、仕組みを書き出す段に届き、後の段を通って完了する。
-# 比べる変更を決める所（作業ツリーと git を読む）は差し替える。中身の作り方は、スクリプトのテストが確かめる。ほかの差し替えと実際に動かす物は、compared の例と同じ。
-pick-change: { diff_path: /artifacts/pick-change/change.diff }
+# パスを指定すると、変更を集める段は動かず（差し替えを置かないので、動くと、試しの作業ツリーにベースブランチが無く失敗する）、後へ渡す変更を決める段が書いた差分が、仕組みを書き出す段に届き、後の段を通って完了する。
+# 後へ渡す変更を決める段は、実際に動かす。Archon が $INPUTS.paths と if_skipped を解いて渡し、試しの作業ツリーにある展開した物（.archon/workflows/arsenal/ の下）から差分を書くことを見る。
+# 差分の中身は、スクリプトのテストが確かめる。ほかの差し替えと実際に動かす物は、compared の例と同じ。
 pick-purpose: { path: /work/purpose.md }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 outline__run:
@@ -54,8 +54,8 @@ axes__run:
     - { axis: "Who redelivers: the sender or the transport", change_side: "the sender", world_side: "the transport", verdict: lacking, why: "stub why", differs: [d1] }
 axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1] }] }
 fixture:
-  inputs: { paths: "docs/design.md engine" }
+  inputs: { paths: ".archon/workflows/arsenal/compare-world .archon/workflows/arsenal/archon-plugin.json" }
   reached: [pick-change, pick-purpose, outline__run, list-deps, mark-names, restated__run, leak__run, check, group, search__run, recheck, pair, compare__run, tally, axes__run, axes__followup, fold]
   resolved-text-contains:
-    outline__run: "## 変更\n{\"diff_path\":\"/artifacts/pick-change/change.diff\"}"
+    outline__run: '/pick-change/change.diff"}'
 exec-code: true

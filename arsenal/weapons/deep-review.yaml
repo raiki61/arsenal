@@ -2,9 +2,7 @@
 # 入力は作業ツリーの変更か指定したパスと、目的の文書のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
 # 目は、このワークフローの中に直に並べる（include:）。別のワークフローを workflow: で呼ぶと、親から読めるのは子の returns の 1 つだけで、目ごとの出力をまとめる物が要る（Archon の文書の「Limits of include:」と「Workflow Signature」）。直に並べれば、同じ実行の中で、目ごとの出力と差分を読める（開発ルールの「Archon に無い機能を、自作で補わない」の 1）。
 # 判定のステップは、目的、差分、目ごとの出力を、見出しを付けて 1 つの入力にして受け取る（方式設計書の「決めたこと」の 2）。目の名前は、「## 指摘」の下の見出しで付ける。
-# 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。指定した物の今の中身を、丸ごと足した変更とみなし、目と判定はそのまま使う（issue #150。オーナーの判断で、変更にかけるワークフローに同じ入口を足した）。
-#   - 変更を集める所（collect）は、パスの指定が無いときだけ動き、比べる変更を決める所（pick-change）が、指定のパスか集めた変更の 1 つを後へ渡す。指定のパスの読み方と、大きさの上限を置かない訳は、pick-change の頭のコメントにある。
-#   - 集める所に指定の枝を足さないのは、集める所はほかのワークフローも使い、引数で枝分かれするまとめになるため（方式設計書の「設計の考え方」の 2）。変更を読むワークフローは、同じ 2 つの段と同じ入力（paths）で、この入口を持つ（オーナーの判断。同じことをする方法を 2 つ作らない）。
+# 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。変更を集める段（collect）の代わりに、後へ渡す変更を決める段（pick-change）が、指定した物の今の中身を丸ごと足した変更にする。入口の作りと訳は、pick-change の頭のコメントにある。
 # 目の前後で、対象の作業ツリーが変わっていないことを確かめる（tree-before と tree-after）。変わっていたら、判定の前に失敗させる。
 # 目の出力は JSON（文の欄は 1 行に縛ってある）で、複数行の文章ではないので、そのまま渡す（開発ルールの「小さな値は型を付けた JSON で、長い文章はファイルで渡す」）。
 # 移す元は、オーナーが会話の中の手順書（スキル）で回していた、変更のレビューと修正の繰り返しである（オーナーの判断で移す。移す元の要素と、残りの段は issue #6）。
@@ -35,6 +33,7 @@ description: >-
   To review what already exists instead of a change (documents or a mechanism already merged), pass --input paths="<path> <path> ..."
   (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
   Keep the paths narrow: there is no size limit, and everything under them is read as one change.
+  Files git ignores and tracked files deleted from the working tree are left out, and a binary file is one line.
 # 目的は任意にする。変更だけでも起動でき、目的が無いことは判定の出力（purpose: missing）に残り、目的が要る判定は問いに回る（判定のステップが決める）。
 # 必須にすると、目的の文書が無い使い方で起動ごと断られ、指摘の判定まで受け取れなくなる。
 inputs:

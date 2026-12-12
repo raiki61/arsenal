@@ -1,6 +1,6 @@
-// 比べる変更を決めるスクリプト（pick-change.ts）のテスト。テストはスクリプトの隣に置く（方式設計書の「置き場と依存の向き」）。
+// 後へ渡す変更を決めるスクリプト（pick-change.ts）のテスト。テストはスクリプトの隣に置く（方式設計書の「置き場と依存の向き」）。
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -75,4 +75,56 @@ test("指定したパスのどれかにファイルが無ければ、そのパ�
   expect(r.code).not.toBe(0);
   expect(r.stdout).toBe("");
   expect(r.stderr).toContain("pick-change: no file under missing.md ");
+});
+
+// 頭のコメントに書いた、失敗する場合。どれも pick-change: で始まるエラーを出し、何も返さない。
+const failures: [string, () => string, string][] = [
+  [
+    "git が無視する物だけのパス",
+    () => {
+      write("docs/run.log", "ignored\n");
+      return "docs/run.log";
+    },
+    "pick-change: no file under docs/run.log ",
+  ],
+  ["リポジトリの外を指すパス", () => "../outside.md", "pick-change: git --literal-pathspecs ls-files"],
+  ["git のパスの書き方（字のままで読むので、当たる物が無い）", () => "*.md", "pick-change: no file under *.md "],
+  [
+    "入れ子のリポジトリのフォルダ",
+    () => {
+      mkdirSync(join(repo, "docs/nested"));
+      git("-C", "docs/nested", "init", "-q");
+      return "docs";
+    },
+    "pick-change: docs/nested/ is a folder",
+  ],
+];
+for (const [name, given, message] of failures)
+  test(`失敗する: ${name}`, () => {
+    const r = run(given());
+    expect(r.code).not.toBe(0);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toContain(message);
+  });
+
+test("ARTIFACTS_DIR が無ければ、書かずに失敗する", () => {
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "pick-change.ts")], { cwd: repo, env: { ...env(), INPUTS_PATHS: "docs" } });
+  expect(child.exitCode).not.toBe(0);
+  expect(child.stdout.toString()).toBe("");
+  expect(child.stderr.toString()).toContain("pick-change: ARTIFACTS_DIR is not set.");
+});
+
+test("差分の頭に、何を入れて何を落としたかの文があり、中身の読めないファイルは 1 行、先の無いリンクは指す先の字で入る", () => {
+  writeFileSync(join(repo, "docs/image.bin"), Buffer.from([0, 1, 2, 0, 255]));
+  symlinkSync("missing-target.md", join(repo, "docs/link.md"));
+  git("add", "-A");
+  git("commit", "-qm", "binary and link");
+  const r = run("docs");
+  expect(r.code).toBe(0);
+  const text = readFileSync(join(work, "pick-change", "change.diff"), "utf8");
+  expect(text).toContain("It holds the files under docs as they are in the working tree");
+  expect(text).toContain("Files that git ignores, and tracked files deleted from the working tree, are left out.");
+  expect(text).toMatch(/Binary files \/dev\/null and b?\/?docs\/image\.bin differ/);
+  expect(text).toContain("+++ b/docs/link.md");
+  expect(text).toContain("+missing-target.md");
 });
