@@ -1,5 +1,5 @@
 // 見る物（INPUTS_PAGE。ファイルの絶対パスか URL）を、場面の一覧の JSON（INPUTS_SCENES。そのパス）の場面ごとに新しいブラウザで開いて撮り、ARTIFACTS_DIR/shoot-<INPUTS_INTO>-*/ に画像を置き、{ images: [{ scene, path, result | error }] } と、同じ物を書いたファイルのパス（path。そのフォルダの images.json）を返す。run が投げた誤りは止めずに撮って error に入れる（押しても変わらないことを見分けるため）。ほかの失敗（開けない、HTTP のエラー〔Chrome は errorText に出さない〕、ブラウザの誤り）は、全体を失敗させる。
-// images は、場面の JavaScript が返した値（result）を含み、場面の数と値につれて育つので、スクリプトにはファイルのパスで渡す（開発ルールの「小さな値は型を付けた JSON で、長い文章はファイルで渡す」）。AI のプロンプトに入れる images は、出力に残す。
+// images は、場面の JavaScript が返した値（result）を含み、場面の数と値につれて育つので、スクリプトにはファイルのパスで渡す（開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」）。AI のプロンプトに入れる images は、出力に残す。
 // ブラウザは場面ごとに、ARTIFACTS_DIR の下の空のプロファイルで開き直す。使う人のブラウザのログインの状態や cookie も、前の場面の操作と保存した状態も持ち越さない。ページの通信は止めない。
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";

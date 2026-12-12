@@ -1,7 +1,7 @@
 // 変更を unified diff のファイルに書いて、そのパスを渡すスクリプト（collect と pick-change）が共有する関数。Archon が script: で呼ぶ物ではない（置き場は、方式設計書の「置き場と依存の向き」）。
 // 差分のファイルの頭の 1 行目（何のファイルか）と、置き場（ARTIFACTS_DIR/<書いたスクリプトの名前>/change.diff）は、ここに書く（開発ルールの「同じことを 2 か所に書かない」）。
 // 出力の形（{ diff_path }）は、ここで書き、受け取るワークフローの output_format が確かめる。
-// 長い差分はファイルで、JSON にはパスだけを入れる（開発ルールの「小さな値は型を付けた JSON で、長い文章はファイルで渡す」）。
+// 長い差分はファイルで、JSON にはパスだけを入れる（開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」）。
 import { lstatSync } from "node:fs";
 import { writeRunText } from "./run-file";
 import { git } from "./tree-hash";
