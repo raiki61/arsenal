@@ -21,8 +21,8 @@ import { addedDiff, outputChange, writeChange } from "./change-diff";
 import { git, repoRoot } from "./tree-hash";
 
 const given = process.env.INPUTS_PATHS ?? "";
-if (given !== "" && given.trim() === "") throw new Error("pick-change: the paths are only blanks. Pass paths relative to the repository root, or leave the paths out to use the change.");
 const paths = given.split(/\s+/).filter(Boolean);
+if (given !== "" && paths.length === 0) throw new Error("pick-change: the paths are only blanks. Pass paths relative to the repository root, or leave the paths out to use the change.");
 if (paths.length === 0) {
   const change = (process.env.INPUTS_CHANGE ?? "").trim();
   if (change === "") throw new Error("pick-change: neither paths nor a collected change was given. Pass the paths to look at, or run on a branch with changes.");

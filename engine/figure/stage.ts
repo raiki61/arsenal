@@ -108,7 +108,8 @@ export function measure(face: Face): { w: number; h: number } {
 // カードの外形（rect.card）。入口と返す物の札には無い。h は配置で決まった高さ（スクリプトのカードは伸ばさない）。
 export function outlineOf(face: Face, x: number, y: number, h: number): Outline | undefined {
   if (face.kind === "pill") return undefined;
-  return { x, y, width: measure(face).w, height: face.kind === "script" ? measure(face).h : h, rx: CARD.rx };
+  const own = measure(face);
+  return { x, y, width: own.w, height: face.kind === "script" ? own.h : h, rx: CARD.rx };
 }
 // カードの外形（図の座標）
 export type Outline = { x: number; y: number; width: number; height: number; rx: number };
