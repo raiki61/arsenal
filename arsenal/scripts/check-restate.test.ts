@@ -1,5 +1,7 @@
 // 言い直しを確かめて回をまたいで重ねるスクリプト（check-restate.ts）のテスト。問題の重い軽い（同じファイルの problems と origins）も、ここから確かめる。
 import { expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const lines = [1, 2].map((n) => ({ n, where: `mechanism ${n}`, text: `line ${n}` }));
@@ -14,9 +16,12 @@ const names = {
 const deps = { deps: [{ name: "hono", version: "4.0.0", ecosystem: "npm" }], notes: [] };
 const line = (n: number, over: object = {}) => ({ n, problem: `need ${n}`, activity: "work", proposed: `means ${n}`, arises_from: 0, queries: [`how to ${n}`], deps: [], ...over });
 const yes = (n: number[]) => ({ items: n.map((i) => ({ n: i, presupposes: false, why: "" })) });
+// 結果の全部はファイルに書き、出力には done、round、rejection と path を返すので、path のファイルの中身に path を足して返す。
+// 前の回（prev）には、前の run の返した物を JSON にして渡す。スクリプトは、その path のファイルを読む。
 function run(classes: object[], leak: object, prev = "", extra: Partial<typeof names> = {}) {
   const env = {
     PATH: process.env.PATH ?? "",
+    ARTIFACTS_DIR: mkdtempSync(join(tmpdir(), "check-restate-")),
     INPUTS_RESTATED: JSON.stringify({ classes }),
     INPUTS_LEAK: JSON.stringify(leak),
     INPUTS_NAMES: JSON.stringify({ ...names, ...extra }),
@@ -25,7 +30,16 @@ function run(classes: object[], leak: object, prev = "", extra: Partial<typeof n
   };
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "check-restate.ts")], { env });
   if (child.exitCode !== 0) throw new Error(child.stderr.toString());
-  return JSON.parse(child.stdout.toString());
+  const out = JSON.parse(child.stdout.toString());
+  const whole = JSON.parse(readFileSync(out.path, "utf8"));
+  expect(out).toEqual({ done: whole.done, round: whole.round, rejection: whole.rejection, path: out.path });
+  return { ...whole, path: out.path };
+}
+// 書き換えた前の回の結果を、ファイルに書いて、前の回の出力の形にする。
+function prevOf(state: object) {
+  const path = join(mkdtempSync(join(tmpdir(), "check-restate-prev-")), "round.json");
+  writeFileSync(path, JSON.stringify(state));
+  return JSON.stringify({ path });
 }
 
 test("問題の無い行は決まり、全部の行が決まれば終わる。依存の名前は、対象の名前に数えない", () => {
@@ -83,6 +97,6 @@ test("番号に当たらない答えと、1 から 3 でない検索語の数は
   const first = run([line(1), line(2, { queries: ["retry_queue.ts design"] })], yes([1, 2]));
   const second = run([line(1, { problem: "uses retryQueue" }), line(2, { arises_from: 1, proposed: "" })], yes([1, 2]), JSON.stringify(first));
   expect(second.accepted[1]).toMatchObject({ n: 2, arises_from: 1 });
-  const third = run([line(1), line(2, { arises_from: 1 })], yes([1, 2]), JSON.stringify({ ...first, clean: { 1: line(1, { proposed: "" }) } }));
+  const third = run([line(1), line(2, { arises_from: 1 })], yes([1, 2]), prevOf({ ...first, clean: { 1: line(1, { proposed: "" }) } }));
   expect(third.accepted[1]).toMatchObject({ n: 2, arises_from: 0, unchecked: ["line 2: arises_from names line 1, which proposes no means among the accepted answers; compared on its own"] });
 });
