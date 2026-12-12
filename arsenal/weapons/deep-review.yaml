@@ -113,8 +113,8 @@ nodes:
     with: { diff_path: $collect.output.diff_path }
     output_format:
       type: object
-      properties: { touched: { type: boolean }, paths: { type: array, items: { type: string } } }
-      required: [touched, paths]
+      properties: { touched: { type: boolean }, reason: { type: string } }
+      required: [touched, reason]
   - id: kinds
     include: step-decision-kinds
     depends_on: [collect]
@@ -141,11 +141,11 @@ nodes:
   - id: delivery-note
     script: note-skipped
     runtime: bun
-    depends_on: [kinds, delivery]
+    depends_on: [kinds, find-ci, delivery]
     trigger_rule: none_failed_min_one_success
     with:
       output: { from: $delivery.output, if_skipped: null }
-      why: "The change touches no CI definition. $kinds.output.delivery_why"
+      why: "$find-ci.output.reason $kinds.output.delivery_why"
     output_format: { type: object, properties: { text: { type: string } }, required: [text] }
 
   - id: tree-after

@@ -5,7 +5,7 @@ pick-purpose: { path: /work/purpose.md }
 collect: { diff_path: /artifacts/collect/change.diff }
 tree-before: { state: s }
 tree-after: { state: s }
-find-ci: { touched: false, paths: [] }
+find-ci: { touched: false, reason: "No CI path." }
 kinds__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 kinds__run: { architecture: true, architecture_why: "stub architecture why", delivery: false, delivery_why: "stub delivery why" }
 architecture__assemble: { system: "stub persona", prompt: "stub assembled prompt" }

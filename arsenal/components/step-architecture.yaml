@@ -1,7 +1,7 @@
-# ステップ「アーキテクチャの目」。変更が下しているアーキテクチャの判断（部分の分け方、つなぎ方、頼る物）を、採らなかった案と比べ、選び方が対象のリポジトリの目的と制約に合うかを見て、指摘を返す。
+# ステップ「アーキテクチャの目」。変更が下しているアーキテクチャの判断（当たる物は、知識の部品 knowledge/design/architecture-decision）を、採らなかった案と比べ、選び方が対象のリポジトリの目的と制約に合うかを見て、指摘を返す。
 # 受け持ち: 比べる相手は、採りえた案と、対象のリポジトリの中で読める力（目的、制約、既に下した判断）である。決まりに反するかは決まりを読むレビューの目が、外の製品と標準の解き方との比べは web を引くワークフローが受け持つので、ここでは見ない。
 # 足した訳: オーナーの頼み（「アーキテクチャはなにを選択していてほんとうにこれでいいのかの目」）。決まりを読む目は、決まりに反しない選びが妥当かを見ていなかった。ほかの目が選び方の妥当さを拾うようになったら外す。
-# 知識の部品（knowledge/design/）は並べない。どれも特定の主題（集約、マイクロサービスなど）の一般の知識で、毎回渡すと、主題に当たらない変更で文が長くなるだけのため（組み立ての仕様の「部品」の、一般の知識を並べる線）。並べない時に取りこぼす事実が出たら、効く部品を並べて比べ直す。
+# 知識の部品は、当たる物を決める 1 本（knowledge/design/architecture-decision。判断の種類を見分けるステップと同じ物を並べ、当たる物の書き方を 1 か所にする）だけを並べ、knowledge/design/ のほかの部品は並べない。どれも特定の主題（集約、マイクロサービスなど）の一般の知識で、毎回渡すと、主題に当たらない変更で文が長くなるだけのため（組み立ての仕様の「部品」の、一般の知識を並べる線）。並べない時に取りこぼす事実が出たら、効く部品を並べて比べ直す。
 name: step-architecture
 description: One lens for architecture. Looks at the architecture decisions the change makes (how parts are split and connected, what they rely on), compares each choice with the options not taken against the repository's purpose and constraints, and returns its findings. Reads only.
 inputs:

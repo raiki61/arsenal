@@ -19,6 +19,7 @@ test("動かなかった目は、動かなかったことと訳を書いた値�
   expect(value.status).toBe("not-run");
   expect(value.reason).toContain("did not run");
   expect(value.reason).toContain("The change makes no such decision.");
+  expect(value.scope).toBe("nothing");
   expect(value.findings).toEqual([]);
 });
 

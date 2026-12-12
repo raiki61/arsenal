@@ -3,7 +3,7 @@ pick-purpose: { path: "" }
 collect: { diff_path: /artifacts/collect/change.diff }
 tree-before: { state: s }
 tree-after: { state: s }
-find-ci: { touched: true, paths: [.github/workflows/check.yml] }
+find-ci: { touched: true, reason: "CI path." }
 delivery__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 delivery__run: { status: done, reason: "", scope: "stub scope", findings: [] }
 kinds__assemble: { system: "stub persona", prompt: "stub assembled prompt" }

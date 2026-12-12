@@ -48,15 +48,18 @@ const resumes = (box: string, context: unknown) =>
 type Card = { face: Face; w: number; h: number; dialog?: { id: string; html: string } }; // face は描く中身、w と h はカードの幅と、中身が入る最小の高さ。dialog は、HTML 版でカードを押すと開く中身と、その名前
 type Aliases = Record<string, Record<string, string>>;
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、黙って落とさずに止め、ここを広げる。
-const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "loop_group", "runtime", "timeout", "with", "output_format", "when", "trigger_rule"]);
 // 段が動くかを決めるキー。ステップとスクリプトのカードに、YAML の値のまま 1 行ずつ出す（飛ぶことのある段を、図から読めるようにする）。
 const GATE = ["when", "trigger_rule"];
+const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "loop_group", "runtime", "timeout", "with", "output_format", ...GATE]);
 // 枠にする段（呼んだワークフローか繰り返し）の、動くかを決めるキーは、描く所が無いので止める。
 const refuseFramedGate = (name: string, node: Node) => {
-  if ((typeof node.workflow === "string" || node.loop_group !== undefined) && gateOf(node).length > 0)
+  if ((typeof node.workflow === "string" || node.loop_group !== undefined) && GATE.some((key) => node[key] !== undefined))
     throw new Error(`${name} の ${node.id}: 枠の段の、動くかを決めるキー（${GATE.join("、")}）は、図にしていない。engine/figure/figure.ts を広げる`);
 };
-const gateOf = (node: Node) => GATE.filter((key) => node[key] !== undefined).map((key) => `${key}: ${typeof node[key] === "string" ? node[key] : JSON.stringify(node[key])}`);
+// YAML のキーと値を、図に出す 1 行（key: value。字でない値は JSON）にする。繰り返しの枠の値の行と、カードの条件の行が使う。
+const valueLines = (keys: string[], from: Record<string, unknown>) =>
+  keys.filter((key) => from[key] !== undefined).map((key) => `${key}: ${typeof from[key] === "string" ? from[key] : JSON.stringify(from[key])}`);
+const gateOf = (node: Node) => valueLines(GATE, node);
 // 繰り返し（loop_group:）のキー。nodes は枠の中の段に、ほかは枠の見出しの下に、YAML の値のまま出す（抜ける条件、回数の上限、上限に届いたときの扱い、会話の引き継ぎ）。ほかのキーが来たら止める。
 const LOOP = ["until_bash", "until", "max_iterations", "on_exhausted", "fresh_context"];
 // ステップの AI のノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、同じく止める（skills: と plugins: を黙って落とし、渡した道具が図から読めなかった。issue #56）。
@@ -83,7 +86,7 @@ function loopSpec(at: string, value: unknown): { nodes: Node[]; lines: string[] 
   const group = value as Record<string, unknown> & { nodes?: Node[] };
   const extra = Object.keys(group).filter((key) => key !== "nodes" && !LOOP.includes(key));
   if (extra.length > 0 || !Array.isArray(group.nodes)) throw new Error(`${at}: 繰り返しの図にしていないキー（${extra.join(", ") || "nodes が無い"}）。engine/figure/figure.ts を広げる`);
-  const lines = LOOP.filter((key) => group[key] !== undefined).map((key) => `${key}: ${typeof group[key] === "string" ? group[key] : JSON.stringify(group[key])}`);
+  const lines = valueLines(LOOP, group);
   return { nodes: group.nodes, lines };
 }
 const cardOf = (face: Face, dialog?: Card["dialog"]): Card => ({ face, ...measure(face), ...(dialog === undefined ? {} : { dialog }) });

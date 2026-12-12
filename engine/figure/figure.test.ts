@@ -144,6 +144,11 @@ test("動くかを決めるキー（when: と trigger_rule:）は、ステップ
   expect(gate("last")).toEqual([]);
   put("arsenal/weapons/outer.yaml", OUTER.replace("    workflow: inner\n", "    workflow: inner\n    when: \"$collect.output.go == 'true'\"\n"));
   await expect(build(repo, "outer")).rejects.toThrow("outer の call: 枠の段の、動くかを決めるキー");
+  put(
+    "arsenal/weapons/looped.yaml",
+    "name: looped\nnodes:\n  - id: rounds\n    when: \"$x.output == 'y'\"\n    loop_group:\n      max_iterations: 2\n      nodes:\n        - id: a\n          include: step-a\n",
+  );
+  await expect(build(repo, "looped")).rejects.toThrow("looped の rounds: 枠の段の、動くかを決めるキー");
 });
 
 test("呼んだワークフローが無いときと、呼び出しが輪のときは止める", async () => {

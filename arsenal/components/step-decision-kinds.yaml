@@ -38,14 +38,22 @@ nodes:
     output_format:
       type: object
       properties:
-        architecture: { type: boolean, description: "true when the change makes an architecture decision, as the prompt defines it, and also when unsure; false otherwise." }
+        architecture:
+          {
+            type: boolean,
+            description: "true when the change makes an architecture decision, as the prompt defines it, and also when unsure, including when the whole diff was not read to its end; false only after reading the whole diff.",
+          }
         architecture_why:
           {
             type: string,
             pattern: "^[^\\n]*$",
             description: "Why, in one English sentence: where the decision is made and what it chooses, or what the change touches and why none of it is such a decision.",
           }
-        delivery: { type: boolean, description: "true when the change makes a decision on how changes are checked and shipped, as the prompt defines it, and also when unsure; false otherwise." }
+        delivery:
+          {
+            type: boolean,
+            description: "true when the change makes a decision on how changes are checked and shipped, as the prompt defines it, and also when unsure, including when the whole diff was not read to its end; false only after reading the whole diff.",
+          }
         delivery_why:
           {
             type: string,

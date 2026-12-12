@@ -22,7 +22,9 @@ const name = env("BASE_BRANCH", noBase);
 const base = git(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${name}`], [0, 1]) === "" ? name : `origin/${name}`;
 const fork = git(["merge-base", base, "HEAD"]).trim();
 const untracked = git(["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean);
-const diff = [git(["diff", "--no-ext-diff", fork]), ...untracked.map((file) => git(["diff", "--no-ext-diff", "--no-index", "--", "/dev/null", file], [0, 1]))].join("");
+// 差分の形を、使う人の git の設定（色、前置きの a/ と b/、パスの引用）によらず同じにする。差分の字からパスを読む物が、設定で黙って読み違えないため。
+const shape = ["-c", "core.quotePath=false", "diff", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"];
+const diff = [git([...shape, fork]), ...untracked.map((file) => git([...shape, "--no-index", "--", "/dev/null", file], [0, 1]))].join("");
 // 変更が無いときは、失敗させる。空の差分を返すと、受け取る側が見る物の無いまま正常に終わり、問題が無いと読まれうるため（方式設計書の「設計の考え方」の 3）。
 if (diff === "")
   throw new Error(`collect: no change: the working tree is the same as ${base} (${fork}). Start from a branch with changes (--from <branch>) or run on the working tree (--no-worktree).`);
