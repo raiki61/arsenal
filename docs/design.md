@@ -629,7 +629,6 @@ Archon の作者側が作ったワークフローは、2 種類ある。どち�
 - Archon のリリース（固定した版は `ARCHON_VERSION`）: <https://github.com/coleam00/Archon/releases>
 - Archon の issue 4438（v1 未満での互換性の方針）: <https://github.com/coleam00/Archon/issues/4438>
 - 公開ファクトリー: <https://github.com/dynamous-community/archon-software-factory>
-- takt（別のワークフロー実行ツール。部品の分け方（facet）を参考にした）: <https://github.com/nrslib/takt>
 - faceted-prompting: <https://www.npmjs.com/package/faceted-prompting>
 - dotprompt のテンプレート仕様: <https://google.github.io/dotprompt/reference/template/>
 - 旧ファクトリーの構想（アーカイブ済み・参照のみ）: <https://github.com/raiki61/works-factory/blob/design/next-factory/docs/plans/2026-11-16-dynamic-hybrid.md>
