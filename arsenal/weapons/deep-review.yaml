@@ -5,7 +5,7 @@
 # 目の前後で、対象の作業ツリーが変わっていないことを確かめる（tree-before と tree-after）。変わっていたら、判定の前に失敗させる。
 # 設計の判断の種類ごとの目（architecture、delivery）は、変更がその種類の判断を下しているときだけ動かす（オーナーの頼み。当たらない小さな直しに、目ごとの読み直しの費用をかけない）。
 #   どの事実でどの目を動かすかは、このワークフローの条件（when:）が持ち、AI には流れを選ばせない（開発ルールの「合否は、AI の外にある基準で判定する」）。事実のうち、CI の定義を触ったかは字で決まるのでスクリプト（find-ci）が、残りは判断の種類を見分けるステップ（kinds）が、種類ごとの真偽で返す。
-#   動かなかった目は、動かなかったことと訳を、目の出力の代わりに判定の入力に入れる（note-skipped。Archon は、飛ばしたノードの出力を { from, if_skipped } でだけ読ませ、黙って空にしない。Archon の文書 reference/workflow-language.md の「Reading across a skipped branch」）。
+#   動かなかった目は、動かなかったことと訳を、目の出力の代わりに判定の入力に入れる（note-skipped。Archon は、飛ばしたノードの出力を { from, if_skipped } でだけ読ませ、黙って空にしない。Archon の文書 reference/workflow-language.md の「Reading across a skipped branch」）。判定の入力のような、字をつないだ値の中で、飛ばしたノードの出力に代わりの値を書けるようになったら、note-skipped を外す。
 #   飛ばした目の後に動くノード（tree-after と note-skipped）は、trigger_rule を none_failed_min_one_success にする。既定の all_success では、飛ばした目の後が全部飛ぶ。この規則は、目が失敗したときは動かないので、目が落ちたら止まる形は変わらない（同じ文書の「trigger_rule Values」）。
 # 目の出力は JSON（文の欄は 1 行に縛ってある）で、複数行の文章ではないので、そのまま渡す（開発ルールの「小さな値は型を付けた JSON で、長い文章はファイルで渡す」）。
 # 移す元は、オーナーが会話の中の手順書（スキル）で回していた、変更のレビューと修正の繰り返しである（オーナーの判断で移す。移す元の要素と、残りの段は issue #6）。
