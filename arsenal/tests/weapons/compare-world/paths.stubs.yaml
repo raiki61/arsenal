@@ -1,0 +1,61 @@
+# パスを指定すると、変更を集める段は動かず（差し替えを置かないので、動くと、試しの作業ツリーにベースブランチが無く失敗する）、後へ渡す変更を決める段が書いた差分が、仕組みを書き出す段に届き、後の段を通って完了する。
+# 後へ渡す変更を決める段は、実際に動かす。Archon が $INPUTS.paths と if_skipped を解いて渡し、試しの作業ツリーにある展開した物（.archon/workflows/arsenal/ の下）から差分を書くことを見る。
+# 差分の中身は、スクリプトのテストが確かめる。ほかの差し替えと実際に動かす物は、compared の例と同じ。
+pick-purpose: { path: /work/purpose.md }
+outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+outline__run:
+  {
+    purpose: "stub purpose",
+    means: ["a retry queue"],
+    mechanisms: [{ mechanism: "Builds a retry queue.", premise: "Needed because the sender drops messages." }],
+    none_reason: "",
+    stance: "Delivery is made reliable in the sender, not in the transport.",
+  }
+list-deps: { deps: [], notes: [] }
+mark-names:
+  lines: [{ n: 1, where: "mechanism 1", text: "Builds a retry queue. Premise: Needed because the sender drops messages." }]
+  purpose: "stub purpose"
+  means: ["a retry queue"]
+  own_names: []
+  means_words: []
+restated__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+restated__run:
+  {
+    classes:
+      [
+        {
+          n: 1,
+          problem: "Messages must reach the receiver even when a send fails.",
+          activity: "reliable delivery",
+          proposed: "a retry queue",
+          arises_from: 0,
+          queries: ["reliable message delivery practice"],
+          deps: [],
+        },
+      ],
+  }
+leak__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+leak__run: { items: [{ n: 1, presupposes: false, why: "" }] }
+search__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+search__run:
+  classes:
+    - id: c1
+      excerpts: [{ id: x1, url: "https://example.org/delivery", excerpt: "the broker redelivers a message until it is acknowledged" }]
+      rows:
+        - { kind: product, name: "stub broker", version: "", layer: architecture, practice: "The broker owns redelivery.", sources: [x1], found: true }
+recheck: { status: { "c1/x1": { state: kept, why: "" } } }
+compare__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+compare__run:
+  items:
+    - { class: c1, row: R1, n: 1, verdict: differs, challenge: "The request does retries in the sender; the broker owns redelivery. Choose the broker unless no broker is used.", why: "stub why" }
+axes__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+axes__run:
+  axes:
+    - { axis: "Who redelivers: the sender or the transport", change_side: "the sender", world_side: "the transport", verdict: lacking, why: "stub why", differs: [d1] }
+axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1] }] }
+fixture:
+  inputs: { paths: ".archon/workflows/arsenal/compare-world .archon/workflows/arsenal/archon-plugin.json" }
+  reached: [pick-change, pick-purpose, outline__run, list-deps, mark-names, restated__run, leak__run, check, group, search__run, recheck, pair, compare__run, tally, axes__run, axes__followup, fold]
+  resolved-text-contains:
+    outline__run: '/pick-change/change.diff"}'
+exec-code: true

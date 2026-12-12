@@ -1,7 +1,8 @@
 # ワークフロー「変更を深くレビューする」。変更を目（用語集の語）で見て、指摘を判定して原因ごとにまとめる。読むだけで、対象のリポジトリを書き換えない。
-# 入力は作業ツリーの変更と、目的の文書のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
+# 入力は作業ツリーの変更か指定したパスと、目的の文書のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
 # 目は、このワークフローの中に直に並べる（include:）。別のワークフローを workflow: で呼ぶと、親から読めるのは子の returns の 1 つだけで、目ごとの出力をまとめる物が要る（Archon の文書の「Limits of include:」と「Workflow Signature」）。直に並べれば、同じ実行の中で、目ごとの出力と差分を読める（開発ルールの「Archon に無い機能を、自作で補わない」の 1）。
 # 判定のステップは、目的、差分、目ごとの出力を、見出しを付けて 1 つの入力にして受け取る（方式設計書の「決めたこと」の 2）。目の名前は、「## 指摘」の下の見出しで付ける。
+# 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。変更を集める段（collect）の代わりに、後へ渡す変更を決める段（pick-change）が、指定した物の今の中身を丸ごと足した変更にする。入口の作りと訳は、pick-change の頭のコメントにある。
 # 目の前後で、対象の作業ツリーが変わっていないことを確かめる（tree-before と tree-after）。変わっていたら、判定の前に失敗させる。
 # 設計の判断の種類ごとの目（architecture、delivery）は、変更がその種類の判断を下しているときだけ動かす（オーナーの頼み。当たらない小さな直しに、目ごとの読み直しの費用をかけない）。
 #   どの事実でどの目を動かすかは、このワークフローの条件（when:）が持ち、AI には流れを選ばせない（開発ルールの「合否は、AI の外にある基準で判定する」）。事実のうち、CI の定義を触ったかは字で決まるのでスクリプト（find-ci）が、残りは判断の種類を見分けるステップ（kinds）が、種類ごとの真偽で返す。
@@ -26,29 +27,49 @@ description: >-
   (the repository's own rules, defects, simplification, security, silent failures, type design, documents, removal of whole parts the purpose does not need,
   and, only when the change makes such a decision, architecture and how changes are checked and shipped)
   and groups the findings by root cause, dropping the findings shown to be wrong.
-  Use it when asked to review the change with arsenal (for example 「arsenal で、この変更をレビューして」), or when deep-review is named.
+  It can also take given files or folders in place of a change, reading what already exists as if it were added.
+  Use it when asked to review the change, or given files or folders, with arsenal (for example 「arsenal で、この変更をレビューして」「arsenal で、docs/design.md をレビューして」), or when deep-review is named.
 
   Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look.
   Needs the pr-review-toolkit plugin.
   Returns, first, where the change strains, whether the judged units are many for the change's size and purpose and, when they are, why they are many (the change's design, the review, or the change's scope), ahead of the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
+  To review what already exists instead of a change (documents or a mechanism already merged), pass --input paths="<path> <path> ..."
+  (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
+  Keep the paths narrow: there is no size limit, and everything under them is read as one change.
+  Files git ignores and tracked files deleted from the working tree are left out, and a binary file is one line.
 # 目的は任意にする。変更だけでも起動でき、目的が無いことは判定の出力（purpose: missing）に残り、目的が要る判定は問いに回る（判定のステップが決める）。
 # 必須にすると、目的の文書が無い使い方で起動ごと断られ、指摘の判定まで受け取れなくなる。
 inputs:
+  paths:
+    # 既定の空は、パスの指定が無い（作業ツリーの変更を見る）ことを言う。
+    default: ""
+    description: "Paths to review as if added whole, separated by spaces, relative to the repository root. Empty to review the change on the current branch."
   purpose:
     default: ""
     description: "Absolute path of a document that states the purpose of the change, such as the pull request description or the plan. Empty when there is none."
 returns: judge
 nodes:
   - id: collect
+    # パスの指定があれば動かさない。変更の無いブランチで指定したときに、変更が無いと言って失敗しないため。
+    when: "$INPUTS.paths == ''"
     script: collect
     runtime: bun
-    output_format:
+    output_format: &diff
       type: object
       properties:
         diff_path: { type: string, description: "Absolute path of the file holding the change as a unified diff. The file starts with lines that say what it covers." }
       required: [diff_path]
+
+  - id: pick-change
+    # 集める所が飛ばされたときにも動くよう、all_done で待つ。集める所が失敗したときは、その値を読む所で失敗する（Archon の文書 reference/workflow-language.md の「Reading across a skipped branch」）。
+    script: pick-change
+    runtime: bun
+    depends_on: [collect]
+    trigger_rule: all_done
+    with: { paths: $INPUTS.paths, change: { from: $collect.output.diff_path, if_skipped: "" } }
+    output_format: *diff
 
   # 目的の文書を決める。変更の目的は対象の文書からは読めないので、渡された物だけを見る（fallback は空）。
   # 目的を受け取るノード（丸ごと消す目と判定）が、同じ決め方の同じ値を受け取る。渡された文書が読めなければ、目を動かす前に失敗する。
@@ -67,68 +88,68 @@ nodes:
 
   - id: review
     include: step-review
-    depends_on: [collect, tree-before]
-    with: { input: $collect.output }
+    depends_on: [pick-change, tree-before]
+    with: { input: $pick-change.output }
   - id: defects
     include: step-defects
-    depends_on: [collect, tree-before]
-    with: { input: $collect.output }
+    depends_on: [pick-change, tree-before]
+    with: { input: $pick-change.output }
   - id: simplify
     include: step-simplify
-    depends_on: [collect, tree-before]
-    with: { input: $collect.output }
+    depends_on: [pick-change, tree-before]
+    with: { input: $pick-change.output }
   - id: security
     include: step-security
-    depends_on: [collect, tree-before]
-    with: { input: $collect.output }
+    depends_on: [pick-change, tree-before]
+    with: { input: $pick-change.output }
   - id: silent-failures
     include: step-silent-failures
-    depends_on: [collect, tree-before]
-    with: { input: $collect.output }
+    depends_on: [pick-change, tree-before]
+    with: { input: $pick-change.output }
   - id: type-design
     include: step-type-design
-    depends_on: [collect, tree-before]
-    with: { input: $collect.output }
+    depends_on: [pick-change, tree-before]
+    with: { input: $pick-change.output }
   - id: docs
     include: step-docs
-    depends_on: [collect, tree-before]
-    with: { input: $collect.output }
+    depends_on: [pick-change, tree-before]
+    with: { input: $pick-change.output }
   # 丸ごと消す目だけは、目的も受け取る（訳は、ステップ step-prune の定義の頭）。
   - id: prune
     include: step-prune
-    depends_on: [collect, tree-before, pick-purpose]
+    depends_on: [pick-change, tree-before, pick-purpose]
     with:
       input: |
         ## 目的
         $pick-purpose.output.path
 
         ## 見る範囲
-        $collect.output
+        $pick-change.output
 
   # 設計の判断の種類を見分ける（訳は、このファイルの頭）。CI の定義を触ったかは字で、残りは変更を読んで決める。
   - id: find-ci
     script: find-ci
     runtime: bun
-    depends_on: [collect]
-    with: { diff_path: $collect.output.diff_path }
+    depends_on: [pick-change]
+    with: { diff_path: $pick-change.output.diff_path }
     output_format:
       type: object
       properties: { touched: { type: boolean }, reason: { type: string } }
       required: [touched, reason]
   - id: kinds
     include: step-decision-kinds
-    depends_on: [collect]
-    with: { input: $collect.output }
+    depends_on: [pick-change]
+    with: { input: $pick-change.output }
   - id: architecture
     include: step-architecture
-    depends_on: [collect, tree-before, kinds]
+    depends_on: [pick-change, tree-before, kinds]
     when: "$kinds.output.architecture == 'true'"
-    with: { input: $collect.output }
+    with: { input: $pick-change.output }
   - id: delivery
     include: step-delivery
-    depends_on: [collect, tree-before, kinds, find-ci]
+    depends_on: [pick-change, tree-before, kinds, find-ci]
     when: "$find-ci.output.touched == 'true' || $kinds.output.delivery == 'true'"
-    with: { input: $collect.output }
+    with: { input: $pick-change.output }
   - id: architecture-note
     script: note-skipped
     runtime: bun
@@ -158,14 +179,14 @@ nodes:
 
   - id: judge
     include: step-judge
-    depends_on: [collect, pick-purpose, tree-after, review, defects, simplify, security, silent-failures, type-design, docs, prune, architecture-note, delivery-note]
+    depends_on: [pick-change, pick-purpose, tree-after, review, defects, simplify, security, silent-failures, type-design, docs, prune, architecture-note, delivery-note]
     with:
       input: |
         ## 目的
         $pick-purpose.output.path
 
         ## 変更
-        $collect.output
+        $pick-change.output
 
         ## 指摘
 

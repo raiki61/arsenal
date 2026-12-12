@@ -1,0 +1,67 @@
+# パスを指定すると、変更を集める段は動かず（差し替えを置かないので、動くと、試しの作業ツリーにベースブランチが無く失敗する）、後へ渡す変更を決める段が書いた差分が、目と判定に届いて完了する。
+# 後へ渡す変更を決める段は、実際に動かす。Archon が $INPUTS.paths と if_skipped を解いて渡し、試しの作業ツリーにある展開した物（.archon/workflows/arsenal/ の下）から差分を書くことを見る。
+# 差分の中身は、スクリプトのテストが確かめる。ほかの差し替えは grouped の例と同じ。
+pick-purpose: { path: /work/purpose.md }
+tree-before: { state: s }
+tree-after: { state: s }
+kinds__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+kinds__run: { architecture: false, architecture_why: "stub architecture why", delivery: false, delivery_why: "stub delivery why" }
+review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+review__run:
+  { status: done, reason: "", scope: "stub scope", findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] }
+defects__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+defects__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+simplify__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+simplify__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+security__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+security__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+silent-failures__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+silent-failures__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+docs__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+prune__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+judge__run: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: read, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+judge__followup: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: read, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+fixture:
+  expect: completed
+  inputs: { paths: ".archon/workflows/arsenal/deep-review .archon/workflows/arsenal/archon-plugin.json", purpose: /work/purpose.md }
+  reached:
+    [
+      pick-change,
+      pick-purpose,
+      tree-before,
+      review__assemble,
+      review__run,
+      defects__assemble,
+      defects__run,
+      simplify__assemble,
+      simplify__run,
+      security__assemble,
+      security__run,
+      silent-failures__assemble,
+      silent-failures__run,
+      type-design__assemble,
+      type-design__run,
+      docs__assemble,
+      docs__run,
+      prune__assemble,
+      prune__run,
+      find-ci,
+      kinds__assemble,
+      kinds__run,
+      architecture-note,
+      delivery-note,
+      tree-after,
+      judge__assemble,
+      judge__run,
+      judge__followup,
+    ]
+  resolved-text-contains:
+    review__run: /pick-change/change.diff"}
+    prune__run: "## 見る範囲\n{\"diff_path\":\"/"
+    judge__run: "## 変更\n{\"diff_path\":\"/"
+exec-code: true

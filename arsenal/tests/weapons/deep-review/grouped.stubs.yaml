@@ -3,6 +3,7 @@
 # 判断の種類の目は、見分けが当たるとした目（architecture）だけが動き、当たらず CI の定義も触らない目（delivery）は動かない（delivery のノードが reached に無く、差し替えの値も無いので、動けば止まる）。目の出力の代わりの値を作るスクリプトは、差し替えずに動かす（exec-code）。
 pick-purpose: { path: /work/purpose.md }
 collect: { diff_path: /artifacts/collect/change.diff }
+pick-change: { diff_path: /artifacts/collect/change.diff } # 集めた変更をそのまま渡す形（パスの指定が無いとき）。渡し方は、スクリプトのテストが確かめる
 tree-before: { state: s }
 tree-after: { state: s }
 find-ci: { touched: false, reason: "No CI path." }
@@ -36,6 +37,7 @@ fixture:
   reached:
     [
       collect,
+      pick-change,
       pick-purpose,
       tree-before,
       review__assemble,

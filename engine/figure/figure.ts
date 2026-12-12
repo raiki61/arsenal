@@ -49,6 +49,7 @@ type Card = { face: Face; w: number; h: number; dialog?: { id: string; html: str
 type Aliases = Record<string, Record<string, string>>;
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、黙って落とさずに止め、ここを広げる。
 // 段が動くかを決めるキー。ステップとスクリプトのカードに、YAML の値のまま 1 行ずつ出す（飛ぶことのある段を、図から読めるようにする）。
+// 足した訳: 変更を集める段をパスの指定が無いときだけ動かすワークフローと、目を判断の種類で飛ばすワークフローがあり、図から条件が読めないと、いつも動く段に見えた（issue #150、PR #158）。外す条件: 条件の付いた段が無くなったとき。
 const GATE = ["when", "trigger_rule"];
 const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "loop_group", "runtime", "timeout", "with", "output_format", ...GATE]);
 // 枠にする段（呼んだワークフローか繰り返し）の、動くかを決めるキーは、描く所が無いので止める。

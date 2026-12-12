@@ -41,6 +41,7 @@ test("カードの外形は、描いたカードの枠と同じで、スクリ�
   expect(measure(gated).h).toBeGreaterThan(measure(script).h);
   const gatedStep = { ...step, gate: ["when: $a.output.b == 'true'"] };
   expect(measure(gatedStep).h).toBeGreaterThan(measure(step).h);
+  expect(stageSvg({ ...stage, boxes: [{ id: "x", x: 10, y: 20, h: 200, face: gated }], edges: [] })).toContain("when: $a.output.b == 'true'");
   expect(drawn(step, measure(step).h + 40)?.height).toBe(measure(step).h + 40);
   expect(outlineOf({ kind: "pill", label: "start" }, 0, 0, 32)).toBeUndefined();
   const v = viewBox(stage);

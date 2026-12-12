@@ -1,6 +1,7 @@
 # 目的を渡さずに起動すると、目的の見出しの下が空（既定の空の字）のまま、判定のステップの入力に入る。
 pick-purpose: { path: "" }
 collect: { diff_path: /artifacts/collect/change.diff }
+pick-change: { diff_path: /artifacts/collect/change.diff } # 集めた変更をそのまま渡す形（パスの指定が無いとき）。渡し方は、スクリプトのテストが確かめる
 tree-before: { state: s }
 tree-after: { state: s }
 find-ci: { touched: false, reason: "No CI path." }
@@ -32,6 +33,7 @@ fixture:
   reached:
     [
       collect,
+      pick-change,
       pick-purpose,
       tree-before,
       review__assemble,
