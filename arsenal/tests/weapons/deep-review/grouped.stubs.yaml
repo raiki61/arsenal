@@ -2,6 +2,7 @@
 # 確かめる字は、目的のパスから目の出力の頭までで、3 つの値が見出しを付けて 1 つの入力に入り、目の名前が見出しに付き、目の出力が JSON のまま届くことを見る。集めた変更が、目の AI のノードに届くことも見る（目的を受け取らない目は同じ配線なので 1 つで見る）。丸ごと消す目には、目的のパスと、見る範囲としての集めた変更が、見出しを付けて届くことを見る。
 pick-purpose: { path: /work/purpose.md }
 collect: { diff_path: /artifacts/collect/change.diff }
+pick-change: { diff_path: /artifacts/collect/change.diff } # 集めた変更をそのまま渡す形（パスの指定が無いとき）。渡し方は、スクリプトのテストが確かめる
 tree-before: { state: s }
 tree-after: { state: s }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -30,6 +31,7 @@ fixture:
   reached:
     [
       collect,
+      pick-change,
       pick-purpose,
       tree-before,
       review__assemble,

@@ -120,7 +120,7 @@ test("ステップのカードだけが、押すと開く文を持つ", async ()
 });
 
 test("図にしていないキーが来たら、黙って落とさずに止める", async () => {
-  put("arsenal/weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    retry: {}\n'));
+  put("arsenal/weapons/outer.yaml", OUTER.replace("    script: collect\n", "    script: collect\n    retry: {}\n"));
   await expect(build(repo, "outer")).rejects.toThrow("outer の collect: 図にしていないキー（retry）");
   put("arsenal/components/step-a.yaml", STEP.replace("    context: fresh\n", "    context: fresh\n    hooks: {}\n"));
   await expect(build(repo, "inner")).rejects.toThrow("step-a の run: 図にしていないキー（hooks）");
@@ -172,7 +172,7 @@ const STOPS: { name: string; change: () => void; error: string }[] = [
   { name: "呼んだワークフローの枠が違う", change: edit((p) => (p.frames[0] = { ...(p.frames[0] ?? { id: "", x: 0, y: 0, w: 0, h: 0 }), kind: "workflow", workflow: "other" })), error: STALE },
   {
     name: "YAML に、図にしていないキーがある",
-    change: () => put("arsenal/weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    retry: {}\n')),
+    change: () => put("arsenal/weapons/outer.yaml", OUTER.replace("    script: collect\n", "    script: collect\n    retry: {}\n")),
     error: "the flow figure of outer cannot be built from its current definition",
   },
 ];
@@ -197,7 +197,7 @@ test("check は書かずに作り、控えだけを入れた物と比べ、fix �
 });
 
 test("check は、作れない図があれば失敗する", async () => {
-  put("arsenal/weapons/outer.yaml", OUTER.replace("    script: collect\n", '    script: collect\n    retry: {}\n'));
+  put("arsenal/weapons/outer.yaml", OUTER.replace("    script: collect\n", "    script: collect\n    retry: {}\n"));
   await expect(staleFigures(repo)).rejects.toThrow("図にしていないキー（retry）");
 });
 
