@@ -530,11 +530,10 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 方法（結果を変えうる条件）:
 
 - Archon は v0.18.0、Claude Code は 2.1.346。直すステップのモデルは sonnet（`arsenal/aliases.yaml` の `@fix`）。起動スクリプトから、その場（`--no-worktree`）で `simplify-loop` を `--input paths=src/calc.ts --input gate='bun test'` で動かした（実行 `cd20aad2`）。
-- 対象は、使い捨てのリポジトリ（main だけで、`origin` もブランチの変更も無い）。`src/calc.ts` に、同じ形の関数を 3 つ置いた。指定しないファイル（`other/keep.ts`）にも、簡素化できる所を置いた。
+- 対象は、使い捨てのリポジトリ（main だけで、`origin` もブランチの変更も無い）。`src/calc.ts` に、同じ形の関数を 3 つ置いた。
 - 確かめは、`workflow get --json --verbose` の `loop_rounds`（回ごとのノードの状態と出力）と、作業ツリーの差分で見た。
 
 ### 結果（実機で確かめた事実）
 
 - **2 回とも、`collect` は `when_condition` で飛ばされ、`pick-change` は `if_skipped` の値を受けて完了した**: 1 回目に中心の実のある直しが 1 つあり（`count` が 1）、2 回目に入った。2 回目の `count` は 0 で、繰り返しを抜けた（止まった訳は `declined`）。
 - **2 回目の `pick-change` は、1 回目の直しの後の作業ツリーを読んだ**: 2 回目の指摘は、1 回目に足した関数（3 つを 1 つにまとめた物）について書いていた。
-- **指定しなかったファイルは、書き換わらなかった**: 作業ツリーの差分は `src/calc.ts` だけだった。

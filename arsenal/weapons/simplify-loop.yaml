@@ -12,14 +12,14 @@
 #     回ごとの差分は作業ツリーまでを集めるので、commit が無くても、次の回は前の回の直しを見る。
 #   - 直した後に、対象のリポジトリ自身の検査を回ごとに通し、通らなければその回で失敗させる（開発ルールの「合否は、AI の外にある基準で判定する」）。通らない直しの上に次の回を重ねると、どの回が壊したか分からなくなる。
 # 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。回ごとに、変更を集める段（collect）の代わりに、後へ渡す変更を決める段（pick-change）が、指定した物の今の中身を丸ごと足した変更にする。入口の作りと訳は、pick-change の頭のコメントにある。
-#   回ごとに作業ツリーから読み直すので、2 回目からは前の回の直しの後の中身を見る。繰り返しの中で when: と if_skipped が効くことは、Archon の文書（guides/loop-nodes.md の「How it works」と、本体のノードの when:）と検証 37 による。
+#   回ごとに作業ツリーから読み直すので、2 回目からは、指定した物については前の回の直しの後の中身を見る。指定の外を直したときは、検査は通すが、後の回では見直さない（止めるかは、オーナーの判断待ち）。繰り返しの中で when: と if_skipped が効くことは、Archon の文書（guides/loop-nodes.md の「How it works」と、本体のノードの when:）と検証 37 による。
 # 入力は作業ツリーの変更か指定したパスと、検査のコマンドだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
 # 繰り返しは loop_group で書き、中でステップを include: する（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。
 name: simplify-loop
 description: >-
   Simplifies the change on the current branch by editing the files in your working tree, and leaves the edits uncommitted for you to review.
   It can also take given files or folders in place of a change, simplifying what already exists as if it were added.
-  Use it when asked to simplify the change, or given files or folders, with arsenal until little is left (for example 「arsenal で、この変更を簡素化して」「arsenal で、docs/design.md を簡素化して」), or when simplify-loop is named.
+  Use it when asked to simplify the change, or given files or folders, with arsenal until little is left (for example 「arsenal で、この変更を簡素化して」「arsenal で、src/parse.ts を簡素化して」), or when simplify-loop is named.
 
   Your repository's checks run after each round. Each round, Claude Code's bundled simplify skill reviews the change and fixes what it agrees with.
   It stops when a round fixes nothing that matters in the main logic of the change (only cosmetic problems, real problems only in tests, docs and other surrounding code,
@@ -33,6 +33,7 @@ description: >-
   Ask the user for that command when the repository's own documents do not say it; do not guess it.
   To simplify what already exists instead of a change (documents or code already merged), pass --input paths="<path> <path> ..."
   (relative to the repository root): each round, the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
+  Later rounds re-read only those files: a fix made outside them is checked by your repository's checks but not looked at again.
   Keep the paths narrow: there is no size limit, and everything under them is read as one change.
   Files git ignores and tracked files deleted from the working tree are left out, and a binary file is one line.
 inputs:
