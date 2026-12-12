@@ -12,8 +12,8 @@ const round = (iteration: number, findings: ReturnType<typeof finding>[], option
     fixed: [`f${iteration}`],
   },
 });
-function run(rounds: unknown) {
-  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "tally-rounds.ts")], { env: { PATH: process.env.PATH ?? "", INPUTS_ROUNDS: JSON.stringify(rounds) } });
+function run(rounds: unknown, paths = "") {
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "tally-rounds.ts")], { env: { PATH: process.env.PATH ?? "", INPUTS_ROUNDS: JSON.stringify(rounds), INPUTS_PATHS: paths } });
   const stdout = child.stdout.toString();
   return { code: child.exitCode, stdout, stderr: child.stderr.toString(), out: child.exitCode === 0 ? JSON.parse(stdout) : undefined };
 }
@@ -57,4 +57,10 @@ test("道具を呼べなかった回があるか、回が 1 つも無いか、�
   );
   fails(run([]), "tally-rounds: no round was recorded.");
   fails(run([{ ...round(1, []), loop: [] }]), "tally-rounds: a recorded output is not from a round of the loop.");
+});
+
+test("パスの指定があれば、その下のファイルへの端の指摘も中心に数えて、止まった訳を決める", () => {
+  expect(run([round(1, [finding("edge", "substantive")])], "a.ts").out.stopped).toBe("limit");
+  expect(run([round(1, [finding("edge", "substantive", false)])], "a.ts").out.stopped).toBe("declined");
+  expect(run([round(1, [finding("edge", "substantive", false)])], "b.ts").out.stopped).toBe("edge");
 });

@@ -12,7 +12,7 @@
 #     回ごとの差分は作業ツリーまでを集めるので、commit が無くても、次の回は前の回の直しを見る。
 #   - 直した後に、対象のリポジトリ自身の検査を回ごとに通し、通らなければその回で失敗させる（開発ルールの「合否は、AI の外にある基準で判定する」）。通らない直しの上に次の回を重ねると、どの回が壊したか分からなくなる。
 # 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。回ごとに、変更を集める段（collect）の代わりに、後へ渡す変更を決める段（pick-change）が、指定した物の今の中身を丸ごと足した変更にする。入口の作りと訳は、pick-change の頭のコメントにある。
-#   回ごとに作業ツリーから読み直すので、2 回目からは、指定した物については前の回の直しの後の中身を見る。指定の外を直したときは、検査は通すが、後の回では見直さない（止めるかは、オーナーの判断待ち）。繰り返しの中で when: と if_skipped が効くことは、Archon の文書（guides/loop-nodes.md の「How it works」と、本体のノードの when:）と検証 37 による。
+#   回ごとに作業ツリーから読み直すので、2 回目からは、指定した物については前の回の直しの後の中身を見る。指定の外を直したときは、検査は通すが、後の回では見直さない（止める段は、困った事実が出るまで足さない。窓口の決定）。繰り返しの中で when: と if_skipped が効くことは、Archon の文書（guides/loop-nodes.md の「How it works」と、本体のノードの when:）と検証 37 による。
 # 入力は作業ツリーの変更か指定したパスと、検査のコマンドだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
 # 繰り返しは loop_group で書き、中でステップを include: する（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。
 name: simplify-loop
@@ -34,6 +34,7 @@ description: >-
   To simplify what already exists instead of a change (documents or code already merged), pass --input paths="<path> <path> ..."
   (relative to the repository root): each round, the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
   Later rounds re-read only those files: a fix made outside them is checked by your repository's checks but not looked at again.
+  Findings on the files under the given paths count as main logic, so given documents keep the rounds going as code does.
   Keep the paths narrow: there is no size limit, and everything under them is read as one change.
   Files git ignores and tracked files deleted from the working tree are left out, and a binary file is one line.
 inputs:
@@ -99,12 +100,12 @@ nodes:
           depends_on: [fix]
           with: { command: $INPUTS.gate }
           output_format: { type: object, properties: { command: { type: string } }, required: [command] }
-        # 中心の実のある指摘を、AI の申告でなくスクリプトで数える。止める条件は、この数だけを読む。
+        # 中心の実のある指摘を、AI の申告でなくスクリプトで数える。止める条件は、この数だけを読む。パスの指定があれば、その下のファイルへの指摘は中心に数える（訳は finding.ts の onCore）。
         - id: count
           script: count-core
           runtime: bun
           depends_on: [fix]
-          with: { findings: $fix.output.findings }
+          with: { findings: $fix.output.findings, paths: $INPUTS.paths }
           output_format: { type: object, properties: { count: { type: integer } }, required: [count] }
         # 検査の後に比べる。直す AI の書き込みに加えて、検査のコマンドが書いた物も、その回のうちに見つけるため。
         - id: guard
@@ -124,6 +125,7 @@ nodes:
     # 直すステップの全部の回の出力を、札で集めて受け取る（Archon の文書の「Binding every output of a type」）。$rounds.output は最後の回の物だけなので。
     with:
       rounds: { outputs: simplify-round }
+      paths: $INPUTS.paths
     output_format:
       type: object
       properties:
