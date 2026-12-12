@@ -15,6 +15,8 @@ silent-failures__assemble: { system: "stub persona", prompt: "stub assembled pro
 silent-failures__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+docs__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 prune__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
@@ -39,6 +41,8 @@ fixture:
       silent-failures__run,
       type-design__assemble,
       type-design__run,
+      docs__assemble,
+      docs__run,
       prune__assemble,
       prune__run,
       tree-after,
