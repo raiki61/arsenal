@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { treeHash } from "./tree-hash";
+import { git as git_, treeHash } from "./tree-hash";
 
 let repo: string;
 let home: string;
@@ -65,4 +65,10 @@ test("壊れたシンボリックリンクと、入れ子のリポジトリが�
   mkdirSync(join(repo, "kept/nested"));
   Bun.spawnSync(["git", "-C", join(repo, "kept/nested"), "init", "-q"], { env: env() });
   expect(treeHash(["kept"])).toBe(treeHash(["kept"]));
+});
+
+test("git は、許した終了コードなら出力を返し、ほかでは呼んだスクリプトの名前を頭に付けて投げる", () => {
+  expect(git_(["grep", "-q", "no such text"], [0, 1], "who").toString()).toBe("");
+  expect(() => git_(["grep", "-q", "no such text"], [0], "who")).toThrow(/^who: git grep -q no such text: /);
+  expect(() => git_(["no-such-command"])).toThrow(/^git no-such-command: /);
 });

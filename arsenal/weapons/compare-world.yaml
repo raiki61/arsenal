@@ -1,6 +1,7 @@
 # ワークフロー「世の中の解き方と比べる」。変更が作る仕組みごとに、依存、同じ種類の製品、標準がその種類の問題をどう解いているかを探し、変更の解き方と層ごとに比べ、違いを世の中の側の軸で束ねて、変更の選んだ考えに欠けている軸を先頭に返す。対象のリポジトリは読むだけで、書き換えない。
-# 入力は作業ツリーの変更と、目的の文書のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
-# 移す元は、オーナーが使っていた、変更が選んだ解き方を世の中の解き方と比べる仕組みである（オーナーの判断で移す）。変更のレビューと同じ頼み方（変更と、目的の文書）で起動する。変更が無い対象（文書やリポジトリ全体）にかける形は持たない。
+# 入力は作業ツリーの変更か指定したパスと、目的の文書のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
+# 移す元は、オーナーが使っていた、変更が選んだ解き方を世の中の解き方と比べる仕組みである（オーナーの判断で移す）。変更のレビューと同じ頼み方（変更か指定したパスと、目的の文書）で起動する。
+# 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。変更を集める段（collect）の代わりに、後へ渡す変更を決める段（pick-change）が、指定した物の今の中身を丸ごと足した変更にする。入口の作りと訳は、pick-change の頭のコメントにある。
 # 守る性質は 2 つで、どちらも AI の申告でなく、形とスクリプトで守る。各スクリプトの約束は、その頭のコメントにある。
 #   - 解き方を前提にしない言い直し（restate の繰り返し）。言い直す役はツールを持たず、対象を読めない。スクリプトが対象の名前と手段の語を照合し、別のモデルの 2 人目の読み手が普通の言葉の漏れを確かめ、合わなければ訳を付けて、3 回まで（max_iterations）言い直させる。
 #   - 根拠の抜き書きの取り直しと照合（recheck と pair）。探す役が出どころに挙げた URL からスクリプトがページを取り直し、本文に字のまま無い抜き書きを落とす。
@@ -56,7 +57,7 @@ description: >-
   compares the change's means with each of them at the layer they speak to (who does what, what crosses a boundary, how one part works inside),
   leaving out counterparts whose practice is the work of a different part than the one the change builds,
   and groups the differences along axes on the world's side, judged against the way of thinking the change states in its reasons.
-  Use it when asked to compare a change with how others solve the same problem with arsenal (for example 「arsenal で、この変更を世の中の解き方と比べて」), or when compare-world is named.
+  Use it when asked to compare a change, or given files or folders, with how others solve the same problem with arsenal (for example 「arsenal で、この変更を世の中の解き方と比べて」), or when compare-world is named.
 
   Changes no file, but sends search queries and page fetches to outside services: the repository and the diff are not given to the searcher (the full list is in the comments at the head of arsenal/weapons/compare-world.yaml).
   Returns, as JSON, first the axes where the way of thinking needs what the change lacks, then the axes it makes fine to leave out (folded, with the reason),
@@ -67,21 +68,40 @@ description: >-
   Run it with --no-worktree or --from <branch>.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
+  To compare what already exists instead of a change (documents or a mechanism already merged), pass --input paths="<path> <path> ..."
+  (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
+  Keep the paths narrow: there is no size limit, and everything under them is read as one change.
+  Files git ignores and tracked files deleted from the working tree are left out, and a binary file is one line.
 # 目的は任意にする（変更のレビューと同じ頼み方）。無ければ、仕組みを書き出すステップが差分から目的を書き、目的の文書が無かったことを結果に残す。
 inputs:
+  paths:
+    # 既定の空は、パスの指定が無い（作業ツリーの変更を比べる）ことを言う。
+    default: ""
+    description: "Paths to compare as if added whole, separated by spaces, relative to the repository root. Empty to compare the change on the current branch."
   purpose:
     default: ""
     description: "Absolute path of a document that states the purpose of the change, such as the pull request description or the plan. Empty when there is none."
 returns: fold
 nodes:
   - id: collect
+    # パスの指定があれば動かさない。変更の無いブランチで指定したときに、変更が無いと言って失敗しないため。
+    when: "$INPUTS.paths == ''"
     script: collect
     runtime: bun
-    output_format:
+    output_format: &diff
       type: object
       properties:
         diff_path: { type: string, description: "Absolute path of the file holding the change as a unified diff. The file starts with lines that say what it covers." }
       required: [diff_path]
+
+  - id: pick-change
+    # 集める所が飛ばされたときにも動くよう、all_done で待つ。集める所が失敗したときは、その値を読む所で失敗する（Archon の文書 reference/workflow-language.md の「Reading across a skipped branch」）。
+    script: pick-change
+    runtime: bun
+    depends_on: [collect]
+    trigger_rule: all_done
+    with: { paths: $INPUTS.paths, change: { from: $collect.output.diff_path, if_skipped: "" } }
+    output_format: *diff
 
   # 目的の文書を決める。変更の目的は対象の文書からは読めないので、渡された物だけを見る（fallback は空）。渡された文書が読めなければ、AI を呼ぶ前に失敗する。
   - id: pick-purpose
@@ -93,14 +113,14 @@ nodes:
   - id: outline
     # 言い直す段と分ける訳: 外へ出る検索語を書く役（言い直す役）に、対象を読むツールを渡さないため（方式設計書の「設計の考え方」の 3 の最小の権限と、柱の下の小さな決まりの、外へ問い合わせるツールの項）。言い直す役は、ここが書いた行だけを読む。
     include: step-world-lines
-    depends_on: [collect, pick-purpose]
+    depends_on: [pick-change, pick-purpose]
     with:
       input: |
         ## 目的
         $pick-purpose.output.path
 
         ## 変更
-        $collect.output
+        $pick-change.output
 
   - id: list-deps
     script: list-deps

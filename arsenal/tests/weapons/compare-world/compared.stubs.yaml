@@ -1,5 +1,5 @@
 # 仕組みが 1 つの変更で、言い直しが通り、探す役の行が組まれ、比べる役の答えと、違いを軸で束ねる役の答えまで、全部のノードを通って完了する。結果の中身（違う組、出どころ、数、軸の並び）は、スクリプトのテストが確かめる。
-# AI のノード、差分を集める所、目的の文書を決める所、依存と名前を拾う所（作業ツリーと git を読む）、抜き書きの取り直し（網に出る）を差し替え、言い直しの確かめ、種類へのまとめ、行の組み、結果のまとめ、軸の確かめは実際に動かす。
+# AI のノード、差分を集める所、目的の文書を決める所、依存と名前を拾う所（作業ツリーと git を読む）、抜き書きの取り直し（網に出る）を差し替え、後へ渡す変更を決める所（集めた変更をそのまま渡す）、言い直しの確かめ、種類へのまとめ、行の組み、結果のまとめ、軸の確かめは実際に動かす。
 # 繰り返しは 1 回で抜ける（Archon の workflow test は until_bash を動かさない）。回をまたぐ受け継ぎは、スクリプトのテストが確かめる。
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-purpose: { path: /work/purpose.md }
@@ -56,9 +56,10 @@ axes__run:
 axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1] }] }
 fixture:
   expect: completed
-  reached: [collect, pick-purpose, outline__run, list-deps, mark-names, restated__run, leak__run, check, group, search__run, recheck, pair, compare__run, tally, axes__run, axes__followup, fold]
+  reached:
+    [collect, pick-change, pick-purpose, outline__run, list-deps, mark-names, restated__run, leak__run, check, group, search__run, recheck, pair, compare__run, tally, axes__run, axes__followup, fold]
   resolved-text-contains:
-    outline__run: "## 目的\n/work/purpose.md\n\n## 変更\n"
+    outline__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
     search__run: "## 問題の種類\n"
     compare__run: "Builds a retry queue. Premise: Needed because the sender drops messages."
     axes__run: "## 選んだ考え\nDelivery is made reliable in the sender, not in the transport.\n\n## 違い\n"

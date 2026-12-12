@@ -1,5 +1,5 @@
 // 差分を集めるスクリプト（collect.ts）のテスト。テストはスクリプトの隣に置き、展開でスクリプトと一緒に写る（方式設計書の「置き場と依存の向き」）。
-// ワークフローのフィクスチャは、このスクリプトのノードを差し替えるので、ここの処理を通らない。
+// ワークフローのフィクスチャは、ほとんどがこのスクリプトのノードを差し替える。実際に動かすのは、変更が無いと失敗する例だけで、ここの処理の中身はこのテストが確かめる。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -99,4 +99,13 @@ test("Archon がベースブランチを渡さないと、訳と直し方を言�
   expect(r.stdout).toBe("");
   expect(r.stderr).toContain("collect: BASE_BRANCH is not set. Archon could not find the base branch");
   expect(r.stderr).toContain("Fix: ");
+});
+
+test("追跡していない入れ子のリポジトリがあると、黙って落とさずに、フォルダの名前を挙げて失敗する", () => {
+  mkdirSync(join(repo, "nested"));
+  git("-C", "nested", "init", "-q");
+  const r = collect();
+  expect(r.code).not.toBe(0);
+  expect(r.stdout).toBe("");
+  expect(r.stderr).toContain("collect: nested/ is a folder that git cannot show as a diff");
 });
