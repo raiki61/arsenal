@@ -641,7 +641,7 @@ button.b:disabled {
   color: var(--body);
 }
 
-/* 列の中の 1 行の物: 記録の無い間（.lull）、やり直し（.round）、ノードの失敗（.err）、飛ばし・警告・道具の失敗（.warn） */
+/* 列の中の 1 行の物: 記録の無い間と繰り返しの抜ける条件の確かめ（.lull）、やり直しと繰り返しの回の区切り（.round）、ノードの失敗（.err）、飛ばし・警告・道具の失敗（.warn） */
 .lull {
   align-self: flex-start;
   margin-top: 8px;

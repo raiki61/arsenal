@@ -166,7 +166,7 @@ const resumed = (r: Resumes | undefined) => {
 const caller = (it: Item) => (it.k !== "tool" ? undefined : typeof it.who === "string" ? it.who : it.who.sub);
 
 // 通の出来事（記録の出来事のうち、道具の行とほか〔other〕でない物）
-type Said = Exclude<Item, { k: "tool" | "round" | "error" | "skipped" | "warning" | "fail" | "wait" }>;
+type Said = Exclude<Item, { k: "tool" | "round" | "iteration" | "until" | "error" | "skipped" | "warning" | "fail" | "wait" }>;
 // 飛び先の札 1 つ
 const jumpTo = (group: Jump["group"], text: string, at: Element, cls: Jump["cls"] = "", agent?: Agent): Jump => ({ group, text, at, cls, ...(agent === undefined ? {} : { agent }) });
 const txt = (cls: string, text: string) => make("span", cls, text);
@@ -180,6 +180,16 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
       return { node: toolRow(n, it, ctx), kind: "tool", jumps: [] };
     case "round":
       return other(make("div", "round", `${it.node}: attempt ${it.attempt}`));
+    case "iteration":
+      return other(make("div", "round", `${it.loop}: iteration ${it.n}`));
+    case "until":
+      return other(
+        make(
+          "div",
+          "lull",
+          `${it.loop}: until_bash after iteration ${it.n}: ${it.exit === undefined ? "no exit code in the run's records" : `exit ${it.exit}${it.exit === 0 ? " (the loop ends)" : ""}`}`,
+        ),
+      );
     case "error":
       return other(make("div", "err", `node failed\n${it.node}: ${it.error ?? "no reason in the run's records"}`));
     case "skipped":

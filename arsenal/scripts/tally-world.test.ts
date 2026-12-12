@@ -139,7 +139,7 @@ test("比べた組が 1 つも無ければ、組ごとの訳を付けて失敗�
   expect(r2.stderr).toContain("tally-world: no pair of a request line and a counterpart was compared: c1/R1/line 1: no entry");
 });
 
-// 環境変数 1 つに入れると起動できない大きさ（検証 35）の組んだ結果も、ファイルで受け取るので動く（issue #156）。
+// 環境変数 1 つに入れると起動できない大きさ（検証 36）の組んだ結果も、ファイルで受け取るので動く（issue #156）。
 test("環境変数 1 つに入らない大きさの組んだ結果も、ファイルで受け取って動く", () => {
   const big = [{ ...paired[0], rows: [r("R1"), r("R2", false), { ...r("R3"), practice: "x".repeat(200 * 1024) }] }];
   const { code, out, stderr } = run([item("R1", "same"), item("R2", "none"), item("R3", "same")], big);

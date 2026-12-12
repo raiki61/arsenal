@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { Step } from "../timeline";
 import { Player } from "./player";
-import { arrived, clockOf, followed, followState, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
+import { arrived, clockOf, crosses, followed, followState, lineEnds, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
 
 const base: Pick<Step, "deps" | "kind" | "items"> = { deps: [], kind: "exec", items: [] };
 
@@ -98,6 +98,39 @@ test.each([
   const [a, b] = player.steps as [Played, Played];
   expect(a.outAt).toBe(out);
   expect([arrived(b, 1500, player.byId), arrived(b, 2000, player.byId)]).toEqual([out <= 1500 ? 1 : 0, 1]);
+});
+
+test("繰り返しの中の箱は回ごとに渡すが、繰り返しの外へは最後の回の物が、枠に引いた線を通って渡る", () => {
+  const player = new Player(
+    [
+      { ...base, id: "in", state: "waiting" },
+      {
+        ...base,
+        id: "g/a",
+        deps: ["in"],
+        loop: "g",
+        state: "done",
+        from: 0,
+        to: 3000,
+        items: [
+          { t: 1000, k: "out", text: "1" },
+          { t: 3000, k: "out", text: "2" },
+        ],
+      },
+      { ...base, id: "g/b", deps: ["g/a"], loop: "g", state: "waiting" },
+      { ...base, id: "after", deps: ["g/a"], state: "waiting" },
+    ],
+    3000,
+  );
+  const [inn, a, b, after] = player.steps as [Played, Played, Played, Played];
+  expect([a.outAt, a.lastAt]).toEqual([1000, 3000]);
+  expect([arrived(b, 1500, player.byId), arrived(after, 1500, player.byId), arrived(after, 3000, player.byId)]).toEqual([1, 0, 1]);
+  expect([crosses(a, b), crosses(a, after), crosses(inn, a)]).toEqual([false, true, false]);
+  expect([lineEnds(a, b), lineEnds(a, after), lineEnds(inn, a)]).toEqual([
+    ["g/a", "g/b"],
+    ["g", "after"],
+    ["in", "g"],
+  ]);
 });
 
 test("Follow のボタンは、済んだ実行では押せず、追っている間に上へ戻すと止め、再生のボタンは終わりで始めからにする", () => {
