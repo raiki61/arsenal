@@ -1,0 +1,12 @@
+# パスを指定すると、繰り返しの中でも、変更を集める段は動かず（差し替えを置かないので、動くと、試しの作業ツリーにベースブランチが無く失敗する）、後へ渡す変更を決める段が書いた差分が、直すステップに届いて完了する。
+# 後へ渡す変更を決める段は、実際に動かす。Archon が繰り返しの中で $INPUTS.paths と if_skipped を解いて渡し、試しの作業ツリーにある展開した物（.archon/workflows/arsenal/ の下）から差分を書くことを見る。
+# 守る所の確かめ、検査（input の true で通る）、集計も実際に動かす。差分の中身は、スクリプトのテストが確かめる。
+fix__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+fix__run: { status: done, reason: "", findings: [{ path: a.ts, place: edge, weight: trivial, problem: "stub", applied: true }], fixed: ["a.ts: stub fix"] }
+fixture:
+  expect: completed
+  inputs: { gate: "true", paths: ".archon/workflows/arsenal/simplify-loop .archon/workflows/arsenal/archon-plugin.json" }
+  reached: [guard-before, pick-change, fix__assemble, fix__run, count, gate, guard, report]
+  resolved-text-contains:
+    fix__run: /pick-change/change.diff"}
+exec-code: true
