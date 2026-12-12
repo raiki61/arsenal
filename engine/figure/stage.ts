@@ -36,7 +36,7 @@ export type Point = { x: number; y: number };
 // カード 1 枚の中身。pill は入口と返す物の札、script はスクリプトのノード、step は取り込んだステップ（部品の並び、AI のモデル、渡す道具）。
 export type Face =
   | { kind: "pill"; label: string }
-  | { kind: "script"; id: string; script: string }
+  | { kind: "script"; id: string; script: string; gate?: string[] } // gate は、動く条件の行（when: と trigger_rule: を YAML の値のまま）
   | {
       kind: "step";
       id: string;
@@ -72,7 +72,8 @@ function path(points: Point[]): string {
 }
 export const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 export const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
-const CARD = { rx: 14, script: 54 }; // カードの角の丸みと、スクリプトのカードの高さ
+const CARD = { rx: 14, script: 54, gate: 16 }; // カードの角の丸みと、スクリプトのカードの高さと、条件の行 1 つで伸ばす高さ
+const scriptHeight = (face: Extract<Face, { kind: "script" }>) => CARD.script + (face.gate ?? []).length * CARD.gate;
 const chipWidth = (label: string, px = 10) => width(label, px) + 14;
 const chip = (x: number, y: number, label: string, fill: string, color: string, px = 10, stroke?: string) => {
   const w = chipWidth(label, px);
@@ -97,14 +98,14 @@ const stepLayout = (face: Extract<Face, { kind: "step" }>) => {
 // カードの幅と、中身が入る最小の高さ。
 export function measure(face: Face): { w: number; h: number } {
   if (face.kind === "pill") return { w: Math.max(96, width(face.label, 12.5) + 36), h: 32 };
-  if (face.kind === "script") return { w: Math.max(180, width(face.id, 13) + 76, width(`script: ${face.script}`, 11) + 76), h: CARD.script };
+  if (face.kind === "script") return { w: Math.max(180, width(face.id, 13) + 76, ...[`script: ${face.script}`, ...(face.gate ?? [])].map((line) => width(line, 11) + 76)), h: scriptHeight(face) };
   const { w, h } = stepLayout(face);
   return { w, h };
 }
 // カードの外形（rect.card）。入口と返す物の札には無い。h は配置で決まった高さ（スクリプトのカードは伸ばさない）。
 export function outlineOf(face: Face, x: number, y: number, h: number): Outline | undefined {
   if (face.kind === "pill") return undefined;
-  return { x, y, width: measure(face).w, height: face.kind === "script" ? CARD.script : h, rx: CARD.rx };
+  return { x, y, width: measure(face).w, height: face.kind === "script" ? scriptHeight(face) : h, rx: CARD.rx };
 }
 // カードの外形（図の座標）
 export type Outline = { x: number; y: number; width: number; height: number; rx: number };
@@ -123,7 +124,8 @@ function drawFace(face: Face, x: number, y: number, h: number): string {
       `<rect x="${x + 14}" y="${y + 13}" width="28" height="28" rx="8" fill="${INK.soft}"/>` +
       text(x + 28, y + 31, "{ }", `text-anchor="middle" font-size="11" font-weight="700" fill="${INK.muted}"`) +
       text(x + 54, y + 24, face.id, `font-size="13" font-weight="700" fill="${INK.strong}"`) +
-      text(x + 54, y + 41, `script: ${face.script}`, `font-size="11" fill="${INK.muted}"`)
+      text(x + 54, y + 41, `script: ${face.script}`, `font-size="11" fill="${INK.muted}"`) +
+      (face.gate ?? []).map((line, i) => text(x + 54, y + 41 + (i + 1) * CARD.gate, line, `font-size="11" fill="${INK.muted}"`)).join("")
     );
   }
   const { col, w, box } = stepLayout(face);

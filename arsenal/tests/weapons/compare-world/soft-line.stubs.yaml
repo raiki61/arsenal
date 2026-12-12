@@ -54,5 +54,6 @@ axes__run: { axes: [{ axis: "stub axis", change_side: "stub", world_side: "stub"
 axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1] }] }
 fixture:
   expect: completed
-  reached: [collect, pick-purpose, outline__run, list-deps, mark-names, restated__run, leak__run, check, group, search__run, recheck, pair, compare__run, tally, axes__run, axes__followup, fold]
+  reached:
+    [collect, pick-change, pick-purpose, outline__run, list-deps, mark-names, restated__run, leak__run, check, group, search__run, recheck, pair, compare__run, tally, axes__run, axes__followup, fold]
 exec-code: true

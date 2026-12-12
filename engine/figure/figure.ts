@@ -47,8 +47,10 @@ const resumes = (box: string, context: unknown) =>
   typeof context === "object" && context !== null && "resume" in context && typeof context.resume === "string" ? { resumes: inner(box, context.resume) } : {};
 type Card = { face: Face; w: number; h: number; dialog?: { id: string; html: string } }; // face は描く中身、w と h はカードの幅と、中身が入る最小の高さ。dialog は、HTML 版でカードを押すと開く中身と、その名前
 type Aliases = Record<string, Record<string, string>>;
+// 段が動く条件のキー。スクリプトのカードにだけ、YAML の値のまま出す。ほかの段に書かれたら、描く所が無いので止める。
+const GATE = ["when", "trigger_rule"] as const;
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when: など）が来たら、黙って落とさずに止め、ここを広げる。
-const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "loop_group", "runtime", "timeout", "with", "output_format"]);
+const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "loop_group", "runtime", "timeout", "with", "output_format", ...GATE]);
 // 繰り返し（loop_group:）のキー。nodes は枠の中の段に、ほかは枠の見出しの下に、YAML の値のまま出す（抜ける条件、回数の上限、上限に届いたときの扱い、会話の引き継ぎ）。ほかのキーが来たら止める。
 const LOOP = ["until_bash", "until", "max_iterations", "on_exhausted", "fresh_context"];
 // ステップの AI のノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、同じく止める（skills: と plugins: を黙って落とし、渡した道具が図から読めなかった。issue #56）。
@@ -236,6 +238,8 @@ function placeNodes(ctx: Composing, name: string, list: Node[], prefix: string, 
     const id = `${prefix}${node.id}`;
     const unknown = Object.keys(node).filter((key) => !KNOWN.has(key));
     if (unknown.length > 0) throw new Error(`${name} の ${node.id}: 図にしていないキー（${unknown.join(", ")}）。engine/figure/figure.ts を広げる`);
+    const gated = GATE.filter((key) => node[key] !== undefined);
+    if (gated.length > 0 && typeof node.script !== "string") throw new Error(`${name} の ${node.id}: スクリプトでない段の ${gated.join(", ")} は図にしていない。engine/figure/figure.ts を広げる`);
     if (typeof node.workflow === "string") {
       const called = placeCall(ctx, id, node.workflow, name, calling);
       nodes.push(called.box);
@@ -296,7 +300,8 @@ function placeCard(ctx: Composing, id: string, node: Node, name: string): { box:
     if (exit === undefined || !step.nodes.some((n) => n.id === exit)) throw new Error(`${name} の ${node.id}: 取り込んだ ${node.include} に、返すノード（${exit ?? "最後のノード"}）が無い`);
     final = { node, exit: inner(node.id, exit), step };
   } else if (typeof node.script === "string") {
-    card = cardOf({ kind: "script", id, script: node.script });
+    const gate = GATE.filter((key) => node[key] !== undefined).map((key) => `${key}: ${String(node[key])}`);
+    card = cardOf({ kind: "script", id, script: node.script, ...(gate.length === 0 ? {} : { gate }) });
     final = { node, exit: node.id };
   } else throw new Error(`${name} の ${node.id}: 図にしていない種類のノード。engine/figure/figure.ts を広げる`);
   ctx.cards.set(id, card);
