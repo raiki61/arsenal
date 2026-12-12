@@ -48,8 +48,11 @@ const resumes = (box: string, context: unknown) =>
 type Card = { face: Face; w: number; h: number; dialog?: { id: string; html: string } }; // face は描く中身、w と h はカードの幅と、中身が入る最小の高さ。dialog は、HTML 版でカードを押すと開く中身と、その名前
 type Aliases = Record<string, Record<string, string>>;
 // 段が動く条件のキー。スクリプトのカードにだけ、YAML の値のまま出す。ほかの段に書かれたら、描く所が無いので止める。
+// 足した訳: 変更を集める段を、パスの指定が無いときだけ動かすワークフローがあり、図から条件が読めないと、いつも動く段に見えた（issue #150）。外す条件: 条件の付いた段が無くなったとき。
 const GATE = ["when", "trigger_rule"] as const;
-// ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（when: など）が来たら、黙って落とさずに止め、ここを広げる。
+// YAML のキーと値を、図の 1 行にする（字はそのまま、ほかは JSON）。繰り返しの枠の見出しと、条件の行が使う。
+const keyLine = (key: string, value: unknown) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`;
+// ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキー（retry: など）が来たら、黙って落とさずに止め、ここを広げる。
 const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "loop_group", "runtime", "timeout", "with", "output_format", ...GATE]);
 // 繰り返し（loop_group:）のキー。nodes は枠の中の段に、ほかは枠の見出しの下に、YAML の値のまま出す（抜ける条件、回数の上限、上限に届いたときの扱い、会話の引き継ぎ）。ほかのキーが来たら止める。
 const LOOP = ["until_bash", "until", "max_iterations", "on_exhausted", "fresh_context"];
@@ -77,7 +80,7 @@ function loopSpec(at: string, value: unknown): { nodes: Node[]; lines: string[] 
   const group = value as Record<string, unknown> & { nodes?: Node[] };
   const extra = Object.keys(group).filter((key) => key !== "nodes" && !LOOP.includes(key));
   if (extra.length > 0 || !Array.isArray(group.nodes)) throw new Error(`${at}: 繰り返しの図にしていないキー（${extra.join(", ") || "nodes が無い"}）。engine/figure/figure.ts を広げる`);
-  const lines = LOOP.filter((key) => group[key] !== undefined).map((key) => `${key}: ${typeof group[key] === "string" ? group[key] : JSON.stringify(group[key])}`);
+  const lines = LOOP.filter((key) => group[key] !== undefined).map((key) => keyLine(key, group[key]));
   return { nodes: group.nodes, lines };
 }
 const cardOf = (face: Face, dialog?: Card["dialog"]): Card => ({ face, ...measure(face), ...(dialog === undefined ? {} : { dialog }) });
@@ -300,7 +303,7 @@ function placeCard(ctx: Composing, id: string, node: Node, name: string): { box:
     if (exit === undefined || !step.nodes.some((n) => n.id === exit)) throw new Error(`${name} の ${node.id}: 取り込んだ ${node.include} に、返すノード（${exit ?? "最後のノード"}）が無い`);
     final = { node, exit: inner(node.id, exit), step };
   } else if (typeof node.script === "string") {
-    const gate = GATE.filter((key) => node[key] !== undefined).map((key) => `${key}: ${String(node[key])}`);
+    const gate = GATE.filter((key) => node[key] !== undefined).map((key) => keyLine(key, node[key]));
     card = cardOf({ kind: "script", id, script: node.script, ...(gate.length === 0 ? {} : { gate }) });
     final = { node, exit: node.id };
   } else throw new Error(`${name} の ${node.id}: 図にしていない種類のノード。engine/figure/figure.ts を広げる`);

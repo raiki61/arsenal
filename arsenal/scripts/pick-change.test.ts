@@ -32,7 +32,7 @@ function run(paths: string, change = "", cwd = repo) {
 }
 
 test("パスの指定が無ければ、集めた変更の差分のパスをそのまま返す", () => {
-  const r = run("  ", "/artifacts/collect/change.diff");
+  const r = run("", "/artifacts/collect/change.diff");
   expect(r.code).toBe(0);
   expect(JSON.parse(r.stdout)).toEqual({ diff_path: "/artifacts/collect/change.diff" });
 });
@@ -44,18 +44,30 @@ test("パスの指定も集めた変更も無ければ、比べる物が無い�
   expect(r.stderr).toContain("pick-change: neither paths nor a collected change was given.");
 });
 
-test("指定したフォルダとファイルの、追跡している物と追跡していない新しい物が、丸ごと足した差分になる。指定の外と、無視される物は入らない。下のフォルダから呼んでも、パスは根から読む", () => {
+test("パスが空白だけなら、呼ぶ側の条件と食い違うので、集めた変更に替えずに失敗する", () => {
+  const r = run("  ", "/artifacts/collect/change.diff");
+  expect(r.code).not.toBe(0);
+  expect(r.stdout).toBe("");
+  expect(r.stderr).toContain("pick-change: the paths are only blanks.");
+});
+
+test("指定したフォルダとファイルの、追跡している物と追跡していない新しい物が、丸ごと足した差分になる。指定の外と、無視される物と、作業ツリーから消した物は入らない。重なった指定でも 1 回だけ入る。下のフォルダから呼んでも、パスは根から読む", () => {
   write("docs/new.md", "untracked line\n");
   write("docs/run.log", "ignored line\n");
   write("docs/design.md", "# design\nkept line\nuncommitted line\n");
-  const r = run("docs", "/unused", join(repo, "docs"));
+  write("docs/gone.md", "gone\n");
+  git("add", "docs/gone.md");
+  git("commit", "-qm", "gone");
+  rmSync(join(repo, "docs/gone.md"));
+  const r = run("docs other.md docs/design.md", "", join(repo, "docs"));
   expect(r.code).toBe(0);
   const path = join(work, "pick-change", "change.diff");
   expect(JSON.parse(r.stdout)).toEqual({ diff_path: path });
   const text = readFileSync(path, "utf8");
   expect(text).toStartWith("This file is the change, as a unified diff.\n");
-  for (const line of ["+# design", "+kept line", "+uncommitted line", "+untracked line"]) expect(text).toContain(line);
-  for (const line of ["ignored line", "+other"]) expect(text).not.toContain(line);
+  for (const line of ["+++ b/docs/design.md", "+++ b/docs/new.md", "+++ b/other.md", "+# design", "+uncommitted line", "+untracked line", "+other"]) expect(text).toContain(line);
+  for (const line of ["ignored line", "gone"]) expect(text).not.toContain(line);
+  expect(text.split("+++ b/docs/design.md").length).toBe(2); // 重なった指定でも、1 回だけ入る
 });
 
 test("指定したパスのどれかにファイルが無ければ、そのパスを挙げて失敗し、何も返さない", () => {

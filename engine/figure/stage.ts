@@ -73,7 +73,6 @@ function path(points: Point[]): string {
 export const width = (body: string, px: number) => [...body].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? px : px * 0.6), 0); // 字の幅の見積もり（全角は 1 字、半角は 0.6 字）
 export const text = (x: number, y: number, body: string, attrs: string) => `<text x="${x}" y="${y}" ${attrs}>${esc(body)}</text>`;
 const CARD = { rx: 14, script: 54, gate: 16 }; // カードの角の丸みと、スクリプトのカードの高さと、条件の行 1 つで伸ばす高さ
-const scriptHeight = (face: Extract<Face, { kind: "script" }>) => CARD.script + (face.gate ?? []).length * CARD.gate;
 const chipWidth = (label: string, px = 10) => width(label, px) + 14;
 const chip = (x: number, y: number, label: string, fill: string, color: string, px = 10, stroke?: string) => {
   const w = chipWidth(label, px);
@@ -98,14 +97,18 @@ const stepLayout = (face: Extract<Face, { kind: "step" }>) => {
 // カードの幅と、中身が入る最小の高さ。
 export function measure(face: Face): { w: number; h: number } {
   if (face.kind === "pill") return { w: Math.max(96, width(face.label, 12.5) + 36), h: 32 };
-  if (face.kind === "script") return { w: Math.max(180, width(face.id, 13) + 76, ...[`script: ${face.script}`, ...(face.gate ?? [])].map((line) => width(line, 11) + 76)), h: scriptHeight(face) };
+  if (face.kind === "script")
+    return {
+      w: Math.max(180, width(face.id, 13) + 76, ...[`script: ${face.script}`, ...(face.gate ?? [])].map((line) => width(line, 11) + 76)),
+      h: CARD.script + (face.gate ?? []).length * CARD.gate,
+    };
   const { w, h } = stepLayout(face);
   return { w, h };
 }
 // カードの外形（rect.card）。入口と返す物の札には無い。h は配置で決まった高さ（スクリプトのカードは伸ばさない）。
 export function outlineOf(face: Face, x: number, y: number, h: number): Outline | undefined {
   if (face.kind === "pill") return undefined;
-  return { x, y, width: measure(face).w, height: face.kind === "script" ? scriptHeight(face) : h, rx: CARD.rx };
+  return { x, y, width: measure(face).w, height: face.kind === "script" ? measure(face).h : h, rx: CARD.rx };
 }
 // カードの外形（図の座標）
 export type Outline = { x: number; y: number; width: number; height: number; rx: number };
