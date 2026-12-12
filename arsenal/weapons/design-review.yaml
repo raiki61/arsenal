@@ -44,7 +44,8 @@ nodes:
         images:
           type: array
           items: { type: object, properties: { scene: { type: string }, path: { type: string }, result: {}, error: { type: string } }, required: [scene, path] }
-      required: [images]
+        path: { type: string, description: "Absolute path of the JSON file that holds the same images." }
+      required: [images, path]
 
   - id: information-designer
     include: step-information-designer
@@ -149,7 +150,8 @@ nodes:
     with:
       groups: $merge.output
       lenses: *lenses
-      shots: "[$shoot.output, $shoot-ux.output]"
+      shots: $shoot.output.path
+      ux_shots: $shoot-ux.output.path
     output_format:
       type: object
       properties:

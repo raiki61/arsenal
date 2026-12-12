@@ -1,12 +1,24 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const lens = (...severities: string[]) => ({ status: "done", reason: "", scope: "s", findings: severities.map((severity) => ({ severity, scene: "top", where: "w", problem: "p", change: "c" })) });
 const member = (lens: string, index: number) => ({ lens, index });
 const shot = (...errors: (string | undefined)[]) => ({ images: errors.map((error, i) => ({ scene: `s${i}`, path: "p", ...(error === undefined ? {} : { error }) })) });
-function run(lenses: unknown, groups: unknown, shots: unknown[] = [shot(undefined)]) {
+// 撮った画像の一覧は、止まった画面と動かした場面の 2 つを、撮るスクリプトと同じく、ファイルのパスで渡す。
+function run(lenses: unknown, groups: unknown, [still, ux]: [unknown, unknown] = [shot(undefined), shot()]) {
+  const dir = mkdtempSync(join(tmpdir(), "pick-fixes-"));
+  writeFileSync(join(dir, "shots.json"), JSON.stringify(still));
+  writeFileSync(join(dir, "ux-shots.json"), JSON.stringify(ux));
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "pick-fixes.ts")], {
-    env: { PATH: process.env.PATH ?? "", INPUTS_LENSES: JSON.stringify(lenses), INPUTS_GROUPS: JSON.stringify({ groups }), INPUTS_SHOTS: JSON.stringify(shots) },
+    env: {
+      PATH: process.env.PATH ?? "",
+      INPUTS_LENSES: JSON.stringify(lenses),
+      INPUTS_GROUPS: JSON.stringify({ groups }),
+      INPUTS_SHOTS: join(dir, "shots.json"),
+      INPUTS_UX_SHOTS: join(dir, "ux-shots.json"),
+    },
   });
   return { code: child.exitCode, out: child.exitCode === 0 ? JSON.parse(child.stdout.toString()) : undefined, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
 }

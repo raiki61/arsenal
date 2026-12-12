@@ -1,11 +1,16 @@
 // 軸を確かめて並べるスクリプト（fold-axes.ts）のテスト。
 import { expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const tally = { differs: [{ id: "d1" }, { id: "d2" }, { id: "d3" }], same: 1 };
 const axis = (name: string, verdict: string, differs: string[], why = `why ${name}`) => ({ axis: name, change_side: "c", world_side: "w", verdict, why, differs });
+// まとめは、それを書いたスクリプトと同じく、ファイルのパスで渡す。
+const tallied = join(mkdtempSync(join(tmpdir(), "fold-axes-")), "tally.json");
+writeFileSync(tallied, JSON.stringify(tally));
 function run(axes: object[], stance?: string) {
-  const env: Record<string, string> = { PATH: process.env.PATH ?? "", INPUTS_TALLIED: JSON.stringify(tally), INPUTS_AXES: JSON.stringify({ axes }) };
+  const env: Record<string, string> = { PATH: process.env.PATH ?? "", INPUTS_TALLIED: tallied, INPUTS_AXES: JSON.stringify({ axes }) };
   if (stance !== undefined) env.INPUTS_STANCE = stance;
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "fold-axes.ts")], { env });
   return { code: child.exitCode, out: child.exitCode === 0 ? JSON.parse(child.stdout.toString()) : null, stderr: child.stderr.toString() };

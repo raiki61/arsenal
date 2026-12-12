@@ -181,32 +181,19 @@ nodes:
             properties:
               done: { type: boolean }
               round: { type: integer }
-              clean: { type: object }
-              soft: { type: object }
-              accepted:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    n: { type: integer }
-                    where: { type: string }
-                    problem: { type: string }
-                    activity: { type: string }
-                    proposed: { type: string }
-                    arises_from: { type: integer }
-                    queries: { type: array, items: { type: string } }
-                    deps: { type: array, items: { type: string } }
-                    unchecked: { type: array, items: { type: string } }
-                  required: [n, where, problem, activity, proposed, arises_from, queries, deps, unchecked]
-              missing: { type: array, items: { type: object, properties: { n: { type: integer }, why: { type: string } }, required: [n, why] } }
               rejection: { type: array, items: { type: string } }
-            required: [done, round, clean, soft, accepted, missing, rejection]
+              path:
+                {
+                  type: string,
+                  description: "Absolute path of the JSON file that holds the whole result (done, round, clean, soft, accepted, missing, rejection); the head of check-restate.ts says what each holds.",
+                }
+            required: [done, round, rejection, path]
 
   - id: group
     script: group-classes
     runtime: bun
     depends_on: [restate]
-    with: { restated: $restate.output, deps: $list-deps.output }
+    with: { restated: $restate.output.path, deps: $list-deps.output }
     output_format:
       type: object
       properties:
@@ -217,8 +204,8 @@ nodes:
             properties:
               { id: { type: string }, problem: { type: string }, activity: { type: string }, queries: { type: array, items: { type: string } }, deps: { type: array, items: { type: object } } }
             required: [id, problem, activity, queries, deps]
-        classes: { type: array, items: { type: object, properties: { id: { type: string }, members: { type: array, items: { type: object } } }, required: [id, members] } }
-      required: [search, classes]
+        path: { type: string, description: "Absolute path of the JSON file that holds classes, the problem classes with the request lines and the means each chose." }
+      required: [search, path]
 
   - id: search
     # 外へ出る物の一覧は、この定義の頭にある。
@@ -251,20 +238,11 @@ nodes:
     script: pair-rows
     runtime: bun
     depends_on: [group, search, recheck]
-    with: { classes: $group.output, found: $search.output, checked: $recheck.output }
+    with: { classes: $group.output.path, found: $search.output, checked: $recheck.output }
     output_format:
       type: object
       properties:
-        classes:
-          {
-            type: array,
-            items:
-              {
-                type: object,
-                properties: { id: { type: string }, members: { type: array, items: { type: object } }, rows: { type: array, items: { type: object } }, missing: { type: string } },
-                required: [id, members, rows, missing],
-              },
-          }
+        path: { type: string, description: "Absolute path of the JSON file that holds classes (every class with its rows, their source URLs and excerpts) and notes." }
         compare:
           {
             type: array,
@@ -275,8 +253,7 @@ nodes:
                 required: [id, problem, members, rows],
               },
           }
-        notes: { type: array, items: { type: string } }
-      required: [classes, compare, notes]
+      required: [path, compare]
 
   - id: compare
     # 探す段と分ける訳: 外へ出る問い合わせをする役（探す役）に、依頼の手段を見せないため（この定義の頭の、探す役に渡す物）。比べる役には、相手の行を、抜き書きを外し、照合の結果を basis（web か knowledge）にして渡す。
@@ -299,19 +276,18 @@ nodes:
     depends_on: [pick-purpose, mark-names, list-deps, restate, recheck, pair, compare]
     with:
       purpose: $pick-purpose.output.path
-      paired: $pair.output
+      paired: $pair.output.path
       compared: $compare.output
       names: $mark-names.output
-      restated: $restate.output
+      restated: $restate.output.path
       checked: $recheck.output
       deps: $list-deps.output
-    # 形は、fold が tally の欄でそのまま返すので、参照（&tallied）で 1 つを 2 か所から引く。
-    output_format: &tallied
+    # 結果の全部は、ファイルに書いてパス（path）で渡す（訳は arsenal/scripts/run-file.ts）。出力に残す differs は、違いを束ねる AI のプロンプトに入れる。全部の形は、fold の tally の欄にある。
+    output_format:
       type: object
       properties:
-        purpose: { type: string, description: "The purpose of the change as the step that named the mechanisms wrote it." }
-        purpose_read: { type: boolean, description: "false when no purpose document was given; the purpose was then taken from the diff." }
-        differs:
+        path: { type: string, description: "Absolute path of the JSON file that holds the whole result, in the shape of tally in the output of fold." }
+        differs: &differs
           type: array
           description: "Every pair where the change's means differs from a counterpart's practice."
           items:
@@ -335,50 +311,7 @@ nodes:
               basis: { type: string, enum: [web, knowledge], description: "web when an excerpt was confirmed by fetching the page again; knowledge otherwise." }
               sources: { type: array, items: { type: string } }
             required: [id, n, mechanism, level, class, against, layer, practice, challenge, why, basis, sources]
-        elsewhere:
-          type: array
-          description: "Every pair not compared because the counterpart's practice is the work of a different part than the one the mechanism takes on, with the reason."
-          items:
-            type: object
-            properties:
-              n: *n
-              mechanism: *mechanism
-              level: *level
-              class: { type: string }
-              against: *against
-              layer: *layer
-              why: { type: string }
-            required: [n, mechanism, level, class, against, layer, why]
-        same: { type: integer }
-        same_by:
-          type: object
-          description: "The same pairs by the basis of the counterpart row: web (an excerpt was confirmed by fetching the page again) or knowledge."
-          properties: { web: { type: integer }, knowledge: { type: integer } }
-          required: [web, knowledge]
-        none: { type: integer }
-        none_by:
-          type: object
-          description: "The none pairs by reason: no_means (the line chose no means), not_found (the counterpart was not found), untouched (a line compared in the class of the line its problem arises from, and the counterpart does not touch that problem)."
-          properties: { no_means: { type: integer }, not_found: { type: integer }, untouched: { type: integer } }
-          required: [no_means, not_found, untouched]
-        missing: { type: array, items: { type: object, properties: { n: { type: integer }, why: { type: string } }, required: [n, why] } }
-        invalid:
-          type: array
-          items: { type: object, properties: { class: { type: string }, row: { type: string }, n: { type: integer }, why: { type: string } }, required: [class, row, n, why] }
-        unchecked: { type: array, items: { type: object, properties: { n: { type: integer }, problems: { type: array, items: { type: string } } }, required: [n, problems] } }
-        excerpts:
-          type: object
-          properties:
-            kept: { type: integer }
-            dropped: { type: integer }
-            unchecked: { type: integer }
-            reasons:
-              type: array
-              description: "Every excerpt that was not kept, as class/excerpt id, with its state and why."
-              items: { type: object, properties: { excerpt: { type: string }, state: { type: string, enum: [dropped, unchecked] }, why: { type: string } }, required: [excerpt, state, why] }
-          required: [kept, dropped, unchecked, reasons]
-        notes: { type: array, items: { type: string } }
-      required: [purpose, purpose_read, differs, elsewhere, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes]
+      required: [path, differs]
 
   - id: axes
     # 違いを比べた段と分ける訳: 比べる役に選んだ考えを見せないため（開発ルールの「ステップを分ける理由は 5 つに限る」の 5）。見せると、手段を選んだ考えに合わせて好意的に読み替えうる。比べる段の続きの問い（開発ルールの「同じ AI への続きの問いは、ステップの中で、同じ会話に出す」）は入力を足せないので、選んだ考えを渡すには、別の会話に分けるしかない。
@@ -398,7 +331,7 @@ nodes:
     script: fold-axes
     runtime: bun
     depends_on: [outline, tally, axes]
-    with: { tallied: $tally.output, axes: $axes.output, stance: $outline.output.stance }
+    with: { tallied: $tally.output.path, axes: $axes.output, stance: $outline.output.stance }
     output_format:
       type: object
       properties:
@@ -442,5 +375,54 @@ nodes:
             description: "Differences not in exactly one axis, and ids naming no difference, with why.",
             items: { type: object, properties: { id: { type: string }, why: { type: string } }, required: [id, why] },
           }
-        tally: *tallied
+        tally:
+          type: object
+          properties:
+            purpose: { type: string, description: "The purpose of the change as the step that named the mechanisms wrote it." }
+            purpose_read: { type: boolean, description: "false when no purpose document was given; the purpose was then taken from the diff." }
+            differs: *differs
+            elsewhere:
+              type: array
+              description: "Every pair not compared because the counterpart's practice is the work of a different part than the one the mechanism takes on, with the reason."
+              items:
+                type: object
+                properties:
+                  n: *n
+                  mechanism: *mechanism
+                  level: *level
+                  class: { type: string }
+                  against: *against
+                  layer: *layer
+                  why: { type: string }
+                required: [n, mechanism, level, class, against, layer, why]
+            same: { type: integer }
+            same_by:
+              type: object
+              description: "The same pairs by the basis of the counterpart row: web (an excerpt was confirmed by fetching the page again) or knowledge."
+              properties: { web: { type: integer }, knowledge: { type: integer } }
+              required: [web, knowledge]
+            none: { type: integer }
+            none_by:
+              type: object
+              description: "The none pairs by reason: no_means (the line chose no means), not_found (the counterpart was not found), untouched (a line compared in the class of the line its problem arises from, and the counterpart does not touch that problem)."
+              properties: { no_means: { type: integer }, not_found: { type: integer }, untouched: { type: integer } }
+              required: [no_means, not_found, untouched]
+            missing: { type: array, items: { type: object, properties: { n: { type: integer }, why: { type: string } }, required: [n, why] } }
+            invalid:
+              type: array
+              items: { type: object, properties: { class: { type: string }, row: { type: string }, n: { type: integer }, why: { type: string } }, required: [class, row, n, why] }
+            unchecked: { type: array, items: { type: object, properties: { n: { type: integer }, problems: { type: array, items: { type: string } } }, required: [n, problems] } }
+            excerpts:
+              type: object
+              properties:
+                kept: { type: integer }
+                dropped: { type: integer }
+                unchecked: { type: integer }
+                reasons:
+                  type: array
+                  description: "Every excerpt that was not kept, as class/excerpt id, with its state and why."
+                  items: { type: object, properties: { excerpt: { type: string }, state: { type: string, enum: [dropped, unchecked] }, why: { type: string } }, required: [excerpt, state, why] }
+              required: [kept, dropped, unchecked, reasons]
+            notes: { type: array, items: { type: string } }
+          required: [purpose, purpose_read, differs, elsewhere, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes]
       required: [stance, lacking, unjudged, omittable, misjudged, unbundled, tally]

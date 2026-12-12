@@ -1,5 +1,7 @@
 // 言い直した行を問題の種類にまとめるスクリプト（group-classes.ts）のテスト。
 import { expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const row = (n: number, problem: string, over: object = {}) => ({
@@ -15,10 +17,15 @@ const row = (n: number, problem: string, over: object = {}) => ({
   ...over,
 });
 const deps = { deps: [{ name: "hono", version: "4.0.0", ecosystem: "npm" }], notes: [] };
+// 言い直しの結果はファイルで受け取り、classes はファイルに書いて path を返すので、out には、出力の search と、path のファイルの classes を並べる。
 function run(accepted: object[], missing: object[] = []) {
-  const env = { PATH: process.env.PATH ?? "", INPUTS_RESTATED: JSON.stringify({ accepted, missing }), INPUTS_DEPS: JSON.stringify(deps) };
+  const dir = mkdtempSync(join(tmpdir(), "group-classes-"));
+  writeFileSync(join(dir, "restated.json"), JSON.stringify({ accepted, missing }));
+  const env = { PATH: process.env.PATH ?? "", ARTIFACTS_DIR: dir, INPUTS_RESTATED: join(dir, "restated.json"), INPUTS_DEPS: JSON.stringify(deps) };
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "group-classes.ts")], { env });
-  return { code: child.exitCode, out: child.exitCode === 0 ? JSON.parse(child.stdout.toString()) : null, stderr: child.stderr.toString() };
+  if (child.exitCode !== 0) return { code: child.exitCode, out: null, stderr: child.stderr.toString() };
+  const { search, path } = JSON.parse(child.stdout.toString());
+  return { code: 0, out: { search, path, ...JSON.parse(readFileSync(path, "utf8")) }, stderr: child.stderr.toString() };
 }
 
 test("同じ問題の行を 1 つの種類にし、探す役には手段を渡さず、依存は版と一緒に渡す", () => {
@@ -29,6 +36,7 @@ test("同じ問題の行を 1 つの種類にし、探す役には手段を渡�
   ]);
   expect(JSON.stringify(out.search)).not.toContain("means");
   expect(out.classes[0].members.map((m: { n: number }) => m.n)).toEqual([1, 2]);
+  expect(out.path).toEndWith("/group/classes.json");
 });
 
 test("別の行の手段から生まれる問題の行は、その行の種類にも、level を origin にして入る", () => {

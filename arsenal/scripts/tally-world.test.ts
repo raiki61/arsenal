@@ -1,5 +1,7 @@
 // 比べた結果をまとめるスクリプト（tally-world.ts）のテスト。組ごとの確かめ（同じファイルの verdicts）も、ここから確かめる。
 import { expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const r = (id: string, found = true) => ({
@@ -27,18 +29,27 @@ const restated = {
   ],
 };
 const checked = { status: { "c1/x1": { state: "kept", why: "" }, "c1/x2": { state: "dropped", why: "the fetch answered 404" }, "c1/x3": { state: "unchecked", why: "over the cap of 6 excerpts" } } };
+// 組んだ結果と言い直しの結果はファイルで受け取り、結果の全部はファイルに書いて、path と differs を返す。out は、path のファイルの中身。
 function run(items: object[], pairs: object[] = paired) {
+  const dir = mkdtempSync(join(tmpdir(), "tally-world-"));
+  writeFileSync(join(dir, "paired.json"), JSON.stringify({ classes: pairs, notes: ["b"] }));
+  writeFileSync(join(dir, "restated.json"), JSON.stringify(restated));
   const env = {
     PATH: process.env.PATH ?? "",
-    INPUTS_PAIRED: JSON.stringify({ classes: pairs, notes: ["b"] }),
+    ARTIFACTS_DIR: dir,
+    INPUTS_PAIRED: join(dir, "paired.json"),
     INPUTS_COMPARED: JSON.stringify({ items }),
     INPUTS_NAMES: JSON.stringify(names),
-    INPUTS_RESTATED: JSON.stringify(restated),
+    INPUTS_RESTATED: join(dir, "restated.json"),
     INPUTS_CHECKED: JSON.stringify(checked),
     INPUTS_DEPS: JSON.stringify({ deps: [], notes: ["a"] }),
   };
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "tally-world.ts")], { env });
-  return { code: child.exitCode, out: child.exitCode === 0 ? JSON.parse(child.stdout.toString()) : null, stderr: child.stderr.toString() };
+  if (child.exitCode !== 0) return { code: child.exitCode, out: null, stderr: child.stderr.toString() };
+  const { path, differs } = JSON.parse(child.stdout.toString());
+  const out = JSON.parse(readFileSync(path, "utf8"));
+  expect(differs).toEqual(out.differs);
+  return { code: 0, out, stderr: child.stderr.toString() };
 }
 
 test("違う組を、仕組み、相手、世の中の解き方、問い直し、出どころと一緒に返し、同じと比べる物が無いを数え、返らなかった物を黙って落とさない", () => {
@@ -124,4 +135,13 @@ test("比べた組が 1 つも無ければ、組ごとの訳を付けて失敗�
   const r2 = run([]);
   expect(r2.code).not.toBe(0);
   expect(r2.stderr).toContain("tally-world: no pair of a request line and a counterpart was compared: c1/R1/line 1: no entry");
+});
+
+// Linux は環境変数 1 本を 128 KiB までにする（issue #156。組んだ結果が 160 KB で、起動できずに落ちた）。ファイルで受け取るので、超えても動く。
+test("組んだ結果が環境変数 1 本の上限（128 KiB）を超えても、ファイルで受け取って動く", () => {
+  const big = [{ ...paired[0], rows: [r("R1"), r("R2", false), { ...r("R3"), practice: "x".repeat(200 * 1024) }] }];
+  const { code, out, stderr } = run([item("R1", "same"), item("R2", "none"), item("R3", "same")], big);
+  expect(stderr).toBe("");
+  expect(code).toBe(0);
+  expect(out.same).toBe(2);
 });
