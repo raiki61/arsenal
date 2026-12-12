@@ -30,7 +30,10 @@ export class Player {
   private readonly to: Map<Played, Played[]>; // ステップごとの、答えか出力を渡す先（失敗したステップは、何も渡していない）
 
   constructor(steps: Step[], total: number) {
-    this.steps = steps.map((s) => ({ ...s, seen: [], line: "", outAt: Math.min(...s.items.flatMap((it) => (hands(it) ? [it.t] : []))), mode: "wait", settled: false }));
+    this.steps = steps.map((s) => {
+      const out = s.items.flatMap((it) => (hands(it) ? [it.t] : []));
+      return { ...s, seen: [], line: "", outAt: Math.min(...out), lastAt: out.length === 0 ? Number.POSITIVE_INFINITY : Math.max(...out), mode: "wait" as const, settled: false };
+    });
     this.byId = new Map(this.steps.map((n) => [n.id, n]));
     this.queue = this.steps.flatMap((n) => n.items.map((it) => ({ n, it }))).sort((a, b) => a.it.t - b.it.t);
     this.paced = pace(steps, total);

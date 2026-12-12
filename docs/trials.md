@@ -472,3 +472,24 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 - **最初の回は、空として渡った**: 1 回目の `check` は失敗せずに `round` を 1 と返した（`JSON.parse` は、置き換わらない字のままの `$LOOP_PREV...` では失敗する）。
 - **2 回目は、前の回の出力が JSON として渡った**: 2 回目の `check` は `round` を 2 と返した（前の回の出力を JSON として読み、その `round` の 1 を受け取った）。
+
+## 検証 35: 実行の記録で、繰り返しの中のノードが、どの名前で、どの回の物として出るか
+
+Archon の版を上げたら確かめ直す（入れ替えの作業）。
+
+変わる決定: 実行の再生（`engine/replay/archon.ts` の `inLoops` と `readUntil`）が、繰り返しの中のノードの記録の行を、実行の要約の名前（`<繰り返しの id>.<ノード>`）と回に結び付ける形。名前の付き方か、回を持つ行が違えば、結び付け方を作り直す。
+
+目的: Archon の文書は、実行の要約と `loop_rounds` のノードの名前（`<繰り返しの id>.<ノード>`。`reference/cli.md` の `workflow runs` と `workflow get`）は書いているが、`workflow logs` の行の `step` の名前と、どの行が回を持つかを書いていない。2026-12-12。
+
+方法（結果を変えうる条件）:
+
+- Archon は v0.18.0。起動スクリプトから、終わった `compare-world` の実行 `fdc7d865` に `workflow logs` と `workflow get --json --verbose` を打った。言い直しの繰り返し（`restate`）が 3 回動いた実行である。
+
+### 結果（実機で確かめた事実）
+
+- **`node_start` と `node_complete` の行は、`step` が繰り返しの id の無い名前（`restated__run`、`check`）で、`execution.invocation.loopPath` に繰り返しの id と回（`[{ "groupId": "restate", "iteration": 1 }]`）を持った**。
+- **`exec_output` の行は、`step` が繰り返しの id の無い名前で、`execution` を持たなかった**（回が行から分からない）。
+- **`provider_event` の行は、`step` が繰り返しの id の付いた名前（`restate.restated__run`）で、`execution` を持たなかった**。
+- **繰り返しのノード自身は、`step` が繰り返しの id の `node_start` と `node_complete` の行を、`execution` 無しで持った**。
+- **繰り返しの抜ける条件（`until_bash`）は、回ごとに、`step` が `<繰り返しの id>-iteration-<回>`、`content` が `<until_bash>` の `exec_output` の行になり、`exit_code` に終了コードを持った**（1、1、0）。
+- 回ごとのノードの出力は、Archon の文書 `reference/cli.md` の `workflow get` にある `loop_rounds` のとおりだった。
