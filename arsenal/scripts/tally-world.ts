@@ -3,10 +3,14 @@
 //   elsewhere（相手の行が、依頼の行の仕組みとは別の仕事のやり方を書くとして比べなかった組。differs と同じ欄から、問い直しと、世の中の解き方と出どころを除いた物）、same と none の数、same_by（same の、出どころで確かめた web と、知識だけの knowledge の数）、none_by（none の訳ごとの数）、missing（言い直しで落ちた行と、探す役が答えなかった種類の行）、invalid（確かめに合わない組と訳）、
 //   unchecked（軽い問題が残ったまま比べた言い直しの行）、excerpts（抜き書きの状態ごとの数と、残らなかった抜き書きの訳）、notes（依存の一覧と、組んだ結果の訳を 1 つの並びにした物）。
 // 受け取る物は、ほかに、依頼の行（INPUTS_NAMES）、言い直しの結果（INPUTS_RESTATED）、抜き書きの照合（INPUTS_CHECKED）、依存の一覧（INPUTS_DEPS の notes）。INPUTS_PAIRED は、組んだ結果の classes と notes。
+// INPUTS_PAIRED と INPUTS_RESTATED は、それを書いたスクリプトが返したファイルのパスである。下の返す物の全部は、実行の入力につれて育つので、ARTIFACTS_DIR/tally/tally.json に書き、
+//   パス（path）と、違いを束ねる AI のプロンプトに入れる differs だけを出力にする（訳は run-file.ts）。
 // verdicts: 判定を、組んだ相手の行と依頼の行の組に当てて確かめる関数。
 // 組ごとに、ちょうど 1 つの答えがあるか、none が当てはまるか（依頼の行が手段を持たないか、行が何も見つけていないときは none だけ。別の行の手段から生まれる問題の行は none も許す）、differs に 20 字以上の問い直しがあるかを見る。
 // elsewhere は、none だけが当てはまる組（上の括弧の前半）のほかで許す。
 // 合う組は valid に、合わない組と、どの組にも当たらない答えは、訳と一緒に invalid に返す。答えを直して合わせることはしない（AI の答えの欠けを、コードで吸わない）。
+import { readRunFile, writeRunFile } from "./run-file";
+
 type Row = { id: string; kind: string; name: string; version: string; layer: string; practice: string; found: boolean; basis: string; sources: { url: string }[] };
 type Member = { n: number; proposed: string; level: string };
 type Paired = { id: string; members: Member[]; rows: Row[]; missing: string };
@@ -45,11 +49,11 @@ const read = (name: string) => JSON.parse(process.env[name] || "null") ?? fail(`
 function fail(why: string): never {
   throw new Error(`tally-world: ${why}`);
 }
-const { classes: paired, notes: pairNotes }: { classes: Paired[]; notes: string[] } = read("INPUTS_PAIRED");
+const { classes: paired, notes: pairNotes }: { classes: Paired[]; notes: string[] } = readRunFile(process.env.INPUTS_PAIRED || fail("INPUTS_PAIRED is not set."));
 const items: Item[] = read("INPUTS_COMPARED").items;
 const { lines, purpose }: { lines: { n: number; text: string }[]; purpose: string } = read("INPUTS_NAMES");
 const purpose_read = (process.env.INPUTS_PURPOSE ?? "") !== "";
-const restated: { missing: { n: number; why: string }[]; accepted: { n: number; unchecked: string[] }[] } = read("INPUTS_RESTATED");
+const restated: { missing: { n: number; why: string }[]; accepted: { n: number; unchecked: string[] }[] } = readRunFile(process.env.INPUTS_RESTATED || fail("INPUTS_RESTATED is not set."));
 const checked: { status: Record<string, { state: "kept" | "dropped" | "unchecked"; why: string }> } = read("INPUTS_CHECKED");
 const { valid, invalid } = verdicts(paired, items);
 const listed = invalid.map((i) => `${i.class}/${i.row}/line ${i.n}: ${i.why}`).join(" / ");
@@ -81,6 +85,4 @@ const none = valid.filter((v) => v.verdict === "none").length;
 const counts = { same, same_by: by("same", (v) => v.found.basis, ["web", "knowledge"]), none, none_by: by("none", reason, ["no_means", "not_found", "untouched"]) };
 const result = { purpose, purpose_read, differs, elsewhere, ...counts, missing: [...restated.missing, ...lost], invalid, unchecked, excerpts, notes };
 // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
-process.stdout.write(JSON.stringify(result));
-
-export {}; // モジュールにして、ほかのスクリプトと名前をぶつけない
+process.stdout.write(JSON.stringify({ path: writeRunFile("tally", "tally.json", result), differs }));

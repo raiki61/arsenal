@@ -1,5 +1,7 @@
 // 比べる相手の行を組むスクリプト（pair-rows.ts）のテスト。
 import { expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const classes = [
@@ -20,16 +22,22 @@ const found = {
   ],
 };
 const checked = { status: { "c1/x1": { state: "kept" }, "c1/x2": { state: "dropped" } } };
+// 種類はファイルで受け取り、classes と notes はファイルに書いて path を返すので、出力の compare と path に、path のファイルの中身を並べて返す。
 function run() {
+  const dir = mkdtempSync(join(tmpdir(), "pair-rows-"));
+  writeFileSync(join(dir, "classes.json"), JSON.stringify({ classes }));
   const env = {
     PATH: process.env.PATH ?? "",
-    INPUTS_CLASSES: JSON.stringify({ classes }),
+    ARTIFACTS_DIR: dir,
+    INPUTS_CLASSES: join(dir, "classes.json"),
     INPUTS_FOUND: JSON.stringify(found),
     INPUTS_CHECKED: JSON.stringify(checked),
   };
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "pair-rows.ts")], { env });
   if (child.exitCode !== 0) throw new Error(child.stderr.toString());
-  return JSON.parse(child.stdout.toString());
+  const out = JSON.parse(child.stdout.toString());
+  expect(Object.keys(out)).toEqual(["path", "compare"]); // 育つ classes と notes を、出力に戻さない
+  return { ...out, ...JSON.parse(readFileSync(out.path, "utf8")) };
 }
 
 test("照合に残った抜き書きだけを出どころにし、出どころが残った行は web、残らない行は knowledge にする", () => {
