@@ -1,0 +1,7 @@
+# パスを指定せずに変更を集める段が失敗すると、直すステップを動かす前に、繰り返しごと止まる（集める段の後を all_done で待つ段があっても、直すステップには進まない）。
+# 集める段と、後へ渡す変更を決める段は、実際に動かす（試しの作業ツリーでは、ベースブランチが無く、集める段が失敗する）。
+fixture:
+  expect: failed
+  fail-node: [collect, pick-change, rounds]
+  inputs: { gate: "true" }
+exec-code: true
