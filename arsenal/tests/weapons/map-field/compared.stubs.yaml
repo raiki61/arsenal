@@ -31,6 +31,10 @@ gaps: { rows: [], empty: [{ row: r1, name: "stub row", column: own }], guessed: 
 hunt__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 hunt__run: { items: [], candidates: [], misses: [{ target: "stub row own", queries: ["stub hunt query"] }] }
 more: *map
+pick: { path: /work/map.json, items: [{ id: m1, name: "stub part", row: "stub row", condition: "" }] }
+challenge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+challenge__run: { challenges: [{ item: m1, outcome: held, name: "", part: { name: "", condition: "", excerpts: [] }, drop: [], queries: ["stub query"] }], candidates: [] }
+apply: { path: /work/map.json, done: true, collapsed: 0, round: 1, invalid: [] }
 ours__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 ours__run:
   viewpoint: system

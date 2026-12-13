@@ -1,0 +1,91 @@
+# ステップ「汎用品の区分を崩しにかける」。分野の 1 文、観点の名前、汎用品（製品が機能として出す）の区分の項目、抜き書きの上限を受け取り、項目ごとに、使う側が決めて組む所を書いた出どころを web で探し、割る・狭める・下げる・崩れないのどれかを、抜き書きと探した語と一緒に返す。
+# 取り込んだ考えの元は、オーナーの調べものの手順の、書いた点を別の呼び出しが崩しにかけ、崩れた点を割る・狭める・下げる・外す形（オーナーの判断、issue #168）。粒を、部品の例に答えを書かずに細かくするため（例に答えを書くと細かくなり、外すと粗くなった。PR #180 の本文）。
+# 当てるのと、崩れた数を数えて止めるのは、後ろのスクリプトが受け持つ。ここは、地図を作った段とは別の会話で、先入観なしに崩しにかける（開発ルールの「ステップを分ける理由は 5 つに限る」の 2）。
+# web のツールを持つ。読むツールを持たないので、リポジトリも差分も読めない（方式設計書の「設計の考え方」の柱の下の小さな決まりの、外へ問い合わせるツールの項）。
+name: step-field-refute
+description: One step that, for every item of a field's cut placed as built by products, searches the web for sources saying the user decides and puts together part of it, and returns for each item whether to split it, narrow its name, lower it by dropping excerpts that do not say the product does it, or hold it, with verbatim excerpts and the queries it ran. Has web search, web fetch and subagents (Agent) only; cannot read the repository.
+inputs:
+  input: { description: "The field, in one sentence, the name of the viewpoint, the items placed as built by products (id, name, row, condition), and the caps on excerpts, each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/challenger]
+      prompt: [policies/outside-query, policies/excerpts, knowledge/field/who-builds, knowledge/field/source-discovery, runtime-notes/call-web-tools]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@refute"
+    allowed_tools: [WebSearch, WebFetch, Agent]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        challenges:
+          type: array
+          description: "One entry for every item given. Search with varied queries for each item before holding it."
+          items:
+            type: object
+            properties:
+              item: { type: string, description: "The id of the item, as given." }
+              outcome:
+                type: string
+                enum: [split, narrow, lower, held]
+                description: "split: a source says the user decides and puts together part of it, so that part becomes an item of its own; narrow: the product does only part of what the name says, so the name is narrowed; lower: an excerpt given for it does not say the product does it, so that excerpt is dropped; held: no source breaks it."
+              name: { type: string, pattern: "^[^\\n]*$", description: "For split and narrow, the new name of the part the product does, in a few English words; empty otherwise." }
+              part:
+                type: object
+                description: "For split, the part the user decides and puts together; for other outcomes, an empty name and no excerpts."
+                properties:
+                  name: { type: string, pattern: "^[^\\n]*$", description: "The name of the part, in a few English words." }
+                  condition: { type: string, pattern: "^[^\\n]*$", description: "When a product needs this part, in one English line; empty when the sources set no condition." }
+                  excerpts:
+                    type: array
+                    description: "Excerpts copied word for word from pages fetched with the fetch tool, up to the cap on excerpts given per item, each at least the given number of characters."
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, description: "A name such as x1, unique within the item." }
+                        url: { type: string, description: "The URL of the fetched page." }
+                        excerpt: { type: string, description: "The text copied word for word." }
+                        kind:
+                          type: string
+                          enum: [feature, parts, practice, standard, research]
+                          description: >-
+                            Who wrote the page and how it speaks of the item, decided by the page and not by its domain.
+                            feature: a product's feature list or official documentation, offering the item as something the product does.
+                            parts: a product's official documentation, offering pieces for the item and leaving how to put them together to the user (the page says the user decides, writes or chooses it).
+                            practice: an engineering blog, talk, paper or case study by or about one named company, telling how that company built or did the item for itself.
+                            standard: a standard or an official guideline by a standards body or a public agency.
+                            research: a research paper or preprint that is not one company's account of its own system.
+                        owner: { type: string, pattern: "^[^\\n]*$", description: "The organization the page speaks for; for practice, the company whose way it tells." }
+                        published:
+                          { type: string, pattern: "^(\\d{4}(-\\d{2}(-\\d{2})?)?)?$", description: "The date the page gives for itself, as YYYY, YYYY-MM or YYYY-MM-DD; empty when it gives none." }
+                      required: [id, url, excerpt, kind, owner, published]
+                required: [name, condition, excerpts]
+              drop: { type: array, items: { type: string }, description: "For lower, the ids of the excerpts given for the item that do not say the product does it; empty otherwise." }
+              queries: { type: array, items: { type: string }, description: "Every search query run for the item." }
+            required: [item, outcome, name, part, drop, queries]
+        candidates:
+          type: array
+          description: "Every page a search result showed that a part rests on, each URL once."
+          items:
+            type: object
+            properties:
+              url: { type: string, description: "The URL as it appeared in a search result." }
+              query: { type: string, pattern: "^[^\\n]*$", description: "The search query whose results showed the URL first." }
+            required: [url, query]
+      required: [challenges, candidates]
