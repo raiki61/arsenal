@@ -11,7 +11,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/restater]
-      prompt: [core/compare/problem-class, core/compare/restating, flows/step-world-restate]
+      prompt: [core/compare/problem-class, core/compare/restating, core/compare/deps-in-use, flows/step-world-restate]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

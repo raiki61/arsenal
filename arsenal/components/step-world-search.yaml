@@ -25,6 +25,7 @@ nodes:
           core/compare/excerpts,
           core/compare/layers,
           core/compare/counterparts,
+          core/compare/whole-feature-part,
           adapters/runtime-notes/call-web-tools,
           flows/step-world-search,
         ]

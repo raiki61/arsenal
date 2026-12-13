@@ -16,6 +16,19 @@ export const addedDiff = (who: string, file: string): string => {
   if (text === "") throw new Error(`${who}: git diff --no-index ${file} gave no diff.`);
   return text;
 };
+// 差分の字から、変更したパスを読む。差分を読むスクリプトが、同じ読み方を共有する。
+// 読む行: 前と後の行（--- a/… と +++ b/…）、名前だけを替えた時の行（rename from と rename to。前と後の行が出ない）、
+// ファイルごとの頭の行（diff --git a/P b/P。前と後が同じパスなら、モードだけを変えた時も読める）。/dev/null は、足したか消したファイルの片側である。
+export function changedPaths(text: string): Set<string> {
+  const paths = new Set<string>();
+  for (const line of text.split("\n")) {
+    const side = /^(?:--- a\/|\+\+\+ b\/|rename from |rename to )(.+?)\t?$/.exec(line)?.[1];
+    if (side !== undefined) paths.add(side);
+    const head = /^diff --git a\/(.+) b\/(.+)$/.exec(line);
+    if (head?.[1] !== undefined && head[1] === head[2]) paths.add(head[1]);
+  }
+  return paths;
+}
 // 差分のファイルのパスを、出力の形で書く。process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
 export const outputChange = (diff_path: string) => process.stdout.write(JSON.stringify({ diff_path }));
 // 差分を書いて、そのパスを出力する。about は、どんな差分かを読む側に言う文で、共通の 1 行目の後に入る。
