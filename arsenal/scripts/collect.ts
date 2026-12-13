@@ -5,9 +5,9 @@
 //   - 版を git の外で渡すのは、読む側の AI が git を打てない（読むツールだけを持つ）ためである。読む側の全部に要る物ではないので、差分の範囲と同じく、差分のファイルの頭で言う。
 //   - 中身はファイルだけを書く。サブモジュール（gitlink）は中身が無いので書かず、頭の文で言う。
 //   - 繰り返しの中で回ごとに呼ばれても、前の回のファイルが残らないよう、フォルダを消してから書く（開発ルールの「ファイルの書き手は 1 つのノードだけとし、追記しない」）。
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { rmSync } from "node:fs";
 import { addedDiff, diffShape, writeChange } from "./change-diff";
+import { runDir, writeRunText } from "./run-file";
 import { git as run } from "./tree-hash";
 
 const git = (args: string[], ok = [0]) => run(args, ok, "collect").toString();
@@ -25,17 +25,14 @@ const diff = [git([...diffShape, fork]), ...untracked.map((file) => addedDiff("c
 if (diff === "")
   throw new Error(`collect: no change: the working tree is the same as ${base} (${fork}). Start from a branch with changes (--from <branch>) or run on the working tree (--no-worktree).`);
 // 書き換えたか消したファイル（名前を変えた物は、元の名前を消した物に数える）の、分かれた所の版を書く。
-const artifacts = process.env.ARTIFACTS_DIR ?? "";
-if (artifacts === "") throw new Error("collect: ARTIFACTS_DIR is not set."); // 空のまま進むと、作業ツリーの中のフォルダを消すため
-const before = join(artifacts, "collect", "before");
+const before = runDir("collect/before");
 rmSync(before, { recursive: true, force: true });
-const touched = new Set(git(["diff", "--no-renames", "--name-only", "-z", "--diff-filter=MDT", fork]).split("\0").filter(Boolean));
-for (const entry of git(["ls-tree", "-r", "-z", "--full-tree", fork]).split("\0").filter(Boolean)) {
-  const [meta = "", file = ""] = entry.split("\t");
-  const [, type, object = ""] = meta.split(" ");
-  if (type !== "blob" || !touched.has(file)) continue;
-  mkdirSync(dirname(join(before, file)), { recursive: true });
-  writeFileSync(join(before, file), run(["cat-file", "blob", object], [0], "collect"));
+// --raw の記録は「:旧モード 新モード 旧オブジェクト 新オブジェクト 状態」と、パスが -z で区切られて並ぶ。旧モード 160000 はサブモジュールで、中身が無い。
+const raw = git(["diff", "--raw", "-z", "--no-abbrev", "--no-renames", "--diff-filter=MDT", fork]).split("\0");
+for (let i = 0; i + 1 < raw.length; i += 2) {
+  const [oldMode = "", , object = ""] = (raw[i] ?? "").slice(1).split(" ");
+  if (oldMode === "160000") continue;
+  writeRunText("collect", `before/${raw[i + 1]}`, run(["cat-file", "blob", object], [0], "collect"));
 }
 writeChange(
   "collect",
