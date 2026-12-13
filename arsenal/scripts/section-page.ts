@@ -19,13 +19,13 @@ const SCRIPT = `const map=JSON.parse(document.getElementById("map").textContent)
 const COLS=[["product","Product (汎用品)"],["parts","Parts (部品・組み立ては各社)"],["own","Own (各社が自前)"],["unplaced","Unplaced (出どころが言わない)"]];
 const el=(tag,text,attrs={})=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);return e;};
 document.getElementById("title").textContent=map.field;
-document.getElementById("meta").textContent="viewpoint: "+map.viewpoint+" / made: "+map.made+" / items: "+map.items.length+" / dropped: "+map.dropped.length+" / unchecked excerpts: "+map.unchecked;
+document.getElementById("meta").textContent="viewpoint: "+map.viewpoint+" / made: "+map.made+" / items: "+map.items.length+" / dropped: "+map.dropped.length+" / unchecked excerpts: "+map.unchecked+" / sources from search: "+map.sources.searched+", from memory: "+map.sources.remembered+" (candidates "+map.sources.candidates+")";
 document.getElementById("scope").textContent=map.scope;
 const table=document.getElementById("grid");const head=el("tr");head.append(el("th","Row"));for(const[,label]of COLS)head.append(el("th",label));table.append(head);
 const detail=document.getElementById("detail");
 const show=(id,button)=>{for(const b of document.querySelectorAll("td button"))b.setAttribute("aria-pressed","false");button.setAttribute("aria-pressed","true");
 const item=map.items.find((i)=>i.id===id);detail.replaceChildren(el("h2",item.name),el("p",item.column+" / phase: "+item.phase+(item.condition?" / condition: "+item.condition:"")));
-for(const x of item.excerpts){const p=el("p");p.append(el("span",x.kind,{class:"kind"}),document.createTextNode(" / "+x.owner+(x.published?" / "+x.published:"")+" / "));
+for(const x of item.excerpts){const p=el("p");p.append(el("span",x.kind,{class:"kind"}),document.createTextNode(" / "+x.owner+(x.published?" / "+x.published:"")+" / "+(x.searched?"search":"memory")+" / "));
 const a=el("a",x.url,{href:/^https:\\/\\//.test(x.url)?x.url:"#",target:"_blank",rel:"noopener noreferrer"});p.append(a);detail.append(p,el("blockquote",x.excerpt));}};
 for(const r of map.grid){const tr=el("tr");tr.append(el("th",r.name));for(const[key]of COLS){const td=el("td");for(const i of r.cells[key]){const b=el("button",i.name,{type:"button","aria-pressed":"false"});b.addEventListener("click",()=>show(i.id,b));td.append(b);}tr.append(td);}table.append(tr);}
 const dropped=document.getElementById("dropped");for(const d of map.dropped){dropped.append(el("li",d.name+": "+d.reasons.map((r)=>r.excerpt+" "+r.why).join("; ")));}`;

@@ -1,6 +1,6 @@
 // 分野の地図を組むスクリプト（place-items.ts）のテスト。取り直しは、抜き書きを取り直すスクリプトのテストが確かめるので、ここでは照合の結果（状態）を渡して確かめる。
 import { expect, test } from "bun:test";
-import { column, place } from "./place-items";
+import { column, place, urlKey } from "./place-items";
 
 const x = (id: string, kind: "feature" | "parts" | "practice" | "standard" | "research") => ({
   id,
@@ -27,7 +27,9 @@ test("区分は、汎用品、部品、自前の順に、残った出どころ�
 
 test("落ちた抜き書きは区分に数えず、抜き書きが残らない項目と無い行を指す項目は訳を付けて外し、行ごと区分ごとの項目を行の順に返す", () => {
   const items = [item("m1", "r2", [x("x1", "feature"), x("x2", "practice")]), item("m2", "r1", [x("x1", "feature")]), item("m3", "r1", [x("x1", "research")]), item("m4", "r9", [x("x1", "feature")])];
-  const result = place(rows, items, { "m1/x1": dropped, "m1/x2": kept, "m2/x1": dropped, "m3/x1": { state: "unchecked", why: "over the cap of 6 excerpts" }, "m4/x1": kept });
+  const result = place(rows, items, { "m1/x1": dropped, "m1/x2": kept, "m2/x1": dropped, "m3/x1": { state: "unchecked", why: "over the cap of 6 excerpts" }, "m4/x1": kept }, [
+    "https://EXAMPLE.org/#top",
+  ]);
   expect(result.items.map((i) => [i.id, i.column, i.excerpts.map((e) => e.id)])).toEqual([["m1", "own", ["x2"]]]);
   expect(result.dropped).toEqual([
     { id: "m2", name: "name m2", reasons: [{ excerpt: "x1", ...dropped }] },
@@ -35,6 +37,8 @@ test("落ちた抜き書きは区分に数えず、抜き書きが残らない�
     { id: "m4", name: "name m4", reasons: [{ excerpt: "", state: "dropped", why: "names no row (r9)" }] },
   ]);
   expect(result.unchecked).toBe(1);
+  expect(result.items[0]?.excerpts[0]?.searched).toBe(true);
+  expect(result.sources).toEqual({ candidates: 1, searched: 1, remembered: 0 });
   expect(result.grid).toEqual([
     { row: "r1", name: "first", cells: { product: [], parts: [], own: [], unplaced: [] } },
     { row: "r2", name: "second", cells: { product: [], parts: [], own: [{ id: "m1", name: "name m1" }], unplaced: [] } },
@@ -42,7 +46,18 @@ test("落ちた抜き書きは区分に数えず、抜き書きが残らない�
 });
 
 test("同じ id の行か項目と、照合の結果の無い抜き書きは、黙って通さずに失敗する", () => {
-  expect(() => place([rows[0], rows[0]] as typeof rows, [], {})).toThrow("two rows have the same id");
-  expect(() => place(rows, [item("m1", "r1", []), item("m1", "r1", [])], {})).toThrow("two items have the same id");
-  expect(() => place(rows, [item("m1", "r1", [x("x1", "feature")])], {})).toThrow("no recheck status for m1/x1");
+  expect(() => place([rows[0], rows[0]] as typeof rows, [], {}, ["https://example.org/"])).toThrow("two rows have the same id");
+  expect(() => place(rows, [item("m1", "r1", []), item("m1", "r1", [])], {}, ["https://example.org/"])).toThrow("two items have the same id");
+  expect(() => place(rows, [item("m1", "r1", [x("x1", "feature")])], {}, ["https://example.org/"])).toThrow("no recheck status for m1/x1");
+});
+
+test("検索の候補が無いときと、検索で見つけた出どころが 1 つも残らないときは、地図を組まずに失敗する", () => {
+  const items = [item("m1", "r1", [x("x1", "feature")])];
+  expect(() => place(rows, items, { "m1/x1": kept }, [])).toThrow("no candidate");
+  expect(() => place(rows, items, { "m1/x1": kept }, ["https://example.com/other"])).toThrow("no source found by search");
+});
+
+test("同じ URL かは、# より後と末尾の / と host の大小を見ずに比べ、道の大小は見る", () => {
+  expect(urlKey("https://Example.ORG/Docs/#a")).toBe(urlKey("https://example.org/Docs"));
+  expect(urlKey("https://example.org/Docs")).not.toBe(urlKey("https://example.org/docs"));
 });

@@ -1,5 +1,7 @@
-# 分野の 1 文と観点の名前が、見出しを付けて地図を作る役の入力に入り、AI のノードに届き、地図を組む段と、断面のページを書く段を通って完了する。
+# 分野の 1 文と観点の名前が、見出しを付けて探す役の入力に入り、探す役の候補が、分野と観点と一緒に地図を作る役の入力に入り、地図を組む段と、断面のページを書く段を通って完了する。
 # 地図を組む段は、網に出て抜き書きを取り直すので差し替える。組み方とページの中身は、スクリプトのテストが確かめる。ページを書く段も、地図のファイルが無いので差し替える。
+scout__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+scout__run: { candidates: [{ url: "https://example.org/doc", query: "stub query", about: "stub page" }] }
 draw__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 draw__run:
   viewpoint: engineer-work
@@ -23,10 +25,12 @@ place: &map
   dropped: []
   unchecked: 0
   grid: []
+  sources: { candidates: 1, searched: 0, remembered: 0 }
 page: { html: /work/section.html, map: *map }
 fixture:
   expect: completed
   inputs: { field: "stub field", viewpoint: engineer-work }
-  reached: [draw__assemble, draw__run, place, page]
+  reached: [scout__assemble, scout__run, draw__assemble, draw__run, place, page]
   resolved-text-contains:
-    draw__run: "## 分野\nstub field\n\n## 観点\nengineer-work"
+    scout__run: "## 分野\nstub field\n\n## 観点\nengineer-work"
+    draw__run: "stub query"

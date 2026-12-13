@@ -2,7 +2,8 @@
 # 地図は、観点ごとの断面の束である（オーナーの判断、issue #168。ISO/IEC/IEEE 42010 の viewpoint と view の形）。1 回の実行は、1 つの観点の断面を作る。観点は知識の部品（knowledge/viewpoint-<名前>）で、何を 1 つの項目にするかと、行の決め方を持つ。
 # 入力は分野の 1 文と観点の名前だけで、対象のリポジトリも変更も読まない。単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
 # 外へ出る物の一覧（正本）:
-#   - 探す役の検索と取得: 分野の 1 文から書いた検索語と、探す役が取得するページの URL。
+#   - 探す役の検索: 分野の 1 文と観点から書いた検索語。
+#   - 地図を作る役の取得: 候補と、役が知っているページの URL。
 #   - 取り直すスクリプトの取得: 探す役が出どころに挙げた URL へ、使う人の機械から取りに行く（宛先の決まりは recheck-excerpts の頭のコメント）。
 # 守られない物:
 #   - 分野の 1 文は、使う人が書き、そのまま探す役に渡る。社内の言葉が混ざっても止める仕組みは無い（言い直しも照合も持たない。対象を読まないので、言い直して守る対象の名前が無いため）。何を書くかは使う人が決める（README）。
@@ -10,7 +11,8 @@
 # 区分（地図の横の軸）は、誰が作っているかの 3 つと、出どころがそれを言わない物の 4 つで、どの観点でも同じである（決め方は place-items の頭のコメント。観点ごとに替えない訳は、地図を作るステップの頭）。オーナーの判断（issue #168）で、時期（開発中、リリース前、本番、改善）の軸から替え、時期は項目の欄の 1 つにした。
 #   - 訳: 世の中は、汎用品を作りやすい所と、各社に任せる所を、暗に分けている。汎用品の所に無い物は道具を入れれば済み、各社が自前でやる所に無い物が本当の欠けの候補になる。時期の軸では、この違いが見えない。
 #   - 区分を、AI の手順の文で頼まず、返す形（抜き書きごとの出どころの種類）とスクリプトで決める（方式設計書の「設計の考え方」の 3）。
-# 固定するのは、返す形、抜き書きの取り直し、日付（地図の頭の made と、抜き書きごとの published）だけで、何に分けてどう探すかは、探す役に任せる（モデルを替えても変わらない所だけを固定する。開発ルールの「モデルや実行ツールに合わせる文は、実行環境の注意にだけ書く」）。
+# 探す段（検索だけ）を、地図を作る段（取得だけ）の前に置き、地図の出どころに、検索で見つけた物が残ることを、スクリプトが数えて求める（place-items の頭のコメント）。地図を作る AI に検索と取得の両方を渡すと、検索をほぼせずに記憶の URL を取り、地図がモデルの知っている物に閉じた（PR #174 の実行。1 回目は検索 0・取得 28、2 回目は検索 2・取得 34。オーナーの判断）。
+# 固定するのは、返す形、抜き書きの取り直し、検索での発見、日付（地図の頭の made と、抜き書きごとの published）だけで、何に分けてどう探すかは、探す役に任せる（モデルを替えても変わらない所だけを固定する。開発ルールの「モデルや実行ツールに合わせる文は、実行環境の注意にだけ書く」）。
 # 変更を世の中の解き方と比べるワークフローが持たない「一般の構造の行」（その定義の頭）とは、別の物である。外した物は、出どころ無しに AI の知識で描いた構造の文だった。この地図に載るのは、取り直しで抜き書きが字のまま残った項目だけで、知識は検索の語と候補を決めるのにだけ使う。
 # 持たない物と訳（どれも、困った事実が出てから足す。開発ルールの「実際に困った事実があるときだけ足す」）:
 #   - 部品どうしのつながりと、断面どうしの対応（同じ物を結ぶ）。関係を書いた抜き書きが無いと、AI が推した矢印になる。断面どうしの対応を作るかは、2 つの観点で作った断面の比べを見て、オーナーが決める（PR #174 の本文）。
@@ -22,7 +24,7 @@
 #   - ワークフローの中で書き、仕組み（engine/）に置かない訳: 断面の形はこのワークフローの出力の形だけに効く中身で、どのワークフローの実行にも効く物（実行の再生）とは違う（方式設計書の「置き場と依存の向き」）。
 name: map-field
 description: >-
-  Maps a field from one sentence that names it, cut by one viewpoint: finds on the web the rows and the items of that cut
+  Maps a field from one sentence that names it, cut by one viewpoint: searches the web for candidate sources, reads them for the rows and the items of that cut
   and places every item by who builds it in the world, decided by a script from the kinds of its sources:
   product (products offer it as a feature), parts (products offer the pieces and leave putting them together to the user),
   own (only companies' own accounts tell of it; each builds it for itself), or unplaced (only standards or research speak of it).
@@ -35,8 +37,8 @@ description: >-
   Reads no repository and changes no file in it, but sends search queries and page fetches to outside services:
   the sentence naming the field is given to the searcher as written (the full list is in the comments at the head of arsenal/weapons/map-field.yaml).
   Returns, as JSON, the path of the HTML page and the map: the field, the viewpoint, the date the map was made, what was looked at, the rows,
-  every item (row, name, phase, condition, column, excerpts with kind, owner, published date and URL), the items dropped with why,
-  the count of excerpts over the cap that were not checked, the ids and names of the items in every row and column, and the path of the file holding the map.
+  every item (row, name, phase, condition, column, excerpts with kind, owner, published date, URL and whether the search found it), the items dropped with why,
+  the count of excerpts over the cap that were not checked, how many kept excerpts came from the search and how many from pages the model knew, the ids and names of the items in every row and column, and the path of the file holding the map.
   Pass the field with --input field="<one sentence naming the field>". Write it in general words: it leaves the machine as it is.
   Pass the viewpoint with --input viewpoint=<system or engineer-work>; the default is system.
   Run it with --no-worktree.
@@ -46,8 +48,8 @@ inputs:
   viewpoint: { default: "system", description: "The name of the viewpoint to cut the field by: system or engineer-work." }
 returns: page
 nodes:
-  - id: draw
-    include: step-field-map
+  - id: scout
+    include: step-field-search
     with:
       input: |
         ## 分野
@@ -56,14 +58,28 @@ nodes:
         ## 観点
         $INPUTS.viewpoint
 
+  - id: draw
+    include: step-field-map
+    depends_on: [scout]
+    with:
+      input: |
+        ## 分野
+        $INPUTS.field
+
+        ## 観点
+        $INPUTS.viewpoint
+
+        ## 出どころの候補
+        $scout.output.candidates
+
   - id: place
     # 抜き書きを取り直して照合し、残った物から区分を決める（開発ルールの「合否は、AI の外にある基準で判定する」）。
     script: place-items
     runtime: bun
-    depends_on: [draw]
+    depends_on: [scout, draw]
     # 取り直しは 1 つ 30 秒で切る（recheck-excerpts.ts の pageText）。全部の URL を並べて取るので、ノード全体の上限は、それより長くしておく。
     timeout: 300000
-    with: { drawn: $draw.output, field: $INPUTS.field, viewpoint: $INPUTS.viewpoint }
+    with: { drawn: $draw.output, candidates: $scout.output, field: $INPUTS.field, viewpoint: $INPUTS.viewpoint }
     output_format: &map
       type: object
       properties:
@@ -96,7 +112,8 @@ nodes:
                     kind: { type: string, enum: [feature, parts, practice, standard, research] }
                     owner: { type: string }
                     published: { type: string }
-                  required: [id, url, excerpt, kind, owner, published]
+                    searched: { type: boolean, description: "true when the URL was among the candidates the search found." }
+                  required: [id, url, excerpt, kind, owner, published, searched]
             required: [id, row, name, phase, condition, column, excerpts]
         dropped:
           type: array
@@ -119,7 +136,12 @@ nodes:
               name: { type: string }
               cells: { type: object, additionalProperties: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string } }, required: [id, name] } } }
             required: [row, name, cells]
-      required: [path, field, viewpoint, made, scope, rows, items, dropped, unchecked, grid]
+        sources:
+          type: object
+          description: "candidates: the candidate URLs the search found; searched and remembered: the kept excerpts whose URL was, and was not, among them."
+          properties: { candidates: { type: integer }, searched: { type: integer }, remembered: { type: integer } }
+          required: [candidates, searched, remembered]
+      required: [path, field, viewpoint, made, scope, rows, items, dropped, unchecked, grid, sources]
 
   - id: page
     script: section-page
