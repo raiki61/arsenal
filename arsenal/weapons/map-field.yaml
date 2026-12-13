@@ -1,4 +1,4 @@
-# ワークフロー「分野の地図を作る」。分野の 1 文と観点の名前を受け取り、その観点で分野を切った断面（行と項目）を web で探し、項目ごとに、世の中の誰が作っているか（区分）を、取り直して確かめた出どころの抜き書きと一緒に返し、答え合わせのための 1 枚の HTML を書く。
+# ワークフロー「分野の地図を作る」。分野の 1 文と観点の名前を受け取り、その観点で分野を切った断面（行と項目）を web で探し、項目ごとに、世の中の誰が作っているか（区分）を、取り直して確かめた出どころの抜き書きと一緒に返し。
 # 地図は、観点ごとの断面の束である（オーナーの判断、issue #168。ISO/IEC/IEEE 42010 の viewpoint と view の形）。1 回の実行は、1 つの観点の断面を作る。観点は知識の部品（knowledge/viewpoint-<名前>）で、何を 1 つの項目にするかと、行の決め方を持つ。
 # 入力は分野の 1 文と観点の名前だけで、対象のリポジトリも変更も読まない。単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
 # 外へ出る物の一覧（正本）:
@@ -21,8 +21,6 @@
 #   - 地図の古さの期限。日付を返し、古さの判断は読む人に任せる。
 #   - 抜き書きが、その項目を本当に言っているかの確かめ（射程の外の引用）。取り直しは字が在るかだけを見る。
 #   - 出どころの種類の付け違いの確かめ。区分は種類から決まるので、付け違いは区分の誤りになる。地図を読む人が、抜き書きと種類を見て直す。
-# 断面の HTML を、実行ごとに書く（section-page）。地図の JSON を読んで答え合わせをするのは、項目ごとの抜き書きと URL を開いて見る人の仕事で、端末の一覧では読めないため（オーナーの判断、issue #168）。
-#   - ワークフローの中で書き、仕組み（engine/）に置かない訳: 断面の形はこのワークフローの出力の形だけに効く中身で、どのワークフローの実行にも効く物（実行の再生）とは違う（方式設計書の「置き場と依存の向き」）。
 name: map-field
 description: >-
   Maps a field from one sentence that names it, cut by one viewpoint: searches the web for candidate sources, reads them for the rows and the items of that cut
@@ -34,10 +32,9 @@ description: >-
   (for example 「arsenal で、LLM の応用の品質の評価の分野の地図を作って」), or when map-field is named.
 
   Viewpoints: system cuts the field into its parts, with the domains above and below it; engineer-work cuts it into the tasks of the engineers who build and run the field's products, by the steps of their work.
-  Writes the cut as one HTML page: a grid of rows and columns where pressing an item opens its excerpts and URLs.
   Changes no file in the repository. Without a subject it reads no repository. It sends search queries and page fetches to outside services:
   the sentence naming the field is given to the searcher as written (the full list is in the comments at the head of arsenal/weapons/map-field.yaml).
-  Returns, as JSON, the path of the HTML page, the difference (an empty object without a subject) and the map: the field, the viewpoint, the date the map was made, what was looked at, the rows,
+  Returns, as JSON, the difference (an empty object without a subject) and the map: the field, the viewpoint, the date the map was made, what was looked at, the rows,
   every item (row, name, phase, condition, column, excerpts with kind, owner, published date, URL and whether the search found it), the items dropped with why,
   the count of excerpts over the cap that were not checked, how many kept excerpts came from the search and how many from pages the model knew, the ids and names of the items in every row and column, and the path of the file holding the map.
   Pass the field with --input field="<one sentence naming the field>". Write it in general words: it leaves the machine as it is.
@@ -56,7 +53,7 @@ inputs:
       default: "",
       description: "What our side is, to build our cut and the difference: a consultation text, paths relative to the repository root, or the whole repository. Empty to map the world only.",
     }
-returns: page
+returns: result
 nodes:
   - id: scout
     include: step-field-search
@@ -248,8 +245,8 @@ nodes:
         invalid: { type: array, items: { type: object, properties: { id: { type: string }, why: { type: string } }, required: [id, why] } }
       required: [path, answer, unstated, lacking, ours_only, maker, removed, invalid]
 
-  - id: page
-    script: section-page
+  - id: result
+    script: join-result
     runtime: bun
     # 差の段が飛ばされた（こちらの物が無い）ときにも動くよう、all_done で待つ。差の段が失敗したときは、その値を読む所で失敗する（Archon の文書 reference/workflow-language.md の「Reading across a skipped branch」）。
     depends_on: [place, diff]
@@ -258,7 +255,6 @@ nodes:
     output_format:
       type: object
       properties:
-        html: { type: string, description: "Absolute path of the HTML page of the cut, one file that reads nothing else." }
         map: *map
         diff: { type: object, description: "The output of the difference without path; an empty object when no subject was given." }
-      required: [html, map, diff]
+      required: [map, diff]

@@ -1,6 +1,6 @@
 # こちらの物を渡すと、こちらの断面を組む段に観点とこちらの物が届き、書かれていなかった前提があれば人に聞く段で止まり、
-# 答えが、世界の断面とこちらの断面のパスと一緒に、対応を付ける段に届き、差を決める段とページを書く段を通って完了する。
-# 地図を組む段とページを書く段は、網に出るかファイルが無いので差し替える。根拠の確かめ、答えの字、差の決め方は、スクリプトのテストが確かめる。
+# 答えが、世界の断面とこちらの断面のパスと一緒に、対応を付ける段に届き、差を決める段と結果をまとめる段を通って完了する。
+# 地図を組む段と結果をまとめる段は、網に出るかファイルが無いので差し替える。根拠の確かめ、答えの字、差の決め方は、スクリプトのテストが確かめる。
 scout__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 scout__run: { candidates: [{ url: "https://example.org/doc", query: "stub query", about: "stub page" }] }
 draw__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -35,11 +35,11 @@ answer: { answer: "1. yes, by hand" }
 match__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 match__run: { pairs: [], alone: [{ held: o1, alternative: "", sources: [], condition: "", check: "stub check" }] }
 diff: { path: /work/diff.json, answer: "1. yes, by hand", unstated: [], lacking: [], ours_only: [], maker: [], removed: [], invalid: [] }
-page: { html: /work/section.html, map: *map, diff: { answer: "1. yes, by hand", unstated: [], lacking: [], ours_only: [], maker: [], removed: [], invalid: [] } }
+result: { map: *map, diff: { answer: "1. yes, by hand", unstated: [], lacking: [], ours_only: [], maker: [], removed: [], invalid: [] } }
 fixture:
   expect: completed
   inputs: { field: "stub field", subject: "stub subject" }
-  reached: [ours__run, settle, ask, answer, match__run, diff, page]
+  reached: [ours__run, settle, ask, answer, match__run, diff, result]
   resolved-text-contains:
     ours__run: "## 観点\nsystem\n\n## 渡された物\nstub subject"
     match__run: "## 基準にする断面（世界の断面）\n/work/map.json\n\n## 照らす断面（こちらの断面）\n/work/ours.json\n\n## 照らす断面の、書かれていなかった前提への答え\n1. yes, by hand"
