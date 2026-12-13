@@ -14,11 +14,20 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/searcher]
-      # 実行環境の注意（runtime-notes/call-web-tools）は、探す手順の部品から 2026-12-11 に移した（開発ルールの「モデルや実行ツールに合わせる文は、実行環境の注意にだけ書く」。@search の別名は Sonnet 5.5）。訳は 2 つ:
+      system: [adapters/personas/searcher]
+      # 実行環境の注意（adapters/runtime-notes/call-web-tools）は、探す部品から分けて置く（開発ルールの「モデルや実行ツールに合わせる文は、実行環境の注意にだけ書く」。@search の別名は Sonnet 5.5）。訳は 2 つ:
       # Claude Code の WebFetch は、取得した内容をモデルで処理して返す（ツールの説明）ので、写した字が原文に無いことがある（PR #83 の差分にかけた実行で、取り直して落ちた抜き書きがあった）。
-      # Agent のサブエージェントは、呼んだ会話を読まないので、手順と方針を頼みに写させる。
-      prompt: [policies/outside-query, policies/primary-sources, policies/excerpts, knowledge/layers, runtime-notes/call-web-tools, instructions/world-search]
+      # Agent のサブエージェントは、呼んだ会話を読まないので、受けた指示の全部（方針と知識と、出力の形の説明）を頼みに写させる。
+      prompt:
+        [
+          core/agent-security/outside-query,
+          core/compare/primary-sources,
+          core/compare/excerpts,
+          core/compare/layers,
+          core/compare/counterparts,
+          adapters/runtime-notes/call-web-tools,
+          flows/step-world-search,
+        ]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

@@ -12,8 +12,9 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/scout]
-      prompt: [policies/outside-query, knowledge/field/viewpoint-system, knowledge/field/viewpoint-engineer-work, knowledge/field/source-discovery, knowledge/field/opposite-side]
+      system: [adapters/personas/scout]
+      prompt:
+        [core/agent-security/outside-query, core/compare/viewpoint-system, core/compare/viewpoint-engineer-work, core/compare/source-discovery, core/compare/opposite-side, flows/step-field-search]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -36,7 +37,7 @@ nodes:
       properties:
         candidates:
           type: array
-          description: "Every page a search result showed that may tell of the cut of the field by the named viewpoint, each URL once: pages on the guessed items, the opposite side included, and pages on what the guesses may miss. Only pages that a search result showed; not pages known otherwise."
+          description: "Every candidate source, each URL once."
           items:
             type: object
             properties:

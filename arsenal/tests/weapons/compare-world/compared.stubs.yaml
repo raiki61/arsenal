@@ -62,5 +62,5 @@ fixture:
     outline__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
     search__run: "## 抜き書きの数の上限\n"
     compare__run: "Builds a retry queue. Premise: Needed because the sender drops messages."
-    axes__run: "## 選んだ考え\nDelivery is made reliable in the sender, not in the transport.\n\n## 違い\n"
+    axes__run: "## 変更の方針\nDelivery is made reliable in the sender, not in the transport.\n\n## 違い\n"
 exec-code: true

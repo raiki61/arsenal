@@ -9,9 +9,9 @@ type Entry = [path: string, body: Buffer];
 const byPath = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : 1);
 export const ARSENAL = "arsenal"; // 置き場の全部を入れる根のフォルダ。下の PLACE（ワークフロー、ステップ、部品の置き場のフォルダの名前。tests/ の下のフィクスチャのフォルダも同じ名前）は、どれもこの中。検査、ひな形、流れの図、入口のスキルもここから引く。
 // 展開先の部品のフォルダも、同じ名前にする。展開先で単独で動く組み立てのコード（engine/assemble/）だけは、その名前を字で持つ。
-export const PLACE = { workflow: "weapons", step: "components", material: "materials" } as const;
-// 部品の種類のフォルダ。この並びが正本である（日本語の呼び方と、種類ごとに何を書くかは、用語集の部品）。
-export const KINDS = ["personas", "knowledge", "policies", "instructions", "runtime-notes"] as const;
+export const PLACE = { workflow: "weapons", step: "components", material: "prompts" } as const;
+// 部品の 1 段目のフォルダ（置き場）。この並びが正本である（日本語の呼び方は用語集の部品、置き場ごとの決まりは方式設計書の「置き場と依存の向き」）。
+export const KINDS = ["core", "adapters", "flows"] as const;
 export const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名前の決まり（英小文字、数字、ハイフン）。ひな形（engine/scaffold/）も使う
 
 // 無いフォルダは、空として扱う。エディターや OS が作るファイル（. で始まる名前、~ で終わる名前）は、拾わない。

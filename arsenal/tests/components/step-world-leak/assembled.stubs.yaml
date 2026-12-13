@@ -1,9 +1,9 @@
-# 組み立てのコードを実際に動かし、知識と手順の部品の文が AI のノードのプロンプトに届く。見出しの確かめは、手順で代表させる。AI のノードだけを差し替える。
+# 組み立てのコードを実際に動かし、部品の文が AI のノードのプロンプトに届く。見出しの確かめは、このステップにだけ並ぶ部品（flows/step-world-leak）で代表させる（ほかのステップと並びを取り違えても通らないため）。AI のノードだけを差し替える。
 run: { items: [{ n: 1, presupposes: false, why: "" }] }
 fixture:
   expect: completed
   reached: [assemble, run]
   inputs: { input: "stub input" }
   resolved-text-contains:
-    run: "\n# 手段の漏れを確かめる手順\n"
+    run: "# 手段の漏れを確かめる流れ"
 exec-code: true

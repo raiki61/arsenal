@@ -1,4 +1,4 @@
-# 部品の文が AI のノードのプロンプトに届く。役は systemPrompt に入るので、役の取り違えはここでは見つけられない。
+# 組み立てのコードを実際に動かし、部品の文が AI のノードのプロンプトに届く。このステップの prompt に並ぶ部品は、どれもほかのステップと共有で、ほかのステップと違うのは役（system）の部品か並べる組だけなので、見出しの確かめは共有の部品で代表させる。AI のノードだけを差し替える。
 run: { status: done, reason: "", scope: "stub scope", findings: [] }
 fixture:
   expect: completed

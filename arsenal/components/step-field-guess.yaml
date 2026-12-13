@@ -12,8 +12,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/guesser]
-      prompt: [knowledge/field/viewpoint-system, knowledge/field/viewpoint-engineer-work, knowledge/field/opposite-side]
+      system: [adapters/personas/guesser]
+      prompt: [core/compare/viewpoint-system, core/compare/viewpoint-engineer-work, core/compare/opposite-side, flows/step-field-guess]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

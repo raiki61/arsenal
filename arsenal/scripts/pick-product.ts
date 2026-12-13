@@ -1,6 +1,6 @@
 // 崩しにかける段に渡す、汎用品（product）の区分の項目を、今の地図から選ぶ。
 // 今の地図は、前の回の割る段の結果（INPUTS_PREV の path。最初の回は空）があればそれ、無ければ最初の地図（INPUTS_FIRST のパスのファイル）である。形は place-items の頭のコメント。
-// 返す物: path（今の地図のファイル）と items（汎用品の区分の項目の、id、名前、行の名前、当てはまる条件）。項目は、観点と分野で決まる大きさに収まる。
+// 返す物: path（今の地図のファイル）と items（汎用品の区分の項目の、id、名前、行の名前、当てはまる条件と、抜き書きごとの id、URL、出どころの種類。下げる答えが、外す抜き書きを id で名指すため）。項目は、観点と分野で決まる大きさに収まる。
 import type { Kept, Row } from "./field-items";
 import { readRunFile } from "./run-file";
 
@@ -8,7 +8,9 @@ function fail(why: string): never {
   throw new Error(`pick-product: ${why}`);
 }
 export const products = (map: { rows: Row[]; items: Kept[] }) =>
-  map.items.filter((i) => i.column === "product").map((i) => ({ id: i.id, name: i.name, row: map.rows.find((r) => r.id === i.row)?.name ?? i.row, condition: i.condition }));
+  map.items
+    .filter((i) => i.column === "product")
+    .map((i) => ({ id: i.id, name: i.name, row: map.rows.find((r) => r.id === i.row)?.name ?? i.row, condition: i.condition, excerpts: i.excerpts.map(({ id, url, kind }) => ({ id, url, kind })) }));
 
 if (import.meta.main) {
   const prev: { path?: string } | null = JSON.parse(process.env.INPUTS_PREV || "null");

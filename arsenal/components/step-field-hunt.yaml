@@ -15,17 +15,19 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/hunter]
+      system: [adapters/personas/hunter]
       prompt:
         [
-          policies/outside-query,
-          policies/excerpts,
-          knowledge/field/viewpoint-system,
-          knowledge/field/viewpoint-engineer-work,
-          knowledge/field/source-discovery,
-          knowledge/field/who-builds,
-          knowledge/field/opposite-side,
-          runtime-notes/call-web-tools,
+          core/agent-security/outside-query,
+          core/compare/excerpts,
+          core/compare/viewpoint-system,
+          core/compare/viewpoint-engineer-work,
+          core/compare/source-discovery,
+          core/compare/who-builds,
+          core/compare/opposite-side,
+          adapters/runtime-notes/call-web-tools,
+          flows/excerpt-caps,
+          flows/step-field-hunt,
         ]
     output_format:
       type: object
@@ -49,7 +51,7 @@ nodes:
       properties:
         items:
           type: array
-          description: "Items found for an empty cell or for a guessed item the cut does not have, each in one of the given rows; not items the cut already has. Search with varied queries for every empty cell and every such guessed item before saying it was not found."
+          description: "Items found for an empty cell or for a guessed item the cut does not have, each in one of the given rows; not items the cut already has."
           items:
             type: object
             properties:

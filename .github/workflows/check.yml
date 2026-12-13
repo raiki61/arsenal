@@ -1,6 +1,6 @@
 name: check
 
-# マージ前の検査。ジョブは 3 つ: lint（dev/ の check と test）、workflow-test（フィクスチャ）、ci（結果のまとめ）。
+# マージ前の検査。ジョブは 4 つ: lint（dev/ の check と test）、workflow-test（フィクスチャ）、core-changes（観点の部品の変更の一覧）、ci（結果のまとめ）。
 # main に入った後と、手で動かしたときは、other-os（macOS と Windows）も動かす。
 # テストは、手元では全部を実行せず、ここで実行する（理由は docs/rules.md の冒頭）。
 # パスでは絞らない。絞ると、走らなかったときに必須チェックが待ちのまま残り、マージが止まる。
@@ -99,12 +99,45 @@ jobs:
       - if: ${{ !cancelled() }}
         run: bun run --cwd dev workflow-test
 
+  # 観点の部品（arsenal/prompts/core/。芯の資産。docs/design.md の「置き場と依存の向き」の決定）を足す・直す・消す PR で、その一覧を、ジョブの要約と、ファイルごとの注記に出す。
+  # 大きい PR に、観点の削除が埋もれないようにするため（issue #183）。止めはしない（観点を変える PR は、普通にある）。
+  # 出来合いの action は使わず、git の差分と GitHub の組み込みの出し方（$GITHUB_STEP_SUMMARY と ::notice）で書く。外の action を 1 つ増やさずに済むため。
+  # PR へのコメントにしないのは、コメントには pull-requests: write の権限が要るため（読むだけの権限で足りる出し方を採る）。
+  # 比べる範囲は、取り出した merge commit と、その 1 つ目の親（HEAD^1。取り込み先）の差にする。PR が入れる変更だけが出る。PR のイベントの値を読まずに済み、履歴も 2 段だけで足りる。
+  # 外す条件: GitHub が、PR の中で変えたパスごとの一覧を、権限なしで目立たせる機能を持ったら、それに替える。
+  # PR のほかの起動（main への push、手で動かす）では、比べる元が無いので、そう書いて成功で終える（ci は、飛ばしたジョブを失敗に数えるため、飛ばさない）。
+  core-changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: 観点の部品の変更を一覧にする
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then echo "PR でないので、観点の部品の変更は一覧にしない。" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          # 置き場のフォルダの名前を替えたら、黙って「変更は無い」と出さずに落とす（名前の正本は engine/expand/expand.ts の PLACE）。
+          test -d arsenal/prompts/core || { echo "::error::arsenal/prompts/core が無い。置き場の名前を替えたら、このジョブのパスも直す。"; exit 1; }
+          changes=$(git diff --name-status --find-renames HEAD^1 HEAD -- arsenal/prompts/core)
+          {
+            echo "## 観点の部品（arsenal/prompts/core/）の変更"
+            if [ -z "$changes" ]; then echo "変更は無い。"; else echo '```text'; echo "$changes"; echo '```'; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          while IFS=$'\t' read -r kind path rest; do
+            if [ -n "$kind" ]; then echo "::notice file=${rest:-$path},title=観点の部品の変更（$kind）::$path ${rest}"; fi
+          done <<<"$changes"
+
   # main の保護ルールの必須チェックは、このジョブ 1 つだけにする。
   # GitHub は、飛ばされたジョブを成功として扱う。そのため、ほかのジョブの結果をここで判定し、
   # 成功以外（失敗、取り消し、飛ばし）をすべて失敗にする。PR で動くジョブを足したら、needs に足す。
   ci:
     if: always()
-    needs: [lint, workflow-test]
+    needs: [lint, workflow-test, core-changes]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

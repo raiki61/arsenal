@@ -5,15 +5,27 @@
 name: step-field-refute
 description: One step that, for every item of a field's cut placed as built by products, searches the web for sources saying the user decides and puts together part of it, and returns for each item whether to split it, narrow its name, lower it by dropping excerpts that do not say the product does it, or hold it, with verbatim excerpts and the queries it ran. Has web search, web fetch and subagents (Agent) only; cannot read the repository.
 inputs:
-  input: { description: "The field, in one sentence, the name of the viewpoint, the items placed as built by products (id, name, row, condition), and the caps on excerpts, each under a heading." }
+  input:
+    {
+      description: "The field, in one sentence, the name of the viewpoint, the items placed as built by products (id, name, row, condition, and the id, URL and kind of each excerpt), and the caps on excerpts, each under a heading.",
+    }
 returns: run
 nodes:
   - id: assemble
     script: assemble
     runtime: bun
     with:
-      system: [personas/challenger]
-      prompt: [policies/outside-query, policies/excerpts, knowledge/field/who-builds, knowledge/field/source-discovery, runtime-notes/call-web-tools]
+      system: [adapters/personas/challenger]
+      prompt:
+        [
+          core/agent-security/outside-query,
+          core/compare/excerpts,
+          core/compare/who-builds,
+          core/compare/source-discovery,
+          adapters/runtime-notes/call-web-tools,
+          flows/excerpt-caps,
+          flows/step-field-refute,
+        ]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -36,7 +48,7 @@ nodes:
       properties:
         challenges:
           type: array
-          description: "One entry for every item given. Search with varied queries for each item before holding it."
+          description: "One entry for every item given."
           items:
             type: object
             properties:

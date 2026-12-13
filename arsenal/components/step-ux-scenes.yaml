@@ -1,4 +1,4 @@
-# ステップ「UX の動かす場面を決める」。手順の確かめる観点の 5 つの崩れは、手で回したときに実際に崩れた種類である。
+# ステップ「UX の動かす場面を決める」。観点の部品の、先に確かめる崩れの種類は、手で回したときに実際に崩れた種類である。
 name: step-ux-scenes
 description: One planning step for the UX lens. Reads the screenshots, and the page source when the page is a local file, and returns the scenes to shoot after operating the page (JavaScript run in the page), each with what to check. Reads only; changes no file.
 inputs:
@@ -9,8 +9,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/ux-designer]
-      prompt: [instructions/ux-scenes]
+      system: [adapters/personas/ux-designer]
+      prompt: [core/testing/ui-scenes, core/review/reduced-motion, flows/step-ux-scenes]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

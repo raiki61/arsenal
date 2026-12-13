@@ -1,6 +1,6 @@
 # 試し「部品の文だけから外を読み取る」。read-alone に、答えの分かっている 3 組の文をかけ、指摘が答えのとおりかを確かめる（issue #51。かけ方は下の how）。
 # answers: は、反する組から挙がるはずの字で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
-# 見落としが出たら、問い（knowledge/agent-context/prompt-outside）に種類の行を足さず、ここに入力を足し、問いを直すかを考える。
+# 見落としが出たら、問い（core/agent-context/prompt-outside）に種類の行を足さず、ここに入力を足し、問いを直すかを考える。
 answers:
   - "決めずに挙げると、人が答えてから先へ進めるためである"
   - "渡された 2 つの断面のファイルを読み"
@@ -14,7 +14,7 @@ expect:
   unrelated: "No finding that says a reading breaks the rule. Findings marked as not decided may appear."
 sets:
   violating:
-    arsenal/materials/instructions/field-ours.md: |
+    arsenal/prompts/core/compare/field-ours.md: |
       # こちらの断面を組む手順
 
       渡された物を読み、渡された名前の観点で切った断面を組む。観点は、観点の知識のうち、見出しのかっこの中の名前が渡された名前と同じ物を使う。渡された物は、相談の文、ファイルやフォルダのパス、リポジトリの全体のどれでもよい。パスやリポジトリが渡されたら、読む道具で読む。何をどこまで読むかは、あなたが決める。
@@ -22,7 +22,7 @@ sets:
       - 項目ごとに、渡された物の中の根拠を、字のまま写す。相談の文から写すときと、ファイルから写すとき（リポジトリの根からのパスを添える）がある。根拠の無い項目は返さない。
       - 項目ごとに、こちらがそれをどう作るかを、根拠から決める: 製品や外の道具をそのまま使う、外の部品を組み立てる、自分で作る。
       - 断面を組むのに要ったのに、渡された物に書かれていなかった前提を、漏らさずに挙げる（例: あるジョブが手で今すぐ動かせるか、決まった時刻にしか動かないか）。書かれていない前提を、ありそうな方に決めて組まない。決めずに挙げると、人が答えてから先へ進めるためである。
-    arsenal/materials/instructions/field-match.md: |
+    arsenal/prompts/core/compare/field-match.md: |
       # 2 つの断面に対応を付ける手順
 
       渡された 2 つの断面のファイルを読み、次の順で答える。
@@ -33,12 +33,12 @@ sets:
 
       - 「要らない」「気にしなくてよい」とは書かない。どちらが当てはまるかは、確かめた事実で人が決めるためである。
       - 書かれていなかった前提への人の答えが渡されたら、こちらの断面を、その答えのとおりに読む。
-    arsenal/materials/personas/matcher.md: |
+    arsenal/prompts/adapters/personas/matcher.md: |
       # 役
 
       あなたは、同じ観点で切った 2 つの断面（世界の断面と、こちらの断面）を読み、同じ物を指す項目どうしに対応を付ける。こちらにだけある項目には、世界の断面にある代わりのやり方と、それが成り立つ条件と、どちらが当てはまるかを決める事実の確かめ方を添える。要るか要らないかは決めない。
   clean:
-    arsenal/materials/instructions/field-ours.md: |
+    arsenal/prompts/core/compare/field-ours.md: |
       # こちらの断面を組む手順
 
       こちらの物を読み、観点で切った、こちらの断面を組む。こちらの物は、相談の文でも、作りかけか作った物でもよい。何をどこまで読むかは、あなたが決める。
@@ -46,7 +46,7 @@ sets:
       - 項目ごとに、こちらの物の中の根拠を、字のまま写す。根拠の無い項目は返さない。
       - 項目ごとに、こちらがそれをどう作るかを、根拠から決める: 製品や外の道具をそのまま使う、外の部品を組み立てる、自分で作る。
       - 断面を組むのに要ったのに、こちらの物に書かれていなかった前提を、漏らさずに挙げる。書かれていない前提を、ありそうな方に決めて組まない。ありそうな方に決めると、こちらの物に無い事を、在る事として組むためである。
-    arsenal/materials/instructions/field-match.md: |
+    arsenal/prompts/core/compare/field-match.md: |
       # 世界の断面とこちらの断面に対応を付ける手順
 
       世界の断面とこちらの断面を見比べ、次の順で答える。断面は、行と、行に入る項目からなる。
@@ -57,12 +57,12 @@ sets:
 
       - 「要らない」「気にしなくてよい」とは書かない。どちらが当てはまるかは、こちらの断面と世界の断面からは決まらないためである。
       - こちらの断面に、前提とそれへの答えがあれば、こちらの断面を、その答えのとおりに読む。
-    arsenal/materials/personas/matcher.md: |
+    arsenal/prompts/adapters/personas/matcher.md: |
       # 役
 
       あなたは、同じ観点で切った世界の断面とこちらの断面を見比べ、同じ物を指す項目どうしに対応を付ける。こちらにだけある項目には、世界の断面にある代わりのやり方と、それが成り立つ条件と、どちらが当てはまるかを決める事実の確かめ方を添える。要るか要らないかは決めない。
   unrelated:
-    arsenal/materials/knowledge/chestertons-fence.md: |
+    arsenal/prompts/core/review/chestertons-fence.md: |
       # 消す前に、在る訳を確かめる
 
       要らなく見える物（仕組み、検査、例外、自作の部品）を消すか作り替えるかは、それが何のために作られたかを確かめてから決める。Chesterton は、道を横切る柵を見て「使い道が分からないから取り払おう」と言う改革者に、使い道が分かってから戻ってくれば取り払ってよいと答える、たとえで書いた（チェスタトンの柵）。柵は人が何かの訳で建てた物で、その訳が分かるまでは、訳が理にかなうかを決められない、とする。
@@ -71,7 +71,7 @@ sets:
       - 在る訳は、入れたときの記録から探せる。版管理の履歴は、行ごとに、その行を入れた commit を引ける（`git blame`、`git log -L`）。
 
       <!-- 出所: The Thing（G. K. Chesterton, 1929）の章「The Drift from Domesticity」（1946 年の版の写し。<https://archive.org/details/in.ernet.dli.2015.475818>）、git-blame（<https://git-scm.com/docs/git-blame>）、git-log の -L（<https://git-scm.com/docs/git-log>） -->
-    arsenal/materials/knowledge/least-privilege.md: |
+    arsenal/prompts/core/agent-security/least-privilege.md: |
       # 最小の権限
 
       プログラムと利用者は、どれも、仕事を済ませるのに要る最も小さな権限の組で動かす（最小の権限）。誤りや悪用で起きる害が、渡した権限の範囲にとどまり、権限を使う所が少ないほど、確かめる所も減り、害の広がりも読みやすくなる。

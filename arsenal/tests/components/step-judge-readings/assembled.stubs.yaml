@@ -1,4 +1,4 @@
-# 組み立てのコードを実際に動かし、知識の部品の文が AI のノードのプロンプトに届く。AI のノードだけを差し替える。
+# 組み立てのコードを実際に動かし、観点の部品の文が AI のノードのプロンプトに届く。AI のノードだけを差し替える。
 run: { status: done, reason: "", scope: "stub scope", findings: [] }
 fixture:
   expect: completed

@@ -9,8 +9,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/reviewer]
-      prompt: [policies/lens, policies/tool, runtime-notes/call-lens-tool, instructions/type-design]
+      system: [adapters/personas/reviewer]
+      prompt: [adapters/policies/lens, adapters/policies/tool, adapters/runtime-notes/call-lens-tool, core/review/type-design, flows/lens]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -21,7 +21,7 @@ nodes:
     context: fresh
     # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
     model: "@review"
-    # 役（サブエージェント）は、プラグインを名指しすると、Agent のツールで動かせる（検証 22）。どの役を動かすかは、手順の観点から AI が選ぶ（役の一覧と説明は、Agent のツールが見せる）。役の名前を部品に書かないため。
+    # 役（サブエージェント）は、プラグインを名指しすると、Agent のツールで動かせる（検証 22）。どの役を動かすかは、観点の知識から AI が選ぶ（役の一覧と説明は、Agent のツールが見せる）。役の名前を部品に書かないため。
     # 読むツールと、役を動かすツールだけにする。書くツールが無いので、ファイルを書き換えられない。ツールの制限は、スキルとサブエージェントにも効く（検証 22）。
     allowed_tools: [Read, Grep, Glob, Agent]
     plugins: [pr-review-toolkit@claude-plugins-official]
