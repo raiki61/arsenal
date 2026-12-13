@@ -25,7 +25,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/<役>]
-      prompt: [policies/<方針>, instructions/<手順>]
+      prompt: [policies/<方針>, knowledge/<知識>]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
