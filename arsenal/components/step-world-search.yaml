@@ -4,7 +4,10 @@
 name: step-world-search
 description: One step that finds on the web how dependencies, products of the same kind and standards solve each problem class, with verbatim excerpts. Has web search, web fetch and subagents (Agent) only; cannot read the repository.
 inputs:
-  input: { description: "The problem classes, each with its id, problem, activity, search queries and the dependencies that bear on it, under a heading." }
+  input:
+    {
+      description: "The problem classes, each with its id, problem, activity, search queries and the dependencies that bear on it, and the caps on excerpts (how many per class, how many characters at least), each under a heading.",
+    }
 returns: run
 nodes:
   - id: assemble
@@ -48,7 +51,7 @@ nodes:
               id: { type: string, description: "The id of the problem class, as given." }
               excerpts:
                 type: array
-                description: "Excerpts copied word for word from a page fetched with the fetch tool. Up to six per class, used first for the dependency rows."
+                description: "Excerpts copied word for word from a page fetched with the fetch tool. Up to the cap on excerpts given in the input, per class, used first for the dependency rows."
                 items:
                   type: object
                   properties:

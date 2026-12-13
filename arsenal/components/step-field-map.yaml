@@ -5,7 +5,7 @@
 name: step-field-map
 description: One step that finds on the web the parts a field is made of, with the domains above and below it, and returns for every item verbatim excerpts, each with the kind of source it comes from. Has web search, web fetch and subagents (Agent) only; cannot read the repository.
 inputs:
-  input: { description: "The field, in one sentence, under a heading." }
+  input: { description: "The field, in one sentence, and the caps on excerpts (how many per item, how many characters at least), each under a heading." }
 returns: run
 nodes:
   - id: assemble
@@ -58,7 +58,7 @@ nodes:
                 { type: string, pattern: "^[^\\n]*$", description: "When a product needs this part (for example, after its users grow), in one English line; empty when the sources set no condition." }
               excerpts:
                 type: array
-                description: "Excerpts copied word for word from pages fetched with the fetch tool. Up to six per item."
+                description: "Excerpts copied word for word from pages fetched with the fetch tool. Up to the cap on excerpts given in the input, per item."
                 items:
                   type: object
                   properties:
