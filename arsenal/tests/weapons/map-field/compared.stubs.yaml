@@ -33,7 +33,7 @@ settle: { path: /work/ours.json, ask: "yes", question: "1. Can the old job be ru
 ask: { decision: answer, text: "1. yes, by hand" }
 answer: { answer: "1. yes, by hand" }
 match__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-match__run: { pairs: [], alone: [{ ours: o1, alternative: "", sources: [], condition: "", check: "stub check" }] }
+match__run: { pairs: [], alone: [{ held: o1, alternative: "", sources: [], condition: "", check: "stub check" }] }
 diff: { path: /work/diff.json, answer: "1. yes, by hand", unstated: [], lacking: [], ours_only: [], maker: [], removed: [], invalid: [] }
 page: { html: /work/section.html, map: *map, diff: { answer: "1. yes, by hand", unstated: [], lacking: [], ours_only: [], maker: [], removed: [], invalid: [] } }
 fixture:
@@ -41,5 +41,5 @@ fixture:
   inputs: { field: "stub field", subject: "stub subject" }
   reached: [ours__run, settle, ask, answer, match__run, diff, page]
   resolved-text-contains:
-    ours__run: "## 観点\nsystem\n\n## こちらの物\nstub subject"
-    match__run: "## 世界の断面\n/work/map.json\n\n## こちらの断面\n/work/ours.json\n\n## 書かれていなかった前提への答え\n1. yes, by hand"
+    ours__run: "## 観点\nsystem\n\n## 渡された物\nstub subject"
+    match__run: "## 基準にする断面（世界の断面）\n/work/map.json\n\n## 照らす断面（こちらの断面）\n/work/ours.json\n\n## 照らす断面の、書かれていなかった前提への答え\n1. yes, by hand"

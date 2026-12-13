@@ -1,5 +1,5 @@
 // 世界の断面（INPUTS_WORLD のパスのファイル。形は place-items の頭のコメント）と、こちらの断面（INPUTS_OURS のパスのファイル。形は check-ours の頭のコメント）の差を、
-// 対応を付ける役の答え（INPUTS_MATCHED の pairs と alone）から、字と値で決める。人の答え（INPUTS_ANSWER）は、そのまま結果に写す。
+// 対応を付ける役の答え（INPUTS_MATCHED の pairs と alone。base は世界の項目、held はこちらの項目）から、字と値で決める。人の答え（INPUTS_ANSWER）は、そのまま結果に写す。
 // 差の種類（オーナーの判断、issue #168）:
 //   lacking: 世界の項目で、どのこちらの項目とも対応の無い物。読み方（reading）は世界の区分で決める。product は install_a_tool（道具を入れれば済む）、parts と own は gap（本当の欠けの候補）、unplaced は shown（見せるだけ）。
 //   ours_only: こちらの項目で、対応の無い物。要るかは決めず、世界の代わりのやり方（あれば、その項目と抜き書き）、成り立つ条件、決め手の確かめ方を添えた問いにする。
@@ -15,8 +15,8 @@ type World = { rows: { id: string; name: string }[]; items: WorldItem[]; links: 
 type OursItem = { id: string; row: string; name: string; how: string; column: string };
 type Ours = { rows: { id: string; name: string }[]; items: OursItem[]; unstated: { assumption: string; why: string }[] };
 type Matched = {
-  pairs: { ours: string; world: string; why: string }[];
-  alone: { ours: string; alternative: string; sources: string[]; condition: string; check: string }[];
+  pairs: { held: string; base: string; why: string }[];
+  alone: { held: string; alternative: string; sources: string[]; condition: string; check: string }[];
 };
 function fail(why: string): never {
   throw new Error(`diff-models: ${why}`);
@@ -27,8 +27,8 @@ const rowName = (rows: { id: string; name: string }[], id: string) => rows.find(
 // 無い id を指す組は、訳を付けて invalid に入れ、残りを返す。
 function validPairs(ctx: Ctx, matched: Matched) {
   return matched.pairs.filter((p) => {
-    const bad = !ctx.o.has(p.ours) ? `pair names no item of our cut (${p.ours})` : !ctx.w.has(p.world) ? `pair names no item of the world's cut (${p.world})` : "";
-    if (bad) ctx.invalid.push({ id: `${p.ours}~${p.world}`, why: bad });
+    const bad = !ctx.o.has(p.held) ? `pair names no item of our cut (${p.held})` : !ctx.w.has(p.base) ? `pair names no item of the world's cut (${p.base})` : "";
+    if (bad) ctx.invalid.push({ id: `${p.held}~${p.base}`, why: bad });
     return bad === "";
   });
 }
@@ -39,9 +39,9 @@ function questions(ctx: Ctx, ours: Ours, matched: Matched, paired: Set<string>) 
     return ctx.w.get(item ?? "")?.excerpts.find((x) => x.id === id);
   };
   const misfit = (a: Matched["alone"][number]) =>
-    !ctx.o.has(a.ours)
+    !ctx.o.has(a.held)
       ? "alone names no item of our cut"
-      : paired.has(a.ours)
+      : paired.has(a.held)
         ? "alone names an item that is in a pair"
         : a.alternative !== "" && !ctx.w.has(a.alternative)
           ? `alternative names no item of the world's cut (${a.alternative})`
@@ -50,11 +50,11 @@ function questions(ctx: Ctx, ours: Ours, matched: Matched, paired: Set<string>) 
   for (const a of matched.alone) {
     const why = misfit(a);
     if (why !== "") {
-      ctx.invalid.push({ id: a.ours, why });
+      ctx.invalid.push({ id: a.held, why });
       continue;
     }
-    const item = ctx.o.get(a.ours) as OursItem;
-    for (const ref of a.sources.filter((r) => !excerpt(r))) ctx.invalid.push({ id: a.ours, why: `source names no excerpt of the world's cut (${ref})` });
+    const item = ctx.o.get(a.held) as OursItem;
+    for (const ref of a.sources.filter((r) => !excerpt(r))) ctx.invalid.push({ id: a.held, why: `source names no excerpt of the world's cut (${ref})` });
     const alternative = a.alternative === "" ? null : { world: a.alternative, name: ctx.w.get(a.alternative)?.name ?? "" };
     const sources = a.sources.flatMap((r) => excerpt(r) ?? []);
     out.push({ ours: item.id, name: item.name, row: rowName(ours.rows, item.row), how: item.how, alternative, sources, condition: a.condition, check: a.check });
@@ -64,8 +64,8 @@ function questions(ctx: Ctx, ours: Ours, matched: Matched, paired: Set<string>) 
 export function diff(world: World, ours: Ours, matched: Matched) {
   const ctx: Ctx = { w: new Map(world.items.map((i) => [i.id, i])), o: new Map(ours.items.map((i) => [i.id, i])), invalid: [] };
   const pairs = validPairs(ctx, matched);
-  const paired = new Set(pairs.map((p) => p.ours));
-  const worldPaired = new Set(pairs.map((p) => p.world));
+  const paired = new Set(pairs.map((p) => p.held));
+  const worldPaired = new Set(pairs.map((p) => p.base));
   const lacking = world.items
     .filter((i) => !worldPaired.has(i.id))
     .map((i) => ({ world: i.id, name: i.name, row: rowName(world.rows, i.row), column: i.column, reading: READ_LACK[i.column] ?? "shown" }));
@@ -73,12 +73,12 @@ export function diff(world: World, ours: Ours, matched: Matched) {
   const asked = new Set(oursOnly.map((q) => q.ours));
   for (const i of ours.items) if (!paired.has(i.id) && !asked.has(i.id)) ctx.invalid.push({ id: i.id, why: "an item of our cut is in no pair and has no question" });
   const maker = pairs
-    .map((p) => ({ ours: p.ours, world: p.world, ours_column: ctx.o.get(p.ours)?.column ?? "", world_column: ctx.w.get(p.world)?.column ?? "" }))
+    .map((p) => ({ ours: p.held, world: p.base, ours_column: ctx.o.get(p.held)?.column ?? "", world_column: ctx.w.get(p.base)?.column ?? "" }))
     .filter((m) => m.ours_column !== m.world_column && m.ours_column !== "unplaced" && m.world_column !== "unplaced")
     .map((m) => ({ ...m, reading: m.world_column === "product" && m.ours_column === "own" ? "builds_what_a_product_offers" : "made_by_another" }));
   const removed = world.links
     .filter((l) => l.relation === "removes_need" && worldPaired.has(l.to) && !worldPaired.has(l.from))
-    .flatMap((l) => pairs.filter((p) => p.world === l.to).map((p) => ({ ours: p.ours, need: l.to, by: { world: l.from, name: ctx.w.get(l.from)?.name ?? "" }, sources: l.excerpts })));
+    .flatMap((l) => pairs.filter((p) => p.base === l.to).map((p) => ({ ours: p.held, need: l.to, by: { world: l.from, name: ctx.w.get(l.from)?.name ?? "" }, sources: l.excerpts })));
   return { lacking, ours_only: oursOnly, maker, removed, invalid: ctx.invalid };
 }
 

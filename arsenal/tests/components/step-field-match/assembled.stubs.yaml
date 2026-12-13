@@ -5,5 +5,5 @@ fixture:
   reached: [assemble, run]
   inputs: { input: "stub input" }
   resolved-text-contains:
-    run: "# 世界の断面とこちらの断面に対応を付ける手順"
+    run: "# 2 つの断面に対応を付ける手順"
 exec-code: true

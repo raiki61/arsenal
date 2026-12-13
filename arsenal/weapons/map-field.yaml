@@ -170,7 +170,7 @@ nodes:
         ## 観点
         $INPUTS.viewpoint
 
-        ## こちらの物
+        ## 渡された物
         $INPUTS.subject
 
   - id: settle
@@ -214,17 +214,18 @@ nodes:
     output_format: { type: object, properties: { answer: { type: string } }, required: [answer] }
 
   - id: match
+    # どちらの断面を基準にし、どちらを照らすかは、ここで決める。部品は、基準にする断面と照らす断面の名前でだけ書き、どちらが世界かを知らない（方式設計書の「設計の考え方」の 1）。
     include: step-field-match
     depends_on: [place, settle, answer]
     with:
       input: |
-        ## 世界の断面
+        ## 基準にする断面（世界の断面）
         $place.output.path
 
-        ## こちらの断面
+        ## 照らす断面（こちらの断面）
         $settle.output.path
 
-        ## 書かれていなかった前提への答え
+        ## 照らす断面の、書かれていなかった前提への答え
         $answer.output.answer
 
   - id: diff

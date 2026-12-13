@@ -15,10 +15,10 @@ const ours = { rows: [{ id: "r1", name: "our row" }], items: [oi("o1", "own"), o
 test("差を 4 つの種類に分ける: 世界にだけある物、こちらにだけある物、作り手の違い、世界のつながりが消す問題", () => {
   const result = diff(world, ours, {
     pairs: [
-      { ours: "o1", world: "a", why: "same" },
-      { ours: "o2", world: "b", why: "same" },
+      { held: "o1", base: "a", why: "same" },
+      { held: "o2", base: "b", why: "same" },
     ],
-    alone: [{ ours: "o3", alternative: "c", sources: ["c/x1"], condition: "when it holds", check: "look at the job" }],
+    alone: [{ held: "o3", alternative: "c", sources: ["c/x1"], condition: "when it holds", check: "look at the job" }],
   });
   expect(result.lacking.map((l) => [l.world, l.reading])).toEqual([
     ["c", "gap"],
@@ -33,12 +33,12 @@ test("差を 4 つの種類に分ける: 世界にだけある物、こちらに
 test("答えの形に合わない物は、直さずに訳を付けて返す", () => {
   const result = diff(world, ours, {
     pairs: [
-      { ours: "o1", world: "zz", why: "" },
-      { ours: "o2", world: "b", why: "" },
+      { held: "o1", base: "zz", why: "" },
+      { held: "o2", base: "b", why: "" },
     ],
     alone: [
-      { ours: "o2", alternative: "", sources: [], condition: "", check: "" },
-      { ours: "o3", alternative: "", sources: ["c/none"], condition: "", check: "" },
+      { held: "o2", alternative: "", sources: [], condition: "", check: "" },
+      { held: "o3", alternative: "", sources: ["c/none"], condition: "", check: "" },
     ],
   });
   expect(result.invalid.map((i) => i.why)).toEqual([
