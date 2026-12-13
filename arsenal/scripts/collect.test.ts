@@ -1,7 +1,7 @@
 // 差分を集めるスクリプト（collect.ts）のテスト。テストはスクリプトの隣に置き、展開でスクリプトと一緒に写る（方式設計書の「置き場と依存の向き」）。
 // ワークフローのフィクスチャは、ほとんどがこのスクリプトのノードを差し替える。実際に動かすのは、変更が無いと失敗する例だけで、ここの処理の中身はこのテストが確かめる。
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -44,6 +44,30 @@ test("commit した変更、commit していない変更、追跡していない
   const text = diff();
   expect(text).toStartWith("This file is the change, as a unified diff.\n");
   for (const line of ["+committed", "+uncommitted", "+new line"]) expect(text).toContain(line);
+});
+
+test("書き換えた、消した、名前を変えたファイルの分かれた所の版が、前の版のフォルダに根からと同じパスで入り、足したファイルと前の回のファイルは入らない。頭に、その場所が書いてある", () => {
+  mkdirSync(join(repo, "docs"));
+  write("docs/rules.md", "rule\n");
+  write("gone.txt", "gone\n");
+  write("old.txt", "old\n");
+  write("stale.txt", "stale\n");
+  git("add", "-A");
+  git("commit", "-qm", "base files");
+  git("branch", "-qf", "main");
+  write("docs/rules.md", "relaxed rule\n");
+  git("rm", "-q", "gone.txt");
+  git("mv", "old.txt", "renamed.txt");
+  write("added.md", "added\n");
+  const before = join(work, "collect", "before");
+  mkdirSync(before, { recursive: true });
+  writeFileSync(join(before, "stale.txt"), "from an earlier round\n");
+  const text = diff();
+  expect(text).toContain(`Each file the change modifies or deletes is under ${before}`);
+  expect(readFileSync(join(before, "docs/rules.md"), "utf8")).toBe("rule\n");
+  expect(readFileSync(join(before, "gone.txt"), "utf8")).toBe("gone\n");
+  expect(readFileSync(join(before, "old.txt"), "utf8")).toBe("old\n");
+  for (const file of ["renamed.txt", "added.md", "stale.txt", "a.txt"]) expect(existsSync(join(before, file))).toBe(false);
 });
 
 test("差分は、分かれた所からの物で、分かれた後にベースブランチへ入った変更は入らない", () => {
