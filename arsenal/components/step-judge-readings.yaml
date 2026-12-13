@@ -1,6 +1,6 @@
 # ステップ「読み取りを決まりに照らす」。AI に向けて書かれた文から、その文の外について読み取れた事を受け取り、対象のリポジトリの決まりに照らして、反する物を目の形で返す。
 # 読み取る役とは別の会話にする。読み取る役に決まりとリポジトリを見せると、文に書かれていない事を外から補って読むため（開発ルールの「ステップを分ける理由は 5 つに限る」の 5）。ここは、決まりと文を読むツールを持つ。
-# 決まりの探し方は、照らす手順の部品が持つ。決まりを読む手順の部品（instructions/read-rules）は並べない。その部品は、変更を書いたファイルの頭の形を知っていて、変更を受け取らないここでは当たらないため。
+# 照らす決まりは、役の部品が言う。決まりを読む手順の部品（instructions/read-rules）は並べない。その部品は、変更を書いたファイルの頭の形を知っていて、変更を受け取らないここでは当たらないため。
 name: step-judge-readings
 description: One step that takes what texts written for an AI let a reader tell about their outside, and returns, in the lens shape, those that break the repository's own rules. Reads only; changes no file.
 inputs:
@@ -12,7 +12,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/reading-judge]
-      prompt: [instructions/judge-readings]
+      prompt: [knowledge/agent-context/prompt-outside]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

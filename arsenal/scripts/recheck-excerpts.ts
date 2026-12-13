@@ -1,7 +1,7 @@
 // 抜き書き（INPUTS_FOUND の classes[].excerpts）を、同じ URL から機械が取り直した本文で照合し、抜き書きごとの状態（kept、dropped、unchecked と訳）を返す。
 // 渡された字は、取得の道具が要約した物でありうるので、原文の記録にならない。照合は、ここで取り直した本文だけで行う（取り直しは pageText、照合の形は normalize）。
-// 落とす物: 網に出してよい URL でない、20 字より短い、取り直せない（網に届かない、転送が 5 回を超える）、答えが 2xx でない、正規化した本文に字のまま無い。
-// 種類ごとに 6 つを超えた物は照合しない（unchecked）。同じ URL（# と末尾の / の違いは同じ）は 1 度だけ取る。照合は check、種類ごとの全部は recheck（取り直しの関数を引数で受け取る）。
+// 落とす物: 網に出してよい URL でない、MIN_CHARS 字より短い、取り直せない（網に届かない、転送が 5 回を超える）、答えが 2xx でない、正規化した本文に字のまま無い。
+// 種類ごとに MAX_PER_CLASS を超えた物は照合しない（unchecked）。上限の数の正本は、この 2 つの値である。同じ URL（# と末尾の / の違いは同じ）は 1 度だけ取る。照合は check、種類ごとの全部は recheck（取り直しの関数を引数で受け取る）。
 // safeUrl: 網に出してよい URL か。https で、host が点を持つ名（IP の字、localhost、点の無い社内の名は不可）で、利用者名と合言葉を持たない物だけ。名前を引いた先の IP は確かめないので、社内の網の名前を名指された URL は止めない。
 // normalize: 本文と抜き書きを、比べる形にする。HTML の札（script、style、noscript、注釈は中身ごと）を外し、文字の参照を戻し、NFKC にそろえ、飾りの引用符と線をそろえ、
 //   Markdown のリンクの形と飾りの字を外し、空白を詰め、小文字にする。取得の道具が見せた字と、取り直した本文の書き方の違いで、字のままの抜き書きを落とさないため。
@@ -73,10 +73,12 @@ type Page = (url: string) => Promise<{ code: number; body: string }>;
 function fail(why: string): never {
   throw new Error(`recheck-excerpts: ${why}`);
 }
+export const MIN_CHARS = 20;
+export const MAX_PER_CLASS = 6;
 const UNSEEN = "the excerpt is not in the text the script fetched (a paraphrase, or text the script cannot see, such as a page drawn by its own scripts or a PDF)";
 export async function check(x: Excerpt, page: Page): Promise<Status> {
   const dropped = (why: string): Status => ({ state: "dropped", why });
-  if (normalize(x.excerpt).length < 20) return dropped("the excerpt is shorter than 20 characters once markup and spacing are taken out");
+  if (normalize(x.excerpt).length < MIN_CHARS) return dropped(`the excerpt is shorter than ${MIN_CHARS} characters once markup and spacing are taken out`);
   if (!safeUrl(x.url)) return dropped("not a URL the machine may fetch (https on a public host name only)");
   const got = await page(x.url).catch((e: unknown) => `cannot fetch it again (${String(e).slice(0, 200)})`);
   if (typeof got === "string") return dropped(got);
@@ -91,8 +93,8 @@ export async function recheck(classes: { id: string; excerpts: Excerpt[] }[], fe
     if (!pages.has(key)) pages.set(key, fetchPage(url));
     return pages.get(key) as ReturnType<Page>;
   };
-  const over: Status = { state: "unchecked", why: "over the cap of 6 excerpts" };
-  const items = classes.flatMap((c) => c.excerpts.map(async (x, i) => [`${c.id}/${x.id}`, i < 6 ? await check(x, page) : over] as const));
+  const over: Status = { state: "unchecked", why: `over the cap of ${MAX_PER_CLASS} excerpts` };
+  const items = classes.flatMap((c) => c.excerpts.map(async (x, i) => [`${c.id}/${x.id}`, i < MAX_PER_CLASS ? await check(x, page) : over] as const));
   return Object.fromEntries(await Promise.all(items));
 }
 

@@ -12,7 +12,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/cold-reader]
-      prompt: [instructions/cold-read]
+      prompt: [knowledge/agent-context/prompt-outside]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -44,7 +44,7 @@ nodes:
               path: { type: string, description: "The path in the heading of the text." }
               readings:
                 type: array
-                description: "One entry for each thing the text lets a reader tell about its outside. An empty array when it lets the reader tell nothing."
+                description: "One entry for each thing about the text's outside (the stages or mechanisms around it, how its input reaches its reader) that a reader who knows nothing else can tell from the text alone. An empty array when it lets the reader tell nothing."
                 items:
                   type: object
                   properties:

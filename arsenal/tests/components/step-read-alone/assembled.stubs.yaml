@@ -1,9 +1,9 @@
-# 組み立てのコードを実際に動かし、役と手順の部品の文が AI のノードのプロンプトに届く。見出しの確かめは、手順で代表させる。AI のノードだけを差し替える。
+# 組み立てのコードを実際に動かし、役と知識の部品の文が AI のノードのプロンプトに届く。見出しの確かめは、知識で代表させる。AI のノードだけを差し替える。
 run: { texts: [{ path: stub.md, readings: [] }] }
 fixture:
   expect: completed
   reached: [assemble, run]
   inputs: { input: "stub input" }
   resolved-text-contains:
-    run: "# 文だけから外を読み取る手順\n\n文ごとに"
+    run: "# 指示の文から読める、文の外\n\nAI に向けて"
 exec-code: true
