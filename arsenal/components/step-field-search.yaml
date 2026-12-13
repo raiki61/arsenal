@@ -13,7 +13,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/scout]
-      prompt: [policies/outside-query, knowledge/viewpoint-system, knowledge/viewpoint-engineer-work, instructions/field-search]
+      prompt: [policies/outside-query, knowledge/field/viewpoint-system, knowledge/field/viewpoint-engineer-work, knowledge/field/source-discovery]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -36,7 +36,7 @@ nodes:
       properties:
         candidates:
           type: array
-          description: "Every candidate source, each URL once."
+          description: "Every page a search result showed that may tell of the cut of the field by the named viewpoint, each URL once. Only pages that a search result showed; not pages known otherwise."
           items:
             type: object
             properties:

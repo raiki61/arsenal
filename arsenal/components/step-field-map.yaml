@@ -2,7 +2,7 @@
 # 観点は知識の部品で、全部の観点をここに並べ、入力の名前で AI が 1 つを選ぶ。部品を入力で選んで並べる形は採らない（組み立てのコードに条件分岐を置かない。方式設計書の「決めたこと」の 3）。使わない観点も毎回渡るので、観点が増えて文の長さで困ったら、観点ごとのステップに分けて、ワークフローの when: で選ぶ形を比べる。
 # 観点が決めるのは、何を 1 つの項目にするかと、行の決め方だけで、列（誰が作るか）は全部の観点で同じにする。列は、後ろのスクリプトが出どころの種類から決める軸なので、観点ごとに列を替えると、観点ごとの決め方のコードが要る。
 # web のツールを持つ。受け取るのは分野の 1 文だけで、読むツールを持たないので、リポジトリも差分も読めない（決めた訳は方式設計書の「設計の考え方」の柱の下の小さな決まりの、外へ問い合わせるツールの項）。
-# 項目が誰に作られているか（区分）は、この AI に書かせず、抜き書きごとの出どころの種類（kind）を必須の欄にして返させ、後ろのスクリプトが種類から決める（方式設計書の「設計の考え方」の 3。手順の文で頼むと、区分を見た目で付けうる）。そのため、手順の部品には区分を書かず、出どころの種類の見分け方だけを書く。
+# 項目が誰に作られているか（区分）は、この AI に書かせず、抜き書きごとの出どころの種類（kind）を必須の欄にして返させ、後ろのスクリプトが種類から決める（方式設計書の「設計の考え方」の 3。文で頼むと、区分を見た目で付けうる）。そのため、知識の部品（knowledge/field/who-builds）には区分を書かず、書き手の種類の見分け方だけを書く。
 # 探す手順（何に分けて、いくつのサブエージェントで探すか）は固定せず、AI に任せる。固定するのは返す形と、後ろの取り直しと日付だけにする（モデルを替えても変わらない所。オーナーの判断、issue #168）。
 name: step-field-map
 description: One step that cuts a field by a named viewpoint, reads candidate sources (and other pages it fetches) for the rows and the items of that cut, and returns for every item verbatim excerpts, each with the kind of source it comes from. Has web fetch and subagents (Agent) only; cannot search or read the repository.
@@ -19,7 +19,16 @@ nodes:
     with:
       system: [personas/mapper]
       # 出どころの方針（policies/primary-sources）は並べない。ブログを出どころにしないとするが、各社が自前で作る所は、各社の技術ブログと事例にだけ出るため。何を出どころにするかは、手順と出力の形の kind が決める。
-      prompt: [policies/outside-query, policies/excerpts, knowledge/viewpoint-system, knowledge/viewpoint-engineer-work, runtime-notes/call-web-tools, instructions/field-map]
+      prompt:
+        [
+          policies/outside-query,
+          policies/excerpts,
+          knowledge/field/viewpoint-system,
+          knowledge/field/viewpoint-engineer-work,
+          knowledge/field/who-builds,
+          knowledge/field/item-links,
+          runtime-notes/call-web-tools,
+        ]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -46,7 +55,7 @@ nodes:
         scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line." }
         rows:
           type: array
-          description: "The rows of the cut, in the order the viewpoint sets."
+          description: "The rows of the cut of the field by the named viewpoint, set before the items, in the order the viewpoint sets."
           items:
             type: object
             properties:
@@ -55,7 +64,7 @@ nodes:
             required: [id, name]
         items:
           type: array
-          description: "One entry per item of the cut, each in one row."
+          description: "One entry per item of the cut, each in one row. Read the candidate sources first; pages not among them may be fetched after. How to split the work among subagents is up to you."
           items:
             type: object
             properties:
@@ -70,7 +79,7 @@ nodes:
                 { type: string, pattern: "^[^\\n]*$", description: "When a product needs this item (for example, after its users grow), in one English line; empty when the sources set no condition." }
               excerpts: &excerpts
                 type: array
-                description: "Excerpts copied word for word from pages fetched with the fetch tool."
+                description: "Excerpts copied word for word from pages fetched with the fetch tool, up to the cap on excerpts given per item, each at least the given number of characters."
                 items:
                   type: object
                   properties:

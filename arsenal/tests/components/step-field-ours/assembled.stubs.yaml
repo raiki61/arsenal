@@ -5,5 +5,5 @@ fixture:
   reached: [assemble, run]
   inputs: { input: "stub input" }
   resolved-text-contains:
-    run: "# 書いてある仕組みを断面に組む手順"
+    run: "# 書かれた仕組みを断面に組むときの、書かれていない前提の見分け方"
 exec-code: true

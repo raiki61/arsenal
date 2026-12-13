@@ -17,7 +17,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/matcher]
-      prompt: [instructions/pair-cuts]
+      prompt: [knowledge/field/pairing]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -40,7 +40,7 @@ nodes:
       properties:
         pairs:
           type: array
-          description: "Every pair of an item of the held cut and an item of the base cut that are the same thing."
+          description: "Every pair of an item of the held cut and an item of the base cut that are the same thing, after reading both cut files with the read tool, the held cut read as the answer given about its assumptions says."
           items:
             type: object
             properties:

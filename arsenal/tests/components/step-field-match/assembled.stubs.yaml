@@ -5,5 +5,5 @@ fixture:
   reached: [assemble, run]
   inputs: { input: "stub input" }
   resolved-text-contains:
-    run: "# 2 つの断面に対応を付ける手順"
+    run: "# 2 つの断面の項目が同じ物かの見分け方と、片方にだけある項目の問い方"
 exec-code: true
