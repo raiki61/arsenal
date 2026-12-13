@@ -12,7 +12,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/cold-reader]
-      prompt: [instructions/read-alone]
+      prompt: [instructions/cold-read]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
