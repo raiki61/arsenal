@@ -1,9 +1,9 @@
-# 部品の文が AI のノードのプロンプトに届く。
+# 組み立てのコードを実際に動かし、部品の文が AI のノードのプロンプトに届く。見出しの確かめは、このステップにだけ並ぶ部品（flows/step-merge-findings）で代表させる（ほかのステップと並びを取り違えても通らないため）。AI のノードだけを差し替える。
 run: { groups: [] }
 fixture:
   expect: completed
   reached: [assemble, run]
   inputs: { input: '{"findings":[]}' }
   resolved-text-contains:
-    run: "# 同じ問題の指摘"
+    run: "# 束ねる流れ"
 exec-code: true

@@ -1,4 +1,4 @@
-# 組み立てのコードを実際に動かし、部品（知識、方針）の文が AI のノードのプロンプトに届く。見出しの確かめは、先頭の知識と、続きの問いの根の知識で代表させる。AI のノードだけを差し替える。入力が届くことは、ワークフローのフィクスチャで確かめる。
+# 組み立てのコードを実際に動かし、部品の文が AI のノードのプロンプトに届く。見出しの確かめは、このステップにだけ並ぶ部品（flows/step-judge）で代表させる（ほかのステップと並びを取り違えても通らないため）。続きの問いは、そのステップにだけ並ぶ flows/step-judge-followup の見出しで確かめる。AI のノードだけを差し替える。
 run: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
 followup: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
 fixture:
@@ -6,6 +6,6 @@ fixture:
   reached: [assemble, run, followup]
   inputs: { input: "stub input: /artifacts/collect/change.diff" }
   resolved-text-contains:
-    run: "# 判定に使う言葉"
-    followup: "# 判定を 1 段上から見る: 根"
+    run: "# 判定の流れ"
+    followup: "# 根まで束ね直す流れ"
 exec-code: true

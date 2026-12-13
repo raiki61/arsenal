@@ -53,7 +53,7 @@
 
   <rect class="card" x="24" y="324" width="512" height="76" rx="14"/>
   <path d="M38 324H522" stroke="#2563eb" stroke-width="4" stroke-linecap="round"/>
-  <text class="eye" x="40" y="352">MATERIALS</text>
+  <text class="eye" x="40" y="352">PROMPTS</text>
   <rect class="chip" x="200" y="339" width="94" height="20" rx="6"/><text class="path" x="208" y="353">prompts/</text>
   <text class="h" x="40" y="380">部品</text>
   <text class="b" x="90" y="380">AI に渡す文。普通の Markdown</text>

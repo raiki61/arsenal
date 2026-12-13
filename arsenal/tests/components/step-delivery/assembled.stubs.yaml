@@ -1,9 +1,9 @@
-# 組み立てのコードを実際に動かし、部品（当たる物の知識、見るときの方針、照らす決まりの知識、観点の知識）の文が AI のノードのプロンプトに届く。見出しの確かめは、この目の観点の知識で代表させる。AI のノードだけを差し替える。
+# 組み立てのコードを実際に動かし、部品の文が AI のノードのプロンプトに届く。見出しの確かめは、このステップにだけ並ぶ部品（flows/step-delivery）で代表させる（ほかのステップと並びを取り違えても通らないため）。AI のノードだけを差し替える。
 run: { status: done, reason: "", scope: "stub scope", findings: [] }
 fixture:
   expect: completed
   reached: [assemble, run]
   inputs: { input: "stub input: /artifacts/collect/change.diff" }
   resolved-text-contains:
-    run: "\n# 確かめ方と届け方の判断が安全か\n"
+    run: "# 確かめ方と届け方の目の流れ"
 exec-code: true

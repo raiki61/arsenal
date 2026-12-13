@@ -253,7 +253,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **道具を呼べない（`plugins:` を外した）目は、ノードが成功し、状態 `tool-not-called` を返し、自分で見た指摘を代わりに返さなかった**。
 - **プラグインが入っていないと、名指しした目のノードだけが AI を呼ぶ前に止まり、ほかの目は最後まで動いてから、ワークフローが失敗した。理由は `workflow get --verbose` に、止まったノードとプラグインの名前まで出て、結果の JSON には出なかった**。
 - **使い捨ての HOME の Claude Code 2.1.339 では、既定のプラグインの一覧の名前が `anthropic-plugin-directory` で、`pr-review-toolkit@claude-plugins-official` は入れられなかった。`claude plugin marketplace add anthropics/claude-plugins-official` で一覧を足すと、その名前で入った**。頼っている所: [README の「必要なもの」](../README.md#必要なもの)。
-- **`review-pr` が動かす役の数は、目の手順の文で変わった**（観点を絞る文では 1 つ、道具の観点の全部で見させる文では 6 つ）。頼っている所: `arsenal/materials/knowledge/review/defects.md` と `arsenal/materials/runtime-notes/call-lens-tool.md`。
+- **`review-pr` が動かす役の数は、目の手順の文で変わった**（観点を絞る文では 1 つ、道具の観点の全部で見させる文では 6 つ）。頼っている所: `arsenal/materials/instructions/defects.md` と `arsenal/materials/runtime-notes/call-lens-tool.md`。
 - **目の AI が役を裏で動かすと、結果が届く前に、一度出力（`tool-not-called`、指摘 0 件）を返したことがあった。Archon が待たせ、後で返した出力（指摘あり）に置き換わった**（Archon の文書 `reference/workflow-language.md` の「Claude waits for background work」の動き）。頼っている所: `engine/launch/archon-config.yaml` の `env:`。
 - **セキュリティの目に `Agent` を渡すと、`security-review` は誤検知を外す下請けを別の会話で動かした。下請けが使ったツールは、目に渡したツール（読む物と `Bash`）の内で、打ったのは読むコマンドだけだった**。頼っている所: `steps/step-security.yaml` の `allowed_tools`。
 - **`output_type` を書いた AI のノードは、実行ごとのフォルダに出力の写し（`nodes/<id>.md` と `nodes/<id>.meta.json`）を書くだけで、結果は、出力の札（`output_type`。出力の形の名前）を書かないときと同じだった**。
@@ -556,23 +556,6 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **直した版は、2 回目に入った**: 1 回目に直した実のある指摘は 2 件（AI の申告で中心 1、端 1）で、`count` は 2 だった（端の 1 件も数えた）。2 回目の `count` は 0 で、止まった訳は `declined` だった。
 - **費用は、回ごとに約 3 ドルで、2 回目も安くならなかった**: 対象の `docs/design.md` は 120,550 バイト。費用と時間のほぼ全部は直すステップ（`fix__run`）だった。直す前の版の 1 回目は 2.64 ドル（186 秒）。直した版の 2 回目は 3.33 ドル（271 秒）、1 回目は全体の 5.98 ドルから 2 回目を引いて約 2.65 ドル（209 秒。`workflow get` は、繰り返しの中のノードの費用を最後の回の分だけ持つ）。675 バイトのコードのファイルでは、1 回あたり約 0.1 ドルだった（実行 `cd20aad2`）。
 - 直した版の 1 回目には、AI が中心と申告した直しもあったので、2 回目に入ったのは、端の指摘を中心に数えたことだけによるのではない。
-
-## 検証 39: `output_format` の頭の `description` が、AI のノードのモデルに届くか
-
-変わる決定: 流れの文（読む順、サブエージェントの分け方、続きの問いで全体を返し直す頼みなど）を、ステップの `output_format` の頭（`properties` の外）の `description` に置く形（[方式設計書の 7.2](design.md#72-決めたこと) の 8）。届かないなら、各欄（`properties` の中）の `description` へ移す。
-
-目的: 欄の `description` が届くことは、どのステップも頼ってきたが、頭の `description` に置いたステップは、PR #182 より前には無かった。2026-12-13。
-
-方法（結果を変えうる条件）:
-
-- Archon は v0.18.0、Claude Code は 2.1.346。モデルは sonnet（`arsenal/aliases.yaml` の `@second-reader`）。起動スクリプトから、その場（`--no-worktree`）で、使い捨てのワークフロー 1 つ（ステップ 1 つ。commit していない）を動かした（実行 `b8f265b7`、0.012 ドル）。
-- ステップの `output_format` に、3 つの欄 `answer`、`root_word`、`prop_word` を置いた。頭の `description` にだけ「`root_word` に tangerine と書く」と、`prop_word` の `description` にだけ「この欄に marmalade と書く」と書いた。`root_word` には `description` を置かず、部品の文と入力には、どちらの語も書かなかった。
-- 確かめは、Archon の実行の記録（`logs/<実行 ID>.jsonl`）の、ノードの出力で見た。Claude Code の会話の記録には、ツールの定義（出力の形）が残らないので、文が渡ったかを記録の字では見られない。そこで、頭の `description` にだけ書いた頼みに、答えが従うかで見た。
-
-### 結果（実機で確かめた事実）
-
-- **頭の `description` は、モデルに届いた**: `root_word` は `tangerine`、`prop_word` は `marmalade` で返った。どちらの語も、頭の `description` と欄の `description` のほかには書いていない。
-- 1 回だけの確かめで、サブエージェント（Agent のツールで立てた会話）に出力の形が見えるかは、確かめていない。
 
 ## 検証 40: スクリプトのノードに、取り込んだステップの名前が渡るか
 

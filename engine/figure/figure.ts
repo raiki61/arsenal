@@ -67,7 +67,7 @@ const LOOP = ["until_bash", "until", "max_iterations", "on_exhausted", "fresh_co
 const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools", "skills", "plugins", "systemPrompt", "prompt", "output_type", "output_format"]);
 
 // ---- カードの色と中身 ----
-// 部品の種類の色。tint は札と範囲の薄い地の元の色、deep はその地の上で読める字の色。SVG の札も、開いた文の札も、ここから引く。
+// 部品の置き場（1 段目のフォルダ）ごとの色。tint は札と範囲の薄い地の元の色、deep はその地の上で読める字の色。SVG の札も、開いた文の札も、ここから引く。
 const COLOR: Record<(typeof KINDS)[number], { tint: string; deep: string }> = {
   core: { tint: "#0ea5e9", deep: "#0369a1" },
   adapters: { tint: "#8b5cf6", deep: "#6d28d9" },
