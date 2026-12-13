@@ -1,6 +1,7 @@
 # こちらの物を渡すと、こちらの断面を組む段に観点とこちらの物が届き、書かれていなかった前提があれば人に聞く段で止まり、
 # 答えが、世界の断面とこちらの断面のパスと一緒に、対応を付ける段に届き、差を決める段と結果をまとめる段を通って完了する。
 # 地図を組む段と結果をまとめる段は、網に出るかファイルが無いので差し替える。根拠の確かめ、答えの字、差の決め方は、スクリプトのテストが確かめる。
+limits: { count: 3, chars: 10 }
 scout__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 scout__run: { candidates: [{ url: "https://example.org/doc", query: "stub query", about: "stub page" }] }
 draw__assemble: { system: "stub persona", prompt: "stub assembled prompt" }

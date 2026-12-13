@@ -2,7 +2,7 @@
 // 例外は、検査そのものが調べられない場合の報告（調べる場所が git の管理下にない、ファイルを読めない）で、
 // これは定義ではないので、末尾の check と、check が呼ぶ関数に直接書いてある。
 // 使い方: bun engine/lint/rules.ts（どこから実行しても、このリポジトリのルートを調べる）。手元では bun run --cwd dev check が呼ぶ。
-// 読むのは、tests/ を除く置き場（arsenal/）と、engine/ である。置き場のフォルダの名前は、展開（engine/expand/expand.ts の ARSENAL と PLACE）から引く。
+// 読むのは、tests/ を除く置き場（arsenal/）と、engine/ である。tests/ からは、試しの答えの語（下の「部品の写しと、試しの答えの語」）だけを読む。置き場のフォルダの名前は、展開（engine/expand/expand.ts の ARSENAL と PLACE）から引く。
 // ここのステップの型（stepForm）を読むのは、ひな形（engine/scaffold/new-step.ts）だけである。
 //
 // 定義に書くこと（理由は docs/rules.md の「検査の書き方」）
@@ -342,6 +342,73 @@ const naming = (dir: string, kinds: Kind[]): Rule => ({
   added: "2026-12-09",
 });
 
+// ---- 部品の写しと、試しの答えの語 ----
+// 部品の文は、コメントを除いて「。」と改行で区切り、行の頭の印（箇条の - と番号、見出しの #）を除いて比べる。
+// jscpd などの写しの道具は、語の切れ目を空白で決めるので、空白の無い日本語の文の写しを拾えない（issue #177 で、部品のフォルダにかけて 0 件だった）。
+// 22 字は、2026-12-13 の main の部品で測った値。21 字以下で同じ文になるのは、役の部品が自分の道具の範囲を言う決まり文句
+// （「渡された文が、あなたに渡る物のすべてである」〔21 字〕、「読むだけで、ファイルは書き換えない」〔17 字〕など）で、写した決まりではない。
+// 見直す時: 22 字以上の決まり文句が当たったとき、または、21 字以下の写しがレビューで見つかったとき。
+const SENTENCE = 22;
+// Markdown のコメント（<!-- … -->）は、AI に渡らない（組み立ての仕様の「部品」）。出所の書き置きは同じ文献を何度も指すので、比べない。
+const sentencesOf = (text: string) =>
+  text
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .split(/[。\n]/)
+    .map((line) => line.replace(/^\s*(?:[-*]|\d+\.|#+)\s+/, "").trim())
+    .filter((line) => line.length >= SENTENCE);
+const inMaterials = (file: string) => file.startsWith(`${inPlace(PLACE.material)}/`);
+// 2 つ以上の部品に出る文を、語にする。
+const copiedSentences = (files: string[], read: Read) => {
+  const owners = new Map<string, Set<string>>();
+  for (const file of files.filter(inMaterials)) {
+    for (const sentence of sentencesOf(read(file) ?? "")) owners.set(sentence, (owners.get(sentence) ?? new Set()).add(file));
+  }
+  const words = [...owners].flatMap(([sentence, where]) => (where.size > 1 ? [literal(sentence)] : [])).sort((a, b) => b.length - a.length);
+  return words.length === 0 ? undefined : new RegExp(words.join("|"));
+};
+// 試しは、答えが分かっている入力でワークフローを動かす確かめで、arsenal/tests/ の下の <試しの名前>.trial.yaml に置く（検証記録の頭の、arsenal 自身の振る舞いの置き場）。
+// 検査が読むのは、最上位の answers:（部品に出てはいけない答えの語の並び）だけである。ほかのキーは見ない。
+const TRIAL = new RegExp(`^${ARSENAL}/tests/.+\\.trial\\.yaml$`);
+const trialAnswers = (files: string[], read: Read) => {
+  const words = files
+    .filter((file) => TRIAL.test(file))
+    .flatMap((file) => {
+      const doc: unknown = Bun.YAML.parse(read(file) ?? "");
+      const answers = isObj(doc) ? doc.answers : undefined;
+      // 形が違うときに空の並びとして通すと、黙って語を見なくなる。
+      if (!Array.isArray(answers) || answers.length === 0 || !answers.every((word) => typeof word === "string" && word !== ""))
+        throw new Error(`${file} に、answers: の語の並び（空でない文字列）が無い`);
+      return (answers as string[]).map(literal);
+    })
+    .sort((a, b) => b.length - a.length);
+  return words.length === 0 ? undefined : new RegExp(words.join("|"));
+};
+const material = inPlace(PLACE.material);
+const leaks: Rule[] = [
+  {
+    id: "material-not-copied",
+    dir: material,
+    files: /\.md$/,
+    forbid: copiedSentences,
+    message: `${material}/ の ${SENTENCE} 字以上の同じ文（括弧の中）が、2 つ以上の部品にある。理由: 写した文は、片方だけが直されて食い違う（方式設計書の「設計の考え方」の 2）。`,
+    note: "直し方: その文を 1 つの部品にだけ置き、ほかのステップは、その部品を並べて受け取る。同じ会話の続きの問いなら、続きの側から消す。部品ごとに違う中身なら、それぞれの中身を名指して書き分ける。字を少し変えて通さない。",
+    fact: "PR #174 で、抜き書きの決まりの 3 行が 2 つの手順の部品に、観点の選び方の 1 文が 3 つの部品に写されていた。人が読んで見つけ、jscpd では 0 件だった（issue #177）。",
+    premise: "部品の組み立てが、同じ文を 2 か所に置けない形（文の単位で 1 つの正本から引くなど）になったら外せる。",
+    added: "2026-12-13",
+  },
+  {
+    id: "material-not-answer",
+    dir: material,
+    files: /\.md$/,
+    forbid: trialAnswers,
+    message: `${material}/ に、試し（arsenal/tests/ の .trial.yaml）の答えの語（括弧の中）がある。理由: 答えを部品に書くと、試しが確かめる物が無くなり、ほかの入力に効かない文が残る。`,
+    note: "直し方: 部品から答えの語を消し、どの入力にも効く決まりで書く。例が要るなら、どの試しの答えでもない分野の例にする。試しの answers: を消して通さない。",
+    fact: "PR #174 で、ワークフローを確かめる試しの答えの語（ジョブが手で今すぐ動かせるか、決まった時刻にしか動かないか）が、部品の例に入っていた。人が読んで見つけた（issue #177）。",
+    premise: "部品を書く人と AI が、試しの答えを読めない置き方（試しをリポジトリの外に置くなど）にしたら外せる。",
+    added: "2026-12-13",
+  },
+];
+
 export const rules: Rule[] = [
   {
     id: "content-is-not-code",
@@ -389,6 +456,7 @@ export const rules: Rule[] = [
   naming(inPlace("scripts"), ["workflow", "step", "material", "alias"]), // 同じフォルダの部品の取り込み（./a）があるので、スクリプトの名前は見ない
   naming(inPlace(PLACE.material), ["workflow", "step", "script", "alias"]),
   naming(ALIASES, ["workflow", "step", "material", "script"]),
+  ...leaks,
 ];
 
 const countLines = (text: string) => (text === "" ? 0 : text.replace(/\n$/, "").split("\n").length);

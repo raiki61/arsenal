@@ -1,0 +1,13 @@
+# 文を読むスクリプトの出力が見出しを付けて読み取るステップに、読み取りが見出しを付けて照らすステップに入り、照らすステップの出力を返して完了する。
+read-texts: { texts: [{ path: parts/a.md, text: "# a\n" }] }
+read__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+read__run: { texts: [{ path: parts/a.md, readings: [{ excerpt: "# a", outside: "stub reading" }] }] }
+judge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+judge__run: { status: done, reason: "", scope: "stub scope", findings: [{ path: parts/a.md, excerpt: "# a", problem: "stub problem", reason: "stub reason" }] }
+fixture:
+  expect: completed
+  inputs: { paths: parts/a.md }
+  reached: [read-texts, read__assemble, read__run, judge__assemble, judge__run]
+  resolved-text-contains:
+    read__run: "## 文\n[{\"path\":\"parts/a.md\""
+    judge__run: "## 読み取り\n{\"texts\":[{\"path\":\"parts/a.md\""

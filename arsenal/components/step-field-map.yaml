@@ -7,7 +7,10 @@
 name: step-field-map
 description: One step that cuts a field by a named viewpoint, reads candidate sources (and other pages it fetches) for the rows and the items of that cut, and returns for every item verbatim excerpts, each with the kind of source it comes from. Has web fetch and subagents (Agent) only; cannot search or read the repository.
 inputs:
-  input: { description: "The field, in one sentence, the name of the viewpoint, and the candidate sources found by search (URL, query, what the page is), each under a heading." }
+  input:
+    {
+      description: "The field, in one sentence, the name of the viewpoint, the candidate sources found by search (URL, query, what the page is), and the caps on excerpts (how many per item, how many characters at least), each under a heading.",
+    }
 returns: run
 nodes:
   - id: assemble

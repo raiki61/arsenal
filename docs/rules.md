@@ -12,6 +12,19 @@ bun run --cwd dev check
 - 検査が失敗したら、表示された理由と直し方に従って直す。整形の違いだけなら、`bun run --cwd dev fix` で直る（Markdown の表も対象）。検査のほうを変えて通さない。
 - テスト（`bun run --cwd dev test`）は、CI が実行する。手元では、全部を実行しない。複数の作業が同じ端末で並んで動くので、重くなるためである。テストを直したときは、そのファイルだけを実行する（`bun test <ファイル>`）。
 
+部品（`arsenal/materials/`）を足すか直した PR は、出す前に、ワークフロー `read-alone` を、足すか直した部品にかける。部品の文だけを渡された AI が、部品の外（前後の段、入力の渡され方）について読み取れた事のうち、[方式設計書の「設計の考え方」](design.md#3-設計の考え方)の 1 に反する物が返る。返った指摘は、その柱に照らして直すか、反しないと決めた訳を PR の説明に書く。
+
+1. 足した部品は、先に `git add` する（下のコマンドは、git が知っている物だけを拾う）。
+
+2. リポジトリの根で、次を打つ。
+
+   ```sh
+   bun engine/launch/arsenal.ts workflow run read-alone --no-worktree --detach --json \
+     --input paths="$(git diff --name-only --diff-filter=AMR "$(git merge-base origin/main HEAD)" -- arsenal/materials | tr '\n' ' ')"
+   ```
+
+3. 終わりを待ち、結果を取る（打ち方は、[README の「会話を使わずに動かす」](../README.md#会話を使わずに動かす)の 2 と 3）。
+
 設計の全体と背景は、[方式設計書](design.md) にある。この文書のルールは、[方式設計書の「設計の考え方」](design.md#3-設計の考え方)の具体の形である。ルールに無い場面は、そこで判断する。
 
 ## なぜルールが要るか

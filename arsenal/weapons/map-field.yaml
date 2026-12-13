@@ -55,6 +55,12 @@ inputs:
     }
 returns: result
 nodes:
+  - id: limits
+    # 抜き書きの上限を、照合するスクリプトの値から出し、探す段に渡す。上限の数を、部品の文に写さないため（値の正本は excerpt-limits の頭のコメント）。
+    script: excerpt-limits
+    runtime: bun
+    output_format: { type: object, properties: { count: { type: integer }, chars: { type: integer } }, required: [count, chars] }
+
   - id: scout
     include: step-field-search
     with:
@@ -67,7 +73,7 @@ nodes:
 
   - id: draw
     include: step-field-map
-    depends_on: [scout]
+    depends_on: [scout, limits]
     with:
       input: |
         ## 分野
@@ -78,6 +84,12 @@ nodes:
 
         ## 出どころの候補
         $scout.output.candidates
+
+        ## 抜き書きの数の上限
+        $limits.output.count
+
+        ## 抜き書きの字数の下限
+        $limits.output.chars
 
   - id: place
     # 抜き書きを取り直して照合し、残った物から区分を決める（開発ルールの「合否は、AI の外にある基準で判定する」）。
@@ -140,7 +152,7 @@ nodes:
               name: { type: string }
               reasons: { type: array, items: { type: object, properties: { excerpt: { type: string }, state: { type: string }, why: { type: string } }, required: [excerpt, state, why] } }
             required: [id, name, reasons]
-        unchecked: { type: integer, description: "Excerpts over the cap of 6 per item, not checked and not used." }
+        unchecked: { type: integer, description: "Excerpts over the cap per item, not checked and not used." }
         grid:
           type: array
           description: "Every row in order, with the ids and names of its items in every column (product, parts, own, unplaced)."
