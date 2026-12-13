@@ -1,5 +1,5 @@
 # ステップ「判断の種類を見分ける」。変更を読み、変更が判断の種類ごとに、その種類の判断を下しているかと訳を返す。問題は探さない。
-# 種類と、当たるとする物は、知識の部品（種類ごとに 1 本）が持ち、このステップは並べるだけにする。当たる物の書き方を 1 か所にするため（方式設計書の「設計の考え方」の 2）。
+# 種類と、当たるとする物は、観点の部品（種類ごとに 1 本）が持ち、このステップは並べるだけにする。当たる物の書き方を 1 か所にするため（方式設計書の「設計の考え方」の 2）。
 # 足した訳: 判断の種類ごとの観点を、当たらない小さな直しにまで当てると、観点ごとに差分を読み直す費用がかかる（オーナーの頼み）。観点ごとの読み直しの費用が、見分けの費用より小さくなったら外す。
 # ステップを分ける訳: 開発ルールの「ステップを分ける理由は 5 つに限る」の 3。差分を読んで見分ける調べは長く、返す物は種類ごとの真偽と訳 1 文だけである。
 # 当たるか迷ったら、当たるとさせる（output_format の説明）。当たらないとした誤りは、その種類の観点の見落としにつながり、当たるとした誤りより重いため（方式設計書の「設計の考え方」の 3。判定できないときは止める側に倒す）。
@@ -13,8 +13,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/sorter]
-      prompt: [knowledge/design/architecture-decision, knowledge/delivery/delivery-decision, instructions/decision-kinds]
+      system: [adapters/personas/sorter]
+      prompt: [core/design/architecture-decision, core/delivery/delivery-decision, flows/step-decision-kinds]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

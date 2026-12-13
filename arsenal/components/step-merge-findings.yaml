@@ -9,8 +9,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/merger]
-      prompt: [instructions/merge-findings]
+      system: [adapters/personas/merger]
+      prompt: [core/review/same-problem, flows/step-merge-findings]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

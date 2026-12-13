@@ -9,8 +9,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/first-time-user]
-      prompt: [knowledge/review/screen-severity, policies/screen-lens, instructions/screen-review]
+      system: [adapters/personas/first-time-user]
+      prompt: [core/review/screen-severity, core/review/screen-lens, core/review/screen-findings, flows/screen]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

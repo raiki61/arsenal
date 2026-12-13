@@ -54,7 +54,7 @@ function run(items: object[], pairs: object[] = paired) {
   return { code: 0, out, stderr: child.stderr.toString() };
 }
 
-test("違う組を、仕組み、相手、世の中の解き方、問い直し、出どころと一緒に返し、同じと比べる物が無いを数え、返らなかった物を黙って落とさない", () => {
+test("違う組を、仕組み、相手、世の中の解き方、選ばない訳の問い、出どころと一緒に返し、同じと比べる物が無いを数え、返らなかった物を黙って落とさない", () => {
   const { out } = run([item("R1", "differs", "The request does X; nR1 does Y. Choose Y unless Z."), item("R2", "none"), item("R3", "same")]);
   expect(out.differs).toEqual([
     {
@@ -93,7 +93,7 @@ test("違う組を、仕組み、相手、世の中の解き方、問い直し�
   expect([out.purpose, out.purpose_read]).toEqual(["p", false]);
 });
 
-test("答えの無い組、2 つある組、当てはまらない判定、短い問い直しは、直さずに invalid に訳を付けて返し、合う組だけを数える", () => {
+test("答えの無い組、2 つある組、当てはまらない判定、短い選ばない訳の問いは、直さずに invalid に訳を付けて返し、合う組だけを数える", () => {
   const short = run([item("R1", "differs", "short"), item("R2", "none")]).out;
   expect(short.invalid.map((i: { row: string; why: string }) => [i.row, i.why])).toEqual([
     ["R1", "differs without a challenge of 20 characters"],

@@ -1,7 +1,7 @@
 # ステップ「分野の地図を作る」。分野の 1 文を受け取り、分野を成す部品と、その上と下の領域を web で探し、項目ごとに、出どころの種類を付けた抜き書きを返す。
 # web のツールを持つ。受け取るのは分野の 1 文だけで、読むツールを持たないので、リポジトリも差分も読めない（決めた訳は方式設計書の「設計の考え方」の柱の下の小さな決まりの、外へ問い合わせるツールの項）。
-# 項目が誰に作られているか（区分）は、この AI に書かせず、抜き書きごとの出どころの種類（kind）を必須の欄にして返させ、後ろのスクリプトが種類から決める（方式設計書の「設計の考え方」の 3。手順の文で頼むと、区分を見た目で付けうる）。そのため、手順の部品には区分を書かず、出どころの種類の見分け方だけを書く。
-# 探す手順（何に分けて、いくつのサブエージェントで探すか）は固定せず、AI に任せる。固定するのは返す形と、後ろの取り直しと日付だけにする（モデルを替えても変わらない所。オーナーの判断、issue #168）。
+# 項目が誰に作られているか（区分）は、この AI に書かせず、抜き書きごとの出どころの種類（kind）を必須の欄にして返させ、後ろのスクリプトが種類から決める（方式設計書の「設計の考え方」の 3。部品の文で頼むと、区分を見た目で付けうる）。そのため、観点の部品には区分を書かず、出どころの種類の見分け方だけを書く。
+# 探し方（何に分けて、いくつのサブエージェントで探すか）は固定せず、AI に任せる。固定するのは返す形と、後ろの取り直しと日付だけにする（モデルを替えても変わらない所。オーナーの判断、issue #168）。
 name: step-field-map
 description: One step that finds on the web the parts a field is made of, with the domains above and below it, and returns for every item verbatim excerpts, each with the kind of source it comes from. Has web search, web fetch and subagents (Agent) only; cannot read the repository.
 inputs:
@@ -12,9 +12,9 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/mapper]
-      # 出どころの方針（policies/primary-sources）は並べない。ブログを出どころにしないとするが、各社が自前で作る所は、各社の技術ブログと事例にだけ出るため。何を出どころにするかは、手順と出力の形の kind が決める。
-      prompt: [policies/outside-query, policies/excerpts, runtime-notes/call-web-tools, instructions/field-map]
+      system: [adapters/personas/mapper]
+      # 出どころの方針（core/compare/primary-sources）は並べない。ブログを出どころにしないとするが、各社が自前で作る所は、各社の技術ブログと事例にだけ出るため。何を出どころにするかは、観点の部品と出力の形の kind が決める。
+      prompt: [core/agent-security/outside-query, core/compare/excerpts, adapters/runtime-notes/call-web-tools, core/compare/field-map, flows/step-field-map]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

@@ -1,9 +1,9 @@
 // 言い直しの 1 回分（INPUTS_RESTATED）を、機械の照合と、手段の漏れの判定（INPUTS_LEAK）で確かめ、前の回までの結果（INPUTS_PREV。最初の回は空）に重ねて返す。
-// 受け取る物: 依頼の行と対象の名前と手段の語（INPUTS_NAMES）、依存の一覧（INPUTS_DEPS）。問題の重い軽いは、下の problems が決める。
+// 受け取る物: 変更の仕組みと対象の名前と手段の語（INPUTS_NAMES）、依存の一覧（INPUTS_DEPS）。問題の重い軽いは、下の problems が決める。
 // 問題の無い行は、その回の答えで決まり、後の回では差し替えない（clean）。軽い問題だけの行は、直近の答えを残す（soft）。どの回の後でも、その時点の結果を返す:
 //   accepted は、決まった行と、軽い問題だけの答えがどれかの回にあった行（直近のその答えと、残った問題を unchecked に）。missing は、どの回にも重い問題の無い答えが無かった行。done は、全部の行が決まったとき。
 //   違う回で決まった行どうしで、名指した元の行（arises_from）が accepted の中で合わなくなったら、名指しを 0 にし、その訳を unchecked に足す。
-// rejection は、差し戻した訳の全部（前の回の分を含む）である。依頼の行の番号に当たらない答えも、訳にする。
+// rejection は、差し戻した訳の全部（前の回の分を含む）である。変更の仕組みの番号に当たらない答えも、訳にする。
 // 結果の全部（done、round、clean、soft、accepted、missing、rejection）は、実行の入力につれて育つので、ARTIFACTS_DIR/restate/round-<回>.json に書き、パス（path）を返す（訳は run-file.ts）。
 // 出力に残すのは、繰り返しを止めるかを決める done、round、言い直す AI のプロンプトに入れる rejection と、path である。前の回の結果（INPUTS_PREV）も、その path から読む。
 import { identifiers, type MeansWord, meansIn, namesIn } from "./names";

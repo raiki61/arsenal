@@ -4,6 +4,8 @@
 
 Claude Code の会話で「arsenal で、〜して」と頼むと、決まった手順（ワークフロー）で AI が作業し、結果を会話に返す。
 
+貯まる物の芯は、AI に何に目を向けさせるかを書いた観点で、`arsenal/prompts/core/` に置く。動かすモデルと道具に合わせる文は `arsenal/prompts/adapters/` に分けてあり、モデルや道具を替えたら書き直す側である。
+
 ![実行の再生の画面。deep-review を、arsenal 自身の変更に動かした実行を、後から途中まで進めた所。左上に流れの図、左下にステップごとの状態、右に選んだステップの AI に渡った文と発言、下に時間軸](docs/replay.png)
 
 上は、arsenal 自身の変更を `deep-review` でレビューした実行を、終わった後に再生した画面である。どのステップが動いているかが流れの図の上で分かり、右に、そのステップの AI に渡った文と、AI の発言が時刻の順に並ぶ（「[実行を再生する](#実行を再生する)」）。
@@ -197,9 +199,9 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.tmp && mv replay.tmp 
 
 足す作業は、arsenal の clone の中で行い、arsenal への PR にする（プラグインとして入った写しは書き換えない。merge は arsenal のオーナーが決める）。先に [開発ルール](docs/rules.md) を読み、`bun install --cwd dev` を 1 回打つ。すでにあるワークフローとステップを写して直すと早い。書き方の決まりは [組み立ての仕様](docs/specs/prompt-assembly.md) にある。
 
-1. 部品を足す: `arsenal/materials/<種類>/<名前>.md` に Markdown で書く（置き場所、種類、書き方は、[組み立ての仕様の 4 章](docs/specs/prompt-assembly.md#4-部品)）。
+1. 部品を足す: `arsenal/prompts/<core、adapters、flows のどれか>/…/<名前>.md` に Markdown で書く（置き場所、種類、書き方は、[組み立ての仕様の 4 章](docs/specs/prompt-assembly.md#4-部品)）。
    - 部品の中の Markdown のコメント（`<!-- … -->`）は、人のための書き添えで、AI には渡らない。出所や足した訳は、末尾のコメントに書く。
-   - 知識（`knowledge`）の部品は、使うステップが無くても、資産として置いてよい。一覧は作らず、フォルダの中身と 1 行目の見出しで探す。
+   - 観点の部品（`core/`）は、使うステップが無くても、資産として置いてよい。一覧は作らず、フォルダの中身と 1 行目の見出しで探す。
 2. ステップを足す: `bun run --cwd dev new-step step-<名前>` で、ステップとそのフィクスチャのひな形を作り、`TODO` や空の値の所を埋める（埋める所の一覧は、作られたファイルの 1 行目。型は[組み立ての仕様の 2 章](docs/specs/prompt-assembly.md#2-ステップの型)）。
    - `output_format` を埋めたら、フィクスチャの `run:` の値も、その形に直す（直さないと `workflow-test` が失敗する）。
    - 新しいモデルの別名は、`arsenal/aliases.yaml` に足す。`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない（検証 13）。

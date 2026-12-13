@@ -25,7 +25,7 @@ test("欠けている軸を先頭に、省いてよい軸を訳と番号だけ�
   expect(out.tally).toEqual(tally);
 });
 
-test("選んだ考えが無いのに決めた軸、選んだ考えがあるのに決めない軸、訳の無い軸は、直さずに訳を付けて misjudged に返す", () => {
+test("変更の方針が無いのに決めた軸、変更の方針があるのに決めない軸、訳の無い軸は、直さずに訳を付けて misjudged に返す", () => {
   const none = run([axis("a", "lacking", ["d1", "d2"]), axis("b", "unjudged", ["d3"], "")], "  ").out;
   expect(none.stance).toBe("");
   expect(none.misjudged.map((a: { axis: string; problem: string }) => [a.axis, a.problem])).toEqual([["a", "verdict lacking without a way of thinking (unjudged when none is written)"]]);
@@ -53,7 +53,7 @@ test("どの軸にも無い違い、2 回名指された違い、無い違いを
   ]);
 });
 
-test("選んだ考えが渡されていなければ、空と読まずに失敗する", () => {
+test("変更の方針が渡されていなければ、空と読まずに失敗する", () => {
   const r = run([]);
   expect(r.code).not.toBe(0);
   expect(r.stderr).toContain("fold-axes: INPUTS_STANCE is not set.");
