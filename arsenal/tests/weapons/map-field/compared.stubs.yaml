@@ -38,7 +38,7 @@ diff: { path: /work/diff.json, answer: "1. yes, by hand", unstated: [], lacking:
 result: { map: *map, diff: { answer: "1. yes, by hand", unstated: [], lacking: [], ours_only: [], maker: [], removed: [], invalid: [] } }
 fixture:
   expect: completed
-  inputs: { field: "stub field", subject: "stub subject" }
+  inputs: { field: "stub field", viewpoint: system, subject: "stub subject" }
   reached: [ours__run, settle, ask, answer, match__run, diff, result]
   resolved-text-contains:
     ours__run: "## 観点\nsystem\n\n## 渡された物\nstub subject"

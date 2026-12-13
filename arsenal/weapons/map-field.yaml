@@ -38,15 +38,15 @@ description: >-
   every item (row, name, phase, condition, column, excerpts with kind, owner, published date, URL and whether the search found it), the items dropped with why,
   the count of excerpts over the cap that were not checked, how many kept excerpts came from the search and how many from pages the model knew, the ids and names of the items in every row and column, and the path of the file holding the map.
   Pass the field with --input field="<one sentence naming the field>". Write it in general words: it leaves the machine as it is.
-  Pass the viewpoint with --input viewpoint=<system or engineer-work>; the default is system.
+  Pass the viewpoint with --input viewpoint=<system or engineer-work>. It has no default: when the request does not name one, ask the user which way to cut the field before starting.
   To compare our side with the world, pass what our side is with --input subject="<a consultation text, paths relative to the repository root, or the whole repository>":
   a step with read tools only builds our cut by the same viewpoint, without seeing the world's cut; when it needed assumptions that are not written, the run pauses and asks the person;
   then the items are paired, and a script returns the difference in four kinds: what the world has and ours lacks (read by who builds it), what only ours has (as a question with the world's other way, when it holds, and how to check the deciding fact; never judged as not needed), pairs built by another maker, and world items that make our problem go away.
   Run it with --no-worktree.
 inputs:
   field: { description: "One sentence naming the field to map, in general words." }
-  # 既定は、最初に作った観点にする。
-  viewpoint: { default: "system", description: "The name of the viewpoint to cut the field by: system or engineer-work." }
+  # 既定の値を置かない。観点で、地図の何が 1 つの項目になり、どう並ぶかが丸ごと変わるので、決めずに作ると、頼んだ人の欲しい切り方と違う地図に費用を払う。起動の前に、使う人に聞く（オーナーの判断、issue #168）。
+  viewpoint: { description: "The name of the viewpoint to cut the field by: system or engineer-work." }
   # 既定の空は、こちらの物が無い（世界の断面だけを作る）ことを言う。
   subject:
     {
