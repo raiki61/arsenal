@@ -34,7 +34,6 @@ nodes:
     # 行の番号で返させる。文の欄は 1 行に縛る（開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」）。
     output_format:
       type: object
-
       properties:
         classes:
           type: array

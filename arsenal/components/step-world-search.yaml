@@ -49,7 +49,6 @@ nodes:
       $INPUTS.input
     output_format:
       type: object
-
       properties:
         classes:
           type: array

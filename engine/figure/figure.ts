@@ -121,7 +121,7 @@ function materialGroups(step: string, ai: Ai, follow: Ai | undefined, assemble: 
     title: into(key),
     materials: names.map((name) => {
       const [kind = "", ...rest] = name.split("/");
-      if (!(KINDS as readonly string[]).includes(kind)) throw new Error(`${step}: 部品 ${name} の種類（${kind}）が engine/expand/expand.ts の KINDS に無い`);
+      if (!(KINDS as readonly string[]).includes(kind)) throw new Error(`${step}: 部品 ${name} の置き場（${kind}）が engine/expand/expand.ts の KINDS に無い`);
       const known = kind as (typeof KINDS)[number];
       tags.set(name, { label: name, color: COLOR[known].tint, deep: COLOR[known].deep });
       return { label: known, color: COLOR[known].tint, deep: COLOR[known].deep, name: rest.join("/") };
