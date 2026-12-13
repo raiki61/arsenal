@@ -9,8 +9,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/consistency-designer]
-      prompt: [knowledge/review/screen-severity, policies/screen-lens, knowledge/review/screen-findings]
+      system: [adapters/personas/consistency-designer]
+      prompt: [core/review/screen-severity, core/review/screen-lens, core/review/screen-findings]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

@@ -10,8 +10,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/outliner]
-      prompt: [knowledge/compare/request-lines]
+      system: [adapters/personas/outliner]
+      prompt: [core/compare/request-lines]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

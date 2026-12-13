@@ -69,10 +69,8 @@ const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools
 // ---- カードの色と中身 ----
 // 部品の種類の色。tint は札と範囲の薄い地の元の色、deep はその地の上で読める字の色。SVG の札も、開いた文の札も、ここから引く。
 const COLOR: Record<(typeof KINDS)[number], { tint: string; deep: string }> = {
-  personas: { tint: "#8b5cf6", deep: "#6d28d9" },
-  knowledge: { tint: "#0ea5e9", deep: "#0369a1" },
-  policies: { tint: "#10b981", deep: "#047857" },
-  "runtime-notes": { tint: "#64748b", deep: "#475569" },
+  core: { tint: "#0ea5e9", deep: "#0369a1" },
+  adapters: { tint: "#8b5cf6", deep: "#6d28d9" },
 };
 const HEAD = 92; // SVG 版の、頭の見出しの高さ
 // 枠の中の余白（配置の道具の書き方）。top は見出しの分、right は繰り返しの戻る矢印の分を足す。
@@ -188,7 +186,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   };
   return cardOf(face, {
     id: name,
-    html: `<dialog id="${name}">\n${head}\n<section tabindex="-1">\n<p class="legend">Each block's tag on the right names its source: a file in arsenal/materials/, the step YAML or the workflow YAML.<br><mark>$…</mark> is a value filled in at run time.</p>\n${body}\n</section>\n</dialog>`,
+    html: `<dialog id="${name}">\n${head}\n<section tabindex="-1">\n<p class="legend">Each block's tag on the right names its source: a file in arsenal/prompts/, the step YAML or the workflow YAML.<br><mark>$…</mark> is a value filled in at run time.</p>\n${body}\n</section>\n</dialog>`,
   });
 }
 

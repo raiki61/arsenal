@@ -11,8 +11,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/comparer]
-      prompt: [knowledge/compare/layers, knowledge/compare/comparing]
+      system: [adapters/personas/comparer]
+      prompt: [core/compare/layers, core/compare/comparing]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

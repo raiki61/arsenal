@@ -63,7 +63,7 @@
 | `arsenal/components/step-<名前>.yaml`   | `step-<名前>/step-<名前>.yaml`                                                    |
 | `arsenal/tests/weapons/<名前>/`         | `<名前>/fixtures/`                                                                |
 | `arsenal/tests/components/step-<名前>/` | `step-<名前>/fixtures/`                                                           |
-| `arsenal/materials/`                    | `materials/`                                                                      |
+| `arsenal/prompts/`                      | `prompts/`                                                                        |
 | `engine/assemble/`                      | `.shared/scripts/`                                                                |
 | `arsenal/scripts/`                      | `.shared/scripts/`                                                                |
 | （作る）                                | `archon-plugin.json`（パックの入口。`arsenal/weapons/` の全ワークフローを並べる） |

@@ -13,8 +13,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/sorter]
-      prompt: [knowledge/design/architecture-decision, knowledge/delivery/delivery-decision]
+      system: [adapters/personas/sorter]
+      prompt: [core/design/architecture-decision, core/delivery/delivery-decision]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

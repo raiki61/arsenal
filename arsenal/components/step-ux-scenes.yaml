@@ -9,8 +9,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/ux-designer]
-      prompt: [knowledge/testing/ui-scenes]
+      system: [adapters/personas/ux-designer]
+      prompt: [core/testing/ui-scenes]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

@@ -9,8 +9,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/reviewer]
-      prompt: [policies/lens, policies/tool, runtime-notes/call-lens-tool, knowledge/review/type-design]
+      system: [adapters/personas/reviewer]
+      prompt: [adapters/policies/lens, adapters/policies/tool, adapters/runtime-notes/call-lens-tool, core/review/type-design]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

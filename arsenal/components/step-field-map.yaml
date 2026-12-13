@@ -12,9 +12,9 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/mapper]
-      # 出どころの方針（policies/primary-sources）は並べない。ブログを出どころにしないとするが、各社が自前で作る所は、各社の技術ブログと事例にだけ出るため。何を出どころにするかは、知識の部品と出力の形の kind が決める。
-      prompt: [policies/outside-query, policies/excerpts, runtime-notes/call-web-tools, knowledge/field-map]
+      system: [adapters/personas/mapper]
+      # 出どころの方針（core/compare/primary-sources）は並べない。ブログを出どころにしないとするが、各社が自前で作る所は、各社の技術ブログと事例にだけ出るため。何を出どころにするかは、知識の部品と出力の形の kind が決める。
+      prompt: [core/agent-security/outside-query, core/compare/excerpts, adapters/runtime-notes/call-web-tools, core/compare/field-map]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

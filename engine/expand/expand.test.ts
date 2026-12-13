@@ -12,8 +12,8 @@ let parent: string;
 const SOURCE: Record<string, string> = {
   "arsenal/weapons/hello.yaml": "name: hello\n",
   "arsenal/components/step-greet.yaml": "name: step-greet\n",
-  "arsenal/materials/personas/friend.md": "# 友人\n\n$INPUTS.input は変数ではなく文である。\n",
-  "arsenal/materials/knowledge/greet.md": "挨拶する。\n",
+  "arsenal/prompts/adapters/friend.md": "# 友人\n\n$INPUTS.input は変数ではなく文である。\n",
+  "arsenal/prompts/core/greet.md": "挨拶する。\n",
   "engine/assemble/assemble.ts": "export {};\n",
   "arsenal/scripts/hello.ts": "export {};\n",
   "arsenal/aliases.yaml": 'aliases:\n  "@greet": { provider: claude, model: haiku }\n',
@@ -22,8 +22,8 @@ const SOURCE: Record<string, string> = {
   "arsenal/tests/components/step-greet/ok.stubs.yaml": "nodes: { run: {} }\n",
   // エディターや OS が作るファイルは、写らず、止めもしない。
   "arsenal/weapons/.hello.yaml.swp": "x",
-  "arsenal/materials/.DS_Store": "x",
-  "arsenal/materials/personas/friend.md~": "x",
+  "arsenal/prompts/.DS_Store": "x",
+  "arsenal/prompts/adapters/friend.md~": "x",
 };
 
 const put = (root: string, files: Record<string, string>) => {
@@ -65,8 +65,8 @@ test("対応の表どおりに、中身を変えずに写り、入口は arsenal
     "step-greet/step-greet.yaml": SOURCE["arsenal/components/step-greet.yaml"],
     "hello/fixtures/ok.stubs.yaml": SOURCE["arsenal/tests/weapons/hello/ok.stubs.yaml"],
     "step-greet/fixtures/ok.stubs.yaml": SOURCE["arsenal/tests/components/step-greet/ok.stubs.yaml"],
-    "materials/personas/friend.md": SOURCE["arsenal/materials/personas/friend.md"],
-    "materials/knowledge/greet.md": SOURCE["arsenal/materials/knowledge/greet.md"],
+    "prompts/adapters/friend.md": SOURCE["arsenal/prompts/adapters/friend.md"],
+    "prompts/core/greet.md": SOURCE["arsenal/prompts/core/greet.md"],
     ".shared/scripts/assemble.ts": SOURCE["engine/assemble/assemble.ts"],
     ".shared/scripts/hello.ts": SOURCE["arsenal/scripts/hello.ts"],
     // Archon に渡す設定は、別名の後ろに仕組みの設定をつなげて作る（同じキーがあると、後ろが勝つ）。
@@ -81,7 +81,7 @@ test("同じ中身なら同じ展開先を使い、中身を変えると別の�
   // 1 日より前に作った展開先も、使い直せば使った時刻が残り、次の起動の掃除で消えない。
   utimesSync(first, OLD, OLD);
   expect(expand(repo, parent)).toBe(first);
-  put(repo, { "arsenal/materials/knowledge/greet.md": "別の挨拶をする。\n" });
+  put(repo, { "arsenal/prompts/core/greet.md": "別の挨拶をする。\n" });
   const second = expand(repo, parent);
   expect(second).not.toBe(first);
   expect(packs()).toHaveLength(2);
@@ -90,7 +90,7 @@ test("同じ中身なら同じ展開先を使い、中身を変えると別の�
 // Windows には、書けるファイルの大きさの上限（ulimit）が無く、写している途中で止められないので、確かめない。
 test.skipIf(process.platform === "win32")("途中で止まった展開は、展開先として使われない", () => {
   // 大きい部品を写している途中で、書けるファイルの大きさの上限に当てて止める。
-  put(repo, { "arsenal/materials/knowledge/large.md": "x".repeat(4 * 1024 * 1024) });
+  put(repo, { "arsenal/prompts/core/large.md": "x".repeat(4 * 1024 * 1024) });
   const script = `import { expand } from ${JSON.stringify(join(import.meta.dir, "expand.ts"))}; expand(process.argv[1], process.argv[2]);`;
   const killed = Bun.spawnSync(["sh", "-c", `ulimit -f 1024; exec "$0" -e "$1" "$2" "$3"`, process.execPath, script, repo, parent]);
   expect(killed.exitCode).not.toBe(0);
@@ -98,7 +98,7 @@ test.skipIf(process.platform === "win32")("途中で止まった展開は、展�
   expect(packs()).toEqual([]);
   // 次の起動は、出来上がった展開先を作る。
   const out = tree(expand(repo, parent));
-  expect(out["materials/knowledge/large.md"]).toHaveLength(4 * 1024 * 1024);
+  expect(out["prompts/core/large.md"]).toHaveLength(4 * 1024 * 1024);
   expect(packs()).toHaveLength(1);
 });
 

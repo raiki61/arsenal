@@ -15,8 +15,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/pruner]
-      prompt: [policies/lens, knowledge/review/removable]
+      system: [adapters/personas/pruner]
+      prompt: [adapters/policies/lens, core/review/removable]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

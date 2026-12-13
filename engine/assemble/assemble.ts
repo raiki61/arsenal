@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // 部品のフォルダの名前は、展開（engine/expand/expand.ts）が部品を写す先と同じ字。展開先では単独で動くので、読み込まずに字で持つ（合っていることは、展開した形でこのコードを動かすフィクスチャ〔exec-code〕が確かめる）。
-const MATERIALS = "materials";
+const MATERIALS = "prompts";
 // 返す欄。with: の同じ名前の欄に並べた部品を、つないで返す。followup（続きの問い）は、with: に書いたステップにだけ返す（決まりは、組み立ての仕様の「ステップの型」）。
 export const FIELDS = ["system", "prompt", "followup"] as const;
 const OPTIONAL: readonly string[] = ["followup"];

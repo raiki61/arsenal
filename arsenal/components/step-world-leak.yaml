@@ -10,8 +10,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/second-reader]
-      prompt: [knowledge/compare/problem-class]
+      system: [adapters/personas/second-reader]
+      prompt: [core/compare/problem-class]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

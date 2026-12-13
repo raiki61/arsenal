@@ -9,8 +9,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/fixer]
-      prompt: [knowledge/review/finding-weight, policies/tool, knowledge/review/repository-rules, knowledge/review/simplification, knowledge/behavior-preserving-fixes]
+      system: [adapters/personas/fixer]
+      prompt: [core/review/finding-weight, adapters/policies/tool, core/review/repository-rules, core/review/simplification, core/review/behavior-preserving-fixes]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

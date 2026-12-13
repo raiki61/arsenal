@@ -12,9 +12,9 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/weigher]
-      prompt: [knowledge/compare/axes]
-      followup: [knowledge/compare/upper-axes]
+      system: [adapters/personas/weigher]
+      prompt: [core/compare/axes]
+      followup: [core/compare/upper-axes]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string }, followup: { type: string } }

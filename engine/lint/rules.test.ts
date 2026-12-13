@@ -24,7 +24,7 @@ function checkTree(files: Record<string, string>): string[] {
 // 例。file に text を置くと、errors のとおりに報告される。見落としが見つかったら、テストを足さずに、ここに例を足す。
 type Example = { file: string; text: string; errors: string[] };
 const cases: Example[] = [
-  { file: "arsenal/materials/bad.sh", text: "# コード\n", errors: ["arsenal/materials/bad.sh: error[content-is-not-code]"] },
+  { file: "arsenal/prompts/bad.sh", text: "# コード\n", errors: ["arsenal/prompts/bad.sh: error[content-is-not-code]"] },
   { file: "engine/bad.sh", text: "# TypeScript 以外\n", errors: ["engine/bad.sh: error[code-is-typescript]"] },
   { file: "engine/launch/arsenal.test.ts", text: "export {};\n", errors: [] },
   // 通る例（直し方で置いてよいと約束した物）: 再生のページの殻
@@ -52,7 +52,7 @@ nodes:
   - id: build
     script: assemble
     runtime: bun
-    with: { system: [personas/none], prompt: [] }
+    with: { system: [adapters/none], prompt: [] }
     output_format: { type: object, properties: { system: { type: string }, prompt: { type: string } }, required: [system, prompt] }
   - id: run
     depends_on: [assemble]
@@ -70,7 +70,7 @@ nodes:
 `,
     errors: [
       'arsenal/components/step-bad.yaml（nodes.0.id: "assemble" でない（"build"））: error[step-has-the-shape]',
-      "arsenal/components/step-bad.yaml（nodes.0.with.system.0: arsenal/materials/personas/none.md が無い）: error[step-has-the-shape]",
+      "arsenal/components/step-bad.yaml（nodes.0.with.system.0: arsenal/prompts/adapters/none.md が無い）: error[step-has-the-shape]",
       "arsenal/components/step-bad.yaml（nodes.1.context: 無い）: error[step-has-the-shape]",
       "arsenal/components/step-bad.yaml（constructor: 型に無いキー）: error[step-has-the-shape]",
       'arsenal/components/step-bad.yaml（nodes.1.skills: 並びでない（"some-skill"））: error[step-has-the-shape]',
@@ -121,21 +121,21 @@ nodes:
   },
   // PR #174 で写された形: 観点の選び方の 1 文が、段落の中と箇条の中にある。
   {
-    file: "arsenal/materials/knowledge/cut.md",
+    file: "arsenal/prompts/core/cut.md",
     text: "# 手順\n\n分野を切る。観点は、観点の知識のうち、見出しのかっこの中の名前が渡された名前と同じ物を使う。\n",
-    errors: ["arsenal/materials/knowledge/cut.md:3（観点は、観点の知識のうち、見出しのかっこの中の名前が渡された名前と同じ物を使う）: error[material-not-copied]"],
+    errors: ["arsenal/prompts/core/cut.md:3（観点は、観点の知識のうち、見出しのかっこの中の名前が渡された名前と同じ物を使う）: error[material-not-copied]"],
   },
   {
-    file: "arsenal/materials/knowledge/find.md",
+    file: "arsenal/prompts/core/find.md",
     text: "- 観点は、観点の知識のうち、見出しのかっこの中の名前が渡された名前と同じ物を使う。\n",
-    errors: ["arsenal/materials/knowledge/find.md:1（観点は、観点の知識のうち、見出しのかっこの中の名前が渡された名前と同じ物を使う）: error[material-not-copied]"],
+    errors: ["arsenal/prompts/core/find.md:1（観点は、観点の知識のうち、見出しのかっこの中の名前が渡された名前と同じ物を使う）: error[material-not-copied]"],
   },
   // PR #174 で入った形: 試しの答えの語が、部品の例にある。
   { file: "arsenal/tests/weapons/w-env/overnight.trial.yaml", text: "input: 夜またぎの相談\nanswers: [手で今すぐ動かせる]\n", errors: [] },
   {
-    file: "arsenal/materials/knowledge/ours.md",
+    file: "arsenal/prompts/core/ours.md",
     text: "前提を挙げる（例: あるジョブが手で今すぐ動かせるか）。\n",
-    errors: ["arsenal/materials/knowledge/ours.md:1（手で今すぐ動かせる）: error[material-not-answer]"],
+    errors: ["arsenal/prompts/core/ours.md:1（手で今すぐ動かせる）: error[material-not-answer]"],
   },
   { file: "arsenal/output-types.yaml", text: "other: { type: object, properties: { x: { type: string } } }\n", errors: [] },
   { file: "arsenal/components/step-broken.yaml", text: "nodes: [\n", errors: ["arsenal/components/step-broken.yaml: error[cannot-check]"] },
@@ -148,7 +148,7 @@ const trees: Example[][] = [
     {
       file: "arsenal/aliases.yaml",
       text: "aliases: []\n",
-      errors: ["engine: error[cannot-check]", "arsenal/weapons: error[cannot-check]", "arsenal/scripts: error[cannot-check]", "arsenal/materials: error[cannot-check]"],
+      errors: ["engine: error[cannot-check]", "arsenal/weapons: error[cannot-check]", "arsenal/scripts: error[cannot-check]", "arsenal/prompts: error[cannot-check]"],
     },
   ],
 ];

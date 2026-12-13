@@ -11,8 +11,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/cold-reader]
-      prompt: [knowledge/agent-context/prompt-outside]
+      system: [adapters/personas/cold-reader]
+      prompt: [core/agent-context/prompt-outside]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

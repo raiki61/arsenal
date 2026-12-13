@@ -10,8 +10,8 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/restater]
-      prompt: [knowledge/compare/problem-class, knowledge/compare/restating]
+      system: [adapters/personas/restater]
+      prompt: [core/compare/problem-class, core/compare/restating]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
