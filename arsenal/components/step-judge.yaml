@@ -15,9 +15,9 @@ nodes:
     script: assemble
     runtime: bun
     with:
-      system: [personas/judge]
-      prompt: [knowledge/review/judging, policies/judge, instructions/read-rules, instructions/judge]
-      followup: [knowledge/review/many-units, instructions/roots]
+      system: [adapters/personas/judge]
+      prompt: [core/review/judging, core/review/judge, core/review/repository-rules, core/review/finding-trees, flows/rules-before-change, flows/step-judge]
+      followup: [core/review/many-units, core/review/roots, flows/step-judge-followup]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string }, followup: { type: string } }
@@ -47,7 +47,7 @@ nodes:
     # roots は、1 回目は空で返させ、続きの問いで埋めさせる。形は followup と同じ 1 つにする（&judged。違うと followup が run の会話をキャッシュから読めない。検証 29）。
     # strain（苦しい所）と why_many（ユニットが多いか）は、続きの問いで、根を並べた後に埋めさせる。欄の先頭に置くのは、読む人が直しの一覧より先に受け取るため。
     # 足した訳: 判定は、数が多いことを、変更の作りかレビューを疑う合図として返していなかった（オーナーの頼み）。多いかを決まった数で切らないのは、ユニットの数が変更の大きさにつれて増え、数からは疑うべき変更を拾えなかったため。strain を多いかと切り離して毎回返すのは、多いかの線をどこに引いても取りこぼしたため（経緯と実行の記録は PR #93 の本文）。
-    # 部品 knowledge/review/many-units に、大きさごとのユニットの数の目安を置かない。前に置いた幅は、測った時の目の並びが PR #147 で変わり、測り直していないので外した（issue #164）。
+    # 部品 core/review/many-units に、大きさごとのユニットの数の目安を置かない。前に置いた幅は、測った時の目の並びが PR #147 で変わり、測り直していないので外した（issue #164）。
     # 外す条件: strain は、これからの実物で、その 1 行が根と一撃の言い直しにとどまると読む人が判じたら外す。
     output_format: &judged
       type: object
