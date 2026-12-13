@@ -38,12 +38,25 @@ inputs:
     description: "One sentence naming the field to map, in general words."
 returns: place
 nodes:
+  - id: limits
+    # 抜き書きの上限を、照合するスクリプトの値から出し、探す段に渡す。上限の数を、部品の文に写さないため（値の正本は excerpt-limits の頭のコメント）。
+    script: excerpt-limits
+    runtime: bun
+    output_format: { type: object, properties: { count: { type: integer }, chars: { type: integer } }, required: [count, chars] }
+
   - id: draw
     include: step-field-map
+    depends_on: [limits]
     with:
       input: |
         ## 分野
         $INPUTS.field
+
+        ## 抜き書きの数の上限
+        $limits.output.count
+
+        ## 抜き書きの字数の下限
+        $limits.output.chars
 
   - id: place
     # 抜き書きを取り直して照合し、残った物から区分を決める（開発ルールの「合否は、AI の外にある基準で判定する」）。
@@ -95,6 +108,6 @@ nodes:
               name: { type: string }
               reasons: { type: array, items: { type: object, properties: { excerpt: { type: string }, state: { type: string }, why: { type: string } }, required: [excerpt, state, why] } }
             required: [id, name, reasons]
-        unchecked: { type: integer, description: "Excerpts over the cap of 6 per item, not checked and not used." }
+        unchecked: { type: integer, description: "Excerpts over the cap per item, not checked and not used." }
         grid: { type: object, description: "The count of items per region (above, field, below) and column (product, parts, own, unplaced)." }
       required: [path, field, made, scope, items, dropped, unchecked, grid]

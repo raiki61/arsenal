@@ -1,5 +1,7 @@
-# 分野の 1 文が、見出しを付けて地図を作る役の入力に入り、AI のノードに届き、地図を組む段を通って完了する。
+# 分野の 1 文と抜き書きの上限が、見出しを付けて地図を作る役の入力に入り、AI のノードに届き、地図を組む段を通って完了する。
 # 地図を組む段は、網に出て抜き書きを取り直すので差し替える。組み方は、スクリプトのテストが確かめる。
+# 上限は、照合するスクリプトの値と違う値で差し替え、出した値がそのまま渡ることを見る。
+limits: { count: 3, chars: 10 }
 draw__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 draw__run:
   scope: "stub scope"
@@ -22,6 +24,6 @@ place:
 fixture:
   expect: completed
   inputs: { field: "stub field" }
-  reached: [draw__assemble, draw__run, place]
+  reached: [limits, draw__assemble, draw__run, place]
   resolved-text-contains:
-    draw__run: "## 分野\nstub field"
+    draw__run: "## 分野\nstub field\n\n## 抜き書きの数の上限\n3\n\n## 抜き書きの字数の下限\n10"
