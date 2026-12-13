@@ -17,7 +17,7 @@ description: >-
 # 目的を任意にする訳: 変更の無い対象には、PR の説明のような目的の文が無いことが多い。無ければ、対象の根の README.md を目的にする（今ある物の目的は、対象自身の文書から読める）。決めるのはスクリプト pick-purpose で、レビューのワークフローと同じ決め方を使う。
 inputs:
   paths:
-    # 既定は根の 1 つ（リポジトリ全体）。空を「全体」と読ませると、入力の並べ方を目の手順が知ることになる（方式設計書の「設計の考え方」の 1）。
+    # 既定は根の 1 つ（リポジトリ全体）。空を「全体」と読ませると、入力の並べ方を目の部品が知ることになる（方式設計書の「設計の考え方」の 1）。
     default: "."
     description: "Paths to look at, separated by spaces, relative to the repository root. The default . is the whole repository."
   purpose:

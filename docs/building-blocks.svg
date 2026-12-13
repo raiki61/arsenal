@@ -60,7 +60,6 @@
   <rect class="tag" x="318" y="364" width="40" height="24" rx="12"/><text class="m" x="331" y="381">役</text>
   <rect class="tag" x="364" y="364" width="50" height="24" rx="12"/><text class="m" x="376" y="381">知識</text>
   <rect class="tag" x="420" y="364" width="50" height="24" rx="12"/><text class="m" x="432" y="381">方針</text>
-  <rect class="tag" x="476" y="364" width="50" height="24" rx="12"/><text class="m" x="488" y="381">手順</text>
 
   <path class="line" d="M120 134V182"/>
   <rect class="tag" x="130" y="146" width="72" height="22" rx="11"/><text class="m" x="141" y="162">取り込む</text>

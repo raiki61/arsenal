@@ -1,6 +1,6 @@
 # ステップ「読み取りを決まりに照らす」。AI に向けて書かれた文から、その文の外について読み取れた事を受け取り、対象のリポジトリの決まりに照らして、反する物を目の形で返す。
 # 読み取る役とは別の会話にする。読み取る役に決まりとリポジトリを見せると、文に書かれていない事を外から補って読むため（開発ルールの「ステップを分ける理由は 5 つに限る」の 5）。ここは、決まりと文を読むツールを持つ。
-# 照らす決まりは、役の部品が言う。決まりを読む手順の部品（instructions/read-rules）は並べない。その部品は、変更を書いたファイルの頭の形を知っていて、変更を受け取らないここでは当たらないため。
+# 照らす決まりは、役の部品が言う。照らす決まりの知識の部品（knowledge/review/repository-rules）は並べない。その部品は、変更の前の版で読む決まりを言い、変更を受け取らないここでは当たらないため。
 name: step-judge-readings
 description: One step that takes what texts written for an AI let a reader tell about their outside, and returns, in the lens shape, those that break the repository's own rules. Reads only; changes no file.
 inputs:
@@ -42,7 +42,12 @@ nodes:
           enum: [done, not-applicable, tool-not-called]
           description: "done when the lens looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the lens has a tool and could not call it."
         reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
-        scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line; when the look was cut short by time or amount, where it stopped." }
+        scope:
+          {
+            type: string,
+            pattern: "^[^\\n]*$",
+            description: "What was looked at and what was not, in one English line, with the path of the purpose document read when one was given; when the look was cut short by time or amount, where it stopped.",
+          }
         findings:
           type: array
           description: >-
@@ -55,7 +60,7 @@ nodes:
               excerpt:
                 type: string
                 pattern: "^[^\\n]*$"
-                description: "One line copied as is from the file at path, to find the place by search. No line number. Omit for something missing, such as a test."
+                description: "One line copied as is from the file at path, to find the place by search; for a name left behind by a move or rename, the line that still holds the old name. No line number. Omit for something missing, such as a test."
               problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
               reason:
                 type: string

@@ -26,9 +26,7 @@
   <rect class="place" x="36" y="146" width="168" height="34" rx="5"/>
   <text class="place-t" x="48" y="168">方針</text>
   <rect class="place" x="36" y="188" width="168" height="34" rx="5"/>
-  <text class="place-t" x="48" y="210">手順</text>
-  <rect class="place" x="36" y="230" width="168" height="34" rx="5"/>
-  <text class="place-t" x="48" y="252">実行環境の注意</text>
+  <text class="place-t" x="48" y="210">実行環境の注意</text>
   <rect class="tag" x="36" y="274" width="168" height="120" rx="4"/>
   <text class="tag-t" x="46" y="291">自分の外を知らない。</text>
   <text class="tag-t" x="46" y="307">知ってよいのは、</text>
@@ -45,7 +43,7 @@
   <rect class="place" x="274" y="70" width="230" height="64" rx="6"/>
   <text class="place-t" x="286" y="92">並べる部品と順を書く</text>
   <text class="place-t" x="286" y="110">system: 役</text>
-  <text class="place-t" x="286" y="126">prompt: 知識、方針、手順、注意</text>
+  <text class="place-t" x="286" y="126">prompt: 知識、方針、注意</text>
   <path class="line" d="M274 102H222"/>
   <rect class="tag" x="222" y="78" width="44" height="20" rx="4"/>
   <text class="tag-t" x="226" y="93">名指す</text>
@@ -63,7 +61,7 @@
 
   <rect x="274" y="216" width="472" height="70" rx="6" fill="#fefce8" stroke="#a16207"/>
   <text x="286" y="238" fill="#713f12">systemPrompt: 役</text>
-  <text x="286" y="258" fill="#713f12">prompt: 知識 → 方針 → 手順 → 注意 →</text>
+  <text x="286" y="258" fill="#713f12">prompt: 知識 → 方針 → 注意 →</text>
   <rect x="580" y="244" width="78" height="22" rx="4" fill="#f3f4f6" stroke="#8b949e"/>
   <text class="tag-t" x="590" y="260">入力（最後）</text>
   <text x="286" y="278" fill="#713f12">AI に渡る文。部品の文は、字のまま届く</text>
