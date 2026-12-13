@@ -1,0 +1,48 @@
+# ワークフロー「文だけから外を読み取る」。指定した文（AI に向けて書かれた文）を、ほかに何も持たない AI に読ませ、文の外の段や仕組みと、入力の届き方について読み取れた事を集め、対象のリポジトリの決まりに照らして、反する物を返す。読むだけで、対象のリポジトリを書き換えない。
+# 読み取る段と照らす段を、別のステップにする。読み取る役に、決まりとリポジトリを見せないため（訳は、照らすステップの頭のコメント）。照らす基準は、照らす役が対象のリポジトリの決まりから読み、AI に渡す文に写さない（写すと、基準の正本が 2 つになる。方式設計書の「設計の考え方」の 2）。
+# 入力は文のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
+# どの役も読むツールまでしか持たないので、作業ツリーが変わらないかの確かめは置かない。
+# 足した訳（issue #51。オーナーの判断で足した）: 部品が自分の外（前後の段、入力の渡され方、試しの答え）を知る書き方は、名指しの向きの検査にも、決まりを読んで見るレビューにも当たらずに入った。名前を出さない結びつきは、字の検査でも、決まりを照らすレビューでも見えにくく、文だけを渡された読み手が何を読み取れるかで見える。
+# 読み取りを、照らさずにそのまま返す形は採らなかった。決まりに反しない知識の部品からも、読み手は、読む人が何を扱うかを読み取った（試しの数は、この形を入れた PR の本文にある）。
+# 同じ文に 1 回だけかけ、数回かけて多数決にしない。試しで、柱に反する書き方は 3 回とも挙がり、回によって挙がったり挙がらなかったりしたのは、反するかの境にある書き方と、決められないとした物だけだった（数は、この形を入れた PR の本文。試しは下の .trial.yaml）。境の物は、受け取った人が決まりに照らして決める。
+# 試しの答え（試しの入力の答えになる例）が部品に入った書き方は、文だけからも、リポジトリの決まりからも読めず、試しで 1 回も挙がらなかった。この書き方は、検査の material-not-answer が止める。
+# 試しの入力と答えは、arsenal/tests/weapons/read-alone/outside.trial.yaml にある。
+name: read-alone
+description: >-
+  Has an AI with nothing else read each given text written for an AI (a prompt part), collects what the text alone lets a reader tell about its outside
+  (the stages or mechanisms around it, and how its input reaches its reader), and returns those readings that break the repository's own rules.
+  Use it when asked to check with arsenal whether prompt parts know about what is outside them (for example 「arsenal で、この部品を文だけで読ませて」), or when read-alone is named.
+
+  Changes no file; the reading AI has no tools and sees only the texts, and a second AI judges the readings against the rules it reads in the repository.
+  Returns them as JSON (the lens shape: status, scope, findings).
+  Pass the files with --input paths="<path> <path> ..." (relative to the repository root; files only, not folders). Run it with --no-worktree or --from <branch>.
+inputs:
+  paths:
+    description: "Files to read, separated by spaces, relative to the repository root."
+returns: judge
+nodes:
+  - id: read-texts
+    script: read-texts
+    runtime: bun
+    with: { paths: $INPUTS.paths }
+    output_format:
+      type: object
+      properties:
+        texts: { type: array, items: { type: object, properties: { path: { type: string }, text: { type: string } }, required: [path, text] } }
+      required: [texts]
+
+  - id: read
+    include: step-read-alone
+    depends_on: [read-texts]
+    with:
+      input: |
+        ## 文
+        $read-texts.output.texts
+
+  - id: judge
+    include: step-judge-readings
+    depends_on: [read]
+    with:
+      input: |
+        ## 読み取り
+        $read.output
