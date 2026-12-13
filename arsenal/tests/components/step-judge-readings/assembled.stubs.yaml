@@ -1,0 +1,9 @@
+# 組み立てのコードを実際に動かし、照らす手順の部品の文が AI のノードのプロンプトに届く。AI のノードだけを差し替える。
+run: { status: done, reason: "", scope: "stub scope", findings: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input" }
+  resolved-text-contains:
+    run: "# 読み取りを決まりに照らす手順\n\n読み取りは"
+exec-code: true
