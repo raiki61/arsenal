@@ -5,6 +5,7 @@
 #   - 探す役の検索: 分野の 1 文と観点から書いた検索語。
 #   - 地図を作る役の取得: 候補と、役が知っているページの URL。
 #   - 取り直すスクリプトの取得: 探す役が出どころに挙げた URL へ、使う人の機械から取りに行く（宛先の決まりは recheck-excerpts の頭のコメント）。
+#   - こちらの物（subject）と、それから組んだこちらの断面は、外へ出ない。読む段と、対応を付ける段は、web の道具を持たない（方式設計書の「設計の考え方」の柱の下の小さな決まりの、外へ問い合わせるツールの項）。世界の段は、こちらの物を受け取らない。
 # 守られない物:
 #   - 分野の 1 文は、使う人が書き、そのまま探す役に渡る。社内の言葉が混ざっても止める仕組みは無い（言い直しも照合も持たない。対象を読まないので、言い直して守る対象の名前が無いため）。何を書くかは使う人が決める（README）。
 #   - 取り直しは、社内の網のホスト名を書かれた URL を止めない（recheck-excerpts の safeUrl のコメント）。
@@ -34,13 +35,16 @@ description: >-
 
   Viewpoints: system cuts the field into its parts, with the domains above and below it; engineer-work cuts it into the tasks of the engineers who build and run the field's products, by the steps of their work.
   Writes the cut as one HTML page: a grid of rows and columns where pressing an item opens its excerpts and URLs.
-  Reads no repository and changes no file in it, but sends search queries and page fetches to outside services:
+  Changes no file in the repository. Without a subject it reads no repository. It sends search queries and page fetches to outside services:
   the sentence naming the field is given to the searcher as written (the full list is in the comments at the head of arsenal/weapons/map-field.yaml).
-  Returns, as JSON, the path of the HTML page and the map: the field, the viewpoint, the date the map was made, what was looked at, the rows,
+  Returns, as JSON, the path of the HTML page, the difference (an empty object without a subject) and the map: the field, the viewpoint, the date the map was made, what was looked at, the rows,
   every item (row, name, phase, condition, column, excerpts with kind, owner, published date, URL and whether the search found it), the items dropped with why,
   the count of excerpts over the cap that were not checked, how many kept excerpts came from the search and how many from pages the model knew, the ids and names of the items in every row and column, and the path of the file holding the map.
   Pass the field with --input field="<one sentence naming the field>". Write it in general words: it leaves the machine as it is.
   Pass the viewpoint with --input viewpoint=<system or engineer-work>; the default is system.
+  To compare our side with the world, pass what our side is with --input subject="<a consultation text, paths relative to the repository root, or the whole repository>":
+  a step with read tools only builds our cut by the same viewpoint, without seeing the world's cut; when it needed assumptions that are not written, the run pauses and asks the person;
+  then the items are paired, and a script returns the difference in four kinds: what the world has and ours lacks (read by who builds it), what only ours has (as a question with the world's other way, when it holds, and how to check the deciding fact; never judged as not needed), pairs built by another maker, and world items that make our problem go away.
   Run it with --no-worktree.
 inputs:
   field: { description: "One sentence naming the field to map, in general words." }
