@@ -14,7 +14,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/sorter]
-      prompt: [core/design/architecture-decision, core/delivery/delivery-decision]
+      prompt: [core/design/architecture-decision, core/delivery/delivery-decision, flows/step-decision-kinds]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -37,7 +37,7 @@ nodes:
     # 種類ごとの真偽と訳を、平らな欄で返させる（種類ごとに、1 つの名前で読める形）。
     output_format:
       type: object
-      description: "Read the diff from its start to its end, in parts when it is long, and look at the paths of the files it adds, deletes and renames too."
+
       properties:
         architecture:
           {

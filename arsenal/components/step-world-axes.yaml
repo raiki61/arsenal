@@ -13,8 +13,8 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/weigher]
-      prompt: [core/compare/axes]
-      followup: [core/compare/upper-axes]
+      prompt: [core/compare/axes, flows/step-world-axes]
+      followup: [core/compare/upper-axes, flows/step-world-axes-followup]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string }, followup: { type: string } }
@@ -38,11 +38,11 @@ nodes:
     # 形は followup と同じ 1 つにする（&axed。違うと followup が run の会話をキャッシュから読めない。検証 29）。
     output_format: &axed
       type: object
-      description: "In the follow-up, look at the axes again from one level up and return the whole set of axes again, not only what changed."
+
       properties:
         axes:
           type: array
-          description: "One entry per axis. Every difference given is in exactly one axis. Lacking axes come first, ordered by how far their lack keeps the way of thinking from holding, largest first."
+          description: "One entry per axis. Every difference given is in exactly one axis."
           items:
             type: object
             properties:

@@ -13,7 +13,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/reviewer]
-      prompt: [adapters/policies/lens, core/review/repository-rules, core/review/doc-review]
+      prompt: [adapters/policies/lens, core/review/repository-rules, core/review/doc-review, flows/step-docs]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -43,12 +43,7 @@ nodes:
           enum: [done, not-applicable, tool-not-called]
           description: "done when the lens looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the lens has a tool and could not call it."
         reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
-        scope:
-          {
-            type: string,
-            pattern: "^[^\\n]*$",
-            description: "What was looked at and what was not, in one English line, with the path of the purpose document read when one was given; when the look was cut short by time or amount, where it stopped.",
-          }
+        scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line; when the look was cut short by time or amount, where it stopped." }
         findings:
           type: array
           description: >-
@@ -61,7 +56,7 @@ nodes:
               excerpt:
                 type: string
                 pattern: "^[^\\n]*$"
-                description: "One line copied as is from the file at path, to find the place by search; for a name left behind by a move or rename, the line that still holds the old name. No line number. Omit for something missing, such as a test."
+                description: "One line copied as is from the file at path, to find the place by search. No line number. Omit for something missing, such as a test."
               problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
               reason:
                 type: string

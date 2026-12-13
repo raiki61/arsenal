@@ -11,7 +11,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/outliner]
-      prompt: [core/compare/request-lines]
+      prompt: [core/compare/request-lines, flows/step-world-lines]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -34,7 +34,7 @@ nodes:
     # 文の欄は 1 行に縛る（開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」）。
     output_format:
       type: object
-      description: "Read the purpose document first when one is given, then the whole diff and the code around it."
+
       properties:
         purpose: { type: string, pattern: "^[^\\n]*$", description: "What the change is for, in one English sentence on one line, with every means taken out. Empty when nothing can be said." }
         means:

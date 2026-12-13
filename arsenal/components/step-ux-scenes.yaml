@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/ux-designer]
-      prompt: [core/testing/ui-scenes]
+      prompt: [core/testing/ui-scenes, flows/step-ux-scenes]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -30,11 +30,10 @@ nodes:
     # run はページで実行する字なので 1 行に縛らない。name は画像のファイル名になるので字を絞る。
     output_format:
       type: object
-      description: "Look at every screenshot given before choosing the scenes, and read the page source too when the page is a local file."
+
       properties:
         scenes:
           type: array
-          description: "One scene per thing to check, each with the width and height of the screen, the JavaScript run in the page and what its screenshot should show."
           minItems: 1
           maxItems: 12
           items:
@@ -46,7 +45,7 @@ nodes:
               run:
                 {
                   type: string,
-                  description: "The body of an async JavaScript function run in the page after it loads, acting as the reader would (click, scroll, keys). Use await to wait for the screen to change. Return what it measured (JSON-able); the value comes back with the screenshot. When it cannot act (an element is not found, for example), throw an Error saying what could not be done. Touch nothing outside the page (files, network).",
+                  description: "The body of an async JavaScript function run in the page after it loads, acting as the reader would (click, scroll, keys). Use await to wait for the screen to change. Return what it measured (JSON-able); the value comes back with the screenshot.",
                 }
               check: { type: string, pattern: "^[^\\n]*$", description: "What the screenshot should show if the reader's task works, in one English line." }
             required: [name, width, height, run, check]

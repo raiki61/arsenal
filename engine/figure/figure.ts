@@ -71,6 +71,7 @@ const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools
 const COLOR: Record<(typeof KINDS)[number], { tint: string; deep: string }> = {
   core: { tint: "#0ea5e9", deep: "#0369a1" },
   adapters: { tint: "#8b5cf6", deep: "#6d28d9" },
+  flows: { tint: "#f59e0b", deep: "#b45309" },
 };
 const HEAD = 92; // SVG 版の、頭の見出しの高さ
 // 枠の中の余白（配置の道具の書き方）。top は見出しの分、right は繰り返しの戻る矢印の分を足す。

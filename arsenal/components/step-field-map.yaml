@@ -14,7 +14,7 @@ nodes:
     with:
       system: [adapters/personas/mapper]
       # 出どころの方針（core/compare/primary-sources）は並べない。ブログを出どころにしないとするが、各社が自前で作る所は、各社の技術ブログと事例にだけ出るため。何を出どころにするかは、知識の部品と出力の形の kind が決める。
-      prompt: [core/agent-security/outside-query, core/compare/excerpts, adapters/runtime-notes/call-web-tools, core/compare/field-map]
+      prompt: [core/agent-security/outside-query, core/compare/excerpts, adapters/runtime-notes/call-web-tools, core/compare/field-map, flows/step-field-map]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -35,12 +35,12 @@ nodes:
       $INPUTS.input
     output_format:
       type: object
-      description: "How to split the search (whether to start subagents, and how to divide the work) is yours to decide."
+
       properties:
         scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line." }
         items:
           type: array
-          description: "One entry per item of the map: the parts of the field, and a few entries each for the domains above and below it."
+          description: "One entry per item of the map: the parts of the field, and the domains above and below it."
           items:
             type: object
             properties:
@@ -58,7 +58,7 @@ nodes:
                 { type: string, pattern: "^[^\\n]*$", description: "When a product needs this part (for example, after its users grow), in one English line; empty when the sources set no condition." }
               excerpts:
                 type: array
-                description: "Excerpts copied word for word from pages fetched with the fetch tool. Up to the cap on excerpts given in the input, per item."
+                description: "Excerpts copied word for word from pages fetched with the fetch tool."
                 items:
                   type: object
                   properties:

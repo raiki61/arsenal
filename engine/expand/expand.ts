@@ -11,7 +11,7 @@ export const ARSENAL = "arsenal"; // 置き場の全部を入れる根のフォ�
 // 展開先の部品のフォルダも、同じ名前にする。展開先で単独で動く組み立てのコード（engine/assemble/）だけは、その名前を字で持つ。
 export const PLACE = { workflow: "weapons", step: "components", material: "prompts" } as const;
 // 部品の種類のフォルダ。この並びが正本である（日本語の呼び方と、種類ごとに何を書くかは、用語集の部品）。
-export const KINDS = ["core", "adapters"] as const;
+export const KINDS = ["core", "adapters", "flows"] as const;
 export const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名前の決まり（英小文字、数字、ハイフン）。ひな形（engine/scaffold/）も使う
 
 // 無いフォルダは、空として扱う。エディターや OS が作るファイル（. で始まる名前、~ で終わる名前）は、拾わない。

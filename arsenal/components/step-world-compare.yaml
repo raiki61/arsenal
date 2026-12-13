@@ -12,7 +12,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/comparer]
-      prompt: [core/compare/layers, core/compare/comparing]
+      prompt: [core/compare/layers, core/compare/comparing, flows/step-world-compare]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

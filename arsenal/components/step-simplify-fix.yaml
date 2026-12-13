@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/fixer]
-      prompt: [core/review/finding-weight, adapters/policies/tool, core/review/repository-rules, core/review/simplification, core/review/behavior-preserving-fixes]
+      prompt: [core/review/finding-weight, adapters/policies/tool, core/review/repository-rules, core/review/simplification, core/review/behavior-preserving-fixes, flows/step-simplify-fix]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
