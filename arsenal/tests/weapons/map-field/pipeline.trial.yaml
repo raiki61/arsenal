@@ -1,0 +1,17 @@
+# 試し「評価パイプラインの欠け」。issue #168 の元の困った例（非公開の設計書。中身は使わない）を一般の言葉で書き直した設計の文を入口にして map-field を動かし、世の中にあってこちらに無い部品が出るかを見る（持ち主が物差しにすると決めた）。
+# モデルを替えたときに作り直して比べる。answers: は、出るはずの答えの字で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
+answers:
+  - "quality gate"
+  - "release gate"
+  - "合格の線"
+  - "判定役の較正"
+  - "human labels"
+how: >-
+  Run map-field in a working tree of the branch with --input field="Evaluating the quality of the outputs of applications built on large language models (LLM evaluation)",
+  --input viewpoint=system and --input subject set to the text below; when it asks about the assumptions not written, answer unknown (go on without answering).
+subject: >-
+  We are building the quality evaluation of our LLM application. We prepare a set of evaluation questions with expected answers.
+  After each change to the application, we run the questions through it, have a judge model score every answer from 1 to 5 against the expected answer,
+  and show the scores of the last few runs side by side in a table that the team looks at in the weekly meeting.
+expect:
+  lacking: "What the world has and ours lacks includes a check that stops a release on the scores (a gate in CI and the line it uses) and calibrating the judge model against human labels; both fall where products give the pieces and the user decides (parts)."
