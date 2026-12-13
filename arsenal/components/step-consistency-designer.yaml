@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/consistency-designer]
-      prompt: [core/review/screen-severity, core/review/screen-lens, core/review/screen-findings, flows/screen]
+      prompt: [core/review/screen-severity, core/review/screen-lens, core/review/screen-findings, core/review/contrast, flows/screen]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

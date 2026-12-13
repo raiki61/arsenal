@@ -12,7 +12,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/reviewer]
-      prompt: [core/delivery/delivery-decision, adapters/policies/lens, core/review/repository-rules, core/review/delivery-safety, flows/step-delivery]
+      prompt: [core/delivery/delivery-decision, adapters/policies/lens, core/review/repository-rules, core/review/delivery-safety, flows/rules-before-change, flows/step-delivery]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

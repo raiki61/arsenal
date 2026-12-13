@@ -16,7 +16,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/judge]
-      prompt: [core/review/judging, core/review/judge, core/review/repository-rules, core/review/finding-trees, flows/step-judge]
+      prompt: [core/review/judging, core/review/judge, core/review/repository-rules, core/review/finding-trees, flows/rules-before-change, flows/step-judge]
       followup: [core/review/many-units, core/review/roots, flows/step-judge-followup]
     output_format:
       type: object

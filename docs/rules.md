@@ -252,6 +252,7 @@ arsenal の前に作ったワークフローの仕組み（以下、旧ファク
 
 - **ルール**: 特定のモデルの癖への対処や、実行ツールと道具（スキル、プラグイン）に固有の注意は、実行環境の注意のファイル（`arsenal/prompts/adapters/runtime-notes/`）に書く。ほかの部品には書かない。
 - **理由**: モデルや実行ツールを替えたときに、見直す場所を 1 か所にするためである。
+- 実行環境の注意は、合わせの部品（`arsenal/prompts/adapters/`）の 1 つである。役と、道具や出力の形に縛られる方針も、同じ `adapters/` に置く。観点の部品（`arsenal/prompts/core/`）には、モデルと道具を名指す文を書かない（置き場の決まりは[方式設計書の 5.5](design.md#55-決定)）。
 - 見分けの問いは「そのステップを動かす道具かモデルを替えたら、要らなくなるか」である。要らなくなる文（arsenal 自身が動く道具とモデルに合わせる文。例: `adapters/runtime-notes/call-lens-tool`）は実行環境の注意に、替えても残る文（レビューする相手が使う道具についての知識。例: `core/agent-security/hook-timing`、`core/agent-security/bash-permission-limits`、`core/agent-cost/prompt-cache-pricing`）は知識に書く。
 
 ### 4.6 スクリプト（`arsenal/scripts/`）と組み立てのコード（`engine/assemble/`）は、外部のパッケージに依存させない

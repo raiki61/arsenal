@@ -13,7 +13,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/reviewer]
-      prompt: [core/design/architecture-decision, adapters/policies/lens, core/review/repository-rules, core/review/architecture-fit, flows/step-architecture]
+      prompt: [core/design/architecture-decision, adapters/policies/lens, core/review/repository-rules, core/review/architecture-fit, flows/rules-before-change, flows/step-architecture]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
