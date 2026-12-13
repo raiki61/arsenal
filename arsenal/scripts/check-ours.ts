@@ -6,7 +6,7 @@
 // ask を真偽でなく yes と no の字にする訳: ワークフローの when: が、出力の値を字として比べるため。
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { column } from "./place-items";
+import { column } from "./field-items";
 import { writeRunFile } from "./run-file";
 import { repoRoot } from "./tree-hash";
 

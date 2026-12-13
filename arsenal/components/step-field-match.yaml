@@ -59,5 +59,15 @@ nodes:
               sources: { type: array, description: "The excerpts of the base cut that state the other way, as <item id>/<excerpt id>.", items: { type: string } }
               condition: { type: string, pattern: "^[^\\n]*$", description: "When the base cut's way holds, in one English line; empty when there is no alternative." }
               check: { type: string, pattern: "^[^\\n]*$", description: "How to check the fact that decides between the two ways, in one English line." }
-            required: [held, alternative, sources, condition, check]
-      required: [pairs, alone]
+              searched: { type: array, items: { type: string }, description: "The words looked for in the base cut to find another way, such as names and synonyms of the problem." }
+            required: [held, alternative, sources, condition, check, searched]
+        unpaired:
+          type: array
+          description: "One entry for every item of the base cut that is in no pair, with the words looked for in the held cut before saying it has no such item."
+          items:
+            type: object
+            properties:
+              base: { type: string, description: "The id of the item of the base cut." }
+              searched: { type: array, items: { type: string }, description: "The words looked for in the held cut, such as names and synonyms of the item." }
+            required: [base, searched]
+      required: [pairs, alone, unpaired]

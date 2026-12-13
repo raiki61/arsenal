@@ -1,0 +1,107 @@
+# ステップ「地図の空いた所を狙って探す」。分野の 1 文、観点の名前、地図の行と区分ごとの項目の名前、空いた所、知識だけの見立て、抜き書きの上限を受け取り、空いた所と、見立てにあって地図に無い所を web で狙って探し、見つけた項目を抜き書き付きで返す。見つからなかった所は、探した語と一緒に返す。
+# 取り込んだ考えの元は、オーナーの調べものの手順の、覆えていない観点だけを語を変えて探し、「無い」と言う所に探した跡を残す形（オーナーの判断、issue #168）。
+# web のツールを持つ。読むツールを持たないので、リポジトリも差分も読めない（方式設計書の「設計の考え方」の柱の下の小さな決まりの、外へ問い合わせるツールの項）。地図は育つ値だが、この段は読むツールを持てないので、行と区分ごとの名前だけを字で受け取る。
+# 観点は、ほかの地図のステップと同じく全部をここに並べ、入力の名前で AI が 1 つを選ぶ（訳は、地図を作るステップの頭）。
+name: step-field-hunt
+description: One step that searches the web for what the cut of a field lacks (the empty cells of rows and makers, and the guessed items the cut does not have), returns the items it finds with verbatim excerpts and the kind of each source, and returns what it did not find with the queries it ran. Has web search, web fetch and subagents (Agent) only; cannot read the repository.
+inputs:
+  input:
+    {
+      description: "The field, in one sentence, the name of the viewpoint, the names of the items in every row and maker of the cut, the empty cells, the items guessed from knowledge alone, and the caps on excerpts, each under a heading.",
+    }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/hunter]
+      prompt:
+        [
+          policies/outside-query,
+          policies/excerpts,
+          knowledge/field/viewpoint-system,
+          knowledge/field/viewpoint-engineer-work,
+          knowledge/field/source-discovery,
+          knowledge/field/who-builds,
+          knowledge/field/opposite-side,
+          runtime-notes/call-web-tools,
+        ]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@map"
+    allowed_tools: [WebSearch, WebFetch, Agent]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        items:
+          type: array
+          description: "Items found for an empty cell or for a guessed item the cut does not have, each in one of the given rows; not items the cut already has. Search with varied queries for every empty cell and every such guessed item before saying it was not found."
+          items:
+            type: object
+            properties:
+              id: { type: string, description: "A name such as h1, unique within this answer." }
+              row: { type: string, description: "The id of the given row the item is in." }
+              name: { type: string, pattern: "^[^\\n]*$", description: "The name of the item, in a few English words." }
+              phase:
+                type: string
+                enum: [development, pre_release, production, improvement, any]
+                description: "When in the life of the field's product the item is used: while building, before a release, in production, or when improving from what production showed; any when it is not tied to one."
+              condition:
+                { type: string, pattern: "^[^\\n]*$", description: "When a product needs this item (for example, after its users grow), in one English line; empty when the sources set no condition." }
+              excerpts:
+                type: array
+                description: "Excerpts copied word for word from pages fetched with the fetch tool, up to the cap on excerpts given per item, each at least the given number of characters."
+                items:
+                  type: object
+                  properties:
+                    id: { type: string, description: "A name such as x1, unique within the item." }
+                    url: { type: string, description: "The URL of the fetched page." }
+                    excerpt: { type: string, description: "The text copied word for word." }
+                    kind:
+                      type: string
+                      enum: [feature, parts, practice, standard, research]
+                      description: >-
+                        Who wrote the page and how it speaks of the item, decided by the page and not by its domain.
+                        feature: a product's feature list or official documentation, offering the item as something the product does.
+                        parts: a product's official documentation, offering pieces for the item and leaving how to put them together to the user (the page says the user decides, writes or chooses it).
+                        practice: an engineering blog, talk, paper or case study by or about one named company, telling how that company built or did the item for itself.
+                        standard: a standard or an official guideline by a standards body or a public agency.
+                        research: a research paper or preprint that is not one company's account of its own system.
+                    owner: { type: string, pattern: "^[^\\n]*$", description: "The organization the page speaks for; for practice, the company whose way it tells." }
+                    published:
+                      { type: string, pattern: "^(\\d{4}(-\\d{2}(-\\d{2})?)?)?$", description: "The date the page gives for itself, as YYYY, YYYY-MM or YYYY-MM-DD; empty when it gives none." }
+                  required: [id, url, excerpt, kind, owner, published]
+            required: [id, row, name, phase, condition, excerpts]
+        candidates:
+          type: array
+          description: "Every page a search result showed that an item rests on, each URL once."
+          items:
+            type: object
+            properties:
+              url: { type: string, description: "The URL as it appeared in a search result." }
+              query: { type: string, pattern: "^[^\\n]*$", description: "The search query whose results showed the URL first." }
+            required: [url, query]
+        misses:
+          type: array
+          description: "Every empty cell and every guessed item the cut does not have that the search did not find, with the queries run for it."
+          items:
+            type: object
+            properties:
+              target: { type: string, pattern: "^[^\\n]*$", description: "The empty cell (row name and maker) or the guessed item, in one English line." }
+              queries: { type: array, items: { type: string }, description: "Every search query run for it." }
+            required: [target, queries]
+      required: [items, candidates, misses]

@@ -15,6 +15,7 @@
 # 探す段（検索だけ）を、地図を作る段（取得だけ）の前に置き、地図の出どころに、検索で見つけた物が残ることを、スクリプトが数えて求める（place-items の頭のコメント）。地図を作る AI に検索と取得の両方を渡すと、検索をほぼせずに記憶の URL を取り、地図がモデルの知っている物に閉じた（PR #174 の実行。1 回目は検索 0・取得 28、2 回目は検索 2・取得 34。オーナーの判断）。
 # 固定するのは、返す形、抜き書きの取り直し、検索での発見、日付（地図の頭の made と、抜き書きごとの published）だけで、何に分けてどう探すかは、探す役に任せる（モデルを替えても変わらない所だけを固定する。開発ルールの「モデルや実行ツールに合わせる文は、実行環境の注意にだけ書く」）。
 # 変更を世の中の解き方と比べるワークフローが持たない「一般の構造の行」（その定義の頭）とは、別の物である。外した物は、出どころ無しに AI の知識で描いた構造の文だった。この地図に載るのは、取り直しで抜き書きが字のまま残った項目だけで、知識は検索の語と候補を決めるのにだけ使う。
+# 地図の空いた所（行と、誰が作るかの区分の組で、項目の無い物）と、見立てにあって地図に無い所だけを、語を変えて狙って探し（hunt）、見つからなかった所は探した語と一緒に trail に残す。差の「無い」（lacking と、代わりのやり方が無い ours_only）には、相手の断面で探した語と当たりの数を付ける（取り込んだ考えの元は、オーナーの調べものの手順の、覆えていない観点だけを探し、「無い」に探した跡を残す形。オーナーの判断、issue #168）。
 #   - 知識だけの見立て（guess）も、地図に載せず、探す種と、出どころの断面と比べて盲点を見つける相手にだけ使う（HyDE などと同じ、知識を証拠に数えない使い方）。
 # 持たない物と訳（どれも、困った事実が出てから足す。開発ルールの「実際に困った事実があるときだけ足す」）:
 #   - 部品どうしのつながりと、断面どうしの対応（同じ物を結ぶ）。関係を書いた抜き書きが無いと、AI が推した矢印になる。断面どうしの対応を作るかは、2 つの観点で作った断面の比べを見て、オーナーが決める（PR #174 の本文）。
@@ -184,7 +185,61 @@ nodes:
           description: "candidates: the candidate URLs the search found; searched and remembered: the kept excerpts whose URL was, and was not, among them."
           properties: { candidates: { type: integer }, searched: { type: integer }, remembered: { type: integer } }
           required: [candidates, searched, remembered]
-      required: [path, field, viewpoint, made, scope, rows, items, links, dropped, unchecked, grid, sources]
+        trail:
+          type: array
+          description: "Every empty cell and every guessed item the targeted search did not find, with the queries it ran: the trace behind saying the world has none."
+          items: { type: object, properties: { target: { type: string }, queries: { type: array, items: { type: string } } }, required: [target, queries] }
+      required: [path, field, viewpoint, made, scope, rows, items, links, dropped, unchecked, grid, sources, trail]
+
+  - id: gaps
+    # 地図の空いた所と、知識だけの見立てを、狙って探す段に渡す形にする（どれが地図に無いかは名前の意味で決まるので、探す段が見比べる）。
+    script: find-gaps
+    runtime: bun
+    depends_on: [guess, place]
+    with: { map: $place.output.path, guess: $guess.output, viewpoint: $INPUTS.viewpoint }
+    output_format:
+      type: object
+      properties:
+        rows: { type: array, items: { type: object } }
+        empty: { type: array, items: { type: object, properties: { row: { type: string }, name: { type: string }, column: { type: string } }, required: [row, name, column] } }
+        guessed: { type: array, items: { type: object } }
+      required: [rows, empty, guessed]
+
+  - id: hunt
+    # 空いた所と、見立てにあって地図に無い所だけを、語を変えて狙って探す（取り込んだ考えの元は、オーナーの調べものの手順。訳は、狙って探すステップの頭）。
+    include: step-field-hunt
+    depends_on: [gaps, limits]
+    with:
+      input: |
+        ## 分野
+        $INPUTS.field
+
+        ## 観点
+        $INPUTS.viewpoint
+
+        ## 地図の行と、誰が作るかの区分ごとの項目
+        $gaps.output.rows
+
+        ## 項目の無い行と区分
+        $gaps.output.empty
+
+        ## 知識だけで見立てた項目（確かめていない）
+        $gaps.output.guessed
+
+        ## 抜き書きの数の上限
+        $limits.output.count
+
+        ## 抜き書きの字数の下限
+        $limits.output.chars
+
+  - id: more
+    # 狙って探した項目を、取り直して照合してから地図に足し、見つからなかった所を探した語と一緒に跡に残す（開発ルールの「合否は、AI の外にある基準で判定する」）。
+    script: add-items
+    runtime: bun
+    depends_on: [place, hunt]
+    timeout: 300000
+    with: { map: $place.output.path, hunted: $hunt.output }
+    output_format: *map
 
   # ここから下の、こちらの断面と差の段は、こちらの物（subject）が渡されたときだけ動く。世界の段とは並んで動き、互いの結果を見ない。
   - id: ours
@@ -241,11 +296,11 @@ nodes:
   - id: match
     # どちらの断面を基準にし、どちらを照らすかは、ここで決める。部品は、基準にする断面と照らす断面の名前でだけ書き、どちらが世界かを知らない（方式設計書の「設計の考え方」の 1）。
     include: step-field-match
-    depends_on: [place, settle, answer]
+    depends_on: [more, settle, answer]
     with:
       input: |
         ## 基準にする断面（世界の断面）
-        $place.output.path
+        $more.output.path
 
         ## 照らす断面（こちらの断面）
         $settle.output.path
@@ -257,8 +312,8 @@ nodes:
     # 差の種類は、対応と、世界の断面のつながりから、スクリプトが決める（方式設計書の「設計の考え方」の 3）。
     script: diff-models
     runtime: bun
-    depends_on: [place, settle, answer, match]
-    with: { world: $place.output.path, ours: $settle.output.path, matched: $match.output, answer: $answer.output.answer }
+    depends_on: [more, settle, answer, match]
+    with: { world: $more.output.path, ours: $settle.output.path, matched: $match.output, answer: $answer.output.answer }
     output_format: &diff
       type: object
       properties:
@@ -277,9 +332,9 @@ nodes:
     script: join-result
     runtime: bun
     # 差の段が飛ばされた（こちらの物が無い）ときにも動くよう、all_done で待つ。差の段が失敗したときは、その値を読む所で失敗する（Archon の文書 reference/workflow-language.md の「Reading across a skipped branch」）。
-    depends_on: [place, diff]
+    depends_on: [more, diff]
     trigger_rule: all_done
-    with: { map: $place.output.path, diff: { from: $diff.output.path, if_skipped: "" } }
+    with: { map: $more.output.path, diff: { from: $diff.output.path, if_skipped: "" } }
     output_format:
       type: object
       properties:

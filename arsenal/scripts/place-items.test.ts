@@ -1,6 +1,7 @@
 // 分野の地図を組むスクリプト（place-items.ts）のテスト。取り直しは、抜き書きを取り直すスクリプトのテストが確かめるので、ここでは照合の結果（状態）を渡して確かめる。
 import { expect, test } from "bun:test";
-import { column, place, urlKey } from "./place-items";
+import { column, urlKey } from "./field-items";
+import { place } from "./place-items";
 
 const x = (id: string, kind: "feature" | "parts" | "practice" | "standard" | "research") => ({
   id,

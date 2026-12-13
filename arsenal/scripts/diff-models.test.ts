@@ -18,7 +18,11 @@ test("差を 4 つの種類に分ける: 世界にだけある物、こちらに
       { held: "o1", base: "a", why: "same" },
       { held: "o2", base: "b", why: "same" },
     ],
-    alone: [{ held: "o3", alternative: "c", sources: ["c/x1"], condition: "when it holds", check: "look at the job" }],
+    alone: [{ held: "o3", alternative: "c", sources: ["c/x1"], condition: "when it holds", check: "look at the job", searched: ["world"] }],
+    unpaired: [
+      { base: "c", searched: ["ours o3", "nothing"] },
+      { base: "t", searched: ["x"] },
+    ],
   });
   expect(result.lacking.map((l) => [l.world, l.reading])).toEqual([
     ["c", "gap"],
@@ -28,6 +32,11 @@ test("差を 4 つの種類に分ける: 世界にだけある物、こちらに
   expect(result.maker).toEqual([{ ours: "o1", world: "a", ours_column: "own", world_column: "product", reading: "builds_what_a_product_offers" }]);
   expect(result.removed.map((r) => [r.ours, r.need, r.by.world])).toEqual([["o2", "b", "t"]]);
   expect(result.invalid).toEqual([]);
+  expect(result.lacking[0]?.searched).toEqual([
+    { term: "ours o3", hits: 1 },
+    { term: "nothing", hits: 0 },
+  ]);
+  expect(result.ours_only[0]?.searched[0]?.hits).toBeGreaterThan(0);
 });
 
 test("答えの形に合わない物は、直さずに訳を付けて返す", () => {
@@ -37,14 +46,16 @@ test("答えの形に合わない物は、直さずに訳を付けて返す", ()
       { held: "o2", base: "b", why: "" },
     ],
     alone: [
-      { held: "o2", alternative: "", sources: [], condition: "", check: "" },
-      { held: "o3", alternative: "", sources: ["c/none"], condition: "", check: "" },
+      { held: "o2", alternative: "", sources: [], condition: "", check: "", searched: [] },
+      { held: "o3", alternative: "", sources: ["c/none"], condition: "", check: "", searched: [] },
     ],
+    unpaired: [],
   });
-  expect(result.invalid.map((i) => i.why)).toEqual([
+  expect(result.invalid.map((i) => i.why).filter((why) => !why.startsWith("an item of the world's cut"))).toEqual([
     "pair names no item of the world's cut (zz)",
     "alone names an item that is in a pair",
     "source names no excerpt of the world's cut (c/none)",
     "an item of our cut is in no pair and has no question",
   ]);
+  expect(result.invalid.filter((i) => i.why.startsWith("an item of the world's cut")).map((i) => i.id)).toEqual(["a", "c", "t"]);
 });
