@@ -1,4 +1,4 @@
-# ステップ「UX の動かす場面を決める」。手順の確かめる観点の 5 つの崩れは、手で回したときに実際に崩れた種類である。
+# ステップ「UX の動かす場面を決める」。知識の部品の確かめる観点の 5 つの崩れは、手で回したときに実際に崩れた種類である。
 name: step-ux-scenes
 description: One planning step for the UX lens. Reads the screenshots, and the page source when the page is a local file, and returns the scenes to shoot after operating the page (JavaScript run in the page), each with what to check. Reads only; changes no file.
 inputs:
@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/ux-designer]
-      prompt: [instructions/ux-scenes]
+      prompt: [knowledge/testing/ui-scenes]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -33,6 +33,7 @@ nodes:
       properties:
         scenes:
           type: array
+          description: "One scene per thing to check, each with the width and height of the screen, the JavaScript run in the page and what its screenshot should show."
           minItems: 1
           maxItems: 12
           items:
@@ -44,7 +45,7 @@ nodes:
               run:
                 {
                   type: string,
-                  description: "The body of an async JavaScript function run in the page after it loads, acting as the reader would (click, scroll, keys). Use await to wait for the screen to change. Return what it measured (JSON-able); the value comes back with the screenshot.",
+                  description: "The body of an async JavaScript function run in the page after it loads, acting as the reader would (click, scroll, keys). Use await to wait for the screen to change. Return what it measured (JSON-able); the value comes back with the screenshot. When it cannot act (an element is not found, for example), throw an Error saying what could not be done. Touch nothing outside the page (files, network).",
                 }
               check: { type: string, pattern: "^[^\\n]*$", description: "What the screenshot should show if the reader's task works, in one English line." }
             required: [name, width, height, run, check]

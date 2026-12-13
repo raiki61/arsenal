@@ -13,7 +13,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/reviewer]
-      prompt: [knowledge/design/architecture-decision, policies/lens, instructions/read-rules, instructions/architecture]
+      prompt: [knowledge/design/architecture-decision, policies/lens, knowledge/review/repository-rules, knowledge/review/architecture-fit]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

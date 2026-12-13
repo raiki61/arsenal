@@ -12,10 +12,10 @@ nodes:
     runtime: bun
     with:
       system: [personas/searcher]
-      # 実行環境の注意（runtime-notes/call-web-tools）は、探す手順の部品から 2026-12-11 に移した（開発ルールの「モデルや実行ツールに合わせる文は、実行環境の注意にだけ書く」。@search の別名は Sonnet 5.5）。訳は 2 つ:
+      # 実行環境の注意（runtime-notes/call-web-tools）は、探す部品から 2026-12-11 に移した（開発ルールの「モデルや実行ツールに合わせる文は、実行環境の注意にだけ書く」。@search の別名は Sonnet 5.5）。訳は 2 つ:
       # Claude Code の WebFetch は、取得した内容をモデルで処理して返す（ツールの説明）ので、写した字が原文に無いことがある（PR #83 の差分にかけた実行で、取り直して落ちた抜き書きがあった）。
-      # Agent のサブエージェントは、呼んだ会話を読まないので、手順と方針を頼みに写させる。
-      prompt: [policies/outside-query, policies/primary-sources, policies/excerpts, knowledge/layers, runtime-notes/call-web-tools, instructions/world-search]
+      # Agent のサブエージェントは、呼んだ会話を読まないので、受けた指示（方針と知識）を頼みに写させる。
+      prompt: [policies/outside-query, policies/primary-sources, policies/excerpts, knowledge/compare/layers, knowledge/compare/counterparts, runtime-notes/call-web-tools]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -37,6 +37,7 @@ nodes:
       $INPUTS.input
     output_format:
       type: object
+      description: "Search each class given, looking at its dependencies first, then products of the same kind, then standards. With one class, search it yourself. With two or more, do not search yourself: start one subagent per class, give it only that class, and answer with the rows they return, since in one conversation the later classes get searched more thinly."
       properties:
         classes:
           type: array
@@ -47,7 +48,7 @@ nodes:
               id: { type: string, description: "The id of the problem class, as given." }
               excerpts:
                 type: array
-                description: "Excerpts copied word for word from a page fetched with the fetch tool."
+                description: "Excerpts copied word for word from a page fetched with the fetch tool. Up to six per class, used first for the dependency rows."
                 items:
                   type: object
                   properties:
@@ -57,7 +58,7 @@ nodes:
                   required: [id, url, excerpt]
               rows:
                 type: array
-                description: "One row per counterpart looked at, per layer."
+                description: "One row per counterpart looked at, per layer. When no product, or no standard, is found for the class, one row for it that says so and what was looked for."
                 items:
                   type: object
                   properties:

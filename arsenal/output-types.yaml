@@ -68,7 +68,12 @@ screen-lens:
       enum: [done, not-seen]
       description: "done when every image was opened and looked at; not-seen when one or more could not be opened."
     reason: { type: string, pattern: "^[^\\n]*$", description: "For not-seen: which images could not be opened and why, in one English line. Empty for done." }
-    scope: { type: string, pattern: "^[^\\n]*$", description: "Which images were looked at, and whether the page source and the reference were read, in one English line." }
+    scope:
+      {
+        type: string,
+        pattern: "^[^\\n]*$",
+        description: "Which images were looked at, and whether the constraints document (read when given), the page source and the reference were read, in one English line.",
+      }
     findings:
       type: array
       description: "One finding per problem per image. An empty array when there is no problem to raise."

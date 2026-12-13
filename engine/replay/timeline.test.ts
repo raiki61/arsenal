@@ -19,14 +19,14 @@ beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), "timeline-"));
   put("arsenal/aliases.yaml", 'aliases:\n  "@m": { provider: claude, model: opus, effort: high }\n');
   put("arsenal/materials/personas/a.md", "you are A\n");
-  put("arsenal/materials/instructions/b.md", "do B\n");
+  put("arsenal/materials/knowledge/b.md", "do B\n");
   put(
     "arsenal/weapons/w.yaml",
     'name: w\ninputs: { goal: { default: "by default" } }\nnodes:\n  - id: collect\n    script: collect\n  - id: look\n    include: step-a\n    depends_on: [collect]\n    with: { input: "goal $INPUTS.goal\\ndiff $collect.output" }\n',
   );
   put(
     "arsenal/components/step-a.yaml",
-    'name: step-a\nreturns: run\nnodes:\n  - id: assemble\n    script: assemble\n    with: { system: [personas/a], prompt: [instructions/b] }\n  - id: run\n    depends_on: [assemble]\n    model: "@m"\n    systemPrompt: $assemble.output.system\n    prompt: "$assemble.output.prompt\\n# input\\n$INPUTS.input\\n"\n',
+    'name: step-a\nreturns: run\nnodes:\n  - id: assemble\n    script: assemble\n    with: { system: [personas/a], prompt: [knowledge/b] }\n  - id: run\n    depends_on: [assemble]\n    model: "@m"\n    systemPrompt: $assemble.output.system\n    prompt: "$assemble.output.prompt\\n# input\\n$INPUTS.input\\n"\n',
   );
 });
 afterEach(() => rmSync(repo, { recursive: true }));
@@ -203,7 +203,7 @@ const withFollowup = () =>
     "arsenal/components/step-a.yaml",
     readFileSync(join(repo, "arsenal/components/step-a.yaml"), "utf8")
       .replace("returns: run", "returns: followup")
-      .replace("prompt: [instructions/b] }", "prompt: [instructions/b], followup: [instructions/b] }")
+      .replace("prompt: [knowledge/b] }", "prompt: [knowledge/b], followup: [knowledge/b] }")
       .concat('  - id: followup\n    depends_on: [run]\n    context: { resume: run }\n    model: "@m"\n    systemPrompt: $assemble.output.system\n    prompt: "$assemble.output.followup\\n"\n'),
   );
 const done = { nodeId: "look__followup", output: { text: JSON.stringify(FOLLOWED) } };

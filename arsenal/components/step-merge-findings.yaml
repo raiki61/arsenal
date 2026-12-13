@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/merger]
-      prompt: [instructions/merge-findings]
+      prompt: [knowledge/review/same-problem]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -34,7 +34,7 @@ nodes:
       properties:
         groups:
           type: array
-          description: "One group per problem. An empty array when no lens has a finding."
+          description: "One group per problem. Every finding is in exactly one group. An empty array when no lens has a finding."
           items:
             type: object
             properties:

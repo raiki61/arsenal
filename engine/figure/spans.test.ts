@@ -5,7 +5,7 @@ import { fields, render, type Span, spans, type Tag } from "./spans";
 // HTML で意味を持つ字（& < > "）は、部品、ステップの字、札の字、色のどれにも入れて、どこも素通しにしないことを確かめる。
 const PARTS: Record<string, { path?: string; text: string }[]> = {
   system: [{ path: "personas/a", text: "# 役\n\nA である。\n" }],
-  prompt: [{ path: "policies/b", text: '# 方針\n\n- <b> & "c"\n' }, { text: "\n" }, { path: "instructions/c", text: "手順 C\n" }],
+  prompt: [{ path: "policies/b", text: '# 方針\n\n- <b> & "c"\n' }, { text: "\n" }, { path: "knowledge/c", text: "知識 C\n" }],
 };
 const parts = (field: string) => PARTS[field];
 const TEMPLATE = '$assemble.output.prompt\n\n# 入力 <i> & "j"\n$INPUTS.input\n';
@@ -17,14 +17,14 @@ const text = (list: Span[]) => list.map((span) => span.text).join("");
 
 test("範囲の字を順につなぐと、つないだ文を入れた元の文と一字も違わない", () => {
   const list = spans(TEMPLATE, "assemble", parts, none);
-  expect(text(list)).toBe('# 方針\n\n- <b> & "c"\n\n手順 C\n\n\n# 入力 <i> & "j"\n$INPUTS.input\n');
+  expect(text(list)).toBe('# 方針\n\n- <b> & "c"\n\n知識 C\n\n\n# 入力 <i> & "j"\n$INPUTS.input\n');
 });
 
 test("部品、つなぎの字、ステップの字、入力の記号を、出どころごとに分ける", () => {
   expect(spans(TEMPLATE, "assemble", parts, none)).toEqual([
     { from: "material", path: "policies/b", text: '# 方針\n\n- <b> & "c"\n' },
     { from: "join", text: "\n" },
-    { from: "material", path: "instructions/c", text: "手順 C\n" },
+    { from: "material", path: "knowledge/c", text: "知識 C\n" },
     { from: "step", text: '\n\n# 入力 <i> & "j"\n' },
     { from: "input", text: "$INPUTS.input", within: "step" },
     { from: "step", text: "\n" },

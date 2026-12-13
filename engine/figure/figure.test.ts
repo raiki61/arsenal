@@ -17,7 +17,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/a]
-      prompt: [instructions/b]
+      prompt: [knowledge/b]
   - id: run
     depends_on: [assemble]
     context: fresh
@@ -64,7 +64,7 @@ beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), "figure-"));
   put("arsenal/aliases.yaml", 'aliases:\n  "@m": { provider: claude, model: opus, effort: high }\n');
   put("arsenal/materials/personas/a.md", "# 役 A\n");
-  put("arsenal/materials/instructions/b.md", "手順 B\n");
+  put("arsenal/materials/knowledge/b.md", "知識 B\n");
   put("arsenal/components/step-a.yaml", STEP);
   put("arsenal/weapons/inner.yaml", INNER);
   put("arsenal/weapons/outer.yaml", OUTER);

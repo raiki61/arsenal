@@ -11,7 +11,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/second-reader]
-      prompt: [knowledge/problem-class, instructions/world-leak]
+      prompt: [knowledge/compare/problem-class]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

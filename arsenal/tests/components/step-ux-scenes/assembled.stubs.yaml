@@ -5,5 +5,5 @@ fixture:
   reached: [assemble, run]
   inputs: { input: "stub input: /work/page.html" }
   resolved-text-contains:
-    run: "# 動かす場面を決める手順"
+    run: "# 画面を動かして確かめる場面"
 exec-code: true

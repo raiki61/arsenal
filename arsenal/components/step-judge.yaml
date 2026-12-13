@@ -16,8 +16,8 @@ nodes:
     runtime: bun
     with:
       system: [personas/judge]
-      prompt: [knowledge/review/judging, policies/judge, instructions/read-rules, instructions/judge]
-      followup: [knowledge/review/many-units, instructions/roots]
+      prompt: [knowledge/review/judging, policies/judge, knowledge/review/repository-rules, knowledge/review/finding-trees]
+      followup: [knowledge/review/many-units, knowledge/review/roots]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string }, followup: { type: string } }
@@ -51,6 +51,14 @@ nodes:
     # 外す条件: strain は、これからの実物で、その 1 行が根と一撃の言い直しにとどまると読む人が判じたら外す。
     output_format: &judged
       type: object
+      description: >-
+        Read the purpose and the change first.
+        Check the proposals to remove whole parts and decide which parts to remove before the other findings;
+        then dig each remaining finding, except those inside a part to remove, as a tree,
+        and only after every tree is made, look at the trees side by side.
+        Then decide each unit, choose the 一撃 and raise the questions.
+        In the follow-up, look at the whole judgment again from one level up and return all of it again, not only what changed;
+        decide strain and why_many there, after the roots, units and findings are laid out.
       properties:
         strain:
           type: string

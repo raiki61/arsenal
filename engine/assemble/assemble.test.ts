@@ -12,7 +12,7 @@ let pack: string;
 const MATERIALS: Record<string, string> = {
   "personas/a": "# 役 A\n",
   "policies/b": "方針 B。$INPUTS.input と $run.output と {{x}} は、ただの字である。\n",
-  "instructions/c": "手順 C\n",
+  "knowledge/c": "知識 C\n",
   "knowledge/d": "<!-- 頭の書き添え -->\n知識 D\n<!--\n複数行の書き添え\n-->\n\n<!-- 出所: 題（<https://example.com/>） -->\n",
 };
 
@@ -32,23 +32,23 @@ function assemble(inputs: Record<string, string[]>) {
 }
 
 test("with: に書いた順に部品を後ろへ足し、本文を変えずに system と prompt の 2 本を返す", () => {
-  const r = assemble({ SYSTEM: ["personas/a"], PROMPT: ["instructions/c", "policies/b"] });
+  const r = assemble({ SYSTEM: ["personas/a"], PROMPT: ["knowledge/c", "policies/b"] });
   expect(r.code).toBe(0);
   expect(JSON.parse(r.stdout)).toEqual({
     system: MATERIALS["personas/a"],
-    prompt: `${MATERIALS["instructions/c"]}\n${MATERIALS["policies/b"]}`,
+    prompt: `${MATERIALS["knowledge/c"]}\n${MATERIALS["policies/b"]}`,
   });
 });
 
 test("with: に followup があるときだけ、続きの問いの欄も返す", () => {
-  expect(JSON.parse(assemble({ SYSTEM: [], PROMPT: [], FOLLOWUP: ["instructions/c"] }).stdout)).toEqual({ system: "", prompt: "", followup: MATERIALS["instructions/c"] });
+  expect(JSON.parse(assemble({ SYSTEM: [], PROMPT: [], FOLLOWUP: ["knowledge/c"] }).stdout)).toEqual({ system: "", prompt: "", followup: MATERIALS["knowledge/c"] });
   expect(Object.keys(JSON.parse(assemble({ SYSTEM: [], PROMPT: [] }).stdout))).toEqual(["system", "prompt"]);
 });
 
 test("部品ごとの範囲（parts）は、順につなぐと、返す文と同じになる", () => {
-  const list = parts(pack, ["instructions/c", "policies/b"]);
-  expect(list).toEqual([{ path: "instructions/c", text: MATERIALS["instructions/c"] ?? "" }, { text: "\n" }, { path: "policies/b", text: MATERIALS["policies/b"] ?? "" }]);
-  const r = assemble({ SYSTEM: [], PROMPT: ["instructions/c", "policies/b"] });
+  const list = parts(pack, ["knowledge/c", "policies/b"]);
+  expect(list).toEqual([{ path: "knowledge/c", text: MATERIALS["knowledge/c"] ?? "" }, { text: "\n" }, { path: "policies/b", text: MATERIALS["policies/b"] ?? "" }]);
+  const r = assemble({ SYSTEM: [], PROMPT: ["knowledge/c", "policies/b"] });
   expect(JSON.parse(r.stdout).prompt).toBe(list.map((part) => part.text).join(""));
 });
 

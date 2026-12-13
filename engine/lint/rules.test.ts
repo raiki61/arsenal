@@ -121,21 +121,21 @@ nodes:
   },
   // PR #174 で写された形: 観点の選び方の 1 文が、段落の中と箇条の中にある。
   {
-    file: "arsenal/materials/instructions/cut.md",
+    file: "arsenal/materials/knowledge/cut.md",
     text: "# 手順\n\n分野を切る。観点は、観点の知識のうち、見出しのかっこの中の名前が渡された名前と同じ物を使う。\n",
-    errors: ["arsenal/materials/instructions/cut.md:3（観点は、観点の知識のうち、見出しのかっこの中の名前が渡された名前と同じ物を使う）: error[material-not-copied]"],
+    errors: ["arsenal/materials/knowledge/cut.md:3（観点は、観点の知識のうち、見出しのかっこの中の名前が渡された名前と同じ物を使う）: error[material-not-copied]"],
   },
   {
-    file: "arsenal/materials/instructions/find.md",
+    file: "arsenal/materials/knowledge/find.md",
     text: "- 観点は、観点の知識のうち、見出しのかっこの中の名前が渡された名前と同じ物を使う。\n",
-    errors: ["arsenal/materials/instructions/find.md:1（観点は、観点の知識のうち、見出しのかっこの中の名前が渡された名前と同じ物を使う）: error[material-not-copied]"],
+    errors: ["arsenal/materials/knowledge/find.md:1（観点は、観点の知識のうち、見出しのかっこの中の名前が渡された名前と同じ物を使う）: error[material-not-copied]"],
   },
   // PR #174 で入った形: 試しの答えの語が、部品の例にある。
   { file: "arsenal/tests/weapons/w-env/overnight.trial.yaml", text: "input: 夜またぎの相談\nanswers: [手で今すぐ動かせる]\n", errors: [] },
   {
-    file: "arsenal/materials/instructions/ours.md",
+    file: "arsenal/materials/knowledge/ours.md",
     text: "前提を挙げる（例: あるジョブが手で今すぐ動かせるか）。\n",
-    errors: ["arsenal/materials/instructions/ours.md:1（手で今すぐ動かせる）: error[material-not-answer]"],
+    errors: ["arsenal/materials/knowledge/ours.md:1（手で今すぐ動かせる）: error[material-not-answer]"],
   },
   { file: "arsenal/output-types.yaml", text: "other: { type: object, properties: { x: { type: string } } }\n", errors: [] },
   { file: "arsenal/components/step-broken.yaml", text: "nodes: [\n", errors: ["arsenal/components/step-broken.yaml: error[cannot-check]"] },

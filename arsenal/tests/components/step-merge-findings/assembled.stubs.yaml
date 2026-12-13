@@ -5,5 +5,5 @@ fixture:
   reached: [assemble, run]
   inputs: { input: '{"findings":[]}' }
   resolved-text-contains:
-    run: "# 束ねる手順"
+    run: "# 同じ問題の指摘"
 exec-code: true

@@ -72,7 +72,6 @@ const COLOR: Record<(typeof KINDS)[number], { tint: string; deep: string }> = {
   personas: { tint: "#8b5cf6", deep: "#6d28d9" },
   knowledge: { tint: "#0ea5e9", deep: "#0369a1" },
   policies: { tint: "#10b981", deep: "#047857" },
-  instructions: { tint: "#f59e0b", deep: "#b45309" },
   "runtime-notes": { tint: "#64748b", deep: "#475569" },
 };
 const HEAD = 92; // SVG 版の、頭の見出しの高さ
