@@ -1,4 +1,4 @@
-// 依頼の行と対象の名前を拾うスクリプト（mark-names.ts）のテスト。使い捨てのリポジトリに、定義と言及を置いて動かす。
+// 変更の仕組みと対象の名前を拾うスクリプト（mark-names.ts）のテスト。使い捨てのリポジトリに、定義と言及を置いて動かす。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,7 +27,7 @@ const outline = (mechanisms: { mechanism: string; premise: string }[]) => ({
   none_reason: "",
 });
 
-test("仕組みに番号を付けて依頼の行にし、行の中の識別子のうち、対象が定めた物だけを対象の名前にする", () => {
+test("仕組みに番号を付けて変更の仕組みにし、行の中の識別子のうち、対象が定めた物だけを対象の名前にする", () => {
   const text = "Builds sendWithRetry in retry_queue.ts, reading pg_stat_activity, max_retries and keepAlive_ms.";
   const { out } = run(outline([{ mechanism: text, premise: "Needed because PostgreSQL drops idle connections." }]));
   expect(out.lines).toEqual([{ n: 1, where: "mechanism 1", text: `${text} Premise: Needed because PostgreSQL drops idle connections.` }]);

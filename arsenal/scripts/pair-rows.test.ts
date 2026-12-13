@@ -1,4 +1,4 @@
-// 比べる相手の行を組むスクリプト（pair-rows.ts）のテスト。
+// 比べる世の中のやり方を組むスクリプト（pair-rows.ts）のテスト。
 import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
