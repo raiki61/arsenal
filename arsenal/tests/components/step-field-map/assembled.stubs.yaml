@@ -1,0 +1,18 @@
+# 組み立てのコードを実際に動かし、方針、手順の部品の文が AI のノードのプロンプトに届く。届いたかの確かめは、抜き書きの方針の部品の字数の上限の文で代表させる。AI のノードだけを差し替える。
+# 上限の値（項目ごとに 6 つ、1 つ 20 字以上）は、抜き書きを取り直して照合するスクリプトにもあり、そちらはスクリプトのテストが同じ値で確かめる。片方を変えたら、両方とこの例を直す。
+run:
+  scope: "stub scope"
+  items:
+    - id: m1
+      region: field
+      name: "stub part"
+      phase: any
+      condition: ""
+      excerpts: [{ id: x1, url: "https://example.org/doc", excerpt: "stub excerpt of twenty characters or more", kind: feature, owner: "stub", published: "" }]
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input" }
+  resolved-text-contains:
+    run: "抜き書きは、1 つ 20 字以上にする。"
+exec-code: true
