@@ -223,18 +223,29 @@ nodes:
         path: { type: string, description: "Absolute path of the JSON file that holds classes, the problem classes with the request lines and the means each chose." }
       required: [search, path]
 
+  - id: limits
+    # 抜き書きの上限を、照合するスクリプトの値から出し、探す段に渡す。上限の数を、部品の文に写さないため（値の正本は excerpt-limits の頭のコメント）。
+    script: excerpt-limits
+    runtime: bun
+    output_format: { type: object, properties: { count: { type: integer }, chars: { type: integer } }, required: [count, chars] }
+
   - id: search
     # 外へ出る物の一覧は、この定義の頭にある。
     include: step-world-search
-    depends_on: [group]
+    depends_on: [group, limits]
     with:
       input: |
         ## 問題の種類
         $group.output.search
 
+        ## 抜き書きの数の上限
+        $limits.output.count
+
+        ## 抜き書きの字数の下限
+        $limits.output.chars
+
   - id: recheck
     # 探す段の抜き書きを、同じ URL から取り直して照合する。AI の取得の道具は本文を要約して返すので、AI の見た字は原文の記録にならないため。
-    # 抜き書きの数（種類ごとに 6 つ）と長さ（20 字以上）は、部品（数は探す手順、長さは抜き書きの方針）と、このスクリプトの 2 か所にある。値は、部品のほうはステップの例が、スクリプトのほうはスクリプトのテストが、同じ値で確かめる。
     # 取り直しの宛先は、この定義の頭の、外へ出る物の一覧にある。
     script: recheck-excerpts
     runtime: bun
