@@ -1,0 +1,9 @@
+# 組み立てのコードを実際に動かし、手順の部品の文が AI のノードのプロンプトに届く。届いたかの確かめは、手順の見出しで代表させる。AI のノードだけを差し替える。
+run: { pairs: [], alone: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input" }
+  resolved-text-contains:
+    run: "# 2 つの断面に対応を付ける手順"
+exec-code: true

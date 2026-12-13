@@ -1,0 +1,59 @@
+# ステップ「2 つの断面に対応を付ける」。同じ観点で切った世界の断面とこちらの断面のファイルと、書かれていなかった前提への人の答えを受け取り、同じ物を指す項目どうしの対応と、こちらにだけある項目への問い（世界の代わりのやり方、成り立つ条件、決め手の確かめ方）を返す。
+# 差の種類（欠け、こちらだけ、作り手の違い、世界の部品が問題を消している）は、ここでは決めない。後ろのスクリプトが、対応と、世界の断面のつながりから決める（方式設計書の「設計の考え方」の 3）。
+# 「要らない」とは決めさせない。決め手の事実の確かめ方を添えた問いとして返す（オーナーの判断、issue #168）。
+# 断面は育つ値なので、ファイルのパスで受け取り、読む道具で読む（開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」）。外へ問い合わせるツールは渡さない。
+name: step-field-match
+description: One step that reads the world's cut and our cut of a field by the same viewpoint, pairs the items that are the same thing, and for every item only our side has, gives the world's other way with its excerpts, when that way holds, and how to check the fact that decides between them. Has the read tool only.
+inputs:
+  input: { description: "The paths of the files of the world's cut and of our cut, and the person's answer about the assumptions not written, each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/matcher]
+      prompt: [instructions/field-match]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@match"
+    allowed_tools: [Read]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        pairs:
+          type: array
+          description: "Every pair of an item of our cut and an item of the world's cut that are the same thing."
+          items:
+            type: object
+            properties:
+              ours: { type: string, description: "The id of the item of our cut." }
+              world: { type: string, description: "The id of the item of the world's cut." }
+              why: { type: string, pattern: "^[^\\n]*$", description: "Why they are the same thing, in one English line." }
+            required: [ours, world, why]
+        alone:
+          type: array
+          description: "One entry for every item of our cut that is in no pair."
+          items:
+            type: object
+            properties:
+              ours: { type: string, description: "The id of the item of our cut." }
+              alternative: { type: string, description: "The id of the item of the world's cut that solves the same problem another way or makes it go away; empty when the world's cut has none." }
+              sources: { type: array, description: "The excerpts of the world's cut that state the other way, as <item id>/<excerpt id>.", items: { type: string } }
+              condition: { type: string, pattern: "^[^\\n]*$", description: "When the world's way holds, in one English line; empty when there is no alternative." }
+              check: { type: string, pattern: "^[^\\n]*$", description: "How to check the fact that decides between our way and the world's way, in one English line." }
+            required: [ours, alternative, sources, condition, check]
+      required: [pairs, alone]

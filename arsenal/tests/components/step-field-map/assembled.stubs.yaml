@@ -11,6 +11,7 @@ run:
       phase: any
       condition: ""
       excerpts: [{ id: x1, url: "https://example.org/doc", excerpt: "stub excerpt of twenty characters or more", kind: feature, owner: "stub", published: "" }]
+  links: []
 fixture:
   expect: completed
   reached: [assemble, run]

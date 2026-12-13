@@ -1,0 +1,93 @@
+// 世界の断面（INPUTS_WORLD のパスのファイル。形は place-items の頭のコメント）と、こちらの断面（INPUTS_OURS のパスのファイル。形は check-ours の頭のコメント）の差を、
+// 対応を付ける役の答え（INPUTS_MATCHED の pairs と alone）から、字と値で決める。人の答え（INPUTS_ANSWER）は、そのまま結果に写す。
+// 差の種類（オーナーの判断、issue #168）:
+//   lacking: 世界の項目で、どのこちらの項目とも対応の無い物。読み方（reading）は世界の区分で決める。product は install_a_tool（道具を入れれば済む）、parts と own は gap（本当の欠けの候補）、unplaced は shown（見せるだけ）。
+//   ours_only: こちらの項目で、対応の無い物。要るかは決めず、世界の代わりのやり方（あれば、その項目と抜き書き）、成り立つ条件、決め手の確かめ方を添えた問いにする。
+//   maker: 対応のある組で、作り手の区分が違う物。世界が product で、こちらが own なら、reading を builds_what_a_product_offers（作り過ぎの候補）にする。どちらかが unplaced の組は、比べられないので入れない。
+//   removed: 世界のつながり（A があると B の問題が無くなる）で、こちらが B に当たる項目を持ち、A に当たる項目を持たない物。世界は A で、こちらの B の問題を消している。
+// 答えの形に合わない物は、直さずに invalid に訳を付けて返す（無い id、対応も問いも無いこちらの項目、対応があるのに問いのある項目、無い抜き書きの指し先）。
+// 返す物: path（差の全部を書いたファイル）と、同じ物（answer、unstated、lacking、ours_only、maker、removed、invalid）。
+import { readRunFile, writeRunFile } from "./run-file";
+
+type Excerpt = { id: string; url: string; excerpt: string };
+type WorldItem = { id: string; row: string; name: string; column: string; condition: string; excerpts: Excerpt[] };
+type World = { rows: { id: string; name: string }[]; items: WorldItem[]; links: { id: string; from: string; to: string; relation: string; excerpts: Excerpt[] }[] };
+type OursItem = { id: string; row: string; name: string; how: string; column: string };
+type Ours = { rows: { id: string; name: string }[]; items: OursItem[]; unstated: { assumption: string; why: string }[] };
+type Matched = {
+  pairs: { ours: string; world: string; why: string }[];
+  alone: { ours: string; alternative: string; sources: string[]; condition: string; check: string }[];
+};
+function fail(why: string): never {
+  throw new Error(`diff-models: ${why}`);
+}
+const READ_LACK: Record<string, string> = { product: "install_a_tool", parts: "gap", own: "gap", unplaced: "shown" };
+type Ctx = { w: Map<string, WorldItem>; o: Map<string, OursItem>; invalid: { id: string; why: string }[] };
+const rowName = (rows: { id: string; name: string }[], id: string) => rows.find((r) => r.id === id)?.name ?? id;
+// 無い id を指す組は、訳を付けて invalid に入れ、残りを返す。
+function validPairs(ctx: Ctx, matched: Matched) {
+  return matched.pairs.filter((p) => {
+    const bad = !ctx.o.has(p.ours) ? `pair names no item of our cut (${p.ours})` : !ctx.w.has(p.world) ? `pair names no item of the world's cut (${p.world})` : "";
+    if (bad) ctx.invalid.push({ id: `${p.ours}~${p.world}`, why: bad });
+    return bad === "";
+  });
+}
+// こちらにだけある項目ごとの問い。形に合わない物は、訳を付けて invalid に入れる。
+function questions(ctx: Ctx, ours: Ours, matched: Matched, paired: Set<string>) {
+  const excerpt = (ref: string) => {
+    const [item, id] = ref.split("/");
+    return ctx.w.get(item ?? "")?.excerpts.find((x) => x.id === id);
+  };
+  const misfit = (a: Matched["alone"][number]) =>
+    !ctx.o.has(a.ours)
+      ? "alone names no item of our cut"
+      : paired.has(a.ours)
+        ? "alone names an item that is in a pair"
+        : a.alternative !== "" && !ctx.w.has(a.alternative)
+          ? `alternative names no item of the world's cut (${a.alternative})`
+          : "";
+  const out = [];
+  for (const a of matched.alone) {
+    const why = misfit(a);
+    if (why !== "") {
+      ctx.invalid.push({ id: a.ours, why });
+      continue;
+    }
+    const item = ctx.o.get(a.ours) as OursItem;
+    for (const ref of a.sources.filter((r) => !excerpt(r))) ctx.invalid.push({ id: a.ours, why: `source names no excerpt of the world's cut (${ref})` });
+    const alternative = a.alternative === "" ? null : { world: a.alternative, name: ctx.w.get(a.alternative)?.name ?? "" };
+    const sources = a.sources.flatMap((r) => excerpt(r) ?? []);
+    out.push({ ours: item.id, name: item.name, row: rowName(ours.rows, item.row), how: item.how, alternative, sources, condition: a.condition, check: a.check });
+  }
+  return out;
+}
+export function diff(world: World, ours: Ours, matched: Matched) {
+  const ctx: Ctx = { w: new Map(world.items.map((i) => [i.id, i])), o: new Map(ours.items.map((i) => [i.id, i])), invalid: [] };
+  const pairs = validPairs(ctx, matched);
+  const paired = new Set(pairs.map((p) => p.ours));
+  const worldPaired = new Set(pairs.map((p) => p.world));
+  const lacking = world.items
+    .filter((i) => !worldPaired.has(i.id))
+    .map((i) => ({ world: i.id, name: i.name, row: rowName(world.rows, i.row), column: i.column, reading: READ_LACK[i.column] ?? "shown" }));
+  const oursOnly = questions(ctx, ours, matched, paired);
+  const asked = new Set(oursOnly.map((q) => q.ours));
+  for (const i of ours.items) if (!paired.has(i.id) && !asked.has(i.id)) ctx.invalid.push({ id: i.id, why: "an item of our cut is in no pair and has no question" });
+  const maker = pairs
+    .map((p) => ({ ours: p.ours, world: p.world, ours_column: ctx.o.get(p.ours)?.column ?? "", world_column: ctx.w.get(p.world)?.column ?? "" }))
+    .filter((m) => m.ours_column !== m.world_column && m.ours_column !== "unplaced" && m.world_column !== "unplaced")
+    .map((m) => ({ ...m, reading: m.world_column === "product" && m.ours_column === "own" ? "builds_what_a_product_offers" : "made_by_another" }));
+  const removed = world.links
+    .filter((l) => l.relation === "removes_need" && worldPaired.has(l.to) && !worldPaired.has(l.from))
+    .flatMap((l) => pairs.filter((p) => p.world === l.to).map((p) => ({ ours: p.ours, need: l.to, by: { world: l.from, name: ctx.w.get(l.from)?.name ?? "" }, sources: l.excerpts })));
+  return { lacking, ours_only: oursOnly, maker, removed, invalid: ctx.invalid };
+}
+
+if (import.meta.main) {
+  const path = (name: string) => process.env[name] || fail(`${name} is not set.`);
+  const ours = readRunFile<Ours>(path("INPUTS_OURS"));
+  const matched: Matched = JSON.parse(process.env.INPUTS_MATCHED || "null") ?? fail("INPUTS_MATCHED is not set.");
+  const result = { answer: process.env.INPUTS_ANSWER ?? "", unstated: ours.unstated, ...diff(readRunFile<World>(path("INPUTS_WORLD")), ours, matched) };
+  const out = writeRunFile("diff-models", "diff.json", result);
+  // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
+  process.stdout.write(JSON.stringify({ path: out, ...result }));
+}

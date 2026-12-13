@@ -51,7 +51,8 @@ type Aliases = Record<string, Record<string, string>>;
 // 段が動くかを決めるキー。ステップとスクリプトのカードに、YAML の値のまま 1 行ずつ出す（飛ぶことのある段を、図から読めるようにする）。
 // 足した訳: 変更を集める段をパスの指定が無いときだけ動かすワークフローと、目を判断の種類で飛ばすワークフローがあり、図から条件が読めないと、いつも動く段に見えた（issue #150、PR #158）。外す条件: 条件の付いた段が無くなったとき。
 const GATE = ["when", "trigger_rule"];
-const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "loop_group", "runtime", "timeout", "with", "output_format", ...GATE]);
+// wait: は人に聞く段で、問いの中身（attention、form、options など）は図に出さず、カードの 2 行目に form だけを出す。足した訳: 人に聞く段を持つワークフローができた（issue #168）。外す条件: 人に聞く段が無くなったとき。
+const KNOWN = new Set(["id", "depends_on", "include", "script", "wait", "workflow", "loop_group", "runtime", "timeout", "with", "output_format", ...GATE]);
 // 枠にする段（呼んだワークフローか繰り返し）の、動くかを決めるキーは、描く所が無いので止める。
 const refuseFramedGate = (name: string, node: Node) => {
   if ((typeof node.workflow === "string" || node.loop_group !== undefined) && GATE.some((key) => node[key] !== undefined))
@@ -303,7 +304,7 @@ function placeLoop(ctx: Composing, id: string, node: Node, name: string, calling
     },
   };
 }
-// ステップかスクリプトの段を、カードにして足す。返すのは、カードの箱と、段を済ませるノード。
+// ステップか、スクリプトか、人に聞く段を、カードにして足す。返すのは、カードの箱と、段を済ませるノード。
 function placeCard(ctx: Composing, id: string, node: Node, name: string): { box: ElkNode; final: Final } {
   let card: Card;
   let final: Final;
@@ -314,7 +315,11 @@ function placeCard(ctx: Composing, id: string, node: Node, name: string): { box:
     if (exit === undefined || !step.nodes.some((n) => n.id === exit)) throw new Error(`${name} の ${node.id}: 取り込んだ ${node.include} に、返すノード（${exit ?? "最後のノード"}）が無い`);
     final = { node, exit: inner(node.id, exit), step };
   } else if (typeof node.script === "string") {
-    card = cardOf({ kind: "script", id, script: node.script, gate: gateOf(node) });
+    card = cardOf({ kind: "script", id, line: `script: ${node.script}`, icon: "{ }", gate: gateOf(node) });
+    final = { node, exit: node.id };
+  } else if (typeof node.wait === "object" && node.wait !== null) {
+    const form = (node.wait as Record<string, unknown>).form ?? "message";
+    card = cardOf({ kind: "script", id, line: `wait: ${String(form)}`, icon: "?", gate: gateOf(node) });
     final = { node, exit: node.id };
   } else throw new Error(`${name} の ${node.id}: 図にしていない種類のノード。engine/figure/figure.ts を広げる`);
   ctx.cards.set(id, card);

@@ -65,7 +65,7 @@ nodes:
                 description: "When in the life of the field's product the item is used: while building, before a release, in production, or when improving from what production showed; any when it is not tied to one."
               condition:
                 { type: string, pattern: "^[^\\n]*$", description: "When a product needs this item (for example, after its users grow), in one English line; empty when the sources set no condition." }
-              excerpts:
+              excerpts: &excerpts
                 type: array
                 description: "Excerpts copied word for word from pages fetched with the fetch tool."
                 items:
@@ -89,4 +89,19 @@ nodes:
                       { type: string, pattern: "^(\\d{4}(-\\d{2}(-\\d{2})?)?)?$", description: "The date the page gives for itself, as YYYY, YYYY-MM or YYYY-MM-DD; empty when it gives none." }
                   required: [id, url, excerpt, kind, owner, published]
             required: [id, row, name, phase, condition, excerpts]
-      required: [viewpoint, scope, rows, items]
+        links:
+          type: array
+          description: "Relations between two items that a source states; none that no excerpt states."
+          items:
+            type: object
+            properties:
+              id: { type: string, description: "A name such as l1, unique within the cut." }
+              from: { type: string, description: "The id of the item that acts." }
+              to: { type: string, description: "The id of the item acted on." }
+              relation:
+                type: string
+                enum: [removes_need, presupposes]
+                description: "removes_need: having the from item makes the problem the to item solves go away; presupposes: the from item assumes the to item is chosen."
+              excerpts: *excerpts
+            required: [id, from, to, relation, excerpts]
+      required: [viewpoint, scope, rows, items, links]

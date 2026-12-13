@@ -46,6 +46,12 @@ inputs:
   field: { description: "One sentence naming the field to map, in general words." }
   # 既定は、最初に作った観点にする。
   viewpoint: { default: "system", description: "The name of the viewpoint to cut the field by: system or engineer-work." }
+  # 既定の空は、こちらの物が無い（世界の断面だけを作る）ことを言う。
+  subject:
+    {
+      default: "",
+      description: "What our side is, to build our cut and the difference: a consultation text, paths relative to the repository root, or the whole repository. Empty to map the world only.",
+    }
 returns: page
 nodes:
   - id: scout
@@ -115,9 +121,17 @@ nodes:
                     searched: { type: boolean, description: "true when the URL was among the candidates the search found." }
                   required: [id, url, excerpt, kind, owner, published, searched]
             required: [id, row, name, phase, condition, column, excerpts]
+        links:
+          type: array
+          description: "Relations between two kept items that a kept excerpt states: removes_need (the from item makes the problem of the to item go away) or presupposes."
+          items:
+            type: object
+            properties:
+              { id: { type: string }, from: { type: string }, to: { type: string }, relation: { type: string, enum: [removes_need, presupposes] }, excerpts: { type: array, items: { type: object } } }
+            required: [id, from, to, relation, excerpts]
         dropped:
           type: array
-          description: "Items left with no excerpt after the fetch again, or naming no row, with the state and why of each excerpt."
+          description: "Items and links dropped: no excerpt left after the fetch again, naming no row, or an end not kept; with the state and why."
           items:
             type: object
             properties:
@@ -141,16 +155,105 @@ nodes:
           description: "candidates: the candidate URLs the search found; searched and remembered: the kept excerpts whose URL was, and was not, among them."
           properties: { candidates: { type: integer }, searched: { type: integer }, remembered: { type: integer } }
           required: [candidates, searched, remembered]
-      required: [path, field, viewpoint, made, scope, rows, items, dropped, unchecked, grid, sources]
+      required: [path, field, viewpoint, made, scope, rows, items, links, dropped, unchecked, grid, sources]
+
+  # ここから下の、こちらの断面と差の段は、こちらの物（subject）が渡されたときだけ動く。世界の段とは並んで動き、互いの結果を見ない。
+  - id: ours
+    include: step-field-ours
+    when: "$INPUTS.subject != ''"
+    with:
+      input: |
+        ## 観点
+        $INPUTS.viewpoint
+
+        ## こちらの物
+        $INPUTS.subject
+
+  - id: settle
+    # こちらの断面の根拠を字で確かめ、区分を付け、書かれていなかった前提があるかを決める（開発ルールの「合否は、AI の外にある基準で判定する」）。
+    script: check-ours
+    runtime: bun
+    depends_on: [ours]
+    with: { ours: $ours.output, subject: $INPUTS.subject, viewpoint: $INPUTS.viewpoint }
+    output_format:
+      type: object
+      properties:
+        path: { type: string, description: "Absolute path of the JSON file that holds our cut: viewpoint, rows, items with the evidence found and column, dropped, unstated." }
+        ask: { type: string, enum: ["yes", "no"] }
+        question: { type: string }
+      required: [path, ask, question]
+
+  - id: ask
+    # 書かれていなかった前提があるときだけ、人に聞いてから進む。入口ごとに分けず、欄の中身で止まる（オーナーの判断、issue #168）。
+    depends_on: [settle]
+    when: "$settle.output.ask == 'yes'"
+    wait:
+      attention: |
+        Building our side's cut needed these assumptions, which what was given does not state:
+
+        $settle.output.question
+
+        Answer them in the text, one line per number, to go on with them as our side's.
+      form: select
+      options:
+        - { id: answer, label: "Answer in the text", does: "Pairs the two cuts reading our side as the text says." }
+        - { id: unknown, label: "Go on without answering", does: "Pairs the two cuts with these assumptions marked as not known." }
+      recommendation: { option: answer, why: "Assumptions like these decide whether our side has a problem the world does not have." }
+
+  - id: answer
+    script: take-answer
+    runtime: bun
+    when: "$INPUTS.subject != ''"
+    depends_on: [settle, ask]
+    trigger_rule: all_done
+    with: { answer: { from: $ask.output.text, if_skipped: "" }, decision: { from: $ask.output.decision, if_skipped: "" } }
+    output_format: { type: object, properties: { answer: { type: string } }, required: [answer] }
+
+  - id: match
+    include: step-field-match
+    depends_on: [place, settle, answer]
+    with:
+      input: |
+        ## 世界の断面
+        $place.output.path
+
+        ## こちらの断面
+        $settle.output.path
+
+        ## 書かれていなかった前提への答え
+        $answer.output.answer
+
+  - id: diff
+    # 差の種類は、対応と、世界の断面のつながりから、スクリプトが決める（方式設計書の「設計の考え方」の 3）。
+    script: diff-models
+    runtime: bun
+    depends_on: [place, settle, answer, match]
+    with: { world: $place.output.path, ours: $settle.output.path, matched: $match.output, answer: $answer.output.answer }
+    output_format: &diff
+      type: object
+      properties:
+        path: { type: string, description: "Absolute path of the JSON file that holds the whole difference, in the shape of this output without path." }
+        answer: { type: string }
+        unstated: { type: array, items: { type: object } }
+        lacking: { type: array, description: "Items of the world's cut that no item of our cut is paired with, with reading: install_a_tool, gap or shown.", items: { type: object } }
+        ours_only:
+          { type: array, description: "Items only our cut has, each a question with the world's other way, its excerpts, when it holds and how to check the deciding fact.", items: { type: object } }
+        maker: { type: array, description: "Pairs whose makers differ, with reading: builds_what_a_product_offers or made_by_another.", items: { type: object } }
+        removed: { type: array, description: "Items of our cut whose problem a world item makes go away, with the excerpts of that link.", items: { type: object } }
+        invalid: { type: array, items: { type: object, properties: { id: { type: string }, why: { type: string } }, required: [id, why] } }
+      required: [path, answer, unstated, lacking, ours_only, maker, removed, invalid]
 
   - id: page
     script: section-page
     runtime: bun
-    depends_on: [place]
-    with: { map: $place.output.path }
+    # 差の段が飛ばされた（こちらの物が無い）ときにも動くよう、all_done で待つ。差の段が失敗したときは、その値を読む所で失敗する（Archon の文書 reference/workflow-language.md の「Reading across a skipped branch」）。
+    depends_on: [place, diff]
+    trigger_rule: all_done
+    with: { map: $place.output.path, diff: { from: $diff.output.path, if_skipped: "" } }
     output_format:
       type: object
       properties:
         html: { type: string, description: "Absolute path of the HTML page of the cut, one file that reads nothing else." }
         map: *map
-      required: [html, map]
+        diff: { type: object, description: "The output of the difference without path; an empty object when no subject was given." }
+      required: [html, map, diff]

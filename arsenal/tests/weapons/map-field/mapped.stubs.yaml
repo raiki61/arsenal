@@ -1,5 +1,5 @@
 # 分野の 1 文と観点の名前が、見出しを付けて探す役の入力に入り、探す役の候補が、分野と観点と一緒に地図を作る役の入力に入り、地図を組む段と、断面のページを書く段を通って完了する。
-# 地図を組む段は、網に出て抜き書きを取り直すので差し替える。組み方とページの中身は、スクリプトのテストが確かめる。ページを書く段も、地図のファイルが無いので差し替える。
+# こちらの物を渡さないので、こちらの断面と差の段は飛ばされ、ページを書く段は差を空で受けて動く。地図を組む段は、網に出て抜き書きを取り直すので差し替える。組み方とページの中身は、スクリプトのテストが確かめる。ページを書く段も、地図のファイルが無いので差し替える。
 scout__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 scout__run: { candidates: [{ url: "https://example.org/doc", query: "stub query", about: "stub page" }] }
 draw__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -14,6 +14,7 @@ draw__run:
       phase: pre_release
       condition: ""
       excerpts: [{ id: x1, url: "https://example.org/doc", excerpt: "stub excerpt of twenty characters or more", kind: feature, owner: "stub", published: "2026" }]
+  links: []
 place: &map
   path: /work/map.json
   field: "stub field"
@@ -24,9 +25,10 @@ place: &map
   items: []
   dropped: []
   unchecked: 0
+  links: []
   grid: []
   sources: { candidates: 1, searched: 0, remembered: 0 }
-page: { html: /work/section.html, map: *map }
+page: { html: /work/section.html, map: *map, diff: {} }
 fixture:
   expect: completed
   inputs: { field: "stub field", viewpoint: engineer-work }
