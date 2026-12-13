@@ -1,0 +1,53 @@
+# ステップ「問いだけから断面を見立てる」。分野の 1 文と観点の名前を受け取り、出どころを見ずに、知っている事だけから、在りそうな行と項目を挙げる。反対側（批判、失敗例、対抗の手法、成り立たない条件）も挙げる。
+# 道具を渡さない。出どころを見た断面との差が、知識と出どころのずれ（盲点）を示すので、見立ては出どころから切り離して作る（取り込んだ考えの元は、オーナーの調べものの手順の、問いだけの地図との差で盲点を出す形。オーナーの判断、issue #168）。
+# 見立ては根拠にしない（知識だけの答えは証拠に数えず、探す種か比べる相手にだけ使う。HyDE などと同じ使い方）。返すのは見立ての項目だけで、確かめた事として返さない。
+# 観点は、ほかの地図のステップと同じく全部をここに並べ、入力の名前で AI が 1 つを選ぶ（訳は、地図を作るステップの頭）。
+name: step-field-guess
+description: One step that, without any source, lists from what it knows the rows and items likely in the cut of a field by a named viewpoint, the opposite side included (criticism, failures, rival methods, conditions where the way does not hold). No tools.
+inputs:
+  input: { description: "The field, in one sentence, and the name of the viewpoint, each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [personas/guesser]
+      prompt: [knowledge/field/viewpoint-system, knowledge/field/viewpoint-engineer-work, knowledge/field/opposite-side]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@guess"
+    allowed_tools: []
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        viewpoint: { type: string, description: "The name of the viewpoint used, as written in the brackets of its heading; empty when no viewpoint of the given name was given." }
+        items:
+          type: array
+          description: "Every item you expect in the cut, from what you know and without any source, the opposite side included."
+          items:
+            type: object
+            properties:
+              name: { type: string, pattern: "^[^\\n]*$", description: "The name of the item, in a few English words." }
+              row: { type: string, pattern: "^[^\\n]*$", description: "The name of the row the item would be in, in a few English words." }
+              side:
+                {
+                  type: string,
+                  enum: [way, opposite],
+                  description: "way: part of how the field's products are made and run; opposite: criticism, a failure, a rival method, or a condition where the way does not hold.",
+                }
+            required: [name, row, side]
+      required: [viewpoint, items]

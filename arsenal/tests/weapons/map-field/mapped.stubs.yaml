@@ -1,6 +1,8 @@
 # 分野の 1 文と観点の名前が、見出しを付けて探す役の入力に入り、探す役の候補が、分野と観点と一緒に地図を作る役の入力に入り、地図を組む段と、結果をまとめる段を通って完了する。
 # こちらの物を渡さないので、こちらの断面と差の段は飛ばされ、結果をまとめる段は差を空で受けて動く。地図を組む段は、網に出て抜き書きを取り直すので差し替える。組み方とページの中身は、スクリプトのテストが確かめる。結果をまとめる段も、地図のファイルが無いので差し替える。
 limits: { count: 3, chars: 10 }
+guess__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+guess__run: { viewpoint: system, items: [{ name: "stub guessed item", row: "stub row", side: opposite }] }
 scout__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 scout__run: { candidates: [{ url: "https://example.org/doc", query: "stub query", about: "stub page" }] }
 draw__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -33,7 +35,8 @@ result: { map: *map, diff: {} }
 fixture:
   expect: completed
   inputs: { field: "stub field", viewpoint: engineer-work }
-  reached: [limits, scout__assemble, scout__run, draw__assemble, draw__run, place, result]
+  reached: [limits, guess__run, scout__assemble, scout__run, draw__assemble, draw__run, place, result]
   resolved-text-contains:
-    scout__run: "## 分野\nstub field\n\n## 観点\nengineer-work"
+    scout__run: "## 観点\nengineer-work\n\n## 知識だけで見立てた項目（確かめていない）\n"
+    guess__run: "## 分野\nstub field\n\n## 観点\nengineer-work"
     draw__run: "## 抜き書きの数の上限\n3\n\n## 抜き書きの字数の下限\n10"

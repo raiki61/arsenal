@@ -27,6 +27,7 @@ nodes:
           knowledge/field/viewpoint-engineer-work,
           knowledge/field/who-builds,
           knowledge/field/item-links,
+          knowledge/field/opposite-side,
           runtime-notes/call-web-tools,
         ]
     output_format:

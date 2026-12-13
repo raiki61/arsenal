@@ -5,7 +5,7 @@
 name: step-field-search
 description: One step that finds on the web, by search only, the sources to read for cutting a field by a named viewpoint, and returns every candidate URL with the search query that found it. Has web search only; cannot fetch pages or read the repository.
 inputs:
-  input: { description: "The field, in one sentence, and the name of the viewpoint, each under a heading." }
+  input: { description: "The field, in one sentence, the name of the viewpoint, and the items guessed from knowledge alone (not checked), each under a heading." }
 returns: run
 nodes:
   - id: assemble
@@ -13,7 +13,7 @@ nodes:
     runtime: bun
     with:
       system: [personas/scout]
-      prompt: [policies/outside-query, knowledge/field/viewpoint-system, knowledge/field/viewpoint-engineer-work, knowledge/field/source-discovery]
+      prompt: [policies/outside-query, knowledge/field/viewpoint-system, knowledge/field/viewpoint-engineer-work, knowledge/field/source-discovery, knowledge/field/opposite-side]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -36,7 +36,7 @@ nodes:
       properties:
         candidates:
           type: array
-          description: "Every page a search result showed that may tell of the cut of the field by the named viewpoint, each URL once. Only pages that a search result showed; not pages known otherwise."
+          description: "Every page a search result showed that may tell of the cut of the field by the named viewpoint, each URL once: pages on the guessed items, the opposite side included, and pages on what the guesses may miss. Only pages that a search result showed; not pages known otherwise."
           items:
             type: object
             properties:
