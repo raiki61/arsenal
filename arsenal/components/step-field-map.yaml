@@ -1,11 +1,13 @@
-# ステップ「分野の地図を作る」。分野の 1 文を受け取り、分野を成す部品と、その上と下の領域を web で探し、項目ごとに、出どころの種類を付けた抜き書きを返す。
+# ステップ「分野の地図を作る」。分野の 1 文と観点の名前を受け取り、その観点で分野を切った断面（行と、行に入る項目）を web で探し、項目ごとに、出どころの種類を付けた抜き書きを返す。
+# 観点は知識の部品で、全部の観点をここに並べ、入力の名前で AI が 1 つを選ぶ。部品を入力で選んで並べる形は採らない（組み立てのコードに条件分岐を置かない。方式設計書の「決めたこと」の 3）。使わない観点も毎回渡るので、観点が増えて文の長さで困ったら、観点ごとのステップに分けて、ワークフローの when: で選ぶ形を比べる。
+# 観点が決めるのは、何を 1 つの項目にするかと、行の決め方だけで、列（誰が作るか）は全部の観点で同じにする。列は、後ろのスクリプトが出どころの種類から決める軸なので、観点ごとに列を替えると、観点ごとの決め方のコードが要る。
 # web のツールを持つ。受け取るのは分野の 1 文だけで、読むツールを持たないので、リポジトリも差分も読めない（決めた訳は方式設計書の「設計の考え方」の柱の下の小さな決まりの、外へ問い合わせるツールの項）。
 # 項目が誰に作られているか（区分）は、この AI に書かせず、抜き書きごとの出どころの種類（kind）を必須の欄にして返させ、後ろのスクリプトが種類から決める（方式設計書の「設計の考え方」の 3。手順の文で頼むと、区分を見た目で付けうる）。そのため、手順の部品には区分を書かず、出どころの種類の見分け方だけを書く。
 # 探す手順（何に分けて、いくつのサブエージェントで探すか）は固定せず、AI に任せる。固定するのは返す形と、後ろの取り直しと日付だけにする（モデルを替えても変わらない所。オーナーの判断、issue #168）。
 name: step-field-map
-description: One step that finds on the web the parts a field is made of, with the domains above and below it, and returns for every item verbatim excerpts, each with the kind of source it comes from. Has web search, web fetch and subagents (Agent) only; cannot read the repository.
+description: One step that cuts a field by a named viewpoint, finds on the web the rows and the items of that cut, and returns for every item verbatim excerpts, each with the kind of source it comes from. Has web search, web fetch and subagents (Agent) only; cannot read the repository.
 inputs:
-  input: { description: "The field, in one sentence, under a heading." }
+  input: { description: "The field, in one sentence, and the name of the viewpoint, each under a heading." }
 returns: run
 nodes:
   - id: assemble
@@ -14,7 +16,7 @@ nodes:
     with:
       system: [personas/mapper]
       # 出どころの方針（policies/primary-sources）は並べない。ブログを出どころにしないとするが、各社が自前で作る所は、各社の技術ブログと事例にだけ出るため。何を出どころにするかは、手順と出力の形の kind が決める。
-      prompt: [policies/outside-query, policies/excerpts, runtime-notes/call-web-tools, instructions/field-map]
+      prompt: [policies/outside-query, policies/excerpts, knowledge/viewpoint-system, knowledge/viewpoint-engineer-work, runtime-notes/call-web-tools, instructions/field-map]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
@@ -36,25 +38,32 @@ nodes:
     output_format:
       type: object
       properties:
+        viewpoint: { type: string, description: "The name of the viewpoint used, as written in the brackets of its heading; empty when no viewpoint of the given name was given." }
         scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line." }
+        rows:
+          type: array
+          description: "The rows of the cut, in the order the viewpoint sets."
+          items:
+            type: object
+            properties:
+              id: { type: string, description: "A name such as r1, unique within the cut." }
+              name: { type: string, pattern: "^[^\\n]*$", description: "The name of the row, in a few English words." }
+            required: [id, name]
         items:
           type: array
-          description: "One entry per item of the map: the parts of the field, and the domains above and below it."
+          description: "One entry per item of the cut, each in one row."
           items:
             type: object
             properties:
               id: { type: string, description: "A name such as m1, unique within the map." }
-              region:
-                type: string
-                enum: [above, field, below]
-                description: "above: a domain built on the field's products; field: a part of the field itself; below: a domain the field's products rest on."
-              name: { type: string, pattern: "^[^\\n]*$", description: "The name of the part or domain, in a few English words." }
+              row: { type: string, description: "The id of the row the item is in." }
+              name: { type: string, pattern: "^[^\\n]*$", description: "The name of the item, in a few English words." }
               phase:
                 type: string
                 enum: [development, pre_release, production, improvement, any]
-                description: "When in the life of the field's product the part is used: while building, before a release, in production, or when improving from what production showed; any when it is not tied to one."
+                description: "When in the life of the field's product the item is used: while building, before a release, in production, or when improving from what production showed; any when it is not tied to one."
               condition:
-                { type: string, pattern: "^[^\\n]*$", description: "When a product needs this part (for example, after its users grow), in one English line; empty when the sources set no condition." }
+                { type: string, pattern: "^[^\\n]*$", description: "When a product needs this item (for example, after its users grow), in one English line; empty when the sources set no condition." }
               excerpts:
                 type: array
                 description: "Excerpts copied word for word from pages fetched with the fetch tool."
@@ -68,15 +77,15 @@ nodes:
                       type: string
                       enum: [feature, parts, practice, standard, research]
                       description: >-
-                        Who wrote the page and how it speaks of the part, decided by the page and not by its domain.
-                        feature: a product's feature list or official documentation, offering the part as something the product does.
-                        parts: a product's official documentation, offering pieces for the part and leaving how to put them together to the user (the page says the user decides, writes or chooses it).
-                        practice: an engineering blog, talk, paper or case study by or about one named company, telling how that company built the part for itself.
+                        Who wrote the page and how it speaks of the item, decided by the page and not by its domain.
+                        feature: a product's feature list or official documentation, offering the item as something the product does.
+                        parts: a product's official documentation, offering pieces for the item and leaving how to put them together to the user (the page says the user decides, writes or chooses it).
+                        practice: an engineering blog, talk, paper or case study by or about one named company, telling how that company built or did the item for itself.
                         standard: a standard or an official guideline by a standards body or a public agency.
                         research: a research paper or preprint that is not one company's account of its own system.
                     owner: { type: string, pattern: "^[^\\n]*$", description: "The organization the page speaks for; for practice, the company whose way it tells." }
                     published:
                       { type: string, pattern: "^(\\d{4}(-\\d{2}(-\\d{2})?)?)?$", description: "The date the page gives for itself, as YYYY, YYYY-MM or YYYY-MM-DD; empty when it gives none." }
                   required: [id, url, excerpt, kind, owner, published]
-            required: [id, region, name, phase, condition, excerpts]
-      required: [scope, items]
+            required: [id, row, name, phase, condition, excerpts]
+      required: [viewpoint, scope, rows, items]

@@ -1,42 +1,50 @@
-# ワークフロー「分野の地図を作る」。分野の 1 文を受け取り、その分野を成す部品と、上と下の領域を web で探し、項目ごとに、世の中の誰が作っているか（区分）を、取り直して確かめた出どころの抜き書きと一緒に返す。
-# 入力は分野の 1 文だけで、対象のリポジトリも変更も読まない。単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
+# ワークフロー「分野の地図を作る」。分野の 1 文と観点の名前を受け取り、その観点で分野を切った断面（行と項目）を web で探し、項目ごとに、世の中の誰が作っているか（区分）を、取り直して確かめた出どころの抜き書きと一緒に返し、答え合わせのための 1 枚の HTML を書く。
+# 地図は、観点ごとの断面の束である（オーナーの判断、issue #168。ISO/IEC/IEEE 42010 の viewpoint と view の形）。1 回の実行は、1 つの観点の断面を作る。観点は知識の部品（knowledge/viewpoint-<名前>）で、何を 1 つの項目にするかと、行の決め方を持つ。
+# 入力は分野の 1 文と観点の名前だけで、対象のリポジトリも変更も読まない。単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
 # 外へ出る物の一覧（正本）:
 #   - 探す役の検索と取得: 分野の 1 文から書いた検索語と、探す役が取得するページの URL。
 #   - 取り直すスクリプトの取得: 探す役が出どころに挙げた URL へ、使う人の機械から取りに行く（宛先の決まりは recheck-excerpts の頭のコメント）。
 # 守られない物:
 #   - 分野の 1 文は、使う人が書き、そのまま探す役に渡る。社内の言葉が混ざっても止める仕組みは無い（言い直しも照合も持たない。対象を読まないので、言い直して守る対象の名前が無いため）。何を書くかは使う人が決める（README）。
 #   - 取り直しは、社内の網のホスト名を書かれた URL を止めない（recheck-excerpts の safeUrl のコメント）。
-# 区分（地図の横の軸）は、誰が作っているかの 3 つと、出どころがそれを言わない物の 4 つである（決め方は place-items の頭のコメント）。オーナーの判断（issue #168）で、時期（開発中、リリース前、本番、改善）の軸から替え、時期は項目の欄の 1 つにした。
+# 区分（地図の横の軸）は、誰が作っているかの 3 つと、出どころがそれを言わない物の 4 つで、どの観点でも同じである（決め方は place-items の頭のコメント。観点ごとに替えない訳は、地図を作るステップの頭）。オーナーの判断（issue #168）で、時期（開発中、リリース前、本番、改善）の軸から替え、時期は項目の欄の 1 つにした。
 #   - 訳: 世の中は、汎用品を作りやすい所と、各社に任せる所を、暗に分けている。汎用品の所に無い物は道具を入れれば済み、各社が自前でやる所に無い物が本当の欠けの候補になる。時期の軸では、この違いが見えない。
 #   - 区分を、AI の手順の文で頼まず、返す形（抜き書きごとの出どころの種類）とスクリプトで決める（方式設計書の「設計の考え方」の 3）。
 # 固定するのは、返す形、抜き書きの取り直し、日付（地図の頭の made と、抜き書きごとの published）だけで、何に分けてどう探すかは、探す役に任せる（モデルを替えても変わらない所だけを固定する。開発ルールの「モデルや実行ツールに合わせる文は、実行環境の注意にだけ書く」）。
 # 変更を世の中の解き方と比べるワークフローが持たない「一般の構造の行」（その定義の頭）とは、別の物である。外した物は、出どころ無しに AI の知識で描いた構造の文だった。この地図に載るのは、取り直しで抜き書きが字のまま残った項目だけで、知識は検索の語と候補を決めるのにだけ使う。
 # 持たない物と訳（どれも、困った事実が出てから足す。開発ルールの「実際に困った事実があるときだけ足す」）:
-#   - 部品どうしのつながり。関係を書いた抜き書きが無いと、AI が推した矢印になる。
+#   - 部品どうしのつながりと、断面どうしの対応（同じ物を結ぶ）。関係を書いた抜き書きが無いと、AI が推した矢印になる。断面どうしの対応を作るかは、2 つの観点で作った断面の比べを見て、オーナーが決める（PR #174 の本文）。
 #   - 重なった項目を束ねる段。重なりは、重なったまま返す。
 #   - 地図の古さの期限。日付を返し、古さの判断は読む人に任せる。
 #   - 抜き書きが、その項目を本当に言っているかの確かめ（射程の外の引用）。取り直しは字が在るかだけを見る。
 #   - 出どころの種類の付け違いの確かめ。区分は種類から決まるので、付け違いは区分の誤りになる。地図を読む人が、抜き書きと種類を見て直す。
+# 断面の HTML を、実行ごとに書く（section-page）。地図の JSON を読んで答え合わせをするのは、項目ごとの抜き書きと URL を開いて見る人の仕事で、端末の一覧では読めないため（オーナーの判断、issue #168）。
+#   - ワークフローの中で書き、仕組み（engine/）に置かない訳: 断面の形はこのワークフローの出力の形だけに効く中身で、どのワークフローの実行にも効く物（実行の再生）とは違う（方式設計書の「置き場と依存の向き」）。
 name: map-field
 description: >-
-  Maps a field from one sentence that names it: finds on the web the parts the field is made of, with the domains above and below it,
-  and places every part by who builds it in the world, decided by a script from the kinds of its sources:
+  Maps a field from one sentence that names it, cut by one viewpoint: finds on the web the rows and the items of that cut
+  and places every item by who builds it in the world, decided by a script from the kinds of its sources:
   product (products offer it as a feature), parts (products offer the pieces and leave putting them together to the user),
   own (only companies' own accounts tell of it; each builds it for itself), or unplaced (only standards or research speak of it).
   Every item carries verbatim excerpts, fetched again by a script to check them word for word; an item with no excerpt left is dropped and listed with the reasons.
   Use it when asked to map a field, or to find what products of a kind are made of and who builds each part, with arsenal
   (for example 「arsenal で、LLM の応用の品質の評価の分野の地図を作って」), or when map-field is named.
 
-  Reads no repository and changes no file, but sends search queries and page fetches to outside services:
+  Viewpoints: system cuts the field into its parts, with the domains above and below it; engineer-work cuts it into the tasks of the engineers who build and run the field's products, by the steps of their work.
+  Writes the cut as one HTML page: a grid of rows and columns where pressing an item opens its excerpts and URLs.
+  Reads no repository and changes no file in it, but sends search queries and page fetches to outside services:
   the sentence naming the field is given to the searcher as written (the full list is in the comments at the head of arsenal/weapons/map-field.yaml).
-  Returns, as JSON, the field, the date the map was made, what was looked at, every item (region: above, field or below; name; phase; condition; column; excerpts with kind, owner, published date and URL),
-  the items dropped with why, the count of excerpts over the cap that were not checked, the count of items per region and column, and the path of the file holding the map.
+  Returns, as JSON, the path of the HTML page and the map: the field, the viewpoint, the date the map was made, what was looked at, the rows,
+  every item (row, name, phase, condition, column, excerpts with kind, owner, published date and URL), the items dropped with why,
+  the count of excerpts over the cap that were not checked, the ids and names of the items in every row and column, and the path of the file holding the map.
   Pass the field with --input field="<one sentence naming the field>". Write it in general words: it leaves the machine as it is.
+  Pass the viewpoint with --input viewpoint=<system or engineer-work>; the default is system.
   Run it with --no-worktree.
 inputs:
-  field:
-    description: "One sentence naming the field to map, in general words."
-returns: place
+  field: { description: "One sentence naming the field to map, in general words." }
+  # 既定は、最初に作った観点にする。
+  viewpoint: { default: "system", description: "The name of the viewpoint to cut the field by: system or engineer-work." }
+returns: page
 nodes:
   - id: draw
     include: step-field-map
@@ -45,6 +53,9 @@ nodes:
         ## 分野
         $INPUTS.field
 
+        ## 観点
+        $INPUTS.viewpoint
+
   - id: place
     # 抜き書きを取り直して照合し、残った物から区分を決める（開発ルールの「合否は、AI の外にある基準で判定する」）。
     script: place-items
@@ -52,21 +63,23 @@ nodes:
     depends_on: [draw]
     # 取り直しは 1 つ 30 秒で切る（recheck-excerpts.ts の pageText）。全部の URL を並べて取るので、ノード全体の上限は、それより長くしておく。
     timeout: 300000
-    with: { drawn: $draw.output, field: $INPUTS.field }
-    output_format:
+    with: { drawn: $draw.output, field: $INPUTS.field, viewpoint: $INPUTS.viewpoint }
+    output_format: &map
       type: object
       properties:
         path: { type: string, description: "Absolute path of the JSON file that holds the map, in the shape of this output without path." }
         field: { type: string }
+        viewpoint: { type: string }
         made: { type: string, description: "The date the map was made, YYYY-MM-DD in UTC." }
         scope: { type: string }
+        rows: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string } }, required: [id, name] } }
         items:
           type: array
           items:
             type: object
             properties:
               id: { type: string }
-              region: { type: string, enum: [above, field, below] }
+              row: { type: string }
               name: { type: string }
               phase: { type: string, enum: [development, pre_release, production, improvement, any] }
               condition: { type: string }
@@ -84,10 +97,10 @@ nodes:
                     owner: { type: string }
                     published: { type: string }
                   required: [id, url, excerpt, kind, owner, published]
-            required: [id, region, name, phase, condition, column, excerpts]
+            required: [id, row, name, phase, condition, column, excerpts]
         dropped:
           type: array
-          description: "Items left with no excerpt after the fetch again, with the state and why of each excerpt."
+          description: "Items left with no excerpt after the fetch again, or naming no row, with the state and why of each excerpt."
           items:
             type: object
             properties:
@@ -96,5 +109,26 @@ nodes:
               reasons: { type: array, items: { type: object, properties: { excerpt: { type: string }, state: { type: string }, why: { type: string } }, required: [excerpt, state, why] } }
             required: [id, name, reasons]
         unchecked: { type: integer, description: "Excerpts over the cap of 6 per item, not checked and not used." }
-        grid: { type: object, description: "The count of items per region (above, field, below) and column (product, parts, own, unplaced)." }
-      required: [path, field, made, scope, items, dropped, unchecked, grid]
+        grid:
+          type: array
+          description: "Every row in order, with the ids and names of its items in every column (product, parts, own, unplaced)."
+          items:
+            type: object
+            properties:
+              row: { type: string }
+              name: { type: string }
+              cells: { type: object, additionalProperties: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string } }, required: [id, name] } } }
+            required: [row, name, cells]
+      required: [path, field, viewpoint, made, scope, rows, items, dropped, unchecked, grid]
+
+  - id: page
+    script: section-page
+    runtime: bun
+    depends_on: [place]
+    with: { map: $place.output.path }
+    output_format:
+      type: object
+      properties:
+        html: { type: string, description: "Absolute path of the HTML page of the cut, one file that reads nothing else." }
+        map: *map
+      required: [html, map]

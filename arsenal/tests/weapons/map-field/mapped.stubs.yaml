@@ -1,27 +1,32 @@
-# 分野の 1 文が、見出しを付けて地図を作る役の入力に入り、AI のノードに届き、地図を組む段を通って完了する。
-# 地図を組む段は、網に出て抜き書きを取り直すので差し替える。組み方は、スクリプトのテストが確かめる。
+# 分野の 1 文と観点の名前が、見出しを付けて地図を作る役の入力に入り、AI のノードに届き、地図を組む段と、断面のページを書く段を通って完了する。
+# 地図を組む段は、網に出て抜き書きを取り直すので差し替える。組み方とページの中身は、スクリプトのテストが確かめる。ページを書く段も、地図のファイルが無いので差し替える。
 draw__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 draw__run:
+  viewpoint: engineer-work
   scope: "stub scope"
+  rows: [{ id: r1, name: "stub step" }]
   items:
     - id: m1
-      region: field
-      name: "stub part"
+      row: r1
+      name: "stub task"
       phase: pre_release
       condition: ""
       excerpts: [{ id: x1, url: "https://example.org/doc", excerpt: "stub excerpt of twenty characters or more", kind: feature, owner: "stub", published: "2026" }]
-place:
+place: &map
   path: /work/map.json
   field: "stub field"
+  viewpoint: engineer-work
   made: "2026-12-13"
   scope: "stub scope"
+  rows: [{ id: r1, name: "stub step" }]
   items: []
   dropped: []
   unchecked: 0
-  grid: {}
+  grid: []
+page: { html: /work/section.html, map: *map }
 fixture:
   expect: completed
-  inputs: { field: "stub field" }
-  reached: [draw__assemble, draw__run, place]
+  inputs: { field: "stub field", viewpoint: engineer-work }
+  reached: [draw__assemble, draw__run, place, page]
   resolved-text-contains:
-    draw__run: "## 分野\nstub field"
+    draw__run: "## 分野\nstub field\n\n## 観点\nengineer-work"
