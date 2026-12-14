@@ -37,6 +37,9 @@
 #     入力にするのは、使う人が取っておく文書で、前の実行の途中のファイルのパスではない（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」。地図を中身ごと持つので、前の実行の記録が消えた後も、ほかの機械でも使える）。使われなかった地図は、訳を tally.notes に残す。
 #     分野の文を同じにするために、渡された地図の分野の文を、言い直しの段に先に渡す（known-fields）。費用と時間の大半は地図を作る段なので、同じ分野の 2 回目からは、地図を作る段の分が減る（どちらも、PR #200 の本文の検証 46）。
 #   - 分野ごとに地図を作る訳: 変更の問題の種類は、1 つの分野に収まらない（PR #200 の本文の検証 43 では、8 つの種類のうち、1 枚の地図の分野に入ったのは 3 つ）。
+#   - 地図のできなかった分野: その分野と訳を結果に書き、ほかの分野で続ける。どの分野にも地図が無ければ、実行を失敗させる（オーナーの判断、issue #207。地図を作る回は 1 分野で約 30 分・約 10 ドルかかり、1 つの失敗で、済んだ分野の結果まで捨てていた）。
+#     書く所は、tally.notes でなく、分野と訳の組の欄（tally.unmapped）にし、定義の説明が、欠けている軸が空でも、この欄が空でなければ全部を見ていないと言う。notes は依存の一覧と組みの訳が並び、分野ごと比べなかった事が埋もれるため。
+#     fold の頭の欄に上げない。tally の全部はすでに fold が返し、上げると、同じ値を 2 か所に持つ。
 #   - 選ばなかった案: 1 枚の地図を前に置く（上の訳）。地図の差の、こちらにだけある物を、深く比べる入口にする（PR #200 の本文の検証 43 では、こちらにだけある物は、どれもこのワークフローがすでに比べた仕組みだった）。
 #     地図の段を、この定義の分野ごとの繰り返しの中に直に書く（一度この形にしたが、長い流れを 1 本にする形で、地図だけを動かす・試すことができず、地図を分野だけで決まる物として使い回す作りの邪魔になった。オーナーの判断で分けた、issue #193。開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。
 #     地図の段を、取り込む部品にして、分野ごとに広げる（include: と fan_out: の組は、Archon の workflow test で確かめられない。Archon の文書 reference/cli.md）。
@@ -99,10 +102,10 @@ description: >-
   each item backed by verbatim excerpts fetched again by a script, places the change's mechanisms on the map of their field, and writes each challenge for who builds that part;
   the map of a field is one model of the world, cut by two viewpoints (the rows of the system, and the phases of the work) without mapping twice; what the change lacks is read by who builds it:
   what users put together, what each company builds for itself, and what only standards, research or criticism speak of are added to the differences as candidates for a real gap and grouped into the axes, what products offer as a feature is listed as settled by installing a tool, and items outside the field are only shown.
-  Cost and time grow with the number of fields that have to be mapped; keep a copy of the file an earlier run returned as tally.maps and pass it with --input maps=<path of the copy>: a field whose sentence is the same letter for letter is not mapped again.
+  Cost and time grow with the number of fields that have to be mapped; keep a copy of the file an earlier run returned as tally.maps and pass it with --input maps=<path of the copy>: a field whose sentence is the same letter for letter is not mapped again. A field whose map cannot be made is listed in tally.unmapped with why, and the run goes on with the other fields; it fails only when no field has a map.
   Changes no file, but sends search queries and page fetches to outside services: the repository and the diff are not given to the searchers, and the sentence naming each field leaves the machine (the full list is in the comments at the head of arsenal/weapons/compare-world.yaml).
   Returns, as JSON, first the axes where the way of thinking needs what the change lacks, then the axes it makes fine to leave out (folded, with the reason),
-  the axes and differences that did not fit the checks (misjudged, unbundled; an empty list of lacking axes is clean only when these are empty too),
+  the axes and differences that did not fit the checks (misjudged, unbundled; an empty list of lacking axes is clean only when these and tally.unmapped are empty too),
   and then every place where the change differs from the world (which mechanism, against what, the world's practice, a challenge to the change, and the sources),
   the pairs left out as the work of a different part, the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons.
   When the purpose document and the change write no reason for their way of thinking, the axes are returned unjudged.
@@ -311,17 +314,32 @@ nodes:
     # 地図の無い分野ごとに、地図を作るワークフローを、別の実行として 1 回ずつ動かす（組み合わせ方と訳は、頭の issue #193 の項）。地図の段は、そのワークフローの定義 1 か所にあり、ここに写さない（開発ルールの「同じことを 2 か所に書かない」）。
     # 分野ごとの繰り返しの中に置かないのは、workflow: のノードを繰り返しの中に置けないため（Archon の文書 reference/workflow-language.md の「Limits of include:」）。
     # 渡すのは、分野の文と観点だけである。変更の物は渡さないので、そのワークフローの外へ出る物に、変更の物は乗らない。
-    # 1 つずつ順に動かす（web への問い合わせを、分野の数だけ一度に重ねない）。1 つの分野でも地図ができなければ、このノードと実行を失敗させる（その分野だけを失敗として結果に書き、ほかの分野で続ける形は、持ち主が決めていない）。
+    # 1 つずつ順に動かす（web への問い合わせを、分野の数だけ一度に重ねない）。
+    # 1 つの分野の地図ができなくても、ほかの分野を最後まで作り（join: all_done。できなかった分野は、結果の並びの同じ位置に失敗の印が入る）、分ける段（mapped）が、その分野を外して続ける。
     workflow: map-field
     depends_on: [need]
     with: { viewpoint: system }
-    fan_out: { items: $need.output.build, as: field, max_parallel: 1, join: all_success }
+    fan_out: { items: $need.output.build, as: field, max_parallel: 1, join: all_done }
+
+  - id: mapped
+    # 地図のできた分野と、できなかった分野に分ける。できなかった分野と訳は、結果の tally.unmapped に出し、どの分野にも地図が無ければ失敗させる（決め方と訳は split-maps の頭のコメント）。
+    script: split-maps
+    runtime: bun
+    depends_on: [need, map]
+    with: { fields: $need.output.fields, build: $need.output.build, built: $map.output }
+    output_format:
+      type: object
+      properties:
+        fields: { type: array, items: { type: string } }
+        built: { type: array, items: { type: object, properties: { field: { type: string }, path: { type: string } }, required: [field, path] } }
+        unmapped: { type: array, items: { type: object, properties: { field: { type: string }, why: { type: string } }, required: [field, why] } }
+      required: [fields, built, unmapped]
 
   - id: fields
     # 分野ごとに、変更の仕組みを、その分野の世界のモデルの上に置く（組み合わせ方と訳は、頭の issue #193 の項）。
     # 分野の数は実行まで分からないので、分野ごとの段を並べず、繰り返しの 1 回で 1 つの分野を扱う（開発ルールの「ワークフローのステップを、実行中に増やさない」）。
     # 回数の上限は、list-fields が返す分野の数の上限と同じにする（数と訳は、list-fields の頭のコメント）。
-    depends_on: [need, map, mark-names, known]
+    depends_on: [mapped, mark-names, known]
     loop_group:
       max_iterations: 8
       on_exhausted: complete
@@ -331,7 +349,7 @@ nodes:
         - id: pick-field
           script: pick-field
           runtime: bun
-          with: { fields: $need.output.fields, prev: $LOOP_PREV.keep.output, given: $known.output.maps, built: $map.output }
+          with: { fields: $mapped.output.fields, prev: $LOOP_PREV.keep.output, given: $known.output.maps, built: $mapped.output.built }
           output_format:
             type: object
             properties:
@@ -413,7 +431,7 @@ nodes:
           script: keep-map
           runtime: bun
           depends_on: [pick-field, diff]
-          with: { field: $pick-field.output.field, map: $pick-field.output.map, diff: $diff.output.path, fields: $need.output.fields, prev: $LOOP_PREV.keep.output }
+          with: { field: $pick-field.output.field, map: $pick-field.output.map, diff: $diff.output.path, fields: $mapped.output.fields, prev: $LOOP_PREV.keep.output }
           output_format:
             type: object
             properties:
@@ -512,7 +530,7 @@ nodes:
   - id: tally
     script: tally-world
     runtime: bun
-    depends_on: [pick-purpose, mark-names, list-deps, restate, recheck, pair, compare, fields, views]
+    depends_on: [pick-purpose, mark-names, list-deps, restate, recheck, pair, compare, mapped, fields, views]
     with:
       purpose: $pick-purpose.output.path
       paired: $pair.output.path
@@ -523,6 +541,7 @@ nodes:
       deps: $list-deps.output
       maps: $views.output.maps
       views: $views.output.path
+      unmapped: $mapped.output.unmapped
     # 結果の全部は、ファイルに書いてパス（path）で渡す（訳は arsenal/scripts/run-file.ts）。出力に残す differs は、違いを束ねる AI のプロンプトに入れる。全部の形は、fold の tally の欄にある。
     output_format:
       type: object
@@ -684,6 +703,12 @@ nodes:
                   items: { type: object, properties: { excerpt: { type: string }, state: { type: string, enum: [dropped, unchecked] }, why: { type: string } }, required: [excerpt, state, why] }
               required: [kept, dropped, unchecked, reasons]
             notes: { type: array, items: { type: string } }
+            unmapped:
+              type: array
+              description: >-
+                Every field whose map could not be made, with why. The other fields were compared; the classes of this field carry no place on a map (a note says so),
+                and no difference is made from its map.
+              items: { type: object, properties: { field: { type: string }, why: { type: string } }, required: [field, why] }
             fields:
               type: array
               description: >-
@@ -703,5 +728,5 @@ nodes:
                 type: string,
                 description: "Absolute path of the file that holds the map of every field of this run, whole. To use the maps again, copy it to a place you keep (it is a run file and is removed with the run's records) and pass the copy as --input maps=<path> to a later run.",
               }
-          required: [purpose, purpose_read, differs, elsewhere, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes, fields, maps]
+          required: [purpose, purpose_read, differs, elsewhere, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes, unmapped, fields, maps]
       required: [stance, lacking, unjudged, omittable, misjudged, unbundled, tally]
