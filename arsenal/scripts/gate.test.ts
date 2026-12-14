@@ -31,6 +31,19 @@ test("検査が通らなければ、失敗させ、検査の出力の終わり�
   expect(r.stdout).toBe("");
 });
 
+test("通らないときの文に、このスクリプトのソースの行を出さない", () => {
+  const r = run("exit 1");
+  expect(r.stderr).not.toContain("process.stderr.write");
+  expect(r.stderr).not.toContain("gate.ts");
+});
+
+test("検査の出力は、標準出力と標準エラー出力を出た順につなぎ、末尾の 100 行だけを出す", () => {
+  const r = run("seq 1 150; echo to-stderr >&2; exit 1");
+  expect(r.stderr).toContain("\n52\n");
+  expect(r.stderr).not.toContain("\n51\n");
+  expect(r.stderr).toMatch(/150\nto-stderr\n$/);
+});
+
 test("コマンドが空なら、通さずに失敗させる", () => {
   for (const command of ["", undefined]) {
     const r = run(command);
