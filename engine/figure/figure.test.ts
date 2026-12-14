@@ -90,7 +90,7 @@ test("fan_out の付いた呼び出しは、枠に、何ごとに動くかを持
   put("arsenal/weapons/outer.yaml", OUTER.replace("    workflow: inner\n", "    workflow: inner\n    fan_out: { items: $collect.output, as: item }\n"));
   expect((await build(repo, "outer")).frames[0]).toMatchObject({ kind: "workflow", workflow: "inner", each: "$collect.output" });
   put("arsenal/weapons/outer.yaml", OUTER.replace("    script: collect\n", "    script: collect\n    fan_out: { items: x }\n"));
-  expect(build(repo, "outer")).rejects.toThrow("fan_out は、呼んだワークフローの段のほかは図にしていない");
+  await expect(build(repo, "outer")).rejects.toThrow("fan_out は、呼んだワークフローの段のほかは図にしていない");
 });
 
 test("呼んだワークフローの中の箱は、呼んだ先の記録に出る名前に枠の id を頭に付けた名前と、枠を持つ", async () => {

@@ -15,7 +15,7 @@ const STATUSES = ["pending", "running", "paused", "completed", "failed", "cancel
 // rounds は、繰り返しの回ごとの、その回のノードの出力（loop_rounds。Archon の文書 reference/cli.md の workflow get）。nodes は、繰り返しの中のノードを、最後の回の物だけ持つ。
 export type Run = { workflow_name: string; status: (typeof STATUSES)[number]; inputs?: Record<string, unknown>; nodes: RunNode[]; rounds: Round[] };
 // output は、ノードの出力の全文と、記録の側で切れたか（Archon の印 outputTruncated）。出力の無いノードは持たない。
-// children は、ほかのワークフローを fan_out で呼んだノードの、子の実行の ID（項目の順。子の実行の無い項目は除く）。実行の要約の nodes の fanOutOutcome の slots の child_run_id（Archon の文書 reference/cli.md の workflow get。欄の名前は検証 49）。それ以外のノードは持たない。
+// children は、ほかのワークフローを fan_out で呼んだノードの、子の実行の ID（項目の順）。子の実行の無い項目（始まらなかった項目）があれば、辿れないので止める。実行の要約の nodes の fanOutOutcome の slots の child_run_id（Archon の文書 reference/cli.md の workflow get。欄の名前は検証 49）。それ以外のノードは持たない。
 export type RunNode = { nodeId: string; output?: { text: string; truncated?: true }; children?: string[] };
 // 繰り返しの回 1 つ。path は、外の繰り返しから順の、繰り返しの id と、何回めか（1 から）。nodes は、その回に動いたノード（名前は、外の繰り返しから順の <繰り返しの id> を . でつないだ後に <ノード>）。
 export type Round = { path: Loop[]; nodes: RunNode[] };
@@ -85,9 +85,10 @@ function readChildren(n: unknown): Pick<RunNode, "children"> {
   const slots = fan.slots.map((slot) => {
     if (!isObj(slot) || !Number.isInteger(slot.index) || (slot.child_run_id !== undefined && typeof slot.child_run_id !== "string"))
       throw changed("a slot of fanOutOutcome has no index, or a child_run_id that is not text");
-    return { index: slot.index as number, id: slot.child_run_id as string | undefined };
+    if (slot.child_run_id === undefined) throw new Stop(`item ${slot.index} of a fan-out has no child run (outcome ${String(slot.outcome)}); the replay cannot follow it`);
+    return { index: slot.index as number, id: slot.child_run_id };
   });
-  return { children: slots.sort((a, b) => a.index - b.index).flatMap((slot) => (slot.id === undefined ? [] : [slot.id])) };
+  return { children: slots.sort((a, b) => a.index - b.index).map((slot) => slot.id) };
 }
 // 実行の要約の loop_rounds。繰り返しに入らなかった実行には無い（Archon の文書 reference/cli.md の workflow get）
 function readRounds(x: unknown): Round[] {

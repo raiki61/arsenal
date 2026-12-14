@@ -63,7 +63,8 @@ const eachOf = (name: string, node: Node) => {
   const fan = node.fan_out as { items?: unknown } | undefined;
   if (fan === undefined) return undefined;
   if (typeof node.workflow !== "string") throw new Error(`${name} の ${node.id}: fan_out は、呼んだワークフローの段のほかは図にしていない。engine/figure/figure.ts を広げる`);
-  return String(fan.items);
+  if (typeof fan.items !== "string") throw new Error(`${name} の ${node.id}: fan_out に items が無い`);
+  return fan.items;
 };
 // YAML のキーと値を、図に出す 1 行（key: value。字でない値は JSON）にする。繰り返しの枠の値の行と、カードの条件の行が使う。
 const valueLines = (keys: string[], from: Record<string, unknown>) =>

@@ -34,9 +34,10 @@ try {
   // 図は、今の定義から組み、位置は組んだ位置の控えから引く（配置の道具の無い、プラグインで入れた環境でも動く）。記録は、図の箱に並べる（扱えない実行は、ここで、その訳を言って止まる）
   const figure = load(repo, run.workflow_name);
   // ほかのワークフローを fan_out で呼んだ枠の、子の実行。項目が空だったか、まだ動いていない段は、子の実行が無い（fanOutOutcome は、項目が空なら書かれない。Archon の文書 reference/workflow-language.md）。
-  // fan_out の無い呼び出しは、子の実行を引けないので渡さず、timeline が止める
+  // fan_out の無い呼び出しと、呼んだワークフローの中の呼び出し（親の要約に、その段が無い）は、子の実行を引けないので渡さず、timeline が止める
   const calls: Calls = new Map();
-  for (const frame of figure.frames) if (frame.kind === "workflow" && frame.each !== undefined) calls.set(frame.id, (run.nodes.find((node) => node.nodeId === frame.id)?.children ?? []).map(read));
+  for (const frame of figure.frames)
+    if (frame.kind === "workflow" && frame.each !== undefined && !frame.id.includes("/")) calls.set(frame.id, (run.nodes.find((node) => node.nodeId === frame.id)?.children ?? []).map(read));
   process.stdout.write(await page(figure, timeline(figure, run, rows, calls)));
 } catch (error) {
   // 止める所で投げた物（Stop）は、その文だけを出す。ほかの失敗（コードの誤り）は、どこで起きたかが要るので、スタックも出す。Stop が包んだ元（cause）があれば、続けて出す

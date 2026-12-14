@@ -440,13 +440,15 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   expect(() => readRun(JSON.stringify({ workflow_name: "w", status: "completed", nodes: [{ id: "x" }] }))).toThrow(changed);
   expect(() => readRun(JSON.stringify({ workflow_name: "w", status: "done", nodes: [] }))).toThrow(changed); // 文書に無い状態
   expect(readRun(JSON.stringify({ ...rest, nodes: [{ nodeId: "collect", output: "tail", outputTruncated: true }] })).nodes).toEqual([{ nodeId: "collect", output: { text: "tail", truncated: true } }]);
-  // fan_out で呼んだノードの子の実行は、fanOutOutcome の slots から項目の順に読み、子の実行の無い項目は除く（欄の名前は検証 49）
+  // fan_out で呼んだノードの子の実行は、fanOutOutcome の slots から項目の順に読む（欄の名前は検証 49）
   const slots = [
     { index: 1, outcome: "completed", child_run_id: "c2" },
-    { index: 2, outcome: "not_started" },
     { index: 0, outcome: "completed", child_run_id: "c1" },
   ];
   expect(readRun(JSON.stringify({ ...rest, nodes: [{ nodeId: "map", fanOutOutcome: { tally: {}, slots } }] })).nodes).toEqual([{ nodeId: "map", children: ["c1", "c2"] }]);
+  // 子の実行の無い項目（始まらなかった項目）は、辿れないので止める
+  const unstarted = [...slots, { index: 2, outcome: "not_started" }];
+  expect(() => readRun(JSON.stringify({ ...rest, nodes: [{ nodeId: "map", fanOutOutcome: { tally: {}, slots: unstarted } }] }))).toThrow("item 2 of a fan-out has no child run (outcome not_started)");
   expect(() => readRun(JSON.stringify({ ...rest, nodes: [{ nodeId: "map", fanOutOutcome: { tally: {} } }] }))).toThrow(changed);
   const raw = (list: Row[]) => list.map(({ loop: _, fanOut: __, ...row }) => JSON.stringify({ ...row, seq: 0 }));
   const text = raw(rows([]));

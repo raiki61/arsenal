@@ -1,13 +1,13 @@
-# ステップ「地図の空いた所を狙って探す」。分野の 1 文、観点の名前、地図の行と区分ごとの項目の名前、空いた所（行と区分の組と、項目の無い時期）、知識だけの見立て、抜き書きの上限を受け取り、空いた所と、見立てにあって地図に無い所を web で狙って探し、見つけた項目を抜き書き付きで返す。見つからなかった所は、探した語と一緒に返す。
+# ステップ「地図の空いた所を狙って探す」。分野の 1 文、観点の名前、地図の行と区分ごとの項目の名前、空いた所（行と区分の組と、誰が作るかの分かる項目の無い時期）、知識だけの見立て、抜き書きの上限を受け取り、空いた所と、見立てにあって地図に無い所を web で狙って探し、見つけた項目を抜き書き付きで返す。見つからなかった所は、探した語と一緒に返す。
 # 取り込んだ考えの元は、オーナーの調べものの手順の、覆えていない観点だけを語を変えて探し、「無い」と言う所に探した跡を残す形（オーナーの判断、issue #168）。
 # web のツールを持つ。読むツールを持たないので、リポジトリも差分も読めない（方式設計書の「設計の考え方」の柱の下の小さな決まりの、外へ問い合わせるツールの項）。地図は育つ値だが、この段は読むツールを持てないので、行と区分ごとの名前だけを字で受け取る。
 # 観点は、ほかの地図のステップと同じく全部をここに並べ、入力の名前で AI が 1 つを選ぶ（訳は、地図を作るステップの頭）。
 name: step-field-hunt
-description: One step that searches the web for what the cut of a field lacks (the empty cells of rows and makers, the phases with no item, and the guessed items the cut does not have), returns the items it finds with verbatim excerpts and the kind of each source, and returns what it did not find with the queries it ran. Has web search, web fetch and subagents (Agent) only; cannot read the repository.
+description: One step that searches the web for what the cut of a field lacks (the empty cells of rows and makers, the phases with no item whose maker is known, and the guessed items the cut does not have), returns the items it finds with verbatim excerpts and the kind of each source, and returns what it did not find with the queries it ran. Has web search, web fetch and subagents (Agent) only; cannot read the repository.
 inputs:
   input:
     {
-      description: "The field, in one sentence, the name of the viewpoint, the names of the items in every row and maker of the cut, the empty cells, the phases that have no item, the items guessed from knowledge alone, and the caps on excerpts, each under a heading.",
+      description: "The field, in one sentence, the name of the viewpoint, the names of the items in every row and maker of the cut, the empty cells, the phases that have no item whose maker is known, the items guessed from knowledge alone, and the caps on excerpts, each under a heading.",
     }
 returns: run
 nodes:
