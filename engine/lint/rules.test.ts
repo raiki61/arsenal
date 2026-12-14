@@ -29,11 +29,8 @@ const cases: Example[] = [
   { file: "engine/launch/arsenal.test.ts", text: "export {};\n", errors: [] },
   // 通る例（直し方で置いてよいと約束した物）: 再生のページの殻
   { file: "engine/replay/template/style.css", text: "a { color: red; }\n", errors: [] },
-  { file: "arsenal/scripts/pkg.ts", text: 'import { z } from "zod";\n', errors: ['arsenal/scripts/pkg.ts:1（from "）: error[script-node-no-packages]'] },
-  // 見落とした書き方（展開すると、スクリプトの置き場の外は写らない）
-  { file: "engine/assemble/up.ts", text: 'import { b } from "./../b";\n', errors: ['engine/assemble/up.ts:1（from "）: error[script-node-no-packages]'] },
-  // 通る例（直し方で使ってよいと約束した書き方）: 標準の機能、同じフォルダのファイル、Archon が渡す物
-  { file: "arsenal/scripts/ok.ts", text: 'import { join } from "node:path";\nimport { a } from "./a";\nimport { input } from "archon:script";\n', errors: [] },
+  // 1 語のスクリプトの名前（下の、誤って失敗した書き方を直した例が使う）
+  { file: "arsenal/scripts/ok.ts", text: "export {};\n", errors: [] },
   { file: "arsenal/weapons/w-env.yaml", text: "env: { CLAUDE_CONFIG_DIR: /x }\n", errors: ["arsenal/weapons/w-env.yaml:1（CLAUDE_CONFIG_DIR）: error[config-dir-not-set]"] },
   // 名指ししてはいけない物（上の例のワークフロー w-env）の名前を持つ。2 行目は、名前を含む別の語なので当たらない。
   { file: "arsenal/aliases.yaml", text: "aliases: { fast: {} }\n# w-envelope、xw-env\n# w-env から呼ぶ\n", errors: ["arsenal/aliases.yaml:3（w-env）: error[naming-follows-direction]"] },

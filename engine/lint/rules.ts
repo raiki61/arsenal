@@ -63,7 +63,7 @@ const configDir = (dir: string): Rule => ({
 // どちらも、展開で同じ所（.shared/scripts/）へ写るので、同じ検査をかける。
 // 検査の名前の script-node は、Archon のスクリプトのノード（script:）が動かすコードを指す。組み立てのコードとスクリプトの両方である。
 // テスト（*.test.ts）も、コードの隣に置き、展開で一緒に写る。Archon が動かすのは script: に書いた物だけなので、
-// 行数と外部のパッケージの検査は、テストを数えない（SOURCE）。テストは bun:test を読み込む。
+// 行数の検査は、テストを数えない（SOURCE）。外部のパッケージを読み込ませない決まりは、biome.jsonc が受け持つ。
 const SCRIPT_DIRS = ["engine/assemble", inPlace("scripts")];
 
 const codeIsTypescript = (dir: string): Rule => ({
@@ -77,18 +77,6 @@ const codeIsTypescript = (dir: string): Rule => ({
   fact: "この検査を構文の道具で書いていたとき、道具が見ない書き方が、検査をすり抜けた（検査を入れた PR のレビューで見つかった）。",
   premise: "コードの検査を、ほかの言語にも広げたら外せる。",
   added,
-});
-
-const noPackages = (dir: string): Rule => ({
-  id: "script-node-no-packages",
-  dir,
-  files: SOURCE,
-  forbid: /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'`](?!node:|archon:|\.\/(?!\.\.))/,
-  message: `${dir}/ が、外部のパッケージを読み込んでいる。理由: 展開先にも、Archon が写すコピーにも node_modules は無く、対象のリポジトリによって実行時に失敗する。`,
-  note: `直し方: 標準の機能（node: で始まる物）と、${dir}/ の中のファイルだけで書く。Archon が渡す archon:script は使ってよい（Archon の文書の guides/script-nodes.md）。`,
-  fact: "外部のパッケージが解決できるかは、bun の自動の導入と、作業の対象のリポジトリの側の bun の設定に左右され、対象によって失敗した（docs/trials.md の検証 11）。",
-  premise: "Archon が、パックの依存のパッケージを入れるようになったら外せる。",
-  added: addedForLayout,
 });
 
 // 行数の上限は、置き場ごとに分ける。組み立てのコードは 40 行、スクリプトは 120 行（2026-12-11 に分けた。オーナーの判断で、PR #95 の中で上げた）。
@@ -427,7 +415,7 @@ export const rules: Rule[] = [
   codeIsTypescript("engine"),
   codeIsTypescript(inPlace("scripts")),
   configDir(inPlace(PLACE.workflow)),
-  ...SCRIPT_DIRS.flatMap((dir) => [configDir(dir), noPackages(dir), staysThin(dir)]),
+  ...SCRIPT_DIRS.flatMap((dir) => [configDir(dir), staysThin(dir)]),
   {
     id: "launch-stays-small",
     dir: "engine/launch",

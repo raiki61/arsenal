@@ -4,7 +4,35 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "formatter": { "indentStyle": "space", "lineWidth": 200 },
   // 位置の控えを整形しない。理由: 書き手を engine/figure/figure.ts の 1 つにする（check は、書いた字と入れた字を比べる）。入れた日: 2026-12-10。外す条件: 控えを機械で書かなくなったとき。
-  "overrides": [{ "includes": ["docs/flows/*.json"], "formatter": { "enabled": false } }],
+  "overrides": [
+    { "includes": ["docs/flows/*.json"], "formatter": { "enabled": false } },
+    // スクリプトと組み立てのコードに、外部のパッケージを読み込ませない（開発ルール 4.6）。読んでよいのは、標準の機能（node:）、Archon が渡す archon:script、同じ置き場の中のファイル（./ で始まり、../ で外へ出ない物）だけ。
+    // 理由: 展開先にも、Archon が写すコピーにも node_modules は無い。外部のパッケージが解決できるかは、bun の自動の導入と、作業の対象のリポジトリの側の bun の設定に左右され、対象によって失敗した（docs/trials.md の検証 11）。置き場の外のファイルは、展開で写らない。
+    // テスト（*.test.ts）は外す。Archon が動かすのは script: に書いた物だけで、テストは bun:test を読み込む。require は noCommonJs が止める。
+    // 限界: 構文だけを見る。コメントの中の字は止めない（動くのは構文だけなので、困らない）。止まらない書き方: 変数を渡す動的 import（import(name)）、字をテンプレート（`…`）で書いた動的 import、Bun の import.meta.require（2.6.10 で置いて確かめた。自作の検査は後の 2 つを止めていた）。どれも、うっかり書く形ではない。
+    // 入れた日: 2026-12-08（自作の検査 script-node-no-packages として）。Biome の規則に替えた日: 2026-12-15（issue #212）。外す条件: Archon が、パックの依存のパッケージを入れるようになったとき。
+    {
+      "includes": ["arsenal/scripts/**", "engine/assemble/**", "!**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noCommonJs": "error",
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!node:*", "!node:*/**", "!archon:*", "!./**", "**/../**"],
+                    "message": "外部のパッケージと、置き場の外のファイルは読み込まない。標準の機能（node:）、archon:script、同じ置き場の中のファイルだけで書く（開発ルール 4.6。訳は biome.jsonc）。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "linter": {
     "rules": {
       "complexity": {

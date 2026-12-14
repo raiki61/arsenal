@@ -257,7 +257,7 @@ arsenal の前に作ったワークフローの仕組み（以下、旧ファク
 
 ### 4.6 スクリプト（`arsenal/scripts/`）と組み立てのコード（`engine/assemble/`）は、外部のパッケージに依存させない
 
-検査が正本である（`engine/lint/rules.ts` の `script-node-no-packages`）。
+検査が正本である（`biome.jsonc` の、この 2 つの置き場に当てる `noRestrictedImports` と `noCommonJs`）。
 
 ### 4.7 置き場の無い物は、近い所に置かない
 
