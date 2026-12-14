@@ -37,7 +37,7 @@ restated__run:
   }
 leak__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 leak__run: { items: [{ n: 1, presupposes: false, why: "" }] }
-# 分野の地図の段（fields の繰り返し）は、AI のノードと、網に出るかファイルを読み書きするスクリプトを差し替える。この回の分野を決める所は実際に動かす。
+# 分野ごとの繰り返し（fields）は、AI のノードと、ファイルを読み書きするスクリプトを差し替える。扱う分野と、この回の分野を決める所は実際に動かす。地図を作るワークフロー（map）は、作る分野が無いので、子の実行を作らずに空で済む。
 # 地図の控え（keep）は、このフォルダの maps.json（展開した先の、例の地図の上の位置の写し。workflow test は、使い捨てのプロジェクトの根でスクリプトを動かす）を指し、それが指す差（diff.json）から、行の組みが地図の上の位置を付ける（地図の上の位置の決め方は、スクリプトのテストが確かめる）。
 ours__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 ours__run:
@@ -70,7 +70,7 @@ axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_s
 fixture:
   inputs: { maps: ".archon/workflows/arsenal/compare-world/fixtures/given-maps.json" }
   expect: completed
-  reached: [known, restated__run, group, pick-field, model, ours__run, match__run, keep, pair, compare__run, views, tally, axes__run, fold]
+  reached: [known, restated__run, group, need, pick-field, ours__run, match__run, keep, pair, compare__run, views, tally, axes__run, fold]
   resolved-text-contains:
     restated__run: "## ほかの行の分野\n[\"Message delivery between services\"]"
     match__run: "known-fields/1.json"

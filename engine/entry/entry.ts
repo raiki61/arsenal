@@ -1,4 +1,7 @@
 // 会話の入口のスキル（skills/<名前>/SKILL.md）を、ワークフローの定義から作る。ワークフロー 1 本に、同じ名前のスキルを 1 つ作る。
+// ほかのワークフローが workflow: のノードで呼ぶワークフローには作らない（呼ばれる部品で、会話から単独で選ばせない。Archon の文書 reference/workflow-language.md の「Limits of include:」の、部品として使うワークフローの扱い）。
+//   どれが呼ばれるかは、定義のノードの workflow: から決め、名前を並べた表は持たない（呼ぶ側を直せば、入口がそろう）。
+//   足した訳: 地図を作るワークフローを、ほかのワークフローの部品として分けたとき、地図だけを使う事が無いので、入口を作らないとオーナーが決めた（issue #193）。入れた日: 2026-12-15。外す条件: 呼ばれるワークフローにも、会話の入口が要る事が出たとき。
 // 中身は、ワークフローの定義の description（Archon の文書 reference/workflow-language.md: 会話の AI がワークフローを選ぶときに読む欄）と、
 // 共通の手順（skills/run-workflow/SKILL.md）の本文をつないだ物である。ここが持つのは、頭の数行の書き方だけで、個別のワークフローの名前も中身も知らない。
 // スキルの説明（いつも会話に載る）は、description の最初の段落（何をするかと、いつ使うか）から作り、description の全文は本文（呼ばれたときに載る）に入れる。
@@ -75,10 +78,17 @@ function entry(name: string, file: string, description: string, body: string): s
 function entries(root: string): Map<string, string> {
   const body = procedure(root);
   const want = new Map<string, string>();
-  for (const file of readdirSync(join(root, WORKFLOWS)).sort()) {
-    const name = file.match(NAME)?.[1];
-    if (name === undefined) continue; // 名前の決まりに合わない物は、展開が止める
-    const doc = Bun.YAML.parse(readFileSync(join(root, WORKFLOWS, file), "utf8")) as { description?: unknown };
+  const docs = readdirSync(join(root, WORKFLOWS))
+    .sort()
+    .flatMap((file) => {
+      const name = file.match(NAME)?.[1];
+      if (name === undefined) return []; // 名前の決まりに合わない物は、展開が止める
+      return [{ name, file, doc: Bun.YAML.parse(readFileSync(join(root, WORKFLOWS, file), "utf8")) as { description?: unknown; nodes?: unknown } }];
+    });
+  // ほかのワークフローが workflow: のノードで呼ぶワークフロー（頭のコメント）
+  const called = new Set(docs.flatMap(({ doc }) => (Array.isArray(doc?.nodes) ? doc.nodes.flatMap((node) => (typeof node?.workflow === "string" ? [node.workflow] : [])) : [])));
+  for (const { name, file, doc } of docs) {
+    if (called.has(name)) continue;
     if (typeof doc?.description !== "string" || doc.description.trim() === "") throw new Error(`${WORKFLOWS}/${file}: description が無い（入口のスキルの説明に使う）`);
     want.set(skillFile(name), entry(name, file, doc.description, body));
   }

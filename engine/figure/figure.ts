@@ -51,11 +51,19 @@ type Aliases = Record<string, Record<string, string>>;
 // 段が動くかを決めるキー。ステップとスクリプトのカードに、YAML の値のまま 1 行ずつ出す（飛ぶことのある段を、図から読めるようにする）。
 // 足した訳: 変更を集める段をパスの指定が無いときだけ動かすワークフローと、目を判断の種類で飛ばすワークフローがあり、図から条件が読めないと、いつも動く段に見えた（issue #150、PR #158）。外す条件: 条件の付いた段が無くなったとき。
 const GATE = ["when", "trigger_rule"];
-const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "loop_group", "runtime", "timeout", "with", "output_format", ...GATE]);
+// fan_out は、呼んだワークフローの段にだけ図にする（枠の見出しに、何ごとに 1 回ずつ動くかを出す）。足した訳: 変更を世の中の解き方と比べるワークフローが、分野ごとに地図を作るワークフローを呼ぶ（issue #193）。外す条件: fan_out を使うワークフローが無くなったとき。
+const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "fan_out", "loop_group", "runtime", "timeout", "with", "output_format", ...GATE]);
 // 枠にする段（呼んだワークフローか繰り返し）の、動くかを決めるキーは、描く所が無いので止める。
 const refuseFramedGate = (name: string, node: Node) => {
   if ((typeof node.workflow === "string" || node.loop_group !== undefined) && GATE.some((key) => node[key] !== undefined))
     throw new Error(`${name} の ${node.id}: 枠の段の、動くかを決めるキー（${GATE.join("、")}）は、図にしていない。engine/figure/figure.ts を広げる`);
+};
+// 呼んだワークフローの段の fan_out の items（枠の見出しに出す）。ほかの段の fan_out は、描く所が無いので止める。
+const eachOf = (name: string, node: Node) => {
+  const fan = node.fan_out as { items?: unknown } | undefined;
+  if (fan === undefined) return undefined;
+  if (typeof node.workflow !== "string") throw new Error(`${name} の ${node.id}: fan_out は、呼んだワークフローの段のほかは図にしていない。engine/figure/figure.ts を広げる`);
+  return String(fan.items);
 };
 // YAML のキーと値を、図に出す 1 行（key: value。字でない値は JSON）にする。繰り返しの枠の値の行と、カードの条件の行が使う。
 const valueLines = (keys: string[], from: Record<string, unknown>) =>
@@ -251,8 +259,9 @@ function placeNodes(ctx: Composing, name: string, list: Node[], prefix: string, 
     const unknown = Object.keys(node).filter((key) => !KNOWN.has(key));
     if (unknown.length > 0) throw new Error(`${name} の ${node.id}: 図にしていないキー（${unknown.join(", ")}）。engine/figure/figure.ts を広げる`);
     refuseFramedGate(name, node);
+    const each = eachOf(name, node);
     if (typeof node.workflow === "string") {
-      const called = placeCall(ctx, id, node.workflow, name, calling);
+      const called = placeCall(ctx, id, node.workflow, name, calling, each);
       nodes.push(called.box);
       exits[node.id] = called.exit;
     } else if (node.loop_group !== undefined) {
@@ -275,9 +284,9 @@ function placeNodes(ctx: Composing, name: string, list: Node[], prefix: string, 
   return { nodes, entries, exit, finals };
 }
 // 呼んだワークフロー（workflow）の段を、枠にして足す。返すのは、枠の箱と、線が出る箱。
-function placeCall(ctx: Composing, id: string, workflow: string, name: string, calling: string[]): { box: ElkNode; exit: string } {
+function placeCall(ctx: Composing, id: string, workflow: string, name: string, calling: string[], each?: string): { box: ElkNode; exit: string } {
   const called = addWorkflow(ctx, workflow, `${id}/`, [...calling, name]);
-  ctx.frames.set(id, { kind: "workflow", workflow });
+  ctx.frames.set(id, each === undefined ? { kind: "workflow", workflow } : { kind: "workflow", workflow, each });
   const box = { id, children: called.nodes, layoutOptions: { ...LAYOUT, "elk.padding": padding(FRAME.top) } }; // 間隔の設定は子の箱に引き継がれないので、枠にも渡す
   return { box, exit: called.exit ?? id }; // 親から読めるのは、呼んだワークフローの returns だけなので、線はそこから出す。returns が無ければ、枠から出す
 }

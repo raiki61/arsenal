@@ -10,9 +10,8 @@
 #   - 取り直すスクリプトがどの URL を取りに行くかは、そのスクリプト（recheck-excerpts）のコメントにある。
 # 外へ出る物の一覧（正本）:
 #   - 探す役の検索と取得: 問題の種類ごとの問題の文、作業の名、検索語と、依存の名前、版、どこの物か（npm など）。探す役が取得するページの URL。
-#   - 地図の段の、探す段（scout、hunt、refute）の検索: 問題の種類ごとの分野の文（言い直しの段が書き、問題の文と同じ確かめを通る）と観点、知識だけの見立て、地図の項目の名前と空いた所、汎用品の区分の項目の名前から書いた検索語。
-#   - 地図の段の、取得する段（draw、hunt、refute）の取得: 候補と、役が知っているページの URL。地図の段の取り直すスクリプト（place、more、refute の中の apply）の取得は、出どころに挙げられた URL へ。
-#   - 変更の仕組みの行と、それから組んだこちらの断面は、外へ出ない。地図の段のうち、それを読む段（ours）と、対応を付ける段（match）は、web の道具を持たない。
+#   - 地図を作るワークフロー（map）に渡す、問題の種類ごとの分野の文（言い直しの段が書き、問題の文と同じ確かめを通る）と観点。そのワークフローが、これを元に外へ出す物は、その定義（map-field）の頭の一覧にある。
+#   - 変更の仕組みの行と、それから組んだこちらの断面は、外へ出ない。それを読む段（ours）と、対応を付ける段（match）は、web の道具を持たず、地図を作るワークフローには渡さない。
 #   - 取り直すスクリプトの取得: 探す役が出どころに挙げた URL へ、使う人の機械から取りに行く。
 # 守られない物:
 #   - 言い直した問題の種類そのもの（対象が何を作ったかの一般の言葉）は、外の検索のサービスに届く。3 回の言い直しで軽い問題だけが残った行（2 人目の読み手が漏れと言った、答えなかった、漢字かカタカナの手段の語が残った）も、印を付けて届く。
@@ -26,7 +25,7 @@
 # 比べる前に、変更が属する分野の世の中の構造を地図にし、変更をその上に置く（オーナーの判断、issue #168・#174・#193）。
 #   - 訳: 目的は、比べる前に、世の中の構造（その分野は普通どう作るか、上と下にどの領域があり、どこまでを製品が作り、どこから使う側に任されるか）を観点で切ったモデルにし、変更をその上に置いて、足りない所と違う所を見る事である。
 #     仕組みごとの点の比べだけでは、構造の上の位置と、変更に無い隣の物が出ない（検証 43 で、地図にだけ出た、変更に無い物 29 件）。この目的は、困った事実の有無で外す物ではない。
-#   - 形: 言い直しの段が、問題の種類ごとに分野の文を書き、種類を分野で束ねる（group-classes）。分野ごとに、世界のモデル（出どころ付きの項目の集まり。項目は、地図の行と、時期と、誰が作るかの区分を持つ）を 1 回作り（fields の繰り返し）、変更の仕組みを、そのモデルの項目に置く（差の、対応のある組）。
+#   - 形: 言い直しの段が、問題の種類ごとに分野の文を書き、種類を分野で束ねる（group-classes）。分野ごとに、世界のモデル（出どころ付きの項目の集まり。項目は、地図の行と、時期と、誰が作るかの区分を持つ）を、地図を作るワークフロー（map-field）を別の実行として呼んで 1 回作り（map の fan_out）、変更の仕組みを、そのモデルの項目に置く（fields の繰り返し。差の、対応のある組）。
 #     モデルは 1 つで、観点ごとに切って見る（オーナーの判断、2026-12-14。「モデルにして viewpoint ごとに切り出してみる」）。切り方は 2 つ: システムの観点（地図の行。分野の上の領域、分野、下の領域）と、時期（開発中、リリース前、本番、改善と、どの時期でもの any）。
 #     観点ごとに web から地図を作り直さない（作り直すと、観点の数だけ費用が掛かり、時期で比べる問い〔issue #168 の 2 つ目〕を入れられなかった）。切るのはスクリプト（cut-views）で、切ったときに空いた所だけを、狙って探す段（hunt）が web で探す（行と区分の組と、項目の無い時期。find-gaps）。
 #     変更に無い世界の項目は、世の中の誰が作るかで読み分ける（オーナーの判断、issue #168 の最初の版の PR #180。決めるのは diff-models）: 製品が機能として出している物は「道具を入れれば済む」で、欠けではない。使う側が組む所の物と、各社が自前で作る所の物と、誰が作るかを出どころが言わない物（研究や批判のページだけが言う物）が、欠けの候補である。最後の物を入れるのは、設計の前提を崩す知見と脅威が、そこから出るため（オーナーの判断、2026-12-15。入れない形では、価値がある物が判定に届かなかった。検証 46。入れた形で、届いた項目がどの軸に入ったかは、検証 48）。
@@ -34,32 +33,18 @@
 #     欠けの候補と、作り過ぎの候補と、地図に当たる項目の無い仕組みに対する世界の別のやり方は、比べの違いと同じ形の違いとして tally.differs の後ろに足し（cut-views と tally-world）、違いを束ねる段（axes）が、比べの違いと一緒に、変更の方針に照らして軸に束ねる。読む所は軸の 1 か所で、観点ごとの並び（tally.fields の views）は、軸の元をたどる控えである。
 #     比べる役には、置いた所の区分と、同じ行にあって変更に無い物を、種類に付けて渡す（pair-rows。比べるステップが並べる知識の、分野の地図の上の位置の項）。
 #     差の全部を、区分を見ずに結果に並べない。同じ行の物を全部「変更に無い物」として並べると、変更に当たらない項目が多く入り、同じ中身の項目が名前を替えて何度も並ぶ（検証 45）。
-#   - 使い回し: モデルは分野ごとに 1 回作れば、ほかの変更でも使える（オーナーの判断、issue #193 の「すでにある地図を渡せるようにする」）。結果の tally.maps は、分野ごとの地図を中身ごと 1 つにまとめた文書で、写して取っておき、次の実行に maps で渡すと、分野の文が字まで同じ分野は、地図を作る段を飛ばす（known-fields と pick-field と pick-model）。
+#   - 使い回し: モデルは分野ごとに 1 回作れば、ほかの変更でも使える（オーナーの判断、issue #193 の「すでにある地図を渡せるようにする」）。結果の tally.maps は、分野ごとの地図を中身ごと 1 つにまとめた文書で、写して取っておき、次の実行に maps で渡すと、分野の文が字まで同じ分野は、地図を作るワークフローを呼ばない（known-fields と list-fields と pick-field）。
 #     入力にするのは、使う人が取っておく文書で、前の実行の途中のファイルのパスではない（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」。地図を中身ごと持つので、前の実行の記録が消えた後も、ほかの機械でも使える）。使われなかった地図は、訳を tally.notes に残す。
 #     分野の文を同じにするために、渡された地図の分野の文を、言い直しの段に先に渡す（known-fields）。費用と時間の大半は地図を作る段なので、同じ分野の 2 回目からは、地図を作る段の分が減る（どちらも検証 46）。
 #   - 分野ごとに地図を作る訳: 変更の問題の種類は、1 つの分野に収まらない（検証 43 では、8 つの種類のうち、1 枚の地図の分野に入ったのは 3 つ）。
 #   - 選ばなかった案: 1 枚の地図を前に置く（上の訳）。地図の差の、こちらにだけある物を、深く比べる入口にする（検証 43 では、こちらにだけある物は、どれもこのワークフローがすでに比べた仕組みだった）。
-#     地図を別のワークフローに残して、分野ごとに呼ぶ（地図だけを使う事が無かったので、入口を 1 つにした。オーナーの判断）。地図の段を、取り込む部品にして、分野ごとに広げる（include: と fan_out: の組は、Archon の workflow test で確かめられない。Archon の文書 reference/cli.md）。
-# 分野の地図の段（fields の繰り返しの中）。地図だけを作る単独の入口は持たない（オーナーの判断、issue #193。地図だけを使う事が無かった）。
-# 地図は、観点ごとの断面の束である（オーナーの判断、issue #168。ISO/IEC/IEEE 42010 の viewpoint と view の形）。このワークフローは、モデルをシステムの観点（system）で作り、同じモデルを、項目の時期でも切る（頭の issue #193 の項の「形」）。エンジニアの作業の流れの観点（engineer-work）は、項目の単位が違う（部品でなく、人がする作業）ので、同じモデルからは切れず、使っていない。観点は知識の部品（core/compare/viewpoint-<名前>）で、何を 1 つの項目にするかと、行の決め方を持つ。
-# 世界の断面を作る段の並び（どれも、オーナーの判断、issue #168。取り込んだ考えの元は、オーナーの調べものの手順）:
-#   - guess: 道具を持たない段が、出どころを見ずに、知識だけで断面を見立てる。見立ては地図に載せず、探す種と、出どころの断面と比べて盲点を見つける相手にだけ使う（HyDE などと同じ、知識を証拠に数えない使い方。問いだけの地図との差で盲点を出す形）。
-#   - scout と draw: 検索だけを持つ段が候補を集め、取得だけを持つ段が候補を読んで断面を作る。地図を作る AI に検索と取得の両方を渡すと、検索をほぼせずに記憶の URL を取り、地図がモデルの知っている物に閉じた（PR #174 の実行。1 回目は検索 0・取得 28、2 回目は検索 2・取得 34）。
-#   - place: 抜き書きを取り直して照合し、区分を決め、残った抜き書きの URL が、探す段の挙げた候補にあるかを数える。候補に 1 つも無ければ失敗する（place-items の頭のコメント）。候補は探す段の自分の報告なので、これが確かめるのは「候補の一覧に載った URL か」までである。
-#   - gaps と hunt と more: 地図の空いた所（行と、誰が作るかの区分の組で、項目の無い物と、項目の無い時期）と、見立てにあって地図に無い所だけを、語を変えて狙って探し、見つけた項目を取り直してから足し、見つからなかった所は探した語と一緒に trail に残す（覆えていない観点だけを探し、「無い」に探した跡を残す形）。
-#   - refute: 汎用品の区分に入れた項目を、別の会話が、使う側が決めて組む所の出どころで崩しにかけ、崩れた項目を割る・狭める・下げる。止める判定（split-items の頭のコメント）が止めるまで、4 回まで回す。粒を、部品の例に答えを書かずに細かくするため（例に答えを書くと細かくなり、外すと粗くなった。PR #180 の本文。反証の形）。3 つの段を入れた後の物差しと費用は、検証 41。
+#     地図の段を、この定義の分野ごとの繰り返しの中に直に書く（一度この形にしたが、長い流れを 1 本にする形で、地図だけを動かす・試すことができず、地図を分野だけで決まる物として使い回す作りの邪魔になった。オーナーの判断で分けた、issue #193。開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。
+#     地図の段を、取り込む部品にして、分野ごとに広げる（include: と fan_out: の組は、Archon の workflow test で確かめられない。Archon の文書 reference/cli.md）。
+#   - 地図を作るワークフローには、会話の入口のスキルを作らない（地図だけを使う事が無かった。オーナーの判断）。
+# 分野の地図（世界のモデル）の作り方と、地図の段が持たない物は、地図を作るワークフローの定義（map-field）の頭にある。ここが受け持つのは、地図に、変更の仕組みを置く所からである。
+#   - 地図は、システムの観点（system）で作り、同じモデルを、項目の時期でも切る（頭の issue #193 の項の「形」）。エンジニアの作業の流れの観点（engineer-work）は、項目の単位が違う（部品でなく、人がする作業）ので、同じモデルからは切れず、使っていない。
+#   - 下の「持たない物」の「一般の構造の行」とは、別の物である。外した物は、出どころ無しに AI の知識で描いた構造の文だった。地図に載るのは、取り直しで抜き書きが字のまま残った項目だけである。
 # こちらの断面を組む段（ours）には、分野と、変更の仕組みの行を渡し、世界の断面を見せない。2 つを見比べるのは、対応を付ける段（match）だけである。断面を組むのに要ったのに書かれていなかった前提は、止まらずに、差の中の問い（unstated）として控える（オーナーの判断、issue #196。方式設計書の 10 章）。差の「無い」（lacking と、代わりのやり方が無い ours_only）には、相手の断面の項目の字で探した語と当たりの数を付ける（diff-models の頭のコメント）。
-# 区分（地図の横の軸）は、誰が作っているかの 3 つと、出どころがそれを言わない物の 4 つで、どの観点でも同じである（決め方は field-items の頭のコメント。観点ごとに替えない訳は、地図を作るステップの頭）。時期（開発中、リリース前、本番、改善）の軸から替え、時期は項目の欄の 1 つにした（オーナーの判断、issue #168）。
-#   - 訳: 世の中は、汎用品を作りやすい所と、各社に任せる所を、暗に分けている。汎用品の所に無い物は道具を入れれば済み、各社が自前でやる所に無い物が本当の欠けの候補になる。時期の軸では、この違いが見えない。
-#   - 区分を、部品の文で頼まず、返す形（抜き書きごとの出どころの種類）とスクリプトで決める（方式設計書の「設計の考え方」の 3）。
-# 固定するのは、返す形、抜き書きの取り直し、候補の一覧に載った出どころが残ること、日付（地図の頭の made と、抜き書きごとの published）だけで、何に分けてどう探すかは、各段に任せる（モデルを替えても変わらない所だけを固定する。開発ルールの「モデルや実行ツールに合わせる文は、実行環境の注意にだけ書く」）。
-# 下の「持たない物」の「一般の構造の行」とは、別の物である。外した物は、出どころ無しに AI の知識で描いた構造の文だった。この地図に載るのは、取り直しで抜き書きが字のまま残った項目だけで、知識だけの見立ては、探す種と盲点を見つける相手にだけ使う。
-# 地図の段が持たない物と訳（どれも、困った事実が出てから足す。開発ルールの「実際に困った事実があるときだけ足す」）:
-#   - 断面どうしの対応（同じ物を結ぶ）。作るかは、2 つの観点で作った断面の比べを見て、オーナーが決める（PR #174 の本文）。
-#   - 重なった項目を束ねる段。重なりは、重なったまま返す。崩しにかける段が割った項目が重なった事実は出た（検証 41）。足すかは、次の issue でオーナーが決める。
-#   - 地図の古さの期限。日付を返し、古さの判断は読む人に任せる。
-#   - 抜き書きが、その項目を本当に言っているかの確かめ（射程の外の引用）。取り直しは字が在るかだけを見る。崩しにかける段が見るのは、汎用品の区分の項目だけである。
-#   - 出どころの種類の付け違いの確かめ。区分は種類から決まるので、付け違いは区分の誤りになる。崩しにかける段は、製品がする事を言っていない抜き書きを外すが、ほかの区分の付け違いは見ない。地図を読む人が、抜き書きと種類を見て直す。
 # 問題の種類の数は実行まで分からないので、探すと比べるは、種類ごとに分けず、1 つのステップが全部の種類を受け持つ（開発ルールの「ワークフローのステップを、実行中に増やさない」。Archon の include: と fan_out: の組は、フィクスチャで確かめられない。Archon の文書 reference/cli.md の workflow test）。
 # 言い直しの繰り返しは loop_group で書き、中でステップを include: する（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。前の回の差し戻しの訳と、決まった行は、$LOOP_PREV でスクリプトが受け継ぐ（渡る形は、検証 34）。$LOOP_PREV に入るのは、終わりか、回、差し戻しの訳と、その回の結果の全部を書いたファイルのパスで、決まった行は、そのファイルから読む。
 # 移す元は、探すと比べるにも、機械の確かめで差し戻す繰り返しを持つ。ここでは持たず、確かめに合わない物は、直さずに訳を付けて返す（探すの訳は pair-rows の notes、比べるの訳は tally-world の invalid）。上の守る 2 つの性質ではないため。実物で返らない物が出たら、繰り返しを足す。
@@ -309,11 +294,34 @@ nodes:
     runtime: bun
     output_format: { type: object, properties: { count: { type: integer }, chars: { type: integer } }, required: [count, chars] }
 
+  - id: need
+    # 扱う分野と、そのうち地図を作る分野を決める（渡された地図のある分野は作らない。上限の数と訳は list-fields の頭のコメント）。
+    script: list-fields
+    runtime: bun
+    depends_on: [group, known]
+    with: { fields: $group.output.fields, given: $known.output.fields }
+    output_format:
+      type: object
+      properties:
+        fields: { type: array, items: { type: string } }
+        build: { type: array, items: { type: string } }
+      required: [fields, build]
+
+  - id: map
+    # 地図の無い分野ごとに、地図を作るワークフローを、別の実行として 1 回ずつ動かす（組み合わせ方と訳は、頭の issue #193 の項）。地図の段は、そのワークフローの定義 1 か所にあり、ここに写さない（開発ルールの「同じことを 2 か所に書かない」）。
+    # 分野ごとの繰り返しの中に置かないのは、workflow: のノードを繰り返しの中に置けないため（Archon の文書 reference/workflow-language.md の「Limits of include:」）。
+    # 渡すのは、分野の文と観点だけである。変更の物は渡さないので、そのワークフローの外へ出る物に、変更の物は乗らない。
+    # 1 つずつ順に動かす（分ける前の繰り返しと同じく、web への問い合わせを分野の数だけ一度に重ねない）。1 つの分野でも地図ができなければ、このノードと実行を失敗させる（分ける前と同じ。続けるかは、PR #200 の持ち主の問い）。
+    workflow: map-field
+    depends_on: [need]
+    with: { viewpoint: system }
+    fan_out: { items: $need.output.build, as: field, max_parallel: 1, join: all_success }
+
   - id: fields
-    # 分野ごとに、分野の地図を組み、変更の仕組みをその上に置く（組み合わせ方と訳は、頭の issue #193 の項。地図の段の訳は、頭の「分野の地図の段」）。
-    # 分野の数は実行まで分からないので、分野ごとの段を並べず、繰り返しの 1 回で 1 つの分野を作る（開発ルールの「ワークフローのステップを、実行中に増やさない」）。
-    # 回数の上限の 8 は、検証 43 の変更（問題の種類が 8 つ）で、種類が全部別の分野に分かれても届く数にした。上限に届いて作らなかった分野の種類は、地図の上の位置の代わりに訳が付く（pair-rows の頭のコメント）。
-    depends_on: [group, mark-names, limits, known]
+    # 分野ごとに、変更の仕組みを、その分野の世界のモデルの上に置く（組み合わせ方と訳は、頭の issue #193 の項）。
+    # 分野の数は実行まで分からないので、分野ごとの段を並べず、繰り返しの 1 回で 1 つの分野を扱う（開発ルールの「ワークフローのステップを、実行中に増やさない」）。
+    # 回数の上限は、list-fields が返す分野の数の上限と同じにする（数と訳は、list-fields の頭のコメント）。
+    depends_on: [need, map, mark-names, known]
     loop_group:
       max_iterations: 8
       on_exhausted: complete
@@ -323,275 +331,14 @@ nodes:
         - id: pick-field
           script: pick-field
           runtime: bun
-          with: { fields: $group.output.fields, prev: $LOOP_PREV.keep.output, given: $known.output.maps }
+          with: { fields: $need.output.fields, prev: $LOOP_PREV.keep.output, given: $known.output.maps, built: $map.output }
           output_format:
             type: object
             properties:
               field: { type: string }
               round: { type: integer }
-              map: { type: string, description: "Absolute path of the map of this field from an earlier run; empty when none was given, and then this round builds the map." }
+              map: { type: string, description: "Absolute path of the map of this field: one given from an earlier run, or else the one built in this run." }
             required: [field, round, map]
-
-        - id: guess
-          # 出どころを見ずに、知識だけで断面を見立てる。探す種と、出どころの断面と比べる相手にだけ使い、根拠にしない（訳は、見立てるステップの頭）。
-          # この分野の地図が渡されていれば、地図を作る段（ここから refute まで）を動かさない。後ろの段は、前の段が飛ばされると飛ぶ。
-          when: "$pick-field.output.map == ''"
-          include: step-field-guess
-          depends_on: [pick-field]
-          with:
-            input: |
-              ## 分野
-              $pick-field.output.field
-
-              ## 観点
-              system
-
-        - id: scout
-          include: step-field-search
-          depends_on: [guess]
-          with:
-            input: |
-              ## 分野
-              $pick-field.output.field
-
-              ## 観点
-              system
-
-              ## 知識だけで見立てた項目（確かめていない）
-              $guess.output.items
-
-        - id: draw
-          include: step-field-map
-          depends_on: [scout]
-          with:
-            input: |
-              ## 分野
-              $pick-field.output.field
-
-              ## 観点
-              system
-
-              ## 出どころの候補
-              $scout.output.candidates
-
-              ## 抜き書きの数の上限
-              $limits.output.count
-
-              ## 抜き書きの字数の下限
-              $limits.output.chars
-
-        - id: place
-          # 抜き書きを取り直して照合し、残った物から区分を決める（開発ルールの「合否は、AI の外にある基準で判定する」）。
-          script: place-items
-          runtime: bun
-          depends_on: [scout, draw]
-          # 取り直しは 1 つ 30 秒で切る（recheck-excerpts.ts の pageText）。全部の URL を並べて取るので、ノード全体の上限は、それより長くしておく。
-          timeout: 300000
-          with: { drawn: $draw.output, candidates: $scout.output, field: $pick-field.output.field, viewpoint: system }
-          output_format: &field_map
-            type: object
-            properties:
-              path: { type: string, description: "Absolute path of the JSON file that holds the map, in the shape of this output without path." }
-              field: { type: string }
-              viewpoint: { type: string }
-              made: { type: string, description: "The date the map was made, YYYY-MM-DD in UTC." }
-              scope: { type: string }
-              rows: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, outside: { type: boolean } }, required: [id, name] } }
-              items:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    id: { type: string }
-                    row: { type: string }
-                    name: { type: string }
-                    phase: { type: string, enum: [development, pre_release, production, improvement, any] }
-                    condition: { type: string }
-                    column: { type: string, enum: [product, parts, own, unplaced] }
-                    excerpts:
-                      type: array
-                      description: "Only the excerpts found word for word when the page was fetched again."
-                      items:
-                        type: object
-                        properties:
-                          id: { type: string }
-                          url: { type: string }
-                          excerpt: { type: string }
-                          kind: { type: string, enum: [feature, parts, practice, standard, research] }
-                          owner: { type: string }
-                          published: { type: string }
-                          searched: { type: boolean, description: "true when the URL was among the candidates the search found." }
-                        required: [id, url, excerpt, kind, owner, published, searched]
-                  required: [id, row, name, phase, condition, column, excerpts]
-              links:
-                type: array
-                description: "Relations between two kept items that a kept excerpt states: removes_need (the from item makes the problem of the to item go away) or presupposes."
-                items:
-                  type: object
-                  properties:
-                    {
-                      id: { type: string },
-                      from: { type: string },
-                      to: { type: string },
-                      relation: { type: string, enum: [removes_need, presupposes] },
-                      excerpts: { type: array, items: { type: object } },
-                    }
-                  required: [id, from, to, relation, excerpts]
-              dropped:
-                type: array
-                description: "Items and links dropped: no excerpt left after the fetch again, naming no row, or an end not kept; with the state and why."
-                items:
-                  type: object
-                  properties:
-                    id: { type: string }
-                    name: { type: string }
-                    reasons: { type: array, items: { type: object, properties: { excerpt: { type: string }, state: { type: string }, why: { type: string } }, required: [excerpt, state, why] } }
-                  required: [id, name, reasons]
-              unchecked: { type: integer, description: "Excerpts over the cap per item, not checked and not used." }
-              grid:
-                type: array
-                description: "Every row in order, with the ids and names of its items in every column (product, parts, own, unplaced)."
-                items:
-                  type: object
-                  properties:
-                    row: { type: string }
-                    name: { type: string }
-                    cells: { type: object, additionalProperties: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string } }, required: [id, name] } } }
-                  required: [row, name, cells]
-              sources:
-                type: object
-                description: "candidates: the candidate URLs the search found; searched and remembered: the kept excerpts whose URL was, and was not, among them."
-                properties: { candidates: { type: integer }, searched: { type: integer }, remembered: { type: integer } }
-                required: [candidates, searched, remembered]
-              trail:
-                type: array
-                description: "Every empty cell and every guessed item the targeted search did not find, with the queries it ran: the trace behind saying the world has none."
-                items: { type: object, properties: { target: { type: string }, queries: { type: array, items: { type: string } } }, required: [target, queries] }
-              challenges:
-                type: array
-                description: "Every answer of the rounds that challenged the product column, with the round, the item, the outcome and the queries run; absent before the first round."
-                items: { type: object }
-            required: [path, field, viewpoint, made, scope, rows, items, links, dropped, unchecked, grid, sources, trail]
-
-        - id: gaps
-          # 地図の空いた所と、知識だけの見立てを、狙って探す段に渡す形にする（どれが地図に無いかは名前の意味で決まるので、探す段が見比べる）。
-          script: find-gaps
-          runtime: bun
-          depends_on: [guess, place]
-          with: { map: $place.output.path, guess: $guess.output, viewpoint: system }
-          output_format:
-            type: object
-            properties:
-              rows: { type: array, items: { type: object } }
-              empty: { type: array, items: { type: object, properties: { row: { type: string }, name: { type: string }, column: { type: string } }, required: [row, name, column] } }
-              phases: { type: array, description: "The phases (development, pre_release, production, improvement) that no item built by anyone falls in.", items: { type: string } }
-              guessed: { type: array, items: { type: object } }
-            required: [rows, empty, phases, guessed]
-
-        - id: hunt
-          # 空いた所と、見立てにあって地図に無い所だけを、語を変えて狙って探す（取り込んだ考えの元は、オーナーの調べものの手順。訳は、狙って探すステップの頭）。
-          include: step-field-hunt
-          depends_on: [gaps]
-          with:
-            input: |
-              ## 分野
-              $pick-field.output.field
-
-              ## 観点
-              system
-
-              ## 地図の行と、誰が作るかの区分ごとの項目
-              $gaps.output.rows
-
-              ## 項目の無い行と区分
-              $gaps.output.empty
-
-              ## 項目の無い時期
-              $gaps.output.phases
-
-              ## 知識だけで見立てた項目（確かめていない）
-              $gaps.output.guessed
-
-              ## 抜き書きの数の上限
-              $limits.output.count
-
-              ## 抜き書きの字数の下限
-              $limits.output.chars
-
-        - id: more
-          # 狙って探した項目を、取り直して照合してから地図に足し、見つからなかった所を探した語と一緒に跡に残す（開発ルールの「合否は、AI の外にある基準で判定する」）。
-          script: add-items
-          runtime: bun
-          depends_on: [place, hunt]
-          timeout: 300000
-          with: { map: $place.output.path, hunted: $hunt.output }
-          output_format: *field_map
-
-        - id: refute
-          # 汎用品の区分の項目を、使う側が決めて組む所の出どころで崩しにかけ、崩れた項目を割る・狭める・下げる。止める判定は、split-items の頭のコメントにある（取り込んだ考えの元は、オーナーの調べものの手順の反証。訳は、崩しにかけるステップの頭）。
-          # 4 回は、オーナーの調べものの手順の反証の総回数の上限に合わせた。上限に届いたときは、そこまでの地図で進む。
-          depends_on: [more]
-          loop_group:
-            max_iterations: 4
-            on_exhausted: complete
-            fresh_context: true
-            until_bash: 'done=$apply.output.done; [ "$done" = true ]'
-            nodes:
-              # 前の回を指す記号（$LOOP_PREV）は、分野の回が替わると空に戻るので、この繰り返しは、分野ごとに、その分野の地図（more の出力）から始まる（Archon の文書に無い動き。検証 47）。
-              - id: pick
-                script: pick-product
-                runtime: bun
-                with: { first: $more.output.path, prev: $LOOP_PREV.apply.output }
-                output_format:
-                  type: object
-                  properties:
-                    path: { type: string, description: "Absolute path of the file of the map this round starts from." }
-                    items: { type: array, items: { type: object } }
-                  required: [path, items]
-              - id: challenge
-                include: step-field-refute
-                depends_on: [pick]
-                with:
-                  input: |
-                    ## 分野
-                    $pick-field.output.field
-
-                    ## 観点
-                    system
-
-                    ## 製品が作っているとされた項目
-                    $pick.output.items
-
-                    ## 抜き書きの数の上限
-                    $limits.output.count
-
-                    ## 抜き書きの字数の下限
-                    $limits.output.chars
-              - id: apply
-                # 答えを、取り直して照合してから地図に当て、崩れた数を数え、止めるかを決める（開発ルールの「合否は、AI の外にある基準で判定する」）。
-                script: split-items
-                runtime: bun
-                depends_on: [pick, challenge]
-                timeout: 300000
-                with: { map: $pick.output.path, challenged: $challenge.output, prev: $LOOP_PREV.apply.output }
-                output_format:
-                  type: object
-                  properties:
-                    path: { type: string, description: "Absolute path of the file of the map after this round." }
-                    done: { type: boolean }
-                    collapsed: { type: integer }
-                    round: { type: integer }
-                    invalid: { type: array, items: { type: object, properties: { item: { type: string }, why: { type: string } }, required: [item, why] } }
-                  required: [path, done, collapsed, round, invalid]
-
-        - id: model
-          # この回に使う世界のモデルを決める: 渡された地図か、この回に作った地図（地図を作る段が飛ばされた回は、作った地図が無い）。
-          script: pick-model
-          runtime: bun
-          depends_on: [pick-field, refute]
-          trigger_rule: all_done
-          with: { given: $pick-field.output.map, built: { from: $refute.output.path, if_skipped: "" } }
-          output_format: { type: object, properties: { path: { type: string } }, required: [path] }
 
         - id: ours
           include: step-field-ours
@@ -622,11 +369,11 @@ nodes:
         - id: match
           # どちらの断面を基準にし、どちらを照らすかは、ここで決める。部品は、基準にする断面と照らす断面の名前でだけ書き、どちらが世界かを知らない（方式設計書の「設計の考え方」の 1）。
           include: step-field-match
-          depends_on: [model, settle]
+          depends_on: [pick-field, settle]
           with:
             input: |
               ## 基準にする断面（世界の断面）
-              $model.output.path
+              $pick-field.output.map
 
               ## 照らす断面（こちらの断面）
               $settle.output.path
@@ -635,8 +382,8 @@ nodes:
           # 差の種類は、対応と、世界の断面のつながりから、スクリプトが決める（方式設計書の「設計の考え方」の 3）。
           script: diff-models
           runtime: bun
-          depends_on: [model, settle, match]
-          with: { world: $model.output.path, ours: $settle.output.path, matched: $match.output }
+          depends_on: [pick-field, settle, match]
+          with: { world: $pick-field.output.map, ours: $settle.output.path, matched: $match.output }
           output_format:
             type: object
             properties:
@@ -665,8 +412,8 @@ nodes:
           # この回の地図と差のファイルのパスを、前の回までの控えに足す（中身を写さない訳は、keep-map の頭のコメント）。
           script: keep-map
           runtime: bun
-          depends_on: [pick-field, model, diff]
-          with: { field: $pick-field.output.field, map: $model.output.path, diff: $diff.output.path, fields: $group.output.fields, prev: $LOOP_PREV.keep.output }
+          depends_on: [pick-field, diff]
+          with: { field: $pick-field.output.field, map: $pick-field.output.map, diff: $diff.output.path, fields: $need.output.fields, prev: $LOOP_PREV.keep.output }
           output_format:
             type: object
             properties:

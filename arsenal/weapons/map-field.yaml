@@ -1,0 +1,316 @@
+# ワークフロー「分野の地図を作る」。分野の 1 文と観点の名前を受け取り、その観点で分野を切った世界のモデル（行と項目）を作り、項目ごとに、世の中の誰が作っているか（区分）を、取り直して確かめた出どころの抜き書きと一緒に、ファイルにして返す。
+# 入力は分野の 1 文と観点の名前だけで、リポジトリも変更も読まない。単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。ただし、web を探す段と、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
+# 会話の入口のスキルは持たない（オーナーの判断、issue #193。地図だけを使う事が無かった）。ほかのワークフローが workflow: で呼ぶ（呼ばれるワークフローにスキルを作らない決まりは、入口のスキルを作るコードの頭のコメント）。
+# 地図は、観点ごとの断面の束である（オーナーの判断、issue #168。ISO/IEC/IEEE 42010 の viewpoint と view の形）。1 回の実行は、1 つの観点で 1 つのモデルを作る。観点は知識の部品（core/compare/viewpoint-<名前>）で、何を 1 つの項目にするかと、行の決め方を持つ。
+# 世界の断面を作る段の並び（どれも、オーナーの判断、issue #168。取り込んだ考えの元は、オーナーの調べものの手順）:
+#   - guess: 道具を持たない段が、出どころを見ずに、知識だけで断面を見立てる。見立ては地図に載せず、探す種と、出どころの断面と比べて盲点を見つける相手にだけ使う（HyDE などと同じ、知識を証拠に数えない使い方。問いだけの地図との差で盲点を出す形）。
+#   - scout と draw: 検索だけを持つ段が候補を集め、取得だけを持つ段が候補を読んで断面を作る。地図を作る AI に検索と取得の両方を渡すと、検索をほぼせずに記憶の URL を取り、地図がモデルの知っている物に閉じた（PR #174 の実行。1 回目は検索 0・取得 28、2 回目は検索 2・取得 34）。
+#   - place: 抜き書きを取り直して照合し、区分を決め、残った抜き書きの URL が、探す段の挙げた候補にあるかを数える。候補に 1 つも無ければ失敗する（place-items の頭のコメント）。候補は探す段の自分の報告なので、これが確かめるのは「候補の一覧に載った URL か」までである。
+#   - gaps と hunt と more: 地図の空いた所（行と、誰が作るかの区分の組で、項目の無い物と、項目の無い時期）と、見立てにあって地図に無い所だけを、語を変えて狙って探し、見つけた項目を取り直してから足し、見つからなかった所は探した語と一緒に trail に残す（覆えていない観点だけを探し、「無い」に探した跡を残す形）。
+#   - refute: 汎用品の区分に入れた項目を、別の会話が、使う側が決めて組む所の出どころで崩しにかけ、崩れた項目を割る・狭める・下げる。止める判定（split-items の頭のコメント）が止めるまで、4 回まで回す。粒を、部品の例に答えを書かずに細かくするため（例に答えを書くと細かくなり、外すと粗くなった。PR #180 の本文。反証の形）。3 つの段を入れた後の物差しと費用は、検証 41。
+# 外へ出る物の一覧（正本）:
+#   - 探す段（scout、hunt、refute）の検索: 分野の 1 文と観点、知識だけの見立て、地図の項目の名前と空いた所、汎用品の区分の項目の名前から書いた検索語。
+#   - 取得する段（draw、hunt、refute）の取得: 候補と、役が知っているページの URL。
+#   - 取り直すスクリプト（place、more、refute の中の apply）の取得: 出どころに挙げられた URL へ、使う人の機械から取りに行く（宛先の決まりは recheck-excerpts の頭のコメント）。
+# 守られない物:
+#   - 分野の 1 文は、書かれたまま探す段に渡る。社内の言葉が混ざっても止める仕組みは無い（言い直しも照合も持たない。対象を読まないので、言い直して守る対象の名前が無いため）。何を渡すかは、呼ぶ側が決める。
+#   - 取り直しは、社内の網のホスト名を書かれた URL を止めない（recheck-excerpts の safeUrl のコメント）。
+# 区分（地図の横の軸）は、誰が作っているかの 3 つと、出どころがそれを言わない物の 4 つで、どの観点でも同じである（決め方は field-items の頭のコメント。観点ごとに替えない訳は、地図を作るステップの頭）。時期（開発中、リリース前、本番、改善）の軸から替え、時期は項目の欄の 1 つにした（オーナーの判断、issue #168）。
+#   - 訳: 世の中は、汎用品を作りやすい所と、各社に任せる所を、暗に分けている。汎用品の所に無い物は道具を入れれば済み、各社が自前でやる所に無い物が本当の欠けの候補になる。時期の軸では、この違いが見えない。
+#   - 区分を、部品の文で頼まず、返す形（抜き書きごとの出どころの種類）とスクリプトで決める（方式設計書の「設計の考え方」の 3）。
+# 固定するのは、返す形、抜き書きの取り直し、候補の一覧に載った出どころが残ること、日付（地図の頭の made と、抜き書きごとの published）だけで、何に分けてどう探すかは、各段に任せる（モデルを替えても変わらない所だけを固定する。開発ルールの「モデルや実行ツールに合わせる文は、実行環境の注意にだけ書く」）。
+# この地図に載るのは、取り直しで抜き書きが字のまま残った項目だけで、知識だけの見立ては、探す種と盲点を見つける相手にだけ使う。
+# 持たない物と訳（どれも、困った事実が出てから足す。開発ルールの「実際に困った事実があるときだけ足す」）:
+#   - 断面どうしの対応（同じ物を結ぶ）。作るかは、2 つの観点で作った断面の比べを見て、オーナーが決める（PR #174 の本文）。
+#   - 重なった項目を束ねる段。重なりは、重なったまま返す。崩しにかける段が割った項目が重なった事実は出た（検証 41）。足すかは、次の issue でオーナーが決める。
+#   - 地図の古さの期限。日付を返し、古さの判断は読む人に任せる。
+#   - 抜き書きが、その項目を本当に言っているかの確かめ（射程の外の引用）。取り直しは字が在るかだけを見る。崩しにかける段が見るのは、汎用品の区分の項目だけである。
+#   - 出どころの種類の付け違いの確かめ。区分は種類から決まるので、付け違いは区分の誤りになる。崩しにかける段は、製品がする事を言っていない抜き書きを外すが、ほかの区分の付け違いは見ない。地図を読む人が、抜き書きと種類を見て直す。
+name: map-field
+description: >-
+  Maps a field from one sentence that names it, cut by one viewpoint: guesses the cut from knowledge alone, searches the web for candidate sources, reads them for the rows and the items of that cut,
+  searches again for the empty cells and the guessed items the cut lacks, and challenges the items placed as built by products until no more of them break;
+  every item is placed by who builds it in the world, decided by a script from the kinds of its sources:
+  product (products offer it as a feature), parts (products offer the pieces and leave putting them together to the user),
+  own (only companies' own accounts tell of it; each builds it for itself), or unplaced (only standards or research speak of it).
+  A building block that other workflows call; it has no entry of its own in a conversation.
+
+  Every item carries verbatim excerpts, fetched again by a script to check them word for word; an item with no excerpt left is dropped and listed with the reasons.
+  Viewpoints: system cuts the field into its parts, with the domains above and below it; engineer-work cuts it into the tasks of the engineers who build and run the field's products, by the steps of their work.
+  Reads no repository and changes no file in it. It sends search queries and page fetches to outside services:
+  the sentence naming the field is given to the searchers as written (the full list is in the comments at the head of arsenal/weapons/map-field.yaml).
+  Returns, as JSON, the field and the path of the map file.
+  The map file holds what was looked at, the rows, every item (row, name, phase, condition, column, excerpts with kind, owner, published date, URL and whether its URL was among the search candidates), the links between items that a source states,
+  the items and links dropped with why, the count of excerpts over the cap that were not checked, how many kept excerpts came from the candidates and how many from pages the model knew,
+  what the targeted search did not find with the queries it ran (trail), and every challenge of the product column with its outcome and queries.
+  Pass the field with --input field="<one sentence naming the field>". Write it in general words: it leaves the machine as it is.
+  Pass the viewpoint with --input viewpoint=<system or engineer-work>.
+  Run it with --no-worktree.
+inputs:
+  field: { required: true, description: "One sentence naming the field to map, in general words." }
+  # 既定の値を置かない。観点で、地図の何が 1 つの項目になり、どう並ぶかが丸ごと変わるので、決めずに作ると、欲しい切り方と違う地図に費用を払う（オーナーの判断、issue #168）。
+  viewpoint: { required: true, description: "The name of the viewpoint to cut the field by: system or engineer-work." }
+# 読むのは web だけで、作業ツリーに書かない。同じ作業ツリーで、ほかの実行と並んで動けるようにする（Archon の文書 reference/workflow-language.md の「Running sub-runs side by side」）。
+mutates_checkout: false
+returns: model
+nodes:
+  - id: limits
+    # 抜き書きの上限を、照合するスクリプトの値から出し、探す段に渡す。上限の数を、部品の文に写さないため（値の正本は excerpt-limits の頭のコメント）。
+    script: excerpt-limits
+    runtime: bun
+    output_format: { type: object, properties: { count: { type: integer }, chars: { type: integer } }, required: [count, chars] }
+
+  - id: guess
+    # 出どころを見ずに、知識だけで断面を見立てる。探す種と、出どころの断面と比べる相手にだけ使い、根拠にしない（訳は、見立てるステップの頭）。
+    include: step-field-guess
+    with:
+      input: |
+        ## 分野
+        $INPUTS.field
+
+        ## 観点
+        $INPUTS.viewpoint
+
+  - id: scout
+    include: step-field-search
+    depends_on: [guess]
+    with:
+      input: |
+        ## 分野
+        $INPUTS.field
+
+        ## 観点
+        $INPUTS.viewpoint
+
+        ## 知識だけで見立てた項目（確かめていない）
+        $guess.output.items
+
+  - id: draw
+    include: step-field-map
+    depends_on: [scout, limits]
+    with:
+      input: |
+        ## 分野
+        $INPUTS.field
+
+        ## 観点
+        $INPUTS.viewpoint
+
+        ## 出どころの候補
+        $scout.output.candidates
+
+        ## 抜き書きの数の上限
+        $limits.output.count
+
+        ## 抜き書きの字数の下限
+        $limits.output.chars
+
+  - id: place
+    # 抜き書きを取り直して照合し、残った物から区分を決める（開発ルールの「合否は、AI の外にある基準で判定する」）。
+    script: place-items
+    runtime: bun
+    depends_on: [scout, draw]
+    # 取り直しは 1 つ 30 秒で切る（recheck-excerpts.ts の pageText）。全部の URL を並べて取るので、ノード全体の上限は、それより長くしておく。
+    timeout: 300000
+    with: { drawn: $draw.output, candidates: $scout.output, field: $INPUTS.field, viewpoint: $INPUTS.viewpoint }
+    output_format: &field_map
+      type: object
+      properties:
+        path: { type: string, description: "Absolute path of the JSON file that holds the map, in the shape of this output without path." }
+        field: { type: string }
+        viewpoint: { type: string }
+        made: { type: string, description: "The date the map was made, YYYY-MM-DD in UTC." }
+        scope: { type: string }
+        rows: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, outside: { type: boolean } }, required: [id, name] } }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              row: { type: string }
+              name: { type: string }
+              phase: { type: string, enum: [development, pre_release, production, improvement, any] }
+              condition: { type: string }
+              column: { type: string, enum: [product, parts, own, unplaced] }
+              excerpts:
+                type: array
+                description: "Only the excerpts found word for word when the page was fetched again."
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    url: { type: string }
+                    excerpt: { type: string }
+                    kind: { type: string, enum: [feature, parts, practice, standard, research] }
+                    owner: { type: string }
+                    published: { type: string }
+                    searched: { type: boolean, description: "true when the URL was among the candidates the search found." }
+                  required: [id, url, excerpt, kind, owner, published, searched]
+            required: [id, row, name, phase, condition, column, excerpts]
+        links:
+          type: array
+          description: "Relations between two kept items that a kept excerpt states: removes_need (the from item makes the problem of the to item go away) or presupposes."
+          items:
+            type: object
+            properties:
+              { id: { type: string }, from: { type: string }, to: { type: string }, relation: { type: string, enum: [removes_need, presupposes] }, excerpts: { type: array, items: { type: object } } }
+            required: [id, from, to, relation, excerpts]
+        dropped:
+          type: array
+          description: "Items and links dropped: no excerpt left after the fetch again, naming no row, or an end not kept; with the state and why."
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              reasons: { type: array, items: { type: object, properties: { excerpt: { type: string }, state: { type: string }, why: { type: string } }, required: [excerpt, state, why] } }
+            required: [id, name, reasons]
+        unchecked: { type: integer, description: "Excerpts over the cap per item, not checked and not used." }
+        grid:
+          type: array
+          description: "Every row in order, with the ids and names of its items in every column (product, parts, own, unplaced)."
+          items:
+            type: object
+            properties:
+              row: { type: string }
+              name: { type: string }
+              cells: { type: object, additionalProperties: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string } }, required: [id, name] } } }
+            required: [row, name, cells]
+        sources:
+          type: object
+          description: "candidates: the candidate URLs the search found; searched and remembered: the kept excerpts whose URL was, and was not, among them."
+          properties: { candidates: { type: integer }, searched: { type: integer }, remembered: { type: integer } }
+          required: [candidates, searched, remembered]
+        trail:
+          type: array
+          description: "Every empty cell and every guessed item the targeted search did not find, with the queries it ran: the trace behind saying the world has none."
+          items: { type: object, properties: { target: { type: string }, queries: { type: array, items: { type: string } } }, required: [target, queries] }
+        challenges:
+          type: array
+          description: "Every answer of the rounds that challenged the product column, with the round, the item, the outcome and the queries run; absent before the first round."
+          items: { type: object }
+      required: [path, field, viewpoint, made, scope, rows, items, links, dropped, unchecked, grid, sources, trail]
+
+  - id: gaps
+    # 地図の空いた所と、知識だけの見立てを、狙って探す段に渡す形にする（どれが地図に無いかは名前の意味で決まるので、探す段が見比べる）。
+    script: find-gaps
+    runtime: bun
+    depends_on: [guess, place]
+    with: { map: $place.output.path, guess: $guess.output, viewpoint: $INPUTS.viewpoint }
+    output_format:
+      type: object
+      properties:
+        rows: { type: array, items: { type: object } }
+        empty: { type: array, items: { type: object, properties: { row: { type: string }, name: { type: string }, column: { type: string } }, required: [row, name, column] } }
+        phases: { type: array, description: "The phases (development, pre_release, production, improvement) that no item built by anyone falls in.", items: { type: string } }
+        guessed: { type: array, items: { type: object } }
+      required: [rows, empty, phases, guessed]
+
+  - id: hunt
+    # 空いた所と、見立てにあって地図に無い所だけを、語を変えて狙って探す（取り込んだ考えの元は、オーナーの調べものの手順。訳は、狙って探すステップの頭）。
+    include: step-field-hunt
+    depends_on: [gaps]
+    with:
+      input: |
+        ## 分野
+        $INPUTS.field
+
+        ## 観点
+        $INPUTS.viewpoint
+
+        ## 地図の行と、誰が作るかの区分ごとの項目
+        $gaps.output.rows
+
+        ## 項目の無い行と区分
+        $gaps.output.empty
+
+        ## 項目の無い時期
+        $gaps.output.phases
+
+        ## 知識だけで見立てた項目（確かめていない）
+        $gaps.output.guessed
+
+        ## 抜き書きの数の上限
+        $limits.output.count
+
+        ## 抜き書きの字数の下限
+        $limits.output.chars
+
+  - id: more
+    # 狙って探した項目を、取り直して照合してから地図に足し、見つからなかった所を探した語と一緒に跡に残す（開発ルールの「合否は、AI の外にある基準で判定する」）。
+    script: add-items
+    runtime: bun
+    depends_on: [place, hunt]
+    timeout: 300000
+    with: { map: $place.output.path, hunted: $hunt.output }
+    output_format: *field_map
+
+  - id: refute
+    # 汎用品の区分の項目を、使う側が決めて組む所の出どころで崩しにかけ、崩れた項目を割る・狭める・下げる。止める判定は、split-items の頭のコメントにある（取り込んだ考えの元は、オーナーの調べものの手順の反証。訳は、崩しにかけるステップの頭）。
+    # 4 回は、オーナーの調べものの手順の反証の総回数の上限に合わせた。上限に届いたときは、そこまでの地図で進む。
+    depends_on: [more]
+    loop_group:
+      max_iterations: 4
+      on_exhausted: complete
+      fresh_context: true
+      until_bash: 'done=$apply.output.done; [ "$done" = true ]'
+      nodes:
+        - id: pick
+          script: pick-product
+          runtime: bun
+          with: { first: $more.output.path, prev: $LOOP_PREV.apply.output }
+          output_format:
+            type: object
+            properties:
+              path: { type: string, description: "Absolute path of the file of the map this round starts from." }
+              items: { type: array, items: { type: object } }
+            required: [path, items]
+        - id: challenge
+          include: step-field-refute
+          depends_on: [pick]
+          with:
+            input: |
+              ## 分野
+              $INPUTS.field
+
+              ## 観点
+              $INPUTS.viewpoint
+
+              ## 製品が作っているとされた項目
+              $pick.output.items
+
+              ## 抜き書きの数の上限
+              $limits.output.count
+
+              ## 抜き書きの字数の下限
+              $limits.output.chars
+        - id: apply
+          # 答えを、取り直して照合してから地図に当て、崩れた数を数え、止めるかを決める（開発ルールの「合否は、AI の外にある基準で判定する」）。
+          script: split-items
+          runtime: bun
+          depends_on: [pick, challenge]
+          timeout: 300000
+          with: { map: $pick.output.path, challenged: $challenge.output, prev: $LOOP_PREV.apply.output }
+          output_format:
+            type: object
+            properties:
+              path: { type: string, description: "Absolute path of the file of the map after this round." }
+              done: { type: boolean }
+              collapsed: { type: integer }
+              round: { type: integer }
+              invalid: { type: array, items: { type: object, properties: { item: { type: string }, why: { type: string } }, required: [item, why] } }
+            required: [path, done, collapsed, round, invalid]
+
+  - id: model
+    # 返す物を、繰り返しの外のノードにする（繰り返しは、ワークフローの返す物に選べない。Archon の文書 reference/workflow-language.md の returns）。
+    script: pick-model
+    runtime: bun
+    depends_on: [refute]
+    with: { field: $INPUTS.field, built: $refute.output.path }
+    output_format:
+      type: object
+      properties:
+        field: { type: string }
+        path: { type: string, description: "Absolute path of the JSON file that holds the map: the shape of the output of place in this workflow, without path." }
+      required: [field, path]

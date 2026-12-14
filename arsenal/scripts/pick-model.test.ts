@@ -1,9 +1,9 @@
-// この回に使う世界のモデルを決めるスクリプト（pick-model.ts）のテスト。
+// できた世界のモデルを、分野と組にして返すスクリプト（pick-model.ts）のテスト。
 import { expect, test } from "bun:test";
 import { model } from "./pick-model";
 
-test("渡された地図があればそれを、無ければ作った地図を使い、どちらも無ければ失敗する", () => {
-  expect(model("/given.json", "")).toBe("/given.json");
-  expect(model("", "/built.json")).toBe("/built.json");
-  expect(() => model("", "")).toThrow("pick-model: no map was given and none was built");
+test("最後の回の地図のパスを、分野と組にして返し、どちらかが無ければ失敗する", () => {
+  expect(model("f", "/built.json")).toEqual({ field: "f", path: "/built.json" });
+  expect(() => model("f", "")).toThrow('pick-model: no map was built for the field "f"');
+  expect(() => model("", "/built.json")).toThrow("pick-model: no field was given");
 });

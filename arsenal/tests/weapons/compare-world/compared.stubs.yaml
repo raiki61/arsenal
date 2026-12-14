@@ -38,36 +38,9 @@ restated__run:
   }
 leak__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 leak__run: { items: [{ n: 1, presupposes: false, why: "" }] }
-# 分野の地図の段（fields の繰り返し）は、AI のノードと、網に出るかファイルを読み書きするスクリプトを差し替える。この回の分野を決める所は実際に動かす。
+# 地図を作るワークフロー（map）は、別の実行なので差し替え、作った地図を分野と組にして返させる。分野ごとの繰り返し（fields）は、AI のノードと、ファイルを読み書きするスクリプトを差し替える。扱う分野と、この回の分野を決める所は実際に動かす。
 # 地図の控え（keep）は、このフォルダの maps.json（展開した先の、例の地図の上の位置の写し。workflow test は、使い捨てのプロジェクトの根でスクリプトを動かす）を指し、それが指す差（diff.json）から、行の組みが地図の上の位置を付ける（地図の上の位置の決め方は、スクリプトのテストが確かめる）。
-guess__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-guess__run: { viewpoint: system, items: [{ name: "stub guessed item", row: "stub row", side: opposite }] }
-scout__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-scout__run: { candidates: [{ url: "https://example.org/doc", query: "stub query", about: "stub page" }] }
-draw__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-draw__run: { viewpoint: system, scope: "stub scope", rows: [{ id: r1, name: "stub row", outside: false }], items: [], links: [] }
-place: &field_map
-  path: /work/map.json
-  field: "Message delivery between services"
-  viewpoint: system
-  made: "2026-12-14"
-  scope: "stub scope"
-  rows: [{ id: r1, name: "stub row", outside: false }]
-  items: []
-  links: []
-  dropped: []
-  unchecked: 0
-  grid: []
-  sources: { candidates: 1, searched: 0, remembered: 0 }
-  trail: []
-gaps: { rows: [], empty: [{ row: r1, name: "stub row", column: own }], phases: [pre_release], guessed: [] }
-hunt__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-hunt__run: { items: [], candidates: [], misses: [{ target: "stub row own", queries: ["stub hunt query"] }] }
-more: *field_map
-pick: { path: /work/map.json, items: [] }
-challenge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-challenge__run: { challenges: [], candidates: [] }
-apply: { path: /work/map.json, done: true, collapsed: 0, round: 1, invalid: [] }
+map: [{ field: "Message delivery between services", path: /work/map.json }]
 ours__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 ours__run:
   viewpoint: system
@@ -111,8 +84,8 @@ fixture:
       check,
       group,
       pick-field,
-      guess__run,
-      model,
+      need,
+      map,
       ours__run,
       match__run,
       keep,
@@ -130,5 +103,6 @@ fixture:
     outline__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
     search__run: "## 抜き書きの数の上限\n"
     compare__run: '"world_column":"product"'
+    match__run: "## 基準にする断面（世界の断面）\n/work/map.json"
     axes__run: "## 変更の方針\nDelivery is made reliable in the sender, not in the transport.\n\n## 違い\n"
 exec-code: true
