@@ -1,5 +1,6 @@
-# 変更の 2 つの分野のどちらも地図ができないと、分ける段（mapped）が、分野ごとの訳を付けて失敗し、実行が失敗する。地図の無いまま比べを返さない。
-# 差し替えと実際に動かす物は、compared の例と同じで、分ける段も実際に動かす。
+# 変更の 2 つの分野のどちらも、地図を作る実行が失敗すると、分ける段（mapped）が失敗し、実行が失敗する。地図の無いまま比べを返さない。
+# fail-node が確かめるのは、失敗したのが分ける段である事だけで、訳の文（分野ごとの訳を並べる）は、スクリプトのテスト（split-maps）が確かめる。
+# ほかの差し替えと実際に動かす物は、compared の例と同じで、分ける段も実際に動かす。
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-purpose: { path: /work/purpose.md }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -53,22 +54,11 @@ restated__run:
   }
 leak__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 leak__run: { items: [{ n: 1, presupposes: false, why: "" }, { n: 2, presupposes: false, why: "" }] }
-# 地図を作るワークフロー（map）は、別の実行なので差し替え、作った地図を分野と組にして返させる。分野ごとの繰り返し（fields）は、AI のノードと、ファイルを読み書きするスクリプトを差し替える。扱う分野と、この回の分野を決める所は実際に動かす。
-# 地図の控え（keep）は、このフォルダの maps.json（展開した先の、例の地図の上の位置の写し。workflow test は、使い捨てのプロジェクトの根でスクリプトを動かす）を指し、それが指す差（diff.json）から、行の組みが地図の上の位置を付ける（地図の上の位置の決め方は、スクリプトのテストが確かめる）。
+# 地図を作るワークフロー（map）は、別の実行なので差し替え、2 つの分野の位置のどちらにも失敗の印を返させる。分ける段の後の段（分野ごとの繰り返しと、比べから後）には届かないので、差し替えを置かない。
+# 探す段は、分ける段を待たずに動くので、差し替えを置く。
 map:
   - { archon_failed: true, error: "stub: the first map-making run failed", status: failed }
   - { archon_failed: true, error: "stub: the second map-making run failed", status: failed }
-ours__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-ours__run:
-  viewpoint: system
-  rows: [{ id: r1, name: "stub row", outside: false }]
-  items: [{ id: o1, row: r1, name: "retry queue", how: "stub how", evidence: [{ where: "mechanism 1", quote: "Builds a retry queue.", kind: builds_own }] }]
-  unstated: []
-settle: { path: /work/ours.json }
-match__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-match__run: { pairs: [{ held: o1, base: m1, why: "stub" }], alone: [], unpaired: [{ base: m2, searched: ["dead letter"] }] }
-diff: { path: .archon/workflows/arsenal/compare-world/fixtures/diff.json, unstated: [], lacking: [], ours_only: [], placed: [], maker: [], removed: [], invalid: [] }
-keep: { path: .archon/workflows/arsenal/compare-world/fixtures/maps.json, done: true, round: 1 }
 search__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 search__run:
   classes:
@@ -77,15 +67,6 @@ search__run:
       rows:
         - { kind: product, name: "stub broker", version: "", layer: architecture, practice: "The broker owns redelivery.", sources: [x1], found: true }
 recheck: { status: { "c1/x1": { state: kept, why: "" } } }
-compare__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-compare__run:
-  items:
-    - { class: c1, row: R1, n: 1, verdict: differs, challenge: "The request does retries in the sender; the broker owns redelivery. Choose the broker unless no broker is used.", why: "stub why" }
-axes__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
-axes__run:
-  axes:
-    - { axis: "Who redelivers: the sender or the transport", change_side: "the sender", world_side: "the transport", verdict: lacking, why: "stub why", differs: [d1] }
-axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1] }] }
 fixture:
   expect: failed
   fail-node: mapped

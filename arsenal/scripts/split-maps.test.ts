@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { split } from "./split-maps";
 
-const failed = (error: string) => ({ archon_failed: true as const, error, status: "failed" });
+const failed = (error: string) => ({ archon_failed: true as const, error, status: "failed" as const });
 
 test("地図のできなかった分野を、訳と一緒に外し、ほかの分野で続ける", () => {
   const out = split(["a", "b", "c"], ["a", "b"], [failed("search timed out"), { field: "b", path: "/b.json" }]);
@@ -11,6 +11,18 @@ test("地図のできなかった分野を、訳と一緒に外し、ほかの�
 
 test("渡された地図の分野だけが残れば、作った地図が全部失敗しても続ける", () => {
   expect(split(["a", "b"], ["a"], [failed("x")]).fields).toEqual(["b"]);
+});
+
+test("作った分野が扱う分野の頭でなくても、作った分野の位置で失敗を当てる", () => {
+  expect(split(["a", "b", "c"], ["b", "c"], [{ field: "b", path: "/b.json" }, failed("y")])).toEqual({
+    fields: ["a", "b"],
+    built: [{ field: "b", path: "/b.json" }],
+    unmapped: [{ field: "c", why: "failed: y" }],
+  });
+});
+
+test("できた地図の分野が同じ位置の分野と違えば、失敗する", () => {
+  expect(() => split(["a", "b"], ["a", "b"], [{ field: "b", path: "/b.json" }, failed("y")])).toThrow(/position 0 is for "b", not for "a"/);
 });
 
 test("全部の分野の地図が無ければ、訳を付けて失敗する", () => {
