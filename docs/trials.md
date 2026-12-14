@@ -674,3 +674,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **子の実行の要約**は、`parent_run_id` が親の実行の ID で、`metadata.inputs` に、`as` の名前の項目（`field`）と、`with:` の値（`viewpoint`）を持った。`working_path` は親と同じ作業ツリーで、2 つの子は、順に（1 つめが済んでから 2 つめが）動いた。
 - **親の記録（`workflow logs`）** には、子の実行のノードの行は無かった。その段の行は、`execution.node` が `{ id, kind: "workflow", fanOut: true }` で、`execution.invocation.fanOutPath` は空の並びだった。済みの行は、`fan_out_outcome` を持った。
 - **費用**は、親の実行の合計（9.46 ドル）に、子の実行の合計（3.24 ドルと 2.42 ドル）が入っていた（Archon の文書 reference/workflow-language.md の「Cost roll-up」のとおり）。
+
+### v0.19.0 で確かめ直した結果
+
+- 費用の項は、確かめていない（AI を呼ばない子のワークフローで確かめた）。
