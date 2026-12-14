@@ -2,7 +2,7 @@
 // 差のうち、こちらが考える値打ちのある物を、比べた組の違いと同じ形の違いにする。分野の並びは、控え（INPUTS_MAPS のパスのファイルの maps。形は keep-map の頭のコメント）から読む。
 // 観点ごとの切り方（views）: system は地図の行（分野の上の領域、分野、下の領域）で、phase は項目の時期（開発中、リリース前、本番、改善、どれでも）で切る。モデルの項目は行と時期の両方を持つので、切るのに AI も web も要らない。
 //   切った行ごとに、こちらの項目が置かれた世界の項目（ours）、本当の欠けの候補（gap）、道具を入れれば済む物（install）の名前と、見せるだけの物の数（shown）を並べる。
-// 読み方は差のファイルの reading のまま使う（決め方は diff-models の頭のコメント。オーナーの判断、issue #168）: gap は、使う側が組む所か各社が自前で作る所にあって、こちらに無い物。install_a_tool は、製品が機能として出していて、こちらに無い物。shown は、誰が作るかを出どころが言わない物と、分野の外の行の物。
+// 読み方は差のファイルの reading のまま使う（決め方は diff-models の頭のコメント。オーナーの判断、issue #168）: gap は、分野の行にあって、こちらに無い物のうち、使う側が組む物と、各社が自前で作る物と、誰が作るかを出どころが言わない物（研究や批判だけが言う物）。install_a_tool は、製品が機能として出していて、こちらに無い物。shown は、分野の外の行の物。
 // 違いにする物（differs）は 3 つで、どれも分野の名前（field）を付ける:
 //   欠けの候補（gap の全部。こちらの仕組みが無いので、n は 0、mechanism は空）、作り過ぎの候補（製品が機能として出している所を、こちらが自前で作っている組。差の maker の builds_what_a_product_offers）、
 //   地図に当たる項目の無いこちらの仕組みに対する、世界の別のやり方（差の ours_only の alternative）。後の 2 つは、こちらの項目の根拠の一節の名（wheres）が、変更の仕組みの行（INPUTS_NAMES の lines）の where と同じ行の番号と文を付ける（無ければ 0 と空）。
@@ -22,7 +22,13 @@ type Alone = { name: string; wheres: string[]; alternative: { world: string; nam
 export type Model = { rows: Row[]; items: WorldItem[] };
 export type Diff = { lacking: Lacking[]; placed: Placed[]; ours_only: Alone[]; maker: { ours: string; world: string; reading: string }[] };
 type Line = { n: number; where: string; text: string };
-const MAKER: Record<string, string> = { parts: "products give the pieces and leave putting them together to the user", own: "each company builds it for itself" };
+const MAKER: Record<string, string> = {
+  parts: "products give the pieces and leave putting them together to the user",
+  own: "each company builds it for itself",
+  unplaced: "only standards, research or criticism speak of it, and no source says who builds it",
+};
+// 違いの相手の種類。各社が自前で作る物は practice、誰が作るかを出どころが言わない物は standard、ほかは product。
+const KIND: Record<string, string> = { own: "practice", unplaced: "standard" };
 function fail(why: string): never {
   throw new Error(`cut-views: ${why}`);
 }
@@ -60,8 +66,8 @@ export function differs(field: string, model: Model, diff: Diff, lines: Line[]) 
     const sources = [...new Set((w?.excerpts ?? []).map((x) => x.url))];
     const why = `From the map of the field "${field}", read by who builds the item in the world.`;
     const { n, text } = line(wheres) ?? { n: 0, text: "" };
-    // 相手の種類は、各社が自前で作る物（own）なら practice、ほかは product。照合に残った抜き書きが無ければ、根拠は knowledge。
-    const against = { kind: w?.column === "own" ? "practice" : "product", name, version: "" };
+    // 照合に残った抜き書きが無ければ、根拠は knowledge。
+    const against = { kind: KIND[w?.column ?? ""] ?? "product", name, version: "" };
     return { n, mechanism: text, level: "line", class: "", field, against, layer: "architecture", challenge, why, practice, basis: sources.length > 0 ? "web" : "knowledge", sources };
   };
   const gaps = diff.lacking

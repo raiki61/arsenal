@@ -44,12 +44,14 @@ test("差を 4 つの種類に分け、置き場を並べる: 世界にだけあ
   expect(result.ours_only[0]?.searched[0]?.hits).toBeGreaterThan(0);
 });
 
-test("分野の外の行（上と下の領域）の項目は、区分によらず、見せるだけにする", () => {
-  const wide = { ...world, rows: [...world.rows, { id: "w2", name: "below", outside: true }], items: [wi("b", "own"), wi("u", "own", "w2"), wi("v", "product", "w2")], links: [] };
-  const unpaired = ["b", "u", "v"].map((base) => ({ base, searched: ["x"] }));
+test("分野の行の、誰が作るかを出どころが言わない物は欠けの候補にし、分野の外の行（上と下の領域）の項目は、区分によらず、見せるだけにする", () => {
+  const wide = { ...world, rows: [...world.rows, { id: "w2", name: "below", outside: true }], items: [wi("b", "own"), wi("r", "unplaced"), wi("u", "own", "w2"), wi("v", "product", "w2")], links: [] };
+  const unpaired = ["b", "r", "u", "v"].map((base) => ({ base, searched: ["x"] }));
   const result = diff(wide, { ...ours, items: [] }, { pairs: [], alone: [], unpaired });
   expect(result.lacking.map((l) => [l.world, l.row, l.phase, l.reading])).toEqual([
     ["b", "world row", "any", "gap"],
+    // 誰が作るかを出どころが言わない物（研究や批判だけが言う物）も、分野の行なら欠けの候補
+    ["r", "world row", "any", "gap"],
     ["u", "below", "any", "shown"],
     ["v", "below", "any", "shown"],
   ]);

@@ -1,7 +1,7 @@
 // 世界の断面（INPUTS_WORLD のパスのファイル。形は place-items の頭のコメント）と、こちらの断面（INPUTS_OURS のパスのファイル。形は check-ours の頭のコメント）の差を、
 // 対応を付ける役の答え（INPUTS_MATCHED の pairs と alone。base は世界の項目、held はこちらの項目）から、字と値で決める。
 // 差の種類（オーナーの判断、issue #168）:
-//   lacking: 世界の項目で、どのこちらの項目とも対応の無い物。読み方（reading）は世界の区分と行で決める。searched に、こちらの断面で探した語と、当たりの数を付ける。product は install_a_tool（道具を入れれば済む）、parts と own は gap（本当の欠けの候補）、unplaced は shown（見せるだけ）。分野の外の行（上と下の領域。地図の行の outside）の項目は、区分によらず shown（上と下の領域は、見せるだけで判定しない。オーナーの判断、issue #168）。項目の時期（phase）も付ける。
+//   lacking: 世界の項目で、どのこちらの項目とも対応の無い物。読み方（reading）は世界の区分と行で決める。searched に、こちらの断面で探した語と、当たりの数を付ける。product は install_a_tool（道具を入れれば済む）、parts と own と unplaced は gap（欠けの候補。unplaced は、研究や批判のページだけが言い、誰が作るかを出どころが言わない物で、設計の前提を崩す知見と脅威がここから出るので、判定に渡す。オーナーの判断、2026-12-15。検証 46）。分野の外の行（上と下の領域。地図の行の outside）の項目は、区分によらず shown（上と下の領域は、見せるだけで判定しない。オーナーの判断、issue #168）。項目の時期（phase）も付ける。
 //   ours_only: こちらの項目で、対応の無い物。こちらの項目の根拠がどの一節かファイルにあったか（wheres）を付ける。searched に、世界の断面で代わりを探した語と、当たりの数を付ける。要るかは決めず、世界の代わりのやり方（あれば、その項目と抜き書き）、成り立つ条件、決め手の確かめ方を添えた問いにする。
 //   maker: 対応のある組で、作り手の区分が違う物。世界が product で、こちらが own なら、reading を builds_what_a_product_offers（作り過ぎの候補）にする。どちらかが unplaced の組は、比べられないので入れない。
 //   placed: 対応のある組の全部。こちらの項目が、世界の断面のどの項目と、どの行と区分に置かれたか（こちらの項目の根拠がどの一節かファイルにあったか wheres と、両方の区分を付ける）。区分の違う組を読むのは maker で、placed は読まずに地図の上の位置だけを並べる。
@@ -25,7 +25,7 @@ export const hits = (text: string, words: string[]) => words.map((term) => ({ te
 function fail(why: string): never {
   throw new Error(`diff-models: ${why}`);
 }
-const READ_LACK: Record<string, string> = { product: "install_a_tool", parts: "gap", own: "gap", unplaced: "shown" };
+const READ_LACK: Record<string, string> = { product: "install_a_tool", parts: "gap", own: "gap", unplaced: "gap" };
 type Ctx = { w: Map<string, WorldItem>; o: Map<string, OursItem>; invalid: { id: string; why: string }[] };
 const readMaker = (ours: string, world: string) => (world === "product" && ours === "own" ? "builds_what_a_product_offers" : "made_by_another");
 const wheres = (o: OursItem) => [...new Set((o.evidence ?? []).map((e) => e.where))];

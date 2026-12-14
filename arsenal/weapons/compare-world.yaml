@@ -29,8 +29,8 @@
 #   - 形: 言い直しの段が、問題の種類ごとに分野の文を書き、種類を分野で束ねる（group-classes）。分野ごとに、世界のモデル（出どころ付きの項目の集まり。項目は、地図の行と、時期と、誰が作るかの区分を持つ）を 1 回作り（fields の繰り返し）、変更の仕組みを、そのモデルの項目に置く（差の、対応のある組）。
 #     モデルは 1 つで、観点ごとに切って見る（オーナーの判断、2026-12-14。「モデルにして viewpoint ごとに切り出してみる」）。切り方は 2 つ: システムの観点（地図の行。分野の上の領域、分野、下の領域）と、時期（開発中、リリース前、本番、改善と、どの時期でもの any）。
 #     観点ごとに web から地図を作り直さない（作り直すと、観点の数だけ費用が掛かり、時期で比べる問い〔issue #168 の 2 つ目〕を入れられなかった）。切るのはスクリプト（cut-views）で、切ったときに空いた所だけを、狙って探す段（hunt）が web で探す（行と区分の組と、項目の無い時期。find-gaps）。
-#     変更に無い世界の項目は、世の中の誰が作るかで読み分ける（オーナーの判断、issue #168 の最初の版の PR #180。決めるのは diff-models）: 製品が機能として出している物は「道具を入れれば済む」で、欠けではない。使う側が組む所と、各社が自前で作る所の物だけが、本当の欠けの候補である。
-#     製品が機能として出している所を、変更が自前で作っていれば、作り過ぎの候補である。誰が作るかを出どころが言わない物と、分野の上と下の領域の物は、見せるだけで判定しない。
+#     変更に無い世界の項目は、世の中の誰が作るかで読み分ける（オーナーの判断、issue #168 の最初の版の PR #180。決めるのは diff-models）: 製品が機能として出している物は「道具を入れれば済む」で、欠けではない。使う側が組む所の物と、各社が自前で作る所の物と、誰が作るかを出どころが言わない物（研究や批判のページだけが言う物）が、欠けの候補である。最後の物を入れるのは、設計の前提を崩す知見と脅威が、そこから出るため（オーナーの判断、2026-12-15。入れない形では、価値がある物が判定に届かなかった。検証 46）。
+#     製品が機能として出している所を、変更が自前で作っていれば、作り過ぎの候補である。分野の上と下の領域の物は、見せるだけで判定しない。
 #     欠けの候補と、作り過ぎの候補と、地図に当たる項目の無い仕組みに対する世界の別のやり方は、比べの違いと同じ形の違いとして tally.differs の後ろに足し（cut-views と tally-world）、違いを束ねる段（axes）が、比べの違いと一緒に、変更の方針に照らして軸に束ねる。読む所は軸の 1 か所で、観点ごとの並び（tally.fields の views）は、軸の元をたどる控えである。
 #     比べる役には、置いた所の区分と、同じ行にあって変更に無い物を、種類に付けて渡す（pair-rows。比べるステップが並べる知識の、分野の地図の上の位置の項）。
 #     差の全部を、区分を見ずに結果に並べない。同じ行の物を全部「変更に無い物」として並べると、変更に当たらない項目が多く入り、同じ中身の項目が名前を替えて何度も並ぶ（検証 45）。
@@ -113,7 +113,7 @@ description: >-
   Before comparing, it maps the world's structure of each field the change belongs to (the parts, the domains above and below, and who builds each part: a product, parts the user puts together, each company's own, or only standards and research),
   each item backed by verbatim excerpts fetched again by a script, places the change's mechanisms on the map of their field, and writes each challenge for who builds that part;
   the map of a field is one model of the world, cut by two viewpoints (the rows of the system, and the phases of the work) without mapping twice; what the change lacks is read by who builds it:
-  only what users put together or each company builds for itself is added to the differences as a candidate for a real gap and grouped into the axes, what products offer as a feature is listed as settled by installing a tool, and items outside the field are only shown.
+  what users put together, what each company builds for itself, and what only standards, research or criticism speak of are added to the differences as candidates for a real gap and grouped into the axes, what products offer as a feature is listed as settled by installing a tool, and items outside the field are only shown.
   Cost and time grow with the number of fields that have to be mapped; keep a copy of the file an earlier run returned as tally.maps and pass it with --input maps=<path of the copy>: a field whose sentence is the same letter for letter is not mapped again.
   Changes no file, but sends search queries and page fetches to outside services: the repository and the diff are not given to the searchers, and the sentence naming each field leaves the machine (the full list is in the comments at the head of arsenal/weapons/compare-world.yaml).
   Returns, as JSON, first the axes where the way of thinking needs what the change lacks, then the axes it makes fine to leave out (folded, with the reason),
@@ -785,8 +785,8 @@ nodes:
           type: array
           description: >-
             Every pair where the change's means differs from a counterpart's practice, then the differences made from the maps of the fields, read by who builds each item in the world:
-            the world items the change lacks where the user puts pieces together or each company builds its own (candidates for a real gap), what the change builds for itself where products offer it as a feature,
-            and the world's other way for a mechanism with no item on the map. World items that products offer as a feature and the change lacks are not differences (installing a tool settles them), nor are items outside the field or with no maker stated.
+            the world items of the field the change lacks where the user puts pieces together, each company builds its own, or only standards, research or criticism speak of it (candidates for a real gap), what the change builds for itself where products offer it as a feature,
+            and the world's other way for a mechanism with no item on the map. World items that products offer as a feature and the change lacks are not differences (installing a tool settles them), nor are items outside the field.
           items:
             type: object
             properties:
@@ -805,7 +805,7 @@ nodes:
                         {
                           type: string,
                           enum: [dependency, product, standard, practice],
-                          description: "practice only for a difference made from a field's map whose world item each company builds for itself.",
+                          description: "For a difference made from a field's map: practice when each company builds the world item for itself, standard when no source says who builds it, product otherwise.",
                         },
                       name: { type: string },
                       version: { type: string },

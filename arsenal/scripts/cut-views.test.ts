@@ -67,11 +67,15 @@ test("違いにするのは、欠けの候補と、作り過ぎの候補と、�
     "The change builds our queue, which the map of the field has no item for; the world does it as a broker.",
   ]);
   expect(out.every((d) => d.field === "f1" && d.level === "line" && d.layer === "architecture")).toBe(true);
-  // 根拠は、照合に残った抜き書きがある物だけ web。相手の種類は、各社が自前で作る物だけ practice。
+  // 根拠は、照合に残った抜き書きがある物だけ web。相手の種類は、各社が自前で作る物は practice、誰が作るかを出どころが言わない物は standard。
   expect(out.map((d) => d.basis)).toEqual(["web", "web", "knowledge"]);
   expect(out.map((d) => d.against.kind)).toEqual(["product", "product", "product"]);
   const own = { ...model, items: model.items.map((i) => ({ ...i, column: "own" })) };
   expect(differs("f1", own, diff, lines)[0].against.kind).toBe("practice");
+  const said = { ...model, items: model.items.map((i) => ({ ...i, column: "unplaced" })) };
+  const only = differs("f1", said, { ...diff, lacking: diff.lacking.map((l) => ({ ...l, column: "unplaced" })) }, lines)[0];
+  expect(only.against.kind).toBe("standard");
+  expect(only.challenge).toStartWith("In the world only standards, research or criticism speak of it, and no source says who builds it (row ");
 });
 
 test("渡された地図のうち、どの分野とも文が違う物は、使われなかった訳を返す", () => {
