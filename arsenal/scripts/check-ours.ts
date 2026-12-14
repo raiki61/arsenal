@@ -4,8 +4,8 @@
 // 観点の名前（INPUTS_VIEWPOINT）が、役の使った観点と違えば、組まずに失敗する。
 // 返す物: path（こちらの断面のファイル。viewpoint、rows、items〔残った根拠と column 付き〕、dropped、unstated）、ask（書かれていなかった前提があれば yes、無ければ no）、question（人に見せる問いの文。前提が無ければ空）。
 // ask を真偽でなく yes と no の字にする訳: ワークフローの when: が、出力の値を字として比べるため。
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, realpathSync } from "node:fs";
+import { resolve, sep } from "node:path";
 import { column } from "./field-items";
 import { writeRunFile } from "./run-file";
 import { repoRoot } from "./tree-hash";
@@ -44,11 +44,12 @@ if (import.meta.main) {
   const viewpoint = (process.env.INPUTS_VIEWPOINT ?? "").trim() || fail("INPUTS_VIEWPOINT is not set or empty.");
   if (ours.viewpoint !== viewpoint) fail(`our cut was built by viewpoint "${ours.viewpoint}", not "${viewpoint}".`);
   const root = repoRoot();
-  // リポジトリの外を指すパスは、根拠として読まない。
+  // リポジトリの外を指すパスは、根拠として読まない。.. とシンボリックリンクを解いた本当の場所で、リポジトリの根の下かを見る（CWE-22 の形）。
+  const real = realpathSync(root);
   const file = (path: string) => {
-    if (path.startsWith("/") || path.split(/[\\/]/).includes("..")) return undefined;
     try {
-      return readFileSync(join(root, path), "utf8");
+      const at = realpathSync(resolve(root, path));
+      return at.startsWith(real + sep) ? readFileSync(at, "utf8") : undefined;
     } catch {
       return undefined;
     }
