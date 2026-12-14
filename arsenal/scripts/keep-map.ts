@@ -1,4 +1,4 @@
-// 分野の地図を作る繰り返し（compare-world の fields）の 1 回分の地図と差を、前の回までの控えに足して、回ごとのファイルに書く。
+// 分野ごとに地図を作る繰り返しの 1 回分の地図と差を、前の回までの控えに足して、回ごとのファイルに書く。
 // 受け取る物: この回の分野（INPUTS_FIELD）、地図のファイルのパス（INPUTS_MAP。形は place-items の頭のコメント）、差のファイルのパス（INPUTS_DIFF。形は diff-models の頭のコメント）、
 //   分野の並び（INPUTS_FIELDS）、前の回のこのスクリプトの出力（INPUTS_PREV。最初の回は空）。
 // 返す物: path（ARTIFACTS_DIR/fields/round-<回>.json。中身は { maps: [{ field, map, diff, unstated }] }。map と diff はファイルのパス、unstated は差の書かれていなかった前提）と、

@@ -229,6 +229,9 @@ nodes:
 
               ## 前の答えを差し戻した訳
               $LOOP_PREV.check.output.rejection
+
+              ## 決まった行の分野
+              $LOOP_PREV.check.output.fields
         - id: leak
           # 言い直した段とは別の会話と別のモデル（別名の定義）で、先入観なしに確かめさせる（開発ルールの「ステップを分ける理由は 5 つに限る」の 2）。check-restate の照合は、識別子の形の語と、漢字かカタカナが 4 字以上続く手段の語しか見られないので、普通の言葉の漏れをここで見る。
           include: step-world-leak
@@ -249,8 +252,9 @@ nodes:
               done: { type: boolean }
               round: { type: integer }
               rejection: { type: array, items: { type: string } }
+              fields: { type: array, description: "The field sentences of the lines already settled, each once.", items: { type: string } }
               path: { type: string, description: "Absolute path of the JSON file that holds the whole result of the round; the head of check-restate.ts says what it holds." }
-            required: [done, round, rejection, path]
+            required: [done, round, rejection, fields, path]
 
   - id: group
     script: group-classes

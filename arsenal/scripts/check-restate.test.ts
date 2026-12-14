@@ -32,8 +32,8 @@ function run(classes: object[], leak: object, prev = "", extra: Partial<typeof n
   if (child.exitCode !== 0) throw new Error(child.stderr.toString());
   const out = JSON.parse(child.stdout.toString());
   const whole = JSON.parse(readFileSync(out.path, "utf8"));
-  expect(out).toEqual({ done: whole.done, round: whole.round, rejection: whole.rejection, path: out.path });
-  return { ...whole, path: out.path };
+  expect(out).toEqual({ done: whole.done, round: whole.round, rejection: whole.rejection, fields: out.fields, path: out.path });
+  return { ...whole, fields: out.fields, path: out.path };
 }
 // 書き換えた前の回の結果を、ファイルに書いて、前の回の出力の形にする。
 function prevOf(state: object) {
@@ -55,6 +55,12 @@ test("問題の無い行は決まり、全部の行が決まれば終わる。�
 test("分野の文に対象の名前があれば、ほかの欄と同じく差し戻す（分野の文は、地図を作る段の検索に出る）", () => {
   const out = run([line(1), line(2, { field: "tools like retry_queue.ts" })], yes([1, 2]));
   expect(out.rejection).toEqual(['round 1: line 2: field has names of the target ["retry_queue.ts"]']);
+});
+
+test("決まった行の分野の文を、重ねずに行の順に返す（後の回で言い直す行に、同じ文を使わせる）", () => {
+  const out = run([line(1, { field: "f b" }), line(2, { field: "f a", queries: ["retry_queue.ts design"] })], yes([1, 2]));
+  expect(out.fields).toEqual(["f b"]);
+  expect(run([line(1, { field: "f a" }), line(2, { field: "f a" })], yes([1, 2])).fields).toEqual(["f a"]);
 });
 
 test("重い問題の行は差し戻し、訳を次の回に渡し、前の回で決まった行は後の回で差し替えない", () => {

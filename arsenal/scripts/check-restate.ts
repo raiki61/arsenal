@@ -5,7 +5,9 @@
 //   違う回で決まった行どうしで、名指した元の行（arises_from）が accepted の中で合わなくなったら、名指しを 0 にし、その訳を unchecked に足す。
 // rejection は、差し戻した訳の全部（前の回の分を含む）である。変更の仕組みの番号に当たらない答えも、訳にする。
 // 結果の全部（done、round、clean、soft、accepted、missing、rejection）は、実行の入力につれて育つので、ARTIFACTS_DIR/restate/round-<回>.json に書き、パス（path）を返す（訳は run-file.ts）。
-// 出力に残すのは、繰り返しを止めるかを決める done、round、言い直す AI のプロンプトに入れる rejection と、path である。前の回の結果（INPUTS_PREV）も、その path から読む。
+// 出力に残すのは、繰り返しを止めるかを決める done、round、言い直す AI のプロンプトに入れる rejection と fields と、path である。前の回の結果（INPUTS_PREV）も、その path から読む。
+// fields は、決まった行（clean）の分野の文を、重ねずに行の番号の順に並べた物である。後の回で言い直す行の分野を、決まった行と同じ文にさせるために渡す。
+//   足した訳: 回をまたいで決まった行の分野の文が、同じ分野でも言い回しが違い、分野ごとの地図が 7 行で 5 枚になった（issue #193 の実行 4d702e26。3 枚は同じ分野の言い替え）。
 import { identifiers, type MeansWord, meansIn, namesIn } from "./names";
 import { readRunFile, writeRunFile } from "./run-file";
 
@@ -110,4 +112,5 @@ const rejection = [...prev.rejection, ...now.map((m) => `round ${round}: ${m}`)]
 // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
 const done = names.lines.every(({ n }) => clean[n]);
 const path = writeRunFile("restate", `round-${round}.json`, { done, round, clean, soft, accepted, missing, rejection });
-process.stdout.write(JSON.stringify({ done, round, rejection, path }));
+const settledFields = [...new Set(names.lines.flatMap(({ n }) => (clean[n] ? [clean[n].field] : [])))];
+process.stdout.write(JSON.stringify({ done, round, rejection, fields: settledFields, path }));
