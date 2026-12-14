@@ -22,6 +22,7 @@
 # 固定するのは、返す形、抜き書きの取り直し、候補の一覧に載った出どころが残ること、日付（地図の頭の made と、抜き書きごとの published）だけで、何に分けてどう探すかは、各段に任せる（モデルを替えても変わらない所だけを固定する。開発ルールの「モデルや実行ツールに合わせる文は、実行環境の注意にだけ書く」）。
 # 変更を世の中の解き方と比べるワークフローが持たない「一般の構造の行」（その定義の頭）とは、別の物である。外した物は、出どころ無しに AI の知識で描いた構造の文だった。この地図に載るのは、取り直しで抜き書きが字のまま残った項目だけで、知識だけの見立ては、探す種と盲点を見つける相手にだけ使う。
 # 持たない物と訳（どれも、困った事実が出てから足す。開発ルールの「実際に困った事実があるときだけ足す」）:
+#   - 変更が作る仕組みの 1 つずつを、世の中のやり方と比べる事。変更を世の中の解き方と比べるワークフロー（compare-world）が受け持ち、2 つは組み合わせずに並べて使う（訳は、その定義の頭。issue #193）。
 #   - 断面どうしの対応（同じ物を結ぶ）。作るかは、2 つの観点で作った断面の比べを見て、オーナーが決める（PR #174 の本文）。
 #   - 重なった項目を束ねる段。重なりは、重なったまま返す。崩しにかける段が割った項目が重なった事実は出た（検証 41）。足すかは、次の issue でオーナーが決める。
 #   - 地図の古さの期限。日付を返し、古さの判断は読む人に任せる。
@@ -37,6 +38,7 @@ description: >-
   Use it when asked to map a field, or to find what products of a kind are made of and who builds each part, with arsenal
   (for example 「arsenal で、LLM の応用の品質の評価の分野の地図を作って」), or when map-field is named.
 
+  It does not compare each mechanism of a change with the world's ways one by one: for that, use compare-world (the two answer different questions and are used side by side).
   Every item carries verbatim excerpts, fetched again by a script to check them word for word; an item with no excerpt left is dropped and listed with the reasons.
   Viewpoints: system cuts the field into its parts, with the domains above and below it; engineer-work cuts it into the tasks of the engineers who build and run the field's products, by the steps of their work.
   Changes no file in the repository. Without a subject it reads no repository. It sends search queries and page fetches to outside services:
