@@ -1,29 +1,53 @@
-# 分野の 1 文と抜き書きの上限が、見出しを付けて地図を作る役の入力に入り、AI のノードに届き、地図を組む段を通って完了する。
-# 地図を組む段は、網に出て抜き書きを取り直すので差し替える。組み方は、スクリプトのテストが確かめる。
-# 上限は、照合するスクリプトの値と違う値で差し替え、出した値がそのまま渡ることを見る。
+# 分野の 1 文と観点の名前が、見出しを付けて探す役の入力に入り、探す役の候補が、分野と観点と一緒に地図を作る役の入力に入り、地図を組む段と、結果をまとめる段を通って完了する。
+# こちらの物を渡さないので、こちらの断面と差の段は飛ばされ、結果をまとめる段は差を空で受けて動く。地図を組む段は、網に出て抜き書きを取り直すので差し替える。組み方とページの中身は、スクリプトのテストが確かめる。結果をまとめる段も、地図のファイルが無いので差し替える。
 limits: { count: 3, chars: 10 }
+guess__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+guess__run: { viewpoint: system, items: [{ name: "stub guessed item", row: "stub row", side: opposite }] }
+scout__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+scout__run: { candidates: [{ url: "https://example.org/doc", query: "stub query", about: "stub page" }] }
 draw__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 draw__run:
+  viewpoint: engineer-work
   scope: "stub scope"
+  rows: [{ id: r1, name: "stub step" }]
   items:
     - id: m1
-      region: field
-      name: "stub part"
+      row: r1
+      name: "stub task"
       phase: pre_release
       condition: ""
       excerpts: [{ id: x1, url: "https://example.org/doc", excerpt: "stub excerpt of twenty characters or more", kind: feature, owner: "stub", published: "2026" }]
-place:
+  links: []
+place: &map
   path: /work/map.json
   field: "stub field"
+  viewpoint: engineer-work
   made: "2026-12-13"
   scope: "stub scope"
+  rows: [{ id: r1, name: "stub step" }]
   items: []
   dropped: []
   unchecked: 0
-  grid: {}
+  links: []
+  grid: []
+  sources: { candidates: 1, searched: 0, remembered: 0 }
+  trail: []
+gaps: { rows: [], empty: [{ row: r1, name: "stub row", column: own }], guessed: [] }
+hunt__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+hunt__run: { items: [], candidates: [], misses: [{ target: "stub row own", queries: ["stub hunt query"] }] }
+more: *map
+pick: { path: /work/map.json, items: [{ id: m1, name: "stub part", row: "stub row", condition: "" }] }
+challenge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+challenge__run: { challenges: [{ item: m1, outcome: held, name: "", part: { name: "", condition: "", excerpts: [] }, drop: [], queries: ["stub query"] }], candidates: [] }
+apply: { path: /work/map.json, done: true, collapsed: 0, round: 1, invalid: [] }
+result: { map: *map, diff: {} }
 fixture:
   expect: completed
-  inputs: { field: "stub field" }
-  reached: [limits, draw__assemble, draw__run, place]
+  inputs: { field: "stub field", viewpoint: engineer-work }
+  reached: [limits, guess__run, scout__assemble, scout__run, draw__assemble, draw__run, place, gaps, hunt__run, more, pick, challenge__run, apply, result]
   resolved-text-contains:
-    draw__run: "## 分野\nstub field\n\n## 抜き書きの数の上限\n3\n\n## 抜き書きの字数の下限\n10"
+    scout__run: "## 観点\nengineer-work\n\n## 知識だけで見立てた項目（確かめていない）\n"
+    guess__run: "## 分野\nstub field\n\n## 観点\nengineer-work"
+    hunt__run: "## 項目の無い行と区分\n"
+    challenge__run: "## 製品が作っているとされた項目\n"
+    draw__run: "## 抜き書きの数の上限\n3\n\n## 抜き書きの字数の下限\n10"

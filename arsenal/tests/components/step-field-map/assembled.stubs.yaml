@@ -1,13 +1,16 @@
 # 組み立てのコードを実際に動かし、部品の文が AI のノードのプロンプトに届く。見出しの確かめは、このステップにだけ並ぶ部品（flows/step-field-map）で代表させる（ほかのステップと並びを取り違えても通らないため）。AI のノードだけを差し替える。
 run:
+  viewpoint: system
   scope: "stub scope"
+  rows: [{ id: r1, name: "stub row" }]
   items:
     - id: m1
-      region: field
+      row: r1
       name: "stub part"
       phase: any
       condition: ""
       excerpts: [{ id: x1, url: "https://example.org/doc", excerpt: "stub excerpt of twenty characters or more", kind: feature, owner: "stub", published: "" }]
+  links: []
 fixture:
   expect: completed
   reached: [assemble, run]

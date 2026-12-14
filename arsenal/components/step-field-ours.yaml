@@ -1,0 +1,77 @@
+# ステップ「こちらの断面を組む」。観点の名前と、こちらの物（相談の文、ファイルやフォルダのパス、リポジトリの全体のどれか）を受け取り、世界の断面と同じ観点と同じ欄で、こちらの断面を組む。
+# 入口（相談の文、ファイル、リポジトリ）ごとに頼む文を分けず、1 つのステップで、渡された物から組ませる。どう読むかは AI に任せ、読む道具はいつも渡す（オーナーの判断、issue #168）。
+# 世界の断面は見せない。見せると、世界の項目に合わせて、こちらに無い物を在るように読みうる（開発ルールの「ステップを分ける理由は 5 つに限る」の 5）。世界の断面と並べるのは、後ろの対応を付ける段だけにする。
+# 外へ問い合わせるツールは渡さない。対象を読む段なので、web の検索と取得を持たせると、対象の中身が外への問い合わせに乗りうる（方式設計書の「設計の考え方」の柱の下の小さな決まりの、外へ問い合わせるツールの項）。
+# 観点は、世界の断面を作るステップと同じく全部をここに並べ、入力の名前で AI が 1 つを選ぶ（訳は、地図を作るステップの頭）。
+name: step-field-ours
+description: One step that reads what it is given (a consultation text, files or folders, or the whole repository) and builds the mechanism written there into a cut by a named viewpoint, with verbatim evidence for every item and the assumptions it needed that were not written. Has read tools only; cannot reach the web.
+inputs:
+  input: { description: "The name of the viewpoint and what is given (a consultation text, paths, or the whole repository), each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/modeler]
+      prompt: [core/compare/viewpoint-system, core/compare/viewpoint-engineer-work, core/compare/unstated-assumptions, flows/step-field-ours]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@ours"
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        viewpoint: { type: string, description: "The name of the viewpoint used, as written in the brackets of its heading; empty when no viewpoint of the given name was given." }
+        rows:
+          type: array
+          description: "The rows of the cut, in the order the viewpoint sets."
+          items:
+            type: object
+            properties: { id: { type: string, description: "A name such as r1, unique within the cut." }, name: { type: string, pattern: "^[^\\n]*$" } }
+            required: [id, name]
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, description: "A name such as o1, unique within the cut." }
+              row: { type: string, description: "The id of the row the item is in." }
+              name: { type: string, pattern: "^[^\\n]*$", description: "The name of the item, in a few English words." }
+              how: { type: string, pattern: "^[^\\n]*$", description: "How the mechanism given does it, in one English line." }
+              evidence:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    where: { type: string, description: "subject when copied from the text given; otherwise the path of the file, relative to the repository root." }
+                    quote: { type: string, description: "The text copied word for word, on one line of the file or of the subject." }
+                    kind:
+                      type: string
+                      enum: [uses_product, assembles_parts, builds_own, unsaid]
+                      description: "How the evidence says the mechanism given makes the item: uses a product or outside tool as it is, puts outside pieces together, builds it itself; unsaid when it does not say."
+                  required: [where, quote, kind]
+            required: [id, row, name, how, evidence]
+        unstated:
+          type: array
+          description: "Assumptions the cut needed that what was given does not state; empty when there is none."
+          items:
+            type: object
+            properties:
+              assumption: { type: string, pattern: "^[^\\n]*$", description: "The assumption as a question to the person, in one English line." }
+              why: { type: string, pattern: "^[^\\n]*$", description: "Which item needs it and how the answer would change the cut, in one English line." }
+            required: [assumption, why]
+      required: [viewpoint, rows, items, unstated]

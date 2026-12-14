@@ -1,0 +1,12 @@
+# 組み立てのコードを実際に動かし、方針、知識、実行環境の注意の部品の文が AI のノードのプロンプトに届く。届いたかの確かめは、出どころを探す見方の部品の見出しで代表させる。AI のノードだけを差し替える。
+run:
+  items: []
+  candidates: []
+  misses: [{ target: "stub cell", queries: ["stub query"] }]
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input" }
+  resolved-text-contains:
+    run: "# 分野の出どころを、知っている物に閉じずに探す見方"
+exec-code: true

@@ -1,0 +1,9 @@
+# 組み立てのコードを実際に動かし、役と知識の部品の文が AI のノードのプロンプトに届く。届いたかの確かめは、反対側の見方の部品の見出しで代表させる。AI のノードだけを差し替える。
+run: { viewpoint: system, items: [{ name: "stub item", row: "stub row", side: opposite }] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input" }
+  resolved-text-contains:
+    run: "# 分野を切るときに、反対側も項目にする見方"
+exec-code: true
