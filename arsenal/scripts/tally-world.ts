@@ -16,7 +16,7 @@ import { readRunFile, writeRunFile } from "./run-file";
 
 type Row = { id: string; kind: string; name: string; version: string; layer: string; practice: string; found: boolean; basis: string; sources: { url: string }[] };
 type Member = { n: number; proposed: string; level: string };
-type Paired = { id: string; problem: string; members: Member[]; rows: Row[]; missing: string; map: { field: string; failed?: string } };
+type Paired = { id: string; problem: string; members: Member[]; rows: Row[]; missing: string };
 type Item = { class: string; row: string; n: number; verdict: "same" | "differs" | "none" | "elsewhere"; challenge: string; why: string };
 function problem(got: Item[], member: Member, row: Row): string {
   const it = got[0];
@@ -86,7 +86,6 @@ const reason = (v: V) => (!v.means ? "no_means" : !v.found.found ? "not_found" :
 const same = valid.filter((v) => v.verdict === "same").length;
 const none = valid.filter((v) => v.verdict === "none").length;
 const counts = { same, same_by: by("same", (v) => v.found.basis, ["web", "knowledge"]), none, none_by: by("none", reason, ["no_means", "not_found", "untouched"]) };
-const failed = paired.flatMap((c) => (c.map.failed === undefined ? [] : [`${c.id}: no map for the field "${c.map.field}": ${c.map.failed}`]));
 const maps = process.env.INPUTS_MAPS || fail("INPUTS_MAPS is not set.");
 const result = {
   purpose,
@@ -98,7 +97,7 @@ const result = {
   invalid,
   unchecked,
   excerpts,
-  notes: [...notes, ...failed],
+  notes,
   fields: views.fields,
   maps,
 };

@@ -60,7 +60,8 @@ test("探す役が答えなかった種類は、訳を付けて比べに渡さ�
   found.classes.pop();
   expect(out.compare.map((c: { id: string }) => c.id)).toEqual(["c1"]);
   expect(JSON.stringify(out.compare)).not.toContain("https://");
-  expect(out.notes).toEqual(['c1/R2: sources ["x9"] name no excerpt', "c1: no row for the dependency hono"]);
+  const none = (id: string) => `${id}: no map for the field "f1": no map was made for this field`;
+  expect(out.notes).toEqual([none("c1"), 'c1/R2: sources ["x9"] name no excerpt', "c1: no row for the dependency hono", none("c2")]);
 });
 
 test("比べる AI に渡す種類にも、地図の控えが無い分野の訳を付ける", () => {
@@ -88,7 +89,6 @@ test("置き場とこちらにだけある物は、根拠の一節の名が種�
   const read = (path: string) => (path === "/maps/d1.json" ? diff : expect.unreachable());
   expect(placeOn("f1", result, [lines[0] as (typeof lines)[number]], read)).toEqual({
     field: "f1",
-    map: "/maps/f1.json",
     placed: [{ n: 1, world: "a", world_name: "w a", row: "the field", world_column: "product", ours_column: "own" }],
     alone: [{ n: 1, name: "only ours", row: "our row", alternative: { world: "f", name: "w f" } }],
     nearby: [{ world: "d", name: "w d", row: "the field", column: "parts", reading: "gap" }],

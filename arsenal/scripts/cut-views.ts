@@ -9,9 +9,10 @@
 //   install と shown は違いにしない（道具を入れれば済む物は欠けではなく、見せるだけの物は判定しない）。名前と数は views に、全部は差のファイルに残る。
 // 世界の側の書き方（practice）は項目の名前と当てはまる条件、出どころ（sources）は地図の段の照合に残った抜き書きの URL である。
 // 返す物: path（ARTIFACTS_DIR/cut-views/views.json。中身は fields〔分野ごとの field、map、diff、views〕と differs）。分野の数と地図の大きさにつれて育つので、ファイルで渡す（run-file.ts）。
+import { PHASES } from "./field-items";
+import type { Kept } from "./keep-map";
 import { readRunFile, writeRunFile } from "./run-file";
 
-type Kept = { field: string; map: string; diff: string };
 type Row = { id: string; name: string; outside?: boolean };
 type WorldItem = { id: string; name: string; condition: string; excerpts: { url: string }[] };
 type Lacking = { world: string; name: string; row: string; phase?: string; column: string; reading: string };
@@ -20,7 +21,6 @@ type Alone = { name: string; wheres: string[]; alternative: { world: string; nam
 export type Model = { rows: Row[]; items: WorldItem[] };
 export type Diff = { lacking: Lacking[]; placed: Placed[]; ours_only: Alone[]; maker: { ours: string; world: string; reading: string }[] };
 type Line = { n: number; where: string; text: string };
-const PHASES = ["development", "pre_release", "production", "improvement", "any"];
 const MAKER: Record<string, string> = { parts: "products give the pieces and leave putting them together to the user", own: "each company builds it for itself" };
 function fail(why: string): never {
   throw new Error(`cut-views: ${why}`);
@@ -41,7 +41,7 @@ export function views(model: Model, diff: Diff) {
     diff,
   );
   const phase = cut(
-    PHASES.map((phase) => ({ phase })),
+    [...PHASES, "any"].map((phase) => ({ phase })),
     (x, r) => (x.phase ?? "any") === r.phase,
     diff,
   );

@@ -21,7 +21,7 @@ import { isObj, parse } from "../common/json";
 import { Stop } from "../common/stop";
 import { type Chunk, type Figure, type Work, workflowFile } from "../figure/figure";
 import { RETURNS } from "../figure/stage";
-import type { Event, Loop, Row, Run, RunNode } from "./archon";
+import { type Event, type Loop, nameOf, type Row, type Run, type RunNode } from "./archon";
 import { claude } from "./claude";
 
 // 実行の状態（終わった、失敗した、など）と、前のノードの会話を続けた AI のノードの会話の始まり方（新しく始めた、続けた、続けられずに新しく始めた）。ページに出す字は、Archon の記録の字のまま。
@@ -75,7 +75,6 @@ type Slot = { step: Step; iteration?: string };
 // 回の道。繰り返しの外は空
 type Path = Loop[];
 // 回の道の、繰り返しの記録の名前（fields.refute など）と、回まで含めた鍵と、ページに出す名札（外の繰り返しは回も付ける: fields 2 / refute）
-const nameOf = (path: Path) => path.map((l) => l.group).join(".");
 const keyOf = (path: Path) => path.map((l) => `${l.group} ${l.iteration}`).join("/");
 const label = (path: Path) => [...path.slice(0, -1).map((l) => `${l.group} ${l.iteration}`), path.at(-1)?.group ?? ""].join(" / ");
 type Owner = { slot: Slot; node: Work["nodes"][number]; exit: string; loop?: string };
@@ -135,8 +134,7 @@ function namedIn(run: Run, rows: Row[], owner: Map<string, Owner>): Set<string> 
   const named = new Set(run.nodes.map((node) => node.nodeId));
   for (const row of rows) if (row.step !== undefined) named.add(row.step);
   const skipped = new Set(rows.flatMap((row) => (row.type === "node_skipped" && row.step !== undefined ? [row.step] : [])));
-  const prefixes = (loop: string) => loop.split(".").map((_, i, all) => all.slice(0, i + 1).join("."));
-  for (const [name, at] of owner) if (at.loop !== undefined && prefixes(at.loop).some((loop) => skipped.has(loop))) named.add(name);
+  for (const [name, at] of owner) if (at.loop !== undefined && outward(at.loop, ".").some((loop) => skipped.has(loop))) named.add(name);
   return named;
 }
 
@@ -161,18 +159,20 @@ function refuse(figure: Figure, workflow: string) {
     if (what !== undefined) throw new Stop(`${workflow}: node ${frame.id} ${what}; replaying a run with such a node is not supported yet`);
   }
 }
-// 繰り返しの枠の id（入れ子なら <外の id>/<内の id>）と、それを囲む繰り返しの枠の id（内から外へ）
-function outward(frame: string): string[] {
-  const parts = frame.split("/");
-  return parts.map((_, i) => parts.slice(0, parts.length - i).join("/"));
+// 繰り返しと、それを囲む繰り返し（内から外へ）。枠の id は / で（入れ子なら <外の id>/<内の id>）、記録に出る名前は . でつなぐ
+function outward(loop: string, by: "/" | "." = "/"): string[] {
+  const parts = loop.split(by);
+  return parts.map((_, i) => parts.slice(0, parts.length - i).join(by));
 }
+// 繰り返しの枠の id の、記録に出る名前
+const recorded = (frame: string) => frame.replaceAll("/", ".");
 
 // 図の箱ごとの入れ物（定義の順）と、記録のノードの名前ごとの持ち主と、繰り返しの id ごとの中の箱
 function slotsOf(figure: Figure, workflow: string): { slots: Slot[]; owner: Map<string, Owner>; loops: Map<string, Slot[]> } {
   refuse(figure, workflow);
   const slots: Slot[] = [];
   const owner = new Map<string, Owner>();
-  const loops = new Map(figure.frames.map((frame): [string, Slot[]] => [frame.id.replaceAll("/", "."), []]));
+  const loops = new Map(figure.frames.map((frame): [string, Slot[]] => [recorded(frame.id), []]));
   // ワークフローのノードの箱（入口と返す物の札は、work を持たない）と、その繰り返し
   const within = new Map(figure.boxes.flatMap((box): [string, string | undefined][] => (box.work === undefined ? [] : [[box.id, box.work.loop]])));
   const deps = depsOf(figure, within);
@@ -182,8 +182,8 @@ function slotsOf(figure: Figure, workflow: string): { slots: Slot[]; owner: Map<
     const slot = { step: stepOf(figure, box.id, deps(box.id), nodes, loop) };
     slots.push(slot);
     // 箱は、いちばん内の繰り返しと、それを囲む繰り返しの全部の中の箱にする（外の繰り返しの飛ばしと、抜ける条件の確かめも、中の箱に出る）
-    for (const frame of loop === undefined ? [] : outward(loop)) loops.get(frame.replaceAll("/", "."))?.push(slot);
-    const named = loop === undefined ? {} : { loop: loop.replaceAll("/", ".") };
+    for (const frame of loop === undefined ? [] : outward(loop)) loops.get(recorded(frame))?.push(slot);
+    const named = loop === undefined ? {} : { loop: recorded(loop) };
     for (const node of nodes) owner.set(node.name, { slot, node, exit, ...named });
   }
   return { slots, owner, loops };
@@ -254,7 +254,7 @@ function change(slot: Slot, next: Exclude<Times, { state: "waiting" }>) {
 // 記録のノード name の行 1 つを、その箱に並べる。t は、実行の始まりからの時刻
 function place(pass: Pass, row: Row, name: string, t: number) {
   const loop = turn(row, name);
-  const body = pass.loops.get(row.until?.group ?? name);
+  const body = pass.loops.get(row.until === undefined ? name : nameOf([...row.loop, row.until]));
   if (row.until !== undefined) return until(body, row.until, row.loop, t, pass.file);
   if (body !== undefined) return group(body, row, name, t);
   const at = pass.owner.get(name);
@@ -281,8 +281,7 @@ function turn(row: Row, name: string): Path | undefined {
 function until(body: Slot[] | undefined, at: NonNullable<Row["until"]>, outer: Path, t: number, file: string) {
   const slot = body?.at(-1);
   if (slot === undefined) throw new Stop(`the run's records name loop ${at.group}, which the current definition (${file}) does not have; ${CHANGED_AFTER}`);
-  const group = at.group.split(".").at(-1) ?? at.group;
-  slot.step.items.push({ t, k: "until", loop: label([...outer, { group, iteration: at.iteration }]), n: at.iteration, ...(at.exit_code === undefined ? {} : { exit: at.exit_code }) });
+  slot.step.items.push({ t, k: "until", loop: label([...outer, at]), n: at.iteration, ...(at.exit_code === undefined ? {} : { exit: at.exit_code }) });
 }
 
 // 繰り返しのノード自身の行。中の箱（body）に出る物だけを並べる: 飛ばされたら、待っている中の箱を飛ばしにする。

@@ -221,7 +221,12 @@ nodes:
     script: known-fields
     runtime: bun
     with: { maps: $INPUTS.maps }
-    output_format: { type: object, properties: { fields: { type: array, items: { type: string } } }, required: [fields] }
+    output_format:
+      type: object
+      properties:
+        fields: { type: array, items: { type: string } }
+        maps: { type: array, items: { type: object, properties: { field: { type: string }, map: { type: string } }, required: [field, map] } }
+      required: [fields, maps]
 
   - id: restate
     depends_on: [mark-names, list-deps, known]
@@ -307,7 +312,7 @@ nodes:
     # 分野ごとに、分野の地図を組み、変更の仕組みをその上に置く（組み合わせ方と訳は、頭の issue #193 の項。地図の段の訳は、頭の「分野の地図の段」）。
     # 分野の数は実行まで分からないので、分野ごとの段を並べず、繰り返しの 1 回で 1 つの分野を作る（開発ルールの「ワークフローのステップを、実行中に増やさない」）。
     # 回数の上限の 8 は、検証 43 の変更（問題の種類が 8 つ）で、種類が全部別の分野に分かれても届く数にした。上限に届いて作らなかった分野の種類は、地図の上の位置の代わりに訳が付く（pair-rows の頭のコメント）。
-    depends_on: [group, mark-names, limits]
+    depends_on: [group, mark-names, limits, known]
     loop_group:
       max_iterations: 8
       on_exhausted: complete
@@ -317,7 +322,7 @@ nodes:
         - id: pick-field
           script: pick-field
           runtime: bun
-          with: { fields: $group.output.fields, prev: $LOOP_PREV.keep.output, given: $INPUTS.maps }
+          with: { fields: $group.output.fields, prev: $LOOP_PREV.keep.output, given: $known.output.maps }
           output_format:
             type: object
             properties:

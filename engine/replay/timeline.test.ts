@@ -507,7 +507,7 @@ test("繰り返しの中の繰り返し: 回の道ごとに、文と出力をそ
         { type: "node_start", ts: at(t + 1), step: "fields.refute.check", loop },
         { type: "exec_output", ts: at(t + 1), step: "fields.refute.check", loop },
         { type: "node_complete", ts: at(t + 1), step: "fields.refute.check", loop },
-        { type: "exec_output", ts: at(t + 1), step: `refute-iteration-${r}`, loop: path(f), until: { group: "fields.refute", iteration: r, exit_code: r === 2 ? 0 : 1 } },
+        { type: "exec_output", ts: at(t + 1), step: `refute-iteration-${r}`, loop: path(f), until: { group: "refute", iteration: r, exit_code: r === 2 ? 0 : 1 } },
       ];
     };
     return [
@@ -583,7 +583,7 @@ test("繰り返しの中の繰り返しの記録は、境目で、行の名前�
   expect(looped.map(({ step, loop, until }) => ({ step, loop, until }))).toEqual([
     { step: "f.r.x", loop: [f2, { group: "r", iteration: 3 }], until: undefined },
     { step: "f.r.x", loop: [f2, { group: "r", iteration: 3 }], until: undefined },
-    { step: "r-iteration-3", loop: [f2], until: { group: "f.r", iteration: 3, exit_code: 0 } },
+    { step: "r-iteration-3", loop: [f2], until: { group: "r", iteration: 3, exit_code: 0 } },
     { step: "f.r", loop: [f2], until: undefined },
     { step: "f-iteration-2", loop: [], until: { group: "f", iteration: 2, exit_code: 1 } },
   ]);

@@ -5,7 +5,7 @@
 // 見立てのどれが地図に無いかは、名前の意味で決まるので、ここでは決めず、地図にある項目の名前と、見立ての全部を並べて渡す（探す段が見比べる）。
 // 見立ての観点の名前が、渡した名前（INPUTS_VIEWPOINT）と違えば、失敗する。
 // 返す物: rows（行ごとに、区分ごとの項目の名前）、empty（空いた所の、行の id と名前と区分）、phases（項目の無い時期の名前）、guessed（見立ての項目の全部）。どれも実行の入力の大きさによらず、観点と分野で決まる大きさに収まる。
-import type { Column } from "./field-items";
+import { type Column, PHASES } from "./field-items";
 import { readRunFile } from "./run-file";
 
 type Grid = { row: string; name: string; cells: Record<Column, { id: string; name: string }[]> }[];
@@ -13,7 +13,6 @@ function fail(why: string): never {
   throw new Error(`find-gaps: ${why}`);
 }
 const SEARCHED: Column[] = ["product", "parts", "own"];
-const PHASES = ["development", "pre_release", "production", "improvement"];
 type Item = { phase: string; column: Column };
 export function gaps(grid: Grid, items: Item[]) {
   const rows = grid.map((g) => ({ row: g.row, name: g.name, cells: Object.fromEntries(Object.entries(g.cells).map(([c, items]) => [c, items.map((i) => i.name)])) }));

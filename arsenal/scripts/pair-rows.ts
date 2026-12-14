@@ -5,15 +5,15 @@
 //   こちらにだけある物（alone）は、地図の差の、対応の無いこちらの項目のうち、根拠の一節の名が、その種類の変更の仕組みの行の where と同じ物で、仕組みの番号と、世界の代わりのやり方（あれば）を付ける。地図の上に当たる項目が無い所に、変更がいることを言う。
 //   隣の無い物（nearby）は、地図の差の、こちらに無い世界の項目のうち、地図の上の位置と同じ行にある物である（地図の行は、分野と、その上と下の領域）。地図の上の位置が無い種類は、隣も空にする。
 //   地図の控えが無い分野（繰り返しの回数の上限に届いて作らなかった分野）の種類は、地図の上の位置の代わりに訳（failed）を付ける。
-// 返す物: path（ARTIFACTS_DIR/pair/classes.json のパス。中身は、classes〔出どころの URL と抜き書き、地図の地図の上の位置と地図のファイルのパスを持つ全部〕と notes〔依存か製品の行が無い種類と、抜き書きに無い id を出どころに挙げた行〕）、
+// 返す物: path（ARTIFACTS_DIR/pair/classes.json のパス。中身は、classes〔出どころの URL と抜き書きと、地図の上の位置を持つ全部〕と notes〔依存か製品の行が無い種類と、抜き書きに無い id を出どころに挙げた行と、地図の無い分野の種類〕）、
 //   compare（classes から、種類の id、問題、変更の仕組み、地図の上の位置、行の欄だけを残し、出どころを除いた物。比べる AI のプロンプトに入れる）。classes と notes は実行の入力につれて育つので、ファイルで渡す（run-file.ts）。
+import type { Kept } from "./keep-map";
 import { readRunFile, writeRunFile } from "./run-file";
 
 type Row = { kind: string; name: string; version: string; layer: string; practice: string; sources: string[]; found: boolean };
 type Found = { id: string; excerpts: { id: string; url: string; excerpt: string }[]; rows: Row[] };
 type Placed = { wheres: string[]; world: string; world_name: string; row: string; ours_column: string; world_column: string };
 type Lacking = { world: string; name: string; row: string; column: string; reading: string };
-type Kept = { field: string; map: string; diff: string };
 type Alone = { wheres: string[]; ours: string; name: string; row: string; alternative: { world: string; name: string } | null };
 type MapDiff = { placed: Placed[]; lacking: Lacking[]; ours_only: Alone[] };
 type Line = { n: number; where: string; text: string };
@@ -31,7 +31,7 @@ export function placeOn(field: string, kept: Kept | undefined, lines: Line[], re
   const alone = diff.ours_only.flatMap((o) => hits(o.wheres).map((n) => ({ n, name: o.name, row: o.row, alternative: o.alternative })));
   const rows = new Set(placed.map((p) => p.row));
   const nearby = diff.lacking.filter((l) => rows.has(l.row)).map(({ world, name, row, column, reading }) => ({ world, name, row, column, reading }));
-  return { field, map: kept.map, placed, alone, nearby };
+  return { field, placed, alone, nearby };
 }
 if (import.meta.main) {
   const { classes }: { classes: { id: string; problem: string; field: string; deps: { name: string }[]; members: { n: number }[] }[] } = readRunFile(
@@ -51,6 +51,7 @@ if (import.meta.main) {
       lines.filter((l) => ns.has(l.n)),
       readRunFile,
     );
+    if ("failed" in map) notes.push(`${c.id}: no map for the field "${c.field}": ${map.failed}`);
     if (!f || f.rows.length === 0) return { ...c, map, rows: [], missing: f ? "the searcher returned no row for this class" : "the searcher returned nothing for this class" };
     const rows = f.rows.map((w, i) => {
       const dangling = w.sources.filter((id) => !f.excerpts.some((x) => x.id === id));
@@ -63,14 +64,13 @@ if (import.meta.main) {
     if (!f.rows.some((w) => w.kind === "product")) notes.push(`${c.id}: no product row`);
     return { ...c, map, rows, missing: "" };
   });
-  // 比べる AI には、地図のファイルのパスを渡さない（読む道具を持たないので、パスは使えない）。
   const slim = paired
     .filter((c) => c.missing === "")
     .map((c) => ({
       id: c.id,
       problem: c.problem,
       members: c.members,
-      map: "map" in c.map ? { field: c.map.field, placed: c.map.placed, alone: c.map.alone, nearby: c.map.nearby } : c.map,
+      map: c.map,
       rows: c.rows.map(({ sources, ...row }) => row),
     }));
   // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。

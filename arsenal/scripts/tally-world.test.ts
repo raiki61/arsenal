@@ -117,7 +117,7 @@ test("違う組を、仕組み、相手、世の中の解き方、選ばない�
       { excerpt: "c1/x3", state: "unchecked", why: "over the cap of 6 excerpts" },
     ],
   });
-  expect(out.notes).toEqual(["a", "b", 'c2: no map for the field "f1": boom']);
+  expect(out.notes).toEqual(["a", "b"]);
   // 分野ごとの並びは、受け取った物をそのまま返し、地図の控えのパスを、次の実行に渡せるように返す。
   expect([out.fields, out.maps]).toEqual([[FIELD], "/maps.json"]);
   expect([out.purpose, out.purpose_read]).toEqual(["p", false]);

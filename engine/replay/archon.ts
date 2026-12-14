@@ -22,7 +22,7 @@ export type Loop = { group: string; iteration: number };
 // 実行の記録の 1 行のうち、読む所。event は、AI のツール（プロバイダー）の出来事のうち、読む物（Event）。
 // step は、行のノードの名前。繰り返しの中のノードは、実行の要約と同じ、外の繰り返しから順の <繰り返しの id>.<ノード> にそろえる（下の readRows）。
 // loop は、繰り返しの中の行の、外の繰り返しから順の、繰り返しと回（execution.invocation の loopPath。execution の無い行は、下の readRows が補う）。繰り返しの外の行は、空。
-// until は、繰り返しの抜ける条件（until_bash）を、その回の後に確かめた行の、繰り返しと回（exit_code に終了コード）。group は、step と同じく、外の繰り返しから順の <繰り返しの id> を . でつないだ名前で、loop は、その外の繰り返しの回（下の readRows）。
+// until は、繰り返しの抜ける条件（until_bash）を、その回の後に確かめた行の、繰り返しと回（exit_code に終了コード）。group は、その繰り返しの id で、loop は、その外の繰り返しの回（下の readRows）。
 // fanOut は、fan-out の中の行（execution.invocation の fanOutPath が空でない）。
 // origin は、AI のノードの会話の始まり方（execution.binding.sessionOrigin。Archon の文書 reference/node-execution.md に書かれた 3 つ）。記録に無ければ省く。
 // type は、読む種類の行の種類。ほかの種類の行は other にする（比べる字を書き誤ると、型で分かる）。
@@ -135,17 +135,18 @@ function remember(seen: Map<string, Loop[]>, loop: Loop[], step: string): string
     else seen.delete(key);
   return name;
 }
+// 回の道の繰り返しの、外の繰り返しから順の名前（記録に出る形）
+export const nameOf = (path: Loop[]) => path.map((l) => l.group).join(".");
 // 繰り返しの中のノードの、外の繰り返しから順の名前（loop は、その外の繰り返しの回の道）
 function named(loop: Loop[], step: string): string {
-  const prefix = loop.map((l) => l.group).join(".");
+  const prefix = nameOf(loop);
   return prefix === "" || step.startsWith(`${prefix}.`) ? step : `${prefix}.${step}`;
 }
-// 抜ける条件の確かめの行に、外の繰り返しの回を付け、繰り返しの名前を外から順の形にする。last は、前に回を持った行の回の道
+// 抜ける条件の確かめの行に、外の繰り返しの回を付ける。last は、前に回を持った行の回の道
 function untilIn(row: Omit<Read, "loop">, until: NonNullable<Row["until"]>, last: Loop[]): Row {
   const at = last.findIndex((l) => l.group === until.group);
   if (at < 0) throw changed(`the until_bash line of loop ${until.group} follows no line inside that loop`);
-  const outer = last.slice(0, at);
-  return { ...row, until: { ...until, group: named(outer, until.group) }, loop: outer };
+  return { ...row, until, loop: last.slice(0, at) };
 }
 // 記録の 1 行
 function readRow(line: string): Read {

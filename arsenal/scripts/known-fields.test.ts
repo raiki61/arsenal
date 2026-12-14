@@ -10,14 +10,14 @@ test("渡されなければ空を返し、渡されたら地図のある分野�
       () => expect.unreachable(),
       () => expect.unreachable(),
     ),
-  ).toEqual([]);
+  ).toEqual({ fields: [], maps: [] });
   expect(
     known(
       "/maps.json",
       () => file,
       () => true,
     ),
-  ).toEqual(["f1"]);
+  ).toEqual({ fields: ["f1"], maps: file.maps });
 });
 test("控えか、控えが指す地図のファイルが無ければ、失敗する", () => {
   expect(() =>

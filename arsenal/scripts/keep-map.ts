@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import { readRunFile, writeRunFile, writeRunText } from "./run-file";
 
-type Kept = { field: string; map: string; diff: string };
+export type Kept = { field: string; map: string; diff: string };
 function fail(why: string): never {
   throw new Error(`keep-map: ${why}`);
 }
