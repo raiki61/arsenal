@@ -93,6 +93,12 @@ test("fan_out の付いた呼び出しは、枠に、何ごとに動くかを持
   expect(build(repo, "outer")).rejects.toThrow("fan_out は、呼んだワークフローの段のほかは図にしていない");
 });
 
+test("呼んだワークフローの中の箱は、呼んだ先の記録に出る名前に枠の id を頭に付けた名前と、枠を持つ", async () => {
+  const work = (await build(repo, "outer")).boxes.find((b) => b.id === "call/second")?.work;
+  expect(work).toMatchObject({ exit: "call.second__run", loop: "call" });
+  expect(work?.nodes.map((n) => n.name)).toEqual(["call.second__assemble", "call.second__run"]);
+});
+
 test("箱は枠の中に、線の端は箱の縁に収まる", async () => {
   const figure = await build(repo, "outer");
   const frame = figure.frames[0];
