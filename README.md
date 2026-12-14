@@ -101,7 +101,7 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
   - `deep-review` のセキュリティの目は、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく。
   - `design-review` では、UX の役が書いた操作（押す、キーを送るなど）が、渡したページの上で実際に動く。ページの通信は止めないので、押すとデータが変わるページは渡さない。信用できないページは、中の字が AI を操り、手元のファイルを読ませてページから外へ送らせうるので、渡すかは使う人が決める。
   - `compare-world` は、外のサービスに問い合わせる。リポジトリと差分は渡さないが、変更が作る仕組みを言い直した一般の問題と、その問題がどの分野の話かを言う 1 文（分野ごとに地図を作るワークフロー `map-field` に渡り、`map-field` の Web 検索の語に入る）と、対象の依存の名前と版は届く。公開していないリポジトリにかけるかは、使う人が決める。
-- arsenal の版を上げる: `claude plugin update arsenal@raiki61` を打つ（自動では上がらない）。Archon の版が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で入れ直す。前に `arsenal@arsenal`（このリポジトリを直に指す一覧）から入れたなら、`claude plugin uninstall arsenal@arsenal` で外す（両方あると、同じ名前のプラグインが 2 つ読まれる）。
+- arsenal の版を上げる: `claude plugin update arsenal@raiki61` を打つ（自動では上がらない）。Archon の版が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で入れ直す。入れ直した後の起動が `archon provider add` を打てと言ったら、Claude 用のプロバイダーを入れ直す（「[動かないとき](#動かないとき)」の 1 つ目）。前に `arsenal@arsenal`（このリポジトリを直に指す一覧）から入れたなら、`claude plugin uninstall arsenal@arsenal` で外す（両方あると、同じ名前のプラグインが 2 つ読まれる）。
 
 ## 動かないとき
 
