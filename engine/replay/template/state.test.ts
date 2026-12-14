@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { Step } from "../timeline";
 import { Player } from "./player";
-import { arrived, clockOf, crosses, followed, followState, lineEnds, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
+import { arrived, carry, clockOf, crosses, followed, followState, lineEnds, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
 
 const base: Pick<Step, "deps" | "kind" | "items"> = { deps: [], kind: "exec", items: [] };
 
@@ -175,4 +175,15 @@ test("追っているステップが再生の中で済んだら、答えを見�
   player.pick(a);
   player.update(200 + PLAY.holdMs);
   expect([player.shown, player.follow]).toEqual([a, false]);
+});
+
+test("Follow の間は、答えの頭に合わせて一番下でなくなっても、次の出来事で下へ送り、読み手が上へ戻したときだけ止める", () => {
+  // carry(一番下に居るか, Follow, 読み手が上へ戻したか, 再生の中で着いたか, 答えか)
+  expect(carry(true, true, false, true, true)).toBe("align"); // Follow で見ている AI の答えは、頭に合わせる
+  expect(carry(false, true, false, true, false)).toBe("bottom"); // 頭に合わせた後（一番下でない）に、同じステップへ来た物は、下へ送る
+  expect(carry(false, true, false, true, true)).toBe("align");
+  expect(carry(false, true, true, true, false)).toBe("newer"); // 上へ戻して読んでいる間は動かさず、「↓ Newest」を出す
+  expect(carry(false, false, false, true, false)).toBe("newer");
+  expect(carry(false, false, false, false, false)).toBe("stay");
+  expect(carry(true, false, false, true, true)).toBe("bottom"); // Follow でなければ、答えも頭に合わせず下へ送る
 });
