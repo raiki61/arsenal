@@ -312,7 +312,7 @@ function placeCard(ctx: Composing, id: string, node: Node, name: string): { box:
     if (exit === undefined || !step.nodes.some((n) => n.id === exit)) throw new Error(`${name} の ${node.id}: 取り込んだ ${node.include} に、返すノード（${exit ?? "最後のノード"}）が無い`);
     final = { node, exit: inner(node.id, exit), step };
   } else if (typeof node.script === "string") {
-    card = cardOf({ kind: "script", id, script: node.script, gate: gateOf(node) });
+    card = cardOf({ kind: "script", id, line: `script: ${node.script}`, gate: gateOf(node) });
     final = { node, exit: node.id };
   } else throw new Error(`${name} の ${node.id}: 図にしていない種類のノード。engine/figure/figure.ts を広げる`);
   ctx.cards.set(id, card);

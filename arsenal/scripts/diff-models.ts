@@ -89,14 +89,14 @@ export function diff(world: World, ours: Ours, matched: Matched) {
   const removed = world.links
     .filter((l) => l.relation === "removes_need" && ctx.w.has(l.from) && worldPaired.has(l.to) && !worldPaired.has(l.from))
     .flatMap((l) => pairs.filter((p) => p.base === l.to).map((p) => ({ ours: p.held, need: l.to, by: { world: l.from, name: ctx.w.get(l.from)?.name as string }, sources: l.excerpts })));
-  return { lacking, ours_only: oursOnly, maker, removed, invalid: ctx.invalid };
+  return { unstated: ours.unstated, lacking, ours_only: oursOnly, maker, removed, invalid: ctx.invalid };
 }
 
 if (import.meta.main) {
   const path = (name: string) => process.env[name] || fail(`${name} is not set.`);
   const ours = readRunFile<Ours>(path("INPUTS_OURS"));
   const matched: Matched = JSON.parse(process.env.INPUTS_MATCHED || "null") ?? fail("INPUTS_MATCHED is not set.");
-  const result = { unstated: ours.unstated, ...diff(readRunFile<World>(path("INPUTS_WORLD")), ours, matched) };
+  const result = diff(readRunFile<World>(path("INPUTS_WORLD")), ours, matched);
   const out = writeRunFile("diff-models", "diff.json", result);
   // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
   process.stdout.write(JSON.stringify({ path: out, ...result }));

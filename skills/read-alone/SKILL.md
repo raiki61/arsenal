@@ -66,7 +66,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
 bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow wait <実行 ID> --json
 ```
 
-- 打った直後に、実行 ID と、裏で終わりを待っている事を、使う人に 1 行で伝え、ほかの頼みを受ける。終わると、裏の実行が終わった知らせが会話に来る。来るまで、出力のファイルを読みに行かない。
+- 打った直後に、実行 ID と、裏で終わりを待っている事を、使う人に 1 行で伝え、ほかの頼みを受ける。実行が終わるか、人の手が要る状態になると、裏の実行が終わった知らせが会話に来る。来るまで、出力のファイルを読みに行かない。
 - 待つコマンドに `--timeout` は付けない。
 
 知らせが来たら、出力の最後の JSON で見分ける。`result` が `waiting` の行は、見分けに使わない。

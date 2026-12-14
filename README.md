@@ -163,7 +163,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
    bun <arsenal>/engine/launch/arsenal.ts workflow run deep-review --no-worktree --detach --json
    ```
 
-2. 終わるまで待つ。
+2. 実行が終わるか、人の手が要る状態になるまで待つ。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow wait <実行 ID> --json

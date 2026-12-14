@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { measure, outlineOf, type Stage, stageSvg, viewBox } from "./stage";
 
-const script = { kind: "script" as const, id: "gather", script: "gather", gate: [] };
+const script = { kind: "script" as const, id: "gather", line: "script: gather", gate: [] };
 const stage: Stage = {
   workflow: "w",
   w: 700,

@@ -44,8 +44,8 @@ ours__run:
 settle: { path: /work/ours.json }
 match__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 match__run: { pairs: [], alone: [{ held: o1, alternative: "", sources: [], condition: "", check: "stub check", searched: ["stub word"] }], unpaired: [] }
-diff: { path: /work/diff.json, unstated: [], lacking: [], ours_only: [], maker: [], removed: [], invalid: [] }
-result: { map: *map, diff: { unstated: [], lacking: [], ours_only: [], maker: [], removed: [], invalid: [] } }
+diff: { path: /work/diff.json, unstated: [{ assumption: "Can the old job be run now?", why: "o1 waits for it" }], lacking: [], ours_only: [], maker: [], removed: [], invalid: [] }
+result: { map: *map, diff: { unstated: [{ assumption: "Can the old job be run now?", why: "o1 waits for it" }], lacking: [], ours_only: [], maker: [], removed: [], invalid: [] } }
 fixture:
   expect: completed
   inputs: { field: "stub field", viewpoint: system, subject: "stub subject" }
