@@ -703,3 +703,24 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
   | s2   | 8.46 ドル      | 約 32 分 | 4.19 ドル | 約 12 分   |
   | s3   | 15.13 ドル     | 約 48 分 | 5.60 ドル | 約 15 分   |
   | s4   | 13.41 ドル     | 約 46 分 | 2.64 ドル | 約 11.5 分 |
+
+## 検証 47: 繰り返しの中の繰り返しのノードが、実行の記録にどの名前と回で出るか
+
+Archon の版を上げたら確かめ直す（入れ替えの作業）。
+
+変わる決定: 実行の再生（`engine/replay/`）が、繰り返しの中の繰り返しを、回の並び（外の繰り返しから順の、繰り返しの id と回の番号）を鍵にして読む事と、内の繰り返しの終わりの条件の行が外の何回目の物かを、直前の行から決める事（[方式設計書 5.5](design.md#55-決定) の実行の再生の決定）。名前や回の出方が違っていたら、読み方を替える。
+
+目的: Archon の文書（reference/cli.md の workflow get と workflow logs）は、繰り返しの中のノードが `<繰り返しの id>.<ノードの id>` で出る事までを書く。繰り返しの中に繰り返しがあるときの形は書いていない。再生がそれを読めるかを決めるために確かめた。2026-12-14。
+
+方法（結果を変えうる条件）:
+
+- Archon は v0.18.0。繰り返し（`loop_group`）`fields` の中に繰り返し `refute` があるワークフロー（`compare-world`。commit 07f57b5）を、その場（`--no-worktree`）で動かした（実行 b7f421da。外が 3 回、内が外の回ごとに 4 回）。
+- 終わった後に、`workflow get <id> --json --verbose` と `workflow logs <id>` の出力を読んだ。
+
+### 結果（実機で確かめた事実）
+
+- **`workflow get --json` の `loop_rounds`** は、内の繰り返しの回も 1 件ずつ持つ。`loop_group_path` は、外から順の `[{groupId: "fields", iteration: 1}, {groupId: "refute", iteration: 2}]` の形で、その回のノードの `node_id` は `fields.refute.pick` のように、外の繰り返しの id から順に点でつないだ名前だった。外の繰り返しの回（`loop_group_path` が 1 件）には、内の繰り返しの中のノードは入らなかった。
+- **`workflow get --json` の `nodes`** は、ノードごとに最後の回だけを持ち、`execution.invocation.loopPath` が同じ形の回の並びだった。
+- **`workflow logs` のノードの始まりと終わりの行**は、`step` が点の付かないノードの id（`pick`）で、`execution.path` が `fields.refute.pick`、`execution.invocation.loopPath` が回の並びだった。内の繰り返しのノードそのもの（`refute`）の行は、`loopPath` が外の回だけだった。
+- **`workflow logs` の AI の出来事の行（`provider_event`）**は、`step` が点でつないだ名前（`fields.refute.challenge__run`）で、回の並びを持たなかった。
+- **内の繰り返しの終わりの条件の行**は、`step` が `refute-iteration-<内の回の番号>` で、`execution` を持たず、外の何回目かはどこにも書かれていなかった。行の順では、その回の内のノードの行のすぐ後に出た。
