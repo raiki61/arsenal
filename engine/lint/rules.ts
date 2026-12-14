@@ -368,6 +368,10 @@ const copiedSentences = (files: string[], read: Read) => {
 };
 // 試しは、答えが分かっている入力でワークフローを動かす確かめで、arsenal/tests/ の下の <試しの名前>.trial.yaml に置く（検証記録の頭の、arsenal 自身の振る舞いの置き場）。
 // 検査が読むのは、最上位の answers:（部品に出てはいけない答えの語の並び）だけである。ほかのキーは見ない。
+// 答えの書き方（試しの返りを答えと照らすときの落とし穴。移す元の比べの仕組みの測りで、誤った当たりと外れが出た。issue #185）:
+//   - 答えの語は、部品の名前か 2 語以上の言い方にする。1 語だけの普通の語は、関わりの無い文に当たる。並べた語の全部が当たって当たりとするなら、そう書く。
+//   - 名前を照らすときは、前後に英数字、_、- が続く所に当てない（mcp が fastmcp に、langgraph が langgraph-checkpoint-postgres に当たる）。
+//   - 返りを答えと照らすのは、返りが見た commit が、答えを書いた commit と同じときだけにする。違う commit の返りは、答えの外の変更を見ている。
 const TRIAL = new RegExp(`^${ARSENAL}/tests/.+\\.trial\\.yaml$`);
 const trialAnswers = (files: string[], read: Read) => {
   const words = files
