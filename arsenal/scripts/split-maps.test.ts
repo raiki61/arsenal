@@ -22,7 +22,11 @@ test("作った分野が扱う分野の頭でなくても、作った分野の�
 });
 
 test("できた地図の分野が同じ位置の分野と違えば、失敗する", () => {
-  expect(() => split(["a", "b"], ["a", "b"], [{ field: "b", path: "/b.json" }, failed("y")])).toThrow(/position 0 is for "b", not for "a"/);
+  expect(() => split(["a", "b"], ["a", "b"], [{ field: "b", path: "/b.json" }, failed("y")])).toThrow(/position 0 is \{"field":"b","path":"\/b.json"\}, not the map for "a"/);
+});
+
+test("結果が地図の形でなければ（文字列で集まった子の結果など）、失敗する", () => {
+  expect(() => split(["a"], ["a"], ['{"field":"a","path":"/a.json"}' as never])).toThrow(/position 0 is .*not the map for "a"/);
 });
 
 test("全部の分野の地図が無ければ、訳を付けて失敗する", () => {

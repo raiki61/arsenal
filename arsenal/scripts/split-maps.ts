@@ -10,7 +10,7 @@ export type Unmapped = { field: string; why: string };
 function fail(why: string): never {
   throw new Error(`split-maps: ${why}`);
 }
-const isFailed = (got: Map | Failed): got is Failed => "archon_failed" in got && got.archon_failed === true;
+const isFailed = (got: Map | Failed): got is Failed => typeof got === "object" && got !== null && "archon_failed" in got && got.archon_failed === true;
 export function split(fields: string[], build: string[], results: (Map | Failed)[]) {
   if (results.length !== build.length) fail(`${results.length} results came back for ${build.length} fields to map`);
   const built: Map[] = [];
@@ -18,7 +18,7 @@ export function split(fields: string[], build: string[], results: (Map | Failed)
   build.forEach((field, i) => {
     const got = results[i];
     if (isFailed(got)) unmapped.push({ field, why: `${got.status}: ${got.error}` });
-    else if (got.field !== field) fail(`the map at position ${i} is for "${got.field}", not for "${field}"`);
+    else if (got?.field !== field) fail(`the result at position ${i} is ${JSON.stringify(got)}, not the map for "${field}"`);
     else built.push(got);
   });
   const kept = fields.filter((field) => !unmapped.some((u) => u.field === field));
