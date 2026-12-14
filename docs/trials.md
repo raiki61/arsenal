@@ -812,18 +812,18 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
-変わる決定: 実行の再生（`engine/replay/`）が、`fan_out` の付いた `workflow:` の段の子の実行を、親の実行の要約の、その段の `fanOutOutcome` から引き、子の実行ごとに要約と記録を読んで、図の枠の中に並べる事（[方式設計書 5.5](design.md#55-決定) の実行の再生の決定）。親の記録の、その段の行を、fan-out の中の行として止めない事。欄の名前や出方が違っていたら、読み方を替える。
+変わる決定: 実行の再生（`engine/replay/`）が、`fan_out` の付いた `workflow:` の段の子の実行を、親の実行の要約の、その段の `fanOutOutcome` から引き、子の実行ごとに要約と記録を読んで、図の枠の中に並べる事（[方式設計書 5.5](design.md#55-決定) の実行の再生の決定）。親の記録の、その段の行を、fan-out の中の行（`execution.invocation.fanOutPath` が空でない行）として扱わず、親の段の行として読む事。欄の名前や出方が違っていたら、読み方を替える。
 
 目的: Archon の文書（reference/cli.md の workflow get と、reference/workflow-language.md の「A completed fan-out node is not completed child work」）は、`fanOutOutcome` が項目ごとの結果と子の実行を持つ事までを書き、欄の名前は書いていない。子の実行の入力と、親の記録に子の行が混ざるかも書いていない。再生が子の実行を引く所を決めるために確かめた。2026-12-15。
 
 方法（結果を変えうる条件）:
 
-- Archon は v0.18.0。`compare-world`（commit 39a5e2c）が、地図を作るワークフロー `map-field` を、`fan_out`（`max_parallel: 1`、`join: all_success`、`as: field`、`with: { viewpoint: system }`）で呼ぶ形を、その場（`--no-worktree`）で 2 回動かした。項目が 2 つの実行（45b1a614）と、項目が空の実行（dee4c0e5）。
+- Archon は v0.18.0。`compare-world`（commit 39a5e2c）が、地図を作るワークフロー `map-field` を、項目ごとに 1 つずつ子の実行（呼ばれた側の、別の Archon の実行）として呼ぶ指定 `fan_out`（`max_parallel: 1`、`join: all_success`、`as: field`、`with: { viewpoint: system }`）で呼ぶ形を、別の作業ツリーを作らず呼び出し元と同じ場所で動かす指定（`--no-worktree`）で 2 回動かした。項目が 2 つの実行（45b1a614）と、項目が空の実行（dee4c0e5）。
 - 終わった後に、親と子の `workflow get <id> --json --verbose` と `workflow logs <id>` の出力を読んだ。
 
 ### 結果（実機で確かめた事実）
 
-- **親の要約の、その段の `nodes[]`** は、`fanOutOutcome` に `{ tally: { total, completed, failed, not_started, cancelled_by_engine, cancelled_by_workflow, cancelled_out_of_band, cancelled_unattributed }, slots: [{ index, outcome, child_run_id }] }` を持った。`index` は 0 から数える項目の位置、`child_run_id` は子の実行の ID の全文だった。段の `output` は、子の `returns:` のノードの出力（形を宣言した物）を、項目の順に並べた JSON の並びだった。
+- **親の要約の、その段の `nodes[]`** は、`fanOutOutcome` に `{ tally: { total, completed, failed, not_started, cancelled_by_engine, cancelled_by_workflow, cancelled_out_of_band, cancelled_unattributed }, slots: [{ index, outcome, child_run_id }] }` を持った。`index` は 0 から数える項目の位置、`child_run_id` は子の実行の ID の全文だった。段の `output` は、子のワークフローで、最後に返す値の形を宣言したノード（`returns:` のノード）の出力を、項目の順に並べた JSON の並びだった。
 - **項目が空の実行**では、その段の `nodes[]` に `fanOutOutcome` が無く、`output` は `[]` だった。親の記録の、その段の行は、始まりと済みだけだった。
 - **子の実行の要約**は、`parent_run_id` が親の実行の ID で、`metadata.inputs` に、`as` の名前の項目（`field`）と、`with:` の値（`viewpoint`）を持った。`working_path` は親と同じ作業ツリーで、2 つの子は、順に（1 つめが済んでから 2 つめが）動いた。
 - **親の記録（`workflow logs`）** には、子の実行のノードの行は無かった。その段の行は、`execution.node` が `{ id, kind: "workflow", fanOut: true }` で、`execution.invocation.fanOutPath` は空の並びだった。済みの行は、`fan_out_outcome` を持った。
