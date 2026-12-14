@@ -1,4 +1,4 @@
-// 分野の地図を組むスクリプト（place-items.ts）のテスト。取り直しは、抜き書きを取り直すスクリプトのテストが確かめるので、ここでは照合の結果（状態）を渡して確かめる。
+// 分野の地図を組むスクリプト（place-items.ts）と、共有の field-items の区分と URL の決め方のテスト。取り直しは、抜き書きを取り直すスクリプトのテストが確かめるので、ここでは照合の結果（状態）を渡して確かめる。
 import { expect, test } from "bun:test";
 import { column, urlKey } from "./field-items";
 import { place } from "./place-items";
@@ -70,7 +70,7 @@ test("つながりは、両端の項目が残り、抜き書きが取り直し�
   const result = place(rows, items, [link("l1", "b"), link("l2", "b"), link("l3", "gone")], status, ["https://example.org/"]);
   expect(result.links.map((l) => l.id)).toEqual(["l1"]);
   expect(result.dropped.map((d) => [d.id, d.reasons[0]?.why])).toEqual([
-    ["l2", "no excerpt of the link was found again"],
     ["l3", "an end is not a kept item"],
+    ["l2", "no excerpt of the link was found again"],
   ]);
 });

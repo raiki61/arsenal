@@ -26,7 +26,7 @@ nodes:
           core/compare/who-builds,
           core/compare/opposite-side,
           adapters/runtime-notes/call-web-tools,
-          flows/excerpt-caps,
+          flows/web-sources,
           flows/step-field-hunt,
         ]
     output_format:

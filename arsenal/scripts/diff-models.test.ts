@@ -59,3 +59,19 @@ test("答えの形に合わない物は、直さずに訳を付けて返す", ()
   ]);
   expect(result.invalid.filter((i) => i.why.startsWith("an item of the world's cut")).map((i) => i.id)).toEqual(["a", "c", "t"]);
 });
+
+test("「無い」の跡は、相手の断面の項目の字だけを数え、欄の名前や区分の値には当たらない", () => {
+  const result = diff(world, ours, { pairs: [], alone: [], unpaired: [{ base: "a", searched: ["column", "product", "ours o1"] }] });
+  expect(result.lacking.find((l) => l.world === "a")?.searched).toEqual([
+    { term: "column", hits: 0 },
+    { term: "product", hits: 0 },
+    { term: "ours o1", hits: 1 },
+  ]);
+});
+
+test("世界のつながりが、世界の断面に無い項目を指していれば、消された問題にせず、訳を付けて返す", () => {
+  const broken = { ...world, links: [{ id: "l9", from: "gone", to: "b", relation: "removes_need", excerpts: [] }] };
+  const result = diff(broken, ours, { pairs: [{ held: "o2", base: "b", why: "same" }], alone: [], unpaired: [] });
+  expect(result.removed).toEqual([]);
+  expect(result.invalid.filter((i) => i.id === "l9").map((i) => i.why)).toEqual(["a link of the world's cut names an item that is not in it"]);
+});

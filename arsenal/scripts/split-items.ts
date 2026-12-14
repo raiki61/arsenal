@@ -1,16 +1,16 @@
 // 崩しにかける段の答え（INPUTS_CHALLENGED の challenges と candidates）を、今の地図（INPUTS_MAP のパスのファイル。形は place-items の頭のコメント）に当てる。
 // 答えは、汎用品の区分の項目ごとに、次のどれかである。split: 使う側が決めて組む所を別の項目に割る（その項目の抜き書きを取り直して照合し、残れば足し、元の項目は name があれば名前を替える）。
 //   narrow: 名前を狭める。lower: 製品がする事を言っていない抜き書き（drop の id）を外し、区分を決め直す（抜き書きが残らなければ項目を外す）。held: 崩れなかった。
-// 崩れた数（collapsed）は、split で足した項目が残った数、narrow、lower で抜き書きを外した数の和。前の回（INPUTS_PREV。最初の回は空）と、この回の両方が 0 なら done にする（取り込んだ考えの元は、オーナーの調べものの手順の、新しく崩れる点が 2 回続けて 0 で止める形。issue #168）。
-// 地図に無い項目や、汎用品でない項目への答えは、当てずに invalid に訳を付けて返す。答えは、探した語と一緒に、地図の challenges に足す。
+// 崩れた数（collapsed）は、split で足した項目が取り直しで残った答えの数、名前を替えた narrow の数、抜き書きを 1 つ以上外した lower の数の和。前の回（INPUTS_PREV。最初の回は空）と、この回の両方が 0 なら done にする（取り込んだ考えの元は、オーナーの調べものの手順の、新しく崩れる点が 2 回続けて 0 で止める形。issue #168）。
+// 項目を外したら、両端の項目が残っていないつながりも、共有の field-items の pruneLinks で外す。地図に無い項目や、汎用品でない項目への答えは、当てずに invalid に訳を付けて返す。答えは、探した語と一緒に、地図の challenges に足す。
 // 返す物: path（この回の後の地図のファイル）、done、collapsed、round、invalid。
-import { column, countSources, type Excerpt, gridOf, type Kept, keep, type Row } from "./field-items";
+import { column, countSources, type Excerpt, gridOf, type Kept, keep, type Link, pruneLinks, type Row } from "./field-items";
 import { pageText, recheck, type Status } from "./recheck-excerpts";
 import { readRunFile, writeRunFile } from "./run-file";
 
 type Challenge = { item: string; outcome: "split" | "narrow" | "lower" | "held"; name: string; part: { name: string; condition: string; excerpts: Excerpt[] }; drop: string[]; queries: string[] };
 type Challenged = { challenges: Challenge[]; candidates: { url: string }[] };
-type Map = { rows: Row[]; items: Kept[]; dropped: unknown[]; sources: { candidates: number }; challenges?: unknown[] };
+type Map = { rows: Row[]; items: Kept[]; links?: Link[]; dropped: unknown[]; sources: { candidates: number }; challenges?: unknown[] };
 function fail(why: string): never {
   throw new Error(`split-items: ${why}`);
 }
@@ -56,8 +56,10 @@ export function split(map: Map, got: Challenged, status: Record<string, Status>,
     } else invalid.push({ item: c.item, why: item ? "not an item of the product column" : "names no item of the map" });
   }
   const challenges = [...(map.challenges ?? []), ...got.challenges.map((c) => ({ round, item: c.item, outcome: c.outcome, queries: c.queries }))];
+  const pruned = pruneLinks(map.links ?? [], w.items);
+  w.dropped.push(...pruned.dropped);
   return {
-    map: { ...map, items: w.items, dropped: w.dropped, grid: gridOf(map.rows, w.items), sources: countSources(map.sources.candidates + w.urls.length, w.items), challenges },
+    map: { ...map, items: w.items, links: pruned.links, dropped: w.dropped, grid: gridOf(map.rows, w.items), sources: countSources(map.sources.candidates + w.urls.length, w.items), challenges },
     collapsed,
     invalid,
   };

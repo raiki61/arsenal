@@ -10,7 +10,7 @@
 //   path、field、viewpoint、made、scope、rows、items（残った項目。抜き書きは残った物だけで、searched 付き）、links（残ったつながり。同じ形の抜き書き付き）、dropped（外した項目とつながりと訳）、unchecked（上限を超えて照合しなかった抜き書きの数）、
 //   sources（candidates: 候補の数、searched: 残った抜き書きのうち候補の URL の物の数、remembered: 候補に無い URL の物の数）、
 //   grid（行ごとに、区分ごとの項目の id と名前の並び。行の順は rows のまま）、trail（狙って探して見つからなかった所と、探した語。ここでは空）。
-import { countSources, gridOf, type Item, keep, type Link, linkGroup, type Row, unique, urlKey } from "./field-items";
+import { countSources, gridOf, type Item, keep, type Link, linkGroup, pruneLinks, type Row, unique, urlKey } from "./field-items";
 import { pageText, recheck, type Status } from "./recheck-excerpts";
 import { writeRunFile } from "./run-file";
 
@@ -24,13 +24,12 @@ export function place(rows: Row[], items: Item[], links: Link[], status: Record<
   );
   const found = new Set(candidates.map(urlKey));
   const { kept, dropped, unchecked } = keep(rows, items, status, candidates);
-  const ends = new Set(kept.map((i) => i.id));
+  const ended = pruneLinks(links, kept);
+  dropped.push(...ended.dropped);
   const keptLinks = [];
-  for (const l of links) {
+  for (const l of ended.links) {
     const left = l.excerpts.filter((x) => (status[`~${l.id}/${x.id}`] ?? fail(`no recheck status for link ${l.id}/${x.id}.`)).state === "kept");
-    const name = `${l.from} ${l.relation} ${l.to}`;
-    if (!ends.has(l.from) || !ends.has(l.to)) dropped.push({ id: l.id, name, reasons: [{ excerpt: "", state: "dropped", why: "an end is not a kept item" }] });
-    else if (left.length === 0) dropped.push({ id: l.id, name, reasons: [{ excerpt: "", state: "dropped", why: "no excerpt of the link was found again" }] });
+    if (left.length === 0) dropped.push({ id: l.id, name: `${l.from} ${l.relation} ${l.to}`, reasons: [{ excerpt: "", state: "dropped", why: "no excerpt of the link was found again" }] });
     else keptLinks.push({ ...l, excerpts: left.map((x) => ({ ...x, searched: found.has(urlKey(x.url)) })) });
   }
   const sources = countSources(found.size, kept);

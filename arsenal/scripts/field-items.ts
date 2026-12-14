@@ -1,5 +1,5 @@
 // 分野の地図の項目を扱う、スクリプトが読み込む共有の物。Archon が script: で呼ぶ物ではない（置き場は、方式設計書の「置き場と依存の向き」）。
-// 地図を組むスクリプトと、地図に項目を足すスクリプトと、項目を割るスクリプトが、同じ区分の決め方と同じ形で項目を扱うために置く（決め方を 2 つにしない）。
+// 地図の項目を作り直すどのスクリプトも、同じ区分の決め方と同じ形で項目を扱うために置く（決め方を 2 つにしない）。
 // 区分の決め方（column）: 残った抜き書きに feature があれば product（世の中が汎用品で作っている）、無くて parts があれば parts（部品は買えるが、組み立ては各社）、
 //   無くて practice があれば own（各社が自前で作っている）、どれも無ければ（standard と research だけ）unplaced（誰が作るかを出どころが言わない）。
 //   汎用品の出どころが 1 つでもあれば、ほかに自前の事例があっても product にする。道具を入れれば済む所を、欠けと読まないため（オーナーの判断、issue #168）。
@@ -69,3 +69,12 @@ export const countSources = (candidates: number, items: Kept[]) => {
   const searched = excerpts.filter((x) => x.searched).length;
   return { candidates, searched, remembered: excerpts.length - searched };
 };
+// 両端の項目が残っていないつながりを外し、訳を付けて返す。項目を外すスクリプトは、外した後に必ず通す（つながりの端が消えた項目を指さないため）。
+export function pruneLinks<L extends { id: string; from: string; to: string; relation: string }>(links: L[], items: { id: string }[]) {
+  const ends = new Set(items.map((i) => i.id));
+  const kept = links.filter((l) => ends.has(l.from) && ends.has(l.to));
+  const dropped = links
+    .filter((l) => !(ends.has(l.from) && ends.has(l.to)))
+    .map((l) => ({ id: l.id, name: `${l.from} ${l.relation} ${l.to}`, reasons: [{ excerpt: "", state: "dropped", why: "an end is not a kept item" }] }));
+  return { links: kept, dropped };
+}

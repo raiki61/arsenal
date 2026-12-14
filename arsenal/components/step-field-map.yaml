@@ -3,7 +3,7 @@
 # 観点が決めるのは、何を 1 つの項目にするかと、行の決め方だけで、列（誰が作るか）は全部の観点で同じにする。列は、後ろのスクリプトが出どころの種類から決める軸なので、観点ごとに列を替えると、観点ごとの決め方のコードが要る。
 # web のツールを持つ。受け取るのは分野の 1 文だけで、読むツールを持たないので、リポジトリも差分も読めない（決めた訳は方式設計書の「設計の考え方」の柱の下の小さな決まりの、外へ問い合わせるツールの項）。
 # 項目が誰に作られているか（区分）は、この AI に書かせず、抜き書きごとの出どころの種類（kind）を必須の欄にして返させ、後ろのスクリプトが種類から決める（方式設計書の「設計の考え方」の 3。文で頼むと、区分を見た目で付けうる）。そのため、知識の部品（core/compare/who-builds）には区分を書かず、書き手の種類の見分け方だけを書く。
-# 探す手順（何に分けて、いくつのサブエージェントで探すか）は固定せず、AI に任せる。固定するのは返す形と、後ろの取り直しと日付だけにする（モデルを替えても変わらない所。オーナーの判断、issue #168）。
+# 探し方（何に分けて、いくつのサブエージェントで探すか）は固定せず、AI に任せる。固定するのは返す形と、後ろの取り直しと日付だけにする（モデルを替えても変わらない所。オーナーの判断、issue #168）。
 name: step-field-map
 description: One step that cuts a field by a named viewpoint, reads candidate sources (and other pages it fetches) for the rows and the items of that cut, and returns for every item verbatim excerpts, each with the kind of source it comes from. Has web fetch and subagents (Agent) only; cannot search or read the repository.
 inputs:
@@ -29,7 +29,7 @@ nodes:
           core/compare/item-links,
           core/compare/opposite-side,
           adapters/runtime-notes/call-web-tools,
-          flows/excerpt-caps,
+          flows/web-sources,
           flows/step-field-map,
         ]
     output_format:

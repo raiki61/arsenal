@@ -46,3 +46,11 @@ test("割った所の抜き書きが取り直しで残らなければ、足さ�
   const { map: after, collapsed } = split(map(), got, { "a~1/y1": { state: "dropped", why: "the fetch answered 404" } }, 1);
   expect([after.items.length, after.items[0]?.name, collapsed]).toEqual([3, "name a", 0]);
 });
+
+test("下げて抜き書きが残らない項目を外すと、その項目を端に持つつながりも外し、訳を付けて外した物に入れる", () => {
+  const withLink = { ...map(), links: [{ id: "l1", from: "a", to: "c", relation: "removes_need", excerpts: [] }] };
+  const got = { challenges: [{ ...none, item: "a", outcome: "lower" as const, drop: ["x1"] }], candidates: [] };
+  const { map: after } = split(withLink, got, {}, 1);
+  expect(after.links).toEqual([]);
+  expect(after.dropped.map((d) => (d as { id: string }).id)).toEqual(["a", "l1"]);
+});

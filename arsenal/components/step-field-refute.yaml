@@ -23,7 +23,7 @@ nodes:
           core/compare/who-builds,
           core/compare/source-discovery,
           adapters/runtime-notes/call-web-tools,
-          flows/excerpt-caps,
+          flows/web-sources,
           flows/step-field-refute,
         ]
     output_format:

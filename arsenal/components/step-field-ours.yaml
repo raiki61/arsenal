@@ -14,7 +14,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/modeler]
-      prompt: [core/compare/viewpoint-system, core/compare/viewpoint-engineer-work, core/compare/who-builds, core/compare/unstated-assumptions, flows/step-field-ours]
+      prompt: [core/compare/viewpoint-system, core/compare/viewpoint-engineer-work, core/compare/unstated-assumptions, flows/step-field-ours]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
