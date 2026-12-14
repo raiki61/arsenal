@@ -412,16 +412,6 @@ const STOPS: { name: string; define?: () => void; rows: Line[]; status?: Run["st
     error: "w: node call calls another workflow",
   },
   {
-    name: "繰り返しの中の繰り返し",
-    define: () =>
-      put(
-        "arsenal/weapons/w.yaml",
-        "name: w\nnodes:\n  - id: outer\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: rounds\n          loop_group:\n            max_iterations: 2\n            until_bash: 'true'\n            nodes:\n              - id: only\n                script: only\n",
-      ),
-    rows: [],
-    error: "w: node outer is a loop that holds another loop",
-  },
-  {
     name: "済んだ実行の記録に無い、定義のノード",
     define: () => put("arsenal/weapons/w.yaml", `${readFileSync(join(repo, "arsenal/weapons/w.yaml"), "utf8")}  - id: added\n    script: added\n`),
     rows: rows([]),
@@ -483,6 +473,122 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   expect(() => readEvent({ type: "subtask", status: "completed", parentToolCallId: "a1" })).toThrow(changed);
   expect(readEvent({ type: "warning", code: "c", message: "m" })).toEqual({ k: "warning", code: "c", message: "m" });
   for (const passed of [{ type: "heartbeat" }, { type: "tool_call_update", status: "completed" }, { type: "subtask", status: "started", taskId: "x" }]) expect(readEvent(passed)).toBeUndefined();
+});
+
+// 繰り返しの中の繰り返し: 外の繰り返し fields の回ごとに pick が分野を選び、内の繰り返し refute の中で look が、その分野と、内の前の回の check を読む（記録の形は検証 47）
+const NESTED =
+  "name: w\nnodes:\n  - id: fields\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: pick\n          script: pick\n        - id: refute\n          depends_on: [pick]\n          loop_group:\n            max_iterations: 2\n            until_bash: 'true'\n            nodes:\n              - id: look\n                include: step-a\n                with: { input: \"field $pick.output prev $LOOP_PREV.check.output.why\" }\n              - id: check\n                script: check\n                depends_on: [look]\n";
+test("繰り返しの中の繰り返し: 回の道ごとに、文と出力をその回の値で組み直し、前の回を指す記号は内の繰り返しの前の回で、外の回が替わると空に戻る", async () => {
+  put("arsenal/weapons/w.yaml", NESTED);
+  const verdict = (f: number, r: number) => JSON.stringify({ why: `w${f}-${r}` });
+  const answerOf = (f: number, r: number) => ({ findings: [{ problem: `p${f}-${r}` }] });
+  const inner = (f: number, r: number) => [
+    { nodeId: "fields.refute.look__assemble", output: { text: ASSEMBLED } },
+    { nodeId: "fields.refute.look__run", output: { text: JSON.stringify(answerOf(f, r)) } },
+    { nodeId: "fields.refute.check", output: { text: verdict(f, r) } },
+  ];
+  const path = (f: number, r?: number) => [{ group: "fields", iteration: f }, ...(r === undefined ? [] : [{ group: "refute", iteration: r }])];
+  const nested = run({
+    inputs: {},
+    // 実行の要約の nodes は、最後の回の物だけ
+    nodes: [{ nodeId: "fields", output: { text: "" } }, { nodeId: "fields.pick", output: { text: "F2" } }, ...inner(2, 2)],
+    rounds: [1, 2].flatMap((f) => [{ path: path(f), nodes: [{ nodeId: "fields.pick", output: { text: `F${f}` } }] }, ...[1, 2].map((r) => ({ path: path(f, r), nodes: inner(f, r) }))]),
+  });
+  // 外の回 f の行。s は、その回の始まりの秒。名前と回は、境目（readRows）がそろえた後の形
+  const field = (f: number, s: number): Line[] => {
+    const turn = (r: number, t: number): Line[] => {
+      const loop = path(f, r);
+      return [
+        { type: "node_start", ts: at(t), step: "fields.refute.look__assemble", loop },
+        { type: "node_complete", ts: at(t), step: "fields.refute.look__assemble", loop },
+        { type: "node_start", ts: at(t), step: "fields.refute.look__run", loop },
+        { ...event(t, "fields.refute.look__run", { type: "tool_call", toolCallId: `so${f}${r}`, name: "StructuredOutput", rawInput: answerOf(f, r) }), loop },
+        { type: "node_complete", ts: at(t), step: "fields.refute.look__run", loop },
+        { type: "node_start", ts: at(t + 1), step: "fields.refute.check", loop },
+        { type: "exec_output", ts: at(t + 1), step: "fields.refute.check", loop },
+        { type: "node_complete", ts: at(t + 1), step: "fields.refute.check", loop },
+        { type: "exec_output", ts: at(t + 1), step: `refute-iteration-${r}`, loop: path(f), until: { group: "fields.refute", iteration: r, exit_code: r === 2 ? 0 : 1 } },
+      ];
+    };
+    return [
+      { type: "node_start", ts: at(s), step: "fields.pick", loop: path(f) },
+      { type: "node_complete", ts: at(s), step: "fields.pick", loop: path(f) },
+      { type: "node_start", ts: at(s), step: "fields.refute", loop: path(f) },
+      ...turn(1, s + 1),
+      ...turn(2, s + 3),
+      { type: "node_complete", ts: at(s + 4), step: "fields.refute", loop: path(f) },
+      { type: "exec_output", ts: at(s + 4), step: `fields-iteration-${f}`, until: { group: "fields", iteration: f, exit_code: f === 2 ? 0 : 1 } },
+    ];
+  };
+  const tl = await play(
+    nested,
+    lines([
+      { type: "workflow_start", ts: at(0) },
+      { type: "node_start", ts: at(0), step: "fields" },
+      ...field(1, 0),
+      ...field(2, 10),
+      { type: "node_complete", ts: at(14), step: "fields" },
+      { type: "workflow_complete", ts: at(14), cost_usd: 0.1 },
+    ]),
+  );
+  expect(tl.steps.map(({ id, loop, state }) => ({ id, loop, state }))).toEqual([
+    { id: "fields/pick", loop: "fields", state: "done" },
+    { id: "fields/refute/look", loop: "fields/refute", state: "done" },
+    { id: "fields/refute/check", loop: "fields/refute", state: "done" },
+  ]);
+  const [, look, check] = tl.steps;
+  // 2 つ目の分野の内の回は、その分野の pick の出力を読み、内の 1 回めの前の回を指す記号は空に戻る（前の分野の最後の回を読まない）
+  const prompts = (look?.items ?? []).flatMap((item) => (item.k === "prompt" ? [item.parts.filter((part) => "ref" in part && part.ref !== "$assemble.output.prompt")] : []));
+  expect(prompts).toEqual(
+    [1, 2].flatMap((f) => [
+      [
+        { ref: "$pick.output", text: `F${f}` },
+        { ref: "$LOOP_PREV.check.output.why", text: "" },
+      ],
+      [
+        { ref: "$pick.output", text: `F${f}` },
+        { ref: "$LOOP_PREV.check.output.why", text: `w${f}-1` },
+      ],
+    ]),
+  );
+  // 回の区切りは、外の回が替わったときも入れ、外の繰り返しの回を名札に付ける。どの回の答えも、その回の出力と同じなので使った物
+  expect(
+    (look?.items ?? []).filter((item) => ["iteration", "answer"].includes(item.k)).map((item) => (item.k === "iteration" ? `${item.loop} ${item.n}` : item.k === "answer" ? `${item.used}` : "")),
+  ).toEqual(["fields 1 / refute 1", "true", "fields 1 / refute 2", "true", "fields 2 / refute 1", "true", "fields 2 / refute 2", "true"]);
+  // 内の抜ける条件の確かめは内の最後の箱に、外の抜ける条件の確かめは、外の繰り返しの最後の箱（中の繰り返しの箱も数える）に並べる
+  const checks = (check?.items ?? []).flatMap((item) => (item.k === "until" ? [`${item.loop} ${item.n} ${item.exit}`] : item.k === "out" ? [JSON.stringify(item)] : []));
+  expect(checks.filter((x) => !x.startsWith("{"))).toEqual(["fields 1 / refute 1 1", "fields 1 / refute 2 0", "fields 1 1", "fields 2 / refute 1 1", "fields 2 / refute 2 0", "fields 2 0"]);
+  expect(checks.filter((x) => x.startsWith("{")).map((x) => JSON.parse(x).value.why)).toEqual(["w1-1", "w1-2", "w2-1", "w2-2"]);
+});
+
+test("繰り返しの中の繰り返しの記録は、境目で、行の名前を外の繰り返しから順にそろえ、抜ける条件の確かめの行に外の回を付ける", () => {
+  const text = rows([]).map(({ loop: _, fanOut: __, ...row }) => JSON.stringify({ ...row, seq: 0 }));
+  const inner = {
+    invocation: {
+      loopPath: [
+        { groupId: "f", iteration: 2 },
+        { groupId: "r", iteration: 3 },
+      ],
+    },
+  };
+  const read = (list: Record<string, unknown>[]) => readRows([text[0], ...list.map((line) => JSON.stringify({ ts: at(3), ...line }))].join("\n")).slice(1);
+  const looped = read([
+    { type: "node_start", step: "x", execution: inner },
+    { type: "provider_event", step: "f.r.x", event: { type: "heartbeat" } },
+    { type: "exec_output", step: "r-iteration-3", content: "<until_bash>", exit_code: 0 },
+    { type: "node_complete", step: "r", execution: { invocation: { loopPath: [{ groupId: "f", iteration: 2 }] } } },
+    { type: "exec_output", step: "f-iteration-2", content: "<until_bash>", exit_code: 1 },
+  ]);
+  const f2 = { group: "f", iteration: 2 };
+  expect(looped.map(({ step, loop, until }) => ({ step, loop, until }))).toEqual([
+    { step: "f.r.x", loop: [f2, { group: "r", iteration: 3 }], until: undefined },
+    { step: "f.r.x", loop: [f2, { group: "r", iteration: 3 }], until: undefined },
+    { step: "r-iteration-3", loop: [f2], until: { group: "f.r", iteration: 3, exit_code: 0 } },
+    { step: "f.r", loop: [f2], until: undefined },
+    { step: "f-iteration-2", loop: [], until: { group: "f", iteration: 2, exit_code: 1 } },
+  ]);
+  // 前の行の回の道に、その繰り返しが無い確かめの行は、どの回の物か分からないので止める
+  expect(() => read([{ type: "exec_output", step: "q-iteration-1", content: "<until_bash>" }])).toThrow("follows no line inside that loop");
 });
 
 test("繰り返しの記録は、境目で回の出力と、行の名前と回をそろえて読む", () => {

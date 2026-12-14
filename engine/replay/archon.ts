@@ -20,9 +20,9 @@ export type RunNode = { nodeId: string; output?: { text: string; truncated?: tru
 export type Round = { path: Loop[]; nodes: RunNode[] };
 export type Loop = { group: string; iteration: number };
 // 実行の記録の 1 行のうち、読む所。event は、AI のツール（プロバイダー）の出来事のうち、読む物（Event）。
-// step は、行のノードの名前。繰り返しの中のノードは、実行の要約と同じ <繰り返しの id>.<ノード> にそろえる（下の readRows）。
+// step は、行のノードの名前。繰り返しの中のノードは、実行の要約と同じ、外の繰り返しから順の <繰り返しの id>.<ノード> にそろえる（下の readRows）。
 // loop は、繰り返しの中の行の、外の繰り返しから順の、繰り返しと回（execution.invocation の loopPath。execution の無い行は、下の readRows が補う）。繰り返しの外の行は、空。
-// until は、繰り返しの抜ける条件（until_bash）を、その回の後に確かめた行の、繰り返しと回（exit_code に終了コード）。
+// until は、繰り返しの抜ける条件（until_bash）を、その回の後に確かめた行の、繰り返しと回（exit_code に終了コード）。group は、step と同じく、外の繰り返しから順の <繰り返しの id> を . でつないだ名前で、loop は、その外の繰り返しの回（下の readRows）。
 // fanOut は、fan-out の中の行（execution.invocation の fanOutPath が空でない）。
 // origin は、AI のノードの会話の始まり方（execution.binding.sessionOrigin。Archon の文書 reference/node-execution.md に書かれた 3 つ）。記録に無ければ省く。
 // type は、読む種類の行の種類。ほかの種類の行は other にする（比べる字を書き誤ると、型で分かる）。
@@ -108,28 +108,44 @@ export function readRows(text: string): Row[] {
   if (rows[0]?.type !== "workflow_start") throw changed("workflow logs does not begin with workflow_start");
   return inLoops(rows);
 }
-// 繰り返しの中のノードの行の、名前と回をそろえる。名前は、node_start などと exec_output の行では <ノード> だけ、provider_event の行では <繰り返しの id>.<ノード> で、
-// 回は、execution を持つ行（node_start など）にだけある（検証 35）。execution の無い行は、同じノードの、前に回を持った行の回を使う（繰り返しの回は、順に 1 つずつ動く。Archon の文書 guides/loop-nodes.md）。
+// 繰り返しの中のノードの行の、名前と回をそろえる。名前は、node_start などと exec_output の行では <ノード> だけ、provider_event の行では、外の繰り返しから順の <繰り返しの id>.<ノード> で、
+// 回は、execution を持つ行（node_start など）にだけある（検証 35・47）。execution の無い行は、同じノードの、前に回を持った行の回を使う（繰り返しの回は、順に 1 つずつ動く。Archon の文書 guides/loop-nodes.md）。
 // 繰り返しの外で動いた行（loopPath が空）は、その名前の覚えを消す（繰り返しの外の同じ名前のノードを、繰り返しの物にしない）。
+// 抜ける条件の確かめの行は、step に、いちばん内の繰り返しの id しか無い。外の繰り返しの回は、その前に回を持った行の回の道のうち、その繰り返しより外の所である（回の後に確かめるので、その回の行が前にある）。前の行の道にその繰り返しが無ければ、どの回の物か分からないので止める。
 function inLoops(rows: Read[]): Row[] {
   const seen = new Map<string, Loop[]>(); // ノードの名前（両方の形）ごとの、最後に回を持った行の回
-  const named = (loop: Loop[], step: string) => {
-    const group = loop.at(-1)?.group;
-    return group === undefined || step.startsWith(`${group}.`) ? step : `${group}.${step}`;
-  };
+  let last: Loop[] = []; // 最後に回を持った行の、回の道
   return rows.map(({ loop, ...row }): Row => {
-    const { step } = row;
+    const { step, until } = row;
+    if (until !== undefined) return untilIn(row, until, last);
     if (step === undefined) return { ...row, loop: [] };
     if (loop !== undefined) {
-      const name = named(loop, step);
-      for (const key of [step, name])
-        if (loop.length > 0) seen.set(key, loop);
-        else seen.delete(key);
-      return { ...row, step: name, loop };
+      if (loop.length > 0) last = loop;
+      return { ...row, step: remember(seen, loop, step), loop };
     }
     const found = seen.get(step) ?? [];
     return { ...row, step: named(found, step), loop: found };
   });
+}
+// 回を持った行の名前（両方の形）に、その回を覚える（繰り返しの外で動いた行なら、覚えを消す）。返すのは、外の繰り返しから順の名前
+function remember(seen: Map<string, Loop[]>, loop: Loop[], step: string): string {
+  const name = named(loop, step);
+  for (const key of [step, name])
+    if (loop.length > 0) seen.set(key, loop);
+    else seen.delete(key);
+  return name;
+}
+// 繰り返しの中のノードの、外の繰り返しから順の名前（loop は、その外の繰り返しの回の道）
+function named(loop: Loop[], step: string): string {
+  const prefix = loop.map((l) => l.group).join(".");
+  return prefix === "" || step.startsWith(`${prefix}.`) ? step : `${prefix}.${step}`;
+}
+// 抜ける条件の確かめの行に、外の繰り返しの回を付け、繰り返しの名前を外から順の形にする。last は、前に回を持った行の回の道
+function untilIn(row: Omit<Read, "loop">, until: NonNullable<Row["until"]>, last: Loop[]): Row {
+  const at = last.findIndex((l) => l.group === until.group);
+  if (at < 0) throw changed(`the until_bash line of loop ${until.group} follows no line inside that loop`);
+  const outer = last.slice(0, at);
+  return { ...row, until: { ...until, group: named(outer, until.group) }, loop: outer };
 }
 // 記録の 1 行
 function readRow(line: string): Read {
