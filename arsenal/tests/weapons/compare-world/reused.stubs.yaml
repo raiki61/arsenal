@@ -1,4 +1,4 @@
-# 前の実行が作った地図の控えを maps で渡すと、分野の文が字まで同じ分野では、地図を作る段（見立てから反証まで）が動かない（差し替えを置かないので、動くと失敗する）。
+# 前の実行が返した地図の束（このフォルダの given-maps.json。地図を中身ごと持つ）を maps で渡すと、分野の文が字まで同じ分野では、地図を作る段（見立てから反証まで）が動かない（差し替えを置かないので、動くと失敗する）。
 # 渡した控えの分野の文は、言い直しの段に先に渡り、こちらの断面は、渡した地図と突き合わされる。ほかの差し替えと実際に動かす物は、compared の例と同じ。
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-purpose: { path: /work/purpose.md }
@@ -68,10 +68,10 @@ axes__run:
     - { axis: "Who redelivers: the sender or the transport", change_side: "the sender", world_side: "the transport", verdict: lacking, why: "stub why", differs: [d1] }
 axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1] }] }
 fixture:
-  inputs: { maps: ".archon/workflows/arsenal/compare-world/fixtures/maps.json" }
+  inputs: { maps: ".archon/workflows/arsenal/compare-world/fixtures/given-maps.json" }
   expect: completed
   reached: [known, restated__run, group, pick-field, model, ours__run, match__run, keep, pair, compare__run, views, tally, axes__run, fold]
   resolved-text-contains:
     restated__run: "## ほかの行の分野\n[\"Message delivery between services\"]"
-    match__run: "## 基準にする断面（世界の断面）\n.archon/workflows/arsenal/compare-world/fixtures/map.json"
+    match__run: "known-fields/1.json"
 exec-code: true

@@ -1,6 +1,6 @@
 // 分野のモデルと差を観点ごとに切り、違いの形にするスクリプト（cut-views.ts）のテスト。
 import { expect, test } from "bun:test";
-import { type Diff, differs, type Model, views } from "./cut-views";
+import { type Diff, differs, type Model, unused, views } from "./cut-views";
 
 const model: Model = {
   rows: [
@@ -66,5 +66,14 @@ test("違いにするのは、欠けの候補と、作り過ぎの候補と、�
     "The change builds our scorer for itself where products offer it as a feature (hosted scorer).",
     "The change builds our queue, which the map of the field has no item for; the world does it as a broker.",
   ]);
-  expect(out.every((d) => d.field === "f1" && d.level === "line" && d.layer === "architecture" && d.basis === "web")).toBe(true);
+  expect(out.every((d) => d.field === "f1" && d.level === "line" && d.layer === "architecture")).toBe(true);
+  // 根拠は、照合に残った抜き書きがある物だけ web。相手の種類は、各社が自前で作る物だけ practice。
+  expect(out.map((d) => d.basis)).toEqual(["web", "web", "knowledge"]);
+  expect(out.map((d) => d.against.kind)).toEqual(["product", "product", "product"]);
+  const own = { ...model, items: model.items.map((i) => ({ ...i, column: "own" })) };
+  expect(differs("f1", own, diff, lines)[0].against.kind).toBe("practice");
+});
+
+test("渡された地図のうち、どの分野とも文が違う物は、使われなかった訳を返す", () => {
+  expect(unused(["f1", "f2"], ["f1", "f3"])).toEqual(['the given map of the field "f2" was not used: no field of this run has the same sentence']);
 });

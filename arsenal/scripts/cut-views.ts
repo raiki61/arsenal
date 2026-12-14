@@ -8,13 +8,14 @@
 //   地図に当たる項目の無いこちらの仕組みに対する、世界の別のやり方（差の ours_only の alternative）。後の 2 つは、こちらの項目の根拠の一節の名（wheres）が、変更の仕組みの行（INPUTS_NAMES の lines）の where と同じ行の番号と文を付ける（無ければ 0 と空）。
 //   install と shown は違いにしない（道具を入れれば済む物は欠けではなく、見せるだけの物は判定しない）。名前と数は views に、全部は差のファイルに残る。
 // 世界の側の書き方（practice）は項目の名前と当てはまる条件、出どころ（sources）は地図の段の照合に残った抜き書きの URL である。
-// 返す物: path（ARTIFACTS_DIR/cut-views/views.json。中身は fields〔分野ごとの field、map、diff、views〕と differs）。分野の数と地図の大きさにつれて育つので、ファイルで渡す（run-file.ts）。
+// 返す物: path（ARTIFACTS_DIR/cut-views/views.json。中身は fields〔分野ごとの field、map、diff、views〕と differs と notes〔渡された地図のうち、使われなかった物の訳。渡された地図の分野の文は INPUTS_GIVEN〕）と、
+//   maps（ARTIFACTS_DIR/cut-views/maps.json。この実行の分野ごとの地図を、中身ごと 1 つにまとめた束で、形は { maps: [{ field, model }] }。次の実行に渡して使い回す物。読む側は known-fields）。どちらも、分野の数と地図の大きさにつれて育つので、ファイルで渡す（run-file.ts）。
 import { PHASES } from "./field-items";
 import type { Kept } from "./keep-map";
 import { readRunFile, writeRunFile } from "./run-file";
 
 type Row = { id: string; name: string; outside?: boolean };
-type WorldItem = { id: string; name: string; condition: string; excerpts: { url: string }[] };
+type WorldItem = { id: string; name: string; column?: string; condition: string; excerpts: { url: string }[] };
 type Lacking = { world: string; name: string; row: string; phase?: string; column: string; reading: string };
 type Placed = { ours: string; name: string; wheres: string[]; world: string; world_name: string; row: string; phase?: string };
 type Alone = { name: string; wheres: string[]; alternative: { world: string; name: string } | null };
@@ -47,6 +48,9 @@ export function views(model: Model, diff: Diff) {
   );
   return { system, phase };
 }
+// 渡された地図のうち、この実行のどの分野とも文が違って使われなかった物の訳（分野の文は、字まで同じときだけ同じ分野とする）。
+export const unused = (given: string[], fields: string[]) =>
+  given.filter((g) => !fields.includes(g)).map((g) => `the given map of the field "${g}" was not used: no field of this run has the same sentence`);
 export function differs(field: string, model: Model, diff: Diff, lines: Line[]) {
   const world = new Map(model.items.map((i) => [i.id, i]));
   const line = (wheres: string[]) => lines.find((l) => wheres.includes(l.where));
@@ -56,7 +60,9 @@ export function differs(field: string, model: Model, diff: Diff, lines: Line[]) 
     const sources = [...new Set((w?.excerpts ?? []).map((x) => x.url))];
     const why = `From the map of the field "${field}", read by who builds the item in the world.`;
     const { n, text } = line(wheres) ?? { n: 0, text: "" };
-    return { n, mechanism: text, level: "line", class: "", field, against: { kind: "product", name, version: "" }, layer: "architecture", challenge, why, practice, basis: "web", sources };
+    // 相手の種類は、各社が自前で作る物（own）なら practice、ほかは product。照合に残った抜き書きが無ければ、根拠は knowledge。
+    const against = { kind: w?.column === "own" ? "practice" : "product", name, version: "" };
+    return { n, mechanism: text, level: "line", class: "", field, against, layer: "architecture", challenge, why, practice, basis: sources.length > 0 ? "web" : "knowledge", sources };
   };
   const gaps = diff.lacking
     .filter((l) => l.reading === "gap")
@@ -79,6 +85,12 @@ if (import.meta.main) {
   const read = kept.map((k) => ({ ...k, model: readRunFile<Model>(k.map), difference: readRunFile<Diff>(k.diff) }));
   const fields = read.map(({ field, map, diff, model, difference }) => ({ field, map, diff, views: views(model, difference) }));
   const all = read.flatMap(({ field, model, difference }) => differs(field, model, difference, lines));
+  const given: string[] = JSON.parse(process.env.INPUTS_GIVEN || "[]");
+  const notes = unused(
+    given,
+    kept.map((k) => k.field),
+  );
+  const maps = writeRunFile("cut-views", "maps.json", { maps: read.map(({ field, model }) => ({ field, model })) });
   // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
-  process.stdout.write(JSON.stringify({ path: writeRunFile("cut-views", "views.json", { fields, differs: all }) }));
+  process.stdout.write(JSON.stringify({ path: writeRunFile("cut-views", "views.json", { fields, differs: all, notes }), maps }));
 }

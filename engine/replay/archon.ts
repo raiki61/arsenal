@@ -16,7 +16,7 @@ const STATUSES = ["pending", "running", "paused", "completed", "failed", "cancel
 export type Run = { workflow_name: string; status: (typeof STATUSES)[number]; inputs?: Record<string, unknown>; nodes: RunNode[]; rounds: Round[] };
 // output は、ノードの出力の全文と、記録の側で切れたか（Archon の印 outputTruncated）。出力の無いノードは持たない。
 export type RunNode = { nodeId: string; output?: { text: string; truncated?: true } };
-// 繰り返しの回 1 つ。path は、外の繰り返しから順の、繰り返しの id と、何回めか（1 から）。nodes は、その回に動いたノード（名前は <繰り返しの id>.<ノード>）。
+// 繰り返しの回 1 つ。path は、外の繰り返しから順の、繰り返しの id と、何回めか（1 から）。nodes は、その回に動いたノード（名前は、外の繰り返しから順の <繰り返しの id> を . でつないだ後に <ノード>）。
 export type Round = { path: Loop[]; nodes: RunNode[] };
 export type Loop = { group: string; iteration: number };
 // 実行の記録の 1 行のうち、読む所。event は、AI のツール（プロバイダー）の出来事のうち、読む物（Event）。
@@ -111,16 +111,17 @@ export function readRows(text: string): Row[] {
 // 繰り返しの中のノードの行の、名前と回をそろえる。名前は、node_start などと exec_output の行では <ノード> だけ、provider_event の行では、外の繰り返しから順の <繰り返しの id>.<ノード> で、
 // 回は、execution を持つ行（node_start など）にだけある（検証 35・47）。execution の無い行は、同じノードの、前に回を持った行の回を使う（繰り返しの回は、順に 1 つずつ動く。Archon の文書 guides/loop-nodes.md）。
 // 繰り返しの外で動いた行（loopPath が空）は、その名前の覚えを消す（繰り返しの外の同じ名前のノードを、繰り返しの物にしない）。
-// 抜ける条件の確かめの行は、step に、いちばん内の繰り返しの id しか無い。外の繰り返しの回は、その前に回を持った行の回の道のうち、その繰り返しより外の所である（回の後に確かめるので、その回の行が前にある）。前の行の道にその繰り返しが無ければ、どの回の物か分からないので止める。
+// 抜ける条件の確かめの行は、step に、いちばん内の繰り返しの id しか無い。外の繰り返しの回は、その繰り返しをいちばん内に持つ行のうち、最後に回を持った行の回の道の、その繰り返しより外の所である（回の後に確かめるので、その回の行が前にある。外の繰り返しの並んで動くノードの行が間に入っても、取り違えない）。そういう行が前に無ければ、どの回の物か分からないので止める。
 function inLoops(rows: Read[]): Row[] {
   const seen = new Map<string, Loop[]>(); // ノードの名前（両方の形）ごとの、最後に回を持った行の回
-  let last: Loop[] = []; // 最後に回を持った行の、回の道
+  const last = new Map<string, Loop[]>(); // いちばん内の繰り返しの id ごとの、最後に回を持った行の、回の道
   return rows.map(({ loop, ...row }): Row => {
     const { step, until } = row;
     if (until !== undefined) return untilIn(row, until, last);
     if (step === undefined) return { ...row, loop: [] };
     if (loop !== undefined) {
-      if (loop.length > 0) last = loop;
+      const inner = loop.at(-1);
+      if (inner !== undefined) last.set(inner.group, loop);
       return { ...row, step: remember(seen, loop, step), loop };
     }
     const found = seen.get(step) ?? [];
@@ -142,11 +143,11 @@ function named(loop: Loop[], step: string): string {
   const prefix = nameOf(loop);
   return prefix === "" || step.startsWith(`${prefix}.`) ? step : `${prefix}.${step}`;
 }
-// 抜ける条件の確かめの行に、外の繰り返しの回を付ける。last は、前に回を持った行の回の道
-function untilIn(row: Omit<Read, "loop">, until: NonNullable<Row["until"]>, last: Loop[]): Row {
-  const at = last.findIndex((l) => l.group === until.group);
-  if (at < 0) throw changed(`the until_bash line of loop ${until.group} follows no line inside that loop`);
-  return { ...row, until, loop: last.slice(0, at) };
+// 抜ける条件の確かめの行に、外の繰り返しの回を付ける。last は、いちばん内の繰り返しごとの、前に回を持った行の回の道
+function untilIn(row: Omit<Read, "loop">, until: NonNullable<Row["until"]>, last: Map<string, Loop[]>): Row {
+  const path = last.get(until.group);
+  if (path === undefined) throw changed(`the until_bash line of loop ${until.group} follows no line inside that loop`);
+  return { ...row, until, loop: path.slice(0, -1) };
 }
 // 記録の 1 行
 function readRow(line: string): Read {

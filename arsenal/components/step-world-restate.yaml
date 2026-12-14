@@ -5,7 +5,7 @@ description: One step that restates each request line as a problem class without
 inputs:
   input:
     {
-      description: "The request lines, the purpose, the means, the dependencies of the target, why the previous answer was sent back, and the field sentences of the other lines (both empty on the first round), each under a heading.",
+      description: "The request lines, the purpose, the means, the dependencies of the target, why the previous answer was sent back, and the field sentences of the other lines (on the first round the reason is empty, and the field sentences are only those of the maps given to the run), each under a heading.",
     }
 returns: run
 nodes:

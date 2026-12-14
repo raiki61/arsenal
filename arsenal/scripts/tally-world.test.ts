@@ -57,7 +57,7 @@ function run(items: object[], pairs: object[] = paired) {
   const dir = mkdtempSync(join(tmpdir(), "tally-world-"));
   writeFileSync(join(dir, "paired.json"), JSON.stringify({ classes: pairs, notes: ["b"] }));
   writeFileSync(join(dir, "restated.json"), JSON.stringify(restated));
-  writeFileSync(join(dir, "views.json"), JSON.stringify({ fields: [FIELD], differs: [GAP] }));
+  writeFileSync(join(dir, "views.json"), JSON.stringify({ fields: [FIELD], differs: [GAP], notes: ["unused map"] }));
   const env = {
     PATH: process.env.PATH ?? "",
     ARTIFACTS_DIR: dir,
@@ -117,7 +117,7 @@ test("違う組を、仕組み、相手、世の中の解き方、選ばない�
       { excerpt: "c1/x3", state: "unchecked", why: "over the cap of 6 excerpts" },
     ],
   });
-  expect(out.notes).toEqual(["a", "b"]);
+  expect(out.notes).toEqual(["a", "b", "unused map"]);
   // 分野ごとの並びは、受け取った物をそのまま返し、地図の控えのパスを、次の実行に渡せるように返す。
   expect([out.fields, out.maps]).toEqual([[FIELD], "/maps.json"]);
   expect([out.purpose, out.purpose_read]).toEqual(["p", false]);

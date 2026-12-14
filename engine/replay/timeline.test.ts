@@ -575,6 +575,8 @@ test("繰り返しの中の繰り返しの記録は、境目で、行の名前�
   const looped = read([
     { type: "node_start", step: "x", execution: inner },
     { type: "provider_event", step: "f.r.x", event: { type: "heartbeat" } },
+    // 外の繰り返しの、並んで動くノードの行が間に入っても、内の繰り返しの確かめの行は、内の行の回に結ぶ
+    { type: "node_complete", step: "side", execution: { invocation: { loopPath: [{ groupId: "f", iteration: 2 }] } } },
     { type: "exec_output", step: "r-iteration-3", content: "<until_bash>", exit_code: 0 },
     { type: "node_complete", step: "r", execution: { invocation: { loopPath: [{ groupId: "f", iteration: 2 }] } } },
     { type: "exec_output", step: "f-iteration-2", content: "<until_bash>", exit_code: 1 },
@@ -583,6 +585,7 @@ test("繰り返しの中の繰り返しの記録は、境目で、行の名前�
   expect(looped.map(({ step, loop, until }) => ({ step, loop, until }))).toEqual([
     { step: "f.r.x", loop: [f2, { group: "r", iteration: 3 }], until: undefined },
     { step: "f.r.x", loop: [f2, { group: "r", iteration: 3 }], until: undefined },
+    { step: "f.side", loop: [f2], until: undefined },
     { step: "r-iteration-3", loop: [f2], until: { group: "r", iteration: 3, exit_code: 0 } },
     { step: "f.r", loop: [f2], until: undefined },
     { step: "f-iteration-2", loop: [], until: { group: "f", iteration: 2, exit_code: 1 } },

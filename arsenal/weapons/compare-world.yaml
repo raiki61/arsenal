@@ -27,25 +27,26 @@
 #   - 訳: 目的は、比べる前に、世の中の構造（その分野は普通どう作るか、上と下にどの領域があり、どこまでを製品が作り、どこから使う側に任されるか）を観点で切ったモデルにし、変更をその上に置いて、足りない所と違う所を見る事である。
 #     仕組みごとの点の比べだけでは、構造の上の位置と、変更に無い隣の物が出ない（検証 43 で、地図にだけ出た、変更に無い物 29 件）。この目的は、困った事実の有無で外す物ではない。
 #   - 形: 言い直しの段が、問題の種類ごとに分野の文を書き、種類を分野で束ねる（group-classes）。分野ごとに、世界のモデル（出どころ付きの項目の集まり。項目は、地図の行と、時期と、誰が作るかの区分を持つ）を 1 回作り（fields の繰り返し）、変更の仕組みを、そのモデルの項目に置く（差の、対応のある組）。
-#     モデルは 1 つで、観点ごとに切って見る（オーナーの判断、2026-12-14。「モデルにして viewpoint ごとに切り出してみる」）。切り方は 2 つ: システムの観点（地図の行。分野の上の領域、分野、下の領域）と、時期（開発中、リリース前、本番、改善）。
+#     モデルは 1 つで、観点ごとに切って見る（オーナーの判断、2026-12-14。「モデルにして viewpoint ごとに切り出してみる」）。切り方は 2 つ: システムの観点（地図の行。分野の上の領域、分野、下の領域）と、時期（開発中、リリース前、本番、改善と、どの時期でもの any）。
 #     観点ごとに web から地図を作り直さない（作り直すと、観点の数だけ費用が掛かり、時期で比べる問い〔issue #168 の 2 つ目〕を入れられなかった）。切るのはスクリプト（cut-views）で、切ったときに空いた所だけを、狙って探す段（hunt）が web で探す（行と区分の組と、項目の無い時期。find-gaps）。
 #     変更に無い世界の項目は、世の中の誰が作るかで読み分ける（オーナーの判断、issue #168 の最初の版の PR #180。決めるのは diff-models）: 製品が機能として出している物は「道具を入れれば済む」で、欠けではない。使う側が組む所と、各社が自前で作る所の物だけが、本当の欠けの候補である。
 #     製品が機能として出している所を、変更が自前で作っていれば、作り過ぎの候補である。誰が作るかを出どころが言わない物と、分野の上と下の領域の物は、見せるだけで判定しない。
 #     欠けの候補と、作り過ぎの候補と、地図に当たる項目の無い仕組みに対する世界の別のやり方は、比べの違いと同じ形の違いとして tally.differs の後ろに足し（cut-views と tally-world）、違いを束ねる段（axes）が、比べの違いと一緒に、変更の方針に照らして軸に束ねる。読む所は軸の 1 か所で、観点ごとの並び（tally.fields の views）は、軸の元をたどる控えである。
 #     比べる役には、置いた所の区分と、同じ行にあって変更に無い物を、種類に付けて渡す（pair-rows。比べるステップが並べる知識の、分野の地図の上の位置の項）。
-#     地図をそのまま並べていた形（種類ごとの tally.where と、分野ごとの差の全部）は消した。同じ行の物を区分を見ずに全部「変更に無い物」として並べると、変更に当たらない項目が 9 割を占め、同じ中身の項目が名前を替えて何度も並んだ（検証 45）。
-#   - 使い回し: モデルは分野ごとに 1 回作れば、ほかの変更でも使える（オーナーの判断、issue #193 の「すでにある地図を渡せるようにする」）。結果の tally.maps のパスを、次の実行に maps で渡すと、分野の文が字まで同じ分野は、地図を作る段を飛ばす（pick-field と pick-model）。
-#     分野の文を同じにするために、渡された地図の分野の文を、言い直しの段に先に渡す（known-fields）。費用と時間の 8 割は地図を作る段なので（検証 45 の題材の 1 つで、13.41 ドルのうち 11.13 ドル、45 分のうち 37 分）、同じ分野の 2 回目からは、ほぼ地図の無い形の費用と時間になる。
+#     差の全部を、区分を見ずに結果に並べない。同じ行の物を全部「変更に無い物」として並べると、変更に当たらない項目が多く入り、同じ中身の項目が名前を替えて何度も並ぶ（検証 45）。
+#   - 使い回し: モデルは分野ごとに 1 回作れば、ほかの変更でも使える（オーナーの判断、issue #193 の「すでにある地図を渡せるようにする」）。結果の tally.maps は、分野ごとの地図を中身ごと 1 つにまとめた文書で、写して取っておき、次の実行に maps で渡すと、分野の文が字まで同じ分野は、地図を作る段を飛ばす（known-fields と pick-field と pick-model）。
+#     入力にするのは、使う人が取っておく文書で、前の実行の途中のファイルのパスではない（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」。地図を中身ごと持つので、前の実行の記録が消えた後も、ほかの機械でも使える）。使われなかった地図は、訳を tally.notes に残す。
+#     分野の文を同じにするために、渡された地図の分野の文を、言い直しの段に先に渡す（known-fields）。費用と時間の大半は地図を作る段なので、同じ分野の 2 回目からは、地図を作る段の分が減る（どちらも検証 46）。
 #   - 分野ごとに地図を作る訳: 変更の問題の種類は、1 つの分野に収まらない（検証 43 では、8 つの種類のうち、1 枚の地図の分野に入ったのは 3 つ）。
 #   - 選ばなかった案: 1 枚の地図を前に置く（上の訳）。地図の差の、こちらにだけある物を、深く比べる入口にする（検証 43 では、こちらにだけある物は、どれもこのワークフローがすでに比べた仕組みだった）。
 #     地図を別のワークフローに残して、分野ごとに呼ぶ（地図だけを使う事が無かったので、入口を 1 つにした。オーナーの判断）。地図の段を、取り込む部品にして、分野ごとに広げる（include: と fan_out: の組は、Archon の workflow test で確かめられない。Archon の文書 reference/cli.md）。
-# 分野の地図の段（fields の繰り返しの中）。元は、分野の地図を作るワークフロー map-field で、issue #193 で、単独の入口を消して、このワークフローの段にした（オーナーの判断。地図だけを使う事が無かった）。
+# 分野の地図の段（fields の繰り返しの中）。地図だけを作る単独の入口は持たない（オーナーの判断、issue #193。地図だけを使う事が無かった）。
 # 地図は、観点ごとの断面の束である（オーナーの判断、issue #168。ISO/IEC/IEEE 42010 の viewpoint と view の形）。このワークフローは、モデルをシステムの観点（system）で作り、同じモデルを、項目の時期でも切る（頭の issue #193 の項の「形」）。エンジニアの作業の流れの観点（engineer-work）は、項目の単位が違う（部品でなく、人がする作業）ので、同じモデルからは切れず、使っていない。観点は知識の部品（core/compare/viewpoint-<名前>）で、何を 1 つの項目にするかと、行の決め方を持つ。
 # 世界の断面を作る段の並び（どれも、オーナーの判断、issue #168。取り込んだ考えの元は、オーナーの調べものの手順）:
 #   - guess: 道具を持たない段が、出どころを見ずに、知識だけで断面を見立てる。見立ては地図に載せず、探す種と、出どころの断面と比べて盲点を見つける相手にだけ使う（HyDE などと同じ、知識を証拠に数えない使い方。問いだけの地図との差で盲点を出す形）。
 #   - scout と draw: 検索だけを持つ段が候補を集め、取得だけを持つ段が候補を読んで断面を作る。地図を作る AI に検索と取得の両方を渡すと、検索をほぼせずに記憶の URL を取り、地図がモデルの知っている物に閉じた（PR #174 の実行。1 回目は検索 0・取得 28、2 回目は検索 2・取得 34）。
 #   - place: 抜き書きを取り直して照合し、区分を決め、残った抜き書きの URL が、探す段の挙げた候補にあるかを数える。候補に 1 つも無ければ失敗する（place-items の頭のコメント）。候補は探す段の自分の報告なので、これが確かめるのは「候補の一覧に載った URL か」までである。
-#   - gaps と hunt と more: 地図の空いた所（行と、誰が作るかの区分の組で、項目の無い物）と、見立てにあって地図に無い所だけを、語を変えて狙って探し、見つけた項目を取り直してから足し、見つからなかった所は探した語と一緒に trail に残す（覆えていない観点だけを探し、「無い」に探した跡を残す形）。
+#   - gaps と hunt と more: 地図の空いた所（行と、誰が作るかの区分の組で、項目の無い物と、項目の無い時期）と、見立てにあって地図に無い所だけを、語を変えて狙って探し、見つけた項目を取り直してから足し、見つからなかった所は探した語と一緒に trail に残す（覆えていない観点だけを探し、「無い」に探した跡を残す形）。
 #   - refute: 汎用品の区分に入れた項目を、別の会話が、使う側が決めて組む所の出どころで崩しにかけ、崩れた項目を割る・狭める・下げる。止める判定（split-items の頭のコメント）が止めるまで、4 回まで回す。粒を、部品の例に答えを書かずに細かくするため（例に答えを書くと細かくなり、外すと粗くなった。PR #180 の本文。反証の形）。3 つの段を入れた後の物差しと費用は、検証 41。
 # こちらの断面を組む段（ours）には、分野と、変更の仕組みの行を渡し、世界の断面を見せない。2 つを見比べるのは、対応を付ける段（match）だけである。断面を組むのに要ったのに書かれていなかった前提は、止まらずに、差の中の問い（unstated）として控える（オーナーの判断、issue #196。方式設計書の 10 章）。差の「無い」（lacking と、代わりのやり方が無い ours_only）には、相手の断面の項目の字で探した語と当たりの数を付ける（diff-models の頭のコメント）。
 # 区分（地図の横の軸）は、誰が作っているかの 3 つと、出どころがそれを言わない物の 4 つで、どの観点でも同じである（決め方は field-items の頭のコメント。観点ごとに替えない訳は、地図を作るステップの頭）。時期（開発中、リリース前、本番、改善）の軸から替え、時期は項目の欄の 1 つにした（オーナーの判断、issue #168）。
@@ -113,7 +114,7 @@ description: >-
   each item backed by verbatim excerpts fetched again by a script, places the change's mechanisms on the map of their field, and writes each challenge for who builds that part;
   the map of a field is one model of the world, cut by two viewpoints (the rows of the system, and the phases of the work) without mapping twice; what the change lacks is read by who builds it:
   only what users put together or each company builds for itself is added to the differences as a candidate for a real gap and grouped into the axes, what products offer as a feature is listed as settled by installing a tool, and items outside the field are only shown.
-  Cost and time grow with the number of fields that have to be mapped; pass the maps of an earlier run with --input maps=<the path that run returned as tally.maps> and the fields they hold are not mapped again.
+  Cost and time grow with the number of fields that have to be mapped; keep a copy of the file an earlier run returned as tally.maps and pass it with --input maps=<path of the copy>: a field whose sentence is the same letter for letter is not mapped again.
   Changes no file, but sends search queries and page fetches to outside services: the repository and the diff are not given to the searchers, and the sentence naming each field leaves the machine (the full list is in the comments at the head of arsenal/weapons/compare-world.yaml).
   Returns, as JSON, first the axes where the way of thinking needs what the change lacks, then the axes it makes fine to leave out (folded, with the reason),
   the axes and differences that did not fit the checks (misjudged, unbundled; an empty list of lacking axes is clean only when these are empty too),
@@ -139,7 +140,7 @@ inputs:
   maps:
     # 既定の空は、使い回す地図が無い（どの分野の地図も作る）ことを言う。
     default: ""
-    description: "Absolute path of the file of maps an earlier run returned (maps in its tally). The fields it holds are not mapped again. Empty to map every field."
+    description: "Absolute path of a document that holds field maps whole: a copy of the file an earlier run returned as maps in its tally. A field of this run whose sentence is letter for letter the sentence of a held map is not mapped again; held maps no field used are named in the notes of the tally. Empty to map every field."
 returns: fold
 nodes:
   - id: collect
@@ -536,6 +537,7 @@ nodes:
             fresh_context: true
             until_bash: 'done=$apply.output.done; [ "$done" = true ]'
             nodes:
+              # 前の回を指す記号（$LOOP_PREV）は、分野の回が替わると空に戻るので、この繰り返しは、分野ごとに、その分野の地図（more の出力）から始まる（Archon の文書に無い動き。検証 47）。
               - id: pick
                 script: pick-product
                 runtime: bun
@@ -635,7 +637,7 @@ nodes:
           runtime: bun
           depends_on: [model, settle, match]
           with: { world: $model.output.path, ours: $settle.output.path, matched: $match.output }
-          output_format: &field_diff
+          output_format:
             type: object
             properties:
               path: { type: string, description: "Absolute path of the JSON file that holds the whole difference, in the shape of this output without path." }
@@ -649,7 +651,11 @@ nodes:
                   items: { type: object },
                 }
               placed:
-                { type: array, description: "Every pair: the item of our cut (with its evidence quotes), the world item it is placed on, that item's row, and both columns.", items: { type: object } }
+                {
+                  type: array,
+                  description: "Every pair: the item of our cut (with the labels of the passages it rests on), the world item it is placed on, that item's row, and both columns.",
+                  items: { type: object },
+                }
               maker: { type: array, description: "Pairs whose makers differ, with reading: builds_what_a_product_offers or made_by_another.", items: { type: object } }
               removed: { type: array, description: "Items of our cut whose problem a world item makes go away, with the excerpts of that link.", items: { type: object } }
               invalid: { type: array, items: { type: object, properties: { id: { type: string }, why: { type: string } }, required: [id, why] } }
@@ -743,11 +749,17 @@ nodes:
     # 分野ごとのモデルと差を、観点（地図の行と、項目の時期）ごとに切って並べ、差を、世の中の誰が作るかで読み分けて、考える値打ちのある物だけを違いの形にする（決め方は cut-views の頭のコメント）。
     script: cut-views
     runtime: bun
-    depends_on: [fields, mark-names]
-    with: { maps: $fields.output.path, names: $mark-names.output }
+    depends_on: [fields, mark-names, known]
+    with: { maps: $fields.output.path, names: $mark-names.output, given: $known.output.fields }
     output_format:
       type: object
-      properties: { path: { type: string, description: "Absolute path of the JSON file that holds, per field, the map and the difference cut by the viewpoints, and the differences made from them." } }
+      properties:
+        path:
+          {
+            type: string,
+            description: "Absolute path of the JSON file that holds, per field, the map and the difference cut by the viewpoints, the differences made from them, and why a given map was not used.",
+          }
+        maps: { type: string, description: "Absolute path of the JSON file that holds the map of every field of this run, whole." }
       required: [path]
 
   - id: tally
@@ -762,7 +774,7 @@ nodes:
       restated: $restate.output.path
       checked: $recheck.output
       deps: $list-deps.output
-      maps: $fields.output.path
+      maps: $views.output.maps
       views: $views.output.path
     # 結果の全部は、ファイルに書いてパス（path）で渡す（訳は arsenal/scripts/run-file.ts）。出力に残す differs は、違いを束ねる AI のプロンプトに入れる。全部の形は、fold の tally の欄にある。
     output_format:
@@ -787,14 +799,29 @@ nodes:
               against:
                 &against {
                   type: object,
-                  properties: { kind: { type: string, enum: [dependency, product, standard] }, name: { type: string }, version: { type: string } },
+                  properties:
+                    {
+                      kind:
+                        {
+                          type: string,
+                          enum: [dependency, product, standard, practice],
+                          description: "practice only for a difference made from a field's map whose world item each company builds for itself.",
+                        },
+                      name: { type: string },
+                      version: { type: string },
+                    },
                   required: [kind, name, version],
                 }
               layer: &layer { type: string, enum: [architecture, contract, implementation] }
               practice: { type: string }
               challenge: { type: string }
               why: { type: string }
-              basis: { type: string, enum: [web, knowledge], description: "web when an excerpt was confirmed by fetching the page again; knowledge otherwise." }
+              basis:
+                {
+                  type: string,
+                  enum: [web, knowledge],
+                  description: "web when an excerpt was confirmed by fetching the page again (for a difference made from a field's map: when the world item keeps a confirmed excerpt); knowledge otherwise.",
+                }
               sources: { type: array, items: { type: string } }
             required: [id, n, mechanism, level, class, against, layer, practice, challenge, why, basis, sources]
       required: [path, differs]
@@ -927,7 +954,7 @@ nodes:
             maps:
               {
                 type: string,
-                description: "Absolute path of the file of the maps of this run. Pass it as --input maps=<path> to a later run to use the maps again; it is a run file and is removed with the run's records.",
+                description: "Absolute path of the file that holds the map of every field of this run, whole. To use the maps again, copy it to a place you keep (it is a run file and is removed with the run's records) and pass the copy as --input maps=<path> to a later run.",
               }
           required: [purpose, purpose_read, differs, elsewhere, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes, fields, maps]
       required: [stance, lacking, unjudged, omittable, misjudged, unbundled, tally]

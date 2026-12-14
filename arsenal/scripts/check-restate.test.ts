@@ -32,7 +32,8 @@ function run(classes: object[], leak: object, prev = "", extra: Partial<typeof n
   if (child.exitCode !== 0) throw new Error(child.stderr.toString());
   const out = JSON.parse(child.stdout.toString());
   const whole = JSON.parse(readFileSync(out.path, "utf8"));
-  expect(out).toEqual({ done: whole.done, round: whole.round, rejection: whole.rejection, fields: out.fields, path: out.path });
+  expect(Object.keys(out).sort()).toEqual(["done", "fields", "path", "rejection", "round"]);
+  expect(out).toMatchObject({ done: whole.done, round: whole.round, rejection: whole.rejection });
   return { ...whole, fields: out.fields, path: out.path };
 }
 // 書き換えた前の回の結果を、ファイルに書いて、前の回の出力の形にする。
