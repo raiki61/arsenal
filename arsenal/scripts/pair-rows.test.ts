@@ -3,10 +3,11 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { placeOn } from "./pair-rows";
 
 const classes = [
-  { id: "c1", problem: "p1", deps: [{ name: "hono" }], members: [{ n: 1, proposed: "m", level: "line" }] },
-  { id: "c2", problem: "p2", deps: [], members: [{ n: 2, proposed: "m", level: "line" }] },
+  { id: "c1", problem: "p1", field: "f1", deps: [{ name: "hono" }], members: [{ n: 1, proposed: "m", level: "line" }] },
+  { id: "c2", problem: "p2", field: "f1", deps: [], members: [{ n: 2, proposed: "m", level: "line" }] },
 ];
 const row = (over: object) => ({ kind: "product", name: "a", version: "", layer: "architecture", practice: "does it", sources: [], found: true, ...over });
 const found = {
@@ -26,12 +27,15 @@ const checked = { status: { "c1/x1": { state: "kept" }, "c1/x2": { state: "dropp
 function run() {
   const dir = mkdtempSync(join(tmpdir(), "pair-rows-"));
   writeFileSync(join(dir, "classes.json"), JSON.stringify({ classes }));
+  writeFileSync(join(dir, "maps.json"), JSON.stringify({ maps: [] }));
   const env = {
     PATH: process.env.PATH ?? "",
     ARTIFACTS_DIR: dir,
     INPUTS_CLASSES: join(dir, "classes.json"),
     INPUTS_FOUND: JSON.stringify(found),
     INPUTS_CHECKED: JSON.stringify(checked),
+    INPUTS_MAPS: join(dir, "maps.json"),
+    INPUTS_NAMES: JSON.stringify({ lines: [] }),
   };
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "pair-rows.ts")], { env });
   if (child.exitCode !== 0) throw new Error(child.stderr.toString());
@@ -56,5 +60,43 @@ test("探す役が答えなかった種類は、訳を付けて比べに渡さ�
   found.classes.pop();
   expect(out.compare.map((c: { id: string }) => c.id)).toEqual(["c1"]);
   expect(JSON.stringify(out.compare)).not.toContain("https://");
-  expect(out.notes).toEqual(['c1/R2: sources ["x9"] name no excerpt', "c1: no row for the dependency hono"]);
+  const none = (id: string) => `${id}: no map for the field "f1": no map was made for this field`;
+  expect(out.notes).toEqual([none("c1"), 'c1/R2: sources ["x9"] name no excerpt', "c1: no row for the dependency hono", none("c2")]);
+});
+
+test("比べる AI に渡す種類にも、地図の控えが無い分野の訳を付ける", () => {
+  const out = run();
+  expect(out.compare[0].map).toEqual({ field: "f1", failed: "no map was made for this field" });
+});
+
+const lines = [
+  { n: 1, where: "mechanism 1", text: "queues the messages and retries them" },
+  { n: 2, where: "mechanism 2", text: "logs every retry" },
+];
+const placed = (wheres: string[], world: string, row: string) => ({ wheres, world, world_name: `w ${world}`, row, ours_column: "own", world_column: "product" });
+const lacking = (world: string, row: string) => ({ world, name: `w ${world}`, row, column: "parts", reading: "gap", searched: [] });
+
+test("置き場とこちらにだけある物は、根拠の一節の名が種類の仕組みの行の where と同じ物だけで、隣の無い物は、置き場と同じ行の物だけにする", () => {
+  const result = { field: "f1", map: "/maps/f1.json", diff: "/maps/d1.json" };
+  const diff = {
+    placed: [placed(["mechanism 1", "docs/a.md"], "a", "the field"), placed(["mechanism 9"], "b", "the field"), placed(["mechanism 2"], "c", "below")],
+    lacking: [lacking("d", "the field"), lacking("e", "above")],
+    ours_only: [
+      { ours: "o9", name: "only ours", wheres: ["mechanism 1"], row: "our row", alternative: { world: "f", name: "w f" } },
+      { ours: "o8", name: "other", wheres: ["mechanism 2"], row: "our row", alternative: null },
+    ],
+  };
+  const read = (path: string) => (path === "/maps/d1.json" ? diff : expect.unreachable());
+  expect(placeOn("f1", result, [lines[0] as (typeof lines)[number]], read)).toEqual({
+    field: "f1",
+    placed: [{ n: 1, world: "a", world_name: "w a", row: "the field", world_column: "product", ours_column: "own" }],
+    alone: [{ n: 1, name: "only ours", row: "our row", alternative: { world: "f", name: "w f" } }],
+    nearby: [{ world: "d", name: "w d", row: "the field", column: "parts", reading: "gap" }],
+  });
+  expect(placeOn("f1", result, [], read).placed).toEqual([]);
+  expect(placeOn("f1", result, [], read).nearby).toEqual([]);
+});
+
+test("地図の控えが無い分野は、置き場の代わりに訳を付ける", () => {
+  expect(placeOn("f1", undefined, lines, () => expect.unreachable())).toEqual({ field: "f1", failed: "no map was made for this field" });
 });

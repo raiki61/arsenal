@@ -1,0 +1,10 @@
+{
+  "maps": [
+    {
+      "field": "Message delivery between services",
+      "map": ".archon/workflows/arsenal/compare-world/fixtures/map.json",
+      "diff": ".archon/workflows/arsenal/compare-world/fixtures/diff.json",
+      "unstated": []
+    }
+  ]
+}

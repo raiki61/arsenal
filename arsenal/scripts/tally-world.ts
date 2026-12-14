@@ -1,7 +1,10 @@
 // 組ごとの判定（INPUTS_COMPARED）を、組んだ世の中のやり方（INPUTS_PAIRED）に当てて確かめ（下の verdicts）、結果をまとめる。黙って落とす物を作らない。比べた組が 1 つも無ければ失敗させる。
 // 返す物: purpose と purpose_read（INPUTS_NAMES の目的と、目的の文書が渡されたか。INPUTS_PURPOSE の目的の文書のパスで決める）、differs（違う組の全部。d1 からの番号、どの仕組みか、相手、層、世の中の解き方、選ばない訳の問い、出どころ）、
 //   elsewhere（世の中のやり方が、変更の仕組みとは別の仕事のやり方を書くとして比べなかった組。differs と同じ欄から、選ばない訳の問いと、世の中の解き方と出どころを除いた物）、same と none の数、same_by（same の、出どころで確かめた web と、知識だけの knowledge の数）、none_by（none の訳ごとの数）、missing（言い直しで落ちた行と、探す役が答えなかった種類の行）、invalid（確かめに合わない組と訳）、
-//   unchecked（軽い問題が残ったまま比べた言い直しの行）、excerpts（抜き書きの状態ごとの数と、残らなかった抜き書きの訳）、notes（依存の一覧と、組んだ結果の訳を 1 つの並びにした物）。
+//   unchecked（軽い問題が残ったまま比べた言い直しの行）、excerpts（抜き書きの状態ごとの数と、残らなかった抜き書きの訳）、notes（依存の一覧と、組んだ結果の訳を 1 つの並びにした物）、
+//   fields（分野ごとの、地図のファイルと差のファイルのパスと、観点ごとに切った並び views。INPUTS_VIEWS のパスのファイルの fields を、そのまま。形は cut-views の頭のコメント）、maps（分野ごとの地図を中身ごとまとめた束のファイルのパス INPUTS_MAPS。写して次の実行に渡すと、同じ分野の地図を作り直さない）。notes には、渡された地図のうち使われなかった物の訳（INPUTS_VIEWS のパスのファイルの notes）も足す。
+// differs の後ろには、分野の地図から来た違い（INPUTS_VIEWS のパスのファイルの differs。欠けの候補、作り過ぎの候補、世界の別のやり方。決め方は cut-views の頭のコメント）を足し、通しの番号を付ける。
+//   地図の結果を読む所を違いの 1 か所にし、違いを束ねる段が、比べの違いと同じく変更の方針に照らして束ねるため（issue #193）。
 // 受け取る物は、ほかに、変更の仕組み（INPUTS_NAMES）、言い直しの結果（INPUTS_RESTATED）、抜き書きの照合（INPUTS_CHECKED）、依存の一覧（INPUTS_DEPS の notes）。INPUTS_PAIRED は、組んだ結果の classes と notes。
 // INPUTS_PAIRED と INPUTS_RESTATED は、それを書いたスクリプトが返したファイルのパスである。下の返す物の全部は、実行の入力につれて育つので、ARTIFACTS_DIR/tally/tally.json に書き、
 //   パス（path）と、違いを束ねる AI のプロンプトに入れる differs だけを出力にする（訳は run-file.ts）。
@@ -13,7 +16,7 @@ import { readRunFile, writeRunFile } from "./run-file";
 
 type Row = { id: string; kind: string; name: string; version: string; layer: string; practice: string; found: boolean; basis: string; sources: { url: string }[] };
 type Member = { n: number; proposed: string; level: string };
-type Paired = { id: string; members: Member[]; rows: Row[]; missing: string };
+type Paired = { id: string; problem: string; members: Member[]; rows: Row[]; missing: string };
 type Item = { class: string; row: string; n: number; verdict: "same" | "differs" | "none" | "elsewhere"; challenge: string; why: string };
 function problem(got: Item[], member: Member, row: Row): string {
   const it = got[0];
@@ -61,9 +64,9 @@ if (valid.length === 0) fail(`no pair of a request line and a counterpart was co
 const mechanism = (n: number) => lines.find((l) => l.n === n)?.text ?? "";
 const against = ({ kind, name, version }: Row) => ({ kind, name, version });
 const differ = ({ n, level, class: id, found: r, challenge, why }: (typeof valid)[number]) => ({ n, mechanism: mechanism(n), level, class: id, against: against(r), layer: r.layer, challenge, why });
-const differs = valid
-  .filter((v) => v.verdict === "differs")
-  .map((v, i) => ({ id: `d${i + 1}`, ...differ(v), practice: v.found.practice, basis: v.found.basis, sources: v.found.sources.map((s) => s.url) }));
+const compared = valid.filter((v) => v.verdict === "differs").map((v) => ({ ...differ(v), practice: v.found.practice, basis: v.found.basis, sources: v.found.sources.map((s) => s.url) }));
+const views = readRunFile<{ fields: object[]; differs: object[]; notes: string[] }>(process.env.INPUTS_VIEWS || fail("INPUTS_VIEWS is not set."));
+const differs = [...compared, ...views.differs].map((d, i) => ({ id: `d${i + 1}`, ...d }));
 const elsewhere = valid
   .filter((v) => v.verdict === "elsewhere")
   .map((v) => {
@@ -76,13 +79,27 @@ const tally = (state: string) => states.filter(([, s]) => s.state === state).len
 const reasons = states.filter(([, s]) => s.state !== "kept").map(([excerpt, { state, why }]) => ({ excerpt, state, why }));
 const excerpts = { kept: tally("kept"), dropped: tally("dropped"), unchecked: tally("unchecked"), reasons };
 const unchecked = restated.accepted.filter((a) => a.unchecked.length > 0).map(({ n, unchecked }) => ({ n, problems: unchecked }));
-const notes: string[] = [...read("INPUTS_DEPS").notes, ...pairNotes];
+const notes: string[] = [...read("INPUTS_DEPS").notes, ...pairNotes, ...views.notes];
 type V = (typeof valid)[number];
 const by = (verdict: string, of: (v: V) => string, keys: string[]) => Object.fromEntries(keys.map((k) => [k, valid.filter((v) => v.verdict === verdict && of(v) === k).length]));
 const reason = (v: V) => (!v.means ? "no_means" : !v.found.found ? "not_found" : "untouched"); // 比べる物が無い訳: 手段が無い、相手が見つからない、相手がその問題に触れない
 const same = valid.filter((v) => v.verdict === "same").length;
 const none = valid.filter((v) => v.verdict === "none").length;
 const counts = { same, same_by: by("same", (v) => v.found.basis, ["web", "knowledge"]), none, none_by: by("none", reason, ["no_means", "not_found", "untouched"]) };
-const result = { purpose, purpose_read, differs, elsewhere, ...counts, missing: [...restated.missing, ...lost], invalid, unchecked, excerpts, notes };
+const maps = process.env.INPUTS_MAPS || fail("INPUTS_MAPS is not set.");
+const result = {
+  purpose,
+  purpose_read,
+  differs,
+  elsewhere,
+  ...counts,
+  missing: [...restated.missing, ...lost],
+  invalid,
+  unchecked,
+  excerpts,
+  notes,
+  fields: views.fields,
+  maps,
+};
 // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
 process.stdout.write(JSON.stringify({ path: writeRunFile("tally", "tally.json", result), differs }));

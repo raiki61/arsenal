@@ -12,7 +12,7 @@ mark-names:
   own_names: [retry_queue.ts]
   means_words: []
 restated__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-restated__run: { classes: [{ n: 1, problem: "How to build retry_queue.ts.", activity: "queueing", proposed: "", arises_from: 0, queries: ["retry_queue.ts"], deps: [] }] }
+restated__run: { classes: [{ n: 1, problem: "How to build retry_queue.ts.", activity: "queueing", field: "Queues", proposed: "", arises_from: 0, queries: ["retry_queue.ts"], deps: [] }] }
 leak__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 leak__run: { items: [{ n: 1, presupposes: false, why: "" }] }
 fixture:

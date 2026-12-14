@@ -181,7 +181,7 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
     case "round":
       return other(make("div", "round", `${it.node}: attempt ${it.attempt}`));
     case "iteration":
-      return other(make("div", "round", `${it.loop}: iteration ${it.n}`));
+      return other(make("div", "round", it.run === undefined ? `${it.loop}: iteration ${it.n}` : `${it.loop}: child run ${it.n} (${it.run})`));
     case "until":
       return other(
         make(

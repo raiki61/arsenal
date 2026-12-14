@@ -2,7 +2,7 @@
 run:
   viewpoint: system
   scope: "stub scope"
-  rows: [{ id: r1, name: "stub row" }]
+  rows: [{ id: r1, name: "stub row", outside: false }]
   items:
     - id: m1
       row: r1

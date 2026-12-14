@@ -45,6 +45,14 @@ test("足した、直した、消したワークフローの違いを check が�
   });
 });
 
+test("ほかのワークフローが workflow: で呼ぶワークフローには、入口を作らない", () => {
+  inRepo((root, put) => {
+    put("arsenal/weapons/outer.yaml", "name: outer\ndescription: Does outer.\nnodes:\n  - id: call\n    workflow: inner\n");
+    put("arsenal/weapons/inner.yaml", "name: inner\ndescription: Does inner.\nnodes: []\n");
+    expect(entrySkills(root, false)).toEqual(["skills/outer/SKILL.md"]);
+  });
+});
+
 test("description の無いワークフローは、作らずに止める", () => {
   inRepo((root, put) => {
     put("arsenal/weapons/a.yaml", "name: a\nnodes: []\n");

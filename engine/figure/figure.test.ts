@@ -86,6 +86,19 @@ test("段を箱に、depends_on を線にし、呼んだワークフローの段
   expect(links(figure)).toEqual(["(start) → collect", "(start) → side", "call/first → call/second", "call/second → last", "collect → call", "last → (returns)", "side → last"]);
 });
 
+test("fan_out の付いた呼び出しは、枠に、何ごとに動くかを持つ。fan_out をほかの段に書けば止める", async () => {
+  put("arsenal/weapons/outer.yaml", OUTER.replace("    workflow: inner\n", "    workflow: inner\n    fan_out: { items: $collect.output, as: item }\n"));
+  expect((await build(repo, "outer")).frames[0]).toMatchObject({ kind: "workflow", workflow: "inner", each: "$collect.output" });
+  put("arsenal/weapons/outer.yaml", OUTER.replace("    script: collect\n", "    script: collect\n    fan_out: { items: x }\n"));
+  await expect(build(repo, "outer")).rejects.toThrow("fan_out は、呼んだワークフローの段のほかは図にしていない");
+});
+
+test("呼んだワークフローの中の箱は、呼んだ先の記録に出る名前に枠の id を頭に付けた名前と、枠を持つ", async () => {
+  const work = (await build(repo, "outer")).boxes.find((b) => b.id === "call/second")?.work;
+  expect(work).toMatchObject({ exit: "call.second__run", loop: "call" });
+  expect(work?.nodes.map((n) => n.name)).toEqual(["call.second__assemble", "call.second__run"]);
+});
+
 test("箱は枠の中に、線の端は箱の縁に収まる", async () => {
   const figure = await build(repo, "outer");
   const frame = figure.frames[0];

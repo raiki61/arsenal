@@ -9,6 +9,7 @@ const row = (n: number, problem: string, over: object = {}) => ({
   where: `mechanism ${n}`,
   problem,
   activity: "work",
+  field: "field one",
   proposed: `means ${n}`,
   arises_from: 0,
   queries: [`q${n}`],
@@ -25,9 +26,9 @@ function run(accepted: object[], missing: object[] = []) {
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "group-classes.ts")], { env });
   if (child.exitCode !== 0) return { code: child.exitCode, out: null, stderr: child.stderr.toString() };
   const stdout = JSON.parse(child.stdout.toString());
-  expect(Object.keys(stdout)).toEqual(["search", "path"]); // 育つ classes を、出力に戻さない
-  const { search, path } = stdout;
-  return { code: 0, out: { search, path, ...JSON.parse(readFileSync(path, "utf8")) }, stderr: child.stderr.toString() };
+  expect(Object.keys(stdout)).toEqual(["search", "fields", "path"]); // 育つ classes を、出力に戻さない
+  const { search, fields, path } = stdout;
+  return { code: 0, out: { search, fields, path, ...JSON.parse(readFileSync(path, "utf8")) }, stderr: child.stderr.toString() };
 }
 
 test("同じ問題の行を 1 つの種類にし、探す役には手段を渡さず、依存は版と一緒に渡す", () => {
@@ -48,6 +49,12 @@ test("別の行の手段から生まれる問題の行は、その行の種類�
     { n: 2, where: "mechanism 2", proposed: "means 2", level: "origin", arises_from: 1, problem: "b" },
   ]);
   expect(out.classes[1].members).toEqual([{ n: 2, where: "mechanism 2", proposed: "means 2", level: "line", arises_from: 1 }]);
+});
+
+test("種類の分野は最初の行の分野で、分野は字が同じ物を 1 つにして種類の順に並べる", () => {
+  const { out } = run([row(1, "a"), row(2, "b", { field: "field two" }), row(3, "a", { field: "field two" }), row(4, "c")]);
+  expect(out.classes.map((c: { field: string }) => c.field)).toEqual(["field one", "field two", "field one"]);
+  expect(out.fields).toEqual(["field one", "field two"]);
 });
 
 test("言い直しで決まった行が 1 つも無ければ、行ごとの訳を付けて失敗する", () => {

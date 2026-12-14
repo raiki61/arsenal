@@ -15,14 +15,15 @@ const STATUSES = ["pending", "running", "paused", "completed", "failed", "cancel
 // rounds は、繰り返しの回ごとの、その回のノードの出力（loop_rounds。Archon の文書 reference/cli.md の workflow get）。nodes は、繰り返しの中のノードを、最後の回の物だけ持つ。
 export type Run = { workflow_name: string; status: (typeof STATUSES)[number]; inputs?: Record<string, unknown>; nodes: RunNode[]; rounds: Round[] };
 // output は、ノードの出力の全文と、記録の側で切れたか（Archon の印 outputTruncated）。出力の無いノードは持たない。
-export type RunNode = { nodeId: string; output?: { text: string; truncated?: true } };
-// 繰り返しの回 1 つ。path は、外の繰り返しから順の、繰り返しの id と、何回めか（1 から）。nodes は、その回に動いたノード（名前は <繰り返しの id>.<ノード>）。
+// children は、ほかのワークフローを fan_out で呼んだノードの、子の実行の ID（項目の順）。子の実行の無い項目（始まらなかった項目）があれば、辿れないので止める。実行の要約の nodes の fanOutOutcome の slots の child_run_id（Archon の文書 reference/cli.md の workflow get。欄の名前は検証 49）。それ以外のノードは持たない。
+export type RunNode = { nodeId: string; output?: { text: string; truncated?: true }; children?: string[] };
+// 繰り返しの回 1 つ。path は、外の繰り返しから順の、繰り返しの id と、何回めか（1 から）。nodes は、その回に動いたノード（名前は、外の繰り返しから順の <繰り返しの id> を . でつないだ後に <ノード>）。
 export type Round = { path: Loop[]; nodes: RunNode[] };
 export type Loop = { group: string; iteration: number };
 // 実行の記録の 1 行のうち、読む所。event は、AI のツール（プロバイダー）の出来事のうち、読む物（Event）。
-// step は、行のノードの名前。繰り返しの中のノードは、実行の要約と同じ <繰り返しの id>.<ノード> にそろえる（下の readRows）。
+// step は、行のノードの名前。繰り返しの中のノードは、実行の要約と同じ、外の繰り返しから順の <繰り返しの id>.<ノード> にそろえる（下の readRows）。
 // loop は、繰り返しの中の行の、外の繰り返しから順の、繰り返しと回（execution.invocation の loopPath。execution の無い行は、下の readRows が補う）。繰り返しの外の行は、空。
-// until は、繰り返しの抜ける条件（until_bash）を、その回の後に確かめた行の、繰り返しと回（exit_code に終了コード）。
+// until は、繰り返しの抜ける条件（until_bash）を、その回の後に確かめた行の、繰り返しと回（exit_code に終了コード）。group は、その繰り返しの id で、loop は、その外の繰り返しの回（下の readRows）。
 // fanOut は、fan-out の中の行（execution.invocation の fanOutPath が空でない）。
 // origin は、AI のノードの会話の始まり方（execution.binding.sessionOrigin。Archon の文書 reference/node-execution.md に書かれた 3 つ）。記録に無ければ省く。
 // type は、読む種類の行の種類。ほかの種類の行は other にする（比べる字を書き誤ると、型で分かる）。
@@ -67,7 +68,7 @@ const json = (text: string, what: string): unknown => {
 export function readRun(text: string): Run {
   const x = json(text, "workflow get");
   if (!isObj(x) || typeof x.workflow_name !== "string" || !among(STATUSES, x.status) || !Array.isArray(x.nodes)) throw changed("workflow get has no workflow_name, known status or nodes");
-  const nodes = x.nodes.map((n): RunNode => readNode(n, "nodeId", "outputTruncated", "a node of workflow get"));
+  const nodes = x.nodes.map((n): RunNode => ({ ...readNode(n, "nodeId", "outputTruncated", "a node of workflow get"), ...readChildren(n) }));
   const inputs = isObj(x.metadata) && isObj(x.metadata.inputs) ? x.metadata.inputs : undefined;
   return { workflow_name: x.workflow_name, status: x.status, ...(inputs === undefined ? {} : { inputs }), nodes, rounds: readRounds(x.loop_rounds) };
 }
@@ -75,6 +76,19 @@ export function readRun(text: string): Run {
 function readNode(n: unknown, id: string, truncated: string, what: string): RunNode {
   if (!isObj(n) || typeof n[id] !== "string" || (n.output !== undefined && typeof n.output !== "string")) throw changed(`${what} has no ${id}, or an output that is not text`);
   return { nodeId: n[id], ...(typeof n.output === "string" ? { output: { text: n.output, ...(n[truncated] === true ? { truncated: true as const } : {}) } } : {}) };
+}
+// ノードの fanOutOutcome の、子の実行の ID（RunNode の children）。fanOutOutcome の無いノードは、何も返さない
+function readChildren(n: unknown): Pick<RunNode, "children"> {
+  const fan = isObj(n) ? n.fanOutOutcome : undefined;
+  if (fan === undefined) return {};
+  if (!isObj(fan) || !Array.isArray(fan.slots)) throw changed("fanOutOutcome of a node of workflow get has no slots");
+  const slots = fan.slots.map((slot) => {
+    if (!isObj(slot) || !Number.isInteger(slot.index) || (slot.child_run_id !== undefined && typeof slot.child_run_id !== "string"))
+      throw changed("a slot of fanOutOutcome has no index, or a child_run_id that is not text");
+    if (slot.child_run_id === undefined) throw new Stop(`item ${slot.index} of a fan-out has no child run (outcome ${String(slot.outcome)}); the replay cannot follow it`);
+    return { index: slot.index as number, id: slot.child_run_id };
+  });
+  return { children: slots.sort((a, b) => a.index - b.index).map((slot) => slot.id) };
 }
 // 実行の要約の loop_rounds。繰り返しに入らなかった実行には無い（Archon の文書 reference/cli.md の workflow get）
 function readRounds(x: unknown): Round[] {
@@ -108,28 +122,46 @@ export function readRows(text: string): Row[] {
   if (rows[0]?.type !== "workflow_start") throw changed("workflow logs does not begin with workflow_start");
   return inLoops(rows);
 }
-// 繰り返しの中のノードの行の、名前と回をそろえる。名前は、node_start などと exec_output の行では <ノード> だけ、provider_event の行では <繰り返しの id>.<ノード> で、
-// 回は、execution を持つ行（node_start など）にだけある（検証 35）。execution の無い行は、同じノードの、前に回を持った行の回を使う（繰り返しの回は、順に 1 つずつ動く。Archon の文書 guides/loop-nodes.md）。
+// 繰り返しの中のノードの行の、名前と回をそろえる。名前は、node_start などと exec_output の行では <ノード> だけ、provider_event の行では、外の繰り返しから順の <繰り返しの id>.<ノード> で、
+// 回は、execution を持つ行（node_start など）にだけある（検証 35・47）。execution の無い行は、同じノードの、前に回を持った行の回を使う（繰り返しの回は、順に 1 つずつ動く。Archon の文書 guides/loop-nodes.md）。
 // 繰り返しの外で動いた行（loopPath が空）は、その名前の覚えを消す（繰り返しの外の同じ名前のノードを、繰り返しの物にしない）。
+// 抜ける条件の確かめの行は、step に、いちばん内の繰り返しの id しか無い。外の繰り返しの回は、その繰り返しをいちばん内に持つ行のうち、最後に回を持った行の回の道の、その繰り返しより外の所である（回の後に確かめるので、その回の行が前にある。外の繰り返しの並んで動くノードの行が間に入っても、取り違えない）。そういう行が前に無ければ、どの回の物か分からないので止める。
 function inLoops(rows: Read[]): Row[] {
   const seen = new Map<string, Loop[]>(); // ノードの名前（両方の形）ごとの、最後に回を持った行の回
-  const named = (loop: Loop[], step: string) => {
-    const group = loop.at(-1)?.group;
-    return group === undefined || step.startsWith(`${group}.`) ? step : `${group}.${step}`;
-  };
+  const last = new Map<string, Loop[]>(); // いちばん内の繰り返しの id ごとの、最後に回を持った行の、回の道
   return rows.map(({ loop, ...row }): Row => {
-    const { step } = row;
+    const { step, until } = row;
+    if (until !== undefined) return untilIn(row, until, last);
     if (step === undefined) return { ...row, loop: [] };
     if (loop !== undefined) {
-      const name = named(loop, step);
-      for (const key of [step, name])
-        if (loop.length > 0) seen.set(key, loop);
-        else seen.delete(key);
-      return { ...row, step: name, loop };
+      const inner = loop.at(-1);
+      if (inner !== undefined) last.set(inner.group, loop);
+      return { ...row, step: remember(seen, loop, step), loop };
     }
     const found = seen.get(step) ?? [];
     return { ...row, step: named(found, step), loop: found };
   });
+}
+// 回を持った行の名前（両方の形）に、その回を覚える（繰り返しの外で動いた行なら、覚えを消す）。返すのは、外の繰り返しから順の名前
+function remember(seen: Map<string, Loop[]>, loop: Loop[], step: string): string {
+  const name = named(loop, step);
+  for (const key of [step, name])
+    if (loop.length > 0) seen.set(key, loop);
+    else seen.delete(key);
+  return name;
+}
+// 回の道の繰り返しの、外の繰り返しから順の名前（記録に出る形）
+export const nameOf = (path: Loop[]) => path.map((l) => l.group).join(".");
+// 繰り返しの中のノードの、外の繰り返しから順の名前（loop は、その外の繰り返しの回の道）
+function named(loop: Loop[], step: string): string {
+  const prefix = nameOf(loop);
+  return prefix === "" || step.startsWith(`${prefix}.`) ? step : `${prefix}.${step}`;
+}
+// 抜ける条件の確かめの行に、外の繰り返しの回を付ける。last は、いちばん内の繰り返しごとの、前に回を持った行の回の道
+function untilIn(row: Omit<Read, "loop">, until: NonNullable<Row["until"]>, last: Map<string, Loop[]>): Row {
+  const path = last.get(until.group);
+  if (path === undefined) throw changed(`the until_bash line of loop ${until.group} follows no line inside that loop`);
+  return { ...row, until, loop: path.slice(0, -1) };
 }
 // 記録の 1 行
 function readRow(line: string): Read {

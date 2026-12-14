@@ -28,6 +28,7 @@ restated__run:
           n: 1,
           problem: "Messages must reach the receiver even when a send fails.",
           activity: "reliable delivery",
+          field: "Message delivery between services",
           proposed: "a retry queue",
           arises_from: 0,
           queries: ["reliable message delivery practice"],
@@ -37,6 +38,20 @@ restated__run:
   }
 leak__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 leak__run: { items: [{ n: 1, presupposes: false, why: "" }] }
+# 地図を作るワークフロー（map）は、別の実行なので差し替え、作った地図を分野と組にして返させる。分野ごとの繰り返し（fields）は、AI のノードと、ファイルを読み書きするスクリプトを差し替える。扱う分野と、この回の分野を決める所は実際に動かす。
+# 地図の控え（keep）は、このフォルダの maps.json（展開した先の、例の地図の上の位置の写し。workflow test は、使い捨てのプロジェクトの根でスクリプトを動かす）を指し、それが指す差（diff.json）から、行の組みが地図の上の位置を付ける（地図の上の位置の決め方は、スクリプトのテストが確かめる）。
+map: [{ field: "Message delivery between services", path: /work/map.json }]
+ours__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+ours__run:
+  viewpoint: system
+  rows: [{ id: r1, name: "stub row", outside: false }]
+  items: [{ id: o1, row: r1, name: "retry queue", how: "stub how", evidence: [{ where: "mechanism 1", quote: "Builds a retry queue.", kind: builds_own }] }]
+  unstated: []
+settle: { path: /work/ours.json }
+match__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+match__run: { pairs: [{ held: o1, base: m1, why: "stub" }], alone: [], unpaired: [{ base: m2, searched: ["dead letter"] }] }
+diff: { path: .archon/workflows/arsenal/compare-world/fixtures/diff.json, unstated: [], lacking: [], ours_only: [], placed: [], maker: [], removed: [], invalid: [] }
+keep: { path: .archon/workflows/arsenal/compare-world/fixtures/maps.json, done: true, round: 1 }
 search__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 search__run:
   classes:
@@ -57,10 +72,37 @@ axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_s
 fixture:
   expect: completed
   reached:
-    [collect, pick-change, pick-purpose, outline__run, list-deps, mark-names, restated__run, leak__run, check, group, search__run, recheck, pair, compare__run, tally, axes__run, axes__followup, fold]
+    [
+      collect,
+      pick-change,
+      pick-purpose,
+      outline__run,
+      list-deps,
+      mark-names,
+      restated__run,
+      leak__run,
+      check,
+      group,
+      pick-field,
+      need,
+      map,
+      ours__run,
+      match__run,
+      keep,
+      search__run,
+      recheck,
+      pair,
+      compare__run,
+      views,
+      tally,
+      axes__run,
+      axes__followup,
+      fold,
+    ]
   resolved-text-contains:
     outline__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
     search__run: "## 抜き書きの数の上限\n"
-    compare__run: "Builds a retry queue. Premise: Needed because the sender drops messages."
+    compare__run: '"world_column":"product"'
+    match__run: "## 基準にする断面（世界の断面）\n/work/map.json"
     axes__run: "## 変更の方針\nDelivery is made reliable in the sender, not in the transport.\n\n## 違い\n"
 exec-code: true

@@ -1,53 +1,42 @@
-# 分野の 1 文と観点の名前が、見出しを付けて探す役の入力に入り、探す役の候補が、分野と観点と一緒に地図を作る役の入力に入り、地図を組む段と、結果をまとめる段を通って完了する。
-# こちらの物を渡さないので、こちらの断面と差の段は飛ばされ、結果をまとめる段は差を空で受けて動く。地図を組む段は、網に出て抜き書きを取り直すので差し替える。組み方とページの中身は、スクリプトのテストが確かめる。結果をまとめる段も、地図のファイルが無いので差し替える。
-limits: { count: 3, chars: 10 }
+# 分野の 1 文と観点の名前が、見出しを付けて見立てる役と探す役の入力に入り、探す役の候補が、分野と観点と一緒に地図を作る役の入力に入り、地図を組む段、狙って探す段、崩しにかける繰り返しを通って、できた地図を分野と組にして返す。
+# 地図を組む段と足す段と当てる段は、網に出て抜き書きを取り直すので差し替える。組み方とページの中身は、スクリプトのテストが確かめる。抜き書きの上限を出す段と、返す物を決める段は実際に動かす。
+# 繰り返しは 1 回で抜ける（Archon の workflow test は until_bash を動かさない）。
 guess__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 guess__run: { viewpoint: system, items: [{ name: "stub guessed item", row: "stub row", side: opposite }] }
 scout__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 scout__run: { candidates: [{ url: "https://example.org/doc", query: "stub query", about: "stub page" }] }
 draw__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-draw__run:
-  viewpoint: engineer-work
-  scope: "stub scope"
-  rows: [{ id: r1, name: "stub step" }]
-  items:
-    - id: m1
-      row: r1
-      name: "stub task"
-      phase: pre_release
-      condition: ""
-      excerpts: [{ id: x1, url: "https://example.org/doc", excerpt: "stub excerpt of twenty characters or more", kind: feature, owner: "stub", published: "2026" }]
-  links: []
-place: &map
+draw__run: { viewpoint: system, scope: "stub scope", rows: [{ id: r1, name: "stub row", outside: false }], items: [], links: [] }
+place: &field_map
   path: /work/map.json
   field: "stub field"
-  viewpoint: engineer-work
-  made: "2026-12-13"
+  viewpoint: system
+  made: "2026-12-15"
   scope: "stub scope"
-  rows: [{ id: r1, name: "stub step" }]
+  rows: [{ id: r1, name: "stub row", outside: false }]
   items: []
+  links: []
   dropped: []
   unchecked: 0
-  links: []
   grid: []
   sources: { candidates: 1, searched: 0, remembered: 0 }
   trail: []
-gaps: { rows: [], empty: [{ row: r1, name: "stub row", column: own }], guessed: [] }
+gaps: { rows: [], empty: [{ row: r1, name: "stub row", column: own }], phases: [pre_release], guessed: [] }
 hunt__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 hunt__run: { items: [], candidates: [], misses: [{ target: "stub row own", queries: ["stub hunt query"] }] }
-more: *map
-pick: { path: /work/map.json, items: [{ id: m1, name: "stub part", row: "stub row", condition: "" }] }
+more: *field_map
+pick: { path: /work/map.json, items: [] }
 challenge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-challenge__run: { challenges: [{ item: m1, outcome: held, name: "", part: { name: "", condition: "", excerpts: [] }, drop: [], queries: ["stub query"] }], candidates: [] }
-apply: { path: /work/map.json, done: true, collapsed: 0, round: 1, invalid: [] }
-result: { map: *map, diff: {} }
+challenge__run: { challenges: [], candidates: [] }
+apply: { path: /work/refuted.json, done: true, collapsed: 0, round: 1, invalid: [] }
 fixture:
   expect: completed
-  inputs: { field: "stub field", viewpoint: engineer-work }
-  reached: [limits, guess__run, scout__assemble, scout__run, draw__assemble, draw__run, place, gaps, hunt__run, more, pick, challenge__run, apply, result]
+  inputs: { field: "stub field", viewpoint: system }
+  reached: [limits, guess__run, scout__run, draw__run, place, gaps, hunt__run, more, pick, challenge__run, apply, model]
   resolved-text-contains:
-    scout__run: "## 観点\nengineer-work\n\n## 知識だけで見立てた項目（確かめていない）\n"
-    guess__run: "## 分野\nstub field\n\n## 観点\nengineer-work"
+    guess__run: "## 分野\nstub field\n\n## 観点\nsystem"
+    scout__run: "## 観点\nsystem\n\n## 知識だけで見立てた項目（確かめていない）\n"
+    draw__run: "## 抜き書きの数の上限\n"
     hunt__run: "## 項目の無い行と区分\n"
     challenge__run: "## 製品が作っているとされた項目\n"
-    draw__run: "## 抜き書きの数の上限\n3\n\n## 抜き書きの字数の下限\n10"
+exec-code: true

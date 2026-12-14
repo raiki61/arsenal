@@ -13,6 +13,8 @@ export type Item = { id: string; row: string; name: string; phase: string; condi
 export type Link = { id: string; from: string; to: string; relation: string; excerpts: Excerpt[] };
 // つながりの抜き書きは、項目と別の種類として取り直す。項目の id と重ならないように、頭に ~ を付ける。
 export const linkGroup = (l: Link) => ({ id: `~${l.id}`, excerpts: l.excerpts });
+// 項目の時期（phase）のうち、決まった時期を言う物（どの時期でもの any は入れない）。
+export const PHASES = ["development", "pre_release", "production", "improvement"];
 export type Column = "product" | "parts" | "own" | "unplaced";
 const COLUMNS: Column[] = ["product", "parts", "own", "unplaced"];
 const BY_KIND: [Kind, Column][] = [

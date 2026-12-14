@@ -16,8 +16,15 @@ const r = (id: string, found = true) => ({
   sources: [{ url: `https://e.example.org/${id}` }],
 });
 const paired = [
-  { id: "c1", members: [{ n: 1, proposed: "a queue", level: "line" }], rows: [r("R1"), r("R2", false), r("R3")], missing: "" },
-  { id: "c2", members: [{ n: 2, proposed: "x", level: "line" }], rows: [], missing: "the searcher returned nothing for this class" },
+  {
+    id: "c1",
+    problem: "p1",
+    members: [{ n: 1, proposed: "a queue", level: "line" }],
+    rows: [r("R1"), r("R2", false), r("R3")],
+    missing: "",
+    map: { field: "f1", map: "/m.json", placed: [], nearby: [] },
+  },
+  { id: "c2", problem: "p2", members: [{ n: 2, proposed: "x", level: "line" }], rows: [], missing: "the searcher returned nothing for this class", map: { field: "f1", failed: "boom" } },
 ];
 const item = (row: string, verdict: string, challenge = "") => ({ class: "c1", row, n: 1, verdict, challenge, why: "w" });
 const names = { lines: [1, 2].map((n) => ({ n, text: `mechanism text ${n}` })), purpose: "p" };
@@ -29,11 +36,28 @@ const restated = {
   ],
 };
 const checked = { status: { "c1/x1": { state: "kept", why: "" }, "c1/x2": { state: "dropped", why: "the fetch answered 404" }, "c1/x3": { state: "unchecked", why: "over the cap of 6 excerpts" } } };
+// 分野の地図から来た物（形は cut-views の頭のコメント）: 分野ごとの並びと、違いの形にした欠けの候補
+const FIELD = { field: "f1", map: "/m.json", diff: "/d.json", views: { system: [], phase: [] } };
+const GAP = {
+  n: 0,
+  mechanism: "",
+  level: "line",
+  class: "",
+  field: "f1",
+  against: { kind: "product", name: "w1", version: "" },
+  layer: "architecture",
+  challenge: "c",
+  why: "w",
+  practice: "p",
+  basis: "web",
+  sources: [],
+};
 // 組んだ結果と言い直しの結果はファイルで受け取り、結果の全部はファイルに書いて、path と differs を返す。out は、path のファイルの中身。
 function run(items: object[], pairs: object[] = paired) {
   const dir = mkdtempSync(join(tmpdir(), "tally-world-"));
   writeFileSync(join(dir, "paired.json"), JSON.stringify({ classes: pairs, notes: ["b"] }));
   writeFileSync(join(dir, "restated.json"), JSON.stringify(restated));
+  writeFileSync(join(dir, "views.json"), JSON.stringify({ fields: [FIELD], differs: [GAP], notes: ["unused map"] }));
   const env = {
     PATH: process.env.PATH ?? "",
     ARTIFACTS_DIR: dir,
@@ -41,6 +65,8 @@ function run(items: object[], pairs: object[] = paired) {
     INPUTS_COMPARED: JSON.stringify({ items }),
     INPUTS_NAMES: JSON.stringify(names),
     INPUTS_RESTATED: join(dir, "restated.json"),
+    INPUTS_MAPS: "/maps.json",
+    INPUTS_VIEWS: join(dir, "views.json"),
     INPUTS_CHECKED: JSON.stringify(checked),
     INPUTS_DEPS: JSON.stringify({ deps: [], notes: ["a"] }),
   };
@@ -71,6 +97,8 @@ test("違う組を、仕組み、相手、世の中の解き方、選ばない�
       basis: "web",
       sources: ["https://e.example.org/R1"],
     },
+    // 分野の地図から来た違いは、比べた組の違いの後ろに、通しの番号で並ぶ
+    { id: "d2", ...GAP },
   ]);
   expect(out.elsewhere).toEqual([]);
   expect([out.same, out.none]).toEqual([1, 1]);
@@ -89,7 +117,9 @@ test("違う組を、仕組み、相手、世の中の解き方、選ばない�
       { excerpt: "c1/x3", state: "unchecked", why: "over the cap of 6 excerpts" },
     ],
   });
-  expect(out.notes).toEqual(["a", "b"]);
+  expect(out.notes).toEqual(["a", "b", "unused map"]);
+  // 分野ごとの並びは、受け取った物をそのまま返し、地図の控えのパスを、次の実行に渡せるように返す。
+  expect([out.fields, out.maps]).toEqual([[FIELD], "/maps.json"]);
   expect([out.purpose, out.purpose_read]).toEqual(["p", false]);
 });
 
@@ -99,7 +129,7 @@ test("答えの無い組、2 つある組、当てはまらない判定、短い
     ["R1", "differs without a challenge of 20 characters"],
     ["R3", "no entry"],
   ]);
-  expect([short.differs, short.none]).toEqual([[], 1]);
+  expect([short.differs.map((d: { id: string }) => d.id), short.none]).toEqual([["d1"], 1]);
   const twice = run([item("R1", "same"), item("R2", "same"), item("R3", "same"), item("R3", "same")]).out;
   expect(twice.invalid.map((i: { row: string; why: string }) => [i.row, i.why])).toEqual([
     ["R2", "verdict same does not fit (none when the line has no means or the row found nothing)"],
@@ -116,7 +146,7 @@ test("別の行の手段から生まれる問題の行（origin）は、見つ�
     { n: 1, proposed: "a queue", level: "line" },
     { n: 2, proposed: "tests for it", level: "origin" },
   ];
-  const out = run([item("R1", "none"), { ...item("R1", "none"), n: 2 }], [{ id: "c1", members, rows: [r("R1")], missing: "" }]).out;
+  const out = run([item("R1", "none"), { ...item("R1", "none"), n: 2 }], [{ id: "c1", members, rows: [r("R1")], missing: "", map: { field: "f1" } }]).out;
   expect(out.invalid).toEqual([{ class: "c1", row: "R1", n: 1, why: "verdict none does not fit (the line has means and the row found something)" }]);
   expect(out.none).toBe(1);
   expect(out.none_by).toEqual({ no_means: 0, not_found: 0, untouched: 1 });
@@ -125,7 +155,7 @@ test("別の行の手段から生まれる問題の行（origin）は、見つ�
 test("別の部品の仕事を受け持つ相手の組（elsewhere）は、違うにも同じにも数えずに訳と一緒に返し、何も見つけていない行には許さない", () => {
   const out = run([item("R1", "elsewhere"), item("R2", "elsewhere"), item("R3", "differs", "The request does X; nR3 does Y. Choose Y unless Z.")]).out;
   expect(out.elsewhere).toEqual([{ n: 1, mechanism: "mechanism text 1", level: "line", class: "c1", against: { kind: "product", name: "nR1", version: "" }, layer: "architecture", why: "w" }]);
-  expect(out.differs.map((d: { id: string }) => d.id)).toEqual(["d1"]);
+  expect(out.differs.map((d: { id: string }) => d.id)).toEqual(["d1", "d2"]);
   expect(out.invalid).toEqual([{ class: "c1", row: "R2", n: 1, why: "verdict elsewhere does not fit (none when the line has no means or the row found nothing)" }]);
   expect([out.same, out.none]).toEqual([0, 0]);
   const blank = run([{ ...item("R1", "elsewhere"), why: " " }, item("R2", "none"), item("R3", "same")]).out;
