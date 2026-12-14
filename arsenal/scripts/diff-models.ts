@@ -2,9 +2,9 @@
 // 対応を付ける役の答え（INPUTS_MATCHED の pairs と alone。base は世界の項目、held はこちらの項目）から、字と値で決める。
 // 差の種類（オーナーの判断、issue #168）:
 //   lacking: 世界の項目で、どのこちらの項目とも対応の無い物。読み方（reading）は世界の区分で決める。searched に、こちらの断面で探した語と、当たりの数を付ける。product は install_a_tool（道具を入れれば済む）、parts と own は gap（本当の欠けの候補）、unplaced は shown（見せるだけ）。
-//   ours_only: こちらの項目で、対応の無い物。こちらの項目の根拠の字（quotes）を付ける。searched に、世界の断面で代わりを探した語と、当たりの数を付ける。要るかは決めず、世界の代わりのやり方（あれば、その項目と抜き書き）、成り立つ条件、決め手の確かめ方を添えた問いにする。
+//   ours_only: こちらの項目で、対応の無い物。こちらの項目の根拠がどの一節かファイルにあったか（wheres）を付ける。searched に、世界の断面で代わりを探した語と、当たりの数を付ける。要るかは決めず、世界の代わりのやり方（あれば、その項目と抜き書き）、成り立つ条件、決め手の確かめ方を添えた問いにする。
 //   maker: 対応のある組で、作り手の区分が違う物。世界が product で、こちらが own なら、reading を builds_what_a_product_offers（作り過ぎの候補）にする。どちらかが unplaced の組は、比べられないので入れない。
-//   placed: 対応のある組の全部。こちらの項目が、世界の断面のどの項目と、どの行と区分に置かれたか（こちらの項目の根拠の字と、両方の区分を付ける）。区分の違う組を読むのは maker で、placed は読まずに置き場だけを並べる。
+//   placed: 対応のある組の全部。こちらの項目が、世界の断面のどの項目と、どの行と区分に置かれたか（こちらの項目の根拠がどの一節かファイルにあったか wheres と、両方の区分を付ける）。区分の違う組を読むのは maker で、placed は読まずに地図の上の位置だけを並べる。
 //   removed: 世界のつながり（A があると B の問題が無くなる）で、こちらが B に当たる項目を持ち、A に当たる項目を持たない物。世界は A で、こちらの B の問題を消している。
 // 答えの形に合わない物は、直さずに invalid に訳を付けて返す（無い id、対応も問いも無いこちらの項目、対応があるのに問いのある項目、無い抜き書きの指し先、探した語の無い世界の項目、世界の断面に無い項目を指すつながり）。
 // 返す物: path（差の全部を書いたファイル）と、同じ物（unstated、lacking、ours_only、placed、maker、removed、invalid）。
@@ -13,7 +13,7 @@ import { readRunFile, writeRunFile } from "./run-file";
 type Excerpt = { id: string; url: string; excerpt: string };
 type WorldItem = { id: string; row: string; name: string; column: string; condition: string; excerpts: Excerpt[] };
 type World = { rows: { id: string; name: string }[]; items: WorldItem[]; links: { id: string; from: string; to: string; relation: string; excerpts: Excerpt[] }[] };
-type OursItem = { id: string; row: string; name: string; how: string; column: string; evidence?: { quote: string }[] };
+type OursItem = { id: string; row: string; name: string; how: string; column: string; evidence?: { where: string; quote: string }[] };
 type Ours = { rows: { id: string; name: string }[]; items: OursItem[]; unstated: { assumption: string; why: string }[] };
 type Matched = {
   pairs: { held: string; base: string; why: string }[];
@@ -28,7 +28,7 @@ function fail(why: string): never {
 const READ_LACK: Record<string, string> = { product: "install_a_tool", parts: "gap", own: "gap", unplaced: "shown" };
 type Ctx = { w: Map<string, WorldItem>; o: Map<string, OursItem>; invalid: { id: string; why: string }[] };
 const readMaker = (ours: string, world: string) => (world === "product" && ours === "own" ? "builds_what_a_product_offers" : "made_by_another");
-const quotes = (o: OursItem) => (o.evidence ?? []).map((e) => e.quote);
+const wheres = (o: OursItem) => [...new Set((o.evidence ?? []).map((e) => e.where))];
 const rowName = (rows: { id: string; name: string }[], id: string) => rows.find((r) => r.id === id)?.name ?? id;
 // 無い id を指す組は、訳を付けて invalid に入れ、残りを返す。
 function validPairs(ctx: Ctx, matched: Matched) {
@@ -66,7 +66,7 @@ function questions(ctx: Ctx, ours: Ours, matched: Matched, paired: Set<string>) 
     out.push({
       ours: item.id,
       name: item.name,
-      quotes: quotes(item),
+      wheres: wheres(item),
       row: rowName(ours.rows, item.row),
       how: item.how,
       alternative,
@@ -96,7 +96,7 @@ export function diff(world: World, ours: Ours, matched: Matched) {
   for (const i of ours.items) if (!paired.has(i.id) && !asked.has(i.id)) ctx.invalid.push({ id: i.id, why: "an item of our cut is in no pair and has no question" });
   const placed = pairs.map(({ held, base }) => {
     const [o, w] = [ctx.o.get(held) as OursItem, ctx.w.get(base) as WorldItem];
-    return { ours: o.id, name: o.name, quotes: quotes(o), world: w.id, world_name: w.name, row: rowName(world.rows, w.row), ours_column: o.column, world_column: w.column };
+    return { ours: o.id, name: o.name, wheres: wheres(o), world: w.id, world_name: w.name, row: rowName(world.rows, w.row), ours_column: o.column, world_column: w.column };
   });
   const maker = placed
     .filter((m) => m.ours_column !== m.world_column && m.ours_column !== "unplaced" && m.world_column !== "unplaced")

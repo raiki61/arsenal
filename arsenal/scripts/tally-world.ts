@@ -2,7 +2,8 @@
 // 返す物: purpose と purpose_read（INPUTS_NAMES の目的と、目的の文書が渡されたか。INPUTS_PURPOSE の目的の文書のパスで決める）、differs（違う組の全部。d1 からの番号、どの仕組みか、相手、層、世の中の解き方、選ばない訳の問い、出どころ）、
 //   elsewhere（世の中のやり方が、変更の仕組みとは別の仕事のやり方を書くとして比べなかった組。differs と同じ欄から、選ばない訳の問いと、世の中の解き方と出どころを除いた物）、same と none の数、same_by（same の、出どころで確かめた web と、知識だけの knowledge の数）、none_by（none の訳ごとの数）、missing（言い直しで落ちた行と、探す役が答えなかった種類の行）、invalid（確かめに合わない組と訳）、
 //   unchecked（軽い問題が残ったまま比べた言い直しの行）、excerpts（抜き書きの状態ごとの数と、残らなかった抜き書きの訳）、notes（依存の一覧と、組んだ結果の訳を 1 つの並びにした物）、
-//   where（種類ごとの、分野の地図の上の置き場と、隣にあって変更に無い物。組んだ結果の map を、そのまま並べた物。決め方は pair-rows の頭のコメント）。
+//   where（種類ごとの、分野の地図の上の位置と、変更にだけある物と、隣にあって変更に無い物。組んだ結果の map を、そのまま並べた物。決め方は pair-rows の頭のコメント）、
+//   fields（分野ごとの、地図のファイルのパスと、差の全部〔書かれていなかった前提、世界にだけある物、こちらにだけある物、作り手の違い、世界のつながりが消す問題、形に合わない物〕。INPUTS_MAPS のパスのファイルの控えから読む。形は diff-models の頭のコメント）。
 // 受け取る物は、ほかに、変更の仕組み（INPUTS_NAMES）、言い直しの結果（INPUTS_RESTATED）、抜き書きの照合（INPUTS_CHECKED）、依存の一覧（INPUTS_DEPS の notes）。INPUTS_PAIRED は、組んだ結果の classes と notes。
 // INPUTS_PAIRED と INPUTS_RESTATED は、それを書いたスクリプトが返したファイルのパスである。下の返す物の全部は、実行の入力につれて育つので、ARTIFACTS_DIR/tally/tally.json に書き、
 //   パス（path）と、違いを束ねる AI のプロンプトに入れる differs だけを出力にする（訳は run-file.ts）。
@@ -85,6 +86,11 @@ const same = valid.filter((v) => v.verdict === "same").length;
 const none = valid.filter((v) => v.verdict === "none").length;
 const counts = { same, same_by: by("same", (v) => v.found.basis, ["web", "knowledge"]), none, none_by: by("none", reason, ["no_means", "not_found", "untouched"]) };
 const where = paired.map((c) => ({ class: c.id, problem: c.problem, ...c.map }));
-const result = { purpose, purpose_read, differs, elsewhere, ...counts, missing: [...restated.missing, ...lost], invalid, unchecked, excerpts, notes, where };
+const kept: { field: string; map: string; diff: string }[] = readRunFile<{ maps: typeof kept }>(process.env.INPUTS_MAPS || fail("INPUTS_MAPS is not set.")).maps;
+const fields = kept.map(({ field, map, diff }) => {
+  const { path: _, ...rest } = readRunFile<{ path?: string }>(diff);
+  return { field, map, diff: rest };
+});
+const result = { purpose, purpose_read, differs, elsewhere, ...counts, missing: [...restated.missing, ...lost], invalid, unchecked, excerpts, notes, where, fields };
 // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
 process.stdout.write(JSON.stringify({ path: writeRunFile("tally", "tally.json", result), differs }));

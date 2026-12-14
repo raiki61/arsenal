@@ -57,8 +57,9 @@ nodes:
                 items:
                   type: object
                   properties:
-                    where: { type: string, description: "subject when copied from the text given; otherwise the path of the file, relative to the repository root." }
-                    quote: { type: string, description: "The text copied word for word, on one line of the file or of the subject." }
+                    where:
+                      { type: string, description: "The label (where) of the passage of what is given that the quote is copied from; otherwise the path of the file, relative to the repository root." }
+                    quote: { type: string, description: "The text copied word for word, from one passage of what is given or one line of the file." }
                     kind:
                       type: string
                       enum: [uses_product, assembles_parts, builds_own, unsaid]

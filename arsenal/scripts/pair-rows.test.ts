@@ -72,17 +72,17 @@ const lines = [
   { n: 1, where: "mechanism 1", text: "queues the messages and retries them" },
   { n: 2, where: "mechanism 2", text: "logs every retry" },
 ];
-const placed = (quotes: string[], world: string, row: string) => ({ quotes, world, world_name: `w ${world}`, row, ours_column: "own", world_column: "product" });
+const placed = (wheres: string[], world: string, row: string) => ({ wheres, world, world_name: `w ${world}`, row, ours_column: "own", world_column: "product" });
 const lacking = (world: string, row: string) => ({ world, name: `w ${world}`, row, column: "parts", reading: "gap", searched: [] });
 
-test("置き場とこちらにだけある物は、根拠の字が種類の仕組みの字に在る物だけで、隣の無い物は、置き場と同じ行の物だけにする", () => {
+test("置き場とこちらにだけある物は、根拠の一節の名が種類の仕組みの行の where と同じ物だけで、隣の無い物は、置き場と同じ行の物だけにする", () => {
   const result = { field: "f1", map: "/maps/f1.json", diff: "/maps/d1.json" };
   const diff = {
-    placed: [placed(["queues  the messages"], "a", "the field"), placed(["something else"], "b", "the field"), placed(["logs every retry"], "c", "below")],
+    placed: [placed(["mechanism 1", "docs/a.md"], "a", "the field"), placed(["mechanism 9"], "b", "the field"), placed(["mechanism 2"], "c", "below")],
     lacking: [lacking("d", "the field"), lacking("e", "above")],
     ours_only: [
-      { ours: "o9", name: "only ours", quotes: ["retries them"], row: "our row", alternative: { world: "f", name: "w f" } },
-      { ours: "o8", name: "other", quotes: ["logs every"], row: "our row", alternative: null },
+      { ours: "o9", name: "only ours", wheres: ["mechanism 1"], row: "our row", alternative: { world: "f", name: "w f" } },
+      { ours: "o8", name: "other", wheres: ["mechanism 2"], row: "our row", alternative: null },
     ],
   };
   const read = (path: string) => (path === "/maps/d1.json" ? diff : expect.unreachable());

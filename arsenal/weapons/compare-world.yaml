@@ -27,7 +27,7 @@
 #   - 訳: 目的は、比べる前に、世の中の構造（その分野は普通どう作るか、上と下にどの領域があり、どこまでを製品が作り、どこから使う側に任されるか）を観点で切ったモデルにし、変更をその上に置いて、足りない所と違う所を見る事である。
 #     仕組みごとの点の比べだけでは、構造の上の位置と、変更に無い隣の物が出ない（検証 43 で、地図にだけ出た、変更に無い物 29 件）。この目的は、困った事実の有無で外す物ではない。
 #   - 形: 言い直しの段が、問題の種類ごとに分野の文を書き、種類を分野で束ねる（group-classes）。分野ごとに、地図の段を 1 回ずつ回し（fields の繰り返し）、変更の仕組みを、その地図の上に置く（地図の差の、対応のある組）。
-#     置いた所の区分と、同じ行にあって変更に無い物を、種類に付ける（pair-rows）。比べる役は、置いた所の区分に合わせて選ばない訳を問い（比べるステップが並べる知識の、分野の地図の上の置き場の項）、結果の tally.where に、種類ごとの置き場と足りない物が並ぶ。
+#     置いた所の区分と、同じ行にあって変更に無い物を、種類に付ける（pair-rows）。比べる役は、置いた所の区分に合わせて選ばない訳を問い（比べるステップが並べる知識の、分野の地図の上の位置の項）、結果の tally.where に、種類ごとの地図の上の位置と足りない物が並ぶ。
 #   - 分野ごとに地図を作る訳: 変更の問題の種類は、1 つの分野に収まらない（検証 43 では、8 つの種類のうち、1 枚の地図の分野に入ったのは 3 つ）。
 #   - 選ばなかった案: 1 枚の地図を前に置く（上の訳）。地図の差の、こちらにだけある物を、深く比べる入口にする（検証 43 では、こちらにだけある物は、どれもこのワークフローがすでに比べた仕組みだった）。
 #     地図を別のワークフローに残して、分野ごとに呼ぶ（地図だけを使う事が無かったので、入口を 1 つにした。オーナーの判断）。地図の段を、取り込む部品にして、分野ごとに広げる（include: と fan_out: の組は、Archon の workflow test で確かめられない。Archon の文書 reference/cli.md）。
@@ -284,7 +284,7 @@ nodes:
   - id: fields
     # 分野ごとに、分野の地図を組み、変更の仕組みをその上に置く（組み合わせ方と訳は、頭の issue #193 の項。地図の段の訳は、頭の「分野の地図の段」）。
     # 分野の数は実行まで分からないので、分野ごとの段を並べず、繰り返しの 1 回で 1 つの分野を作る（開発ルールの「ワークフローのステップを、実行中に増やさない」）。
-    # 回数の上限の 8 は、検証 43 の変更（問題の種類が 8 つ）で、種類が全部別の分野に分かれても届く数にした。上限に届いて作らなかった分野の種類は、置き場の代わりに訳が付く（pair-rows の頭のコメント）。
+    # 回数の上限の 8 は、検証 43 の変更（問題の種類が 8 つ）で、種類が全部別の分野に分かれても届く数にした。上限に届いて作らなかった分野の種類は、地図の上の位置の代わりに訳が付く（pair-rows の頭のコメント）。
     depends_on: [group, mark-names, limits]
     loop_group:
       max_iterations: 8
@@ -616,11 +616,7 @@ nodes:
           output_format:
             type: object
             properties:
-              path:
-                {
-                  type: string,
-                  description: "Absolute path of the JSON file that holds maps: per field, the paths of the map and of the difference, and the assumptions it needed that are not written.",
-                }
+              path: { type: string, description: "Absolute path of the JSON file that holds maps: per field, the paths of the map and of the difference." }
               done: { type: boolean }
               round: { type: integer }
             required: [path, done, round]
@@ -698,7 +694,7 @@ nodes:
   - id: tally
     script: tally-world
     runtime: bun
-    depends_on: [pick-purpose, mark-names, list-deps, restate, recheck, pair, compare]
+    depends_on: [pick-purpose, mark-names, list-deps, restate, recheck, pair, compare, fields]
     with:
       purpose: $pick-purpose.output.path
       paired: $pair.output.path
@@ -707,6 +703,7 @@ nodes:
       restated: $restate.output.path
       checked: $recheck.output
       deps: $list-deps.output
+      maps: $fields.output.path
     # 結果の全部は、ファイルに書いてパス（path）で渡す（訳は arsenal/scripts/run-file.ts）。出力に残す differs は、違いを束ねる AI のプロンプトに入れる。全部の形は、fold の tally の欄にある。
     output_format:
       type: object
@@ -852,8 +849,16 @@ nodes:
             where:
               type: array
               description: >-
-                Every class on the map of its field: the field, the path of the map file, where the change's mechanisms sit on it (placed: the mechanism n, the world item, its row, and the world's and the change's columns)
+                Every class on the map of its field: the field, the path of the map file, where the change's mechanisms sit on it (placed: the mechanism n, the world item, its row, and the world's and the change's columns), the mechanisms with no world item to sit on (alone, with the world's other way when there is one)
                 and the world items in the same rows that the change does not have (nearby, with the column and the reading); failed with the reason when the map of the field did not come back.
               items: { type: object, properties: { class: { type: string }, problem: { type: string }, field: { type: string } }, required: [class, problem, field] }
-          required: [purpose, purpose_read, differs, elsewhere, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes, where]
+            fields:
+              type: array
+              description: >-
+                Every field mapped: the path of the map file and the whole difference between the world's cut and the cut built from the change's mechanisms:
+                the assumptions it needed that are not written (unstated, returned as questions), the world items the change lacks (lacking, with who builds them and the words looked for),
+                what only the change has (ours_only, a question with the world's other way, when it holds and how to check), where each item sits (placed), pairs by another maker (maker),
+                world items that make a problem of the change go away (removed), and entries that did not fit the checks (invalid).
+              items: { type: object, properties: { field: { type: string }, map: { type: string }, diff: { type: object } }, required: [field, map, diff] }
+          required: [purpose, purpose_read, differs, elsewhere, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes, where, fields]
       required: [stance, lacking, unjudged, omittable, misjudged, unbundled, tally]

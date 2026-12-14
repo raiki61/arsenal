@@ -1,9 +1,12 @@
-# ステップ「問題の種類に言い直す」。仕組みの行ごとに、依頼が選んだ手段と対象の名前を外した問題の種類、検索語、関わる依存を返す。
+# ステップ「問題の種類に言い直す」。仕組みの行ごとに、依頼が選んだ手段と対象の名前を外した問題の種類、作業の名、作業が属する分野、検索語、関わる依存を返す。
 # ツールを渡さない。対象から離し、仕組みから作業の種類へ 1 段上がらせるため。外へ出る検索語を書く役が、対象の中身を読めないようにするためでもある（方式設計書の「実行時の設定」）。
 name: step-world-restate
-description: One step that restates each request line as a problem class without the means the request chose or the target's names, with search queries and the dependencies that bear on it. No tools.
+description: One step that restates each request line as a problem class without the means the request chose or the target's names, with the field the work belongs to, search queries and the dependencies that bear on it. No tools.
 inputs:
-  input: { description: "The request lines, the purpose, the means, the dependencies of the target, and why the previous answer was sent back (empty on the first round), each under a heading." }
+  input:
+    {
+      description: "The request lines, the purpose, the means, the dependencies of the target, why the previous answer was sent back, and the field sentences of the other lines (both empty on the first round), each under a heading.",
+    }
 returns: run
 nodes:
   - id: assemble

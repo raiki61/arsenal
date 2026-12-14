@@ -41,6 +41,8 @@ function run(items: object[], pairs: object[] = paired) {
   const dir = mkdtempSync(join(tmpdir(), "tally-world-"));
   writeFileSync(join(dir, "paired.json"), JSON.stringify({ classes: pairs, notes: ["b"] }));
   writeFileSync(join(dir, "restated.json"), JSON.stringify(restated));
+  writeFileSync(join(dir, "diff.json"), JSON.stringify({ path: join(dir, "diff.json"), unstated: [{ assumption: "a", why: "w" }], lacking: [] }));
+  writeFileSync(join(dir, "maps.json"), JSON.stringify({ maps: [{ field: "f1", map: "/m.json", diff: join(dir, "diff.json") }] }));
   const env = {
     PATH: process.env.PATH ?? "",
     ARTIFACTS_DIR: dir,
@@ -48,6 +50,7 @@ function run(items: object[], pairs: object[] = paired) {
     INPUTS_COMPARED: JSON.stringify({ items }),
     INPUTS_NAMES: JSON.stringify(names),
     INPUTS_RESTATED: join(dir, "restated.json"),
+    INPUTS_MAPS: join(dir, "maps.json"),
     INPUTS_CHECKED: JSON.stringify(checked),
     INPUTS_DEPS: JSON.stringify({ deps: [], notes: ["a"] }),
   };
@@ -97,6 +100,8 @@ test("違う組を、仕組み、相手、世の中の解き方、選ばない�
     ],
   });
   expect(out.notes).toEqual(["a", "b"]);
+  // 分野ごとの差は、ファイルのパスを除いた全部を、地図のパスと一緒に返す。
+  expect(out.fields).toEqual([{ field: "f1", map: "/m.json", diff: { unstated: [{ assumption: "a", why: "w" }], lacking: [] } }]);
   // 地図の上の置き場は、比べに渡らなかった種類の分も、組んだ結果のまま並べる。
   expect(out.where).toEqual([
     { class: "c1", problem: "p1", field: "f1", map: "/m.json", placed: [], nearby: [] },

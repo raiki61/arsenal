@@ -39,7 +39,7 @@ restated__run:
 leak__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 leak__run: { items: [{ n: 1, presupposes: false, why: "" }] }
 # 分野の地図の段（fields の繰り返し）は、AI のノードと、網に出るかファイルを読み書きするスクリプトを差し替える。この回の分野を決める所は実際に動かす。
-# 地図の控え（keep）は、このフォルダの maps.json（展開した先の、例の置き場の写し。workflow test は、使い捨てのプロジェクトの根でスクリプトを動かす）を指し、それが指す差（diff.json）から、行の組みが置き場を付ける（置き場の決め方は、スクリプトのテストが確かめる）。
+# 地図の控え（keep）は、このフォルダの maps.json（展開した先の、例の地図の上の位置の写し。workflow test は、使い捨てのプロジェクトの根でスクリプトを動かす）を指し、それが指す差（diff.json）から、行の組みが地図の上の位置を付ける（地図の上の位置の決め方は、スクリプトのテストが確かめる）。
 guess__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 guess__run: { viewpoint: system, items: [{ name: "stub guessed item", row: "stub row", side: opposite }] }
 scout__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -72,7 +72,7 @@ ours__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 ours__run:
   viewpoint: system
   rows: [{ id: r1, name: "stub row" }]
-  items: [{ id: o1, row: r1, name: "retry queue", how: "stub how", evidence: [{ where: subject, quote: "Builds a retry queue.", kind: builds_own }] }]
+  items: [{ id: o1, row: r1, name: "retry queue", how: "stub how", evidence: [{ where: "mechanism 1", quote: "Builds a retry queue.", kind: builds_own }] }]
   unstated: []
 settle: { path: /work/ours.json }
 match__assemble: { system: "stub persona", prompt: "stub assembled prompt" }

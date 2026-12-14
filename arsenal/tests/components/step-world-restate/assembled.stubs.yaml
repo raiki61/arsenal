@@ -1,5 +1,5 @@
 # 組み立てのコードを実際に動かし、部品の文が AI のノードのプロンプトに届く。見出しの確かめは、このステップにだけ並ぶ部品（flows/step-world-restate）で代表させる（ほかのステップと並びを取り違えても通らないため）。AI のノードだけを差し替える。
-run: { classes: [{ n: 1, problem: "stub problem", activity: "stub activity", proposed: "stub means", arises_from: 0, queries: ["stub query"], deps: [] }] }
+run: { classes: [{ n: 1, problem: "stub problem", activity: "stub activity", field: "stub field", proposed: "stub means", arises_from: 0, queries: ["stub query"], deps: [] }] }
 fixture:
   expect: completed
   reached: [assemble, run]

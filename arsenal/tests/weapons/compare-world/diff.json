@@ -3,12 +3,12 @@
     {
       "ours": "o1",
       "name": "retry queue",
-      "quotes": ["Builds a retry queue."],
       "world": "m1",
       "world_name": "Broker redelivery",
       "row": "stub row",
       "ours_column": "own",
-      "world_column": "product"
+      "world_column": "product",
+      "wheres": ["mechanism 1"]
     }
   ],
   "lacking": [

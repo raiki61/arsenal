@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { keep } from "./keep-map";
 
-const kept = (field: string) => ({ field, map: `/${field}/map.json`, diff: `/${field}/diff.json`, unstated: [] });
+const kept = (field: string) => ({ field, map: `/${field}/map.json`, diff: `/${field}/diff.json` });
 
 test("前の回までの控えに足し、全部の分野ができたら止める", () => {
   expect(keep([], kept("a"), ["a", "b"])).toEqual({ maps: [kept("a")], done: false, round: 1 });
@@ -27,5 +27,5 @@ test("地図と差のファイルを回ごとのフォルダに写すので、�
   const { maps } = JSON.parse(readFileSync(second.path, "utf8"));
   expect(second.done).toBe(true);
   expect(maps.map((m: { map: string }) => JSON.parse(readFileSync(m.map, "utf8")).field)).toEqual(["a", "b"]);
-  expect(maps.map((m: { unstated: { assumption: string }[] }) => m.unstated[0]?.assumption)).toEqual(["a", "b"]);
+  expect(maps.map((m: { diff: string }) => JSON.parse(readFileSync(m.diff, "utf8")).unstated[0]?.assumption)).toEqual(["a", "b"]);
 });
