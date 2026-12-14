@@ -1,12 +1,13 @@
 // 目的の文書を決めるスクリプト（pick-purpose.ts）のテスト。テストはスクリプトの隣に置く（方式設計書の「置き場と依存の向き」）。
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 let dir: string;
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "pick-purpose-"));
+  // スクリプトは、作業ツリー（cwd）からの絶対パスを返す。macOS の一時のフォルダ（/var/...）はリンクで、cwd は先の実のパス（/private/var/...）になるので、実のパスで比べる（issue #218）。
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "pick-purpose-")));
   writeFileSync(join(dir, "README.md"), "# what this is for\n");
   writeFileSync(join(dir, "empty.md"), "\n");
   mkdirSync(join(dir, "folder"));

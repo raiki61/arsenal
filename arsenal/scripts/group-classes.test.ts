@@ -39,7 +39,7 @@ test("同じ問題の行を 1 つの種類にし、探す役には手段を渡�
   ]);
   expect(JSON.stringify(out.search)).not.toContain("means");
   expect(out.classes[0].members.map((m: { n: number }) => m.n)).toEqual([1, 2]);
-  expect(out.path).toEndWith(join("group", "classes.json"));
+  expect(out.path).toEndWith("group/classes.json");
 });
 
 test("別の行の手段から生まれる問題の行は、その行の種類にも、level を origin にして入る", () => {
