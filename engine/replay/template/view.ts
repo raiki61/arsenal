@@ -125,13 +125,13 @@ const show = (s: Screen, n: Played) => {
   thread.toBottom();
   s.line.select(n.id);
 };
-// 出た出来事を描く。列の送り方は、state.ts の carry が決める（Follow で答えの頭に合わせた後、済んだら答えを PLAY.holdMs だけ見せる）。再生の中で答えか出力が出たら、渡す先へ、線の上を札が渡る
+// 出た出来事を描く。列の送り方は、state.ts の carry が決める。再生の中で答えか出力が出たら、渡す先へ、線の上を札が渡る
 const arrive = (s: Screen, { n, it, i }: Arrival, fresh: boolean) => {
   const { thread, player } = s;
   // 繰り返しの外へは、最後の回の物だけが渡る
   if (hands(it) && fresh && player.playing) for (const to of player.receivers(n)) if (!crosses(n, to) || it.t === n.lastAt) s.figure.fly(...lineEnds(n, to));
   if (s.drawn !== n) return;
-  const how = carry(thread.pinned, player.follow, player.paused, fresh, it.k === "answer");
+  const how = carry(thread.pinned, player.follow, player.paused, fresh, it.k);
   const node = put(s, n, i, it, fresh);
   if (how === "align") {
     thread.align(node);

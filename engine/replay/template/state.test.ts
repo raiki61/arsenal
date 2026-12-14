@@ -1,6 +1,6 @@
 // 再生のページの、時刻とステップの状態の計算（state.ts）のテスト。画面は、ブラウザを動かす道具を入れていないので見ない（page.test.ts と同じ訳）。
 import { expect, test } from "bun:test";
-import type { Step } from "../timeline";
+import type { Item, Step } from "../timeline";
 import { Player } from "./player";
 import { arrived, carry, clockOf, crosses, followed, followState, lineEnds, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
 
@@ -177,13 +177,22 @@ test("追っているステップが再生の中で済んだら、答えを見�
   expect([player.shown, player.follow]).toEqual([a, false]);
 });
 
-test("Follow の間は、答えの頭に合わせて一番下でなくなっても、次の出来事で下へ送り、読み手が上へ戻したときだけ止める", () => {
-  // carry(一番下に居るか, Follow, 読み手が上へ戻したか, 再生の中で着いたか, 答えか)
-  expect(carry(true, true, false, true, true)).toBe("align"); // Follow で見ている AI の答えは、頭に合わせる
-  expect(carry(false, true, false, true, false)).toBe("bottom"); // 頭に合わせた後（一番下でない）に、同じステップへ来た物は、下へ送る
-  expect(carry(false, true, false, true, true)).toBe("align");
-  expect(carry(false, true, true, true, false)).toBe("newer"); // 上へ戻して読んでいる間は動かさず、「↓ Newest」を出す
-  expect(carry(false, false, false, true, false)).toBe("newer");
-  expect(carry(false, false, false, false, false)).toBe("stay");
-  expect(carry(true, false, false, true, true)).toBe("bottom"); // Follow でなければ、答えも頭に合わせず下へ送る
+test("Follow の間は、答えの頭に合わせて一番下でなくなっても、次の発言で下へ送り、記録の無い間の行では送らず、読み手が動かしたときだけ止める", () => {
+  // [一番下か, Follow, 読み手が動かしたか（paused）, 再生か ‹ msg・msg › で着いたか（fresh）, 種類, 送り方]
+  const table: [boolean, boolean, boolean, boolean, Item["k"], ReturnType<typeof carry>][] = [
+    [true, true, false, true, "answer", "align"], // Follow で見ている答えは、頭に合わせる
+    [true, true, false, true, "say", "bottom"],
+    [true, false, false, true, "answer", "bottom"], // Follow でなければ、答えも頭に合わせず下へ送る
+    [true, true, false, false, "answer", "bottom"], // 飛んで着いた答えは、頭に合わせない
+    [false, true, false, true, "say", "bottom"], // 頭に合わせた後（一番下でない）に来た発言は、下へ送る（issue #192）
+    [false, true, false, false, "tool", "bottom"],
+    [false, true, false, true, "answer", "align"],
+    [false, true, false, true, "wait", "stay"], // 答えのすぐ後の、記録の無い間の行では、答えの頭から動かさない
+    [false, true, true, true, "say", "newer"], // 読み手が動かした間は動かさず、「↓ Newest」を出す
+    [false, true, true, true, "answer", "newer"],
+    [false, true, true, false, "say", "stay"],
+    [false, false, false, true, "say", "newer"],
+    [false, false, false, false, "say", "stay"],
+  ];
+  for (const [pinned, follow, paused, fresh, k, how] of table) expect([pinned, follow, paused, fresh, k, carry(pinned, follow, paused, fresh, k)]).toEqual([pinned, follow, paused, fresh, k, how]);
 });
