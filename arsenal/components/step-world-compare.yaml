@@ -12,7 +12,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/comparer]
-      # 今の状態を理由にしない観点（current-state-as-reason）: 変更の仕組みの文に、対象の今の状態（設定、CI、置き方、無い道具）が書かれていることがあり、相手の条件に当たらない訳や同じとする訳を、それで立てうるため。
+      # core/review/current-state-as-reason を並べる訳: 変更の仕組みの文に、対象の今の状態（設定、CI、置き方、無い道具）が書かれていることがあり、相手のやり方が当たらない訳を、それで立てうるため。
       # 困った事実（移す元の測り。issue #185）: 実の変更で、版を上げる道具が無いという今の状態を土台に、世の中と同じとした。外す条件: 部品を外しても、訳に今の状態を使わないと、実の変更で示せたとき。
       prompt: [core/compare/layers, core/compare/comparing, core/review/current-state-as-reason, flows/step-world-compare]
     output_format:

@@ -1,7 +1,8 @@
-// 対象のリポジトリの直の依存の名前と版を、追跡しているマニフェスト（package.json、pyproject.toml の [project] の dependencies、go.mod の require）から取る。対象のリポジトリの作業ツリーで動く。
+// 対象のリポジトリの直の依存の名前と版を、変えたファイルに近い、追跡しているマニフェスト（package.json、pyproject.toml の [project] の dependencies、go.mod の require）から取る。対象のリポジトリの作業ツリーで動く。
 // 受け取るのは、変更の差分のファイルのパス（INPUTS_DIFF_PATH。前置きが a/ と b/ の、git の unified diff）。
 // 変えたファイルから根まで上のフォルダへ辿り、その道にあるマニフェスト（近いマニフェスト）だけを読む。モノレポで、変更と関わらない横のパッケージの依存を混ぜないためである。パスを辿るだけなので、言語によらない。
 //   いちばん近い 1 つで止めずに根まで読むのは、ワークスペースの根に置いた依存（下のパッケージのコードも読み込む）を落とさないためである。
+//   差分から変えたパスを 1 つも読めなければ、失敗させる（読み違いを、近いマニフェストが無いのと混ぜないため）。
 //   近いマニフェストに挙げる依存が 1 つも無ければ（無いか、空か、外す物だけ）、追跡している全部のマニフェストから取る。どちらから取ったかを notes に書く。
 // 版は、マニフェストに書かれた字のままで、ロックファイルは読まない（読み方が言語とロックファイルの形ごとに違い、範囲の版のせいで違う文書を引いた事実は無い。開発ルールの「実際に困った事実があるときだけ足す」）。
 // 依存は、外の検索に名前と版が出るので、次の物を外し、外した数を notes に書く: 版がローカル、VCS、workspace、別名（npm:）の形の物、追跡しているマニフェスト自身の名前の物、go.mod で置き換えた（replace）物。
@@ -49,7 +50,10 @@ const above = (start: string): string[] => {
   }
 };
 const touched = [...changedPaths(readFileSync(diffPath, "utf8"))];
-const near = [...new Set(touched.flatMap((path) => above(dirname(path))))].sort();
+if (touched.length === 0) throw new Error("list-deps: no changed path could be read from the diff file, so the manifests near the change cannot be chosen.");
+// 深い（変えたファイルに近い）物を先に並べる。同じ名前の依存が 2 つのマニフェストにあれば、近いほうの版を残す。
+const depth = (path: string) => path.split("/").length;
+const near = [...new Set(touched.flatMap((path) => above(dirname(path))))].sort((a, b) => depth(b) - depth(a) || a.localeCompare(b));
 const fallback = !near.some((file) => read(file, texts.get(file) as string).some((dep) => !local(dep)));
 const chosen = fallback ? tracked : near;
 const all = chosen.flatMap((file) => read(file, texts.get(file) as string));

@@ -13,26 +13,26 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(repo, { recursive: true }));
 // 変えたパスを、collect と同じ形の差分の頭の行にして渡す（読むのはパスだけ）。
-function run(changed: string[] = []) {
+function run(changed: string[] = ["x.txt"]) {
   const diff = join(repo, "change.diff");
   writeFileSync(diff, `This file is the change.\n\n${changed.map((p) => `diff --git a/${p} b/${p}\n--- a/${p}\n+++ b/${p}\n`).join("")}`);
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "list-deps.ts")], { cwd: repo, env: { ...env(), INPUTS_DIFF_PATH: diff } });
   return { code: child.exitCode, out: child.exitCode === 0 ? JSON.parse(child.stdout.toString()) : null, stderr: child.stderr.toString() };
 }
 
-test("変えたファイルに近いマニフェストが無ければ、追跡している全部のマニフェストの直の依存を、名前、版、どこの物かと一緒に並べ、その訳を書く", () => {
+test("変えたファイルから根までの道にあるマニフェストの直の依存を、名前、版、どこの物かと一緒に並べる", () => {
   mkdirSync(join(repo, "web"));
   write("web/package.json", JSON.stringify({ dependencies: { hono: "^4.0.0" }, devDependencies: { vitest: "^2.0.0" } }));
   write("pyproject.toml", '[project]\nname = "x"\ndependencies = [\n  "requests>=2.31",\n  "pydantic[email]==2.7",\n]\n[tool.x]\ndependencies = ["not-this"]\n');
   write("go.mod", "module example.com/x\n\nrequire (\n\tgithub.com/nats-io/nats.go v1.31.0\n)\n");
   Bun.spawnSync(["git", "add", "-A"], { cwd: repo, env: env() });
-  const { out } = run();
+  const { out } = run(["web/README.md"]);
   const by = Object.fromEntries(out.deps.map((d: { name: string }) => [d.name, d]));
   expect(Object.keys(by).sort()).toEqual(["github.com/nats-io/nats.go", "hono", "pydantic", "requests", "vitest"]);
   expect(by.hono).toEqual({ name: "hono", version: "^4.0.0", ecosystem: "npm" });
   expect(by.requests.version).toBe(">=2.31");
   expect(by["github.com/nats-io/nats.go"].version).toBe("v1.31.0");
-  expect(out.notes).toEqual(["The manifests on the way from the changed files up to the root (none) list no dependency, so these are the dependencies of every tracked manifest (3)."]);
+  expect(out.notes).toEqual(["Dependencies come from the manifests on the way from the changed files up to the root: web/package.json, go.mod, pyproject.toml."]);
 });
 
 test("マニフェストが 1 つも無ければ、空の一覧と、その訳を返す", () => {
@@ -82,10 +82,37 @@ test("変えたファイルから根までの道にあるマニフェストだ�
   Bun.spawnSync(["git", "add", "-A"], { cwd: repo, env: env() });
   const { out } = run(["web/src/app.ts"]);
   expect(out.deps).toEqual([
-    { name: "tooling", version: "1.0.0", ecosystem: "npm" },
     { name: "hono", version: "^4.0.0", ecosystem: "npm" },
+    { name: "tooling", version: "1.0.0", ecosystem: "npm" },
   ]);
-  expect(out.notes).toEqual(["Dependencies come from the manifests on the way from the changed files up to the root: package.json, web/package.json."]);
+  expect(out.notes).toEqual(["Dependencies come from the manifests on the way from the changed files up to the root: web/package.json, package.json."]);
+  // 中身の行に頭の行と同じ字があっても、パスに読まない（other/ を読むと unrelated が混ざる）。
+  const fake = join(repo, "fake.diff");
+  writeFileSync(fake, "diff --git a/web/src/app.ts b/web/src/app.ts\n--- a/web/src/app.ts\n+++ b/web/src/app.ts\n@@ -1 +1 @@\n--- a/other/x.ts\n+++ b/other/x.ts\n");
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "list-deps.ts")], { cwd: repo, env: { ...env(), INPUTS_DIFF_PATH: fake } });
+  expect(JSON.parse(child.stdout.toString()).deps.map((d: { name: string }) => d.name)).toEqual(["hono", "tooling"]);
+});
+
+test("同じ名前の依存は、変えたファイルに近いマニフェストの版を残し、道に依存が無ければ全部のマニフェストから取って訳を書く", () => {
+  mkdirSync(join(repo, "apps/web"), { recursive: true });
+  mkdirSync(join(repo, "lib"));
+  write("package.json", JSON.stringify({ name: "root" }));
+  write("apps/web/package.json", JSON.stringify({ dependencies: { hono: "4.6.0" } }));
+  write("lib/package.json", JSON.stringify({ dependencies: { hono: "3.0.0" } }));
+  write("apps/web/a.ts", "x\n");
+  Bun.spawnSync(["git", "add", "-A"], { cwd: repo, env: env() });
+  expect(run(["apps/web/a.ts"]).out.deps).toEqual([{ name: "hono", version: "4.6.0", ecosystem: "npm" }]);
+  const { out } = run(["README.md"]);
+  expect(out.deps).toEqual([{ name: "hono", version: "4.6.0", ecosystem: "npm" }]);
+  expect(out.notes[0]).toBe("The manifests on the way from the changed files up to the root (package.json) list no dependency, so these are the dependencies of every tracked manifest (3).");
+});
+
+test("差分から変えたパスを 1 つも読めなければ、全部のマニフェストに逃げずに失敗する", () => {
+  write("package.json", JSON.stringify({ dependencies: { hono: "1.0.0" } }));
+  Bun.spawnSync(["git", "add", "-A"], { cwd: repo, env: env() });
+  const r = run([]);
+  expect(r.code).not.toBe(0);
+  expect(r.stderr).toContain("no changed path could be read");
 });
 
 test("差分のファイルを渡されなければ、依存を読まずに失敗する", () => {
