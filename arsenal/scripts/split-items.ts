@@ -3,7 +3,7 @@
 //   narrow: 名前を狭める。lower: 製品がする事を言っていない抜き書き（drop の id）を外し、区分を決め直す（抜き書きが残らなければ項目を外す）。held: 崩れなかった。
 // 崩れた数（collapsed）は、split で足した項目が取り直しで残った答えの数、名前を替えた narrow の数、抜き書きを 1 つ以上外した lower の数の和。前の回（INPUTS_PREV。最初の回は空）と、この回の両方が 0 の回なら done にする（取り込んだ考えの元は、オーナーの調べものの手順の、新しく崩れる点が 2 回続けて 0 で止める形。issue #168）。
 //   0 の回は、崩れた数が 0 で、当てられなかった答え（invalid）も無い回である。当てられなかった答えは、崩れたかが分からないので、崩れなかったに数えない（数えると、崩れる項目が残っていても回を早く止める。issue #195）。
-// 項目を外したら、両端の項目が残っていないつながりも、共有の field-items の pruneLinks で外す。地図に無い項目や、汎用品でない項目への答えは、当てずに invalid に訳を付けて返す。答えは、探した語と一緒に、地図の challenges に足す。
+// 項目を外したら、両端の項目が残っていないつながりも、共有の field-items の pruneLinks で外す。地図に無い項目や汎用品でない項目への答え、名前の無い narrow、drop がその項目の抜き書きの id に 1 つも合わない lower は、当てずに invalid に訳を付けて返す。答えは、探した語と一緒に、地図の challenges に足す。
 // 返す物: path（この回の後の地図のファイル）、done、collapsed、round、invalid。
 import { column, countSources, type Excerpt, gridOf, type Kept, keep, type Link, pruneLinks, type Row } from "./field-items";
 import { pageText, recheck, type Status } from "./recheck-excerpts";
@@ -17,8 +17,8 @@ function fail(why: string): never {
 }
 export const partOf = (c: Challenge, round: number) => ({ id: `${c.item}~${round}`, row: "", name: c.part.name, phase: "any", condition: c.part.condition, excerpts: c.part.excerpts });
 type Work = { rows: Row[]; items: Kept[]; dropped: unknown[]; urls: string[]; status: Record<string, Status>; round: number };
-// 答え 1 つを当て、崩れたら true を返す。
-const OUTCOMES: Record<Challenge["outcome"], (w: Work, at: number, c: Challenge) => boolean> = {
+// 答え 1 つを当て、崩れたら true、崩れなければ false、当てられなければ訳を返す。
+const OUTCOMES: Record<Challenge["outcome"], (w: Work, at: number, c: Challenge) => boolean | string> = {
   split: (w, at, c) => {
     const item = w.items[at] as Kept;
     const { kept } = keep(w.rows, [{ ...partOf(c, w.round), row: item.row }], w.status, w.urls);
@@ -28,14 +28,14 @@ const OUTCOMES: Record<Challenge["outcome"], (w: Work, at: number, c: Challenge)
     return true;
   },
   narrow: (w, at, c) => {
-    if (c.name.trim() === "") return false;
+    if (c.name.trim() === "") return "narrow with no name";
     w.items[at] = { ...(w.items[at] as Kept), name: c.name };
     return true;
   },
   lower: (w, at, c) => {
     const item = w.items[at] as Kept;
     const left = item.excerpts.filter((x) => !c.drop.includes(x.id));
-    if (left.length === item.excerpts.length) return false;
+    if (left.length === item.excerpts.length) return "drop names no excerpt of the item";
     if (left.length > 0) w.items[at] = { ...item, excerpts: left, column: column(left.map((x) => x.kind)) };
     else {
       w.items.splice(at, 1);
@@ -54,9 +54,9 @@ export function split(map: Map, got: Challenged, status: Record<string, Status>,
   for (const c of got.challenges) {
     const at = w.items.findIndex((i) => i.id === c.item);
     const item = w.items[at];
-    if (item?.column === "product") {
-      if (OUTCOMES[c.outcome](w, at, c)) collapsed++;
-    } else invalid.push({ item: c.item, why: item ? "not an item of the product column" : "names no item of the map" });
+    const r = item?.column === "product" ? OUTCOMES[c.outcome](w, at, c) : item ? "not an item of the product column" : "names no item of the map";
+    if (typeof r === "string") invalid.push({ item: c.item, why: r });
+    else if (r) collapsed++;
   }
   const challenges = [...(map.challenges ?? []), ...got.challenges.map((c) => ({ round, item: c.item, outcome: c.outcome, queries: c.queries }))];
   const pruned = pruneLinks(map.links ?? [], w.items);

@@ -55,20 +55,29 @@ test("下げて抜き書きが残らない項目を外すと、その項目を�
   expect(after.dropped.map((d) => (d as { id: string }).id)).toEqual(["a", "l1"]);
 });
 
-test("当てられなかった答えは崩れなかったに数えず、それが出た回は止める判定の 0 の回にせず、訳を付けて返す", () => {
+test("当てられなかった答え（地図に無い項目、名前の無い narrow、抜き書きに合わない drop の lower）は崩れなかったに数えず、訳を付けて返す", () => {
   const got = {
     challenges: [
       { ...none, item: "a", outcome: "held" as const },
       { ...none, item: "zz", outcome: "split" as const },
+      { ...none, item: "a", outcome: "narrow" as const },
+      { ...none, item: "b", outcome: "lower" as const, drop: ["x9"] },
     ],
     candidates: [],
   };
-  const zeroBefore = { collapsed: 0, invalid: [] };
-  const unmatched = split(map(), got, {}, 2, zeroBefore);
-  expect([unmatched.collapsed, unmatched.done]).toEqual([0, false]);
-  expect(unmatched.invalid).toEqual([{ item: "zz", why: "names no item of the map" }]);
-  const held = { challenges: [{ ...none, item: "a", outcome: "held" as const }], candidates: [] };
-  expect(split(map(), held, {}, 3, { collapsed: 0, invalid: unmatched.invalid }).done).toBe(false);
-  expect(split(map(), held, {}, 3, zeroBefore).done).toBe(true);
-  expect(split(map(), held, {}, 1).done).toBe(false);
+  const { collapsed, invalid, done } = split(map(), got, {}, 2, { collapsed: 0, invalid: [] });
+  expect([collapsed, done]).toEqual([0, false]);
+  expect(invalid).toEqual([
+    { item: "zz", why: "names no item of the map" },
+    { item: "a", why: "narrow with no name" },
+    { item: "b", why: "drop names no excerpt of the item" },
+  ]);
+});
+
+test("止めるのは、前の回とこの回の両方が、崩れた数 0 で当てられなかった答えも無い回のときだけ", () => {
+  const held = { ...none, item: "a", outcome: "held" as const };
+  const answers = { held: [held], collapsed: [{ ...none, item: "a", outcome: "narrow" as const, name: "n" }], invalid: [held, { ...none, item: "zz", outcome: "held" as const }] };
+  const prevs = { none: null, zero: { collapsed: 0, invalid: [] }, collapsed: { collapsed: 1, invalid: [] }, invalid: { collapsed: 0, invalid: [{}] } };
+  const done = Object.entries(answers).flatMap(([a, challenges]) => Object.entries(prevs).map(([p, prev]) => [a, p, split(map(), { challenges, candidates: [] }, {}, 2, prev).done]));
+  expect(done.filter(([, , d]) => d)).toEqual([["held", "zero", true]]);
 });
