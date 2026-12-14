@@ -6,7 +6,7 @@
 #   - place: 抜き書きを取り直して照合し、区分を決め、残った抜き書きの URL が、探す段の挙げた候補にあるかを数える。候補に 1 つも無ければ失敗する（place-items の頭のコメント）。候補は探す段の自分の報告なので、これが確かめるのは「候補の一覧に載った URL か」までである。
 #   - gaps と hunt と more: 地図の空いた所（行と、誰が作るかの区分の組で、項目の無い物）と、見立てにあって地図に無い所だけを、語を変えて狙って探し、見つけた項目を取り直してから足し、見つからなかった所は探した語と一緒に trail に残す（覆えていない観点だけを探し、「無い」に探した跡を残す形）。
 #   - refute: 汎用品の区分に入れた項目を、別の会話が、使う側が決めて組む所の出どころで崩しにかけ、崩れた項目を割る・狭める・下げる。止める判定（split-items の頭のコメント）が止めるまで、4 回まで回す。粒を、部品の例に答えを書かずに細かくするため（例に答えを書くと細かくなり、外すと粗くなった。PR #180 の本文。反証の形）。3 つの段を入れた後の物差しと費用は、検証 41。
-# こちらの断面と差の段（ours、settle、ask、answer、match、diff）は、subject が渡されたときだけ動き、世界の段とは並んで動く。こちらの断面を組む段は世界の断面を見ず、2 つを見比べるのは対応を付ける段だけである。差の「無い」（lacking と、代わりのやり方が無い ours_only）には、相手の断面の項目の字で探した語と当たりの数を付ける（diff-models の頭のコメント）。
+# こちらの断面と差の段（ours、settle、match、diff）は、subject が渡されたときだけ動き、世界の段とは並んで動く。人に聞く必要がある事は、起動の前に会話の入口で聞き、subject に書き足す（description）。こちらの断面を組むのに要ったのに書かれていなかった前提は、止まらずに、差の中の問い（unstated）として返す（オーナーの判断、issue #196。方式設計書の 10 章）。こちらの断面を組む段は世界の断面を見ず、2 つを見比べるのは対応を付ける段だけである。差の「無い」（lacking と、代わりのやり方が無い ours_only）には、相手の断面の項目の字で探した語と当たりの数を付ける（diff-models の頭のコメント）。
 # 入力は分野の 1 文と観点の名前（と、あれば subject）だけである。subject が無ければ、リポジトリも変更も読まない。単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。ただし、web を探す段と、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
 # 外へ出る物の一覧（正本）:
 #   - 探す段（scout、hunt、refute）の検索: 分野の 1 文と観点、知識だけの見立て、地図の項目の名前と空いた所、汎用品の区分の項目の名前から書いた検索語。
@@ -48,8 +48,9 @@ description: >-
   Pass the field with --input field="<one sentence naming the field>". Write it in general words: it leaves the machine as it is.
   Pass the viewpoint with --input viewpoint=<system or engineer-work>. It has no default: when the request does not name one, ask the user which way to cut the field before starting.
   To compare our side with the world, pass what our side is with --input subject="<a consultation text, paths relative to the repository root, or the whole repository>":
-  a step with read tools only builds our cut by the same viewpoint, without seeing the world's cut; when it needed assumptions that are not written, the run pauses and asks the person;
+  a step with read tools only builds our cut by the same viewpoint, without seeing the world's cut; the assumptions it needed that are not written are not asked about: the run goes on without them and returns them as questions in the difference (unstated);
   then the items are paired, and a script returns the difference in four kinds: what the world has and ours lacks (read by who builds it, with the words looked for in our cut and their hits), what only ours has (as a question with the world's other way, when it holds, and how to check the deciding fact; never judged as not needed), pairs built by another maker, and world items that make our problem go away.
+  Before starting with a subject, when it leaves out facts that our side's items turn on, ask the user and add the answers to the subject.
   Run it with --no-worktree.
 inputs:
   field: { description: "One sentence naming the field to map, in general words." }
@@ -320,7 +321,7 @@ nodes:
         $INPUTS.subject
 
   - id: settle
-    # こちらの断面の根拠を字で確かめ、区分を付け、書かれていなかった前提があるかを決める（開発ルールの「合否は、AI の外にある基準で判定する」）。
+    # こちらの断面の根拠を字で確かめ、区分を付ける（開発ルールの「合否は、AI の外にある基準で判定する」）。
     script: check-ours
     runtime: bun
     depends_on: [ours]
@@ -329,40 +330,12 @@ nodes:
       type: object
       properties:
         path: { type: string, description: "Absolute path of the JSON file that holds our cut: viewpoint, rows, items with the evidence found and column, dropped, unstated." }
-        ask: { type: string, enum: ["yes", "no"] }
-        question: { type: string }
-      required: [path, ask, question]
-
-  - id: ask
-    # 書かれていなかった前提があるときだけ、人に聞いてから進む。入口ごとに分けず、欄の中身で止まる（オーナーの判断、issue #168）。
-    depends_on: [settle]
-    when: "$settle.output.ask == 'yes'"
-    wait:
-      attention: |
-        Building our side's cut needed these assumptions, which what was given does not state:
-
-        $settle.output.question
-
-        Answer them in the text, one line per number, to go on with them as our side's.
-      form: select
-      options:
-        - { id: answer, label: "Answer in the text", does: "Pairs the two cuts reading our side as the text says." }
-        - { id: unknown, label: "Go on without answering", does: "Pairs the two cuts with these assumptions marked as not known." }
-      recommendation: { option: answer, why: "Assumptions like these decide whether our side has a problem the world does not have." }
-
-  - id: answer
-    script: take-answer
-    runtime: bun
-    when: "$INPUTS.subject != ''"
-    depends_on: [settle, ask]
-    trigger_rule: all_done
-    with: { answer: { from: $ask.output.text, if_skipped: "" }, decision: { from: $ask.output.decision, if_skipped: "" } }
-    output_format: { type: object, properties: { answer: { type: string } }, required: [answer] }
+      required: [path]
 
   - id: match
     # どちらの断面を基準にし、どちらを照らすかは、ここで決める。部品は、基準にする断面と照らす断面の名前でだけ書き、どちらが世界かを知らない（方式設計書の「設計の考え方」の 1）。
     include: step-field-match
-    depends_on: [refute, settle, answer]
+    depends_on: [refute, settle]
     with:
       input: |
         ## 基準にする断面（世界の断面）
@@ -371,28 +344,24 @@ nodes:
         ## 照らす断面（こちらの断面）
         $settle.output.path
 
-        ## 照らす断面の、書かれていなかった前提への答え
-        $answer.output.answer
-
   - id: diff
     # 差の種類は、対応と、世界の断面のつながりから、スクリプトが決める（方式設計書の「設計の考え方」の 3）。
     script: diff-models
     runtime: bun
-    depends_on: [refute, settle, answer, match]
-    with: { world: $refute.output.path, ours: $settle.output.path, matched: $match.output, answer: $answer.output.answer }
+    depends_on: [refute, settle, match]
+    with: { world: $refute.output.path, ours: $settle.output.path, matched: $match.output }
     output_format: &diff
       type: object
       properties:
         path: { type: string, description: "Absolute path of the JSON file that holds the whole difference, in the shape of this output without path." }
-        answer: { type: string }
-        unstated: { type: array, items: { type: object } }
+        unstated: { type: array, description: "The assumptions our cut needed that what was given does not state, each with why it matters; the run went on without them.", items: { type: object } }
         lacking: { type: array, description: "Items of the world's cut that no item of our cut is paired with, with reading: install_a_tool, gap or shown.", items: { type: object } }
         ours_only:
           { type: array, description: "Items only our cut has, each a question with the world's other way, its excerpts, when it holds and how to check the deciding fact.", items: { type: object } }
         maker: { type: array, description: "Pairs whose makers differ, with reading: builds_what_a_product_offers or made_by_another.", items: { type: object } }
         removed: { type: array, description: "Items of our cut whose problem a world item makes go away, with the excerpts of that link.", items: { type: object } }
         invalid: { type: array, items: { type: object, properties: { id: { type: string }, why: { type: string } }, required: [id, why] } }
-      required: [path, answer, unstated, lacking, ours_only, maker, removed, invalid]
+      required: [path, unstated, lacking, ours_only, maker, removed, invalid]
 
   - id: result
     script: join-result

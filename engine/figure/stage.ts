@@ -33,10 +33,10 @@ const LOOP_LINE = 16; // 繰り返しの枠の、見出しの下に出す値の 
 export const loopTop = (lines: string[]) => FRAME.top + lines.length * LOOP_LINE; // 繰り返しの枠の、見出しと値の行の高さ
 
 export type Point = { x: number; y: number };
-// カード 1 枚の中身。pill は入口と返す物の札、script は AI を呼ばない段（スクリプトのノードと、人に聞くノード。line は 2 行目の字、icon は左の印）、step は取り込んだステップ（部品の並び、AI のモデル、渡す道具）。script と step の gate は、段が動くかを決める行（when: と trigger_rule: を YAML の値のまま。無ければ空）。
+// カード 1 枚の中身。pill は入口と返す物の札、script はスクリプトのノード（line は 2 行目の字）、step は取り込んだステップ（部品の並び、AI のモデル、渡す道具）。script と step の gate は、段が動くかを決める行（when: と trigger_rule: を YAML の値のまま。無ければ空）。
 export type Face =
   | { kind: "pill"; label: string }
-  | { kind: "script"; id: string; line: string; icon: string; gate: string[] }
+  | { kind: "script"; id: string; line: string; gate: string[] }
   | {
       kind: "step";
       id: string;
@@ -131,7 +131,7 @@ function drawFace(face: Face, x: number, y: number, h: number): string {
     return (
       outline(outlineOf(face, x, y, h)) +
       `<rect x="${x + 14}" y="${y + 13}" width="28" height="28" rx="8" fill="${INK.soft}"/>` +
-      text(x + 28, y + 31, face.icon, `text-anchor="middle" font-size="11" font-weight="700" fill="${INK.muted}"`) +
+      text(x + 28, y + 31, "{ }", `text-anchor="middle" font-size="11" font-weight="700" fill="${INK.muted}"`) +
       text(x + 54, y + 24, face.id, `font-size="13" font-weight="700" fill="${INK.strong}"`) +
       text(x + 54, y + 41, face.line, `font-size="11" fill="${INK.muted}"`) +
       gateLines(face.gate, x + 16, y + CARD.script + 4)

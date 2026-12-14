@@ -75,3 +75,8 @@ test("世界のつながりが、世界の断面に無い項目を指してい�
   expect(result.removed).toEqual([]);
   expect(result.invalid.filter((i) => i.id === "l9").map((i) => i.why)).toEqual(["a link of the world's cut names an item that is not in it"]);
 });
+
+test("こちらの断面の書かれていなかった前提は、止めて聞かずに、差の中にそのまま返す", () => {
+  const unstated = [{ assumption: "Can the old job be run by hand now?", why: "o1 waits for it" }];
+  expect(diff(world, { ...ours, unstated }, { pairs: [], alone: [], unpaired: [] }).unstated).toEqual(unstated);
+});

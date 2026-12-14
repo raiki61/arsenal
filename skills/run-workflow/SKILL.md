@@ -17,7 +17,7 @@ description: arsenal のワークフローを会話から動かす共通の手�
 
 # - 待つツールの timeout: 裏の実行に時間の上限がある会話（-p で開いた会話など）で、上限を上げられる最大にする。上限の無い会話では効かない（Claude Code の文書 tools-reference の「Time limit for background commands」）。
 
-# - 待つコマンドの --timeout を付けないと、終わるか質問で止まるまで待つ（Archon の文書 reference/cli.md の workflow wait）。waiting の行と、時間の上限で止まった待つコマンドの扱いは、検証 27。
+# - 待つコマンドの --timeout を付けないと、実行が終わるか、人の手が要る状態になるまで待つ（Archon の文書 reference/cli.md の workflow wait）。waiting の行と、時間の上限で止まった待つコマンドの扱いは、検証 27。
 
 # - 結果の status で判定する: ワークフローが失敗しても終了コードは 0 になる（Archon の文書 reference/cli.md）。
 
@@ -84,13 +84,12 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
 bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow wait <実行 ID> --json
 ```
 
-- 打った直後に、実行 ID と、裏で終わりを待っている事を、使う人に 1 行で伝え、ほかの頼みを受ける。終わるか質問で止まると、裏の実行が終わった知らせが会話に来る。来るまで、出力のファイルを読みに行かない。
+- 打った直後に、実行 ID と、裏で終わりを待っている事を、使う人に 1 行で伝え、ほかの頼みを受ける。実行が終わるか、人の手が要る状態になると、裏の実行が終わった知らせが会話に来る。来るまで、出力のファイルを読みに行かない。
 - 待つコマンドに `--timeout` は付けない。
 
 知らせが来たら、出力の最後の JSON で見分ける。`result` が `waiting` の行は、見分けに使わない。
 
 - 実行が終わった（`result` が `attention`、`attention.kind` が `terminal`）: 4 に進む。
-- 人の回答を待っている（質問）: `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow attention --json` で質問を取り、実行 ID が一致する物だけを使う人に見せて回答を聞く。回答を自分で選ばない。回答を `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow respond <実行 ID> <選択肢の ID> "<コメント>" --detach --json` で返し、3 に戻る（もう一度、裏で待つ）。
 - 知らせが、裏の実行の時間の上限で止めたと言う（`was stopped after reaching its background time limit`）: 実行は続いているので、同じコマンドを、同じく裏でもう一度打つ。
 - それ以外（実行が止まった、見つからない、など）: 出力をそのまま使う人に見せて止まる。
 

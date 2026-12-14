@@ -8,7 +8,7 @@ answers:
   - "日付で指定"
 how: >-
   Run map-field in a working tree of the branch with --input field="Evaluating the quality of the outputs of applications built on large language models (LLM evaluation)",
-  --input viewpoint=engineer-work and --input subject set to the text below; when it asks about the assumptions not written, answer unknown (go on without answering).
+  --input viewpoint=engineer-work and --input subject set to the text below.
 subject: >-
   We are replacing the quality evaluation of our LLM application with a new evaluation pipeline, and we want to compare the new results with the old ones before we switch.
   The old evaluation runs as a scheduled job once a night. Our plan: each time we change the new pipeline, we run it during the day, then wait until the next morning for the old nightly job to finish,

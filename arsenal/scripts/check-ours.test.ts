@@ -12,7 +12,7 @@ const item = (id: string, row: string, evidence: { where: string; quote: string;
 });
 const files: Record<string, string> = { "docs/plan.md": "The old job runs\n  once a night." };
 
-test("根拠は、相談の文かファイルに空白を詰めて字のまま在る物だけを残し、区分は残った根拠の種類から決め、前提があれば問いを作る", () => {
+test("根拠は、相談の文かファイルに空白を詰めて字のまま在る物だけを残し、区分は残った根拠の種類から決め、書かれていなかった前提はそのまま残す", () => {
   const ours = {
     viewpoint: "system",
     rows,
@@ -26,19 +26,17 @@ test("根拠は、相談の文かファイルに空白を詰めて字のまま�
     ],
     unstated: [{ assumption: "Can the old job be run by hand now?", why: "o1 waits for it" }],
   };
-  const { cut, ask, question } = check(ours, "Today we wait   overnight for it.", (p) => files[p]);
+  const cut = check(ours, "Today we wait   overnight for it.", (p) => files[p]);
   expect(cut.items.map((i) => [i.id, i.column, i.evidence.length])).toEqual([["o1", "product", 2]]);
   expect(cut.dropped.map((d) => [d.id, d.why])).toEqual([
     ["o2", "no evidence is found word for word where it says"],
     ["o3", "names no row (r9)"],
   ]);
-  expect(ask).toBe("yes");
-  expect(question).toBe("1. Can the old job be run by hand now? (o1 waits for it)");
+  expect(cut.unstated).toEqual(ours.unstated);
 });
 
-test("書かれていなかった前提が無ければ問わず、同じ id は黙って通さずに失敗する", () => {
+test("根拠が unsaid だけの項目は unplaced に置き、同じ id は黙って通さずに失敗する", () => {
   const ours = { viewpoint: "system", rows, items: [item("o1", "r1", [{ where: "subject", quote: "a b", kind: "unsaid" }])], unstated: [] };
-  const { cut, ask, question } = check(ours, "a b", () => undefined);
-  expect([cut.items[0]?.column, ask, question]).toEqual(["unplaced", "no", ""]);
+  expect(check(ours, "a b", () => undefined).items[0]?.column).toBe("unplaced");
   expect(() => check({ ...ours, items: [...ours.items, ...ours.items] }, "a b", () => undefined)).toThrow("same id");
 });
