@@ -27,14 +27,14 @@ const checked = { status: { "c1/x1": { state: "kept" }, "c1/x2": { state: "dropp
 function run() {
   const dir = mkdtempSync(join(tmpdir(), "pair-rows-"));
   writeFileSync(join(dir, "classes.json"), JSON.stringify({ classes }));
+  writeFileSync(join(dir, "maps.json"), JSON.stringify({ maps: [] }));
   const env = {
     PATH: process.env.PATH ?? "",
     ARTIFACTS_DIR: dir,
     INPUTS_CLASSES: join(dir, "classes.json"),
     INPUTS_FOUND: JSON.stringify(found),
     INPUTS_CHECKED: JSON.stringify(checked),
-    INPUTS_FIELDS: JSON.stringify(["f1"]),
-    INPUTS_MAPS: JSON.stringify([{ archon_failed: true, error: "boom", status: "failed" }]),
+    INPUTS_MAPS: join(dir, "maps.json"),
     INPUTS_NAMES: JSON.stringify({ lines: [] }),
   };
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "pair-rows.ts")], { env });
@@ -63,9 +63,9 @@ test("探す役が答えなかった種類は、訳を付けて比べに渡さ�
   expect(out.notes).toEqual(['c1/R2: sources ["x9"] name no excerpt', "c1: no row for the dependency hono"]);
 });
 
-test("比べる AI に渡す種類にも、地図が失敗した分野の訳を付ける", () => {
+test("比べる AI に渡す種類にも、地図の控えが無い分野の訳を付ける", () => {
   const out = run();
-  expect(out.compare[0].map).toEqual({ field: "f1", failed: "boom" });
+  expect(out.compare[0].map).toEqual({ field: "f1", failed: "no map was made for this field" });
 });
 
 const lines = [
@@ -76,7 +76,7 @@ const placed = (quotes: string[], world: string, row: string) => ({ quotes, worl
 const lacking = (world: string, row: string) => ({ world, name: `w ${world}`, row, column: "parts", reading: "gap", searched: [] });
 
 test("置き場は、根拠の字が種類の仕組みの字に在る組だけで、隣の無い物は、置き場と同じ行の物だけにする", () => {
-  const result = { map: { path: "/maps/f1.json" }, diff: { path: "/maps/d1.json" } };
+  const result = { field: "f1", map: "/maps/f1.json", diff: "/maps/d1.json" };
   const diff = {
     placed: [placed(["queues  the messages"], "a", "the field"), placed(["something else"], "b", "the field"), placed(["logs every retry"], "c", "below")],
     lacking: [lacking("d", "the field"), lacking("e", "above")],
@@ -92,9 +92,6 @@ test("置き場は、根拠の字が種類の仕組みの字に在る組だけ�
   expect(placeOn("f1", result, [], read).nearby).toEqual([]);
 });
 
-test("地図が返らなかった分野と、失敗した分野は、置き場の代わりに訳を付ける", () => {
-  const read = () => expect.unreachable();
-  expect(placeOn("f1", undefined, lines, read)).toEqual({ field: "f1", failed: "no map came back for this field" });
-  expect(placeOn("f1", { archon_failed: true, error: "child failed" }, lines, read)).toEqual({ field: "f1", failed: "child failed" });
-  expect(placeOn("f1", { map: { path: "/m.json" }, diff: {} }, lines, read)).toEqual({ field: "f1", failed: "the map came back without a difference" });
+test("地図の控えが無い分野は、置き場の代わりに訳を付ける", () => {
+  expect(placeOn("f1", undefined, lines, () => expect.unreachable())).toEqual({ field: "f1", failed: "no map was made for this field" });
 });

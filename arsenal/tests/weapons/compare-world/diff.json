@@ -1,0 +1,29 @@
+{
+  "placed": [
+    {
+      "ours": "o1",
+      "name": "retry queue",
+      "quotes": ["Builds a retry queue."],
+      "world": "m1",
+      "world_name": "Broker redelivery",
+      "row": "stub row",
+      "ours_column": "own",
+      "world_column": "product"
+    }
+  ],
+  "lacking": [
+    {
+      "world": "m2",
+      "name": "Dead letter queue",
+      "row": "stub row",
+      "column": "product",
+      "reading": "install_a_tool",
+      "searched": [
+        {
+          "term": "dead letter",
+          "hits": 0
+        }
+      ]
+    }
+  ]
+}

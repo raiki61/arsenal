@@ -37,8 +37,47 @@ restated__run:
   }
 leak__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 leak__run: { items: [{ n: 1, presupposes: false, why: "" }] }
-# 分野ごとの地図は、別の実行を起こさずに差し替える（Archon の workflow test は、呼んだワークフローに、項目ごとの答えの並びの差し替えを要る）。置き場を組む所はスクリプトのテストが確かめるので、ここでは地図が返らなかった形を通す。
-map: [{ archon_failed: true, error: "stub map", status: failed }]
+# 分野の地図の段（fields の繰り返し）は、AI のノードと、網に出るかファイルを読み書きするスクリプトを差し替える。この回の分野を決める所は実際に動かす。
+# 地図の控え（keep）は、このフォルダの maps.json（展開した先の、例の置き場の写し。workflow test は、使い捨てのプロジェクトの根でスクリプトを動かす）を指し、それが指す差（diff.json）から、行の組みが置き場を付ける（置き場の決め方は、スクリプトのテストが確かめる）。
+guess__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+guess__run: { viewpoint: system, items: [{ name: "stub guessed item", row: "stub row", side: opposite }] }
+scout__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+scout__run: { candidates: [{ url: "https://example.org/doc", query: "stub query", about: "stub page" }] }
+draw__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+draw__run: { viewpoint: system, scope: "stub scope", rows: [{ id: r1, name: "stub row" }], items: [], links: [] }
+place: &field_map
+  path: /work/map.json
+  field: "Message delivery between services"
+  viewpoint: system
+  made: "2026-12-14"
+  scope: "stub scope"
+  rows: [{ id: r1, name: "stub row" }]
+  items: []
+  links: []
+  dropped: []
+  unchecked: 0
+  grid: []
+  sources: { candidates: 1, searched: 0, remembered: 0 }
+  trail: []
+gaps: { rows: [], empty: [{ row: r1, name: "stub row", column: own }], guessed: [] }
+hunt__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+hunt__run: { items: [], candidates: [], misses: [{ target: "stub row own", queries: ["stub hunt query"] }] }
+more: *field_map
+pick: { path: /work/map.json, items: [] }
+challenge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+challenge__run: { challenges: [], candidates: [] }
+apply: { path: /work/map.json, done: true, collapsed: 0, round: 1, invalid: [] }
+ours__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+ours__run:
+  viewpoint: system
+  rows: [{ id: r1, name: "stub row" }]
+  items: [{ id: o1, row: r1, name: "retry queue", how: "stub how", evidence: [{ where: subject, quote: "Builds a retry queue.", kind: builds_own }] }]
+  unstated: []
+settle: { path: /work/ours.json }
+match__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+match__run: { pairs: [{ held: o1, base: m1, why: "stub" }], alone: [], unpaired: [{ base: m2, searched: ["dead letter"] }] }
+diff: { path: .archon/workflows/arsenal/compare-world/fixtures/diff.json, unstated: [], lacking: [], ours_only: [], placed: [], maker: [], removed: [], invalid: [] }
+keep: { path: .archon/workflows/arsenal/compare-world/fixtures/maps.json, done: true, round: 1 }
 search__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 search__run:
   classes:
@@ -59,7 +98,30 @@ axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_s
 fixture:
   inputs: { paths: ".archon/workflows/arsenal/compare-world .archon/workflows/arsenal/archon-plugin.json" }
   reached:
-    [pick-change, pick-purpose, outline__run, list-deps, mark-names, restated__run, leak__run, check, group, map, search__run, recheck, pair, compare__run, tally, axes__run, axes__followup, fold]
+    [
+      pick-change,
+      pick-purpose,
+      outline__run,
+      list-deps,
+      mark-names,
+      restated__run,
+      leak__run,
+      check,
+      group,
+      pick-field,
+      guess__run,
+      ours__run,
+      match__run,
+      keep,
+      search__run,
+      recheck,
+      pair,
+      compare__run,
+      tally,
+      axes__run,
+      axes__followup,
+      fold,
+    ]
   resolved-text-contains:
     outline__run: '/pick-change/change.diff"}'
 exec-code: true

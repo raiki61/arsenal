@@ -1,9 +1,9 @@
 // 問題の種類（INPUTS_CLASSES のパスのファイルの classes）ごとに、比べる世の中のやり方を組む: 見つかった世の中のやり方（INPUTS_FOUND）に R1 から番号を付け、照合（INPUTS_CHECKED）に残った抜き書きだけを出どころに残す。
 // 見つかった行で出どころが残った物は web、ほかは knowledge の印を付ける。INPUTS_FOUND に答えの無い種類と、行を 1 つも返さなかった種類は、missing に訳を書く。
-// 種類ごとに、その分野の地図（INPUTS_MAPS。分野の地図を作るワークフローの結果を、分野の並び INPUTS_FIELDS と同じ順に並べた物）の上の置き場を付ける（placeOn）。
-//   置き場（placed）は、地図の差（結果の diff.path のファイル）の、対応のある組のうち、こちらの項目の根拠の字が、その種類の変更の仕組み（INPUTS_NAMES の lines）のどれかの字に在る物で、仕組みの番号（n）を付ける。
+// 種類ごとに、その分野の地図（INPUTS_MAPS のパスのファイルの maps。分野の地図を作る繰り返しが、分野ごとに地図と差のファイルのパスを控えた物。形は keep-map の頭のコメント）の上の置き場を付ける（placeOn）。
+//   置き場（placed）は、地図の差（控えの diff のファイル）の、対応のある組のうち、こちらの項目の根拠の字が、その種類の変更の仕組み（INPUTS_NAMES の lines）のどれかの字に在る物で、仕組みの番号（n）を付ける。
 //   隣の無い物（nearby）は、地図の差の、こちらに無い世界の項目のうち、置き場と同じ行にある物である（地図の行は、分野と、その上と下の領域）。置き場が無い種類は、隣も空にする。
-//   地図が失敗した分野の種類は、置き場の代わりに訳（failed）を付ける。
+//   地図の控えが無い分野（繰り返しの回数の上限に届いて作らなかった分野）の種類は、置き場の代わりに訳（failed）を付ける。
 // 返す物: path（ARTIFACTS_DIR/pair/classes.json のパス。中身は、classes〔出どころの URL と抜き書き、地図の置き場と地図のファイルのパスを持つ全部〕と notes〔依存か製品の行が無い種類と、抜き書きに無い id を出どころに挙げた行〕）、
 //   compare（classes から、種類の id、問題、変更の仕組み、地図の上の置き場、行の欄だけを残し、出どころを除いた物。比べる AI のプロンプトに入れる）。classes と notes は実行の入力につれて育つので、ファイルで渡す（run-file.ts）。
 import { readRunFile, writeRunFile } from "./run-file";
@@ -12,7 +12,7 @@ type Row = { kind: string; name: string; version: string; layer: string; practic
 type Found = { id: string; excerpts: { id: string; url: string; excerpt: string }[]; rows: Row[] };
 type Placed = { quotes: string[]; world: string; world_name: string; row: string; ours_column: string; world_column: string };
 type Lacking = { world: string; name: string; row: string; column: string; reading: string };
-type MapResult = { map: { path: string }; diff: { path?: string } } | { archon_failed: true; error: string };
+type Kept = { field: string; map: string; diff: string };
 type MapDiff = { placed: Placed[]; lacking: Lacking[] };
 type Line = { n: number; where: string; text: string };
 const read = (name: string) => JSON.parse(process.env[name] || "null") ?? fail(`${name} is not set.`);
@@ -21,12 +21,10 @@ function fail(why: string): never {
 }
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
 // 種類の地図の上の置き場。字の照らし方は、こちらの断面の根拠を確かめる所（check-ours）と同じく、空白を詰めて字のまま在るかを見る。
-// 差のファイルは read で読む（地図の結果は、中身をパスで返す。join-result の頭のコメント）。
-export function placeOn(field: string, result: MapResult | undefined, lines: Line[], read: (path: string) => MapDiff) {
-  if (!result) return { field, failed: "no map came back for this field" };
-  if ("archon_failed" in result) return { field, failed: result.error };
-  if (!result.diff.path) return { field, failed: "the map came back without a difference" };
-  const diff = read(result.diff.path);
+// 差のファイルは read で読む（控えは、地図と差の中身をパスで持つ。keep-map の頭のコメント）。
+export function placeOn(field: string, kept: Kept | undefined, lines: Line[], read: (path: string) => MapDiff) {
+  if (!kept) return { field, failed: "no map was made for this field" };
+  const diff = read(kept.diff);
   const ns = new Set(lines.map((l) => l.n));
   const of = (q: string) => lines.filter((l) => squash(`${l.where} ${l.text}`).includes(squash(q)) || squash(JSON.stringify(l)).includes(squash(q))).map((l) => l.n);
   const placed = diff.placed.flatMap((p) => {
@@ -35,14 +33,13 @@ export function placeOn(field: string, result: MapResult | undefined, lines: Lin
   });
   const rows = new Set(placed.map((p) => p.row));
   const nearby = diff.lacking.filter((l) => rows.has(l.row)).map(({ world, name, row, column, reading }) => ({ world, name, row, column, reading }));
-  return { field, map: result.map.path, placed, nearby };
+  return { field, map: kept.map, placed, nearby };
 }
 if (import.meta.main) {
   const { classes }: { classes: { id: string; problem: string; field: string; deps: { name: string }[]; members: { n: number }[] }[] } = readRunFile(
     process.env.INPUTS_CLASSES || fail("INPUTS_CLASSES is not set."),
   );
-  const fields: string[] = read("INPUTS_FIELDS");
-  const maps: MapResult[] = read("INPUTS_MAPS");
+  const maps: Kept[] = readRunFile<{ maps: Kept[] }>(process.env.INPUTS_MAPS || fail("INPUTS_MAPS is not set.")).maps;
   const lines: Line[] = read("INPUTS_NAMES").lines;
   const found: Found[] = read("INPUTS_FOUND").classes;
   const status: Record<string, { state: string }> = read("INPUTS_CHECKED").status;
@@ -52,7 +49,7 @@ if (import.meta.main) {
     const ns = new Set(c.members.map((m) => m.n));
     const map = placeOn(
       c.field,
-      maps[fields.indexOf(c.field)],
+      maps.find((m) => m.field === c.field),
       lines.filter((l) => ns.has(l.n)),
       readRunFile,
     );

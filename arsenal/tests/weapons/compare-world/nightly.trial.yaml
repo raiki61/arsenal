@@ -1,4 +1,4 @@
-# 試し「夜をまたいで待つ比べ」。答えが事実で分かっている相談の文を入口にして map-field を動かし、こちらにだけある問題と、世の中の代わりのやり方と、決め手の確かめ方が出るかを見る（issue #168。持ち主が物差しにすると決めた）。
+# 試し「夜をまたいで待つ比べ」。答えが事実で分かっている相談の文を入口にして compare-world を動かし（作ったときは、分野の地図を作るワークフロー map-field を動かしていた。issue #193 で、その段を compare-world に入れた）、こちらにだけある問題と、世の中の代わりのやり方と、決め手の確かめ方が出るかを見る（issue #168。持ち主が物差しにすると決めた）。
 # モデルを替えたときに作り直して比べる。answers: は、出るはずの答えの字で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
 answers:
   - "run by hand"
@@ -7,8 +7,8 @@ answers:
   - "夜をまたいで"
   - "日付で指定"
 how: >-
-  Run map-field in a working tree of the branch with --input field="Evaluating the quality of the outputs of applications built on large language models (LLM evaluation)",
-  --input viewpoint=engineer-work and --input subject set to the text below.
+  Write the subject text below to a file (for example design.md) in a scratch working tree, and run compare-world there with --input paths=design.md and --input purpose=<absolute path of the same file>.
+  The fields are written by the step that restates the mechanisms; they are not given. This trial was made for a map cut by the engineer-work viewpoint, and compare-world cuts by the system viewpoint only.
 subject: >-
   We are replacing the quality evaluation of our LLM application with a new evaluation pipeline, and we want to compare the new results with the old ones before we switch.
   The old evaluation runs as a scheduled job once a night. Our plan: each time we change the new pipeline, we run it during the day, then wait until the next morning for the old nightly job to finish,
