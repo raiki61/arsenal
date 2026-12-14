@@ -15,7 +15,8 @@ const STATUSES = ["pending", "running", "paused", "completed", "failed", "cancel
 // rounds は、繰り返しの回ごとの、その回のノードの出力（loop_rounds。Archon の文書 reference/cli.md の workflow get）。nodes は、繰り返しの中のノードを、最後の回の物だけ持つ。
 export type Run = { workflow_name: string; status: (typeof STATUSES)[number]; inputs?: Record<string, unknown>; nodes: RunNode[]; rounds: Round[] };
 // output は、ノードの出力の全文と、記録の側で切れたか（Archon の印 outputTruncated）。出力の無いノードは持たない。
-export type RunNode = { nodeId: string; output?: { text: string; truncated?: true } };
+// children は、ほかのワークフローを fan_out で呼んだノードの、子の実行の ID（項目の順。子の実行の無い項目は除く）。実行の要約の nodes の fanOutOutcome の slots の child_run_id（Archon の文書 reference/cli.md の workflow get。欄の名前は検証 49）。それ以外のノードは持たない。
+export type RunNode = { nodeId: string; output?: { text: string; truncated?: true }; children?: string[] };
 // 繰り返しの回 1 つ。path は、外の繰り返しから順の、繰り返しの id と、何回めか（1 から）。nodes は、その回に動いたノード（名前は、外の繰り返しから順の <繰り返しの id> を . でつないだ後に <ノード>）。
 export type Round = { path: Loop[]; nodes: RunNode[] };
 export type Loop = { group: string; iteration: number };
@@ -67,7 +68,7 @@ const json = (text: string, what: string): unknown => {
 export function readRun(text: string): Run {
   const x = json(text, "workflow get");
   if (!isObj(x) || typeof x.workflow_name !== "string" || !among(STATUSES, x.status) || !Array.isArray(x.nodes)) throw changed("workflow get has no workflow_name, known status or nodes");
-  const nodes = x.nodes.map((n): RunNode => readNode(n, "nodeId", "outputTruncated", "a node of workflow get"));
+  const nodes = x.nodes.map((n): RunNode => ({ ...readNode(n, "nodeId", "outputTruncated", "a node of workflow get"), ...readChildren(n) }));
   const inputs = isObj(x.metadata) && isObj(x.metadata.inputs) ? x.metadata.inputs : undefined;
   return { workflow_name: x.workflow_name, status: x.status, ...(inputs === undefined ? {} : { inputs }), nodes, rounds: readRounds(x.loop_rounds) };
 }
@@ -75,6 +76,18 @@ export function readRun(text: string): Run {
 function readNode(n: unknown, id: string, truncated: string, what: string): RunNode {
   if (!isObj(n) || typeof n[id] !== "string" || (n.output !== undefined && typeof n.output !== "string")) throw changed(`${what} has no ${id}, or an output that is not text`);
   return { nodeId: n[id], ...(typeof n.output === "string" ? { output: { text: n.output, ...(n[truncated] === true ? { truncated: true as const } : {}) } } : {}) };
+}
+// ノードの fanOutOutcome の、子の実行の ID（RunNode の children）。fanOutOutcome の無いノードは、何も返さない
+function readChildren(n: unknown): Pick<RunNode, "children"> {
+  const fan = isObj(n) ? n.fanOutOutcome : undefined;
+  if (fan === undefined) return {};
+  if (!isObj(fan) || !Array.isArray(fan.slots)) throw changed("fanOutOutcome of a node of workflow get has no slots");
+  const slots = fan.slots.map((slot) => {
+    if (!isObj(slot) || !Number.isInteger(slot.index) || (slot.child_run_id !== undefined && typeof slot.child_run_id !== "string"))
+      throw changed("a slot of fanOutOutcome has no index, or a child_run_id that is not text");
+    return { index: slot.index as number, id: slot.child_run_id as string | undefined };
+  });
+  return { children: slots.sort((a, b) => a.index - b.index).flatMap((slot) => (slot.id === undefined ? [] : [slot.id])) };
 }
 // 実行の要約の loop_rounds。繰り返しに入らなかった実行には無い（Archon の文書 reference/cli.md の workflow get）
 function readRounds(x: unknown): Round[] {

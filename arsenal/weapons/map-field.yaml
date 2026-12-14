@@ -304,6 +304,7 @@ nodes:
 
   - id: model
     # 返す物を、繰り返しの外のノードにする（繰り返しは、ワークフローの返す物に選べない。Archon の文書 reference/workflow-language.md の returns）。
+    # 出力の形（output_format）を宣言しておく。呼ぶ側の fan_out は、形を宣言した子の結果を、文字列でなく物として集める（Archon の文書 reference/workflow-language.md の「Join semantics」）。
     script: pick-model
     runtime: bun
     depends_on: [refute]

@@ -440,6 +440,14 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   expect(() => readRun(JSON.stringify({ workflow_name: "w", status: "completed", nodes: [{ id: "x" }] }))).toThrow(changed);
   expect(() => readRun(JSON.stringify({ workflow_name: "w", status: "done", nodes: [] }))).toThrow(changed); // 文書に無い状態
   expect(readRun(JSON.stringify({ ...rest, nodes: [{ nodeId: "collect", output: "tail", outputTruncated: true }] })).nodes).toEqual([{ nodeId: "collect", output: { text: "tail", truncated: true } }]);
+  // fan_out で呼んだノードの子の実行は、fanOutOutcome の slots から項目の順に読み、子の実行の無い項目は除く（欄の名前は検証 49）
+  const slots = [
+    { index: 1, outcome: "completed", child_run_id: "c2" },
+    { index: 2, outcome: "not_started" },
+    { index: 0, outcome: "completed", child_run_id: "c1" },
+  ];
+  expect(readRun(JSON.stringify({ ...rest, nodes: [{ nodeId: "map", fanOutOutcome: { tally: {}, slots } }] })).nodes).toEqual([{ nodeId: "map", children: ["c1", "c2"] }]);
+  expect(() => readRun(JSON.stringify({ ...rest, nodes: [{ nodeId: "map", fanOutOutcome: { tally: {} } }] }))).toThrow(changed);
   const raw = (list: Row[]) => list.map(({ loop: _, fanOut: __, ...row }) => JSON.stringify({ ...row, seq: 0 }));
   const text = raw(rows([]));
   expect(readRows(text.join("\n"))).toEqual(rows([]));
@@ -473,6 +481,84 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   expect(() => readEvent({ type: "subtask", status: "completed", parentToolCallId: "a1" })).toThrow(changed);
   expect(readEvent({ type: "warning", code: "c", message: "m" })).toEqual({ k: "warning", code: "c", message: "m" });
   for (const passed of [{ type: "heartbeat" }, { type: "tool_call_update", status: "completed" }, { type: "subtask", status: "started", taskId: "x" }]) expect(readEvent(passed)).toBeUndefined();
+});
+
+// ほかのワークフローを fan_out で呼ぶ: w が、子のワークフロー child を、collect の出力の項目ごとに呼ぶ。child の look は、子の実行の入力 item を読む（記録の形は検証 49）
+const CALLING = "name: w\nnodes:\n  - id: collect\n    script: collect\n  - id: map\n    workflow: child\n    depends_on: [collect]\n    fan_out: { items: $collect.output, as: item }\n";
+const CHILD = 'name: child\ninputs: { item: {} }\nnodes:\n  - id: look\n    include: step-a\n    with: { input: "item $INPUTS.item" }\n';
+const childRun = (item: string): Run => ({
+  workflow_name: "child",
+  status: "completed",
+  inputs: { item },
+  nodes: [
+    { nodeId: "look__assemble", output: { text: ASSEMBLED } },
+    { nodeId: "look__run", output: { text: JSON.stringify(ANSWER) } },
+  ],
+  rounds: [],
+});
+const childRows = (s: number): Row[] =>
+  lines([
+    { type: "workflow_start", ts: at(s) },
+    { type: "node_start", ts: at(s), step: "look__assemble" },
+    { type: "node_complete", ts: at(s), step: "look__assemble" },
+    { type: "node_start", ts: at(s + 1), step: "look__run" },
+    { type: "node_complete", ts: at(s + 2), step: "look__run" },
+    { type: "workflow_complete", ts: at(s + 2), cost_usd: 0.25 },
+  ]);
+const callingRows = (end: number): Row[] =>
+  lines([
+    { type: "workflow_start", ts: at(0) },
+    { type: "node_start", ts: at(0), step: "collect" },
+    { type: "node_complete", ts: at(1), step: "collect" },
+    { type: "node_start", ts: at(1), step: "map" },
+    { type: "node_complete", ts: at(end), step: "map" },
+    { type: "workflow_complete", ts: at(end), cost_usd: 0.5 },
+  ]);
+test("fan_out で呼んだワークフロー: 枠の中の箱に、子の実行の 1 つずつを枠の回として並べ、区切りに子の実行の ID を添え、文は子の実行の入力で組み直す", async () => {
+  put("arsenal/weapons/w.yaml", CALLING);
+  put("arsenal/weapons/child.yaml", CHILD);
+  const parent: Run = {
+    workflow_name: "w",
+    status: "completed",
+    inputs: {},
+    nodes: [
+      { nodeId: "collect", output: { text: '["a","b"]' } },
+      { nodeId: "map", children: ["c1", "c2"] },
+    ],
+    rounds: [],
+  };
+  const calls = new Map([
+    [
+      "map",
+      [
+        { id: "c1", run: childRun("a"), rows: childRows(2) },
+        { id: "c2", run: childRun("b"), rows: childRows(5) },
+      ],
+    ],
+  ]);
+  const tl = timeline(await build(repo, "w"), parent, callingRows(8), calls);
+  expect(tl).toMatchObject({ status: "completed", total: 8000, cost: 0.5 }); // 費用は親の合計（子の分を含む）。子の終わりの行は混ぜない
+  const look = tl.steps.find((step) => step.id === "map/look");
+  expect(look).toMatchObject({ state: "done", from: 2000, to: 7000, loop: "map" });
+  expect(look?.items.filter((item) => item.k === "iteration")).toEqual([
+    { t: 2000, k: "iteration", loop: "map", n: 1, run: "c1" },
+    { t: 5000, k: "iteration", loop: "map", n: 2, run: "c2" },
+  ]);
+  const items = look?.items.flatMap((item) => (item.k === "prompt" ? item.parts.filter((p) => "ref" in p && p.ref === "$INPUTS.item") : []));
+  expect(items).toEqual([
+    { ref: "$INPUTS.item", text: "a" },
+    { ref: "$INPUTS.item", text: "b" },
+  ]);
+});
+
+test("fan_out で呼んだワークフロー: 子の実行が 1 つも無ければ（項目が空）、枠の中の箱を飛ばしにする。子の実行が渡されない呼び出しは止める", async () => {
+  put("arsenal/weapons/w.yaml", CALLING);
+  put("arsenal/weapons/child.yaml", CHILD);
+  const parent: Run = { workflow_name: "w", status: "completed", inputs: {}, nodes: [{ nodeId: "collect", output: { text: "[]" } }, { nodeId: "map" }], rounds: [] };
+  const figure = await build(repo, "w");
+  const tl = timeline(figure, parent, callingRows(2), new Map([["map", []]]));
+  expect(tl.steps.find((step) => step.id === "map/look")).toMatchObject({ state: "skipped", from: 2000 });
+  expect(() => timeline(figure, parent, callingRows(2))).toThrow("w: node map calls another workflow whose child runs the replay was not given");
 });
 
 // 繰り返しの中の繰り返し: 外の繰り返し fields の回ごとに pick が分野を選び、内の繰り返し refute の中で look が、その分野と、内の前の回の check を読む（記録の形は検証 47）

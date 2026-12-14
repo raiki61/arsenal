@@ -1,6 +1,6 @@
 // 言い直しの結果（INPUTS_RESTATED のパスのファイルの accepted と missing）を、同じ問題の種類ごとにまとめ、手段を含まない種類（search）と、手段と変更の仕組みを含む種類（classes）を作る。
 // 依存の名前は、依存の一覧（INPUTS_DEPS）の版と一緒に渡す。
-// 返す物: search と、fields（種類の分野の文を、重ねずに種類の順に並べた物。分野ごとに地図を作る段の、1 つずつの分野になる）と、classes を書いたファイル（ARTIFACTS_DIR/group/classes.json。中身は { classes }）のパス（path）。classes は実行の入力につれて育つので、ファイルで渡す（run-file.ts）。
+// 返す物: search と、fields（種類の分野の文を、重ねずに種類の順に並べた物。分野ごとに地図を作り、世界のモデルを使う、1 つずつの分野になる）と、classes を書いたファイル（ARTIFACTS_DIR/group/classes.json。中身は { classes }）のパス（path）。classes は実行の入力につれて育つので、ファイルで渡す（run-file.ts）。
 // 種類の分野は、種類の最初の行の分野の文にする（問題の文と作業の名と同じ取り方）。分野は、字が同じ文を 1 つにする（言い直す段に、同じ分野の行には字まで同じ文を書かせている）。
 // 種類は、問題の文を小文字にして空白を詰めた物が同じ行を 1 つにする。別の行（N 行目。arises_from）の手段から生まれる問題の行は、自分の種類に加えて、N 行目の種類にも、level を origin にして入れる。
 // arises_from は、accepted の中の、手段を持つ別の行を指す物として受け取る。

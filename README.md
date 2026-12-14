@@ -97,10 +97,10 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 - 書き換える物:
   - 起動スクリプトが書くのは `~/.arsenal/` の下だけである。ワークフローは、push、PR の作成、コメントの投稿をしない。
   - 対象のファイルを書き換えるのは、定義の `description` に書き換えると書いた物だけで、commit せずに残す。取り込むかは、使う人が決める。
-- 読むだけでない所（守られない物、外へ出る物の一覧と訳は、[方式設計書の 8.2](docs/design.md#82-書き込みとコマンドの守り) と、`design-review`、`compare-world` の各定義〔[`arsenal/weapons/design-review.yaml`](arsenal/weapons/design-review.yaml)、[`arsenal/weapons/compare-world.yaml`](arsenal/weapons/compare-world.yaml)〕の頭）:
+- 読むだけでない所（守られない物、外へ出る物の一覧と訳は、[方式設計書の 8.2](docs/design.md#82-書き込みとコマンドの守り) と、`design-review`、`compare-world`、`compare-world` が呼ぶ `map-field` の各定義〔[`arsenal/weapons/design-review.yaml`](arsenal/weapons/design-review.yaml)、[`arsenal/weapons/compare-world.yaml`](arsenal/weapons/compare-world.yaml)、[`arsenal/weapons/map-field.yaml`](arsenal/weapons/map-field.yaml)〕の頭）:
   - `deep-review` のセキュリティの目は、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく。
   - `design-review` では、UX の役が書いた操作（押す、キーを送るなど）が、渡したページの上で実際に動く。ページの通信は止めないので、押すとデータが変わるページは渡さない。信用できないページは、中の字が AI を操り、手元のファイルを読ませてページから外へ送らせうるので、渡すかは使う人が決める。
-  - `compare-world` は、外のサービスに問い合わせる。リポジトリと差分は渡さないが、変更が作る仕組みを言い直した一般の問題と、その問題の分野の文（分野ごとに地図を作る段の検索に入る）と、対象の依存の名前と版は届く。公開していないリポジトリにかけるかは、使う人が決める。
+  - `compare-world` は、外のサービスに問い合わせる。リポジトリと差分は渡さないが、変更が作る仕組みを言い直した一般の問題と、その問題がどの分野の話かを言う 1 文（分野ごとに地図を作るワークフロー `map-field` に渡り、`map-field` の Web 検索の語に入る）と、対象の依存の名前と版は届く。公開していないリポジトリにかけるかは、使う人が決める。
 - arsenal の版を上げる: `claude plugin update arsenal@raiki61` を打つ（自動では上がらない）。Archon の版が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で入れ直す。前に `arsenal@arsenal`（このリポジトリを直に指す一覧）から入れたなら、`claude plugin uninstall arsenal@arsenal` で外す（両方あると、同じ名前のプラグインが 2 つ読まれる）。
 
 ## 動かないとき
@@ -141,7 +141,7 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 
 ![頼んでから結果が返るまで。1 会話で頼む、2 arsenal が起動する、3 Archon がワークフローを動かし、ステップごとに AI が仕事をする、4 結果が会話に返る](docs/how-it-runs.svg)
 
-- 会話からの入口は、ワークフローと同じ名前のスキル（例: `/arsenal:deep-review`）である。会話の AI が、頼み方に合うスキルを選び、いつも、いまの作業ツリーで動かす（`--no-worktree`）。
+- 会話からの入口は、ワークフローと同じ名前のスキル（例: `/arsenal:deep-review`）である。ほかのワークフローが呼ぶ部品のワークフロー（`map-field`）には、入口が無い。会話の AI が、頼み方に合うスキルを選び、いつも、いまの作業ツリーで動かす（`--no-worktree`）。
 - スキルは、起動スクリプト（`engine/launch/arsenal.ts`）を通して Archon を動かす。起動スクリプトは、呼び出し元の Claude Code の設定がワークフローの中の AI に入らないようにする、ただ 1 つの入口である（[起動スクリプトの仕様](docs/specs/launch.md)）。
 - 貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文）である（「[足し方](#足し方)」）。
 - 対応している AI のツールは、Claude Code だけである。レビューの目の一部は、Claude Code に同梱のスキル（`simplify`、`security-review`）と pr-review-toolkit に乗る。作りは Claude Code に縛られない方針で、頼る所は [方式設計書の 8.4](docs/design.md#84-ai-のツールに縛られない作り) に、替えるときの作業は [入れ替えの作業](docs/replacing.md) にある。

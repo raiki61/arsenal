@@ -216,11 +216,11 @@ const CSS = `${ROOT}${STYLE}`;
 type Box = { id: string; x: number; y: number; h: number; card: Card; work?: Work }; // カード 1 枚。幅は card.w。h は配置で決まった高さ（同じ段で揃えて伸ばすと、card.h より高い）
 export type Figure = { workflow: string; w: number; h: number; frames: Frame[]; boxes: Box[]; edges: Edge[] }; // 枠と箱の並びは、YAML に書いた順（呼んだワークフローの中の物は、枠の位置に入る。入口と返す物の札は最後）
 type Spot = { id: string; x: number; y: number; w: number; h: number }; // 箱 1 つの位置と大きさ
-// 箱の、動かしたときの形。図の上に重ねる物が、実行の記録を箱に結び、AI に渡った文を実行の値で埋めるのに使う。図の本体のワークフローのノードの箱と、その中の繰り返し（繰り返しの中の繰り返しも、深さを問わず）の中の箱にだけ付く（呼んだワークフローの中の箱と、入口と返す物の札には無い）。
+// 箱の、動かしたときの形。図の上に重ねる物が、実行の記録を箱に結び、AI に渡った文を実行の値で埋めるのに使う。図の本体のワークフローのノードの箱と、その中の枠（繰り返しと、呼んだワークフロー。枠の中の枠も、深さを問わず）の中の箱にだけ付く（入口と返す物の札には無い）。
 // nodes は、記録に出るノード（取り込んだステップの中のノードの名前は inner の形。繰り返しの中のノードは、その前に、外の繰り返しから順の <繰り返しの id>. が付く。検証 47）と、AI のノードなら、渡す文（system は systemPrompt）。
 // resumes は、前のノードの会話を分岐して続ける AI のノード（context: { resume: <ノード> }）の、続ける元のノードの記録に出る名前。
 // exit は、箱の済みと出力を決めるノードの名前（取り込んだステップなら returns のノード。returns が無ければ、最後のノード）。種類（AI のステップかスクリプトか）と依存は、使う側が nodes と、箱どうしの線から出す。
-// loop は、繰り返しの中の箱の、いちばん内の繰り返しの枠の id（入れ子なら <外の id>/<内の id>）。
+// loop は、枠の中の箱の、いちばん内の枠（繰り返しか、呼んだワークフロー）の id（入れ子なら <外の id>/<内の id>）。呼んだワークフローの枠は、呼んだ先の実行の 1 つずつを、繰り返しの 1 回と同じく、枠の回として並べる（engine/replay/timeline.ts の頭）。
 export type Work = { exit: string; loop?: string; nodes: { name: string; ai?: { system?: Chunk[]; prompt: Chunk[]; resumes?: string } }[] };
 // AI に渡る文の、ひと続き。text は、定義に書いた字。ほかは $ の記号（ref）で、値の出どころを付ける: node は、記録のノードの出力（path は、出力の JSON の中の欄の道）。
 // node の prev は、繰り返しの中で、前の回の node の出力を指す記号（$LOOP_PREV.<ノード>.output…）。
@@ -236,6 +236,7 @@ type Composing = {
   cards: Map<string, Card>;
   frames: Map<string, Framed>; // 枠の id と、枠の中身
   loops: Map<string, Map<string, Final>>; // 繰り返しの枠の id と、その中のカードの段ごとの済ませるノード（placeNodes の finals）
+  calls: Map<string, { doc: Doc; finals: Map<string, Final> }>; // 呼んだワークフローの枠の id と、そのワークフローの YAML と、その段ごとの済ませるノード
   steps: ElkNode[]; // ステップのカードの箱（呼んだワークフローの中の物も）。配置の後で、同じ段の物の高さを揃える
   edges: [string, string][];
 };
@@ -287,6 +288,7 @@ function placeNodes(ctx: Composing, name: string, list: Node[], prefix: string, 
 function placeCall(ctx: Composing, id: string, workflow: string, name: string, calling: string[], each?: string): { box: ElkNode; exit: string } {
   const called = addWorkflow(ctx, workflow, `${id}/`, [...calling, name]);
   ctx.frames.set(id, each === undefined ? { kind: "workflow", workflow } : { kind: "workflow", workflow, each });
+  ctx.calls.set(id, { doc: called.doc, finals: called.finals });
   const box = { id, children: called.nodes, layoutOptions: { ...LAYOUT, "elk.padding": padding(FRAME.top) } }; // 間隔の設定は子の箱に引き継がれないので、枠にも渡す
   return { box, exit: called.exit ?? id }; // 親から読めるのは、呼んだワークフローの returns だけなので、線はそこから出す。returns が無ければ、枠から出す
 }
@@ -333,7 +335,8 @@ function placeCard(ctx: Composing, id: string, node: Node, name: string): { box:
 // ステップの入力に、ワークフローが渡す値の中の記号は、ワークフローのノードの出力（取り込んだステップなら、その出力を返すノード）か、実行に渡す入力（渡されなければ、ワークフローの既定の値）。
 // 繰り返しの中のノードの、記録に出る名前の頭（外の繰り返しから順の <繰り返しの id>.。Archon の文書 reference/cli.md の workflow runs と workflow get。入れ子の形は検証 47）と、同じ繰り返しの中の段ごとの済ませるノードと、
 // 外の繰り返し（outer。いちばん外の繰り返しには無い）。図の本体の段には無い。
-type Within = { prefix: string; finals: Map<string, Final>; outer?: Within };
+// 呼んだワークフローの枠も、同じ形で表す（頭は <枠の id>.）。top は、その枠か、それを囲む呼んだワークフローの YAML と段ごとの済ませるノード（枠の中の段の文の記号は、そのワークフローの物で埋める）。
+type Within = { prefix: string; finals: Map<string, Final>; outer?: Within; top?: { doc: Doc; finals: Map<string, Final> } };
 // 段の中のノードの、記録に出る名前（繰り返しの中なら、頭を付ける）
 const recorded = (x: string, loop?: Within) => `${loop?.prefix ?? ""}${x}`;
 // node と passed と step は、カードの段の定義と、その段の with: と、取り込んだステップの YAML。doc と finals は、図の本体のワークフローの YAML と、その段ごとの済ませるノード。
@@ -374,31 +377,40 @@ function workOf({ node, exit, step }: Final, doc: Doc, finals: Map<string, Final
   return { exit: named(exit), nodes: own };
 }
 
+// 図の本体のワークフローのノードの箱と、その中の枠（繰り返しと、呼んだワークフロー）の中の箱ごとの、動かしたときの形（Work）。枠の入れ子は、外の枠へ再帰でたどる（深さで分けない）。
+// 呼んだワークフローの中の箱の名前は、呼んだ先の実行の記録に出る名前に、呼んだ枠の id と . を頭に付けた物にする（再生が、呼んだ先の実行の記録を、その頭を付けて並べる。engine/replay/timeline.ts の頭）。
+// 呼んだワークフローの中の段の文の記号は、そのワークフローの YAML と段で埋める。doc と finals は、図の本体のワークフローの YAML と、その段ごとの済ませるノード。
+function worksOf(ctx: Composing, doc: Doc, finals: Map<string, Final>): Map<string, Work> {
+  const works = new Map<string, Work>();
+  for (const [id, final] of finals) works.set(id, workOf(final, doc, finals));
+  const within = (group: string): Within | undefined => {
+    const prefix = `${group.replaceAll("/", ".")}.`;
+    const call = ctx.calls.get(group);
+    if (call !== undefined) return { prefix, finals: call.finals, top: call };
+    const looped = ctx.loops.get(group);
+    if (looped === undefined) return undefined; // 図の本体
+    const parent = group.split("/").slice(0, -1).join("/");
+    const outer = parent === "" ? undefined : within(parent);
+    return { prefix, finals: looped, ...(outer === undefined ? {} : { outer, top: outer.top }) };
+  };
+  for (const group of [...ctx.calls.keys(), ...ctx.loops.keys()]) {
+    const frame = within(group);
+    if (frame === undefined) continue;
+    const top = frame.top ?? { doc, finals };
+    for (const [id, final] of frame.finals) works.set(`${group}/${id}`, { ...workOf(final, top.doc, top.finals, frame), loop: group });
+  }
+  return works;
+}
+
 // repo のワークフロー 1 本の、カードと、配置の道具に渡す箱と線（位置はまだ無い）。
 // ワークフローとステップの YAML に、図にしていないキーや、無い物の名指しがあれば、止める。
 export function compose(repo: string, workflow: string): { cards: Map<string, Card>; frames: Map<string, Framed>; steps: ElkNode[]; laid: ElkNode; works: Map<string, Work> } {
   const aliases = readYaml<{ aliases: Aliases }>(repo, `${ARSENAL}/aliases.yaml`).aliases;
-  const ctx: Composing = { repo, aliases, cards: new Map(), frames: new Map(), loops: new Map(), steps: [], edges: [] };
+  const ctx: Composing = { repo, aliases, cards: new Map(), frames: new Map(), loops: new Map(), calls: new Map(), steps: [], edges: [] };
   const { cards, frames, steps, edges } = ctx;
   const top = addWorkflow(ctx, workflow, "", []);
   const { doc, finals } = top;
-  // 図の本体のワークフローのノードの箱と、その中の繰り返しの中の箱ごとの、動かしたときの形（Work）。繰り返しの入れ子は、外の枠へ再帰でたどる（深さで分けない）。
-  // 呼んだワークフローの中の箱には付けない（記録のノードの名前の付き方を、確かめていない）。
-  const works = new Map<string, Work>();
-  for (const [id, final] of finals) works.set(id, workOf(final, doc, finals));
-  const within = (group: string): Within | undefined => {
-    const looped = ctx.loops.get(group);
-    if (looped === undefined) return undefined; // 呼んだワークフローの枠か、図の本体
-    const parent = group.split("/").slice(0, -1).join("/");
-    const outer = parent === "" ? undefined : within(parent);
-    if (parent !== "" && outer === undefined) return undefined; // 呼んだワークフローの中の繰り返し
-    return { prefix: `${group.replaceAll("/", ".")}.`, finals: looped, ...(outer === undefined ? {} : { outer }) };
-  };
-  for (const [group, looped] of ctx.loops) {
-    const loop = within(group);
-    if (loop === undefined) continue;
-    for (const [id, final] of looped) works.set(`${group}/${id}`, { ...workOf(final, doc, finals, loop), loop: group });
-  }
+  const works = worksOf(ctx, doc, finals);
   // 入力と、返す物のラベル。返す物は、returns を書いたワークフローにだけ出す。
   // 頭の札は `start`。線は、前を待たずに動き出す段へ引く（入力の値の行き先ではない。値をどの段が使うかは、段の開いた文に $INPUTS.<名前> で出る）。入力の名前は、札に添える。
   const inputs = Object.keys(doc.inputs ?? {});
