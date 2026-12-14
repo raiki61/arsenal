@@ -7,7 +7,7 @@ description: One step that, for every item of a field's cut placed as built by p
 inputs:
   input:
     {
-      description: "The field, in one sentence, the name of the viewpoint, the items placed as built by products (id, name, row, condition, and the id, URL and kind of each excerpt), and the caps on excerpts, each under a heading.",
+      description: "The field, in one sentence, the name of the viewpoint, the items placed as built by products (id, name, row, condition, and the id, URL and kind of each excerpt), the other items of the map (id, name, row), and the caps on excerpts, each under a heading.",
     }
 returns: run
 nodes:
