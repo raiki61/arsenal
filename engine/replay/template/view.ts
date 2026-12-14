@@ -9,7 +9,7 @@ import { lanes } from "./lanes";
 import { map } from "./map";
 import type { Arrival, Player } from "./player";
 import { roster } from "./roster";
-import { arrived, crosses, type Data, followState, hands, lineEnds, over, type Played, pill, playLabel, spokenAt, stateText } from "./state";
+import { arrived, carry, crosses, type Data, followState, hands, lineEnds, over, type Played, pill, playLabel, spokenAt, stateText } from "./state";
 import { Thread } from "./thread";
 import { notYet } from "./words";
 
@@ -125,20 +125,19 @@ const show = (s: Screen, n: Played) => {
   thread.toBottom();
   s.line.select(n.id);
 };
-// 出た出来事を描く。一番下に居る読み手だけを、新しい通へ送る。上へ戻して読んでいる人は動かさず、「↓ Newest」を出す（読んでいる所から引きはがすと、読めなかった）
-// Follow で見ている AI が答えたら、答えの頭に合わせる（済んだ後、答えを PLAY.holdMs だけ見せる）。再生の中で答えか出力が出たら、渡す先へ、線の上を札が渡る
+// 出た出来事を描く。列の送り方は、state.ts の carry が決める。再生の中で答えか出力が出たら、渡す先へ、線の上を札が渡る
 const arrive = (s: Screen, { n, it, i }: Arrival, fresh: boolean) => {
   const { thread, player } = s;
   // 繰り返しの外へは、最後の回の物だけが渡る
   if (hands(it) && fresh && player.playing) for (const to of player.receivers(n)) if (!crosses(n, to) || it.t === n.lastAt) s.figure.fly(...lineEnds(n, to));
   if (s.drawn !== n) return;
-  const was = thread.pinned;
+  const how = carry(thread.pinned, player.follow, player.paused, fresh, it.k);
   const node = put(s, n, i, it, fresh);
-  if (was && player.follow && fresh && it.k === "answer") {
+  if (how === "align") {
     thread.align(node);
     thread.flash(node);
-  } else if (was) thread.toBottom();
-  else if (fresh) thread.newer();
+  } else if (how === "bottom") thread.toBottom();
+  else if (how === "newer") thread.newer();
 };
 
 const drawFollow = ({ player, timeline, buttons }: Screen) => {

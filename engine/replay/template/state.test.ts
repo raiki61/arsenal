@@ -1,8 +1,8 @@
 // 再生のページの、時刻とステップの状態の計算（state.ts）のテスト。画面は、ブラウザを動かす道具を入れていないので見ない（page.test.ts と同じ訳）。
 import { expect, test } from "bun:test";
-import type { Step } from "../timeline";
+import type { Item, Step } from "../timeline";
 import { Player } from "./player";
-import { arrived, clockOf, crosses, followed, followState, lineEnds, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
+import { arrived, carry, clockOf, crosses, followed, followState, lineEnds, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
 
 const base: Pick<Step, "deps" | "kind" | "items"> = { deps: [], kind: "exec", items: [] };
 
@@ -175,4 +175,24 @@ test("追っているステップが再生の中で済んだら、答えを見�
   player.pick(a);
   player.update(200 + PLAY.holdMs);
   expect([player.shown, player.follow]).toEqual([a, false]);
+});
+
+test("Follow の間は、答えの頭に合わせて一番下でなくなっても、次の発言で下へ送り、記録の無い間の行では送らず、読み手が動かしたときだけ止める", () => {
+  // [一番下か, Follow, 読み手が動かしたか（paused）, 再生か ‹ msg・msg › で着いたか（fresh）, 種類, 送り方]
+  const table: [boolean, boolean, boolean, boolean, Item["k"], ReturnType<typeof carry>][] = [
+    [true, true, false, true, "answer", "align"], // Follow で見ている答えは、頭に合わせる
+    [true, true, false, true, "say", "bottom"],
+    [true, false, false, true, "answer", "bottom"], // Follow でなければ、答えも頭に合わせず下へ送る
+    [true, true, false, false, "answer", "bottom"], // 飛んで着いた答えは、頭に合わせない
+    [false, true, false, true, "say", "bottom"], // 頭に合わせた後（一番下でない）に来た発言は、下へ送る（issue #192）
+    [false, true, false, false, "tool", "bottom"],
+    [false, true, false, true, "answer", "align"],
+    [false, true, false, true, "wait", "stay"], // 答えのすぐ後の、記録の無い間の行では、答えの頭から動かさない
+    [false, true, true, true, "say", "newer"], // 読み手が動かした間は動かさず、「↓ Newest」を出す
+    [false, true, true, true, "answer", "newer"],
+    [false, true, true, false, "say", "stay"],
+    [false, false, false, true, "say", "newer"],
+    [false, false, false, false, "say", "stay"],
+  ];
+  for (const [pinned, follow, paused, fresh, k, how] of table) expect([pinned, follow, paused, fresh, k, carry(pinned, follow, paused, fresh, k)]).toEqual([pinned, follow, paused, fresh, k, how]);
 });

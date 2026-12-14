@@ -124,5 +124,14 @@ export const spokenAt = (items: Item[], T: number, dir: Dir) => {
 export const over = (n: Played | null) => n !== null && (n.mode === "done" || n.mode === "fail");
 // Follow のボタンの状態: 追っている（on）、読み手が上へ戻して止めている（paused）、追っていない（off）、実行が済んだ（over）
 export const followState = (T: number, total: number, follow: boolean, paused: boolean) => (T >= total ? "over" : !follow ? "off" : paused ? "paused" : "on");
+// 種類 k の出来事が着いたときの、会話の列の送り方（列の送り方は、ここだけで決める）: 答えの頭に合わせる（align）、一番下へ送る（bottom）、「↓ Newest」を出す（newer）、動かさない（stay）。
+// pinned は列が一番下にあるか、paused は Follow のまま読み手が列を一番下から動かしたか（main.ts）、fresh は再生か ‹ msg・msg › で着いたか（main.ts の seek）。
+// Follow で見ている答えは、頭に合わせる（長い答えの頭が読めるように）。Follow の間は、頭に合わせて一番下でなくなっても、次の発言や道具の行で下へ送る（「↓ Newest」を出すだけにすると、Follow のまま止まって見えた。issue #192）。記録の無い間の行（wait）では送らない（答えのすぐ後に着き、答えの頭が読めなくなった）。
+// 読み手が動かしたときは動かさず、新しい物が来たら「↓ Newest」を出す（読んでいる所から引きはがすと、読めなかった）
+export const carry = (pinned: boolean, follow: boolean, paused: boolean, fresh: boolean, k: Item["k"]) => {
+  if (pinned) return follow && fresh && k === "answer" ? "align" : "bottom";
+  if (follow && !paused) return k === "answer" && fresh ? "align" : k === "wait" ? "stay" : "bottom";
+  return fresh ? "newer" : "stay";
+};
 // 再生のボタンの字。終わりまで来たら、始めから見直す字にする
 export const playLabel = (playing: boolean, V: number, VT: number) => (playing ? "❚❚ Pause" : V >= VT ? "↺ Restart" : "▶ Play");

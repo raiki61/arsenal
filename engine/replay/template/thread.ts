@@ -1,5 +1,5 @@
 // 実行の再生のページの、会話の列と、その上の飛び先の一覧。ブラウザの中で動く。
-// 見せているステップの、出た出来事を時刻の順に、文を切らずに並べる。出来事 1 件を部品にするのは message.ts で、ここは、列のどこに置くかと、飛び先の一覧にどう並べるかと、列の送り方を決める。
+// 見せているステップの、出た出来事を時刻の順に、文を切らずに並べる。出来事 1 件を部品にするのは message.ts で、ここは、列のどこに置くかと、飛び先の一覧にどう並べるかを決め、列を送る（どう送るかは、state.ts の carry が決める）。
 // いつ作り直し、いつ足すか（見せるステップを替えたか、時刻が進んだか）は、使う側が決める。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
@@ -19,7 +19,7 @@ export class Thread {
   private lock = Number.NEGATIVE_INFINITY; // 飛び先の札を押した時刻（実時間）。押した札の印を、送った後のスクロールで動かさない間の始まり
   lastMsg: Element | undefined; // 列の最後の通
   answerAt: Element | undefined; // 受け取るステップへ渡した答え（スクリプトなら出力。state.ts の hands）の通
-  pinned = true; // 読み手が会話の列の一番下に居るか。居れば、新しい通が来たら下へ送る
+  pinned = true; // 会話の列が一番下にあるか
   // 列を、スクリプトが動かした所。読み手のスクロールと分けるのに使う（読み手が上へ戻したときだけ、Follow を止める）
   private mine = -1;
 
@@ -47,10 +47,15 @@ export class Thread {
   align(node: Element) {
     this.reveal(node);
     this.mine = this.column.scrollTop;
+    this.pinned = this.bottomed(); // 同じ時刻に続けて着いた物の送り方を、スクロールの知らせより先に決めるので
+  }
+  // 列の一番下から slack px までにあるか
+  private bottomed(slack = 48) {
+    return this.column.scrollHeight - this.column.scrollTop - this.column.clientHeight < slack;
   }
   // 列がスクロールされたとき: 一番下に居るかを決め直し、読み手が動かしたか（スクリプトが動かした所から離れたか）を返す
   scrolled() {
-    this.pinned = this.column.scrollHeight - this.column.scrollTop - this.column.clientHeight < 48;
+    this.pinned = this.bottomed();
     if (this.pinned) this.below.hidden = true;
     return Math.abs(this.column.scrollTop - this.mine) >= 2;
   }
@@ -174,7 +179,7 @@ export class Thread {
     const top = this.column.getBoundingClientRect().top;
     const all = [...this.column.querySelectorAll(".msg")];
     if (dir < 0) return all.findLast((x) => x.getBoundingClientRect().top < top - 24);
-    if (this.column.scrollHeight - this.column.scrollTop - this.column.clientHeight < 4) return undefined;
+    if (this.bottomed(4)) return undefined;
     return all.find((x) => x.getBoundingClientRect().top > top + 24);
   }
 }
