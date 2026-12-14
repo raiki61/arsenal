@@ -27,7 +27,8 @@
 #   - 訳: 目的は、比べる前に、世の中の構造（その分野は普通どう作るか、上と下にどの領域があり、どこまでを製品が作り、どこから使う側に任されるか）を観点で切ったモデルにし、変更をその上に置いて、足りない所と違う所を見る事である。
 #     仕組みごとの点の比べだけでは、構造の上の位置と、変更に無い隣の物が出ない（検証 43 で、地図にだけ出た、変更に無い物 29 件）。この目的は、困った事実の有無で外す物ではない。
 #   - 形: 言い直しの段が、問題の種類ごとに分野の文を書き、種類を分野で束ねる（group-classes）。分野ごとに、地図の段を 1 回ずつ回し（fields の繰り返し）、変更の仕組みを、その地図の上に置く（地図の差の、対応のある組）。
-#     置いた所の区分と、同じ行にあって変更に無い物を、種類に付ける（pair-rows）。比べる役は、置いた所の区分に合わせて選ばない訳を問い（比べるステップが並べる知識の、分野の地図の上の位置の項）、結果の tally.where に、種類ごとの地図の上の位置と足りない物が並ぶ。
+#     置いた所の区分と、同じ行にあって変更に無い物を、種類に付ける（pair-rows）。比べる役は、置いた所の区分に合わせて選ばない訳を問い（比べるステップが並べる知識の、分野の地図の上の位置の項）、地図の上で、変更の仕組みと同じ行にあって変更に無い世界の項目と、地図に当たる項目の無い仕組みに対する世界の別のやり方は、比べの違いと同じ形の違いとして tally.differs の後ろに足し（tally-world）、違いを束ねる段（axes）が、比べの違いと一緒に変更の方針に照らして軸に束ねる。
+#     地図の結果を、軸を通さずに並べていた形（tally.where と、分野ごとの差の全部の tally.fields）は消した。地図をそのまま並べると、使う側が読む所が軸と地図の 2 か所になり、同じ中身の項目が名前を替えて何度も並び、変更に当たらない隣の項目が目的に照らされずに残った（検証 45）。地図と差の全部は、tally.fields のファイルのパスから読める。
 #   - 分野ごとに地図を作る訳: 変更の問題の種類は、1 つの分野に収まらない（検証 43 では、8 つの種類のうち、1 枚の地図の分野に入ったのは 3 つ）。
 #   - 選ばなかった案: 1 枚の地図を前に置く（上の訳）。地図の差の、こちらにだけある物を、深く比べる入口にする（検証 43 では、こちらにだけある物は、どれもこのワークフローがすでに比べた仕組みだった）。
 #     地図を別のワークフローに残して、分野ごとに呼ぶ（地図だけを使う事が無かったので、入口を 1 つにした。オーナーの判断）。地図の段を、取り込む部品にして、分野ごとに広げる（include: と fan_out: の組は、Archon の workflow test で確かめられない。Archon の文書 reference/cli.md）。
@@ -103,7 +104,7 @@ description: >-
 
   Before comparing, it maps the world's structure of each field the change belongs to (the parts, the domains above and below, and who builds each part: a product, parts the user puts together, each company's own, or only standards and research),
   each item backed by verbatim excerpts fetched again by a script, places the change's mechanisms on the map of their field, and writes each challenge for who builds that part;
-  the result lists, per class, where the mechanisms sit on the map and the world items in the same rows that the change does not have (tally.where). Cost and time grow with the number of fields.
+  the world items in the same rows of the map that the change does not have, and the world's other way for a mechanism with no item on the map, are added to the differences and grouped into the axes with them. Cost and time grow with the number of fields.
   Changes no file, but sends search queries and page fetches to outside services: the repository and the diff are not given to the searchers, and the sentence naming each field leaves the machine (the full list is in the comments at the head of arsenal/weapons/compare-world.yaml).
   Returns, as JSON, first the axes where the way of thinking needs what the change lacks, then the axes it makes fine to leave out (folded, with the reason),
   the axes and differences that did not fit the checks (misjudged, unbundled; an empty list of lacking axes is clean only when these are empty too),
@@ -711,7 +712,7 @@ nodes:
         path: { type: string, description: "Absolute path of the JSON file that holds the whole result, in the shape of tally in the output of fold." }
         differs: &differs
           type: array
-          description: "Every pair where the change's means differs from a counterpart's practice."
+          description: "Every pair where the change's means differs from a counterpart's practice, then every world item the map of a field puts beside the change's mechanisms that the change lacks, and the world's other way for a mechanism with no item on the map."
           items:
             type: object
             properties:
@@ -846,19 +847,9 @@ nodes:
                   items: { type: object, properties: { excerpt: { type: string }, state: { type: string, enum: [dropped, unchecked] }, why: { type: string } }, required: [excerpt, state, why] }
               required: [kept, dropped, unchecked, reasons]
             notes: { type: array, items: { type: string } }
-            where:
-              type: array
-              description: >-
-                Every class on the map of its field: the field, the path of the map file, where the change's mechanisms sit on it (placed: the mechanism n, the world item, its row, and the world's and the change's columns), the mechanisms with no world item to sit on (alone, with the world's other way when there is one)
-                and the world items in the same rows that the change does not have (nearby, with the column and the reading); failed with the reason when the map of the field did not come back.
-              items: { type: object, properties: { class: { type: string }, problem: { type: string }, field: { type: string } }, required: [class, problem, field] }
             fields:
               type: array
-              description: >-
-                Every field mapped: the path of the map file and the whole difference between the world's cut and the cut built from the change's mechanisms:
-                the assumptions it needed that are not written (unstated, returned as questions), the world items the change lacks (lacking, with who builds them and the words looked for),
-                what only the change has (ours_only, a question with the world's other way, when it holds and how to check), where each item sits (placed), pairs by another maker (maker),
-                world items that make a problem of the change go away (removed), and entries that did not fit the checks (invalid).
-              items: { type: object, properties: { field: { type: string }, map: { type: string }, diff: { type: object } }, required: [field, map, diff] }
-          required: [purpose, purpose_read, differs, elsewhere, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes, where, fields]
+              description: "Every field mapped, with the paths of its map file and of the file of the whole difference between the world's cut and the cut built from the change's mechanisms."
+              items: { type: object, properties: { field: { type: string }, map: { type: string }, diff: { type: string } }, required: [field, map, diff] }
+          required: [purpose, purpose_read, differs, elsewhere, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes, fields]
       required: [stance, lacking, unjudged, omittable, misjudged, unbundled, tally]
