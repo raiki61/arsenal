@@ -79,7 +79,7 @@
 
   <rect class="archon" x="20" y="468" width="720" height="50" rx="8"/>
   <text class="archon-t h" x="36" y="490">Archon（ワークフロー実行ツール。版を固定する）</text>
-  <text class="archon-t s" x="36" y="508">実行、質問と再開、記録は、ここに任せて自作しない</text>
+  <text class="archon-t s" x="36" y="508">実行、再開、記録は、ここに任せて自作しない</text>
 
   <path class="line" d="M380 518V544"/>
 

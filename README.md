@@ -38,7 +38,7 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
    - 初めては、ワークフローを動かす道具 Archon が無いので、`launch: version-mismatch` で止まる（決まった動きである）。出力に、Archon を入れる 1 行が出るので、端末でそのまま打ってから、もう一度頼む。先に入れておくなら、「[必要なもの](#必要なもの)」の Archon の 1 行を打つ。
    - Archon の初めの設定（Claude 用のプロバイダーの導入）は、会話の AI が打つ。
    - 起動すると、会話の AI が裏で終わりを待つ。待つ間も、同じ会話でほかの事を頼める。
-   - 終わると、結果が会話に返る。質問で止まったときは質問が返り、会話で答えると続きが動く。
+   - 終わると、結果が会話に返る。
 
 `Credential preflight failed` で止まったら、起動スクリプトに Claude の認証が届いていない。会話から認証を届ける仕組みを入れるか、端末から動かす（「[必要なもの](#必要なもの)」の Claude の認証）。
 
@@ -140,7 +140,7 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 
 ## 動く仕組み
 
-![頼んでから結果が返るまで。1 会話で頼む、2 arsenal が起動する、3 Archon がワークフローを動かし、ステップごとに AI が仕事をする、4 結果が会話に返る。質問で止まったら、会話で答えると続きが動く](docs/how-it-runs.svg)
+![頼んでから結果が返るまで。1 会話で頼む、2 arsenal が起動する、3 Archon がワークフローを動かし、ステップごとに AI が仕事をする、4 結果が会話に返る](docs/how-it-runs.svg)
 
 - 会話からの入口は、ワークフローと同じ名前のスキル（例: `/arsenal:deep-review`）である。会話の AI が、頼み方に合うスキルを選び、いつも、いまの作業ツリーで動かす（`--no-worktree`）。
 - スキルは、起動スクリプト（`engine/launch/arsenal.ts`）を通して Archon を動かす。起動スクリプトは、呼び出し元の Claude Code の設定がワークフローの中の AI に入らないようにする、ただ 1 つの入口である（[起動スクリプトの仕様](docs/specs/launch.md)）。
@@ -163,7 +163,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
    bun <arsenal>/engine/launch/arsenal.ts workflow run deep-review --no-worktree --detach --json
    ```
 
-2. 終わるか、質問で止まるまで待つ。質問で戻ったら、`workflow attention --json` で質問を取り、`workflow respond <実行 ID> <選択肢の ID> "<コメント>"` で答えて、もう一度待つ（どちらも起動スクリプトに続けて打つ）。
+2. 終わるまで待つ。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow wait <実行 ID> --json
