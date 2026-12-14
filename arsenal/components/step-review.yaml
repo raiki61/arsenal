@@ -8,12 +8,12 @@ nodes:
   - id: assemble
     script: assemble
     runtime: bun
-    # 直し残しの知識（古い名前でリポジトリ全体を探す探し方を含む）を並べる。フォルダを動かす変更で図の札が、章を移す変更で別の文書の案内が、
+    # 直し残しの知識と、その探し方（変更の外を字で探す。repo-search）を並べる。フォルダを動かす変更で図の札が、章を移す変更で別の文書の案内が、
     # 変更が触っていないファイルに古い名前のまま残り、差分だけを読むレビューで見つからなかったため。字の参照の全部を見る検査が入ったら外す。
-    # 同じ事実の写しの知識も、同じ探し方（リポジトリ全体を字で探す）を使うので、ここに並べる（足した訳と外す条件は、その部品の末尾のコメント）。
+    # 同じ事実の写しの知識も、同じ探し方を使うので、ここに並べる（足した訳と外す条件は、その部品の末尾のコメント）。
     with:
       system: [adapters/personas/reviewer]
-      prompt: [core/review/stale-references, core/review/single-source, core/review/review, core/review/repository-rules, flows/rules-before-change, flows/step-review]
+      prompt: [core/review/repo-search, core/review/stale-references, core/review/single-source, core/review/review, core/review/repository-rules, flows/rules-before-change, flows/step-review]
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
