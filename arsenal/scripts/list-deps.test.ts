@@ -32,7 +32,7 @@ test("変えたファイルに近いマニフェストが無ければ、追跡�
   expect(by.hono).toEqual({ name: "hono", version: "^4.0.0", ecosystem: "npm" });
   expect(by.requests.version).toBe(">=2.31");
   expect(by["github.com/nats-io/nats.go"].version).toBe("v1.31.0");
-  expect(out.notes).toEqual(["The manifests nearest the changed files (none) list no dependency, so these are the dependencies of every tracked manifest (3)."]);
+  expect(out.notes).toEqual(["The manifests on the way from the changed files up to the root (none) list no dependency, so these are the dependencies of every tracked manifest (3)."]);
 });
 
 test("マニフェストが 1 つも無ければ、空の一覧と、その訳を返す", () => {
@@ -72,7 +72,7 @@ test("git が失敗したら（リポジトリの外）、マニフェストが�
   expect(r.stderr).toContain("git rev-parse");
 });
 
-test("変えたファイルに近いマニフェストだけを読み、ほかのマニフェストの依存を混ぜない", () => {
+test("変えたファイルから根までの道にあるマニフェストだけを読み、横のパッケージの依存を混ぜない", () => {
   mkdirSync(join(repo, "web/src"), { recursive: true });
   mkdirSync(join(repo, "other"));
   write("package.json", JSON.stringify({ devDependencies: { tooling: "1.0.0" } }));
@@ -81,8 +81,11 @@ test("変えたファイルに近いマニフェストだけを読み、ほか�
   write("other/package.json", JSON.stringify({ dependencies: { unrelated: "1.0.0" } }));
   Bun.spawnSync(["git", "add", "-A"], { cwd: repo, env: env() });
   const { out } = run(["web/src/app.ts"]);
-  expect(out.deps).toEqual([{ name: "hono", version: "^4.0.0", ecosystem: "npm" }]);
-  expect(out.notes).toEqual(["Dependencies come from the manifests nearest the changed files: web/package.json."]);
+  expect(out.deps).toEqual([
+    { name: "tooling", version: "1.0.0", ecosystem: "npm" },
+    { name: "hono", version: "^4.0.0", ecosystem: "npm" },
+  ]);
+  expect(out.notes).toEqual(["Dependencies come from the manifests on the way from the changed files up to the root: package.json, web/package.json."]);
 });
 
 test("差分のファイルを渡されなければ、依存を読まずに失敗する", () => {

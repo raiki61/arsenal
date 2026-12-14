@@ -1,6 +1,7 @@
 // 対象のリポジトリの直の依存の名前と版を、追跡しているマニフェスト（package.json、pyproject.toml の [project] の dependencies、go.mod の require）から取る。対象のリポジトリの作業ツリーで動く。
 // 受け取るのは、変更の差分のファイルのパス（INPUTS_DIFF_PATH。前置きが a/ と b/ の、git の unified diff）。
-// 変えたファイルから上のフォルダへ辿って、種類ごとにいちばん近いマニフェストだけを読む。モノレポで、変更と関わらない依存を混ぜないためである。パスを辿るだけなので、言語によらない。
+// 変えたファイルから根まで上のフォルダへ辿り、その道にあるマニフェスト（近いマニフェスト）だけを読む。モノレポで、変更と関わらない横のパッケージの依存を混ぜないためである。パスを辿るだけなので、言語によらない。
+//   いちばん近い 1 つで止めずに根まで読むのは、ワークスペースの根に置いた依存（下のパッケージのコードも読み込む）を落とさないためである。
 //   近いマニフェストに挙げる依存が 1 つも無ければ（無いか、空か、外す物だけ）、追跡している全部のマニフェストから取る。どちらから取ったかを notes に書く。
 // 版は、マニフェストに書かれた字のままで、ロックファイルは読まない（読み方が言語とロックファイルの形ごとに違い、範囲の版のせいで違う文書を引いた事実は無い。開発ルールの「実際に困った事実があるときだけ足す」）。
 // 依存は、外の検索に名前と版が出るので、次の物を外し、外した数を notes に書く: 版がローカル、VCS、workspace、別名（npm:）の形の物、追跡しているマニフェスト自身の名前の物、go.mod で置き換えた（replace）物。
@@ -39,16 +40,16 @@ const tracked = git(["ls-files", "--", ...MANIFESTS.flatMap((file) => [file, `*/
 const texts = new Map(tracked.map((file) => [file, readFileSync(file, "utf8")] as const));
 const own = [...texts].flatMap(([file, text]) => [ownName(file, text), ...(file.endsWith("go.mod") ? replaced(text) : [])]);
 const local = (dep: Dep) => own.includes(dep.name) || /^(file:|link:|workspace:|portal:|npm:|git|github:|https?:|\.|\/|~\/)|@\s*(file|git|https?)[:+]/.test(dep.version);
-// start のフォルダから上へ辿り、file の名前の、追跡しているいちばん近いパス。無ければ undefined。
-const nearest = (start: string, file: string): string | undefined => {
+// start のフォルダから根まで上へ辿り、追跡しているマニフェストのパスを並べる。
+const above = (start: string): string[] => {
+  const found: string[] = [];
   for (let dir = start; ; dir = dirname(dir)) {
-    const path = dir === "." ? file : `${dir}/${file}`;
-    if (texts.has(path)) return path;
-    if (dir === ".") return undefined;
+    found.push(...MANIFESTS.map((file) => (dir === "." ? file : `${dir}/${file}`)).filter((path) => texts.has(path)));
+    if (dir === ".") return found;
   }
 };
 const touched = [...changedPaths(readFileSync(diffPath, "utf8"))];
-const near = [...new Set(touched.flatMap((path) => MANIFESTS.map((file) => nearest(dirname(path), file)).filter((m): m is string => m !== undefined)))].sort();
+const near = [...new Set(touched.flatMap((path) => above(dirname(path))))].sort();
 const fallback = !near.some((file) => read(file, texts.get(file) as string).some((dep) => !local(dep)));
 const chosen = fallback ? tracked : near;
 const all = chosen.flatMap((file) => read(file, texts.get(file) as string));
@@ -56,9 +57,9 @@ const deps = all.filter((dep, i) => all.findIndex((d) => d.name === dep.name) ==
 const hidden = all.filter(local).length;
 const notes = [
   ...(tracked.length ? [] : ["No manifest (package.json, pyproject.toml, go.mod) is tracked, so no dependency is listed."]),
-  ...(tracked.length && !fallback ? [`Dependencies come from the manifests nearest the changed files: ${near.join(", ")}.`] : []),
+  ...(tracked.length && !fallback ? [`Dependencies come from the manifests on the way from the changed files up to the root: ${near.join(", ")}.`] : []),
   ...(tracked.length && fallback
-    ? [`The manifests nearest the changed files (${near.join(", ") || "none"}) list no dependency, so these are the dependencies of every tracked manifest (${tracked.length}).`]
+    ? [`The manifests on the way from the changed files up to the root (${near.join(", ") || "none"}) list no dependency, so these are the dependencies of every tracked manifest (${tracked.length}).`]
     : []),
   ...(hidden ? [`${hidden} local, VCS, aliased, replaced or own dependencies are left out.`] : []),
   ...chosen.filter((file) => file.endsWith("pyproject.toml") && read(file, texts.get(file) as string).length === 0).map((file) => `${file}: no dependency could be read from [project] dependencies.`),
