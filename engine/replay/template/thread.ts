@@ -49,8 +49,9 @@ export class Thread {
     this.mine = this.column.scrollTop;
     this.pinned = this.bottomed(); // 同じ時刻に続けて着いた物の送り方を、スクロールの知らせより先に決めるので
   }
-  private bottomed() {
-    return this.column.scrollHeight - this.column.scrollTop - this.column.clientHeight < 48;
+  // 列の一番下から slack px までにあるか
+  private bottomed(slack = 48) {
+    return this.column.scrollHeight - this.column.scrollTop - this.column.clientHeight < slack;
   }
   // 列がスクロールされたとき: 一番下に居るかを決め直し、読み手が動かしたか（スクリプトが動かした所から離れたか）を返す
   scrolled() {
@@ -178,7 +179,7 @@ export class Thread {
     const top = this.column.getBoundingClientRect().top;
     const all = [...this.column.querySelectorAll(".msg")];
     if (dir < 0) return all.findLast((x) => x.getBoundingClientRect().top < top - 24);
-    if (this.column.scrollHeight - this.column.scrollTop - this.column.clientHeight < 4) return undefined;
+    if (this.bottomed(4)) return undefined;
     return all.find((x) => x.getBoundingClientRect().top > top + 24);
   }
 }
