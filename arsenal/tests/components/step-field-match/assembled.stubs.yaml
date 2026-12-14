@@ -1,0 +1,9 @@
+# 組み立てのコードを実際に動かし、知識と流れの部品の文が AI のノードのプロンプトに届く。届いたかの確かめは、知識の部品の見出しで代表させる。AI のノードだけを差し替える。
+run: { pairs: [], alone: [], unpaired: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input" }
+  resolved-text-contains:
+    run: "# 2 つの断面の項目が同じ物かの見分け方と、片方にだけある項目の問い方"
+exec-code: true

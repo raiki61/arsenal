@@ -1,0 +1,11 @@
+# 組み立てのコードを実際に動かし、役、方針、知識、実行環境の注意の部品の文が AI のノードのプロンプトに届く。届いたかの確かめは、誰が作っているかの見分け方の部品の見出しで代表させる。AI のノードだけを差し替える。
+run:
+  challenges: [{ item: m1, outcome: held, name: "", part: { name: "", condition: "", excerpts: [] }, drop: [], queries: ["stub query"] }]
+  candidates: []
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input" }
+  resolved-text-contains:
+    run: "# 分野の項目を、世の中の誰が作っているかの見分け方"
+exec-code: true
