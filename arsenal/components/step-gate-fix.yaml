@@ -1,0 +1,39 @@
+# ステップ「検査の失敗を直す」。対象のリポジトリの検査の出力と変更を受け取り、変更が触ったファイルのうち検査が挙げた所を直し、直した所を返す。
+name: step-gate-fix
+description: One fixing step. Reads the output of the target repository's failed checks, fixes what they report in the files the change touches, and returns what it changed. Writes to the working tree.
+inputs:
+  input: { description: "The output of the failed checks and the change, as the paths of the files holding them." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/mender]
+      prompt: [core/review/behavior-preserving-fixes, flows/step-gate-fix]
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    # 変更を直す役の別名。値と理由は aliases.yaml にある。
+    model: "@fix"
+    # 書くツール（Edit、Write）を渡し、コマンドを実行するツール（Bash）は渡さない。書けるのは、ファイルの書き換えだけで、git の操作と、検査のコマンドは打てない。
+    allowed_tools: [Read, Grep, Glob, Edit, Write]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        fixed:
+          type: array
+          description: "One entry per changed file: the path relative to the repository root and what was changed, in one English line. Empty when nothing was changed."
+          items: { type: string, pattern: "^[^\\n]*$" }
+      required: [fixed]
