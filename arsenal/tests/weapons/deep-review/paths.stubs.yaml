@@ -62,6 +62,6 @@ fixture:
     ]
   resolved-text-contains:
     review__run: /pick-change/change.diff"}
-    prune__run: "## 見る範囲\n{\"diff_path\":\"/"
-    judge__run: "## 変更\n{\"diff_path\":\"/"
+    prune__run: "## 見る範囲\n{\"diff_path\":\""
+    judge__run: "## 変更\n{\"diff_path\":\""
 exec-code: true
