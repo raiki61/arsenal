@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { diff } from "./diff-models";
 
 const x = (id: string) => ({ id, url: "https://example.org/", excerpt: "an excerpt of more than twenty characters" });
-const wi = (id: string, column: string) => ({ id, row: "w1", name: `world ${id}`, column, condition: "", excerpts: [x("x1")] });
+const wi = (id: string, column: string, row = "w1") => ({ id, row, name: `world ${id}`, phase: "any", column, condition: "", excerpts: [x("x1")] });
 const oi = (id: string, column: string) => ({ id, row: "r1", name: `ours ${id}`, how: "how", column });
 const world = {
   rows: [{ id: "w1", name: "world row" }],
@@ -42,6 +42,17 @@ test("差を 4 つの種類に分け、置き場を並べる: 世界にだけあ
     { term: "nothing", hits: 0 },
   ]);
   expect(result.ours_only[0]?.searched[0]?.hits).toBeGreaterThan(0);
+});
+
+test("分野の外の行（上と下の領域）の項目は、区分によらず、見せるだけにする", () => {
+  const wide = { ...world, rows: [...world.rows, { id: "w2", name: "below", outside: true }], items: [wi("b", "own"), wi("u", "own", "w2"), wi("v", "product", "w2")], links: [] };
+  const unpaired = ["b", "u", "v"].map((base) => ({ base, searched: ["x"] }));
+  const result = diff(wide, { ...ours, items: [] }, { pairs: [], alone: [], unpaired });
+  expect(result.lacking.map((l) => [l.world, l.row, l.phase, l.reading])).toEqual([
+    ["b", "world row", "any", "gap"],
+    ["u", "below", "any", "shown"],
+    ["v", "below", "any", "shown"],
+  ]);
 });
 
 test("答えの形に合わない物は、直さずに訳を付けて返す", () => {

@@ -1,6 +1,37 @@
 {
+  "rows": [
+    {
+      "id": "r1",
+      "name": "stub row",
+      "outside": false
+    }
+  ],
   "items": [
-    { "id": "m1", "row": "r1", "name": "Broker redelivery", "condition": "", "column": "product", "excerpts": [{ "url": "https://broker.example.org/redelivery" }] },
-    { "id": "m2", "row": "r1", "name": "Dead letter queue", "condition": "When a message keeps failing", "column": "product", "excerpts": [{ "url": "https://broker.example.org/dlq" }] }
+    {
+      "id": "m1",
+      "row": "r1",
+      "name": "Broker redelivery",
+      "condition": "",
+      "column": "product",
+      "excerpts": [
+        {
+          "url": "https://broker.example.org/redelivery"
+        }
+      ],
+      "phase": "any"
+    },
+    {
+      "id": "m2",
+      "row": "r1",
+      "name": "Dead letter queue",
+      "condition": "When a message keeps failing",
+      "column": "product",
+      "excerpts": [
+        {
+          "url": "https://broker.example.org/dlq"
+        }
+      ],
+      "phase": "any"
+    }
   ]
 }

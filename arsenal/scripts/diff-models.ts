@@ -1,7 +1,7 @@
 // 世界の断面（INPUTS_WORLD のパスのファイル。形は place-items の頭のコメント）と、こちらの断面（INPUTS_OURS のパスのファイル。形は check-ours の頭のコメント）の差を、
 // 対応を付ける役の答え（INPUTS_MATCHED の pairs と alone。base は世界の項目、held はこちらの項目）から、字と値で決める。
 // 差の種類（オーナーの判断、issue #168）:
-//   lacking: 世界の項目で、どのこちらの項目とも対応の無い物。読み方（reading）は世界の区分で決める。searched に、こちらの断面で探した語と、当たりの数を付ける。product は install_a_tool（道具を入れれば済む）、parts と own は gap（本当の欠けの候補）、unplaced は shown（見せるだけ）。
+//   lacking: 世界の項目で、どのこちらの項目とも対応の無い物。読み方（reading）は世界の区分と行で決める。searched に、こちらの断面で探した語と、当たりの数を付ける。product は install_a_tool（道具を入れれば済む）、parts と own は gap（本当の欠けの候補）、unplaced は shown（見せるだけ）。分野の外の行（上と下の領域。地図の行の outside）の項目は、区分によらず shown（上と下の領域は、見せるだけで判定しない。オーナーの判断、issue #168）。項目の時期（phase）も付ける。
 //   ours_only: こちらの項目で、対応の無い物。こちらの項目の根拠がどの一節かファイルにあったか（wheres）を付ける。searched に、世界の断面で代わりを探した語と、当たりの数を付ける。要るかは決めず、世界の代わりのやり方（あれば、その項目と抜き書き）、成り立つ条件、決め手の確かめ方を添えた問いにする。
 //   maker: 対応のある組で、作り手の区分が違う物。世界が product で、こちらが own なら、reading を builds_what_a_product_offers（作り過ぎの候補）にする。どちらかが unplaced の組は、比べられないので入れない。
 //   placed: 対応のある組の全部。こちらの項目が、世界の断面のどの項目と、どの行と区分に置かれたか（こちらの項目の根拠がどの一節かファイルにあったか wheres と、両方の区分を付ける）。区分の違う組を読むのは maker で、placed は読まずに地図の上の位置だけを並べる。
@@ -11,8 +11,8 @@
 import { readRunFile, writeRunFile } from "./run-file";
 
 type Excerpt = { id: string; url: string; excerpt: string };
-type WorldItem = { id: string; row: string; name: string; column: string; condition: string; excerpts: Excerpt[] };
-type World = { rows: { id: string; name: string }[]; items: WorldItem[]; links: { id: string; from: string; to: string; relation: string; excerpts: Excerpt[] }[] };
+type WorldItem = { id: string; row: string; name: string; phase: string; column: string; condition: string; excerpts: Excerpt[] };
+type World = { rows: { id: string; name: string; outside?: boolean }[]; items: WorldItem[]; links: { id: string; from: string; to: string; relation: string; excerpts: Excerpt[] }[] };
 type OursItem = { id: string; row: string; name: string; how: string; column: string; evidence?: { where: string; quote: string }[] };
 type Ours = { rows: { id: string; name: string }[]; items: OursItem[]; unstated: { assumption: string; why: string }[] };
 type Matched = {
@@ -84,19 +84,21 @@ export function diff(world: World, ours: Ours, matched: Matched) {
   const pairs = validPairs(ctx, matched);
   const paired = new Set(pairs.map((p) => p.held));
   const worldPaired = new Set(pairs.map((p) => p.base));
+  const outside = new Set(world.rows.filter((r) => r.outside === true).map((r) => r.id));
   const lacking = world.items
     .filter((i) => !worldPaired.has(i.id))
     .map((i) => {
       const words = matched.unpaired.find((u) => u.base === i.id)?.searched;
       if (!words || words.length === 0) ctx.invalid.push({ id: i.id, why: "an item of the world's cut in no pair has no words looked for in our cut" });
-      return { world: i.id, name: i.name, row: rowName(world.rows, i.row), column: i.column, reading: READ_LACK[i.column] ?? "shown", searched: hits(oursText, words ?? []) };
+      const reading = outside.has(i.row) ? "shown" : (READ_LACK[i.column] ?? "shown");
+      return { world: i.id, name: i.name, row: rowName(world.rows, i.row), phase: i.phase, column: i.column, reading, searched: hits(oursText, words ?? []) };
     });
   const oursOnly = questions(ctx, ours, matched, paired).map((q) => ({ ...q, searched: hits(worldText, matched.alone.find((a) => a.held === q.ours)?.searched ?? []) }));
   const asked = new Set(oursOnly.map((q) => q.ours));
   for (const i of ours.items) if (!paired.has(i.id) && !asked.has(i.id)) ctx.invalid.push({ id: i.id, why: "an item of our cut is in no pair and has no question" });
   const placed = pairs.map(({ held, base }) => {
     const [o, w] = [ctx.o.get(held) as OursItem, ctx.w.get(base) as WorldItem];
-    return { ours: o.id, name: o.name, wheres: wheres(o), world: w.id, world_name: w.name, row: rowName(world.rows, w.row), ours_column: o.column, world_column: w.column };
+    return { ours: o.id, name: o.name, wheres: wheres(o), world: w.id, world_name: w.name, row: rowName(world.rows, w.row), phase: w.phase, ours_column: o.column, world_column: w.column };
   });
   const maker = placed
     .filter((m) => m.ours_column !== m.world_column && m.ours_column !== "unplaced" && m.world_column !== "unplaced")

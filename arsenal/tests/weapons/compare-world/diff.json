@@ -8,7 +8,8 @@
       "row": "stub row",
       "ours_column": "own",
       "world_column": "product",
-      "wheres": ["mechanism 1"]
+      "wheres": ["mechanism 1"],
+      "phase": "any"
     }
   ],
   "lacking": [
@@ -16,15 +17,17 @@
       "world": "m2",
       "name": "Dead letter queue",
       "row": "stub row",
-      "column": "product",
-      "reading": "install_a_tool",
+      "column": "parts",
+      "reading": "gap",
       "searched": [
         {
           "term": "dead letter",
           "hits": 0
         }
-      ]
+      ],
+      "phase": "production"
     }
   ],
-  "ours_only": []
+  "ours_only": [],
+  "maker": []
 }

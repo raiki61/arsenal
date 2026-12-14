@@ -64,7 +64,12 @@ nodes:
             properties:
               id: { type: string, description: "A name such as r1, unique within the cut." }
               name: { type: string, pattern: "^[^\\n]*$", description: "The name of the row, in a few English words." }
-            required: [id, name]
+              outside:
+                {
+                  type: boolean,
+                  description: "true when the viewpoint sets this row as a domain outside the field (one that sits above it or below it), false when the row is part of the field itself.",
+                }
+            required: [id, name, outside]
         items:
           type: array
           description: "One entry per item of the cut, each in one row."

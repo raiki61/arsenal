@@ -85,15 +85,13 @@ test("置き場とこちらにだけある物は、根拠の一節の名が種�
       { ours: "o8", name: "other", wheres: ["mechanism 2"], row: "our row", alternative: null },
     ],
   };
-  const map = { items: [{ id: "d", name: "w d", condition: "when big", column: "unplaced", excerpts: [{ url: "https://e.example.org/d" }, { url: "https://e.example.org/d" }] }] };
-  const read = <T>(path: string) => ({ "/maps/d1.json": diff, "/maps/f1.json": map })[path] as T;
+  const read = (path: string) => (path === "/maps/d1.json" ? diff : expect.unreachable());
   expect(placeOn("f1", result, [lines[0] as (typeof lines)[number]], read)).toEqual({
     field: "f1",
     map: "/maps/f1.json",
     placed: [{ n: 1, world: "a", world_name: "w a", row: "the field", world_column: "product", ours_column: "own" }],
-    // 世界の項目は、地図のファイルの項目から、書き方、作る側の種類、出どころを付ける。地図に無い項目は、名前だけを書き方にする。
-    alone: [{ n: 1, name: "only ours", row: "our row", alternative: { world: "f", name: "w f", kind: "product", practice: "w f", sources: [] } }],
-    nearby: [{ world: "d", name: "w d", kind: "standard", practice: "w d (when big)", sources: ["https://e.example.org/d"], row: "the field", column: "parts", reading: "gap" }],
+    alone: [{ n: 1, name: "only ours", row: "our row", alternative: { world: "f", name: "w f" } }],
+    nearby: [{ world: "d", name: "w d", row: "the field", column: "parts", reading: "gap" }],
   });
   expect(placeOn("f1", result, [], read).placed).toEqual([]);
   expect(placeOn("f1", result, [], read).nearby).toEqual([]);

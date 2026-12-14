@@ -45,14 +45,14 @@ guess__run: { viewpoint: system, items: [{ name: "stub guessed item", row: "stub
 scout__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 scout__run: { candidates: [{ url: "https://example.org/doc", query: "stub query", about: "stub page" }] }
 draw__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-draw__run: { viewpoint: system, scope: "stub scope", rows: [{ id: r1, name: "stub row" }], items: [], links: [] }
+draw__run: { viewpoint: system, scope: "stub scope", rows: [{ id: r1, name: "stub row", outside: false }], items: [], links: [] }
 place: &field_map
   path: /work/map.json
   field: "Message delivery between services"
   viewpoint: system
   made: "2026-12-14"
   scope: "stub scope"
-  rows: [{ id: r1, name: "stub row" }]
+  rows: [{ id: r1, name: "stub row", outside: false }]
   items: []
   links: []
   dropped: []
@@ -60,7 +60,7 @@ place: &field_map
   grid: []
   sources: { candidates: 1, searched: 0, remembered: 0 }
   trail: []
-gaps: { rows: [], empty: [{ row: r1, name: "stub row", column: own }], guessed: [] }
+gaps: { rows: [], empty: [{ row: r1, name: "stub row", column: own }], phases: [pre_release], guessed: [] }
 hunt__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 hunt__run: { items: [], candidates: [], misses: [{ target: "stub row own", queries: ["stub hunt query"] }] }
 more: *field_map
@@ -71,7 +71,7 @@ apply: { path: /work/map.json, done: true, collapsed: 0, round: 1, invalid: [] }
 ours__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 ours__run:
   viewpoint: system
-  rows: [{ id: r1, name: "stub row" }]
+  rows: [{ id: r1, name: "stub row", outside: false }]
   items: [{ id: o1, row: r1, name: "retry queue", how: "stub how", evidence: [{ where: "mechanism 1", quote: "Builds a retry queue.", kind: builds_own }] }]
   unstated: []
 settle: { path: /work/ours.json }
