@@ -54,3 +54,21 @@ test("下げて抜き書きが残らない項目を外すと、その項目を�
   expect(after.links).toEqual([]);
   expect(after.dropped.map((d) => (d as { id: string }).id)).toEqual(["a", "l1"]);
 });
+
+test("当てられなかった答えは崩れなかったに数えず、それが出た回は止める判定の 0 の回にせず、訳を付けて返す", () => {
+  const got = {
+    challenges: [
+      { ...none, item: "a", outcome: "held" as const },
+      { ...none, item: "zz", outcome: "split" as const },
+    ],
+    candidates: [],
+  };
+  const zeroBefore = { collapsed: 0, invalid: [] };
+  const unmatched = split(map(), got, {}, 2, zeroBefore);
+  expect([unmatched.collapsed, unmatched.done]).toEqual([0, false]);
+  expect(unmatched.invalid).toEqual([{ item: "zz", why: "names no item of the map" }]);
+  const held = { challenges: [{ ...none, item: "a", outcome: "held" as const }], candidates: [] };
+  expect(split(map(), held, {}, 3, { collapsed: 0, invalid: unmatched.invalid }).done).toBe(false);
+  expect(split(map(), held, {}, 3, zeroBefore).done).toBe(true);
+  expect(split(map(), held, {}, 1).done).toBe(false);
+});
