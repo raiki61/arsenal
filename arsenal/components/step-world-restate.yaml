@@ -44,6 +44,12 @@ nodes:
               n: { type: integer, minimum: 1, description: "The number of the request line." }
               problem: { type: string, pattern: "^[^\\n]*$", description: "The problem class, in one English sentence on one line, in the words of the work practitioners do." }
               activity: { type: string, pattern: "^[^\\n]*$", description: "A short English name for the kind of work." }
+              field:
+                {
+                  type: string,
+                  pattern: "^[^\\n]*$",
+                  description: "One English sentence naming the field this work belongs to, in general words; lines of the same field give the same sentence, letter for letter.",
+                }
               proposed: { type: string, pattern: "^[^\\n]*$", description: "The means the request chose for this line, in words of the means, on one line. Empty when it chose none." }
               arises_from:
                 {
@@ -58,5 +64,5 @@ nodes:
                 maxItems: 3
                 items: { type: string, pattern: "^[^\\n]*$" }
               deps: { type: array, description: "Names from the dependency list, exactly as written there.", items: { type: string } }
-            required: [n, problem, activity, proposed, arises_from, queries, deps]
+            required: [n, problem, activity, field, proposed, arises_from, queries, deps]
       required: [classes]

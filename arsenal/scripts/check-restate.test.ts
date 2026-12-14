@@ -14,7 +14,7 @@ const names = {
   ],
 };
 const deps = { deps: [{ name: "hono", version: "4.0.0", ecosystem: "npm" }], notes: [] };
-const line = (n: number, over: object = {}) => ({ n, problem: `need ${n}`, activity: "work", proposed: `means ${n}`, arises_from: 0, queries: [`how to ${n}`], deps: [], ...over });
+const line = (n: number, over: object = {}) => ({ n, problem: `need ${n}`, activity: "work", field: "a field", proposed: `means ${n}`, arises_from: 0, queries: [`how to ${n}`], deps: [], ...over });
 const yes = (n: number[]) => ({ items: n.map((i) => ({ n: i, presupposes: false, why: "" })) });
 // 結果の全部はファイルに書き、出力には done、round、rejection と path を返すので、path のファイルの中身に path を足して返す。
 // 前の回（prev）には、前の run の返した物を JSON にして渡す。スクリプトは、その path のファイルを読む。
@@ -50,6 +50,11 @@ test("問題の無い行は決まり、全部の行が決まれば終わる。�
     [2, "mechanism 2", []],
   ]);
   expect(out.missing).toEqual([]);
+});
+
+test("分野の文に対象の名前があれば、ほかの欄と同じく差し戻す（分野の文は、地図を作る段の検索に出る）", () => {
+  const out = run([line(1), line(2, { field: "tools like retry_queue.ts" })], yes([1, 2]));
+  expect(out.rejection).toEqual(['round 1: line 2: field has names of the target ["retry_queue.ts"]']);
 });
 
 test("重い問題の行は差し戻し、訳を次の回に渡し、前の回で決まった行は後の回で差し替えない", () => {

@@ -12,7 +12,7 @@ const world = {
 };
 const ours = { rows: [{ id: "r1", name: "our row" }], items: [oi("o1", "own"), oi("o2", "own"), oi("o3", "own")], unstated: [] };
 
-test("差を 4 つの種類に分ける: 世界にだけある物、こちらにだけある物、作り手の違い、世界のつながりが消す問題", () => {
+test("差を 4 つの種類に分け、置き場を並べる: 世界にだけある物、こちらにだけある物、作り手の違い、世界のつながりが消す問題", () => {
   const result = diff(world, ours, {
     pairs: [
       { held: "o1", base: "a", why: "same" },
@@ -30,6 +30,11 @@ test("差を 4 つの種類に分ける: 世界にだけある物、こちらに
   ]);
   expect(result.ours_only.map((q) => [q.ours, q.alternative?.world, q.sources.length, q.check])).toEqual([["o3", "c", 1, "look at the job"]]);
   expect(result.maker).toEqual([{ ours: "o1", world: "a", ours_column: "own", world_column: "product", reading: "builds_what_a_product_offers" }]);
+  // 置き場は、区分が同じ組も含めて、対応のある組の全部を並べる。
+  expect(result.placed.map((p) => [p.ours, p.world, p.row, p.ours_column, p.world_column])).toEqual([
+    ["o1", "a", "world row", "own", "product"],
+    ["o2", "b", "world row", "own", "own"],
+  ]);
   expect(result.removed.map((r) => [r.ours, r.need, r.by.world])).toEqual([["o2", "b", "t"]]);
   expect(result.invalid).toEqual([]);
   expect(result.lacking[0]?.searched).toEqual([

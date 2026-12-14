@@ -3,10 +3,11 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { placeOn } from "./pair-rows";
 
 const classes = [
-  { id: "c1", problem: "p1", deps: [{ name: "hono" }], members: [{ n: 1, proposed: "m", level: "line" }] },
-  { id: "c2", problem: "p2", deps: [], members: [{ n: 2, proposed: "m", level: "line" }] },
+  { id: "c1", problem: "p1", field: "f1", deps: [{ name: "hono" }], members: [{ n: 1, proposed: "m", level: "line" }] },
+  { id: "c2", problem: "p2", field: "f1", deps: [], members: [{ n: 2, proposed: "m", level: "line" }] },
 ];
 const row = (over: object) => ({ kind: "product", name: "a", version: "", layer: "architecture", practice: "does it", sources: [], found: true, ...over });
 const found = {
@@ -32,6 +33,9 @@ function run() {
     INPUTS_CLASSES: join(dir, "classes.json"),
     INPUTS_FOUND: JSON.stringify(found),
     INPUTS_CHECKED: JSON.stringify(checked),
+    INPUTS_FIELDS: JSON.stringify(["f1"]),
+    INPUTS_MAPS: JSON.stringify([{ archon_failed: true, error: "boom", status: "failed" }]),
+    INPUTS_NAMES: JSON.stringify({ lines: [] }),
   };
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "pair-rows.ts")], { env });
   if (child.exitCode !== 0) throw new Error(child.stderr.toString());
@@ -57,4 +61,40 @@ test("探す役が答えなかった種類は、訳を付けて比べに渡さ�
   expect(out.compare.map((c: { id: string }) => c.id)).toEqual(["c1"]);
   expect(JSON.stringify(out.compare)).not.toContain("https://");
   expect(out.notes).toEqual(['c1/R2: sources ["x9"] name no excerpt', "c1: no row for the dependency hono"]);
+});
+
+test("比べる AI に渡す種類にも、地図が失敗した分野の訳を付ける", () => {
+  const out = run();
+  expect(out.compare[0].map).toEqual({ field: "f1", failed: "boom" });
+});
+
+const lines = [
+  { n: 1, where: "mechanism 1", text: "queues the messages and retries them" },
+  { n: 2, where: "mechanism 2", text: "logs every retry" },
+];
+const placed = (quotes: string[], world: string, row: string) => ({ quotes, world, world_name: `w ${world}`, row, ours_column: "own", world_column: "product" });
+const lacking = (world: string, row: string) => ({ world, name: `w ${world}`, row, column: "parts", reading: "gap", searched: [] });
+
+test("置き場は、根拠の字が種類の仕組みの字に在る組だけで、隣の無い物は、置き場と同じ行の物だけにする", () => {
+  const result = { map: { path: "/maps/f1.json" }, diff: { path: "/maps/d1.json" } };
+  const diff = {
+    placed: [placed(["queues  the messages"], "a", "the field"), placed(["something else"], "b", "the field"), placed(["logs every retry"], "c", "below")],
+    lacking: [lacking("d", "the field"), lacking("e", "above")],
+  };
+  const read = (path: string) => (path === "/maps/d1.json" ? diff : expect.unreachable());
+  expect(placeOn("f1", result, [lines[0] as (typeof lines)[number]], read)).toEqual({
+    field: "f1",
+    map: "/maps/f1.json",
+    placed: [{ n: 1, world: "a", world_name: "w a", row: "the field", world_column: "product", ours_column: "own" }],
+    nearby: [{ world: "d", name: "w d", row: "the field", column: "parts", reading: "gap" }],
+  });
+  expect(placeOn("f1", result, [], read).placed).toEqual([]);
+  expect(placeOn("f1", result, [], read).nearby).toEqual([]);
+});
+
+test("地図が返らなかった分野と、失敗した分野は、置き場の代わりに訳を付ける", () => {
+  const read = () => expect.unreachable();
+  expect(placeOn("f1", undefined, lines, read)).toEqual({ field: "f1", failed: "no map came back for this field" });
+  expect(placeOn("f1", { archon_failed: true, error: "child failed" }, lines, read)).toEqual({ field: "f1", failed: "child failed" });
+  expect(placeOn("f1", { map: { path: "/m.json" }, diff: {} }, lines, read)).toEqual({ field: "f1", failed: "the map came back without a difference" });
 });

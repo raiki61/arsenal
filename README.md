@@ -100,7 +100,7 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 - 読むだけでない所（守られない物、外へ出る物の一覧と訳は、[方式設計書の 8.2](docs/design.md#82-書き込みとコマンドの守り) と、`design-review`、`compare-world`、`map-field` の各定義〔[`arsenal/weapons/design-review.yaml`](arsenal/weapons/design-review.yaml)、[`arsenal/weapons/compare-world.yaml`](arsenal/weapons/compare-world.yaml)、[`arsenal/weapons/map-field.yaml`](arsenal/weapons/map-field.yaml)〕の頭）:
   - `deep-review` のセキュリティの目は、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく。
   - `design-review` では、UX の役が書いた操作（押す、キーを送るなど）が、渡したページの上で実際に動く。ページの通信は止めないので、押すとデータが変わるページは渡さない。信用できないページは、中の字が AI を操り、手元のファイルを読ませてページから外へ送らせうるので、渡すかは使う人が決める。
-  - `compare-world` は、外のサービスに問い合わせる。リポジトリと差分は渡さないが、変更が作る仕組みを言い直した一般の問題と、対象の依存の名前と版は届く。公開していないリポジトリにかけるかは、使う人が決める。
+  - `compare-world` は、外のサービスに問い合わせる。リポジトリと差分は渡さないが、変更が作る仕組みを言い直した一般の問題と、その問題の分野の文（分野ごとに `map-field` を呼んで地図を作る）と、対象の依存の名前と版は届く。公開していないリポジトリにかけるかは、使う人が決める。
   - `map-field` は、外のサービスに問い合わせる。渡した分野の 1 文は、書いたまま届く。社内の言葉を書かないかは、使う人が決める。こちらの物（相談の文、ファイル、リポジトリ）を渡したときは、それを読む段が web の道具を持たないので、外には出ない。
 - arsenal の版を上げる: `claude plugin update arsenal@raiki61` を打つ（自動では上がらない）。Archon の版が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で入れ直す。前に `arsenal@arsenal`（このリポジトリを直に指す一覧）から入れたなら、`claude plugin uninstall arsenal@arsenal` で外す（両方あると、同じ名前のプラグインが 2 つ読まれる）。
 

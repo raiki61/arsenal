@@ -9,7 +9,7 @@
 import { identifiers, type MeansWord, meansIn, namesIn } from "./names";
 import { readRunFile, writeRunFile } from "./run-file";
 
-type Restated = { n: number; problem: string; activity: string; proposed: string; arises_from: number; queries: string[]; deps: string[] };
+type Restated = { n: number; problem: string; activity: string; field: string; proposed: string; arises_from: number; queries: string[]; deps: string[] };
 type Problem = { msg: string; soft: boolean };
 type Names = { lines: { n: number; where: string; text: string }[]; own_names: string[]; means_words: MeansWord[] };
 type Dep = { name: string; version: string; ecosystem: string };
@@ -17,7 +17,7 @@ const blank = (s: unknown) => typeof s !== "string" || s.trim() === "";
 // fields: 1 行の答えの欄を見る。
 function fields(c: Restated, own: string[], names: Names, deps: Dep[], add: (n: number, msg: string, soft?: boolean) => void) {
   if (c.queries.length < 1 || c.queries.length > 3) add(c.n, "queries must be 1 to 3 strings");
-  for (const [key, text] of [["problem", c.problem], ["activity", c.activity], ...c.queries.map((q) => ["queries", q])] as [string, string][]) {
+  for (const [key, text] of [["problem", c.problem], ["activity", c.activity], ["field", c.field], ...c.queries.map((q) => ["queries", q])] as [string, string][]) {
     if (blank(text)) add(c.n, `${key} is empty`);
     const found = namesIn(text, own);
     if (found.length) add(c.n, `${key} has names of the target ${JSON.stringify(found)}`);

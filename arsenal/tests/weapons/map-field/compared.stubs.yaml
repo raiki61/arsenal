@@ -44,12 +44,14 @@ ours__run:
 settle: { path: /work/ours.json }
 match__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 match__run: { pairs: [], alone: [{ held: o1, alternative: "", sources: [], condition: "", check: "stub check", searched: ["stub word"] }], unpaired: [] }
-diff: { path: /work/diff.json, unstated: [{ assumption: "Can the old job be run now?", why: "o1 waits for it" }], lacking: [], ours_only: [], maker: [], removed: [], invalid: [] }
-result: { map: *map, diff: { unstated: [{ assumption: "Can the old job be run now?", why: "o1 waits for it" }], lacking: [], ours_only: [], maker: [], removed: [], invalid: [] } }
+diff: { path: /work/diff.json, unstated: [{ assumption: "Can the old job be run now?", why: "o1 waits for it" }], lacking: [], ours_only: [], placed: [], maker: [], removed: [], invalid: [] }
+result:
+  map: { path: /work/map.json, field: "stub field", viewpoint: system, made: "2026-12-13", grid: [] }
+  diff: { path: /work/diff.json, unstated: [{ assumption: "Can the old job be run now?", why: "o1 waits for it" }], counts: { lacking: 0, ours_only: 0, placed: 0, maker: 0, removed: 0, invalid: 0 } }
 fixture:
   expect: completed
   inputs: { field: "stub field", viewpoint: system, subject: "stub subject" }
   reached: [ours__run, settle, match__run, diff, result]
   resolved-text-contains:
-    ours__run: "## 観点\nsystem\n\n## 渡された物\nstub subject"
+    ours__run: "## 分野\nstub field\n\n## 観点\nsystem\n\n## 渡された物\nstub subject"
     match__run: "## 基準にする断面（世界の断面）\n/work/map.json\n\n## 照らす断面（こちらの断面）\n/work/ours.json"

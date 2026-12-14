@@ -40,7 +40,7 @@ pick: { path: /work/map.json, items: [{ id: m1, name: "stub part", row: "stub ro
 challenge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 challenge__run: { challenges: [{ item: m1, outcome: held, name: "", part: { name: "", condition: "", excerpts: [] }, drop: [], queries: ["stub query"] }], candidates: [] }
 apply: { path: /work/map.json, done: true, collapsed: 0, round: 1, invalid: [] }
-result: { map: *map, diff: {} }
+result: { map: { path: /work/map.json, field: "stub field", viewpoint: system, made: "2026-12-13", grid: [] }, diff: {} }
 fixture:
   expect: completed
   inputs: { field: "stub field", viewpoint: engineer-work }

@@ -1,12 +1,12 @@
-# ステップ「こちらの断面を組む」。観点の名前と、こちらの物（相談の文、ファイルやフォルダのパス、リポジトリの全体のどれか）を受け取り、世界の断面と同じ観点と同じ欄で、こちらの断面を組む。
+# ステップ「こちらの断面を組む」。分野の 1 文と、観点の名前と、こちらの物（相談の文、ファイルやフォルダのパス、リポジトリの全体のどれか）を受け取り、世界の断面と同じ観点と同じ欄で、こちらの断面を組む。
 # 入口（相談の文、ファイル、リポジトリ）ごとに頼む文を分けず、1 つのステップで、渡された物から組ませる。どう読むかは AI に任せ、読む道具はいつも渡す（オーナーの判断、issue #168）。
 # 世界の断面は見せない。見せると、世界の項目に合わせて、こちらに無い物を在るように読みうる（開発ルールの「ステップを分ける理由は 5 つに限る」の 5）。世界の断面と並べるのは、後ろの対応を付ける段だけにする。
 # 外へ問い合わせるツールは渡さない。対象を読む段なので、web の検索と取得を持たせると、対象の中身が外への問い合わせに乗りうる（方式設計書の「設計の考え方」の柱の下の小さな決まりの、外へ問い合わせるツールの項）。
 # 観点は、世界の断面を作るステップと同じく全部をここに並べ、入力の名前で AI が 1 つを選ぶ（訳は、地図を作るステップの頭）。
 name: step-field-ours
-description: One step that reads what it is given (a consultation text, files or folders, or the whole repository) and builds the mechanism written there into a cut by a named viewpoint, with verbatim evidence for every item and the assumptions it needed that were not written. Has read tools only; cannot reach the web.
+description: One step that reads what it is given (a consultation text, files or folders, or the whole repository) and builds the mechanism written there into a cut of a named field by a named viewpoint, with verbatim evidence for every item and the assumptions it needed that were not written. Has read tools only; cannot reach the web.
 inputs:
-  input: { description: "The name of the viewpoint and what is given (a consultation text, paths, or the whole repository), each under a heading." }
+  input: { description: "The field, the name of the viewpoint and what is given (a consultation text, paths, or the whole repository), each under a heading." }
 returns: run
 nodes:
   - id: assemble

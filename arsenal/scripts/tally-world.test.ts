@@ -16,8 +16,15 @@ const r = (id: string, found = true) => ({
   sources: [{ url: `https://e.example.org/${id}` }],
 });
 const paired = [
-  { id: "c1", members: [{ n: 1, proposed: "a queue", level: "line" }], rows: [r("R1"), r("R2", false), r("R3")], missing: "" },
-  { id: "c2", members: [{ n: 2, proposed: "x", level: "line" }], rows: [], missing: "the searcher returned nothing for this class" },
+  {
+    id: "c1",
+    problem: "p1",
+    members: [{ n: 1, proposed: "a queue", level: "line" }],
+    rows: [r("R1"), r("R2", false), r("R3")],
+    missing: "",
+    map: { field: "f1", map: "/m.json", placed: [], nearby: [] },
+  },
+  { id: "c2", problem: "p2", members: [{ n: 2, proposed: "x", level: "line" }], rows: [], missing: "the searcher returned nothing for this class", map: { field: "f1", failed: "boom" } },
 ];
 const item = (row: string, verdict: string, challenge = "") => ({ class: "c1", row, n: 1, verdict, challenge, why: "w" });
 const names = { lines: [1, 2].map((n) => ({ n, text: `mechanism text ${n}` })), purpose: "p" };
@@ -90,6 +97,11 @@ test("違う組を、仕組み、相手、世の中の解き方、選ばない�
     ],
   });
   expect(out.notes).toEqual(["a", "b"]);
+  // 地図の上の置き場は、比べに渡らなかった種類の分も、組んだ結果のまま並べる。
+  expect(out.where).toEqual([
+    { class: "c1", problem: "p1", field: "f1", map: "/m.json", placed: [], nearby: [] },
+    { class: "c2", problem: "p2", field: "f1", failed: "boom" },
+  ]);
   expect([out.purpose, out.purpose_read]).toEqual(["p", false]);
 });
 

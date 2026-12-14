@@ -21,7 +21,7 @@
 #   - 区分を、部品の文で頼まず、返す形（抜き書きごとの出どころの種類）とスクリプトで決める（方式設計書の「設計の考え方」の 3）。
 # 固定するのは、返す形、抜き書きの取り直し、候補の一覧に載った出どころが残ること、日付（地図の頭の made と、抜き書きごとの published）だけで、何に分けてどう探すかは、各段に任せる（モデルを替えても変わらない所だけを固定する。開発ルールの「モデルや実行ツールに合わせる文は、実行環境の注意にだけ書く」）。
 # 変更を世の中の解き方と比べるワークフローが持たない「一般の構造の行」（その定義の頭）とは、別の物である。外した物は、出どころ無しに AI の知識で描いた構造の文だった。この地図に載るのは、取り直しで抜き書きが字のまま残った項目だけで、知識だけの見立ては、探す種と盲点を見つける相手にだけ使う。
-# 変更が作る仕組みの 1 つずつを、世の中のやり方と比べる事は、変更を世の中の解き方と比べるワークフロー（compare-world）が受け持つ。2 つは組み合わせずに並べて使う（訳は、その定義の頭。issue #193）。
+# 変更を世の中の解き方と比べるワークフロー（compare-world）が、変更の分野ごとに、このワークフローを別の実行として呼ぶ（組み合わせ方と訳は、その定義の頭。issue #193）。そのため、結果は地図と差の中身をファイルのパスで返す（訳は join-result の頭のコメント）。こちらの断面を組む段には、分野の文も渡し、世界の断面と同じ分野で組ませる。
 # 持たない物と訳（どれも、困った事実が出てから足す。開発ルールの「実際に困った事実があるときだけ足す」）:
 #   - 断面どうしの対応（同じ物を結ぶ）。作るかは、2 つの観点で作った断面の比べを見て、オーナーが決める（PR #174 の本文）。
 #   - 重なった項目を束ねる段。重なりは、重なったまま返す。崩しにかける段が割った項目が重なった事実は出た（検証 41）。足すかは、次の issue でオーナーが決める。
@@ -38,20 +38,21 @@ description: >-
   Use it when asked to map a field, or to find what products of a kind are made of and who builds each part, with arsenal
   (for example 「arsenal で、LLM の応用の品質の評価の分野の地図を作って」), or when map-field is named.
 
-  It does not compare each mechanism of a change with the world's ways one by one: for that, use compare-world (the two answer different questions and are used side by side).
+  compare-world runs this workflow once per field of a change and places the change's mechanisms on each map; use this one alone to map a field named in one sentence.
   Every item carries verbatim excerpts, fetched again by a script to check them word for word; an item with no excerpt left is dropped and listed with the reasons.
   Viewpoints: system cuts the field into its parts, with the domains above and below it; engineer-work cuts it into the tasks of the engineers who build and run the field's products, by the steps of their work.
   Changes no file in the repository. Without a subject it reads no repository. It sends search queries and page fetches to outside services:
   the sentence naming the field is given to the searchers as written (the full list is in the comments at the head of arsenal/weapons/map-field.yaml).
-  Returns, as JSON, the difference (an empty object without a subject) and the map: the field, the viewpoint, the date the map was made, what was looked at, the rows,
-  every item (row, name, phase, condition, column, excerpts with kind, owner, published date, URL and whether its URL was among the search candidates), the links between items that a source states,
+  Returns, as JSON, the map and the difference as paths of JSON files to read, with the field, the viewpoint, the date the map was made and the ids and names of the items in every row and column (grid);
+  for the difference (an empty object without a subject), the assumptions it needed that are not written (unstated) and how many entries each kind has.
+  The map file holds what was looked at, the rows, every item (row, name, phase, condition, column, excerpts with kind, owner, published date, URL and whether its URL was among the search candidates), the links between items that a source states,
   the items and links dropped with why, the count of excerpts over the cap that were not checked, how many kept excerpts came from the candidates and how many from pages the model knew,
-  what the targeted search did not find with the queries it ran (trail), every challenge of the product column with its outcome and queries, the ids and names of the items in every row and column, and the path of the file holding the map.
+  what the targeted search did not find with the queries it ran (trail), and every challenge of the product column with its outcome and queries.
   Pass the field with --input field="<one sentence naming the field>". Write it in general words: it leaves the machine as it is.
   Pass the viewpoint with --input viewpoint=<system or engineer-work>. It has no default: when the request does not name one, ask the user which way to cut the field before starting.
   To compare our side with the world, pass what our side is with --input subject="<a consultation text, paths relative to the repository root, or the whole repository>":
   a step with read tools only builds our cut by the same viewpoint, without seeing the world's cut; the assumptions it needed that are not written are not asked about: the run goes on without them and returns them as questions in the difference (unstated);
-  then the items are paired, and a script returns the difference in four kinds: what the world has and ours lacks (read by who builds it, with the words looked for in our cut and their hits), what only ours has (as a question with the world's other way, when it holds, and how to check the deciding fact; never judged as not needed), pairs built by another maker, and world items that make our problem go away.
+  then the items are paired, and a script writes where each of our items sits on the world's cut (placed) and the difference in four kinds: what the world has and ours lacks (read by who builds it, with the words looked for in our cut and their hits), what only ours has (as a question with the world's other way, when it holds, and how to check the deciding fact; never judged as not needed), pairs built by another maker, and world items that make our problem go away.
   Before starting with a subject, when it leaves out facts that our side's items turn on, ask the user and add the answers to the subject.
   Run it with --no-worktree.
 inputs:
@@ -316,6 +317,9 @@ nodes:
     when: "$INPUTS.subject != ''"
     with:
       input: |
+        ## 分野
+        $INPUTS.field
+
         ## 観点
         $INPUTS.viewpoint
 
@@ -360,10 +364,11 @@ nodes:
         lacking: { type: array, description: "Items of the world's cut that no item of our cut is paired with, with reading: install_a_tool, gap or shown.", items: { type: object } }
         ours_only:
           { type: array, description: "Items only our cut has, each a question with the world's other way, its excerpts, when it holds and how to check the deciding fact.", items: { type: object } }
+        placed: { type: array, description: "Every pair: the item of our cut (with its evidence quotes), the world item it is placed on, that item's row, and both columns.", items: { type: object } }
         maker: { type: array, description: "Pairs whose makers differ, with reading: builds_what_a_product_offers or made_by_another.", items: { type: object } }
         removed: { type: array, description: "Items of our cut whose problem a world item makes go away, with the excerpts of that link.", items: { type: object } }
         invalid: { type: array, items: { type: object, properties: { id: { type: string }, why: { type: string } }, required: [id, why] } }
-      required: [path, unstated, lacking, ours_only, maker, removed, invalid]
+      required: [path, unstated, lacking, ours_only, placed, maker, removed, invalid]
 
   - id: result
     script: join-result
@@ -375,6 +380,20 @@ nodes:
     output_format:
       type: object
       properties:
-        map: *map
-        diff: { type: object, description: "The output of the difference without path; an empty object when no subject was given." }
+        map:
+          type: object
+          properties:
+            path: { type: string, description: "Absolute path of the JSON file that holds the whole map." }
+            field: { type: string }
+            viewpoint: { type: string }
+            made: { type: string }
+            grid: { type: array, items: { type: object } }
+          required: [path, field, viewpoint, made, grid]
+        diff:
+          type: object
+          description: "Empty when no subject was given."
+          properties:
+            path: { type: string, description: "Absolute path of the JSON file that holds the whole difference." }
+            unstated: { type: array, items: { type: object } }
+            counts: { type: object, description: "How many entries each kind of the difference has." }
       required: [map, diff]

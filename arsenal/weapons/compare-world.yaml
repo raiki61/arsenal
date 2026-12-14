@@ -1,4 +1,4 @@
-# ワークフロー「世の中の解き方と比べる」。変更が作る仕組みごとに、依存、同じ種類の製品、標準がその種類の問題をどう解いているかを探し、変更の解き方と層ごとに比べ、違いを世の中の側の軸で束ねて、変更の方針に欠けている軸を先頭に返す。対象のリポジトリは読むだけで、書き換えない。
+# ワークフロー「世の中の解き方と比べる」。変更が作る仕組みごとに、依存、同じ種類の製品、標準がその種類の問題をどう解いているかを探し、仕組みを分野ごとの地図の上に置き、変更の解き方と層ごとに比べ、違いを世の中の側の軸で束ねて、変更の方針に欠けている軸を先頭に返す。対象のリポジトリは読むだけで、書き換えない。
 # 入力は作業ツリーの変更か指定したパスと、目的の文書のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
 # 移す元は、オーナーが使っていた、変更が選んだ解き方を世の中の解き方と比べる仕組みである（オーナーの判断で移す）。変更のレビューと同じ頼み方（変更か指定したパスと、目的の文書）で起動する。
 # 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。変更を集める段（collect）の代わりに、後へ渡す変更を決める段（pick-change）が、指定した物の今の中身を丸ごと足した変更にする。入口の作りと訳は、pick-change の頭のコメントにある。
@@ -10,6 +10,7 @@
 #   - 取り直すスクリプトがどの URL を取りに行くかは、そのスクリプト（recheck-excerpts）のコメントにある。
 # 外へ出る物の一覧（正本）:
 #   - 探す役の検索と取得: 問題の種類ごとの問題の文、作業の名、検索語と、依存の名前、版、どこの物か（npm など）。探す役が取得するページの URL。
+#   - 分野の地図を作るワークフロー（map）の検索と取得: 問題の種類ごとの分野の文（言い直しの段が書き、問題の文と同じ確かめを通る）。そのワークフローの外へ出る物の一覧に従う。変更の仕組みの行は、そのワークフローに、こちらの物として渡すが、外へ出ない。
 #   - 取り直すスクリプトの取得: 探す役が出どころに挙げた URL へ、使う人の機械から取りに行く。
 # 守られない物:
 #   - 言い直した問題の種類そのもの（対象が何を作ったかの一般の言葉）は、外の検索のサービスに届く。3 回の言い直しで軽い問題だけが残った行（2 人目の読み手が漏れと言った、答えなかった、漢字かカタカナの手段の語が残った）も、印を付けて届く。
@@ -20,9 +21,10 @@
 # 変更を深くレビューするワークフローの判定の段が根ごとに返す世の中の解き方の欄は、そのまま残し、探しも照合もしない 1 行とする。一次情報で探して照合する比べは、このワークフローが受け持つ。
 #   - 訳: 2 つは、比べる物が違う。判定の段は、指摘を束ねた根の直し方を選ぶために、知っている範囲で世の中の解を添える（一次情報で確かめていない所は、確かめていないと書く。判定するステップの output_format）。ここは、変更が選んだ手段そのものを、探して照合した根拠と比べる。判定の段に探す役を足すと、レビューの費用と時間が比べる物の数だけ増え、差分を読む AI に web のツールを渡すことになる。
 #   - 選ばなかった案: 判定の段の欄を消し、このワークフローを呼ぶように案内する（根の直し方を選ぶ所で、世の中の解を見なくなる）。このワークフローをレビューの中に目として並べる（目の形〔output-types.yaml の lens〕は指摘の形で、比べの結果を入れられない。外への問い合わせが、レビューの全部の実行に付く）。
-# 分野の地図を作るワークフロー（map-field）とは、組み合わせずに並べて使う（issue #193。2 つを同じ変更にかけて並べた事実は、検証 43）。
-#   - 訳: 答える問いが違う。こちらは、変更が作る仕組みの 1 つずつを、相手のやり方と比べる。地図は、分野の全体を、世の中の誰が作るかで分ける（返す物は、その定義の頭）。
-#   - 選ばなかった案: 地図を前提に渡す入力を足す。地図の差のうち、こちらにだけある物を、深く比べる入口にする。行の種類に、自前のやり方を製品と分けて足す。どれも、足す訳になる事実（検証 43 の「変わる決定」に書いた条件）が出なかった（開発ルールの「実際に困った事実があるときだけ足す」）。2 つを 1 本にまとめる（目的が 2 つの 1 本になる。開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。
+# 分野の地図を作るワークフロー（map-field）と組み合わせる（オーナーの判断、issue #193。組み合わせる前の 2 つを同じ変更にかけて並べた事実は、検証 43）。
+#   - 形: 言い直しの段が、問題の種類ごとに分野の文を書き、種類を分野で束ねる（group-classes）。分野ごとに、地図を作るワークフローを別の実行として 1 回ずつ動かす（map。fan_out）。変更の仕組みを、その地図の上に置き（地図の差の、対応のある組）、置いた所の区分と、同じ行にあって変更に無い物を、種類に付ける（pair-rows）。比べる役は、置いた所の区分に合わせて選ばない訳を問い（比べるステップが並べる知識の、分野の地図の上の置き場の項）、結果の tally.where に、種類ごとの置き場と足りない物が並ぶ。
+#   - 訳: 変更の問題の種類は、1 つの分野に収まらない（検証 43 では、8 つの種類のうち、1 枚の地図の分野に入ったのは 3 つ）。そのため、1 枚の地図を前に置く形でなく、分野ごとに地図を作る。地図の段は、そのワークフローの定義 1 か所にあり、ここから呼ぶ（開発ルールの「同じことを 2 か所に書かない」）。そのワークフローは、分野だけを名指して地図が欲しいときの入口として残る。
+#   - 選ばなかった案: 1 枚の地図を前に置く（上の訳）。地図の差の、こちらにだけある物を、深く比べる入口にする（検証 43 では、こちらにだけある物は、どれもこのワークフローがすでに比べた仕組みだった）。地図の段を、このワークフローの中に取り込む（include: と fan_out: の組は、Archon の workflow test で確かめられない。Archon の文書 reference/cli.md）。
 # 問題の種類の数は実行まで分からないので、探すと比べるは、種類ごとに分けず、1 つのステップが全部の種類を受け持つ（開発ルールの「ワークフローのステップを、実行中に増やさない」。Archon の include: と fan_out: の組は、フィクスチャで確かめられない。Archon の文書 reference/cli.md の workflow test）。
 # 言い直しの繰り返しは loop_group で書き、中でステップを include: する（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。前の回の差し戻しの訳と、決まった行は、$LOOP_PREV でスクリプトが受け継ぐ（渡る形は、検証 34）。$LOOP_PREV に入るのは、終わりか、回、差し戻しの訳と、その回の結果の全部を書いたファイルのパスで、決まった行は、そのファイルから読む。
 # 移す元は、探すと比べるにも、機械の確かめで差し戻す繰り返しを持つ。ここでは持たず、確かめに合わない物は、直さずに訳を付けて返す（探すの訳は pair-rows の notes、比べるの訳は tally-world の invalid）。上の守る 2 つの性質ではないため。実物で返らない物が出たら、繰り返しを足す。
@@ -73,8 +75,10 @@ description: >-
   and groups the differences along axes on the world's side, judged against the way of thinking the change states in its reasons.
   Use it when asked to compare a change, or given files or folders, with how others solve the same problem with arsenal (for example 「arsenal で、この変更を世の中の解き方と比べて」), or when compare-world is named.
 
-  It compares only the mechanisms the change builds: to find what the field has that the change does not build, and who in the world builds each part, use map-field with a subject (the two answer different questions and are used side by side).
-  Changes no file, but sends search queries and page fetches to outside services: the repository and the diff are not given to the searcher (the full list is in the comments at the head of arsenal/weapons/compare-world.yaml).
+  It also groups the problem classes by the field they belong to and runs map-field once per field (each a separate run with its own cost), places the change's mechanisms on the map of their field,
+  and writes each challenge for who builds that part in the world (a product, parts the user puts together, or each company's own); the result lists, per class, where the mechanisms sit on the map and the world items in the same rows that the change does not have (tally.where).
+  Cost and time grow with the number of fields. To map a field without a change, use map-field alone.
+  Changes no file, but sends search queries and page fetches to outside services: the repository and the diff are not given to the searchers, and the sentence naming each field leaves the machine (the full list is in the comments at the head of arsenal/weapons/compare-world.yaml).
   Returns, as JSON, first the axes where the way of thinking needs what the change lacks, then the axes it makes fine to leave out (folded, with the reason),
   the axes and differences that did not fit the checks (misjudged, unbundled; an empty list of lacking axes is clean only when these are empty too),
   and then every place where the change differs from the world (which mechanism, against what, the world's practice, a challenge to the change, and the sources),
@@ -237,8 +241,18 @@ nodes:
             properties:
               { id: { type: string }, problem: { type: string }, activity: { type: string }, queries: { type: array, items: { type: string } }, deps: { type: array, items: { type: object } } }
             required: [id, problem, activity, queries, deps]
-        path: { type: string, description: "Absolute path of the JSON file that holds classes, the problem classes with the request lines and the means each chose." }
-      required: [search, path]
+        fields: { type: array, description: "The fields of the classes, each once, in the order of the classes.", items: { type: string } }
+        path: { type: string, description: "Absolute path of the JSON file that holds classes, the problem classes with their field, the request lines and the means each chose." }
+      required: [search, fields, path]
+
+  - id: map
+    # 分野ごとに、分野の地図を作るワークフローを、別の実行として 1 回ずつ動かす（Archon の文書 reference/workflow-language.md の「Fanning out over a list with fan_out:」）。地図の段は、そのワークフローの定義 1 か所にあり、ここに写さない（開発ルールの「同じことを 2 か所に書かない」）。
+    # こちらの物には、変更の仕組みの行を渡す。地図のこちらの断面を組む段と対応を付ける段は web の道具を持たないので、仕組みの行は外へ出ない（そのワークフローの頭の、外へ出る物の一覧）。外へ出るのは、分野の文だけである。
+    # 分野の数は実行まで分からず、費用と時間は分野の数だけ増える（オーナーの判断、issue #193。費用の上限は置かない）。同時に動かすのは 2 つまでにする（web への問い合わせが、分野の数だけ一度に重ならないように）。
+    workflow: map-field
+    depends_on: [group, mark-names]
+    with: { viewpoint: system, subject: $mark-names.output.lines }
+    fan_out: { items: $group.output.fields, as: field, max_parallel: 2 }
 
   - id: limits
     # 抜き書きの上限を、照合するスクリプトの値から出し、探す段に渡す。上限の数を、部品の文に写さないため（値の正本は excerpt-limits の頭のコメント）。
@@ -281,20 +295,22 @@ nodes:
   - id: pair
     script: pair-rows
     runtime: bun
-    depends_on: [group, search, recheck]
-    with: { classes: $group.output.path, found: $search.output, checked: $recheck.output }
+    depends_on: [group, search, recheck, map, mark-names]
+    with: { classes: $group.output.path, found: $search.output, checked: $recheck.output, fields: $group.output.fields, maps: $map.output, names: $mark-names.output }
     output_format:
       type: object
       properties:
-        path: { type: string, description: "Absolute path of the JSON file that holds classes (every class with its rows, their source URLs and excerpts) and notes." }
+        path:
+          { type: string, description: "Absolute path of the JSON file that holds classes (every class with its place on the map of its field, its rows, their source URLs and excerpts) and notes." }
         compare:
           {
             type: array,
             items:
               {
                 type: object,
-                properties: { id: { type: string }, problem: { type: string }, members: { type: array, items: { type: object } }, rows: { type: array, items: { type: object } } },
-                required: [id, problem, members, rows],
+                properties:
+                  { id: { type: string }, problem: { type: string }, members: { type: array, items: { type: object } }, map: { type: object }, rows: { type: array, items: { type: object } } },
+                required: [id, problem, members, map, rows],
               },
           }
       required: [path, compare]
@@ -468,5 +484,11 @@ nodes:
                   items: { type: object, properties: { excerpt: { type: string }, state: { type: string, enum: [dropped, unchecked] }, why: { type: string } }, required: [excerpt, state, why] }
               required: [kept, dropped, unchecked, reasons]
             notes: { type: array, items: { type: string } }
-          required: [purpose, purpose_read, differs, elsewhere, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes]
+            where:
+              type: array
+              description: >-
+                Every class on the map of its field: the field, the path of the map file, where the change's mechanisms sit on it (placed: the mechanism n, the world item, its row, and the world's and the change's columns)
+                and the world items in the same rows that the change does not have (nearby, with the column and the reading); failed with the reason when the map of the field did not come back.
+              items: { type: object, properties: { class: { type: string }, problem: { type: string }, field: { type: string } }, required: [class, problem, field] }
+          required: [purpose, purpose_read, differs, elsewhere, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes, where]
       required: [stance, lacking, unjudged, omittable, misjudged, unbundled, tally]
