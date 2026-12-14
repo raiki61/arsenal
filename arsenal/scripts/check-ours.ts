@@ -2,8 +2,7 @@
 // 根拠の字は、where が subject なら、こちらの物として渡された文（INPUTS_SUBJECT）に、ほかならリポジトリの根からのそのファイルに、空白を詰めて字のまま在るかを見る。無い根拠は落とし、根拠が 1 つも残らない項目と、無い行を指す項目は、訳を付けて外す。
 // 区分（column）は、世界の断面と同じ 4 つで、残った根拠の種類から、世界の断面と同じ順（汎用品、部品、自前）で決める（uses_product は product、assembles_parts は parts、builds_own は own、unsaid だけなら unplaced）。
 // 観点の名前（INPUTS_VIEWPOINT）が、役の使った観点と違えば、組まずに失敗する。
-// 返す物: path（こちらの断面のファイル。viewpoint、rows、items〔残った根拠と column 付き〕、dropped、unstated）、ask（書かれていなかった前提があれば yes、無ければ no）、question（人に見せる問いの文。前提が無ければ空）。
-// ask を真偽でなく yes と no の字にする訳: ワークフローの when: が、出力の値を字として比べるため。
+// 返す物: path（こちらの断面のファイル。viewpoint、rows、items〔残った根拠と column 付き〕、dropped、unstated）。
 import { readFileSync, realpathSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { column } from "./field-items";
@@ -34,9 +33,7 @@ export function check(ours: Ours, subject: string, file: (path: string) => strin
     else if (left.length === 0) dropped.push({ id: item.id, name: item.name, why: "no evidence is found word for word where it says" });
     else items.push({ ...item, evidence: left, column: column(left.map((e) => KIND[e.kind])) });
   }
-  const ask = ours.unstated.length > 0 ? "yes" : "no";
-  const question = ours.unstated.map((u, i) => `${i + 1}. ${u.assumption} (${u.why})`).join("\n");
-  return { cut: { viewpoint: ours.viewpoint, rows: ours.rows, items, dropped, unstated: ours.unstated }, ask, question };
+  return { viewpoint: ours.viewpoint, rows: ours.rows, items, dropped, unstated: ours.unstated };
 }
 
 if (import.meta.main) {
@@ -54,8 +51,8 @@ if (import.meta.main) {
       return undefined;
     }
   };
-  const { cut, ask, question } = check(ours, process.env.INPUTS_SUBJECT ?? "", file);
+  const cut = check(ours, process.env.INPUTS_SUBJECT ?? "", file);
   const path = writeRunFile("check-ours", "ours.json", cut);
   // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
-  process.stdout.write(JSON.stringify({ path, ask, question }));
+  process.stdout.write(JSON.stringify({ path }));
 }

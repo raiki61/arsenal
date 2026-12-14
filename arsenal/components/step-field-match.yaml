@@ -1,4 +1,4 @@
-# ステップ「2 つの断面に対応を付ける」。同じ観点で切った、基準にする断面（base）と照らす断面（held）のファイルと、照らす断面の書かれていなかった前提への答えを受け取り、同じ物を指す項目どうしの対応と、照らす断面にだけある項目への問い（基準にする断面の代わりのやり方、成り立つ条件、決め手の確かめ方）を返す。
+# ステップ「2 つの断面に対応を付ける」。同じ観点で切った、基準にする断面（base）と照らす断面（held）のファイルを受け取り、同じ物を指す項目どうしの対応と、照らす断面にだけある項目への問い（基準にする断面の代わりのやり方、成り立つ条件、決め手の確かめ方）を返す。
 # どちらを基準にするかは、呼ぶ側が決める。ここは基準と照らす側の名前でだけ書き、別の比べ（設計の 2 つの版など）にもそのまま使えるようにする（方式設計書の「設計の考え方」の 1）。
 # 差の種類は、ここでは決めない。対応と、基準にする断面のつながりから、字と値で決まるので、AI の外で決める（方式設計書の「設計の考え方」の 3）。
 # 「要らない」とは決めさせない。決め手の事実の確かめ方を添えた問いとして返す（オーナーの判断、issue #168）。
@@ -6,10 +6,7 @@
 name: step-field-match
 description: One step that reads two cuts by the same viewpoint, the base cut and the held cut, pairs the items that are the same thing, and for every item only the held cut has, gives the base cut's other way with its excerpts, when that way holds, and how to check the fact that decides between them. Has the read tool only.
 inputs:
-  input:
-    {
-      description: "The paths of the files of the cut to hold as the base and of the cut to hold against it, and the answer about the assumptions the second cut needed that were not written, each under a heading.",
-    }
+  input: { description: "The paths of the files of the cut to hold as the base and of the cut to hold against it, each under a heading." }
 returns: run
 nodes:
   - id: assemble

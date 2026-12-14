@@ -8,7 +8,7 @@ answers:
   - "human labels"
 how: >-
   Run map-field in a working tree of the branch with --input field="Evaluating the quality of the outputs of applications built on large language models (LLM evaluation)",
-  --input viewpoint=system and --input subject set to the text below; when it asks about the assumptions not written, answer unknown (go on without answering).
+  --input viewpoint=system and --input subject set to the text below.
 subject: >-
   We are building the quality evaluation of our LLM application. We prepare a set of evaluation questions with expected answers.
   After each change to the application, we run the questions through it, have a judge model score every answer from 1 to 5 against the expected answer,
