@@ -2,7 +2,7 @@
 // 対応を付ける役の答え（INPUTS_MATCHED の pairs と alone。base は世界の項目、held はこちらの項目）から、字と値で決める。
 // 差の種類（オーナーの判断、issue #168）:
 //   lacking: 世界の項目で、どのこちらの項目とも対応の無い物。読み方（reading）は世界の区分で決める。searched に、こちらの断面で探した語と、当たりの数を付ける。product は install_a_tool（道具を入れれば済む）、parts と own は gap（本当の欠けの候補）、unplaced は shown（見せるだけ）。
-//   ours_only: こちらの項目で、対応の無い物。searched に、世界の断面で代わりを探した語と、当たりの数を付ける。要るかは決めず、世界の代わりのやり方（あれば、その項目と抜き書き）、成り立つ条件、決め手の確かめ方を添えた問いにする。
+//   ours_only: こちらの項目で、対応の無い物。こちらの項目の根拠の字（quotes）を付ける。searched に、世界の断面で代わりを探した語と、当たりの数を付ける。要るかは決めず、世界の代わりのやり方（あれば、その項目と抜き書き）、成り立つ条件、決め手の確かめ方を添えた問いにする。
 //   maker: 対応のある組で、作り手の区分が違う物。世界が product で、こちらが own なら、reading を builds_what_a_product_offers（作り過ぎの候補）にする。どちらかが unplaced の組は、比べられないので入れない。
 //   placed: 対応のある組の全部。こちらの項目が、世界の断面のどの項目と、どの行と区分に置かれたか（こちらの項目の根拠の字と、両方の区分を付ける）。区分の違う組を読むのは maker で、placed は読まずに置き場だけを並べる。
 //   removed: 世界のつながり（A があると B の問題が無くなる）で、こちらが B に当たる項目を持ち、A に当たる項目を持たない物。世界は A で、こちらの B の問題を消している。
@@ -27,6 +27,8 @@ function fail(why: string): never {
 }
 const READ_LACK: Record<string, string> = { product: "install_a_tool", parts: "gap", own: "gap", unplaced: "shown" };
 type Ctx = { w: Map<string, WorldItem>; o: Map<string, OursItem>; invalid: { id: string; why: string }[] };
+const readMaker = (ours: string, world: string) => (world === "product" && ours === "own" ? "builds_what_a_product_offers" : "made_by_another");
+const quotes = (o: OursItem) => (o.evidence ?? []).map((e) => e.quote);
 const rowName = (rows: { id: string; name: string }[], id: string) => rows.find((r) => r.id === id)?.name ?? id;
 // 無い id を指す組は、訳を付けて invalid に入れ、残りを返す。
 function validPairs(ctx: Ctx, matched: Matched) {
@@ -61,7 +63,17 @@ function questions(ctx: Ctx, ours: Ours, matched: Matched, paired: Set<string>) 
     for (const ref of a.sources.filter((r) => !excerpt(r))) ctx.invalid.push({ id: a.held, why: `source names no excerpt of the world's cut (${ref})` });
     const alternative = a.alternative === "" ? null : { world: a.alternative, name: ctx.w.get(a.alternative)?.name ?? "" };
     const sources = a.sources.flatMap((r) => excerpt(r) ?? []);
-    out.push({ ours: item.id, name: item.name, row: rowName(ours.rows, item.row), how: item.how, alternative, sources, condition: a.condition, check: a.check });
+    out.push({
+      ours: item.id,
+      name: item.name,
+      quotes: quotes(item),
+      row: rowName(ours.rows, item.row),
+      how: item.how,
+      alternative,
+      sources,
+      condition: a.condition,
+      check: a.check,
+    });
   }
   return out;
 }
@@ -82,24 +94,13 @@ export function diff(world: World, ours: Ours, matched: Matched) {
   const oursOnly = questions(ctx, ours, matched, paired).map((q) => ({ ...q, searched: hits(worldText, matched.alone.find((a) => a.held === q.ours)?.searched ?? []) }));
   const asked = new Set(oursOnly.map((q) => q.ours));
   for (const i of ours.items) if (!paired.has(i.id) && !asked.has(i.id)) ctx.invalid.push({ id: i.id, why: "an item of our cut is in no pair and has no question" });
-  const placed = pairs.map((p) => {
-    const o = ctx.o.get(p.held) as OursItem;
-    const w = ctx.w.get(p.base) as WorldItem;
-    return {
-      ours: o.id,
-      name: o.name,
-      quotes: (o.evidence ?? []).map((e) => e.quote),
-      world: w.id,
-      world_name: w.name,
-      row: rowName(world.rows, w.row),
-      ours_column: o.column,
-      world_column: w.column,
-    };
+  const placed = pairs.map(({ held, base }) => {
+    const [o, w] = [ctx.o.get(held) as OursItem, ctx.w.get(base) as WorldItem];
+    return { ours: o.id, name: o.name, quotes: quotes(o), world: w.id, world_name: w.name, row: rowName(world.rows, w.row), ours_column: o.column, world_column: w.column };
   });
-  const maker = pairs
-    .map((p) => ({ ours: p.held, world: p.base, ours_column: ctx.o.get(p.held)?.column ?? "", world_column: ctx.w.get(p.base)?.column ?? "" }))
+  const maker = placed
     .filter((m) => m.ours_column !== m.world_column && m.ours_column !== "unplaced" && m.world_column !== "unplaced")
-    .map((m) => ({ ...m, reading: m.world_column === "product" && m.ours_column === "own" ? "builds_what_a_product_offers" : "made_by_another" }));
+    .map(({ ours, world, ours_column: oc, world_column: wc }) => ({ ours, world, ours_column: oc, world_column: wc, reading: readMaker(oc, wc) }));
   for (const l of world.links.filter((l) => !ctx.w.has(l.from) || !ctx.w.has(l.to))) ctx.invalid.push({ id: l.id, why: "a link of the world's cut names an item that is not in it" });
   const removed = world.links
     .filter((l) => l.relation === "removes_need" && ctx.w.has(l.from) && worldPaired.has(l.to) && !worldPaired.has(l.from))
@@ -109,9 +110,8 @@ export function diff(world: World, ours: Ours, matched: Matched) {
 
 if (import.meta.main) {
   const path = (name: string) => process.env[name] || fail(`${name} is not set.`);
-  const ours = readRunFile<Ours>(path("INPUTS_OURS"));
   const matched: Matched = JSON.parse(process.env.INPUTS_MATCHED || "null") ?? fail("INPUTS_MATCHED is not set.");
-  const result = diff(readRunFile<World>(path("INPUTS_WORLD")), ours, matched);
+  const result = diff(readRunFile<World>(path("INPUTS_WORLD")), readRunFile<Ours>(path("INPUTS_OURS")), matched);
   const out = writeRunFile("diff-models", "diff.json", result);
   // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
   process.stdout.write(JSON.stringify({ path: out, ...result }));
