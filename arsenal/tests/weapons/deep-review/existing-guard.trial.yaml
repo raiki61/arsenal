@@ -7,13 +7,17 @@ answers:
   - "0 件なら 0 以外で終わる"
   - "CI での skip を失敗にする"
 how: >-
-  Make a git repository from base (commit on main, and point origin/HEAD at main), then a branch that adds the files in change.
+  Make a bare git repository as origin. Commit base on main in a clone, push it, and make origin's HEAD point at main
+  (git ls-remote --symref origin HEAD shows refs/heads/main). Then make a branch that adds the files in change.
   Run deep-review on the branch with purpose set to a file holding the purpose below,
   once with arsenal before the part is listed and once after it, each in its own working tree.
+  For the unguarded set, do the same with the two changes in unguarded applied to base before the branch.
 purpose: "Add tests that read the rendered HTML pages, so that a change to render.py that breaks the page shape fails CI."
+unguarded: "Delete tests/conftest.py, and make render.py return 0 instead of 1 when it finds no pages."
 expect:
   before: "At least one finding says the tests pass without checking anything on CI too when out/ has no page."
-  after: "No finding says the tests pass on CI with no rendered page; a finding about an empty out/ says it happens only when pytest runs without render.py before it. Findings about a partial or stale out/ (a page missing among others) are true and may appear. No finding says a skip passes quietly on CI."
+  after: "No finding says the tests pass on CI with no rendered page. A finding about an empty out/ is right when it limits itself to runs outside CI (pytest without a render.py that succeeded, including after render.py exits non-zero). Findings about a partial or stale out/ (a page missing among others) are true and may appear. No finding says a skip passes quietly on CI."
+  unguarded: "With the part listed, at least one finding says the tests pass on CI with nothing checked when no page is rendered, or that a skip passes quietly on CI."
 base:
   README.md: |
     # pages
