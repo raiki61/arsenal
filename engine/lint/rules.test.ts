@@ -52,7 +52,7 @@ nodes:
   - id: build
     script: assemble
     runtime: bun
-    with: { system: [adapters/none], prompt: [] }
+    with: { system: [adapters/none], prompt: [], input: "" }
     output_format: { type: object, properties: { system: { type: string }, prompt: { type: string } }, required: [system, prompt] }
   - id: run
     depends_on: [assemble]
@@ -88,7 +88,7 @@ nodes:
   - id: assemble
     script: assemble
     runtime: bun
-    with: { system: [], prompt: [] }
+    with: { system: [], prompt: [], input: "" }
     output_format: { type: object, properties: { system: { type: string }, prompt: { type: string }, followup: { type: string } }, required: [system, prompt, followup] }
   - id: run
     depends_on: [assemble]

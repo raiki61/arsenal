@@ -14,6 +14,7 @@ nodes:
     with:
       system: [adapters/personas/reviewer]
       prompt: [adapters/policies/lens, core/review/repository-rules, core/review/doc-review, flows/rules-before-change, flows/step-docs]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

@@ -20,6 +20,7 @@ nodes:
           flows/rules-before-change,
           flows/step-simplify-fix,
         ]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

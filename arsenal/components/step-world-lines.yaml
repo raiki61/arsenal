@@ -12,6 +12,7 @@ nodes:
     with:
       system: [adapters/personas/outliner]
       prompt: [core/compare/request-lines, core/compare/deps-in-use, flows/step-world-lines]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

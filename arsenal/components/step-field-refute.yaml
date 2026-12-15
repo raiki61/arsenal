@@ -26,6 +26,7 @@ nodes:
           flows/web-sources,
           flows/step-field-refute,
         ]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

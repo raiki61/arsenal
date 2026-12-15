@@ -13,6 +13,7 @@ nodes:
     with:
       system: [adapters/personas/reviewer]
       prompt: [core/delivery/delivery-decision, adapters/policies/lens, core/review/repository-rules, core/review/delivery-safety, flows/rules-before-change, flows/step-delivery]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

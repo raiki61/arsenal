@@ -141,7 +141,7 @@
 
 - 終了コード 1 で終了する。
 - 標準エラーに、`launch: <エラーの種類>: <詳細>` の形式で 1 行を出す。
-- エラーの種類: `version-mismatch`（版が違う）、`expand-failed`（展開できない。置き場に決まりの外のファイルがある、ワークフローが無い、設定のファイルが無い、など）。`version-mismatch` で版が読めなかったときは、`archon --version` の終了コードと標準エラーの頭も出す。`version-mismatch` には、Archon を入れる 1 行（`bun "<arsenal>/engine/launch/install-archon.ts"`。`<arsenal>` は、起動スクリプトのある arsenal の場所を埋める）を足す。起動スクリプト自身は、入れない（理由は、[方式設計書の 6.1](../design.md#61-バージョンの固定)）。
+- エラーの種類: `version-mismatch`（版が違う）、`expand-failed`（展開できない。置き場に決まりの外のファイルがある、ワークフローが無い、設定のファイルが無い、など）。`version-mismatch` で版が読めなかったときは、`archon --version` の終了コードと標準エラーの頭も出す。`version-mismatch` には、Archon を入れる 1 行（`bun "<arsenal>/engine/launch/install-archon.ts"`。`<arsenal>` は、起動スクリプトのある arsenal の場所を埋める）を足す。ただし、入っている版が `ARCHON_VERSION` の版より新しい（semver の順で比べる）ときは、入れる 1 行を足さず、新しい arsenal の写しを使うように言う（理由は、[方式設計書の 6.1](../design.md#61-バージョンの固定)）。起動スクリプト自身は、入れない（理由は、同じ 6.1）。
 - Archon を起動した後は、Archon の終了コードと出力を、そのまま返す。
 
 ## 8. テスト項目

@@ -90,6 +90,14 @@ test("版が違うと、version-mismatch で終了し、起動しない", async 
   expect(r.stdout).toBe("");
 });
 
+test("入っている版のほうが新しいと、入れる 1 行を出さず、新しい写しを使うように言う", async () => {
+  writeFileSync(join(bin, "version"), "v99.0.0");
+  const r = await launch(["status"]);
+  expect(r.code).toBe(1);
+  expect(r.stderr).toContain("this copy of arsenal is older than the installed archon");
+  expect(r.stderr).not.toContain("install it with");
+});
+
 test("workflow run のとき、展開先と設定の 2 つが足され、ほかは変わらない", async () => {
   for (const [args, before, after] of [
     [["workflow", "run", "foo", "--input", "x"], ["workflow", "run", "foo", "--input", "x"], []],

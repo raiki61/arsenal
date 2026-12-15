@@ -18,6 +18,7 @@ nodes:
       system: [adapters/personas/judge]
       prompt: [core/review/judging, core/review/judge, core/review/repository-rules, core/review/finding-trees, flows/rules-before-change, flows/step-judge]
       followup: [core/review/many-units, core/review/roots, flows/step-judge-followup]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string }, followup: { type: string } }

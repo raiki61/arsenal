@@ -28,7 +28,10 @@ try {
 } catch (error) {
   fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but archon cannot run: ${error instanceof Error ? error.message : String(error)}${install}`);
 }
-if (installed !== pinned) fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but the installed archon is ${installed ?? "unknown"}${why}${install}`);
+// 入っている版のほうが新しければ、入れる 1 行を出さない。この写しは古く（会話に残った古いスキルが指す写しなど）、打つと、新しい写しが使う Archon を古い版に戻すため。
+const newer = installed !== undefined && /^v\d+\.\d+\.\d+/.test(installed) && Bun.semver.order(installed, pinned) > 0;
+const advice = newer ? "; this copy of arsenal is older than the installed archon: use the newer copy (in a conversation, reload plugins)" : install;
+if (installed !== pinned) fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but the installed archon is ${installed ?? "unknown"}${why}${advice}`);
 
 // 呼び出し元の引数の後ろ（`--` があれば、その前）に足す。Archon は、重なったオプションの後ろの値を使い、`--` の後ろはオプションとして読まない。
 // 渡すのは、リポジトリではなく、動かす直前に作った展開先と、展開がその中に作った設定である（docs/specs/launch.md の「環境変数、向け直す場所、展開」）。

@@ -18,6 +18,7 @@ nodes:
     with:
       system: [adapters/a]
       prompt: [core/b]
+      input: ""
   - id: run
     depends_on: [assemble]
     context: fresh
