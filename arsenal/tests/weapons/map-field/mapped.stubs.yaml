@@ -25,7 +25,7 @@ gaps: { rows: [], empty: [{ row: r1, name: "stub row", column: own }], phases: [
 hunt__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 hunt__run: { items: [], candidates: [], misses: [{ target: "stub row own", queries: ["stub hunt query"] }] }
 more: *field_map
-pick: { path: /work/map.json, items: [] }
+pick: { path: /work/map.json, items: [], others: [] }
 challenge__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 challenge__run: { challenges: [], candidates: [] }
 apply: { path: /work/refuted.json, done: true, collapsed: 0, round: 1, invalid: [] }
@@ -38,5 +38,5 @@ fixture:
     scout__run: "## 観点\nsystem\n\n## 知識だけで見立てた項目（確かめていない）\n"
     draw__run: "## 抜き書きの数の上限\n"
     hunt__run: "## 項目の無い行と区分\n"
-    challenge__run: "## 製品が作っているとされた項目\n"
+    challenge__run: "## 製品が作っているとされた項目\n[]\n\n## 地図にある、ほかの区分の項目\n[]\n"
 exec-code: true

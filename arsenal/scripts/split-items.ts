@@ -29,7 +29,10 @@ const OUTCOMES: Record<Challenge["outcome"], (w: Work, at: number, c: Challenge)
   },
   narrow: (w, at, c) => {
     if (c.name.trim() === "") return "narrow with no name";
-    w.items[at] = { ...(w.items[at] as Kept), name: c.name };
+    const item = w.items[at] as Kept;
+    // 名前が変わらない narrow は、地図が変わらないので崩れたに数えない（頭のコメントの「名前を替えた narrow」）。
+    if (c.name.trim() === item.name.trim()) return false;
+    w.items[at] = { ...item, name: c.name };
     return true;
   },
   lower: (w, at, c) => {

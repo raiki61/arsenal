@@ -22,7 +22,7 @@
 # この地図に載るのは、取り直しで抜き書きが字のまま残った項目だけで、知識だけの見立ては、探す種と盲点を見つける相手にだけ使う。
 # 持たない物と訳（どれも、困った事実が出てから足す。開発ルールの「実際に困った事実があるときだけ足す」）:
 #   - 断面どうしの対応（同じ物を結ぶ）。作るかは、2 つの観点で作った断面の比べを見て、オーナーが決める（PR #174 の本文）。
-#   - 重なった項目を束ねる段。重なりは、重なったまま返す。崩しにかける段が割った項目が重なった事実は出た（PR #174 の本文の検証 41）。足すかは、次の issue でオーナーが決める。
+#   - 重なった項目を束ねる段と、重なりを数で確かめるスクリプト。崩しにかける段に、汎用品の項目と一緒に地図のほかの区分の項目も渡し、渡した項目のどれかと同じ所は割らないよう頼む（pick-product の頭のコメント）。同じ物かは AI が決め、割る段のスクリプト（split-items）は確かめない。それでも残る重なりは、重なったまま返す。束ねる段か確かめるスクリプトを足すかは、残った重なりで困った事実が出てから決める（issue #194）。
 #   - 地図の古さの期限。日付を返し、古さの判断は読む人に任せる。
 #   - 抜き書きが、その項目を本当に言っているかの確かめ（射程の外の引用）。取り直しは字が在るかだけを見る。崩しにかける段が見るのは、汎用品の区分の項目だけである。
 #   - 出どころの種類の付け違いの確かめ。区分は種類から決まるので、付け違いは区分の誤りになる。崩しにかける段は、製品がする事を言っていない抜き書きを外すが、ほかの区分の付け違いは見ない。地図を読む人が、抜き書きと種類を見て直す。
@@ -265,7 +265,11 @@ nodes:
             properties:
               path: { type: string, description: "Absolute path of the file of the map this round starts from." }
               items: { type: array, items: { type: object } }
-            required: [path, items]
+              others:
+                type: array
+                description: "The items of the columns other than product. A part split off in an earlier round is here, or under items when its excerpts place it in the product column."
+                items: { type: object, properties: { id: { type: string }, name: { type: string }, row: { type: string } }, required: [id, name, row] }
+            required: [path, items, others]
         - id: challenge
           include: step-field-refute
           depends_on: [pick]
@@ -279,6 +283,9 @@ nodes:
 
               ## 製品が作っているとされた項目
               $pick.output.items
+
+              ## 地図にある、ほかの区分の項目
+              $pick.output.others
 
               ## 抜き書きの数の上限
               $limits.output.count
