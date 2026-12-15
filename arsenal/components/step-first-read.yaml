@@ -5,8 +5,9 @@
 # 受け取るのは用事の文だけで、変更、ファイルの一覧、PR の本文を渡さない（用事を決めるステップの頭のコメント）。
 # 塞げる物と塞げない物:
 #   - 塞げる: web、issue、PR、コマンド（git log など）。読むツールだけを渡し、ツールの側で断つ。移す元の実測では、「調べるな」と言い渡しても、読み役は外の物を使った。外に答えがあると止まらず、申告にも出ないので、ツールで断つ。
-#   - 起きない: 対象のリポジトリの指示ファイル（CLAUDE.md、AGENTS.md）の自動の読み込み。読み込む設定の範囲を空にして動かす（検証 33）。読み役が自分で開くのは、入口を探す読み方なので塞がない。
-#   - 塞げない: 読むツールで開ける `.git` の中（ブランチの名前、commit の文）。拒むツールの指定（denied_tools）はステップの型に無く、困った事実も無い。読み役がそれを手がかりにしたと報告から分かるときの読み方は、部品 core/docs/first-read-reports にある。
+#   - 起きない: 対象のリポジトリの指示ファイル（CLAUDE.md、AGENTS.md）の自動の読み込み。読み込む設定の範囲を空にして動かす（検証 12、検証 33）。読み役が自分で開くのは、入口を探す読み方なので塞がない。
+#   - 塞げない: 読むツールで開ける `.git` の中（ブランチの名前、commit の文）と、リポジトリの外の絶対パス。拒むツールの指定（denied_tools）はステップの型に無い。移す元の実測では、ブランチの名前で目当てのファイルへ直行し、それを申告しなかった読み役がいた（12 人中 1 人）。ここで動かした読み役では、まだ起きていない。読み役がそれを手がかりにしたと報告から分かるときの読み方は、部品 core/docs/first-read-reports にある。起きた事実が出たら、型に拒む指定を足す。
+#   - 塞げない: 読み終えた後の問い（followup）で、ファイルを開き直すこと。指示の文だけで頼む（上）。
 # 読み役の答えは、1 つの用事の 1 人分である。2 人目は、同じステップを別の用事で並べる。
 name: step-first-read
 description: One step in which a reader new to the repository takes an errand, finds and reads the documents from the repository's entry on its own, and reports where it stopped, what it filled in, and what it learned. Reads only.
@@ -50,6 +51,7 @@ nodes:
           description: "Whether the errand got done from the documents: done, partly, or not-done."
         route:
           type: array
+          minItems: 1
           description: "Every file opened, in the order opened. The first is where the reader started."
           items:
             type: object
@@ -67,18 +69,18 @@ nodes:
                 type: string
                 enum: [stopped, guessed, known-before, unreachable, question, idea, skipped]
                 description: "stopped: could not go on; guessed: filled in what is not written; known-before: filled in with what the reader knew before; unreachable: could not get to what a text points to or what was looked for; question: a question that came up; idea: a thought that came up; skipped: read past without needing it."
-              path: { type: string, description: "Path of the file, relative to the repository root." }
+              path: { type: string, description: "Path of the file the reader was in, relative to the repository root. Omit for something looked for and not found anywhere." }
               excerpt: { type: string, pattern: "^[^\\n]*$", description: "One line copied as is from the file, to find the place. Omit for something not found." }
               what: { type: string, pattern: "^[^\\n]*$", description: "What happened there, on one line. For a question, also where it was answered, or that it was not." }
-            required: [kind, path, what]
+            required: [kind, what]
         closed:
           type: object
-          description: "Answers given from memory after reading, without opening the files again. Every field is empty in the first answer."
+          description: "Filled only when asked after reading; every list is empty otherwise."
           properties:
-            summary: { type: string, description: "What the documents read say, in five lines for a colleague who does not know them." }
-            errands: { type: string, description: "Three errands people would come to these documents with, and where to read for each." }
-            not_written: { type: string, description: "What the documents read do not say, and where it is." }
-            needed: { type: string, description: "What one had to know before reading them." }
+            summary: { type: array, items: { type: string, pattern: "^[^\\n]*$" }, description: "One line each." }
+            errands: { type: array, items: { type: string, pattern: "^[^\\n]*$" }, description: "One line each." }
+            not_written: { type: array, items: { type: string, pattern: "^[^\\n]*$" }, description: "One line each." }
+            needed: { type: array, items: { type: string, pattern: "^[^\\n]*$" }, description: "One line each." }
           required: [summary, errands, not_written, needed]
       required: [errand, route, notes, closed]
 

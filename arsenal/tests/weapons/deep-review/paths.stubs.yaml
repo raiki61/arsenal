@@ -20,13 +20,18 @@ silent-failures__run: { status: not-applicable, reason: "stub reason", scope: "s
 type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 errands__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-errands__run: { first: "stub errand 1", second: "stub errand 2", answers: "stub answers" }
+errands__run:
+  {
+    first: "stub errand 1",
+    second: "stub errand 2",
+    answers: { where_first: ["stub where 1"], where_second: ["stub where 2"], summary: ["stub summary"], not_written: ["stub not written"], needed: ["stub needed"] },
+  }
 reader-1__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
-reader-1__run: &read { errand: done, route: [], notes: [], closed: { summary: "", errands: "", not_written: "", needed: "" } }
-reader-1__followup: *read
+reader-1__run: { errand: done, route: [{ path: README.md, why: "stub run 1" }], notes: [], closed: { summary: [], errands: [], not_written: [], needed: [] } }
+reader-1__followup: { errand: done, route: [{ path: README.md, why: "stub followup 1" }], notes: [], closed: { summary: ["stub summary 1"], errands: [], not_written: [], needed: [] } }
 reader-2__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
-reader-2__run: *read
-reader-2__followup: *read
+reader-2__run: { errand: partly, route: [{ path: README.md, why: "stub run 2" }], notes: [], closed: { summary: [], errands: [], not_written: [], needed: [] } }
+reader-2__followup: { errand: partly, route: [{ path: README.md, why: "stub followup 2" }], notes: [], closed: { summary: ["stub summary 2"], errands: [], not_written: [], needed: [] } }
 docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 docs__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -81,5 +86,6 @@ fixture:
     prune__run: "## 見る範囲\n{\"diff_path\":\""
     judge__run: "## 変更\n{\"diff_path\":\""
     reader-1__run: "# 入力\nstub errand 1"
-    docs__run: "## 用事\n\n### 1\nstub errand 1\n\n### 2\nstub errand 2\n\n## 文書を知る側の答え\nstub answers"
+    reader-2__run: "# 入力\nstub errand 2"
+    docs__run: "## 用事\n\n### 1\nstub errand 1\n\n### 2\nstub errand 2\n\n## 文書を知る側の答え\n{\"where_first\":[\"stub where 1\"]"
 exec-code: true
