@@ -48,3 +48,26 @@ test("SHA-256 が合わなければ、何も置かずに、終了コード 1 で
   expect(r.stderr).toStartWith(`install-archon: SHA-256 of ${NAME} is ${SHA}`);
   expect(existsSync(join(home, ".local/bin"))).toBe(false);
 });
+
+// 置く先に、版を答える偽の archon を置く。Windows は .exe の名前でしか実行できず、偽物を作れないので見ない。
+function placed(version: string) {
+  const archon = join(home, ".local/bin/archon");
+  mkdirSync(join(home, ".local/bin"), { recursive: true });
+  writeFileSync(archon, `#!/bin/sh\necho "Archon CLI ${version}"\n`, { mode: 0o755 });
+  return archon;
+}
+
+test.skipIf(process.platform === "win32")("置く先の Archon が固定した版より新しければ、置き換えずに、終了コード 1 で止まる", async () => {
+  const archon = placed("v0.1.0");
+  const r = await install(SHA);
+  expect(r.code).toBe(1);
+  expect(r.stderr).toStartWith(`install-archon: ${archon} is v0.1.0, newer than v0.0.1;`);
+  expect(readFileSync(archon, "utf8")).toContain("Archon CLI v0.1.0");
+});
+
+test.skipIf(process.platform === "win32")("置く先の Archon が固定した版より古ければ、置き換える", async () => {
+  const archon = placed("v0.0.0");
+  const r = await install(SHA);
+  expect(r.code).toBe(0);
+  expect(readFileSync(archon, "utf8")).toBe(BODY);
+});

@@ -11,6 +11,7 @@ nodes:
     with:
       system: [adapters/personas/merger]
       prompt: [core/review/same-problem, flows/step-merge-findings]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

@@ -32,6 +32,7 @@ nodes:
           flows/web-sources,
           flows/step-field-map,
         ]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

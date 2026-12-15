@@ -235,7 +235,8 @@ export const stepForm = (file: string, has: (path: string) => boolean, doc?: unk
         id: "assemble",
         script: "assemble",
         runtime: "bun",
-        with: Object.fromEntries(fields.map((field) => [field, materials])),
+        // input を空にするのは、ステップへの入力を、組み立てのコードに渡さないためである（訳は、組み立ての仕様の「ステップの型」）。
+        with: { ...Object.fromEntries(fields.map((field) => [field, materials])), input: "" },
         output_format: { type: "object", properties: assembled, required: fields },
       },
       runForm,

@@ -15,6 +15,7 @@ nodes:
       system: [adapters/personas/weigher]
       prompt: [core/compare/axes, flows/step-world-axes]
       followup: [core/compare/upper-axes, flows/step-world-axes-followup]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string }, followup: { type: string } }

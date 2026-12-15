@@ -15,6 +15,7 @@ nodes:
       system: [adapters/personas/scout]
       prompt:
         [core/agent-security/outside-query, core/compare/viewpoint-system, core/compare/viewpoint-engineer-work, core/compare/source-discovery, core/compare/opposite-side, flows/step-field-search]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

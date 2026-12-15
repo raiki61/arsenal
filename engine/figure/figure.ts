@@ -126,7 +126,8 @@ function materialGroups(step: string, ai: Ai, follow: Ai | undefined, assemble: 
     (follow !== undefined && fields(follow.prompt, assemble.id).includes(key) ? followTitle(follow) : key);
   // 部品の札（字と色）。カードの並びと、開いた文の範囲の札が引く。開いた文の札は、部品のパスで引く
   const tags = new Map<string, Tag>();
-  const groups = Object.entries(assemble.with).map(([key, names]) => ({
+  // 並べるのは、組み立てのコードが返す欄（FIELDS）の並びだけ。ほかの欄（ステップへの入力を空にする input）は、部品を持たない
+  const groups = FIELDS.flatMap((key) => (assemble.with[key] === undefined ? [] : [[key, assemble.with[key]] as const])).map(([key, names]) => ({
     title: into(key),
     materials: names.map((name) => {
       const [kind = "", ...rest] = name.split("/");

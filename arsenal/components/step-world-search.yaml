@@ -29,6 +29,7 @@ nodes:
           adapters/runtime-notes/call-web-tools,
           flows/step-world-search,
         ]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

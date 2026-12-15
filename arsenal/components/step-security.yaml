@@ -11,6 +11,7 @@ nodes:
     with:
       system: [adapters/personas/reviewer]
       prompt: [adapters/policies/lens, adapters/policies/tool, adapters/runtime-notes/call-lens-tool, core/review/security, flows/lens]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

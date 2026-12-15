@@ -13,6 +13,7 @@ nodes:
     with:
       system: [adapters/personas/reading-judge]
       prompt: [core/agent-context/prompt-outside]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

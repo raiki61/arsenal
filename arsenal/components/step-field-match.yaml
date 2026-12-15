@@ -15,6 +15,7 @@ nodes:
     with:
       system: [adapters/personas/matcher]
       prompt: [core/compare/pairing, flows/step-field-match]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

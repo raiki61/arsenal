@@ -12,6 +12,7 @@ nodes:
     with:
       system: [adapters/personas/second-reader]
       prompt: [core/compare/problem-class, flows/step-world-leak]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

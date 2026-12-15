@@ -14,6 +14,7 @@ nodes:
     with:
       system: [adapters/personas/guesser]
       prompt: [core/compare/viewpoint-system, core/compare/viewpoint-engineer-work, core/compare/opposite-side, flows/step-field-guess]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

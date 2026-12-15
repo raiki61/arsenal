@@ -11,6 +11,7 @@ nodes:
     with:
       system: [adapters/personas/information-designer]
       prompt: [core/review/screen-severity, core/review/screen-lens, core/review/screen-findings, flows/screen]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

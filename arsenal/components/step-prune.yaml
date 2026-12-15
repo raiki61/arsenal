@@ -17,6 +17,7 @@ nodes:
     with:
       system: [adapters/personas/pruner]
       prompt: [adapters/policies/lens, core/review/removable, flows/step-prune]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }

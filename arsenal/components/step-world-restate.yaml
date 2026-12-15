@@ -15,6 +15,7 @@ nodes:
     with:
       system: [adapters/personas/restater]
       prompt: [core/compare/problem-class, core/compare/restating, flows/step-world-restate]
+      input: ""
     output_format:
       type: object
       properties: { system: { type: string }, prompt: { type: string } }
