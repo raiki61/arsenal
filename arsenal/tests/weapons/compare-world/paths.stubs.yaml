@@ -84,6 +84,7 @@ fixture:
       pick-field,
       need,
       map,
+      mapped,
       ours__run,
       match__run,
       keep,

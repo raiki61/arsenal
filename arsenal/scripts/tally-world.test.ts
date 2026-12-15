@@ -52,6 +52,7 @@ const GAP = {
   basis: "web",
   sources: [],
 };
+const UNMAPPED = [{ field: "f2", why: "failed: stub" }];
 // 組んだ結果と言い直しの結果はファイルで受け取り、結果の全部はファイルに書いて、path と differs を返す。out は、path のファイルの中身。
 function run(items: object[], pairs: object[] = paired) {
   const dir = mkdtempSync(join(tmpdir(), "tally-world-"));
@@ -66,6 +67,7 @@ function run(items: object[], pairs: object[] = paired) {
     INPUTS_NAMES: JSON.stringify(names),
     INPUTS_RESTATED: join(dir, "restated.json"),
     INPUTS_MAPS: "/maps.json",
+    INPUTS_UNMAPPED: JSON.stringify(UNMAPPED),
     INPUTS_VIEWS: join(dir, "views.json"),
     INPUTS_CHECKED: JSON.stringify(checked),
     INPUTS_DEPS: JSON.stringify({ deps: [], notes: ["a"] }),
@@ -120,6 +122,8 @@ test("違う組を、仕組み、相手、世の中の解き方、選ばない�
   expect(out.notes).toEqual(["a", "b", "unused map"]);
   // 分野ごとの並びは、受け取った物をそのまま返し、地図の控えのパスを、次の実行に渡せるように返す。
   expect([out.fields, out.maps]).toEqual([[FIELD], "/maps.json"]);
+  // 地図のできなかった分野は、訳と一緒に、受け取った物をそのまま返す。
+  expect(out.unmapped).toEqual(UNMAPPED);
   expect([out.purpose, out.purpose_read]).toEqual(["p", false]);
 });
 
