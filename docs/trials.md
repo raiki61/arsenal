@@ -67,7 +67,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 ### v0.19.0 で確かめ直した結果
 
 - **実行記録のモデル名は、誤らなくなった**: sonnet を指定した 4 つのノード（haiku のサブエージェントを呼んだノードを含む）が、どれも `claude-sonnet-5-5` と記録された（`node_complete` の `execution.binding.model.resolved.value`。実行 `87e3cfee`、`910344e9`）。費用は、前と同じく、ステップ 1 件の合計だけで、強制終了した回の費用は、会話の記録にだけあった。
-- **サンドボックスの項は、確かめられなかった**: この機械では、サンドボックスが起動しない（`Sandbox required but unavailable: sandbox is enabled but cannot start here: Ubuntu's AppArmor restriction on user namespaces stops bubblewrap here`）。v0.18.0 で確かめた機械とは、OS の設定が違う。
+- **サンドボックスの項は、確かめられなかった**: この機械では、サンドボックスが起動しない（`Sandbox required but unavailable: sandbox is enabled but cannot start here: Ubuntu's AppArmor restriction on user namespaces stops bubblewrap here`）。v0.18.0 で確かめたときは、サンドボックスが動いた（上の結果）。
 - 子プロセスは、1 秒以内に消えた。Archon と Claude Code の間に、Claude 用のプロバイダーのプロセス（`archon-provider-claude`）が 1 段挟まる。
 
 ## 検証 11: 別のリポジトリから動かすとき、スクリプトが外部のパッケージを読めるか
