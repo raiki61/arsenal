@@ -58,7 +58,9 @@ test("名前だけを替えた CI の定義と、モードだけを変えた CI 
   git("mv", "old/Jenkinsfile", "ci/Jenkinsfile");
   expect(run().out.touched).toBe(true);
   git("commit", "-q", "-m", "moved");
+  // Windows はファイルに実行の印を持たず、git もモードを作業ツリーから読まない（core.fileMode が false）。索引の印も変え、どの OS でもモードの変更を差分に出す（issue #218）。
   chmodSync(join(dir, "ci/Jenkinsfile"), 0o755);
+  git("update-index", "--chmod=+x", "ci/Jenkinsfile");
   expect(run().out.touched).toBe(true);
 });
 
