@@ -1,0 +1,22 @@
+# 集めた変更が用事を決める段に、用事の文だけが読み役 2 人に 1 つずつ、変更と用事と答えと 2 人の報告が見出しを付けて文書の目に届き、文書の目の出力を返して完了する。
+collect: { diff_path: /artifacts/collect/change.diff }
+pick-change: { diff_path: /artifacts/collect/change.diff }
+errands__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+errands__run: { first: "stub errand 1", second: "stub errand 2", answers: "stub answers" }
+reader-1__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+reader-1__run: &read { errand: partly, route: [{ path: README.md, why: "stub why" }], notes: [], closed: { summary: "", errands: "", not_written: "", needed: "" } }
+reader-1__followup: *read
+reader-2__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+reader-2__run: *read
+reader-2__followup: *read
+docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+docs__run: { status: done, reason: "", scope: "stub scope", findings: [{ path: docs/a.md, excerpt: "# a", problem: "stub problem", reason: "stub reason" }] }
+fixture:
+  expect: completed
+  reached:
+    [collect, pick-change, errands__assemble, errands__run, reader-1__assemble, reader-1__run, reader-1__followup, reader-2__assemble, reader-2__run, reader-2__followup, docs__assemble, docs__run]
+  resolved-text-contains:
+    errands__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
+    reader-1__run: "# 入力\nstub errand 1"
+    reader-2__run: "# 入力\nstub errand 2"
+    docs__run: "## 読み役の報告\n\n### 1\n{\"errand\":\"partly\""

@@ -20,6 +20,14 @@ silent-failures__assemble: { system: "stub persona", prompt: "stub assembled pro
 silent-failures__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+errands__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+errands__run: { first: "stub errand 1", second: "stub errand 2", answers: "stub answers" }
+reader-1__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+reader-1__run: &read { errand: done, route: [], notes: [], closed: { summary: "", errands: "", not_written: "", needed: "" } }
+reader-1__followup: *read
+reader-2__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+reader-2__run: *read
+reader-2__followup: *read
 docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 docs__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }

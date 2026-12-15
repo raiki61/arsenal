@@ -1,0 +1,94 @@
+# ステップ「用事を持って探して読む」。用事の文だけを受け取り、リポジトリの入口から自分で探して読み、開いた順と、止まった所、推測や前から知っていた事で埋めた所、たどり着けなかった先、疑問、着想、読み飛ばした所を返す。
+# 読み終えた後に、同じ会話へ、ファイルを開き直さずに答える問い（要約、来る人の用事、書いていない事、要る知識）を 1 回出す（followup。決まりは開発ルールの「同じ AI への続きの問いは、ステップの中で、同じ会話に出す」）。
+#   読んだ物を覚えている同じ読み手に問わないと、何が伝わったかを見たことにならない。問いを読む前に見せると、答えを探しながら読み、初めて読む人の読み方でなくなる（移す元の手順）。
+#   開き直さない事は、指示の文だけで守る。followup は、run と道具をそろえる決まり（キャッシュ）があり、道具を外せない。
+# 受け取るのは用事の文だけで、変更、ファイルの一覧、PR の本文を渡さない（用事を決めるステップの頭のコメント）。
+# 塞げる物と塞げない物:
+#   - 塞げる: web、issue、PR、コマンド（git log など）。読むツールだけを渡し、ツールの側で断つ。移す元の実測では、「調べるな」と言い渡しても、読み役は外の物を使った。外に答えがあると止まらず、申告にも出ないので、ツールで断つ。
+#   - 起きない: 対象のリポジトリの指示ファイル（CLAUDE.md、AGENTS.md）の自動の読み込み。読み込む設定の範囲を空にして動かす（検証 33）。読み役が自分で開くのは、入口を探す読み方なので塞がない。
+#   - 塞げない: 読むツールで開ける `.git` の中（ブランチの名前、commit の文）。拒むツールの指定（denied_tools）はステップの型に無く、困った事実も無い。読み役がそれを手がかりにしたと報告から分かるときの読み方は、部品 core/docs/first-read-reports にある。
+# 読み役の答えは、1 つの用事の 1 人分である。2 人目は、同じステップを別の用事で並べる。
+name: step-first-read
+description: One step in which a reader new to the repository takes an errand, finds and reads the documents from the repository's entry on its own, and reports where it stopped, what it filled in, and what it learned. Reads only.
+inputs:
+  input: { description: "The errand, as told to the reader. Nothing else." }
+returns: followup
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/first-reader]
+      prompt: [core/docs/first-read, flows/step-first-read]
+      followup: [flows/step-first-read-followup]
+      input: ""
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string }, followup: { type: string } }
+      required: [system, prompt, followup]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    # 値と、その理由は、別名の定義（aliases.yaml）にある。
+    model: "@first-read"
+    # 読むツールだけにする。web とコマンドで外の答えを取れなくするためと、ファイルを書き換えられなくするため（このファイルの頭と、方式設計書の「実行時の設定」）。
+    allowed_tools: [Read, Grep, Glob]
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format: &output_format
+      type: object
+      properties:
+        errand:
+          type: string
+          enum: [done, partly, not-done]
+          description: "Whether the errand got done from the documents: done, partly, or not-done."
+        route:
+          type: array
+          description: "Every file opened, in the order opened. The first is where the reader started."
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Path of the file, relative to the repository root." }
+              why: { type: string, pattern: "^[^\\n]*$", description: "Why the reader opened it, or why it was a dead end, on one line." }
+            required: [path, why]
+        notes:
+          type: array
+          description: "One entry for each thing noted while reading. An empty array when nothing was noted."
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum: [stopped, guessed, known-before, unreachable, question, idea, skipped]
+                description: "stopped: could not go on; guessed: filled in what is not written; known-before: filled in with what the reader knew before; unreachable: could not get to what a text points to or what was looked for; question: a question that came up; idea: a thought that came up; skipped: read past without needing it."
+              path: { type: string, description: "Path of the file, relative to the repository root." }
+              excerpt: { type: string, pattern: "^[^\\n]*$", description: "One line copied as is from the file, to find the place. Omit for something not found." }
+              what: { type: string, pattern: "^[^\\n]*$", description: "What happened there, on one line. For a question, also where it was answered, or that it was not." }
+            required: [kind, path, what]
+        closed:
+          type: object
+          description: "Answers given from memory after reading, without opening the files again. Every field is empty in the first answer."
+          properties:
+            summary: { type: string, description: "What the documents read say, in five lines for a colleague who does not know them." }
+            errands: { type: string, description: "Three errands people would come to these documents with, and where to read for each." }
+            not_written: { type: string, description: "What the documents read do not say, and where it is." }
+            needed: { type: string, description: "What one had to know before reading them." }
+          required: [summary, errands, not_written, needed]
+      required: [errand, route, notes, closed]
+
+  - id: followup
+    depends_on: [run]
+    context: { resume: run }
+    # run と同じ値にする。違うと、run の会話をキャッシュから読めない（組み立ての仕様の「ステップの型」）。
+    model: "@first-read"
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.followup
+    output_format: *output_format

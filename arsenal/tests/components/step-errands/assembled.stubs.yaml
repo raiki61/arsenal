@@ -1,0 +1,9 @@
+# 組み立てのコードを実際に動かし、部品の文が AI のノードのプロンプトに届く。見出しの確かめは、このステップにだけ並ぶ部品（flows/step-errands）で代表させる。AI のノードだけを差し替える。
+run: { first: "stub errand 1", second: "stub errand 2", answers: "stub answers" }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input: /artifacts/collect/change.diff" }
+  resolved-text-contains:
+    run: "# 用事を決める流れ"
+exec-code: true

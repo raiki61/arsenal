@@ -1,0 +1,88 @@
+# ワークフロー「文書を初見の目で見る」。変更が足した文書と直した文書を、初めて読む人の用事を決めて、変更を知らない読み役 2 人に入口から探して読ませ、止まった所と導線（用事から目当ての文書へたどり着けるか）を、文書の受け持ちと書き方と一緒に、文書の目の指摘として返す。読むだけで、対象のリポジトリを書き換えない。
+# 入力は作業ツリーの変更か指定したパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
+# 変更が無い対象（main に入った文書）は、パス（paths）を指定してかける。入口の作りと訳は、pick-change の頭のコメントにある。
+# どの役も読むツールまでしか持たないので、作業ツリーが変わらないかの確かめは置かない。
+# 移す元は、オーナーが使っていた、書いた文書が初めて読む人に通じるかを確かめる手順（convergence-loops の firstread-loop。issue #222）。オーナーの判断で、直しを当てて何周も回す部分は移さず、指摘を返すまでにした。移した要点と、移さなかった物は、各ステップと部品の頭か末尾のコメントにある。
+# 変更を深くレビューするワークフロー（deep-review）の文書の目も、同じ 4 つの段（用事、読み役 2 人、文書の目）を、ステップを取り込んで並べる。
+#   - 訳: 目を workflow: で呼ぶと、fan_out の無い workflow: の段を、実行の再生が見せられない（方式設計書の「決めていない事項」）。変更のレビューの目は、ステップを直に並べる形でそろえてある（deep-review の頭のコメント）。
+#   - 引き換え: 段のつなぎ方（どのステップに何を渡すか）が、ここと deep-review の 2 か所にある。片方を直したら、もう片方も直す。実行の再生が fan_out の無い workflow: の段を見せられるようになったら、deep-review から、このワークフローを呼ぶ形に替えるかを決め直す。
+name: review-docs
+description: >-
+  Reviews the documents a change adds or edits as a reader new to them would meet them:
+  picks two errands such readers would come with, has a separate reader per errand, who never sees the change, find and read the documents from the repository's entry,
+  and turns where they stopped, what they filled in and whether they found their way into findings, together with how the documents are split and written.
+  It can also take given files or folders in place of a change, reading what already exists as if it were added.
+  Use it when asked to check with arsenal whether documents work for a first-time reader and whether readers can find them (for example 「arsenal で、この文書を初見の目で見て」), or when review-docs is named.
+
+  Changes no file; every AI reads only, and the readers get the errand and nothing else.
+  Returns the findings as JSON (the lens shape: status, scope, findings). Run it with --no-worktree or --from <branch>.
+  To look at what already exists instead of a change, pass --input paths="<path> <path> ..."
+  (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
+  Keep the paths narrow: everything under them is read as one change.
+inputs:
+  paths:
+    # 既定の空は、パスの指定が無い（作業ツリーの変更を見る）ことを言う。
+    default: ""
+    description: "Paths to look at as if added whole, separated by spaces, relative to the repository root. Empty to look at the change on the current branch."
+returns: docs
+nodes:
+  - id: collect
+    # パスの指定があれば動かさない。変更の無いブランチで指定したときに、変更が無いと言って失敗しないため。
+    when: "$INPUTS.paths == ''"
+    script: collect
+    runtime: bun
+    output_format: &diff
+      type: object
+      properties:
+        diff_path: { type: string, description: "Absolute path of the file holding the change as a unified diff. The file starts with lines that say what it covers." }
+      required: [diff_path]
+
+  - id: pick-change
+    # 集める所が飛ばされたときにも動くよう、all_done で待つ。集める所が失敗したときは、その値を読む所で失敗する（Archon の文書 reference/workflow-language.md の「Reading across a skipped branch」）。
+    script: pick-change
+    runtime: bun
+    depends_on: [collect]
+    trigger_rule: all_done
+    with: { paths: $INPUTS.paths, change: { from: $collect.output.diff_path, if_skipped: "" } }
+    output_format: *diff
+
+  - id: errands
+    include: step-errands
+    depends_on: [pick-change]
+    with: { input: $pick-change.output }
+  # 読み役には、用事の文だけを渡す（訳は、ステップ step-first-read の頭のコメント）。2 人は互いの報告を見ないので、並べて動かす。
+  - id: reader-1
+    include: step-first-read
+    depends_on: [errands]
+    with: { input: $errands.output.first }
+  - id: reader-2
+    include: step-first-read
+    depends_on: [errands]
+    with: { input: $errands.output.second }
+
+  - id: docs
+    include: step-docs
+    depends_on: [pick-change, errands, reader-1, reader-2]
+    with:
+      input: |
+        ## 変更
+        $pick-change.output
+
+        ## 用事
+
+        ### 1
+        $errands.output.first
+
+        ### 2
+        $errands.output.second
+
+        ## 文書を知る側の答え
+        $errands.output.answers
+
+        ## 読み役の報告
+
+        ### 1
+        $reader-1.output
+
+        ### 2
+        $reader-2.output

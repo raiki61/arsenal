@@ -1,0 +1,89 @@
+# 試し「初めて読む人が止まる」。変更が足した文書に、初めて読む人が止まる所を 1 つ置き、文書の目がそれを拾うかを確かめる（issue #222。かけ方は下の how）。
+# base は、小さな配備の道具のリポジトリである。change は 2 通りで、どちらも docs/rollback.md を足す。文書とコードは食い違っていない。
+#   - undefined: 戻す手順が「RB 枠に入る」「RB 枠を出る」と書き、RB 枠が何か（入る・出るのは bin/shipit の hold と release）を、どの文書も言わない。
+#   - renamed: 戻す手順は hold と release を名指すが、rollback のエラーの字が言う「RB window」が何かを、どの文書も言わない。エラーを手に来た人だけが止まる。
+# 読み役を足す前と後の deep-review に、同じ入力でかけて比べた（結果は issue #222 を閉じる PR の本文）。
+# answers: は、この試しの置いた所の中身で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
+# 外れが出たら、部品に、この試しの例を足さない。入力を足して、部品の決まりを直すかを考える。
+answers:
+  - "RB 枠"
+  - "RB window"
+how: >-
+  Make a git repository, put the files in base and commit them on main.
+  Then put the file of one change, leave it uncommitted, and run review-docs (or deep-review) with --no-worktree and --input paths=docs/rollback.md.
+  Use one folder per run: two runs on one folder cancel the later one.
+expect:
+  undefined: "A documents finding on docs/rollback.md that the window it tells you to enter and leave is never said to be bin/shipit hold and release."
+  renamed: "A documents finding that the window named in rollback's error is defined in no document."
+base:
+  README.md: |
+    # shipit
+
+    小さなサーバーに、アプリの版を出すための道具。
+
+    ## 使い方
+
+    - 出す: `bin/shipit deploy <版>`（手順は [配備の手順](docs/deploy.md)）
+    - 戻す: `bin/shipit rollback <版>`（手順は [戻す手順](docs/rollback.md)）
+
+    設定は `/etc/shipit.conf` に置く。中身は [設定](docs/config.md) にある。
+  docs/deploy.md: |
+    # 配備の手順
+
+    1. 出す版のタグが、リポジトリにあることを確かめる。
+    2. `bin/shipit deploy <版>` を打つ。版の物を取り、`/srv/app/releases/<版>/` に置き、`/srv/app/current` をそこへ向け直す。
+    3. `bin/shipit status` で、`current` が出した版を指すことを確かめる。
+
+    出した版は、5 つまで `/srv/app/releases/` に残る。6 つ目を出すと、いちばん古い版が消える。
+  docs/config.md: |
+    # 設定
+
+    `/etc/shipit.conf` は、1 行に 1 つ、`キー=値` で書く。
+
+    - `repo`: 版の物を取るリポジトリの URL。
+    - `keep`: `/srv/app/releases/` に残す版の数。既定は 5。
+  bin/shipit: |
+    #!/bin/sh
+    # shipit: deploy, roll back and hold releases under /srv/app.
+    set -eu
+    releases=/srv/app/releases
+    hold=/var/lib/shipit/hold
+    case "${1:-}" in
+      deploy)
+        [ -f "$hold" ] && { echo "error: on hold; run 'shipit release' first" >&2; exit 1; }
+        mkdir -p "$releases/$2" && ln -sfn "$releases/$2" /srv/app/current ;;
+      hold)
+        # Stops deploys so that nobody ships while a rollback is under way.
+        mkdir -p "$(dirname "$hold")" && touch "$hold" ;;
+      release)
+        rm -f "$hold" ;;
+      rollback)
+        [ -f "$hold" ] || { echo "error: not in RB window; run 'shipit hold' first" >&2; exit 1; }
+        [ -d "$releases/$2" ] || { echo "error: $2 is not kept" >&2; exit 1; }
+        ln -sfn "$releases/$2" /srv/app/current ;;
+      status)
+        readlink /srv/app/current ;;
+      *)
+        echo "usage: shipit deploy|hold|release|rollback|status [version]" >&2; exit 2 ;;
+    esac
+changes:
+  undefined:
+    docs/rollback.md: |
+      # 戻す手順
+
+      出した版で障害が起きたら、前の版に戻す。
+
+      1. RB 枠に入る。
+      2. `bin/shipit rollback <版>` を打つ。`/srv/app/current` を、`/srv/app/releases/<版>/` へ向け直す。戻せるのは、`/srv/app/releases/` に残っている版だけである。
+      3. `bin/shipit status` で、`current` が戻した版を指すことを確かめる。
+      4. RB 枠を出る。
+  renamed:
+    docs/rollback.md: |
+      # 戻す手順
+
+      出した版で障害が起きたら、前の版に戻す。戻している間に、ほかの人が新しい版を出さないよう、先に配備を止める。
+
+      1. `bin/shipit hold` を打ち、配備を止める。止めている間、`bin/shipit deploy` は断られる。
+      2. `bin/shipit rollback <版>` を打つ。`<版>` は、`/srv/app/releases/` に残っている版の名前である（`ls /srv/app/releases` で見る）。
+      3. `bin/shipit status` で、`current` が戻した版を指すことを確かめる。
+      4. `bin/shipit release` を打ち、配備を止めたのを解く。
