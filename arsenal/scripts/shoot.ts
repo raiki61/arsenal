@@ -4,6 +4,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { open } from "./cdp";
+import { slashed } from "./run-file";
 
 const fail = (why: string): never => {
   throw new Error(`shoot: ${why}`);
@@ -16,7 +17,7 @@ for (const s of scenes?.length ? scenes : fail("the scenes file holds no scene."
   if (typeof s.name !== "string" || !/^[a-z0-9-]+$/.test(s.name) || scenes.filter((o) => o.name === s.name).length > 1 || ![s.width, s.height].every((n) => Number.isInteger(n) && n > 0))
     fail(`bad scene ${JSON.stringify(s)}: give a unique name (a-z, 0-9, -), width and height.`);
 const into = /^[a-z0-9-]+$/.test(env("INPUTS_INTO")) ? env("INPUTS_INTO") : fail("INPUTS_INTO must be a-z, 0-9 and -.");
-const dir = mkdtempSync(join(env("ARTIFACTS_DIR"), `shoot-${into}-`)); // 同じ実行で 2 回撮っても上書きしない
+const dir = slashed(mkdtempSync(join(env("ARTIFACTS_DIR"), `shoot-${into}-`))); // 同じ実行で 2 回撮っても上書きしない。返すパスの区切りは run-file.ts と同じく /
 const images = [];
 for (const s of scenes) {
   const { send, event, close } = await open(join(dir, ".profile"));
@@ -32,13 +33,13 @@ for (const s of scenes) {
       fail(`${url} answered with an HTTP error.`);
     const { result, exceptionDetails: thrown }: Ran = s.run ? await send("Runtime.evaluate", { expression: `(async () => {\n${s.run}\n})()`, awaitPromise: true, returnByValue: true }) : {};
     await send("Runtime.evaluate", { expression: "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))", awaitPromise: true });
-    const path = join(dir, `${s.name}.png`);
+    const path = `${dir}/${s.name}.png`;
     writeFileSync(path, Buffer.from(String((await send("Page.captureScreenshot", { format: "png" })).data), "base64"));
     images.push({ scene: s.name, path, ...(thrown ? { error: String(thrown.exception?.description ?? thrown.text) } : { result: result?.value }) });
   } finally {
     await close();
   }
 }
-const path = join(dir, "images.json");
+const path = `${dir}/images.json`;
 writeFileSync(path, JSON.stringify({ images }));
 process.stdout.write(JSON.stringify({ images, path })); // process.exit を呼ばない。パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）

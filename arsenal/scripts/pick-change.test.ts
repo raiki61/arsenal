@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { slashed } from "./run-file";
 
 let repo: string;
 let work: string;
@@ -62,7 +63,7 @@ test("指定したフォルダとファイルの、追跡している物と追�
   const r = run("docs other.md docs/design.md", "", join(repo, "docs"));
   expect(r.code).toBe(0);
   const path = join(work, "pick-change", "change.diff");
-  expect(JSON.parse(r.stdout)).toEqual({ diff_path: path });
+  expect(JSON.parse(r.stdout)).toEqual({ diff_path: slashed(path) });
   const text = readFileSync(path, "utf8");
   expect(text).toStartWith("This file is the change, as a unified diff.\n");
   for (const line of ["+++ b/docs/design.md", "+++ b/docs/new.md", "+++ b/other.md", "+# design", "+uncommitted line", "+untracked line", "+other"]) expect(text).toContain(line);

@@ -70,7 +70,7 @@ axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_s
 fixture:
   inputs: { maps: ".archon/workflows/arsenal/compare-world/fixtures/given-maps.json" }
   expect: completed
-  reached: [known, restated__run, group, need, pick-field, ours__run, match__run, keep, pair, compare__run, views, tally, axes__run, fold]
+  reached: [known, restated__run, group, need, mapped, pick-field, ours__run, match__run, keep, pair, compare__run, views, tally, axes__run, fold]
   resolved-text-contains:
     restated__run: "## ほかの行の分野\n[\"Message delivery between services\"]"
     match__run: "known-fields/1.json"

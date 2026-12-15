@@ -22,6 +22,8 @@ arsenal の外の物（Archon、Claude Code、OS、GitHub）について、そ�
 | git                                                       | 2.43.0                                          |
 | OS                                                        | Linux                                           |
 
+「Archon の版を上げたら確かめ直す」と書いた検証は、2026-12-15 に、Archon v0.19.0（Claude Agent SDK 0.3.337、Claude Code 2.1.347）で確かめ直した。結果が同じだった項目は、書き足さない。違った項目と、確かめられなかった項目だけを、その検証の末尾の「v0.19.0 で確かめ直した結果」に書く。
+
 AI のモデルは、検証 8 から検証 13 は claude-haiku-5-5 である（検証 10 の、モデルの指定の確認だけは claude-sonnet-5-5）。検証 17 からは、その検証の方法に書く。
 
 ## 検証 8: 異常終了したとき、スクリプトのノードの子プロセスが残るか
@@ -35,6 +37,11 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 ### 結果（実機で確かめた事実）
 
 - 実行中だったスクリプトのノードの子プロセスは生き残り、再開の前に止めないと、同じノードが二重に動く。
+
+### v0.19.0 で確かめ直した結果
+
+- **子プロセスは残らなくなった**: Archon を `kill -9` で止めると、スクリプトのノードの子（bun）も、bash のノードの子（`sleep` と、裏に回した `sleep &`）も、数秒で全部消えた（実行 `7cb566b7`、`72103517`）。
+- **止めた実行は、`running` のまま作業ツリーを持ち続ける**: 同じ作業ツリーで次に起動した実行は、`Waiting for this checkout, held by run <実行 ID>` を出して `pending` で待った。`workflow abandon <実行 ID>` で外すと動いた。
 
 ## 検証 10: AI のノードの設定と記録（モデル、長いプロンプト、サブエージェント、再開、同時の実行、サンドボックス、プロキシ）
 
@@ -56,6 +63,12 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - 同じ設定フォルダと `ARCHON_HOME` で、ワークツリーで 2 つ同時に動かすと、両方完了し、会話の記録、実行記録、作業ツリー、ブランチは混ざらなかった。変わる決定: [起動スクリプトの仕様の 3 章](specs/launch.md#3-環境変数向け直す場所展開)の、Archon のホームをすべての実行で共有する決まり。
 - サンドボックスの、絶対パスの `denyWrite` と、作業フォルダの外への書き込みは、止まった。相対パスの禁止は、対象のフォルダで直接動かしても（その場）、作業ツリーを分けて動かしても（横）止まらなかった。変わる決定: [起動スクリプトの仕様の 4 章](specs/launch.md#4-呼び出し元の設定を入れない方法)の、禁止するパスを絶対パスで書く決まり。
 - 子プロセスの環境変数からプロキシの指定を落とすと、プロキシが要る環境では、AI のノードは、失敗せずに、応答の無いまま再試行を続けた。変わる決定: [起動スクリプトの仕様の 3 章](specs/launch.md#3-環境変数向け直す場所展開)の、プロキシの指定を落とさない決まり。
+
+### v0.19.0 で確かめ直した結果
+
+- **実行記録のモデル名は、誤らなくなった**: sonnet を指定した 4 つのノード（haiku のサブエージェントを呼んだノードを含む）が、どれも `claude-sonnet-5-5` と記録された（`node_complete` の `execution.binding.model.resolved.value`。実行 `87e3cfee`、`910344e9`）。費用は、前と同じく、ステップ 1 件の合計だけで、強制終了した回の費用は、会話の記録にだけあった。
+- **サンドボックスの項は、確かめられなかった**: この機械では、サンドボックスが起動しない（`Sandbox required but unavailable: sandbox is enabled but cannot start here: Ubuntu's AppArmor restriction on user namespaces stops bubblewrap here`）。v0.18.0 で確かめたときは、サンドボックスが動いた（上の結果）。
+- 子プロセスは、1 秒以内に消えた。Archon と Claude Code の間に、Claude 用のプロバイダーのプロセス（`archon-provider-claude`）が 1 段挟まる。
 
 ## 検証 11: 別のリポジトリから動かすとき、スクリプトが外部のパッケージを読めるか
 
@@ -210,6 +223,12 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - 依存の一覧を足していない HOME で、`dependencies` を書いたプラグインを入れると、「`dependency "pr-review-toolkit@claude-plugins-official" was not installed (no marketplace you have added lists it). "probe" will not load without it`」と出て、`probe` が「`failed to load`」になった。頼っている所: [起動スクリプトの仕様の 9 章](specs/launch.md#9-決めていない事項)の、依存を宣言に書かない訳。
 - `claude-plugins-official` には、2026-12-09 の時点で `pr-review-toolkit--v` で始まるタグが無い（読んで分かったこと）。頼っている所: [起動スクリプトの仕様の 9 章](specs/launch.md#9-決めていない事項)の、版の変化に気づく方法。
 
+### v0.19.0 で確かめ直した結果
+
+- **サンドボックスの項は、確かめられなかった**（検証 10 の「v0.19.0 で確かめ直した結果」と同じ理由）。
+- `simplify` のサブエージェントに、ツールの制限が効くかは見ていない（この回の AI は、サブエージェントを起こさなかった）。
+- 依存を宣言したプラグインを、依存の一覧を足していない設定フォルダで入れると、入れたときの警告は出ず、`claude plugin list` で `failed to load` になった（Claude Code 2.1.347。文は `Dependency "pr-review-toolkit@claude-plugins-official" is not installed — run claude plugin install pr-review-toolkit@claude-plugins-official, or check that its marketplace is added`）。依存が無いと読まれない事は同じである。
+
 ## 検証 23: 会話から頼み、呼び出し元の層のスキルを通して、指摘が会話に返る道
 
 変わる決定:
@@ -269,6 +288,13 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - 目が道具を呼ばずに、自分で見て `done` を返す場合を、見分けられるか。`done` は目の自己申告である。
 - 指摘が数十件を超える場合に、判定のステップの写しが落ちないか。
 - macOS と Windows での、AI を呼ぶ実行。
+
+### v0.19.0 で確かめ直した結果
+
+- **空の設定フォルダで `pr-review-toolkit@claude-plugins-official` を入れると、一覧 `claude-plugins-official` を自分で足して入った**（Claude Code 2.1.347。既定の一覧の名前は `anthropic-plugin-directory` のまま）。
+- `plugins:` を外した目は、opus（effort high）では前と同じく `tool-not-called` を返した。sonnet（effort low）では、`done` と自分で見た指摘を返した。
+- 作業ツリーを Archon が作る実行では、`mutates_checkout: false` のノードが新しいファイルを足しても、ノードは失敗せず、Archon がファイルを実行のフォルダの `checkout-scratch/` へ移して警告した（`dag_mutates_checkout_scratch_moved`。リリースノートの #6773）。その場（`--no-worktree`）では、前と同じく失敗した。
+- 誤検知を外す下請けの項は、確かめていない（この回のセキュリティの目は、`Agent` を使わなかった）。
 
 ## 検証 25: 同じリポジトリの作業ツリーを替えて動かすときの、Archon の登録
 
@@ -413,6 +439,10 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **答えを 2 度出した AI のノードがあった**（`simplify__run`。PR #61 の前のワークフロー）。`workflow get` の出力は、後の答えと同じだった。
 - **組み直した `prompt` は、5 本の実行の 29 か所のすべてで、会話の記録の最初の発言と一致した**（末尾の改行の違いを除く）。組み直しに使ったのは、その時点の定義の YAML と、`workflow get` の、部品をつなぐノードの出力と前のノードの出力と `metadata.inputs` である。
 
+### v0.19.0 で確かめ直した結果
+
+- 組み直した `prompt` の突き合わせは、`simplify-loop` の実行 `592bbe28` の 2 か所（同じノードの 2 回）だけで見た。2 か所とも一致した。
+
 ## 検証 32: 入口のスキルの説明を最初の段落だけにしても、頼み方で選ばれ、細かい事は本文から読まれるか
 
 変わる決定: [方式設計書の 9.3](design.md#93-会話からの入口プラグインとスキル) の、入口のスキルの説明を、ワークフローの定義の `description` の最初の段落（何をするかと、いつ使うか）だけから作り、`description` の全文（起動のオプション、返す物、失敗する条件、使う人に聞く事を含む）は、スキルの本文に入れて、スキルが呼ばれた後に読ませる形。選ばれないか、本文の指示が守られないなら、説明に入れる物を決め直す。
@@ -455,6 +485,10 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **範囲を指定しない `claude -p` には、根の `AGENTS.md` が入った**（指示ファイルの添付に、種類 `Project` で載った）。同じ版の Claude Code が、この対象の `AGENTS.md` を読む形であることの対照である。
 - 費用は、2 回の実行で合わせて約 0.0031 ドルだった（`claude -p` は、認証が届かず AI を呼ぶ前に止まったが、会話の記録に添付は残った）。
 
+### v0.19.0 で確かめ直した結果
+
+- **範囲を「ユーザーとプロジェクト」にしたノードには、`AGENTS.md` が入るようになった**: 指示ファイルの添付に、根の `AGENTS.md`（種類 `Project`）が載り、下のフォルダの `AGENTS.md` も、ファイルを読んだ後に入った（実行 `56f134f8`）。範囲が空のノードには、前と同じく、どちらも入らなかった。
+
 ## 検証 34: `loop_group` の中のスクリプトのノードに、`$LOOP_PREV.<ノード>.output` が何として渡るか
 
 Archon の版を上げたら確かめ直す（入れ替えの作業）。
@@ -494,6 +528,10 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **繰り返しの抜ける条件（`until_bash`）は、回ごとに、`step` が `<繰り返しの id>-iteration-<回>`、`content` が `<until_bash>` の `exec_output` の行になり、`exit_code` に終了コードを持った**（1、1、0）。
 - 回ごとのノードの出力は、Archon の文書 `reference/cli.md` の `workflow get` にある `loop_rounds` のとおりだった。
 
+### v0.19.0 で確かめ直した結果
+
+- 繰り返しのノード自身の `node_start` と `node_complete` の行が、`execution` を持つようになった（`loopPath` は空）。`when:` で飛ばしたノードは `node_skipped` の行になり、`execution`（`loopPath` を含む）と `cause` を持つ。実行の再生は、どちらも読めた（実行 `592bbe28`）。
+
 ## 検証 36: 大きな `with:` の値を受け取るスクリプトのノードが、Linux で起動できるか
 
 Archon の版を上げたら確かめ直す（入れ替えの作業）。
@@ -518,6 +556,10 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
   - `compare-world` の比べるステップへの入力（`pair` の `compare` と依頼の行）: 約 75 KB（約 6 割）
   - `compare-world` の比べるステップの出力（`tally` が受け取る）: 49,493 バイト（約 4 割）
   - `design-review` の目の出力の全部（`number` と `pick` が受け取る）: 39,912 バイト（約 3 割）
+
+### v0.19.0 で確かめ直した結果
+
+- 上限は同じだった。誤りの文の、起こせなかった物の名前が `'bun'` から `'/bin/sh'` になった（`E2BIG: argument list too long, posix_spawn '/bin/sh'`）。
 
 ## 検証 37: `loop_group` の中で、`when:` で飛ばしたノードを `if_skipped` で受けるノードが、2 回目の回にも同じに動くか
 
@@ -632,3 +674,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **子の実行の要約**は、`parent_run_id` が親の実行の ID で、`metadata.inputs` に、`as` の名前の項目（`field`）と、`with:` の値（`viewpoint`）を持った。`working_path` は親と同じ作業ツリーで、2 つの子は、順に（1 つめが済んでから 2 つめが）動いた。
 - **親の記録（`workflow logs`）** には、子の実行のノードの行は無かった。その段の行は、`execution.node` が `{ id, kind: "workflow", fanOut: true }` で、`execution.invocation.fanOutPath` は空の並びだった。済みの行は、`fan_out_outcome` を持った。
 - **費用**は、親の実行の合計（9.46 ドル）に、子の実行の合計（3.24 ドルと 2.42 ドル）が入っていた（Archon の文書 reference/workflow-language.md の「Cost roll-up」のとおり）。
+
+### v0.19.0 で確かめ直した結果
+
+- 費用の項は、確かめていない（AI を呼ばない子のワークフローで確かめた）。

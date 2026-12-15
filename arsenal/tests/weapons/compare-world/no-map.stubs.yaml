@@ -1,0 +1,73 @@
+# 変更の 2 つの分野のどちらも、地図を作る実行が失敗すると、分ける段（mapped）が失敗し、実行が失敗する。地図の無いまま比べを返さない。
+# fail-node が確かめるのは、失敗したのが分ける段である事だけで、訳の文（分野ごとの訳を並べる）は、スクリプトのテスト（split-maps）が確かめる。
+# ほかの差し替えと実際に動かす物は、compared の例と同じで、分ける段も実際に動かす。
+collect: { diff_path: /artifacts/collect/change.diff }
+pick-purpose: { path: /work/purpose.md }
+outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+outline__run:
+  {
+    purpose: "stub purpose",
+    means: ["a retry queue"],
+    mechanisms:
+      [
+        { mechanism: "Builds a retry queue.", premise: "Needed because the sender drops messages." },
+        { mechanism: "Writes a log line per send.", premise: "Needed because failures are hard to trace." },
+      ],
+    none_reason: "",
+    stance: "Delivery is made reliable in the sender, not in the transport.",
+  }
+list-deps: { deps: [], notes: [] }
+mark-names:
+  lines:
+    - { n: 1, where: "mechanism 1", text: "Builds a retry queue. Premise: Needed because the sender drops messages." }
+    - { n: 2, where: "mechanism 2", text: "Writes a log line per send. Premise: Needed because failures are hard to trace." }
+  purpose: "stub purpose"
+  means: ["a retry queue"]
+  own_names: []
+  means_words: []
+restated__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+restated__run:
+  {
+    classes:
+      [
+        {
+          n: 1,
+          problem: "Messages must reach the receiver even when a send fails.",
+          activity: "reliable delivery",
+          field: "Message delivery between services",
+          proposed: "a retry queue",
+          arises_from: 0,
+          queries: ["reliable message delivery practice"],
+          deps: [],
+        },
+        {
+          n: 2,
+          problem: "Each failed send must be traceable afterwards.",
+          activity: "tracing failures",
+          field: "Operational logging of services",
+          proposed: "a log line per send",
+          arises_from: 0,
+          queries: ["tracing failed sends practice"],
+          deps: [],
+        },
+      ],
+  }
+leak__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+leak__run: { items: [{ n: 1, presupposes: false, why: "" }, { n: 2, presupposes: false, why: "" }] }
+# 地図を作るワークフロー（map）は、別の実行なので差し替え、2 つの分野の位置のどちらにも失敗の印を返させる。分ける段の後の段（分野ごとの繰り返しと、比べから後）には届かないので、差し替えを置かない。
+# 探す段は、分ける段を待たずに動くので、差し替えを置く。
+map:
+  - { archon_failed: true, error: "stub: the first map-making run failed", status: failed }
+  - { archon_failed: true, error: "stub: the second map-making run failed", status: failed }
+search__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+search__run:
+  classes:
+    - id: c1
+      excerpts: [{ id: x1, url: "https://example.org/delivery", excerpt: "the broker redelivers a message until it is acknowledged" }]
+      rows:
+        - { kind: product, name: "stub broker", version: "", layer: architecture, practice: "The broker owns redelivery.", sources: [x1], found: true }
+recheck: { status: { "c1/x1": { state: kept, why: "" } } }
+fixture:
+  expect: failed
+  fail-node: mapped
+exec-code: true
