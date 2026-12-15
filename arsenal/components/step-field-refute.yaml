@@ -3,7 +3,7 @@
 # 当てるのと、崩れた数を数えて止めるのは、後ろのスクリプトが受け持つ。ここは、地図を作った段とは別の会話で、先入観なしに崩しにかける（開発ルールの「ステップを分ける理由は 5 つに限る」の 2）。
 # web のツールを持つ。読むツールを持たないので、リポジトリも差分も読めない（方式設計書の「設計の考え方」の柱の下の小さな決まりの、外へ問い合わせるツールの項）。
 name: step-field-refute
-description: One step that, for every item of a field's cut placed as built by products, searches the web for sources saying the user decides and puts together part of it, and returns for each item whether to split it, narrow its name, lower it by dropping excerpts that do not say the product does it, or hold it, with verbatim excerpts and the queries it ran. Has web search, web fetch and subagents (Agent) only; cannot read the repository.
+description: One step that, for every item of a field's cut placed as built by products, searches the web for sources saying the user decides and puts together part of it, and returns for each item whether to split it (only for a part that is not already an item given, under either heading), narrow its name, lower it by dropping excerpts that do not say the product does it, or hold it, with verbatim excerpts and the queries it ran. Has web search, web fetch and subagents (Agent) only; cannot read the repository.
 inputs:
   input:
     {
@@ -48,7 +48,7 @@ nodes:
       properties:
         challenges:
           type: array
-          description: "One entry for every item given."
+          description: "One entry for every item placed as built by products; none for the other items of the map."
           items:
             type: object
             properties:
@@ -56,7 +56,7 @@ nodes:
               outcome:
                 type: string
                 enum: [split, narrow, lower, held]
-                description: "split: a source says the user decides and puts together part of it, so that part becomes an item of its own; narrow: the product does only part of what the name says, so the name is narrowed; lower: an excerpt given for it does not say the product does it, so that excerpt is dropped; held: no source breaks it."
+                description: "split: a source says the user decides and puts together part of it, and that part is not already an item given (under either heading), so it becomes an item of its own; narrow: the product does only part of what the name says, so the name is narrowed; lower: an excerpt given for it does not say the product does it, so that excerpt is dropped; held: no source breaks it, or the part a source names is already an item given."
               name: { type: string, pattern: "^[^\\n]*$", description: "For split and narrow, the new name of the part the product does, in a few English words; empty otherwise." }
               part:
                 type: object

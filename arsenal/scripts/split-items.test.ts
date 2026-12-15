@@ -81,3 +81,9 @@ test("止めるのは、前の回とこの回の両方が、崩れた数 0 で�
   const done = Object.entries(answers).flatMap(([a, challenges]) => Object.entries(prevs).map(([p, prev]) => [a, p, split(map(), { challenges, candidates: [] }, {}, 2, prev).done]));
   expect(done.filter(([, , d]) => d)).toEqual([["held", "zero", true]]);
 });
+
+test("名前が今と同じ narrow は、地図が変わらないので崩れたに数えない", () => {
+  const got = { challenges: [{ ...none, item: "a", outcome: "narrow" as const, name: "name a" }], candidates: [] };
+  const { collapsed, invalid } = split(map(), got, {}, 2, null);
+  expect([collapsed, invalid]).toEqual([0, []]);
+});

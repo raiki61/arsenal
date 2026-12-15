@@ -38,5 +38,5 @@ fixture:
     scout__run: "## 観点\nsystem\n\n## 知識だけで見立てた項目（確かめていない）\n"
     draw__run: "## 抜き書きの数の上限\n"
     hunt__run: "## 項目の無い行と区分\n"
-    challenge__run: "## 地図にある、ほかの区分の項目\n"
+    challenge__run: "## 製品が作っているとされた項目\n[]\n\n## 地図にある、ほかの区分の項目\n[]\n"
 exec-code: true
