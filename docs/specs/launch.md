@@ -134,15 +134,14 @@
 
 - 成果物の名前は、`archon-<OS>-<CPU>` である。OS と CPU は、bun の `process.platform` と `process.arch` の値をそのまま使う（例: `linux`、`arm64`）。Windows だけは、Archon の配る名前に合わせて、OS を `windows` にし、末尾に `.exe` を付ける（例: `archon-windows-x64.exe`。Archon のリリースの成果物の名前）。`ARCHON_VERSION` にその名前の行が無い環境では、入れない。
 - 取得した物の SHA-256 が `ARCHON_VERSION` の値と合ったときだけ、`~/.local/bin/archon`（Windows は `archon.exe`）に置く。実行ごとに別の一時の名前で書いてから付け替える。
-- 置く先（`~/.local/bin/archon`）に、`ARCHON_VERSION` の版より新しい Archon があれば（`archon --version` の版を、数の 3 つ組で比べる）、取得せず、置き換えない。会話に読み込まれたスキルは、プラグインを入れ直した後も古い写しのパスを指すことがあり、その写しの起動スクリプトが出す入れる 1 行を打つと、新しい写しが使う Archon を古い版に戻してしまうためである。止めた 1 行は、新しい写しを使うことと、古い版に戻すときは置く先の物を先に消すことを言う。置く先の物が版を答えなければ、置き換える。起動もできなければ（実行できない形式など）、その誤りで止まり、何も置かない。
-- 失敗したときは、どの失敗でも、終了コード 1 で、標準エラーに `install-archon: <詳細>` の 1 行を出す。照合の前の失敗（新しい版が置いてある、行が無い、取得できない、5 分で取得が終わらない、SHA-256 が合わない）では、何も置かない。
+- 失敗したときは、どの失敗でも、終了コード 1 で、標準エラーに `install-archon: <詳細>` の 1 行を出す。照合の前の失敗（行が無い、取得できない、5 分で取得が終わらない、SHA-256 が合わない）では、何も置かない。
 - 置いた後、`PATH` で見つかる `archon` が置いた物でないとき（`PATH` に無い、別の `archon` が先にある）は、そのことを 1 行出す。
 
 ## 7. エラー
 
 - 終了コード 1 で終了する。
 - 標準エラーに、`launch: <エラーの種類>: <詳細>` の形式で 1 行を出す。
-- エラーの種類: `version-mismatch`（版が違う）、`expand-failed`（展開できない。置き場に決まりの外のファイルがある、ワークフローが無い、設定のファイルが無い、など）。`version-mismatch` で版が読めなかったときは、`archon --version` の終了コードと標準エラーの頭も出す。`version-mismatch` には、Archon を入れる 1 行（`bun "<arsenal>/engine/launch/install-archon.ts"`。`<arsenal>` は、起動スクリプトのある arsenal の場所を埋める）を足す。起動スクリプト自身は、入れない（理由は、[方式設計書の 6.1](../design.md#61-バージョンの固定)）。
+- エラーの種類: `version-mismatch`（版が違う）、`expand-failed`（展開できない。置き場に決まりの外のファイルがある、ワークフローが無い、設定のファイルが無い、など）。`version-mismatch` で版が読めなかったときは、`archon --version` の終了コードと標準エラーの頭も出す。`version-mismatch` には、Archon を入れる 1 行（`bun "<arsenal>/engine/launch/install-archon.ts"`。`<arsenal>` は、起動スクリプトのある arsenal の場所を埋める）を足す。ただし、入っている版が `ARCHON_VERSION` の版より新しい（semver の順で比べる）ときは、入れる 1 行を足さず、新しい arsenal の写しを使うように言う（理由は、[方式設計書の 6.1](../design.md#61-バージョンの固定)）。起動スクリプト自身は、入れない（理由は、同じ 6.1）。
 - Archon を起動した後は、Archon の終了コードと出力を、そのまま返す。
 
 ## 8. テスト項目

@@ -109,7 +109,7 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 
 - 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。直に打つと、Archon のホーム（`~/.arsenal/archon-home/`）ではなく `~/.archon/` に入る。
 
-- `launch: version-mismatch` か `launch: expand-failed` で止まる: 版が違うなら、出た 1 行で入れ直す。ほかは、[起動スクリプトの仕様の 7 章](docs/specs/launch.md#7-エラー)（エラーの種類）。
+- `launch: version-mismatch` か `launch: expand-failed` で止まる: 版が違うなら、出た 1 行で入れ直す。入っている Archon のほうが新しいと言われたら、入れ直さず、新しい arsenal の写しを使う（会話なら、プラグインを読み直す）。ほかは、[起動スクリプトの仕様の 7 章](docs/specs/launch.md#7-エラー)（エラーの種類）。
 
 - `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない（「[必要なもの](#必要なもの)」の Claude の認証）。
 

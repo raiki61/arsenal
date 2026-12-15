@@ -99,9 +99,10 @@ function loopSpec(at: string, value: unknown): { nodes: Node[]; lines: string[] 
 }
 const cardOf = (face: Face, dialog?: Card["dialog"]): Card => ({ face, ...measure(face), ...(dialog === undefined ? {} : { dialog }) });
 
-// ステップの AI のノードと、部品を並べるスクリプトのノード（with: は、欄の名前と部品の名前の並び）。
+// ステップの AI のノードと、部品を並べるスクリプトのノード（with: は、組み立てのコードが返す欄〔FIELDS〕ごとの部品の名前の並びと、ステップへの入力を空にする input）。
 type Ai = Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: unknown; skills?: string[]; plugins?: string[] };
-type Assemble = Node & { script: string; with: Record<string, string[]> };
+type Field = (typeof FIELDS)[number];
+type Assemble = Node & { script: string; with: Partial<Record<Field, string[]>> & { input?: string } };
 // ステップの YAML から、カードにするノードを引く。図にしていない形なら止める。
 function stepNodes(step: string, doc: Doc): { ai: Ai; follow: Ai | undefined; assemble: Assemble } {
   // 1 つ目の AI のノードと、続きの問い（同じ会話を続ける 2 つ目の AI のノード。ステップの型が、問いの文のほかを 1 つ目と同じ値にする）。
@@ -126,8 +127,10 @@ function materialGroups(step: string, ai: Ai, follow: Ai | undefined, assemble: 
     (follow !== undefined && fields(follow.prompt, assemble.id).includes(key) ? followTitle(follow) : key);
   // 部品の札（字と色）。カードの並びと、開いた文の範囲の札が引く。開いた文の札は、部品のパスで引く
   const tags = new Map<string, Tag>();
-  // 並べるのは、組み立てのコードが返す欄（FIELDS）の並びだけ。ほかの欄（ステップへの入力を空にする input）は、部品を持たない
-  const groups = FIELDS.flatMap((key) => (assemble.with[key] === undefined ? [] : [[key, assemble.with[key]] as const])).map(([key, names]) => ({
+  const groups = FIELDS.flatMap((key) => {
+    const names = assemble.with[key];
+    return names === undefined ? [] : [{ key, names }];
+  }).map(({ key, names }) => ({
     title: into(key),
     materials: names.map((name) => {
       const [kind = "", ...rest] = name.split("/");
@@ -147,7 +150,10 @@ function fillText(step: string, template: string, assemble: Assemble, tags: Map<
     const list = spans(
       template,
       assemble.id,
-      (field) => ((FIELDS as readonly string[]).includes(field) && assemble.with[field] !== undefined ? parts(repo, assemble.with[field]) : undefined),
+      (field) => {
+        const names = (FIELDS as readonly string[]).includes(field) ? assemble.with[field as Field] : undefined;
+        return names === undefined ? undefined : parts(repo, names);
+      },
       stringsOf(passed),
     );
     const tag = (path: string) => {
