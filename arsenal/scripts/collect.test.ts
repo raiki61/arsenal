@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { slashed } from "./run-file";
 
 let repo: string;
 let work: string;
@@ -32,7 +33,7 @@ function collect(cwd = repo, base = "main") {
 const diff = (cwd = repo) => {
   const r = collect(cwd);
   expect(r.code).toBe(0);
-  expect(JSON.parse(r.stdout)).toEqual({ diff_path: join(work, "collect", "change.diff") });
+  expect(JSON.parse(r.stdout)).toEqual({ diff_path: slashed(join(work, "collect", "change.diff")) });
   return readFileSync(join(work, "collect", "change.diff"), "utf8");
 };
 
@@ -63,7 +64,7 @@ test("書き換えた、消した、名前を変えたファイルの分かれ�
   mkdirSync(before, { recursive: true });
   writeFileSync(join(before, "stale.txt"), "from an earlier round\n");
   const text = diff();
-  expect(text).toContain(`Each file the change modifies or deletes is under ${before}`);
+  expect(text).toContain(`Each file the change modifies or deletes is under ${slashed(before)}`);
   expect(readFileSync(join(before, "docs/rules.md"), "utf8")).toBe("rule\n");
   expect(readFileSync(join(before, "gone.txt"), "utf8")).toBe("gone\n");
   expect(readFileSync(join(before, "old.txt"), "utf8")).toBe("old\n");
