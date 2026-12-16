@@ -1,8 +1,9 @@
-# ワークフロー「文書を初見の目で見る」。変更が足した文書と直した文書を、文書の目（初めて読む人の読み、受け持ちと書き方、よくできた文書の慣習）で見て、指摘を判定して原因ごとにまとめる。読むだけで、対象のリポジトリを書き換えない。
+# ワークフロー「文書を初見の目で見る」。変更が足した文書と直した文書を、doc-lenses の目（初めて読む人の読み、受け持ちと書き方、よくできた文書の慣習）で見て、指摘を判定して原因ごとにまとめる。読むだけで、対象のリポジトリを書き換えない。
 # 入力は作業ツリーの変更か指定したパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
-# 目は、文書の目だけのワークフロー（doc-lenses）を呼んで動かし、どの目があるかと、目ごとの訳は、その定義の頭にある。判定は、変更を深くレビューするワークフロー（deep-review）と同じ判定のステップ（step-judge）を取り込む。
-#   足した訳: 判定を持たずに目ごとの指摘を並べて返すと、同じ所を 2 つの目が別々に挙げ、どれが同じ原因かを人が読んで束ねた（arsenal の文書の全部にかけた実行で、人向けの文書に 20 件、AI 向けの文に 6 件。issue #233）。
+# 目は、文書を見る目だけのワークフロー（doc-lenses）を呼んで動かし、どの目があるかと、目ごとの訳は、その定義の頭にある。判定は、変更を深くレビューするワークフロー（deep-review）と同じ判定のステップ（step-judge）を取り込む。
+#   足した訳: 判定を持たずに目ごとの指摘を並べて返すと、同じ所を 2 つの目が別々に挙げ、どれが同じ原因かを人が読んで束ねた（2026-12-16 に arsenal の文書の全部にかけた実行で、人向けの文書に 20 件、AI 向けの文に 6 件。issue #233）。外す条件: 目が 1 つになり、束ねる物が無くなったら外す。
 #   判定を doc-lenses に入れずにここに置く訳は、方式設計書の「置き場と依存の向き」の、写さずに呼ぶ決定にある（deep-review の中で文書の指摘を二重にまとめないため）。
+# 変更が無い対象（main に入った文書）は、パス（paths）を指定してかける。入口の作りと訳は、pick-change の頭のコメントにある。
 # 目的は受け取らない。判定は、目的が無いとして進め、目的が要る判定は問いに回す（判定のステップの決まり）。目的の入力は、無くて困った事実が出てから足す（開発ルールの「実際に困った事実があるときだけ足す」）。
 # どの役も読むツールまでしか持たないので、作業ツリーが変わらないかの確かめは置かない。
 name: review-docs
@@ -18,7 +19,8 @@ description: >-
 
   Changes no file; every AI reads only, and the readers get the errand and nothing else.
   Returns the judgment in the same JSON shape as deep-review: first, where the documents strain and whether the judged units are many, ahead of the judged units (label, ways to fix, questions), the roots above them and the dropped findings.
-  Takes no purpose, so judging that needs one becomes a question. Run it with --no-worktree or --from <branch>.
+  Each finding keeps the lens it came under (units[].findings[].lens and dropped[].lens: docs, first-read or conventions).
+  Takes no purpose, so purpose is always "missing" and judging that needs one becomes a question. Run it with --no-worktree or --from <branch>.
   To look at what already exists instead of a change, pass --input paths="<path> <path> ..."
   (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
   Keep the paths narrow: everything under them is read as one change.
@@ -49,7 +51,6 @@ nodes:
     with: { paths: $INPUTS.paths, change: { from: $collect.output.diff_path, if_skipped: "" } }
     output_format: *diff
 
-  # 呼ばれた側は、同じ作業ツリーで、同じ変更（パスの指定があればそのパス）を自分で集め、目ごとの出力を欄（docs、first_read、conventions）に入れて返す。
   - id: lenses
     workflow: doc-lenses
     with: { paths: $INPUTS.paths }
