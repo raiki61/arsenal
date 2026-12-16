@@ -118,7 +118,7 @@ nodes:
     include: step-type-design
     depends_on: [pick-change, tree-before]
     with: { input: $pick-change.output }
-  # doc-lenses の目（どれがあるかは doc-lenses の頭）は、doc-lenses を、別の実行として呼んで動かす（写さずに呼ぶ決めは、方式設計書の「置き場と依存の向き」）。
+  # doc-lenses の目（どれがあるかは doc-lenses の頭）は、doc-lenses を、別の実行として呼んで動かす（写さずに呼ぶ決めは、方式設計書の「ほかのワークフローを呼ぶ」）。
   # 呼ばれた側は、同じ作業ツリーで、同じ変更（パスの指定と比べる先のブランチを受け継ぐ）を自分で集め、目ごとの出力を欄（docs、first_read、conventions）に入れて返す。
   # 変更が文書に関わるときだけ動かす（オーナーの判断、issue #222。読み役 2 人の分の費用と時間を、文書に関わらない変更にかけない。文書に関わるかは kinds が決める。文書の置き場はリポジトリごとに違い、字で決めるスクリプトでは決められないため）。
   #   doc-lenses の目は、どれもこの条件で動く。文書に関わらないと見分けた変更では、どの目も動かず、動かなかった事と訳が判定に入る。

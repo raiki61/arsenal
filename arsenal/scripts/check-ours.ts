@@ -1,7 +1,7 @@
 // こちらの断面（INPUTS_OURS。観点、行、項目と根拠、書かれていなかった前提）の根拠を、字で確かめ、区分を付ける。
 // 根拠の字は、where が指す、こちらの物として渡された一節（INPUTS_SUBJECT。where と text を持つ物の並び）の text に、空白を詰めて字のまま在るかを見る。渡された一節のほかの where は、無い根拠にする。
 // 一節の where で確かめるので、残った根拠の where が、項目がどの一節から組まれたかを言う（後で、変更の仕組みの行に結ぶのに使う）。無い根拠は落とし、根拠が 1 つも残らない項目と、無い行を指す項目は、訳を付けて外す。
-// 区分（column）は、世界の断面と同じ 4 つで、残った根拠の種類から、世界の断面と同じ順（汎用品、部品、自前）で決める（uses_product は product、assembles_parts は parts、builds_own は own、unsaid だけなら unplaced）。
+// 区分（column）は、世界の断面と同じ 4 つで、残った根拠の種類から、世界の断面と同じ順（汎用品、部材、自前）で決める（uses_product は product、assembles_parts は parts、builds_own は own、unsaid だけなら unplaced）。
 // 観点の名前（INPUTS_VIEWPOINT）が、役の使った観点と違えば、組まずに失敗する。
 // 返す物: path（こちらの断面のファイル。viewpoint、rows、items〔残った根拠と column 付き〕、dropped、unstated）。
 import { column } from "./field-items";

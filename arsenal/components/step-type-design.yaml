@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/reviewer]
-      prompt: [adapters/policies/lens, adapters/policies/tool, adapters/runtime-notes/call-lens-tool, core/review/type-design, flows/lens]
+      prompt: [adapters/policies/lens, adapters/policies/tool, adapters/runtime-notes/call-lens-tool, core/design/type-design, flows/lens]
       input: ""
     output_format:
       type: object

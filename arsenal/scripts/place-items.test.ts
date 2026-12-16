@@ -19,7 +19,7 @@ const rows = [
 const kept = { state: "kept" as const, why: "" };
 const dropped = { state: "dropped" as const, why: "the fetch answered 404" };
 
-test("区分は、汎用品、部品、自前の順に、残った出どころの種類の最も上で決まり、標準と研究だけなら決めない", () => {
+test("区分は、汎用品、部材、自前の順に、残った出どころの種類の最も上で決まり、標準と研究だけなら決めない", () => {
   expect(column(["practice", "feature"])).toBe("product");
   expect(column(["practice", "parts"])).toBe("parts");
   expect(column(["research", "practice"])).toBe("own");

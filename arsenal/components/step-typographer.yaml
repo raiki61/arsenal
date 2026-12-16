@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/typographer]
-      prompt: [core/review/screen-severity, core/review/screen-lens, core/review/screen-findings, core/review/line-length, flows/screen]
+      prompt: [core/review/screen-severity, core/review/screen-lens, core/review/screen-findings, core/accessibility/line-length, flows/screen]
       input: ""
     output_format:
       type: object
