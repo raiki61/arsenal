@@ -36,6 +36,9 @@ description: >-
   Returns, first, where the change strains, whether the judged units are many for the change's size and purpose and, when they are, why they are many (the change's design, the review, or the change's scope), ahead of the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
+  The change runs from where the current branch forked off the base branch (the remote's default branch) to the working tree.
+  When the current branch sits on another branch not yet merged, pass that branch with --input base=<branch> to leave its changes out
+  (with --no-worktree; a run in a worktree takes --base <branch> instead).
   To review what already exists instead of a change (documents or a mechanism already merged), pass --input paths="<path> <path> ..."
   (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
   Keep the paths narrow: there is no size limit, and everything under them is read as one change.
@@ -47,6 +50,10 @@ inputs:
     # 既定の空は、パスの指定が無い（作業ツリーの変更を見る）ことを言う。
     default: ""
     description: "Paths to review as if added whole, separated by spaces, relative to the repository root. Empty to review the change on the current branch."
+  base:
+    # 既定の空は、Archon のベースブランチと比べることを言う。--no-worktree のときだけ要る訳は、collect の頭のコメントにある。
+    default: ""
+    description: "Branch to take the change against in place of the base branch, for a run with --no-worktree (a run in a worktree takes --base instead). Empty to use the base branch."
   purpose:
     default: ""
     description: "Absolute path of a document that states the purpose of the change, such as the pull request description or the plan. Empty when there is none."
@@ -57,6 +64,7 @@ nodes:
     when: "$INPUTS.paths == ''"
     script: collect
     runtime: bun
+    with: { base: $INPUTS.base }
     output_format: &diff
       type: object
       properties:
@@ -119,7 +127,7 @@ nodes:
     workflow: review-docs
     depends_on: [pick-change, tree-before, kinds]
     when: "$kinds.output.documents == 'true'"
-    with: { paths: $INPUTS.paths }
+    with: { paths: $INPUTS.paths, base: $INPUTS.base }
   # 丸ごと消す目だけは、目的も受け取る（訳は、ステップ step-prune の定義の頭）。
   - id: prune
     include: step-prune

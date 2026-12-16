@@ -31,13 +31,29 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 ## 使うときに知っておく事
 
 - かかる時間と費用: `deep-review` は重い。2026-12-11 に数えた手元の記録（目が 7 つの、完了した 20 回）では、6.5〜32 分、6〜43 ドルで、中央は約 15 分・約 18 ドルだった。変更が大きいほど伸びる。この数は、初見の読みをまとめる目と読み役 2 人、慣習の目を足す前の物で、その分（読み役は、2026-12-16 の小さな試しで 1 回 1〜2 分・約 0.3 ドル。ほかの 2 つは測っていない）は入っていない。
+
 - 「arsenal で」を付けて頼む。付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](trials.md) の検証 23）。名前で呼ぶなら `/arsenal:deep-review` と打つ。
+
 - 変更を見るワークフロー（`deep-review` など）が見るのは、いまのブランチがベースブランチから分かれた所から、作業ツリーまでの差分である（commit していない変更と新しいファイルも入る）。
   - main に入った文書や今ある仕組みのように、変更の無い物を見せたいときは、見せるファイルかフォルダを頼みに書く（「arsenal で、docs/design.md をレビューして」）。指定した物の今の中身を、丸ごと足した変更として見せる。git が無視するファイルと、作業ツリーから消したファイルは入らず、中身の読めないファイル（画像など）は 1 行になる。大きさの上限は無いので、範囲は絞って頼む。`simplify-loop` は、回ごとに指定した物の今の中身を読み直すので、2 回目からは、指定した物については前の回の直しの後の中身を見る。指定の外のファイルを直したときは、回ごとの検査は通すが、後の回では見直さない。
   - ベースブランチは、リモート `origin` の既定のブランチ（`origin` の `HEAD` の指す先）になる。`origin` が無いか、`HEAD` が実在しないブランチを指していると、差分を集める所で止まる。確かめ方: `git ls-remote --symref origin HEAD`。
+  - いまのブランチを、まだ既定のブランチに入っていない別のブランチ（例: `feature/y`）の上に乗せたときは、比べる先をそのブランチに替える。替えないと、そのブランチにしか無い変更まで見る。替え方は、動かす場所で違う（会話からは、頼みに「feature/y と比べて」と書く）。
+    - その場（`--no-worktree`）: `--input base=feature/y` を足す。`origin/feature/y` があればそれと、無ければ手元の `feature/y` と比べる。
+
+      ```sh
+      bun <arsenal>/engine/launch/arsenal.ts workflow run simplify-loop --no-worktree --input base=feature/y --input gate='bun run check' --detach --json
+      ```
+
+    - ワークツリー: `--base feature/y` を足す（Archon のオプション。`--base` は `--no-worktree` と一緒には打てない）。作業ツリーがチェックアウトしているブランチは `--branch` に指定できないので、その場合は `git switch --detach` で外してから打つ（[方式設計書の 9.4](design.md#94-動かす場所)）。
+
+      ```sh
+      bun <arsenal>/engine/launch/arsenal.ts workflow run deep-review --branch draft/x --base feature/y --detach --json
+      ```
+
 - 書き換える物:
   - 起動スクリプトが書くのは `~/.arsenal/` の下だけである。ワークフローは、push、PR の作成、コメントの投稿をしない。
   - 対象のファイルを書き換えるのは、定義の `description` に書き換えると書いた物だけで、commit せずに残す。取り込むかは、使う人が決める。
+
 - 読むだけでない所（守られない物、外へ出る物の一覧と訳は、[方式設計書の 8.2](design.md#82-書き込みとコマンドの守り) と、`design-review`、`compare-world`、`compare-world` が呼ぶ `map-field` の各定義〔[`arsenal/weapons/design-review.yaml`](../arsenal/weapons/design-review.yaml)、[`arsenal/weapons/compare-world.yaml`](../arsenal/weapons/compare-world.yaml)、[`arsenal/weapons/map-field.yaml`](../arsenal/weapons/map-field.yaml)〕の頭）:
   - `deep-review` のセキュリティの目は、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく。
   - `design-review` では、UX の役が書いた操作（押す、キーを送るなど）が、渡したページの上で実際に動く。ページの通信は止めないので、押すとデータが変わるページは渡さない。信用できないページは、中の字が AI を操り、手元のファイルを読ませてページから外へ送らせうるので、渡すかは使う人が決める。

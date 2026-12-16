@@ -1,4 +1,9 @@
-// 差分を集める。対象のリポジトリの作業ツリーで動く。受け取るのは BASE_BRANCH と ARTIFACTS_DIR で、差分の範囲は、下で writeChange に渡す about の行に書いた。
+// 差分を集める。対象のリポジトリの作業ツリーで動く。受け取るのは BASE_BRANCH、INPUTS_BASE、ARTIFACTS_DIR で、差分の範囲は、下で writeChange に渡す about の行に書いた。
+// 比べる先の枝は、INPUTS_BASE（空でない枝の名前）があればそれ、無ければ Archon が渡す BASE_BRANCH である（issue #228）。
+//   - 困った事実: main に入っていない別の枝の上に乗せた枝を、その場（--no-worktree）で見せると、比べる先が既定の枝になり、下の枝にしか無いほかの人の変更まで差分に入った。
+//   - Archon は、1 回ごとに比べる先を替える --base を、--no-worktree と一緒には受けない（ワークツリーを切らないので。Archon の文書 reference/cli.md の「Base branch precedence」）。
+//     --config に worktree: を書く道も、Archon が実行の前に断る（同じ文書の --config）。そこで、その場で動かすときの分だけを入力で補う（開発ルールの「Archon に無い機能を、自作で補わない」の 4）。
+//   - ワークツリーで動かすときは、--base が BASE_BRANCH を替えるので、入力は要らない。Archon が --no-worktree でも --base を受けるようになったら、INPUTS_BASE と、ワークフローの入力 base を外す。
 // 差分のファイルの置き場と出力の形は、change-diff.ts の頭のコメントにある。
 // 変更が書き換えたか消したファイルの、分かれた所の版を、ARTIFACTS_DIR/collect/before/ の下に、根からと同じパスで書き、差分のファイルの頭でその場所を言う。
 // 読む側が、決まりの文書を変更の前の版で読むためである。変更の中で決まりの文書を書き換えると、作業ツリーの版を読むレビューは、変更が自分に許した違反を指摘しない（issue #146）。
@@ -15,9 +20,14 @@ process.chdir(git(["rev-parse", "--show-toplevel"]).trim()); // ls-files は今�
 // Archon は作業ツリーをリモートのベースブランチから作る。手元のベースブランチが古いとほかの人の変更が混ざるので、リモートを先に使う。
 const noBase =
   " Archon could not find the base branch: the repository has no remote, or the remote's HEAD points to a branch that does not exist. Fix: add a remote and make its HEAD point to the base branch (on a bare repository, git --git-dir <remote> symbolic-ref HEAD refs/heads/<branch>; on GitHub, the default branch), then check it with git ls-remote --symref origin HEAD.";
-const name = process.env.BASE_BRANCH ?? "";
+const given = (process.env.INPUTS_BASE ?? "").trim();
+const name = given === "" ? (process.env.BASE_BRANCH ?? "") : given;
 if (name === "") throw new Error(`collect: BASE_BRANCH is not set.${noBase}`);
-const base = git(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${name}`], [0, 1]) === "" ? name : `origin/${name}`;
+const has = (ref: string) => git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], [0, 1]) !== "";
+const base = has(`refs/remotes/origin/${name}`) ? `origin/${name}` : name;
+// 渡された枝が無いときは、git の短い字で落とさずに、何が無いかを言う。打ち間違いの枝を、黙って別の物に読み替えないため。
+if (!has(base))
+  throw new Error(`collect: the base branch ${name} is found neither as origin/${name} nor in the repository. Pass the name of a branch that exists (git fetch first if it is only on the remote).`);
 const fork = git(["merge-base", base, "HEAD"]).trim();
 const untracked = git(["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean);
 const diff = [git([...diffShape, fork]), ...untracked.map((file) => addedDiff("collect", file))].join("");

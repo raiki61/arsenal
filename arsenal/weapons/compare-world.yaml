@@ -110,6 +110,9 @@ description: >-
   the pairs left out as the work of a different part, the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons.
   When the purpose document and the change write no reason for their way of thinking, the axes are returned unjudged.
   Run it with --no-worktree or --from <branch>.
+  The change runs from where the current branch forked off the base branch (the remote's default branch) to the working tree.
+  When the current branch sits on another branch not yet merged, pass that branch with --input base=<branch> to leave its changes out
+  (with --no-worktree; a run in a worktree takes --base <branch> instead).
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
   To compare what already exists instead of a change (documents or a mechanism already merged), pass --input paths="<path> <path> ..."
@@ -122,6 +125,10 @@ inputs:
     # 既定の空は、パスの指定が無い（作業ツリーの変更を比べる）ことを言う。
     default: ""
     description: "Paths to compare as if added whole, separated by spaces, relative to the repository root. Empty to compare the change on the current branch."
+  base:
+    # 既定の空は、Archon のベースブランチと比べることを言う。--no-worktree のときだけ要る訳は、collect の頭のコメントにある。
+    default: ""
+    description: "Branch to take the change against in place of the base branch, for a run with --no-worktree (a run in a worktree takes --base instead). Empty to use the base branch."
   purpose:
     default: ""
     description: "Absolute path of a document that states the purpose of the change, such as the pull request description or the plan. Empty when there is none."
@@ -136,6 +143,7 @@ nodes:
     when: "$INPUTS.paths == ''"
     script: collect
     runtime: bun
+    with: { base: $INPUTS.base }
     output_format: &diff
       type: object
       properties:

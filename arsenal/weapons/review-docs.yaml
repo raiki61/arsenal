@@ -23,6 +23,9 @@ description: >-
 
   Changes no file; every AI reads only, and the readers get the errand and nothing else.
   Returns the findings of each lens as JSON: docs (how the documents are split and written), first_read (what readers new to them met) and conventions (where they leave the conventions of well-made documents), each in the lens shape (status, scope, findings). Run it with --no-worktree or --from <branch>.
+  The change runs from where the current branch forked off the base branch (the remote's default branch) to the working tree.
+  When the current branch sits on another branch not yet merged, pass that branch with --input base=<branch> to leave its changes out
+  (with --no-worktree; a run in a worktree takes --base <branch> instead).
   To look at what already exists instead of a change, pass --input paths="<path> <path> ..."
   (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
   Keep the paths narrow: everything under them is read as one change.
@@ -31,6 +34,10 @@ inputs:
     # 既定の空は、パスの指定が無い（作業ツリーの変更を見る）ことを言う。
     default: ""
     description: "Paths to look at as if added whole, separated by spaces, relative to the repository root. Empty to look at the change on the current branch."
+  base:
+    # 既定の空は、Archon のベースブランチと比べることを言う。--no-worktree のときだけ要る訳は、collect の頭のコメントにある。
+    default: ""
+    description: "Branch to take the change against in place of the base branch, for a run with --no-worktree (a run in a worktree takes --base instead). Empty to use the base branch."
 returns: lenses
 nodes:
   - id: collect
@@ -38,6 +45,7 @@ nodes:
     when: "$INPUTS.paths == ''"
     script: collect
     runtime: bun
+    with: { base: $INPUTS.base }
     output_format: &diff
       type: object
       properties:
