@@ -145,7 +145,7 @@ test("答えの無い組、2 つある組、当てはまらない判定、短い
   expect(stray.invalid).toEqual([{ class: "c1", row: "R9", n: 1, why: "answers no pair" }]);
 });
 
-test("別の行の手段から生まれる問題の行（origin）は、見つけた相手にも none を許し、ふつうの行は許さない", () => {
+test("別の仕組みの手段から生まれる問題の行（origin）は、見つけた相手にも none を許し、ふつうの行は許さない", () => {
   const members = [
     { n: 1, proposed: "a queue", level: "line" },
     { n: 2, proposed: "tests for it", level: "origin" },
@@ -163,7 +163,7 @@ test("別の仕事を受け持つ相手の組（elsewhere）は、違うにも�
   expect(out.invalid).toEqual([{ class: "c1", row: "R2", n: 1, why: "verdict elsewhere does not fit (none when the line has no means or the row found nothing)" }]);
   expect([out.same, out.none]).toEqual([0, 0]);
   const blank = run([{ ...item("R1", "elsewhere"), why: " " }, item("R2", "none"), item("R3", "same")]).out;
-  expect(blank.invalid).toEqual([{ class: "c1", row: "R1", n: 1, why: "elsewhere without the part the row takes on" }]);
+  expect(blank.invalid).toEqual([{ class: "c1", row: "R1", n: 1, why: "elsewhere without the job each side takes on" }]);
   expect(blank.elsewhere).toEqual([]);
 });
 
