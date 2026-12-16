@@ -5,7 +5,7 @@ pick-purpose: { path: /work/purpose.md }
 tree-before: { state: s }
 tree-after: { state: s }
 kinds__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-kinds__run: { architecture: false, architecture_why: "stub architecture why", delivery: false, delivery_why: "stub delivery why" }
+kinds__run: { architecture: false, architecture_why: "stub architecture why", delivery: false, delivery_why: "stub delivery why", documents: true, documents_why: "stub documents why" }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 review__run:
   { status: done, reason: "", scope: "stub scope", findings: [{ path: src/a.ts, excerpt: "return b - a;", problem: "Returns the wrong sign.", reason: "sub() subtracts in the wrong order." }] }
@@ -80,6 +80,7 @@ fixture:
       kinds__run,
       architecture-note,
       delivery-note,
+      first-read-note,
       tree-after,
       judge__assemble,
       judge__run,

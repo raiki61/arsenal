@@ -8,7 +8,7 @@ tree-before: { state: s }
 tree-after: { state: s }
 find-ci: { touched: false, reason: "No CI path." }
 kinds__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-kinds__run: { architecture: true, architecture_why: "stub architecture why", delivery: false, delivery_why: "stub delivery why" }
+kinds__run: { architecture: true, architecture_why: "stub architecture why", delivery: false, delivery_why: "stub delivery why", documents: true, documents_why: "stub documents why" }
 architecture__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 architecture__run: { status: done, reason: "", scope: "stub scope", findings: [] }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -88,6 +88,7 @@ fixture:
       architecture__run,
       architecture-note,
       delivery-note,
+      first-read-note,
       tree-after,
       judge__assemble,
       judge__run,

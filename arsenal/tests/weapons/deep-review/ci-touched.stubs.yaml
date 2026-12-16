@@ -7,7 +7,7 @@ find-ci: { touched: true, reason: "CI path." }
 delivery__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 delivery__run: { status: done, reason: "", scope: "stub scope", findings: [] }
 kinds__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-kinds__run: { architecture: false, architecture_why: "stub why", delivery: false, delivery_why: "stub delivery why" }
+kinds__run: { architecture: false, architecture_why: "stub why", delivery: false, delivery_why: "stub delivery why", documents: true, documents_why: "stub documents why" }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 review__run: { status: done, reason: "", scope: "stub scope", findings: [] }
 defects__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -82,6 +82,7 @@ fixture:
       delivery__assemble,
       delivery__run,
       delivery-note,
+      first-read-note,
       tree-after,
       judge__assemble,
       judge__run,

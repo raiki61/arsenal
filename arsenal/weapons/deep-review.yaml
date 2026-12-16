@@ -5,6 +5,7 @@
 # 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。変更を集める段（collect）の代わりに、後へ渡す変更を決める段（pick-change）が、指定した物の今の中身を丸ごと足した変更にする。入口の作りと訳は、pick-change の頭のコメントにある。
 # 目の前後で、対象の作業ツリーが変わっていないことを確かめる（tree-before と tree-after）。変わっていたら、判定の前に失敗させる。
 # 設計の判断の種類ごとの目（architecture、delivery）は、変更がその種類の判断を下しているときだけ動かす（オーナーの頼み。当たらない小さな直しに、目ごとの読み直しの費用をかけない）。
+# 初見の読みの段（errands、reader-1、reader-2、first-read）も、変更が文書に関わるときだけ動かす（オーナーの判断、issue #222。読み役 2 人の分の費用と時間を、文書に関わらない変更にかけない）。文書に関わるかは、見分けのステップ（kinds）が決める。文書の置き場はリポジトリごとに違い、字で決めるスクリプトでは決められないため。
 #   どの事実でどの目を動かすかは、このワークフローの条件（when:）が持ち、AI には流れを選ばせない（開発ルールの「合否は、AI の外にある基準で判定する」）。事実のうち、CI の定義を触ったかは字で決まるのでスクリプト（find-ci）が、残りは判断の種類を見分けるステップ（kinds）が、種類ごとの真偽で返す。
 #   動かなかった目は、動かなかったことと訳を、目の出力の代わりに判定の入力に入れる（note-skipped。Archon は、飛ばしたノードの出力を { from, if_skipped } でだけ読ませ、黙って空にしない。Archon の文書 reference/workflow-language.md の「Reading across a skipped branch」）。判定の入力のような、字をつないだ値の中で、飛ばしたノードの出力に代わりの値を書けるようになったら、note-skipped を外す。
 #   飛ばした目の後に動くノード（tree-after と note-skipped）は、trigger_rule を none_failed_min_one_success にする。既定の all_success では、飛ばした目の後が全部飛ぶ。この規則は、目が失敗したときは動かないので、目が落ちたら止まる形は変わらない（同じ文書の「trigger_rule Values」）。
@@ -24,8 +25,8 @@
 name: deep-review
 description: >-
   Reviews the change on the current branch with several lenses in parallel
-  (the repository's own rules, defects, simplification, security, silent failures, type design, documents, documents as readers new to them meet them, removal of whole parts the purpose does not need,
-  and, only when the change makes such a decision, architecture and how changes are checked and shipped)
+  (the repository's own rules, defects, simplification, security, silent failures, type design, documents, removal of whole parts the purpose does not need,
+  and, only when the change makes such a decision or concerns documents, architecture, how changes are checked and shipped, and documents as readers new to them meet them)
   and groups the findings by root cause, dropping the findings shown to be wrong.
   It can also take given files or folders in place of a change, reading what already exists as if it were added.
   Use it when asked to review the change, or given files or folders, with arsenal (for example 「arsenal で、この変更をレビューして」「arsenal で、docs/design.md をレビューして」), or when deep-review is named.
@@ -118,7 +119,8 @@ nodes:
   # 段のつなぎ方は、文書を初見の目で見るワークフロー（review-docs）と同じにする（2 か所に置く訳は、その定義の頭）。
   - id: errands
     include: step-errands
-    depends_on: [pick-change, tree-before]
+    depends_on: [pick-change, tree-before, kinds]
+    when: "$kinds.output.documents == 'true'"
     with: { input: $pick-change.output }
   - id: reader-1
     include: step-first-read
@@ -209,6 +211,16 @@ nodes:
       why: "$find-ci.output.reason $kinds.output.delivery_why"
     output_format: { type: object, properties: { text: { type: string } }, required: [text] }
 
+  - id: first-read-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [kinds, first-read]
+    trigger_rule: none_failed_min_one_success
+    with:
+      output: { from: $first-read.output, if_skipped: null }
+      why: $kinds.output.documents_why
+    output_format: { type: object, properties: { text: { type: string } }, required: [text] }
+
   - id: tree-after
     script: tree-state
     runtime: bun
@@ -220,7 +232,7 @@ nodes:
 
   - id: judge
     include: step-judge
-    depends_on: [pick-change, pick-purpose, tree-after, review, defects, simplify, security, silent-failures, type-design, docs, first-read, prune, architecture-note, delivery-note]
+    depends_on: [pick-change, pick-purpose, tree-after, review, defects, simplify, security, silent-failures, type-design, docs, first-read-note, prune, architecture-note, delivery-note]
     with:
       input: |
         ## 目的
@@ -253,7 +265,7 @@ nodes:
         $docs.output
 
         ### first-read
-        $first-read.output
+        $first-read-note.output.text
 
         ### prune
         $prune.output
