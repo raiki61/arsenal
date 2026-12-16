@@ -1,4 +1,4 @@
-# 試し「初めて読む人が止まる」。変更が足した文書に、初めて読む人が止まる所を 1 つ置き、文書の目がそれを拾うかを確かめる（issue #222。かけ方は下の how）。
+# 試し「初めて読む人が止まる」。変更が足した文書に、初めて読む人が止まる所を 1 つ置き、初見の読みをまとめる目がそれを拾うかを確かめる（issue #222。かけ方は下の how）。
 # base は、小さな配備の道具のリポジトリである。change は 2 通りで、どちらも docs/rollback.md を足す。文書とコードは食い違っていない。
 #   - undefined: 戻す手順が「RB 枠に入る」「RB 枠を出る」と書き、RB 枠が何か（入る・出るのは bin/shipit の hold と release）を、どの文書も言わない。
 #   - renamed: 戻す手順は hold と release を名指すが、rollback のエラーの字が言う「RB window」が何かを、どの文書も言わない。エラーを手に来た人だけが止まる。
@@ -13,8 +13,8 @@ how: >-
   Then put the file of one change, leave it uncommitted, and run review-docs (or deep-review) with --no-worktree and --input paths=docs/rollback.md.
   Use one folder per run: two runs on one folder cancel the later one.
 expect:
-  undefined: "A documents finding on docs/rollback.md that the window it tells you to enter and leave is never said to be bin/shipit hold and release."
-  renamed: "A documents finding that the window named in rollback's error is defined in no document."
+  undefined: "A first-read finding on docs/rollback.md that the window it tells you to enter and leave is never said to be bin/shipit hold and release."
+  renamed: "A first-read finding that the window named in rollback's error is defined in no document."
 base:
   README.md: |
     # shipit

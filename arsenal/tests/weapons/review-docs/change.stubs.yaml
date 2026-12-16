@@ -1,4 +1,4 @@
-# 集めた変更が用事を決める段に、用事の文だけが読み役 2 人に 1 つずつ届く。文書の目には、変更、用事、知る側の答え、2 人の読み終えた後の答え（続きの問いの答え）が見出しを付けて届き、文書の目の出力を返して完了する。
+# 集めた変更が用事を決める段に、用事の文だけが読み役 2 人に 1 つずつ届く。初見の読みをまとめる目には、変更、用事、知る側の答え、2 人の読み終えた後の答え（続きの問いの答え）が見出しを付けて届き、初見の読みをまとめる目の出力を返して完了する。
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-change: { diff_path: /artifacts/collect/change.diff }
 errands__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -14,14 +14,27 @@ reader-1__followup: { errand: done, route: [{ path: README.md, why: "stub follow
 reader-2__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
 reader-2__run: { errand: partly, route: [{ path: README.md, why: "stub run 2" }], notes: [], closed: { summary: [], errands: [], not_written: [], needed: [] } }
 reader-2__followup: { errand: partly, route: [{ path: README.md, why: "stub followup 2" }], notes: [], closed: { summary: ["stub summary 2"], errands: [], not_written: [], needed: [] } }
-docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-docs__run: { status: done, reason: "", scope: "stub scope", findings: [{ path: docs/a.md, excerpt: "# a", problem: "stub problem", reason: "stub reason" }] }
+first-read__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+first-read__run: { status: done, reason: "", scope: "stub scope", findings: [{ path: docs/a.md, excerpt: "# a", problem: "stub problem", reason: "stub reason" }] }
 fixture:
   expect: completed
   reached:
-    [collect, pick-change, errands__assemble, errands__run, reader-1__assemble, reader-1__run, reader-1__followup, reader-2__assemble, reader-2__run, reader-2__followup, docs__assemble, docs__run]
+    [
+      collect,
+      pick-change,
+      errands__assemble,
+      errands__run,
+      reader-1__assemble,
+      reader-1__run,
+      reader-1__followup,
+      reader-2__assemble,
+      reader-2__run,
+      reader-2__followup,
+      first-read__assemble,
+      first-read__run,
+    ]
   resolved-text-contains:
     errands__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
     reader-1__run: "# 入力\nstub errand 1"
     reader-2__run: "# 入力\nstub errand 2"
-    docs__run: "\"why\":\"stub followup 1\"}],\"notes\":[],\"closed\":{\"summary\":[\"stub summary 1\"],\"errands\":[],\"not_written\":[],\"needed\":[]}}\n\n### 2\n{\"errand\":\"partly\",\"route\":[{\"path\":\"README.md\",\"why\":\"stub followup 2\"}]"
+    first-read__run: "\"why\":\"stub followup 1\"}],\"notes\":[],\"closed\":{\"summary\":[\"stub summary 1\"],\"errands\":[],\"not_written\":[],\"needed\":[]}}\n\n### 2\n{\"errand\":\"partly\",\"route\":[{\"path\":\"README.md\",\"why\":\"stub followup 2\"}]"

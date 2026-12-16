@@ -1,4 +1,4 @@
-# パスを指定すると、変更を集める段は動かず（差し替えを置かないので、動くと、試しの作業ツリーにベースブランチが無く失敗する）、後へ渡す変更を決める段が書いた差分が、用事を決める段と文書の目に届いて完了する。
+# パスを指定すると、変更を集める段は動かず（差し替えを置かないので、動くと、試しの作業ツリーにベースブランチが無く失敗する）、後へ渡す変更を決める段が書いた差分が、用事を決める段と初見の読みをまとめる目に届いて完了する。
 # 後へ渡す変更を決める段は、実際に動かす。差分の中身は、スクリプトのテストが確かめる。ほかの差し替えは change の例と同じ。
 errands__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 errands__run:
@@ -13,13 +13,14 @@ reader-1__followup: { errand: done, route: [{ path: README.md, why: "stub follow
 reader-2__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
 reader-2__run: { errand: partly, route: [{ path: README.md, why: "stub run 2" }], notes: [], closed: { summary: [], errands: [], not_written: [], needed: [] } }
 reader-2__followup: { errand: partly, route: [{ path: README.md, why: "stub followup 2" }], notes: [], closed: { summary: ["stub summary 2"], errands: [], not_written: [], needed: [] } }
-docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-docs__run: { status: done, reason: "", scope: "stub scope", findings: [{ path: docs/a.md, excerpt: "# a", problem: "stub problem", reason: "stub reason" }] }
+first-read__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+first-read__run: { status: done, reason: "", scope: "stub scope", findings: [{ path: docs/a.md, excerpt: "# a", problem: "stub problem", reason: "stub reason" }] }
 fixture:
   expect: completed
-  reached: [pick-change, errands__assemble, errands__run, reader-1__assemble, reader-1__run, reader-1__followup, reader-2__assemble, reader-2__run, reader-2__followup, docs__assemble, docs__run]
+  reached:
+    [pick-change, errands__assemble, errands__run, reader-1__assemble, reader-1__run, reader-1__followup, reader-2__assemble, reader-2__run, reader-2__followup, first-read__assemble, first-read__run]
   inputs: { paths: ".archon/workflows/arsenal/review-docs" }
   resolved-text-contains:
     errands__run: /pick-change/change.diff"}
-    docs__run: "## 変更\n{\"diff_path\":\""
+    first-read__run: "## 変更\n{\"diff_path\":\""
 exec-code: true

@@ -1,4 +1,4 @@
-# ワークフロー「文書を初見の目で見る」。変更が足した文書と直した文書を、初めて読む人の用事を決めて、変更を知らない読み役 2 人に入口から探して読ませ、止まった所と導線（用事から目当ての文書へたどり着けるか）を、文書の受け持ちと書き方と一緒に、文書の目の指摘として返す。読むだけで、対象のリポジトリを書き換えない。
+# ワークフロー「文書を初見の目で見る」。変更が足した文書と直した文書を、初めて読む人の用事を決めて、変更を知らない読み役 2 人に入口から探して読ませ、止まった所と導線（用事から目当ての文書へたどり着けるか）を、目の指摘として返す。文書の受け持ちと書き方は見ない（変更のレビュー deep-review の文書の目が見る）。読むだけで、対象のリポジトリを書き換えない。
 # 入力は作業ツリーの変更か指定したパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
 # 変更が無い対象（main に入った文書）は、パス（paths）を指定してかける。入口の作りと訳は、pick-change の頭のコメントにある。
 # どの役も読むツールまでしか持たないので、作業ツリーが変わらないかの確かめは置かない。
@@ -8,14 +8,15 @@
 #   - 用事を人に聞く事。変更のレビューの中でも人に聞かずに動かすため、用事は変更を読んだ AI が決める（訳は、ステップ step-errands の頭）。
 #   - 一般の知識で答えると外れる問い。問いの元は前の周の申告で、周を回さないので候補が無い。
 #   - 読み役が使ったツールの記録を見る事。記録は後の段に渡らないので、開いた順は報告から読む（塞げない物は、ステップ step-first-read の頭）。
-# 変更を深くレビューするワークフロー（deep-review）の文書の目も、同じ 4 つの段（用事、読み役 2 人、文書の目）を、ステップを取り込んで並べる。
-#   - 訳: deep-review の文書の目を、このワークフローの workflow: の段にすると、fan_out の無い workflow: の段を、実行の再生が見せられない（方式設計書の「決めていない事項」）。変更のレビューの目は、ステップを直に並べる形でそろえてある（deep-review の頭のコメント）。
+# 変更を深くレビューするワークフロー（deep-review）も、同じ 4 つの段（用事、読み役 2 人、初見の読みをまとめる目）を、ステップを取り込んで並べる。
+#   - 訳: deep-review の初見の段を、このワークフローの workflow: の段にすると、fan_out の無い workflow: の段を、実行の再生が見せられない（方式設計書の「決めていない事項」）。変更のレビューの目は、ステップを直に並べる形でそろえてある（deep-review の頭のコメント）。
 #   - 引き換え: 段のつなぎ方（どのステップに何を渡すか）が、ここと deep-review の 2 か所にある。片方を直したら、もう片方も直す。実行の再生が fan_out の無い workflow: の段を見せられるようになったら、deep-review から、このワークフローを呼ぶ形に替えるかを決め直す。
 name: review-docs
 description: >-
   Reviews the documents a change adds or edits as a reader new to them would meet them:
   picks two errands such readers would come with, has a separate reader per errand, who never sees the change, find and read the documents from the repository's entry,
-  and turns where they stopped, what they filled in and whether they found their way into findings, together with how the documents are split and written.
+  and turns where they stopped, what they filled in and whether they found their way into findings.
+  It does not look at how the documents are split and written; deep-review does.
   It can also take given files or folders in place of a change, reading what already exists as if it were added.
   Use it when asked to check with arsenal whether documents work for a first-time reader and whether readers can find them (for example 「arsenal で、この文書を初見の目で見て」), or when review-docs is named.
 
@@ -29,7 +30,7 @@ inputs:
     # 既定の空は、パスの指定が無い（作業ツリーの変更を見る）ことを言う。
     default: ""
     description: "Paths to look at as if added whole, separated by spaces, relative to the repository root. Empty to look at the change on the current branch."
-returns: docs
+returns: first-read
 nodes:
   - id: collect
     # パスの指定があれば動かさない。変更の無いブランチで指定したときに、変更が無いと言って失敗しないため。
@@ -65,8 +66,8 @@ nodes:
     depends_on: [errands]
     with: { input: $errands.output.second }
 
-  - id: docs
-    include: step-docs
+  - id: first-read
+    include: step-first-read-reports
     depends_on: [pick-change, errands, reader-1, reader-2]
     with:
       input: |

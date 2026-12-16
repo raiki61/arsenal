@@ -24,7 +24,7 @@
 name: deep-review
 description: >-
   Reviews the change on the current branch with several lenses in parallel
-  (the repository's own rules, defects, simplification, security, silent failures, type design, documents with readers new to them, removal of whole parts the purpose does not need,
+  (the repository's own rules, defects, simplification, security, silent failures, type design, documents, documents as readers new to them meet them, removal of whole parts the purpose does not need,
   and, only when the change makes such a decision, architecture and how changes are checked and shipped)
   and groups the findings by root cause, dropping the findings shown to be wrong.
   It can also take given files or folders in place of a change, reading what already exists as if it were added.
@@ -110,7 +110,12 @@ nodes:
     include: step-type-design
     depends_on: [pick-change, tree-before]
     with: { input: $pick-change.output }
-  # 文書の目は、用事を決める段と、用事だけを渡した読み役 2 人の報告を受け取る。段のつなぎ方は、文書を初見の目で見るワークフロー（review-docs）と同じにする（2 か所に置く訳は、その定義の頭）。
+  - id: docs
+    include: step-docs
+    depends_on: [pick-change, tree-before]
+    with: { input: $pick-change.output }
+  # 初見の読みをまとめる目は、用事を決める段と、用事だけを渡した読み役 2 人の報告を受け取る。文書の目とは分ける（訳は、ステップ step-first-read-reports の頭）。
+  # 段のつなぎ方は、文書を初見の目で見るワークフロー（review-docs）と同じにする（2 か所に置く訳は、その定義の頭）。
   - id: errands
     include: step-errands
     depends_on: [pick-change, tree-before]
@@ -123,9 +128,9 @@ nodes:
     include: step-first-read
     depends_on: [errands]
     with: { input: $errands.output.second }
-  - id: docs
-    include: step-docs
-    depends_on: [pick-change, tree-before, errands, reader-1, reader-2]
+  - id: first-read
+    include: step-first-read-reports
+    depends_on: [pick-change, errands, reader-1, reader-2]
     with:
       input: |
         ## 変更
@@ -208,14 +213,14 @@ nodes:
     script: tree-state
     runtime: bun
     # 用事と読み役の段も待つ。読み役が落ちたとき、文書の目が飛ばされたまま、判定へ進まないため。
-    depends_on: [review, defects, simplify, security, silent-failures, type-design, errands, reader-1, reader-2, docs, prune, architecture, delivery]
+    depends_on: [review, defects, simplify, security, silent-failures, type-design, docs, errands, reader-1, reader-2, first-read, prune, architecture, delivery]
     trigger_rule: none_failed_min_one_success
     with: { before: $tree-before.output.state }
     output_format: { type: object, properties: { state: { type: string } }, required: [state] }
 
   - id: judge
     include: step-judge
-    depends_on: [pick-change, pick-purpose, tree-after, review, defects, simplify, security, silent-failures, type-design, docs, prune, architecture-note, delivery-note]
+    depends_on: [pick-change, pick-purpose, tree-after, review, defects, simplify, security, silent-failures, type-design, docs, first-read, prune, architecture-note, delivery-note]
     with:
       input: |
         ## 目的
@@ -246,6 +251,9 @@ nodes:
 
         ### docs
         $docs.output
+
+        ### first-read
+        $first-read.output
 
         ### prune
         $prune.output
