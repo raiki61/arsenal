@@ -39,9 +39,9 @@ description: >-
   Run it with --no-worktree, so that the fixes land in the working tree you are on, and pass the command that runs your repository's checks with --input gate='<command>'.
   Ask the user for that command when the repository's own documents do not say it; do not guess it.
   Pass light checks that finish in a few minutes (lint, type checks, fast unit tests that touch what changed), since they run every round; leave the full CI suite to the CI that runs after the pull request.
-  The change runs from where the current branch forked off the base branch (the remote's default branch) to the working tree.
-  When the current branch sits on another branch not yet merged, pass that branch with --input base=<branch> to leave its changes out
-  (with --no-worktree; a run in a worktree takes --base <branch> instead).
+  The change runs from where the current branch forked off the base branch to the working tree.
+  When the current branch sits on another branch not yet merged, pass that branch with --input base=<branch> to leave its changes out (in a run with --no-worktree or --from <branch> alike).
+  It is read only as a branch, on origin first and then locally; a name that is not such a branch fails the run, and so does passing it together with paths.
   To simplify what already exists instead of a change (documents or code already merged), pass --input paths="<path> <path> ..."
   (relative to the repository root): each round, the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
   Later rounds re-read only those files: a fix made outside them is checked by your repository's checks but not looked at again.
@@ -56,9 +56,9 @@ inputs:
     default: ""
     description: "Paths to simplify as if added whole, separated by spaces, relative to the repository root. Empty to simplify the change on the current branch."
   base:
-    # 既定の空は、Archon のベースブランチと比べることを言う。--no-worktree のときだけ要る訳は、collect の頭のコメントにある。
+    # 既定の空は、Archon のベースブランチと比べることを言う。Archon の --base でなく入力で替える訳は、方式設計書の「動かす場所」にある。
     default: ""
-    description: "Branch to take the change against in place of the base branch, for a run with --no-worktree (a run in a worktree takes --base instead). Empty to use the base branch."
+    description: "Branch to take the change against in place of the base branch. Empty to use the base branch."
   gate:
     required: true
     description: "Shell command that runs the target repository's own light checks (lint, type checks, fast unit tests; minutes, not the full CI suite), run from the repository root after each round, such as 'bun run check'."
@@ -106,7 +106,7 @@ nodes:
           runtime: bun
           depends_on: [collect]
           trigger_rule: all_done
-          with: { paths: $INPUTS.paths, change: { from: $collect.output.diff_path, if_skipped: "" } }
+          with: { paths: $INPUTS.paths, base: $INPUTS.base, change: { from: $collect.output.diff_path, if_skipped: "" } }
           output_format: *diff
         - id: fix
           include: step-simplify-fix

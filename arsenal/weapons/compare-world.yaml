@@ -110,9 +110,9 @@ description: >-
   the pairs left out as the work of a different part, the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons.
   When the purpose document and the change write no reason for their way of thinking, the axes are returned unjudged.
   Run it with --no-worktree or --from <branch>.
-  The change runs from where the current branch forked off the base branch (the remote's default branch) to the working tree.
-  When the current branch sits on another branch not yet merged, pass that branch with --input base=<branch> to leave its changes out
-  (with --no-worktree; a run in a worktree takes --base <branch> instead).
+  The change runs from where the current branch forked off the base branch to the working tree.
+  When the current branch sits on another branch not yet merged, pass that branch with --input base=<branch> to leave its changes out (in a run with --no-worktree or --from <branch> alike).
+  It is read only as a branch, on origin first and then locally; a name that is not such a branch fails the run, and so does passing it together with paths.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
   To compare what already exists instead of a change (documents or a mechanism already merged), pass --input paths="<path> <path> ..."
@@ -126,9 +126,9 @@ inputs:
     default: ""
     description: "Paths to compare as if added whole, separated by spaces, relative to the repository root. Empty to compare the change on the current branch."
   base:
-    # 既定の空は、Archon のベースブランチと比べることを言う。--no-worktree のときだけ要る訳は、collect の頭のコメントにある。
+    # 既定の空は、Archon のベースブランチと比べることを言う。Archon の --base でなく入力で替える訳は、方式設計書の「動かす場所」にある。
     default: ""
-    description: "Branch to take the change against in place of the base branch, for a run with --no-worktree (a run in a worktree takes --base instead). Empty to use the base branch."
+    description: "Branch to take the change against in place of the base branch. Empty to use the base branch."
   purpose:
     default: ""
     description: "Absolute path of a document that states the purpose of the change, such as the pull request description or the plan. Empty when there is none."
@@ -156,7 +156,7 @@ nodes:
     runtime: bun
     depends_on: [collect]
     trigger_rule: all_done
-    with: { paths: $INPUTS.paths, change: { from: $collect.output.diff_path, if_skipped: "" } }
+    with: { paths: $INPUTS.paths, base: $INPUTS.base, change: { from: $collect.output.diff_path, if_skipped: "" } }
     output_format: *diff
 
   # 目的の文書を決める。変更の目的は対象の文書からは読めないので、渡された物だけを見る（fallback は空）。渡された文書が読めなければ、AI を呼ぶ前に失敗する。

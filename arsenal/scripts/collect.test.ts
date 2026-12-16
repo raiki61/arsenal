@@ -101,29 +101,57 @@ test("リモートのベースブランチがあれば、手元の古いベー�
   expect(text).not.toContain("from others");
 });
 
-test("比べる先の枝を渡すと、Archon のベースブランチの代わりにその枝と比べ、その枝にしか無い変更は入らない", () => {
-  // main → feature → work と枝を重ね、feature はまだ main に入っていない。
+test("比べる先のブランチを渡すと、Archon のベースブランチの代わりにそのブランチと比べ、そのブランチにしか無い変更は入らない", () => {
+  // beforeEach の work から feature を切り、その上に mine を切る。変更は mine にあり、feature は main に入っていない。
   git("checkout", "-qb", "feature");
   write("feature.txt", "from others\n");
   git("add", "-A");
   git("commit", "-qm", "feature");
   git("checkout", "-qb", "mine");
   write("mine.txt", "mine\n");
-  const text = diff(repo, "feature");
+  // Archon のベースブランチが無くても、渡したブランチだけで集める。
+  const r = collect(repo, "", "feature");
+  expect(r.code).toBe(0);
+  const text = readFileSync(join(work, "collect", "change.diff"), "utf8");
   expect(text).toContain("+mine");
   expect(text).not.toContain("from others");
-  expect(text).toContain("where the current branch forked off feature");
+  expect(text).toContain("where the current branch forked off refs/heads/feature");
   // 渡さないと、Archon のベースブランチ（main）と比べ、feature の変更も入る。
   expect(diff()).toContain("+from others");
 });
 
-test("渡した比べる先の枝が無いと、枝の名前を挙げて失敗し、何も返さない", () => {
-  write("new.md", "new line\n");
-  const r = collect(repo, "main", "no-such");
+test("渡したブランチは、リモート origin にあればそちらと比べ、同じ名前のタグには読み替えない", () => {
+  git("checkout", "-qb", "feature");
+  write("feature.txt", "pushed\n");
+  git("add", "-A");
+  git("commit", "-qm", "feature");
+  git("update-ref", "refs/remotes/origin/feature", "HEAD");
+  write("feature.txt", "pushed\nlocal only\n");
+  git("commit", "-qam", "local");
+  git("tag", "release", "main");
+  git("checkout", "-qb", "mine");
+  write("mine.txt", "mine\n");
+  const text = diff(repo, "feature");
+  expect(text).toContain("forked off refs/remotes/origin/feature");
+  expect(text).toContain("+local only");
+  const r = collect(repo, "main", "release");
   expect(r.code).not.toBe(0);
-  expect(r.stdout).toBe("");
-  expect(r.stderr).toContain("collect: the base branch no-such is found neither as origin/no-such nor in the repository.");
+  expect(r.stderr).toContain("collect: the given base release is a branch neither on origin nor in the repository.");
 });
+
+for (const [given, says] of [
+  ["no-such", "collect: the given base no-such is a branch neither on origin nor in the repository."],
+  ["HEAD", 'collect: the given base "HEAD" is not a branch name.'],
+  [" ", 'collect: the given base " " is not a branch name.'],
+]) {
+  test(`渡したブランチ「${given}」が無いかブランチの名前でないと、Archon のベースブランチに戻らずに、名前を挙げて失敗し、何も返さない`, () => {
+    write("new.md", "new line\n");
+    const r = collect(repo, "main", given);
+    expect(r.code).not.toBe(0);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toContain(says);
+  });
+}
 
 test("下のフォルダから呼んでも、ほかのフォルダの追跡していないファイルが入る", () => {
   mkdirSync(join(repo, "sub"));

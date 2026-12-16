@@ -27,8 +27,11 @@ afterEach(() => {
   rmSync(work, { recursive: true });
 });
 
-function run(paths: string, change = "", cwd = repo) {
-  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "pick-change.ts")], { cwd, env: { ...env(), INPUTS_PATHS: paths, INPUTS_CHANGE: change, ARTIFACTS_DIR: work } });
+function run(paths: string, change = "", cwd = repo, base = "") {
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "pick-change.ts")], {
+    cwd,
+    env: { ...env(), INPUTS_PATHS: paths, INPUTS_CHANGE: change, INPUTS_BASE: base, ARTIFACTS_DIR: work },
+  });
   return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
 }
 
@@ -50,6 +53,14 @@ test("パスが空白だけなら、呼ぶ側の条件と食い違うので、�
   expect(r.code).not.toBe(0);
   expect(r.stdout).toBe("");
   expect(r.stderr).toContain("pick-change: the paths are only blanks.");
+});
+
+test("パスの指定と比べる先のブランチを両方渡すと、比べる先が効かないので、失敗する", () => {
+  write("docs/new.md", "line\n");
+  const r = run("docs", "", repo, "feature/y");
+  expect(r.code).not.toBe(0);
+  expect(r.stdout).toBe("");
+  expect(r.stderr).toContain("pick-change: both paths and a base were given.");
 });
 
 test("指定したフォルダとファイルの、追跡している物と追跡していない新しい物が、丸ごと足した差分になる。指定の外と、無視される物と、作業ツリーから消した物は入らない。重なった指定でも 1 回だけ入る。下のフォルダから呼んでも、パスは根から読む", () => {
