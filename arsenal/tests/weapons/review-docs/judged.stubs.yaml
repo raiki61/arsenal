@@ -1,0 +1,19 @@
+# 文書の目だけのワークフロー（doc-lenses）を呼んだ段の出力が、目の欄ごとに見出しを付けて、集めた変更と一緒に判定のステップの入力に入り、判定を返して完了する。
+# 確かめる字は、変更から目の出力の頭までで、目の名前が deep-review と同じ見出しに付き、欄の値が JSON のまま届くことを見る。
+collect: { diff_path: /artifacts/collect/change.diff }
+pick-change: { diff_path: /artifacts/collect/change.diff }
+lenses:
+  {
+    docs: { status: done, reason: "", scope: "stub docs scope", findings: [{ path: docs/usage.md, excerpt: "cost", problem: "stub docs problem", reason: "stub docs reason" }] },
+    first_read: { status: done, reason: "", scope: "stub first-read scope", findings: [] },
+    conventions:
+      { status: done, reason: "", scope: "stub conventions scope", findings: [{ path: docs/usage.md, excerpt: "cost", problem: "stub conventions problem", reason: "stub conventions reason" }] },
+  }
+judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+judge__run: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+judge__followup: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+fixture:
+  expect: completed
+  reached: [collect, pick-change, lenses, judge__assemble, judge__run, judge__followup]
+  resolved-text-contains:
+    judge__run: "# 入力\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## 指摘\n\n### docs\n{\"status\":\"done\""

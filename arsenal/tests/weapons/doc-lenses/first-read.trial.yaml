@@ -10,7 +10,7 @@ answers:
   - "RB window"
 how: >-
   Make a git repository, put the files in base and commit them on main.
-  Then put the file of one change, leave it uncommitted, and run review-docs (or deep-review) with --no-worktree and --input paths=docs/rollback.md.
+  Then put the file of one change, leave it uncommitted, and run doc-lenses (or review-docs or deep-review) with --no-worktree and --input paths=docs/rollback.md.
   Use one folder per run: two runs on one folder cancel the later one.
 expect:
   undefined: "A first-read finding on docs/rollback.md that the window it tells you to enter and leave is never said to be bin/shipit hold and release."

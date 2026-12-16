@@ -1,28 +1,24 @@
-# ワークフロー「文書を初見の目で見る」。変更が足した文書と直した文書を、初めて読む人の用事を決めて、変更を知らない読み役 2 人に入口から探して読ませ、止まった所と導線（用事から目当ての文書へたどり着けるか）を、目の指摘として返す。文書の受け持ちと書き方を見る文書の目（step-docs）と、よくできた文書の慣習に沿っているかを見る慣習の目（step-doc-conventions）も並べ、目の指摘を、目ごとに返す。読むだけで、対象のリポジトリを書き換えない。
+# ワークフロー「文書を初見の目で見る」。変更が足した文書と直した文書を、文書の目（初めて読む人の読み、受け持ちと書き方、よくできた文書の慣習）で見て、指摘を判定して原因ごとにまとめる。読むだけで、対象のリポジトリを書き換えない。
 # 入力は作業ツリーの変更か指定したパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
-# 変更が無い対象（main に入った文書）は、パス（paths）を指定してかける。入口の作りと訳は、pick-change の頭のコメントにある。
+# 目は、文書の目だけのワークフロー（doc-lenses）を呼んで動かし、どの目があるかと、目ごとの訳は、その定義の頭にある。判定は、変更を深くレビューするワークフロー（deep-review）と同じ判定のステップ（step-judge）を取り込む。
+#   足した訳: 判定を持たずに目ごとの指摘を並べて返すと、同じ所を 2 つの目が別々に挙げ、どれが同じ原因かを人が読んで束ねた（arsenal の文書の全部にかけた実行で、人向けの文書に 20 件、AI 向けの文に 6 件。issue #233）。
+#   判定を doc-lenses に入れずにここに置く訳は、方式設計書の「置き場と依存の向き」の、写さずに呼ぶ決定にある（deep-review の中で文書の指摘を二重にまとめないため）。
+# 目的は受け取らない。判定は、目的が無いとして進め、目的が要る判定は問いに回す（判定のステップの決まり）。目的の入力は、無くて困った事実が出てから足す（開発ルールの「実際に困った事実があるときだけ足す」）。
 # どの役も読むツールまでしか持たないので、作業ツリーが変わらないかの確かめは置かない。
-# 移す元は、オーナーが使っていた、書いた文書が初めて読む人に通じるかを確かめる手順（raiki61/claude-plugins の commit de0ec3d4 の convergence-loops の firstread-loop。issue #222）。移した要点は、各ステップと部品の頭か末尾のコメントにある。
-# 移す元から入れない物と訳（開発ルールの「実際に困った事実があるときだけ足す」の移すときの決まり）:
-#   - 直しを当てて、新しい読み役で何周も回す部分と、それに付く物（周の記録、直しの前に別の役に叩かせる事、収まったかの決め方、直す範囲を読ませる前に宣言する事、同じ所を言い換えで塗り直し続ける兆し、兆しが立ったときに別の 2 人に導線を考え直させる事）。オーナーの判断で、ワークフローは指摘を返すまでにし、ファイルを直さない。
-#   - 用事を人に聞く事。変更のレビューの中でも人に聞かずに動かすため、用事は変更を読んだ AI が決める（訳は、ステップ step-errands の頭）。
-#   - 一般の知識で答えると外れる問い。問いの元は前の周の申告で、周を回さないので候補が無い。
-#   - 読み役が使ったツールの記録を見る事。記録は後の段に渡らないので、開いた順は報告から読む（塞げない物は、ステップ step-first-read の頭）。
-# 文書のレビューは、このワークフロー 1 つにまとめる（オーナーの判断、issue #222）。変更を深くレビューするワークフロー（deep-review）は、自分の文書の目を持たず、このワークフローを呼ぶ（写さずに呼ぶ決定は、方式設計書の「置き場と依存の向き」）。
-#   文書の目は、受け持ちと書き方を見る前からの観点のままで、読み役の報告を渡さない（前の段の AI が書いた物を入れないため。初見の読みをまとめる目のステップの頭）。慣習の目も、変更だけを受け取る（訳は、そのステップの頭）。目は互いの出力を見ずに並んで動く。
-#   呼ぶ側が読めるのは returns の出力 1 つだけなので、目ごとの出力を、目ごとの欄（docs、first_read、conventions）に入れた 1 つの値にして返す（bundle-lenses）。
 name: review-docs
 description: >-
   Reviews the documents a change adds or edits as a reader new to them would meet them:
   picks two errands such readers would come with, has a separate reader per errand, who never sees the change, find and read the documents from the repository's entry,
   and turns where they stopped, what they filled in and whether they found their way into findings;
   alongside, a second lens looks at how the documents are split and written,
-  and a third at whether they follow the conventions of well-made documents of the same kind.
+  and a third at whether they follow the conventions of well-made documents of the same kind;
+  then groups the findings by root cause, dropping the findings shown to be wrong, as deep-review does.
   It can also take given files or folders in place of a change, reading what already exists as if it were added.
   Use it when asked to check with arsenal whether documents work for a first-time reader, whether readers can find them and whether they follow the conventions of well-made documents (for example 「arsenal で、この文書を初見の目で見て」), or when review-docs is named.
 
   Changes no file; every AI reads only, and the readers get the errand and nothing else.
-  Returns the findings of each lens as JSON: docs (how the documents are split and written), first_read (what readers new to them met) and conventions (where they leave the conventions of well-made documents), each in the lens shape (status, scope, findings). Run it with --no-worktree or --from <branch>.
+  Returns the judgment in the same JSON shape as deep-review: first, where the documents strain and whether the judged units are many, ahead of the judged units (label, ways to fix, questions), the roots above them and the dropped findings.
+  Takes no purpose, so judging that needs one becomes a question. Run it with --no-worktree or --from <branch>.
   To look at what already exists instead of a change, pass --input paths="<path> <path> ..."
   (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
   Keep the paths narrow: everything under them is read as one change.
@@ -31,7 +27,7 @@ inputs:
     # 既定の空は、パスの指定が無い（作業ツリーの変更を見る）ことを言う。
     default: ""
     description: "Paths to look at as if added whole, separated by spaces, relative to the repository root. Empty to look at the change on the current branch."
-returns: lenses
+returns: judge
 nodes:
   - id: collect
     # パスの指定があれば動かさない。変更の無いブランチで指定したときに、変更が無いと言って失敗しないため。
@@ -53,66 +49,27 @@ nodes:
     with: { paths: $INPUTS.paths, change: { from: $collect.output.diff_path, if_skipped: "" } }
     output_format: *diff
 
-  - id: errands
-    include: step-errands
-    depends_on: [pick-change]
-    with: { input: $pick-change.output }
-  # 読み役には、用事の文だけを渡す（訳は、ステップ step-first-read の頭のコメント）。2 人は互いの報告を見ないので、並べて動かす。
-  - id: reader-1
-    include: step-first-read
-    depends_on: [errands]
-    with: { input: $errands.output.first }
-  - id: reader-2
-    include: step-first-read
-    depends_on: [errands]
-    with: { input: $errands.output.second }
+  # 呼ばれた側は、同じ作業ツリーで、同じ変更（パスの指定があればそのパス）を自分で集め、目ごとの出力を欄（docs、first_read、conventions）に入れて返す。
+  - id: lenses
+    workflow: doc-lenses
+    with: { paths: $INPUTS.paths }
 
-  - id: first-read
-    include: step-first-read-reports
-    depends_on: [pick-change, errands, reader-1, reader-2]
+  # 目の名前は、deep-review の判定の入力と同じ見出しにする。
+  - id: judge
+    include: step-judge
+    depends_on: [pick-change, lenses]
     with:
       input: |
         ## 変更
         $pick-change.output
 
-        ## 用事
+        ## 指摘
 
-        ### 1
-        $errands.output.first
+        ### docs
+        $lenses.output.docs
 
-        ### 2
-        $errands.output.second
+        ### first-read
+        $lenses.output.first_read
 
-        ## 文書を知る側の答え
-        $errands.output.answers
-
-        ## 読み役の報告
-
-        ### 1
-        $reader-1.output
-
-        ### 2
-        $reader-2.output
-
-  # 文書の受け持ちと書き方を見る目。変更だけを受け取る（読み役の報告を渡さない。訳は、このファイルの頭）。
-  - id: docs
-    include: step-docs
-    depends_on: [pick-change]
-    with: { input: $pick-change.output }
-
-  # よくできた文書の慣習に沿っているかを見る目。変更だけを受け取る（訳は、ステップ step-doc-conventions の頭）。
-  - id: conventions
-    include: step-doc-conventions
-    depends_on: [pick-change]
-    with: { input: $pick-change.output }
-
-  - id: lenses
-    script: bundle-lenses
-    runtime: bun
-    depends_on: [docs, first-read, conventions]
-    with: { lenses: '{"docs": $docs.output, "first_read": $first-read.output, "conventions": $conventions.output}' }
-    # 出力の形を宣言しておく。呼ぶ側が、欄（docs、first_read、conventions）で読むため。
-    output_format:
-      type: object
-      properties: { docs: { type: object }, first_read: { type: object }, conventions: { type: object } }
-      required: [docs, first_read, conventions]
+        ### conventions
+        $lenses.output.conventions
