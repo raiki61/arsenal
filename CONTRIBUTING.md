@@ -1,7 +1,5 @@
 # arsenal の足し方の手引き
 
-arsenal にワークフロー、ステップ、部品を足すか直す人が読む文書である。使い方は、[README](README.md) と [使い方の手引き](docs/usage.md) にある。
-
 ## 足し方
 
 ![ワークフローの組み立て。ワークフローはステップを取り込み、スクリプトを呼ぶ。ステップは部品を並べて AI に渡す。フィクスチャは、AI を呼ばずに配線を確かめる](docs/building-blocks.svg)
@@ -17,16 +15,16 @@ arsenal にワークフロー、ステップ、部品を足すか直す人が読
 3. ワークフローを足す: `arsenal/weapons/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ（[組み立ての仕様の 5 章](docs/specs/prompt-assembly.md#5-ワークフローからの使い方)）。AI を呼ばない処理は `arsenal/scripts/<名前>.ts` に書き、テストを隣に置く。
 4. ワークフローのフィクスチャを、`arsenal/tests/weapons/<名前>/` に置く（[組み立ての仕様の 6 章](docs/specs/prompt-assembly.md#6-テスト項目)）。
 
-流れの図（`docs/flows/`）と、会話からの入口のスキル（`skills/<名前>/SKILL.md`）は、`bun run --cwd dev fix` が作るので、手で書かない（[流れの図](docs/flows/README.md)）。新しいファイルを `git add` してから、次の 2 つを通す（arsenal の検査は git が管理するファイルだけを見る。どちらも AI は呼ばない）。
+流れの図（`docs/flows/`）と、会話からの入口のスキル（`skills/<名前>/SKILL.md`）は、`bun run --cwd dev fix` が作るので、手で書かない（[流れの図](docs/flows/README.md)）。
+
+書く場所と書き方が決まりに無いときは、[方式設計書の「設計の考え方」](docs/design.md#3-設計の考え方)で決める。決められないときは、近い所に置かずに止める。
+
+## 通す検査
+
+新しいファイルを `git add` してから、[開発ルール](docs/rules.md)の冒頭の検査（`check` と、部品を足すか直したときの `read-alone`）と、次の `workflow-test` を通す（arsenal の検査は git が管理するファイルだけを見る。`workflow-test` は AI を呼ばない）。
 
 ```sh
-bun run --cwd dev check
 bun run --cwd dev workflow-test  # Archon が要る
 ```
 
-- `workflow-test` には Archon が要る（入れ方は、[使い方の手引きの「Archon」](docs/usage.md#archon)）。
-- 部品（`arsenal/prompts/`）を足すか直したら、PR を出す前に、ワークフロー `read-alone` もかける（打ち方は、[開発ルール](docs/rules.md)の冒頭）。
-- `check` が落ちたら: 整形の違いだけなら `bun run --cwd dev fix` で直る。arsenal の検査は `error[<検査の名前>]` の行と `直し方:` の文を出すので、それに従う。
 - `workflow-test` が落ちたら: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` なら、部品か入力がノードに届いていない（ステップの `with:` か、ワークフローの `with:` の配線を見る）。`failed to load` なら、無いステップ、スクリプト、`returns:` の id を指している。
-
-書く場所と書き方が決まりに無いときは、[開発ルール](docs/rules.md)の冒頭と [4.7](docs/rules.md#47-置き場の無い物は近い所に置かない) に従う。

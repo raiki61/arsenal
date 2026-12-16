@@ -1,10 +1,6 @@
 # arsenal の使い方の手引き
 
-arsenal を使う人が、入れた後に引く文書である。何をする物か、入れ方、最初の頼み方は、[README](../README.md) にある。
-
 ## 必要なもの
-
-要る物の一覧は、[README の「入れる」](../README.md#入れる)にある。ここには、Archon、Claude の認証、ブラウザの入れ方と確かめ方の細部を書く。
 
 ### Archon
 
@@ -14,7 +10,7 @@ Archon（ワークフロー実行ツール）は、次の 1 行で入れる。�
 bun "<arsenal>/engine/launch/install-archon.ts"
 ```
 
-- `<arsenal>` は arsenal の場所である（clone して使うなら、clone の根）。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/raiki61/arsenal/<commit の先頭 12 桁>/` に入る。探さなくても、Archon が無いか版が違えば、起動がパスを埋めたこの 1 行を出す。
+- `<arsenal>` は arsenal の場所である（clone して使うなら、clone の根）。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/raiki61/arsenal/<commit の先頭 12 桁>/` に入る（`ls ~/.claude/plugins/cache/raiki61/arsenal/` で見られる）。探さなくても、Archon が無いか版が違えば、起動がパスを埋めたこの 1 行を出す。
 - 入れられる OS と CPU、失敗したときの動きは、[起動スクリプトの仕様の 6 章](specs/launch.md#6-版の確認)にある。
 - AI を呼ぶ所まで確かめたのは、Linux の arm64 だけである。macOS と Windows は、CI がフィクスチャ（AI を呼ばない）まで確かめている（[起動スクリプトの仕様の 9 章](specs/launch.md#9-決めていない事項)）。
 
@@ -22,13 +18,12 @@ bun "<arsenal>/engine/launch/install-archon.ts"
 
 arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワークフローの中の AI は、Claude Code だけに対応する。
 
-- 環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、会話から打つコマンドに届かない。普通のログイン（`claude` でログインした状態）で会話から届くかは、確かめていない。
+- 環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、会話から打つコマンドに届かない（`.bashrc` での `export` も同じ）。普通のログイン（`claude` でログインした状態）で会話から届くかは、確かめていない。
 - 会話から認証を届ける仕組みの例に、[launch-auth@raiki61](https://github.com/raiki61/claude-plugins/tree/main/launch-auth) がある（`claude plugin install launch-auth@raiki61`。ほかの仕組みでもよい）。無ければ、端末で `CLAUDE_CODE_OAUTH_TOKEN` を置いて、「[会話を使わずに動かす](#会話を使わずに動かす)」で動かす（端末から打つ起動スクリプトには届く。検証 12）。
 - どの形なら届くかは、[起動スクリプトの仕様の 5 章](specs/launch.md#5-認証)にある。
 
-### pr-review-toolkit と、ブラウザ
+### ブラウザ
 
-- pr-review-toolkit は、`deep-review` の目の一部が使う。入れ方は[README の「入れる」](../README.md#入れる)の手順 2。入っていないと、ワークフローが失敗する。
 - Chrome 系のブラウザは、`design-review` が画面を撮るのに使う。`arsenal/scripts/cdp.ts` の `BROWSERS` に挙げた名前のどれかを `PATH` に置く。無いと、`cdp: no Chrome-family browser` で失敗する。
 
 ## 使うときに知っておく事
@@ -44,7 +39,7 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 - 読むだけでない所（守られない物、外へ出る物の一覧と訳は、[方式設計書の 8.2](design.md#82-書き込みとコマンドの守り) と、`design-review`、`compare-world`、`compare-world` が呼ぶ `map-field` の各定義〔[`arsenal/weapons/design-review.yaml`](../arsenal/weapons/design-review.yaml)、[`arsenal/weapons/compare-world.yaml`](../arsenal/weapons/compare-world.yaml)、[`arsenal/weapons/map-field.yaml`](../arsenal/weapons/map-field.yaml)〕の頭）:
   - `deep-review` のセキュリティの目は、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく。
   - `design-review` では、UX の役が書いた操作（押す、キーを送るなど）が、渡したページの上で実際に動く。ページの通信は止めないので、押すとデータが変わるページは渡さない。信用できないページは、中の字が AI を操り、手元のファイルを読ませてページから外へ送らせうるので、渡すかは使う人が決める。
-  - `compare-world` は、外のサービスに問い合わせる。リポジトリと差分は渡さないが、変更が作る仕組みを言い直した一般の問題と、その問題がどの分野の話かを言う 1 文（分野ごとに地図を作るワークフロー `map-field` に渡り、`map-field` の Web 検索の語に入る）と、対象の依存の名前と版は届く。公開していないリポジトリにかけるかは、使う人が決める。
+  - `compare-world` は、外のサービスに問い合わせる。届く物は、定義の頭にある。公開していないリポジトリにかけるかは、使う人が決める。
 
 ## arsenal の版を上げる
 
@@ -52,7 +47,7 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 
 ## 会話を使わずに動かす
 
-端末から起動スクリプトを直に打つ（`archon` は直には打たない）。`<arsenal>` は arsenal の場所である（「[必要なもの](#必要なもの)」の Archon）。初めて使う前に 1 回だけ、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）を入れる。会話の AI がこれを打ったことがあれば、済んでいる（会話も端末も、同じ起動スクリプトを通して、同じ Archon のホームを使う）。
+端末から起動スクリプトを直に打つ（`archon` は直には打たない）。`<arsenal>` は arsenal の場所である（「[必要なもの](#必要なもの)」の Archon）。初めて使う前に 1 回だけ、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）を入れる。会話の AI がこれを打ったことがあれば、済んでいる（どの写しの起動スクリプトも、同じ Archon のホーム〔`~/.arsenal/archon-home/`〕を使う）。
 
 ```sh
 bun <arsenal>/engine/launch/arsenal.ts provider add claude
@@ -86,7 +81,8 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 終わった実行（会話から動かした物も）を、流れの図の上で再生する 1 枚の HTML にする。プラグインで入れただけでも動く。実行 ID は、起動の出力にある。
 
 ```sh
-bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.tmp && mv replay.tmp replay.html
+mkdir -p ~/.arsenal/replays
+bun <arsenal>/engine/replay/replay.ts <実行 ID> > ~/.arsenal/replays/replay.tmp && mv ~/.arsenal/replays/replay.tmp ~/.arsenal/replays/<実行 ID>.html
 ```
 
 - ワークフローを動かした会話からは、「さっきの実行の再生を見せて」と頼めばよい。`~/.arsenal/replays/` に書き出して、場所を返す。
