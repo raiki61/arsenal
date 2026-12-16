@@ -6,28 +6,30 @@ Claude Code の会話で「arsenal で、〜して」と頼むと、決まった
 
 貯まる物の芯は、AI に何に目を向けさせるかを書いた観点で、`arsenal/prompts/core/` に置く。動かすモデルと道具に合わせる文は `arsenal/prompts/adapters/` に分けてあり、モデルや道具を替えたら書き直す側である。
 
-![実行の再生の画面。deep-review を、arsenal 自身の変更に動かした実行を、後から途中まで進めた所。左上に流れの図、左下にステップごとの状態、右に選んだステップの AI に渡った文と発言、下に時間軸](docs/replay.png)
+![実行の再生の画面](docs/replay.png)
 
-上は、arsenal 自身の変更を `deep-review` でレビューした実行を、終わった後に再生した画面である。どのステップが動いているかが流れの図の上で分かり、右に、そのステップの AI に渡った文と、AI の発言が時刻の順に並ぶ（[使い方の手引きの「実行を再生する」](docs/usage.md#実行を再生する)）。
+上は、arsenal 自身の変更を `deep-review` でレビューした実行を、終わった後に再生した画面である。左上の流れの図で、どのステップが動いているかが分かり、左下にステップごとの状態、下に時間軸が並ぶ。右には、選んだステップの AI に渡った文と、AI の発言が時刻の順に並ぶ（[使い方の手引きの「実行を再生する」](docs/usage.md#実行を再生する)）。
 
 ## できる事
 
 Claude Code の会話で、「arsenal で、この変更をレビューして」のように頼む。変更のレビューなど、決まった手順の作業を頼める。
 
-ワークフローの一覧は `arsenal/weapons/` にあり、それぞれの頼み方、返る物、読むだけか書き換えるかは、定義（`arsenal/weapons/<名前>.yaml`）の `description` にある。会話からの入口のスキル（`skills/<名前>/SKILL.md`）は、この全文を本文に写して作る。Claude Code の会話で `/arsenal:` と打つと、候補に出る。
+ワークフローの一覧は `arsenal/weapons/` にあり、それぞれの頼み方、返る物、読むだけか書き換えるかは、定義（`arsenal/weapons/<名前>.yaml`）の `description` にある。Claude Code の会話で `/arsenal:` と打つと、ワークフローの名前が候補に出る。
 
 ### 返る物の例
 
-![deep-review の中と、返る物。変更を、目（観点ごとのレビュー）が並んで見る。判定が、指摘を実物で確かめて原因ごとに束ねる。返るのは、原因ごとのまとまり（重さ、直し方、元の指摘）、その上の根、誤りと分かって外した指摘](docs/review-result.svg)
+![deep-review の中と、返る物の図](docs/review-result.svg)
 
-根は、いくつかのまとまりに共通する元の原因である。`deep-review` は、図の 3 つ（まとまり、根、外した指摘）より先に、変更の苦しい所（指摘が集まる所）と、まとまりが変更の大きさの割に多いか（多ければ、その訳）を返す。返る形の正本は、`arsenal/components/step-judge.yaml` の `output_format` である。
+`deep-review` では、変更を、目（観点ごとのレビュー）が並んで見る。判定が、指摘を実物で確かめて原因ごとに束ねる。返るのは、原因ごとのまとまり（重さ、直し方、元の指摘）、その上の根、誤りと分かって外した指摘である。根は、いくつかのまとまりに共通する元の原因である。`deep-review` は、図の 3 つ（まとまり、根、外した指摘）より先に、変更の苦しい所（指摘が集まる所）と、まとまりが変更の大きさの割に多いか（多ければ、その訳）を返す。返る形の正本は、`arsenal/components/step-judge.yaml` の `output_format` である。
 
 ## 動く仕組み
 
-![頼んでから結果が返るまで。1 会話で頼む、2 arsenal が起動する、3 Archon がワークフローを動かし、ステップごとに AI が仕事をする、4 結果が会話に返る](docs/how-it-runs.svg)
+![頼んでから結果が返るまでの図](docs/how-it-runs.svg)
 
-- 会話からの入口は、ワークフローと同じ名前のスキル（例: `/arsenal:deep-review`）である。ほかのワークフローが呼ぶ部品だけのワークフローには、入口が無い（どれが当たるかは、入口のスキルを作るコード `engine/entry/entry.ts` の頭）。会話の AI が、頼み方に合うスキルを選び、いつも、いまの作業ツリーで動かす（`--no-worktree`）。
-- スキルは、起動スクリプト（`engine/launch/arsenal.ts`）を通して Archon（ワークフロー実行ツール）を動かす。起動スクリプトは、呼び出し元の Claude Code の設定がワークフローの中の AI に入らないようにする、ただ 1 つの入口である（[起動スクリプトの仕様](docs/specs/launch.md)）。
+会話で頼むと、arsenal が起動し、Archon（ワークフロー実行ツール）がワークフローを動かして、ステップごとに AI が仕事をする。結果は会話に返る。
+
+- 会話からの入口は、ワークフローと同じ名前のスキル（例: `/arsenal:deep-review`）である。ほかのワークフローが呼ぶ部品だけのワークフローには、入口が無い。会話の AI が、頼み方に合うスキルを選び、いつも、いまの作業ツリーで動かす（`--no-worktree`）。
+- スキルは、起動スクリプト（`engine/launch/arsenal.ts`）を通して Archon を動かす。起動スクリプトは、呼び出し元の Claude Code の設定がワークフローの中の AI に入らないようにする、ただ 1 つの入口である（[起動スクリプトの仕様](docs/specs/launch.md)）。
 - 貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文）である。
 - 対応している AI のツールは、Claude Code だけである。レビューの目の一部は、Claude Code に同梱のスキル（`simplify`、`security-review`）と pr-review-toolkit に乗る。作りは Claude Code に縛られない方針で、頼る所は [方式設計書の 8.4](docs/design.md#84-ai-のツールに縛られない作り) に、替えるときの作業は [入れ替えの作業](docs/replacing.md) にある。
 
@@ -59,10 +61,11 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
 
 3. Claude Code にログインしておく。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、会話から起動スクリプトに届かない。そのときの手当ては、[使い方の手引きの「Claude の認証」](docs/usage.md#claude-の認証)にある。
 
+4. Archon を入れる。arsenal を入れた後に初めて頼むと、起動が `launch: version-mismatch` で止まり、Archon を入れる 1 行（arsenal の場所を埋めた物）を出す。それを端末でそのまま打ち、もう一度頼む。先に入れるなら、[使い方の手引きの「Archon」](docs/usage.md#archon)の 1 行を打つ。
+
 ## 使う
 
 1. レビューしたいリポジトリで Claude Code の会話を開き、「arsenal で、この変更をレビューして」と頼む。
-   - 初めては、Archon が無いので、`launch: version-mismatch` で止まる（決まった動きである）。出力に、Archon を入れる 1 行が出るので、端末でそのまま打ってから、もう一度頼む。
    - Archon の初めの設定（Claude 用のプロバイダーの導入）は、会話の AI が打つ。
 2. 起動すると、会話の AI が裏で終わりを待つ。待つ間も、同じ会話でほかの事を頼める。
 3. 終わると、結果が会話に返る。
@@ -73,11 +76,13 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
 
 ## 文書
 
-入れた後に使うときは、[使い方の手引き](docs/usage.md) を読む。文書の一覧と、それぞれが何を書く文書かは、[開発ルールの「文書の受け持ちと書き方」](docs/rules.md#17-文書の受け持ちと書き方) にある。
+- [使い方の手引き](docs/usage.md): 入れた後に使うときに読む。
+- [足し方の手引き](CONTRIBUTING.md): arsenal にワークフローなどを足すときに読む。
+- [方式設計書](docs/design.md): arsenal の作りと、そう決めた訳。
 
 ## 足す・直す
 
-不具合と頼みは、[issue](https://github.com/raiki61/arsenal/issues) に書く。ワークフローなどを足すか直すときの手順は、[足し方の手引き](CONTRIBUTING.md) にある。
+不具合と頼みは、[issue](https://github.com/raiki61/arsenal/issues) に書く。足すか直すときは、[足し方の手引き](CONTRIBUTING.md) の手順で PR にする。
 
 ## ライセンス
 
