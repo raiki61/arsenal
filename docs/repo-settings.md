@@ -6,7 +6,7 @@ GitHub のリポジトリ（arsenal）の設定について、そう設定した
 - [`.github/rulesets/main.json`](../.github/rulesets/main.json): main ブランチの保護ルール（GitHub のルールセットという機能）。
 - [`.github/actions-permissions.json`](../.github/actions-permissions.json): GitHub Actions で使える action の制限。
 
-GitHub は、これらのファイルを自動では読まない。設定を変えるときは、PR でファイルとこの文書を直し、マージしてから、末尾の手順で適用する。
+GitHub は、これらのファイルを自動では読まない。適用した後は、GitHub の実際の設定と突き合わせる。GitHub は、ファイルに無い項目を既定値で足すことがあるためである。設定を変えて適用する手順は、[足し方の手引きの「リポジトリの設定を変える」](../CONTRIBUTING.md#リポジトリの設定を変える)にある。
 
 ## 設定の狙い
 
@@ -19,6 +19,7 @@ main を、いつでも動く状態に保つ。人も AI も、main を直接書
 - **マージ後にブランチを自動で削除する**: マージ済みのブランチが残り続けるのを防ぐ。
 - **Wiki を無効にする**: 文書は、リポジトリの `docs/` にだけ置く。使わない置き場を残さない。
 - **依存する道具の脆弱性の通知と、修正の PR の自動作成を有効にする**（Dependabot）: 版を上げる PR は月 1 回にしている（`.github/dependabot.yml`）。脆弱性の修正は、それを待たずに受け取る。
+- **脆弱性の非公開の報告（private vulnerability reporting）を有効にする**: 公開リポジトリで、使う人の手元でコマンドを動かすので、脆弱性を公開の issue に書かせずに受ける。窓口は [`SECURITY.md`](../SECURITY.md) が案内する（GitHub の文書「Adding a security policy to your repository」）。この設定は `.github/repo-settings.json` に入らず、[足し方の手引きの「リポジトリの設定を変える」](../CONTRIBUTING.md#リポジトリの設定を変える)の専用の 1 行で有効にする。
 - **シークレットスキャンと、push の時点で止める保護を有効にする**: 公開リポジトリなので、トークンや鍵が入った commit を、入る前に止め、入った物は通知で知る。
 - **説明文**: README の見出しの次の行と同じ文にする。
 
@@ -39,23 +40,3 @@ main を、いつでも動く状態に保つ。人も AI も、main を直接書
 ## 入れていない設定
 
 - **マージキュー**: 使えない。2026-12-06 に、マージキューのルールを GitHub の API で作成しようとしたところ、このリポジトリでは無効なルールとして拒否された。[GitHub の文書](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)のとおり、マージキューは組織が所有するリポジトリでだけ使え、このリポジトリは個人の所有である。「最新の main に追従してからマージする」で、同じ効果を得ている。同時に進む PR が増えて、追従のやり直しの待ち時間が目立つようになったら、リポジトリを組織に移してマージキューを使うかを、その時点で判断する。
-
-## 適用の手順
-
-リポジトリの管理者が、リポジトリのルートで実行する。
-
-```sh
-gh api -X PUT repos/{owner}/{repo}/vulnerability-alerts
-gh api -X PATCH repos/{owner}/{repo} --input .github/repo-settings.json
-gh api repos/{owner}/{repo}/rulesets --jq '.[] | "\(.id) \(.name)"'
-gh api -X PUT repos/{owner}/{repo}/rulesets/<ID> --input .github/rulesets/main.json
-gh api -X PUT repos/{owner}/{repo}/actions/permissions --input .github/actions-permissions.json
-```
-
-ルールセットが無い場合は、3〜4 行目の代わりに、作成する。
-
-```sh
-gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/main.json
-```
-
-適用した後は、GitHub の実際の設定が、ファイルと同じかを確かめる。GitHub は、ファイルに無い項目を既定値で足すことがある。設定を変える PR を出すときにも、突き合わせる。

@@ -20,7 +20,7 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
 
 ![deep-review の中と、返る物の図](docs/review-result.svg)
 
-`deep-review` では、変更を、目（観点ごとのレビュー）が並んで見る。判定が、指摘を実物で確かめて原因ごとに束ねる。返るのは、原因ごとのまとまり（重さ、直し方、元の指摘）、その上の根、誤りと分かって外した指摘である。根は、いくつかのまとまりに共通する元の原因である。`deep-review` は、図の 3 つ（まとまり、根、外した指摘）より先に、変更の苦しい所（指摘が集まる所）と、まとまりが変更の大きさの割に多いか（多ければ、その訳）を返す。返る形の正本は、`arsenal/components/step-judge.yaml` の `output_format` である。
+`deep-review` では、変更を、目（観点ごとのレビュー）が並んで見る。判定が、指摘を実物で確かめて原因ごとに束ねる。返るのは、図のとおり、原因ごとのまとまり、いくつかのまとまりに共通する元の原因（根）、誤りと分かって外した指摘などである。返る欄の全部は、`arsenal/components/step-judge.yaml` の `output_format` にある。
 
 ## 動く仕組み
 
@@ -31,7 +31,7 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
 - 会話からの入口は、ワークフローと同じ名前のスキル（例: `/arsenal:deep-review`）である。ほかのワークフローが呼ぶ部品だけのワークフローには、入口が無い。会話の AI が、頼み方に合うスキルを選び、いつも、いまの作業ツリーで動かす（`--no-worktree`）。
 - スキルは、起動スクリプト（`engine/launch/arsenal.ts`）を通して Archon を動かす。起動スクリプトは、呼び出し元の Claude Code の設定がワークフローの中の AI に入らないようにする、ただ 1 つの入口である（[起動スクリプトの仕様](docs/specs/launch.md)）。
 - 貯まるのは、ワークフローと、それを組み立てるステップと部品（AI に渡す文）である。
-- 対応している AI のツールは、Claude Code だけである。レビューの目の一部は、Claude Code に同梱のスキル（`simplify`、`security-review`）と pr-review-toolkit に乗る。作りは Claude Code に縛られない方針で、頼る所は [方式設計書の 8.4](docs/design.md#84-ai-のツールに縛られない作り) に、替えるときの作業は [入れ替えの作業](docs/replacing.md) にある。
+- 対応している AI のツールは、Claude Code だけである。レビューの目の一部は、Claude Code に同梱のスキルと pr-review-toolkit に乗る。作りは Claude Code に縛られない方針で、頼る所は [方式設計書の 8.4](docs/design.md#84-ai-のツールに縛られない作り) に、替えるときの作業は [入れ替えの作業](docs/replacing.md) にある。
 
 ## 入れる
 
@@ -82,7 +82,7 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
 
 ## 足す・直す
 
-不具合と頼みは、[issue](https://github.com/raiki61/arsenal/issues) に書く。足すか直すときは、[足し方の手引き](CONTRIBUTING.md) の手順で PR にする。
+不具合と頼みは、[issue](https://github.com/raiki61/arsenal/issues) に書く。脆弱性は issue に書かず、[セキュリティの方針](SECURITY.md)の窓口で非公開で知らせる。足すか直すときは、[足し方の手引き](CONTRIBUTING.md) の手順で PR にする。
 
 ## ライセンス
 
