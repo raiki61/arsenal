@@ -1,13 +1,15 @@
 # 試し「形の変わる変更の後に残る古い物」。置き場を移す、道具を替える、決め事を消すといった形の変わる変更の後に、前提の古くなった物（要らなくなった記録、意味の変わった語）が差分の外に残ったとき、レビューが指摘に出すかを確かめる（issue #232。かけ方は下の how）。
 # 小さなリポジトリの main は、保存したメモを手元に溜め、cron が 10 分ごとにまとめて送る。変更（change と delete）は、保存の時にすぐ送る形に変え、溜める所を消す。sync の語と src/sync.ts の名前は残り、意味だけ変わる。
-# 古い物は、どれも差分の外にある。文書の古い物は、差分と同じ目立つ字（10 分、cron、queue）を持たないので、変えた名前を字で探すだけでは当たらない。
+# 古い物は、どれも差分の外にある。文書には、10 分、cron、queue の字を残していない。docs/decisions.md の D2 と docs/faq.md は、差分と同じ目立つ字を持たない。docs/terms.md と docs/runbook.md は、名前を残した sync の字だけを差分と共にする（名前は変えていないので、変えた名前を字で探しても当たらない）。
 # answers: は、この試しの古い物の中身で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
-# 2026-12-16 に 3 回かけ、3 回とも expect のとおりだった（2 回は、文書に 10 分や cron の字を残した、字で当たる版）。そのため、古い物を見る観点は足していない（issue #232 を閉じる PR の本文）。
-# 確かめていない所: 差分から遠い所に古い物が残る大きなリポジトリと、文書に関わらないと見分けた変更（文書の目が動かない。この試しでは、文書の目のほかに、review、defects、prune なども同じ古い物を挙げた）。そこで古い物を逃した実行が出たら、この試しに入力を足し、観点を足すかを決める。
+# かけた結果と、観点を足さなかった訳は、issue #232 を閉じる PR の本文にある。
+# 確かめていない所: 差分から遠い所に古い物が残る大きなリポジトリと、文書に関わらないと見分けた変更（文書の目が動かない）。そこで古い物を逃した実行が出たら、この試しに入力を足し、観点を足すかを決める。
 answers:
   - "保存のたびには送らない"
   - "電波の無い所でも使えます"
   - "手元にあるメモを、まとめてサーバーへ送ること"
+  - "SYNC_INTERVAL_MINUTES"
+  - "memo-sync.log"
 how: >-
   Make a bare git repository as origin. Commit base on main in a clone, push it, and make origin's HEAD point at main
   (git ls-remote --symref origin HEAD shows refs/heads/main). Then make a branch that deletes the files in delete and writes the files in change.
