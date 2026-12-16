@@ -14,7 +14,7 @@ Archon（ワークフロー実行ツール）は、次の 1 行で入れる。�
 bun "<arsenal>/engine/launch/install-archon.ts"
 ```
 
-- `<arsenal>` は arsenal の場所である。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/raiki61/arsenal/<commit の先頭 12 桁>/` に入る。探さなくても、Archon が無いか版が違えば、起動がパスを埋めたこの 1 行を出す。
+- `<arsenal>` は arsenal の場所である（clone して使うなら、clone の根）。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/raiki61/arsenal/<commit の先頭 12 桁>/` に入る。探さなくても、Archon が無いか版が違えば、起動がパスを埋めたこの 1 行を出す。
 - 入れられる OS と CPU、失敗したときの動きは、[起動スクリプトの仕様の 6 章](specs/launch.md#6-版の確認)にある。
 - AI を呼ぶ所まで確かめたのは、Linux の arm64 だけである。macOS と Windows は、CI がフィクスチャ（AI を呼ばない）まで確かめている（[起動スクリプトの仕様の 9 章](specs/launch.md#9-決めていない事項)）。
 
@@ -52,7 +52,7 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 
 ## 会話を使わずに動かす
 
-端末から起動スクリプトを直に打つ（`archon` は直には打たない）。`<arsenal>` は arsenal の場所である（「[必要なもの](#必要なもの)」の Archon）。初めて使う前に 1 回だけ、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）を入れる。
+端末から起動スクリプトを直に打つ（`archon` は直には打たない）。`<arsenal>` は arsenal の場所である（「[必要なもの](#必要なもの)」の Archon）。初めて使う前に 1 回だけ、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）を入れる。会話から動かしたことがあれば、済んでいる（会話も端末も、同じ起動スクリプトを通して、同じ Archon のホームを使う）。
 
 ```sh
 bun <arsenal>/engine/launch/arsenal.ts provider add claude
@@ -102,7 +102,7 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.tmp && mv replay.tmp 
 
 - `launch: version-mismatch` か `launch: expand-failed` で止まる: 版が違うなら、出た 1 行で入れ直す。入っている Archon のほうが新しいと言われたら、入れ直さず、新しい arsenal の写しを使う（会話なら、プラグインを読み直す）。ほかは、[起動スクリプトの仕様の 7 章](specs/launch.md#7-エラー)（エラーの種類）。
 
-- `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない（「[必要なもの](#必要なもの)」の Claude の認証）。
+- `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない。ログインしていないときも、同じ文になる（「[必要なもの](#必要なもの)」の Claude の認証）。
 
 - `Project "<名前>" is already registered at <パス>, a different clone of the same remote` で止まる:
   - Archon は、リポジトリごとに作業場所を 1 つ登録し、作業ツリー（git worktree）は、その本体が登録されているときだけ通す（[検証記録](trials.md) の検証 25）。本体は、`git worktree list` の 1 行目のパスである。

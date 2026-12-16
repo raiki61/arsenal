@@ -57,7 +57,9 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
    claude plugin install pr-review-toolkit@claude-plugins-official
    ```
 
-3. Archon は、初めて頼んだときに入れればよい（次の「[使う](#使う)」の手順 1）。先に入れるなら、[使い方の手引きの「Archon」](docs/usage.md#archon)の 1 行を打つ。
+3. Claude Code にログインしておく。ログインの形によっては、その認証が会話から起動スクリプトに届かない。届かないときの手当ては、[使い方の手引きの「Claude の認証」](docs/usage.md#claude-の認証)にある。
+
+4. Archon は、初めて頼んだときに入れればよい（次の「[使う](#使う)」の手順 1）。先に入れるなら、[使い方の手引きの「Archon」](docs/usage.md#archon)の 1 行を打つ。
 
 ## 使う
 
@@ -73,13 +75,11 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
 
 ## 文書
 
-- [使い方の手引き](docs/usage.md): 使うときに知っておく事、arsenal の版を上げる、会話を使わずに動かす、実行を再生する、動かないとき。
-- [足し方の手引き](CONTRIBUTING.md): ワークフロー、ステップ、部品を足す手順と、通す検査。
-- 文書の一覧と、それぞれが何を書く文書かは、[開発ルールの「文書の受け持ちと書き方」](docs/rules.md#17-文書の受け持ちと書き方) にある。
+入れた後に使うときは [使い方の手引き](docs/usage.md) を、arsenal に足すときは [足し方の手引き](CONTRIBUTING.md) を読む。文書の一覧と、それぞれが何を書く文書かは、[開発ルールの「文書の受け持ちと書き方」](docs/rules.md#17-文書の受け持ちと書き方) にある。
 
 ## 足す・直す
 
-不具合と頼みは、[issue](https://github.com/raiki61/arsenal/issues) に書く。ワークフローなどを足すか直すときは、arsenal への PR にする（merge は arsenal のオーナーが決める）。手順は、[足し方の手引き](CONTRIBUTING.md) にある。
+不具合と頼みは、[issue](https://github.com/raiki61/arsenal/issues) に書く。ワークフローなどを足すか直すときの手順は、[足し方の手引き](CONTRIBUTING.md) にある。
 
 ## ライセンス
 
