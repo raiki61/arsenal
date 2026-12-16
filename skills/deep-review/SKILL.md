@@ -1,7 +1,7 @@
 ---
 
 name: deep-review
-description: "arsenal のワークフロー deep-review。Reviews the change on the current branch with several lenses in parallel (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need, and, only when the change makes such a decision or concerns documents, architecture, how changes are checked and shipped, and documents, both how they are split and written and how readers new to them meet them) and groups the findings by root cause, dropping the findings shown to be wrong. It can also take given files or folders in place of a change, reading what already exists as if it were added. Use it when asked to review the change, or given files or folders, with arsenal (for example 「arsenal で、この変更をレビューして」「arsenal で、docs/design.md をレビューして」), or when deep-review is named."
+description: "arsenal のワークフロー deep-review。Reviews the change on the current branch with several lenses in parallel (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need, and, only when the change makes such a decision or concerns documents, architecture, how changes are checked and shipped, and documents, how they are split and written, how readers new to them meet them and whether they follow the conventions of well-made documents) and groups the findings by root cause, dropping the findings shown to be wrong. It can also take given files or folders in place of a change, reading what already exists as if it were added. Use it when asked to review the change, or given files or folders, with arsenal (for example 「arsenal で、この変更をレビューして」「arsenal で、docs/design.md をレビューして」), or when deep-review is named."
 
 # 作った物: bun run --cwd dev fix が、arsenal/weapons/deep-review.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
 
@@ -12,7 +12,7 @@ description: "arsenal のワークフロー deep-review。Reviews the change on 
 この手順で動かすワークフローは `deep-review` で、定義は `${CLAUDE_PLUGIN_ROOT}/arsenal/weapons/deep-review.yaml` である。定義の `description` の全文は、次のとおりである。
 
 ```text
-Reviews the change on the current branch with several lenses in parallel (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need, and, only when the change makes such a decision or concerns documents, architecture, how changes are checked and shipped, and documents, both how they are split and written and how readers new to them meet them) and groups the findings by root cause, dropping the findings shown to be wrong. It can also take given files or folders in place of a change, reading what already exists as if it were added. Use it when asked to review the change, or given files or folders, with arsenal (for example 「arsenal で、この変更をレビューして」「arsenal で、docs/design.md をレビューして」), or when deep-review is named.
+Reviews the change on the current branch with several lenses in parallel (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need, and, only when the change makes such a decision or concerns documents, architecture, how changes are checked and shipped, and documents, how they are split and written, how readers new to them meet them and whether they follow the conventions of well-made documents) and groups the findings by root cause, dropping the findings shown to be wrong. It can also take given files or folders in place of a change, reading what already exists as if it were added. Use it when asked to review the change, or given files or folders, with arsenal (for example 「arsenal で、この変更をレビューして」「arsenal で、docs/design.md をレビューして」), or when deep-review is named.
 
 Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look. Needs the pr-review-toolkit plugin. Returns, first, where the change strains, whether the judged units are many for the change's size and purpose and, when they are, why they are many (the change's design, the review, or the change's scope), ahead of the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>. Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>, taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change. To review what already exists instead of a change (documents or a mechanism already merged), pass --input paths="<path> <path> ..." (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change. Keep the paths narrow: there is no size limit, and everything under them is read as one change. Files git ignores and tracked files deleted from the working tree are left out, and a binary file is one line.
 ```
@@ -47,7 +47,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
 - 道具を入れる、ログインする、など使う人の環境を変える直しは、使う人に頼む。代わりにしない。`launch: version-mismatch` のときは、出力の末尾の入れる 1 行（`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/install-archon.ts"`）を、使う人に打ってもらう。
 - 出力が `Credential preflight failed` を含むときは、代わりに直さず、出力の全文と次を使う人に伝えて止まる。
   - 起動スクリプトに認証が届いていない。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` は、会話から打つコマンドに届かない。ログインしていないときも、同じ文になる。
-  - 直し方: 端末から起動スクリプトを打つ（`${CLAUDE_PLUGIN_ROOT}/README.md` の「会話を使わずに動かす」）。会話から使い続けるなら、使う人の側の仕組みが認証を自分の子の環境に入れ、起動スクリプトをその子として呼ぶ形にする（HOME の `.bashrc` で `export` しても消える。`${CLAUDE_PLUGIN_ROOT}/docs/specs/launch.md` の「認証」）。
+  - 直し方: `${CLAUDE_PLUGIN_ROOT}/docs/usage.md` の「Claude の認証」の手当てを案内する（端末から起動スクリプトを打つか、会話から認証を届ける仕組みを入れる）。会話から使い続けるなら、使う人の側の仕組みが認証を自分の子の環境に入れ、起動スクリプトをその子として呼ぶ形にする（HOME の `.bashrc` で `export` しても消える。`${CLAUDE_PLUGIN_ROOT}/docs/specs/launch.md` の「認証」）。
 - 出力が `Project "<名前>" is already registered at <パス>, a different clone of the same remote` を含むときは、出力が勧める `/update-project` は、そのままでは打たず、`git worktree list` を打ち、`<パス>` が次のどちらに当たるかで分ける。
   - `<パス>` が一覧に出る、または `test -e <パス>` で存在しないとき（作業ツリーの跡か、消えた場所）: 問わずに次を打ち（`<本体のパス>` は一覧の 1 行目）、断られた `workflow run` を 1 回だけ打ち直す。付け替えの成否は、終了コードでなく、打ち直しの結果で見る。また断られたら、両方の出力を見せて止まる。付け替えた事は、結果と一緒に 1 行で伝える。
 
@@ -55,7 +55,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
     bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" chat '/update-project "<名前>" <本体のパス>'
     ```
 
-  - 一覧に出ず、`<パス>` も存在するとき（別の clone）: 打たずに、出力の全文と README のこの項を伝えて止まる。
+  - 一覧に出ず、`<パス>` も存在するとき（別の clone）: 打たずに、出力の全文と `${CLAUDE_PLUGIN_ROOT}/docs/usage.md` の「動かないとき」の、この断りの項を伝えて止まる。
 - 直し方が分からないときと、直しても同じ失敗になるときは、出力をそのまま使う人に見せて止まる。
 
 ## 3. 待つ
@@ -83,7 +83,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow result <実行 ID>
 
 - 実行 ID は、2 か所に同じ値で渡す。
 - 成否は、JSON の `status` で判定する。成功なら `completed`、失敗なら `failed` である。終了コードでは判定しない。
-- 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取り、使う人に見せて止まる。理由が `BASE_BRANCH is not set` で始まるときは、その文に続く直し方（リモートを足し、その `HEAD` をベースブランチに向けて、`git ls-remote --symref origin HEAD` で確かめる）を、そのまま使う人に伝える。代わりに直さない。理由が `Claude plugin not installed` を含むときは、どのノードが、どのプラグインが無くて止まったかを伝え、`${CLAUDE_PLUGIN_ROOT}/README.md` の「必要なもの」の入れ方を使う人に案内する。代わりに入れない。
+- 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取り、使う人に見せて止まる。理由が `BASE_BRANCH is not set` で始まるときは、その文に続く直し方（リモートを足し、その `HEAD` をベースブランチに向けて、`git ls-remote --symref origin HEAD` で確かめる）を、そのまま使う人に伝える。代わりに直さない。理由が `Claude plugin not installed` を含むときは、どのノードが、どのプラグインが無くて止まったかを伝え、`${CLAUDE_PLUGIN_ROOT}/README.md` の「入れる」の入れ方を使う人に案内する。代わりに入れない。
 - ワークフローの返した値は、`result.value` にある。
 - 結果の JSON の中身を、使う人に分かる形にまとめて返す。指摘の一覧を返すワークフローなら、指摘ごとに、ワークフローが返した欄（場所、問題、理由など）を省かずに返す。
 - 結果のうち、見ていない物や、まだ決まっていない物を表す値は、省かずに返す。
