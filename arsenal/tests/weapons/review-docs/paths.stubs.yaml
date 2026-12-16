@@ -16,6 +16,8 @@ reader-2__followup: { errand: partly, route: [{ path: README.md, why: "stub foll
 first-read__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 docs__run: { status: done, reason: "", scope: "stub docs scope", findings: [] }
+conventions__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+conventions__run: { status: done, reason: "", scope: "stub conventions scope", findings: [] }
 first-read__run: { status: done, reason: "", scope: "stub scope", findings: [{ path: docs/a.md, excerpt: "# a", problem: "stub problem", reason: "stub reason" }] }
 fixture:
   expect: completed
@@ -34,6 +36,8 @@ fixture:
       first-read__run,
       docs__assemble,
       docs__run,
+      conventions__assemble,
+      conventions__run,
       lenses,
     ]
   inputs: { paths: ".archon/workflows/arsenal/review-docs" }
