@@ -20,7 +20,11 @@ silent-failures__run: { status: not-applicable, reason: "stub reason", scope: "s
 type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 documents:
-  { docs: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }, first_read: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] } }
+  {
+    docs: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] },
+    first_read: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] },
+    conventions: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] },
+  }
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 prune__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
@@ -56,6 +60,7 @@ fixture:
       delivery-note,
       docs-note,
       first-read-note,
+      conventions-note,
       tree-after,
       judge__assemble,
       judge__run,
