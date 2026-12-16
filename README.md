@@ -59,7 +59,7 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
    claude plugin install pr-review-toolkit@claude-plugins-official
    ```
 
-3. Claude Code にログインしておく。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、会話から起動スクリプトに届かない。そのときの手当ては、[使い方の手引きの「Claude の認証」](docs/usage.md#claude-の認証)にある。
+3. Claude Code にログインしておく。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、会話から起動スクリプトに届かない。普通のログインで届くかは、確かめていない。そのときの手当ては、[使い方の手引きの「Claude の認証」](docs/usage.md#claude-の認証)にある。
 
 4. Archon を入れる。arsenal を入れた後に初めて頼むと、起動が `launch: version-mismatch` で止まり、Archon を入れる 1 行（arsenal の場所を埋めた物）を出す。それを端末でそのまま打ち、もう一度頼む。先に入れるなら、[使い方の手引きの「Archon」](docs/usage.md#archon)の 1 行を打つ。
 

@@ -1,5 +1,7 @@
 # arsenal の使い方の手引き
 
+arsenal を入れた後に、使う人が引く手引きである。
+
 ## 必要なもの
 
 ### Archon
@@ -19,7 +21,7 @@ bun "<arsenal>/engine/launch/install-archon.ts"
 arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワークフローの中の AI は、Claude Code だけに対応する。
 
 - 環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、会話から打つコマンドに届かない（`.bashrc` での `export` も同じ）。普通のログイン（`claude` でログインした状態）で会話から届くかは、確かめていない。
-- 会話から認証を届ける仕組みの例に、[launch-auth@raiki61](https://github.com/raiki61/claude-plugins/tree/main/launch-auth) がある（`claude plugin install launch-auth@raiki61`。ほかの仕組みでもよい）。無ければ、端末で `CLAUDE_CODE_OAUTH_TOKEN` を置いて、「[会話を使わずに動かす](#会話を使わずに動かす)」で動かす（端末から打つ起動スクリプトには届く。検証 12）。
+- 会話から認証を届ける仕組みの例に、[launch-auth@raiki61](https://github.com/raiki61/claude-plugins/tree/main/launch-auth) がある（`claude plugin install launch-auth@raiki61`。ほかの仕組みでもよい）。無ければ、端末で `export CLAUDE_CODE_OAUTH_TOKEN=<トークン>` を打ち、同じ端末で「[会話を使わずに動かす](#会話を使わずに動かす)」で動かす（端末から打つ起動スクリプトには届く。検証 12）。
 - どの形なら届くかは、[起動スクリプトの仕様の 5 章](specs/launch.md#5-認証)にある。
 
 ### ブラウザ
@@ -104,7 +106,7 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > ~/.arsenal/replays/replay.tm
   - Archon は、リポジトリごとに作業場所を 1 つ登録し、作業ツリー（git worktree）は、その本体が登録されているときだけ通す（[検証記録](trials.md) の検証 25）。本体は、`git worktree list` の 1 行目のパスである。
   - 出力が勧める `/update-project` は、いまの作業ツリーへの付け替えになるので使わない。下のコマンドで、本体へ付け替える。
   - ただし、`<パス>` が残っていて `git worktree list` に出ないときは、別の clone なので打たない。打つと、そちらから動かせなくなる。
-  - 会話から動かしたときは、打ってよい場合だけ、会話の AI が問わずに打つ（[スキル](../skills/run-workflow/SKILL.md) の 2）。
+  - 会話から動かしたときは、打ってよい場合だけ、会話の AI が問わずに打つ（[スキルの「起動する」](../skills/run-workflow/SKILL.md#2-起動する)）。
 
   ```sh
   bun <arsenal>/engine/launch/arsenal.ts chat '/update-project "<名前>" <本体のパス>'
