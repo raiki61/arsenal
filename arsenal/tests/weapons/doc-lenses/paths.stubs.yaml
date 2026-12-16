@@ -18,6 +18,8 @@ docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 docs__run: { status: done, reason: "", scope: "stub docs scope", findings: [] }
 conventions__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 conventions__run: { status: done, reason: "", scope: "stub conventions scope", findings: [] }
+claims__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+claims__run: { status: done, reason: "", scope: "stub claims scope", findings: [] }
 first-read__run: { status: done, reason: "", scope: "stub scope", findings: [{ path: docs/a.md, excerpt: "# a", problem: "stub problem", reason: "stub reason" }] }
 fixture:
   expect: completed
@@ -38,6 +40,8 @@ fixture:
       docs__run,
       conventions__assemble,
       conventions__run,
+      claims__assemble,
+      claims__run,
       lenses,
     ]
   inputs: { paths: ".archon/workflows/arsenal/doc-lenses" }

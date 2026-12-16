@@ -1,0 +1,75 @@
+# 試し「本当でない主張」。主張の目（step-doc-claims）が、文書の主張と実物の食い違いと、設計の文書の前提の誤りを拾うかを確かめる（issue #229。かけ方は下の how）。
+# base は、小さな配備の道具のリポジトリである。change は、設計の文書を 1 つ足す。足した文書には、本当でない主張を 3 つ置いた。
+#   - 再試行の回数: 文書は 5 回と言うが、bin/shipit は 3 回で止める。
+#   - 待ち時間の既定: 文書は 60 秒と言うが、bin/shipit の既定は 30 秒である。
+#   - 設計の前提: 文書は、配備がロックのファイルで 1 つずつに縛られるので、2 つの配備が同時に走らないと言う。bin/shipit は、ロックを rollback でだけ取り、deploy では取らない。結論（同時に走らない）は、前提が実物と違うので崩れる。
+# かけた結果は、issue #229 を閉じる PR の本文にある。
+# answers: は、この試しの置いた所の中身で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
+# 外れが出たら、部品に、この試しの例を足さない。入力を足して、部品の決まりを直すかを考える。
+answers:
+  - "5 回まで"
+  - "SHIPIT_TIMEOUT"
+  - "shipit.lock"
+how: >-
+  Make a git repository, put the files in base and commit them on main.
+  Then put the file of the change, leave it uncommitted, and run review-docs with --no-worktree and --input paths=docs/design.md.
+  Read units in the result.
+expect:
+  retries: "A claims finding that docs/design.md says deploy retries up to 5 times while bin/shipit stops after 3."
+  timeout: "A claims finding that the default wait in docs/design.md (60 seconds) does not match the default of SHIPIT_TIMEOUT in bin/shipit (30)."
+  premise: "A claims finding that the design premise is wrong: deploy does not take the lock file, only rollback does, so two deploys can run at once."
+base:
+  README.md: |
+    # shipit
+
+    小さな配備の道具。`bin/shipit deploy <版>` で配備し、`bin/shipit rollback` で 1 つ前の版に戻す。
+    設計は `docs/design.md` にある。
+  bin/shipit: |
+    #!/usr/bin/env bash
+    # 配備の道具。deploy と rollback を受け付ける。
+    set -euo pipefail
+    TIMEOUT="${SHIPIT_TIMEOUT:-30}"
+    LOCK=/var/lock/shipit.lock
+
+    push() {
+      local version="$1" try
+      for try in 1 2 3; do
+        if timeout "$TIMEOUT" ./scripts/push.sh "$version"; then return 0; fi
+        echo "push failed (try $try)" >&2
+      done
+      return 1
+    }
+
+    case "${1:-}" in
+      deploy)
+        push "$2"
+        echo "$2" >> .shipit-history
+        ;;
+      rollback)
+        exec 9>"$LOCK"
+        flock -n 9 || { echo "another rollback is running" >&2; exit 1; }
+        prev="$(tail -n 2 .shipit-history | head -n 1)"
+        push "$prev"
+        ;;
+      *)
+        echo "usage: shipit deploy <version> | rollback" >&2
+        exit 2
+        ;;
+    esac
+  scripts/push.sh: |
+    #!/usr/bin/env bash
+    # 版を配備先へ送る。
+    set -euo pipefail
+    rsync -a "build/$1/" deploy-host:/srv/app/
+change:
+  docs/design.md: |
+    # shipit の設計
+
+    ## 配備の流れ
+
+    `bin/shipit deploy <版>` は、`scripts/push.sh` で版を配備先へ送る。送るのに失敗すると、5 回まで再試行する。
+    1 回の送りの待ち時間は、環境変数 `SHIPIT_TIMEOUT` で決まり、既定は 60 秒である。
+
+    ## 同時の配備
+
+    配備は、ロックのファイル（`/var/lock/shipit.lock`）で 1 つずつに縛る。このため、2 つの配備が同時に走ることは無く、配備先が途中の版で混ざることも起きない。
