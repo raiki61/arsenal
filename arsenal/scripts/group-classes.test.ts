@@ -42,7 +42,7 @@ test("同じ問題の行を 1 つの種類にし、探す役には手段を渡�
   expect(out.path).toEndWith("group/classes.json");
 });
 
-test("別の行の手段から生まれる問題の行は、その行の種類にも、level を origin にして入る", () => {
+test("別の仕組みの手段から生まれる問題の行は、その行の種類にも、level を origin にして入る", () => {
   const { out } = run([row(1, "a"), row(2, "b", { arises_from: 1 }), row(3, "c")]);
   expect(out.classes[0].members).toEqual([
     { n: 1, where: "mechanism 1", proposed: "means 1", level: "line", arises_from: 0 },

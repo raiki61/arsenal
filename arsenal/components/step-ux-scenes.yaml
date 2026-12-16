@@ -10,7 +10,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/ux-designer]
-      prompt: [core/testing/ui-scenes, core/review/reduced-motion, flows/step-ux-scenes]
+      prompt: [core/testing/ui-scenes, core/accessibility/reduced-motion, flows/step-ux-scenes]
       input: ""
     output_format:
       type: object

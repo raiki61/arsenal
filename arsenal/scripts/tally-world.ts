@@ -10,7 +10,7 @@
 // INPUTS_PAIRED と INPUTS_RESTATED は、それを書いたスクリプトが返したファイルのパスである。下の返す物の全部は、実行の入力につれて育つので、ARTIFACTS_DIR/tally/tally.json に書き、
 //   パス（path）と、違いを束ねる AI のプロンプトに入れる differs だけを出力にする（訳は run-file.ts）。
 // verdicts: 判定を、組んだ世の中のやり方と変更の仕組みの組に当てて確かめる関数。
-// 組ごとに、ちょうど 1 つの答えがあるか、none が当てはまるか（変更の仕組みが手段を持たないか、行が何も見つけていないときは none だけ。別の行の手段から生まれる問題の行は none も許す）、differs に 20 字以上の選ばない訳の問いがあるかを見る。
+// 組ごとに、ちょうど 1 つの答えがあるか、none が当てはまるか（変更の仕組みが手段を持たないか、行が何も見つけていないときは none だけ。別の仕組みの手段から生まれる問題の行は none も許す）、differs に 20 字以上の選ばない訳の問いがあるかを見る。
 // elsewhere は、none だけが当てはまる組（上の括弧の前半）のほかで許す。
 // 合う組は valid に、合わない組と、どの組にも当たらない答えは、訳と一緒に invalid に返す。答えを直して合わせることはしない（AI の答えの欠けを、コードで吸わない）。
 import { readRunFile, writeRunFile } from "./run-file";
@@ -24,12 +24,12 @@ function problem(got: Item[], member: Member, row: Row): string {
   const it = got[0];
   if (!it) return "no entry";
   if (got.length > 1) return "more than one entry";
-  // 別の行の手段から生まれる問題として、その行の種類で比べる行（origin）は、相手がその問題に触れないことがあるので、none も許す（実物の 2 回で、確かめに通らなかった組がどれもこの形だった）。
+  // 別の仕組みの手段から生まれる問題として、その行の種類で比べる行（origin）は、相手がその問題に触れないことがあるので、none も許す（実物の 2 回で、確かめに通らなかった組がどれもこの形だった）。
   const noneDue = member.proposed.trim() === "" || !row.found;
   const noneOk = noneDue || member.level === "origin";
   if (noneDue && it.verdict !== "none") return `verdict ${it.verdict} does not fit (none when the line has no means or the row found nothing)`;
   if (!noneOk && it.verdict === "none") return "verdict none does not fit (the line has means and the row found something)";
-  if (it.verdict === "elsewhere" && it.why.trim() === "") return "elsewhere without the part the row takes on";
+  if (it.verdict === "elsewhere" && it.why.trim() === "") return "elsewhere without the job each side takes on";
   return it.verdict === "differs" && it.challenge.trim().length < 20 ? "differs without a challenge of 20 characters" : "";
 }
 function verdicts(paired: Paired[], items: Item[]) {
