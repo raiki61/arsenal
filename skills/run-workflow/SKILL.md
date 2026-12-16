@@ -11,8 +11,6 @@ description: arsenal のワークフローを会話から動かす共通の手�
 
 # - いつも --no-worktree にする: ワークツリーを作ると、対象のリポジトリに、会話の知らないブランチができる（方式設計書の「動かす場所」）。
 
-# - Credential preflight failed: 環境変数 CLAUDE_CODE_OAUTH_TOKEN は会話から打つコマンドに届かない（検証 17）。ほかの認証の環境変数は確かめていない。
-
 # - already registered の項: coleam00/Archon#7404 が直ったら消す。/update-project の付け替えは、失敗しても終了コードが 0 になる（検証 26）。
 
 # - 待つツールの timeout: 裏の実行に時間の上限がある会話（-p で開いた会話など）で、上限を上げられる最大にする。上限の無い会話では効かない（Claude Code の文書 tools-reference の「Time limit for background commands」）。
@@ -63,9 +61,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
 
 - 出力が `archon ...` を打てと言うとき（例: `archon provider add claude`）は、`archon` を起動スクリプトに置き換えて打ち、起動し直す。
 - 道具を入れる、ログインする、など使う人の環境を変える直しは、使う人に頼む。代わりにしない。`launch: version-mismatch` のときは、出力の末尾の入れる 1 行（`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/install-archon.ts"`）を、使う人に打ってもらう。
-- 出力が `Credential preflight failed` を含むときは、代わりに直さず、出力の全文と次を使う人に伝えて止まる。
-  - 起動スクリプトに認証が届いていない。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` は、会話から打つコマンドに届かない。ログインしていないときも、同じ文になる。
-  - 直し方: `${CLAUDE_PLUGIN_ROOT}/docs/usage.md` の「Claude の認証」の手当てを案内する（端末から起動スクリプトを打つか、会話から認証を届ける仕組みを入れる）。会話から使い続けるなら、使う人の側の仕組みが認証を自分の子の環境に入れ、起動スクリプトをその子として呼ぶ形にする（HOME の `.bashrc` で `export` しても消える。`${CLAUDE_PLUGIN_ROOT}/docs/specs/launch.md` の「認証」）。
+- 出力が `Credential preflight failed` を含むときは、代わりに直さず、出力の全文と、`${CLAUDE_PLUGIN_ROOT}/docs/usage.md` の「動かないとき」の、この断りの項（訳と、そこから指す手当て）を伝えて止まる。
 - 出力が `Project "<名前>" is already registered at <パス>, a different clone of the same remote` を含むときは、出力が勧める `/update-project` は、そのままでは打たず、`git worktree list` を打ち、`<パス>` が次のどちらに当たるかで分ける。
   - `<パス>` が一覧に出る、または `test -e <パス>` で存在しないとき（作業ツリーの跡か、消えた場所）: 問わずに次を打ち（`<本体のパス>` は一覧の 1 行目）、断られた `workflow run` を 1 回だけ打ち直す。付け替えの成否は、終了コードでなく、打ち直しの結果で見る。また断られたら、両方の出力を見せて止まる。付け替えた事は、結果と一緒に 1 行で伝える。
 
