@@ -110,7 +110,7 @@ description: >-
   the pairs left out as the work of a different part, the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons.
   When the purpose document and the change write no reason for their way of thinking, the axes are returned unjudged.
   Run it with --no-worktree or --from <branch>.
-  When the current branch sits on another branch not yet merged, pass that branch's plain name (without origin/) with --input base=<branch> to leave its changes out; it cannot be combined with paths.
+  When the current branch sits on another branch not yet merged, pass that branch's plain name (without origin/) with --input against=<branch> to leave its changes out; it cannot be combined with paths.
   Take the branch from the user's request; when the request does not name it and the user says the branch sits on another one, ask for it; do not guess it.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
@@ -124,7 +124,7 @@ inputs:
     # 既定の空は、パスの指定が無い（作業ツリーの変更を比べる）ことを言う。
     default: ""
     description: "Paths to compare as if added whole, separated by spaces, relative to the repository root. Empty to compare the change on the current branch."
-  base:
+  against:
     # 既定の空は、Archon のベースブランチと比べることを言う。Archon の --base でなく入力で替える訳は、方式設計書の「動かす場所」にある。
     default: ""
     description: "Plain name of the branch to take the change against in place of the base branch, such as feature/y (without origin/). Empty to use the base branch."
@@ -142,7 +142,7 @@ nodes:
     when: "$INPUTS.paths == ''"
     script: collect
     runtime: bun
-    with: { base: $INPUTS.base }
+    with: { against: $INPUTS.against }
     output_format: &diff
       type: object
       properties:
@@ -155,7 +155,7 @@ nodes:
     runtime: bun
     depends_on: [collect]
     trigger_rule: all_done
-    with: { paths: $INPUTS.paths, base: $INPUTS.base, change: { from: $collect.output.diff_path, if_skipped: "" } }
+    with: { paths: $INPUTS.paths, against: $INPUTS.against, change: { from: $collect.output.diff_path, if_skipped: "" } }
     output_format: *diff
 
   # 目的の文書を決める。変更の目的は対象の文書からは読めないので、渡された物だけを見る（fallback は空）。渡された文書が読めなければ、AI を呼ぶ前に失敗する。

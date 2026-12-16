@@ -2,6 +2,6 @@
 # 後へ渡す変更を決める段は、実際に動かす。失敗の文は、スクリプトのテストが確かめる。
 fixture:
   expect: failed
-  fail-node: pick-change
-  inputs: { paths: ".archon/workflows/arsenal/doc-lenses", base: feature/y }
+  fail-node: [pick-change, rounds]
+  inputs: { paths: ".archon/workflows/arsenal/simplify-loop", against: feature/y, gate: "true" }
 exec-code: true

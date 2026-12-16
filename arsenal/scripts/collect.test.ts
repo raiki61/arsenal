@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 function collect(cwd = repo, base = "main", given = "") {
-  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "collect.ts")], { cwd, env: { ...env(), BASE_BRANCH: base, INPUTS_BASE: given, ARTIFACTS_DIR: work } });
+  const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "collect.ts")], { cwd, env: { ...env(), BASE_BRANCH: base, INPUTS_AGAINST: given, ARTIFACTS_DIR: work } });
   return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
 }
 const diff = (cwd = repo, given = "") => {
@@ -102,7 +102,7 @@ test("リモートのベースブランチがあれば、手元の古いベー�
 });
 
 test("比べる先のブランチを渡すと、Archon のベースブランチの代わりにそのブランチと比べ、そのブランチにしか無い変更は入らない", () => {
-  // beforeEach の work から feature を切り、その上に mine を切る。変更は mine にあり、feature は main に入っていない。
+  // beforeEach で切ったブランチ work から feature を切り、その上に mine を切る。変更は mine にあり、feature は main に入っていない。
   git("checkout", "-qb", "feature");
   write("feature.txt", "from others\n");
   git("add", "-A");
@@ -132,20 +132,20 @@ test("渡したブランチが origin と手元の両方にあれば、新しい
   git("checkout", "-qb", "mine");
   write("mine.txt", "mine\n");
   const text = diff(repo, "feature");
-  expect(text).toContain("forked off the nearer of refs/remotes/origin/feature and refs/heads/feature");
+  expect(text).toContain("where the current branch forked off refs/heads/feature,");
   expect(text).toContain("+mine");
   expect(text).not.toContain("local only");
   const r = collect(repo, "main", "release");
   expect(r.code).not.toBe(0);
-  expect(r.stderr).toContain("collect: the given base release is a branch neither on origin nor in the repository.");
+  expect(r.stderr).toContain("collect: the given branch to compare against release is a branch neither on origin nor in the repository.");
 });
 
 for (const [given, says] of [
-  ["no-such", "collect: the given base no-such is a branch neither on origin nor in the repository."],
-  ["origin/main", "collect: the given base origin/main is a branch neither on origin nor in the repository. Pass the name without origin/ (main)."],
-  ["HEAD", 'collect: the given base "HEAD" is not a branch name.'],
-  ["@{-1}", 'collect: the given base "@{-1}" is not a branch name.'],
-  [" ", 'collect: the given base " " is not a branch name.'],
+  ["no-such", "collect: the given branch to compare against no-such is a branch neither on origin nor in the repository."],
+  ["origin/main", "collect: the given branch to compare against origin/main is a branch neither on origin nor in the repository. Pass the name without origin/ (main)."],
+  ["HEAD", 'collect: the given branch to compare against "HEAD" is not a branch name.'],
+  ["@{-1}", 'collect: the given branch to compare against "@{-1}" is not a branch name.'],
+  [" ", 'collect: the given branch to compare against " " is not a branch name.'],
 ]) {
   test(`渡したブランチ「${given}」が無いか、ブランチの名前でないと、Archon のベースブランチに戻らずに、名前を挙げて失敗し、何も返さない`, () => {
     write("new.md", "new line\n");
@@ -170,10 +170,10 @@ test("変更が無いと、レビューする変更が無いと言って失敗�
   expect(r.code).not.toBe(0);
   expect(r.stdout).toBe("");
   expect(r.stderr).toContain("collect: no change: ");
-  expect(r.stderr).not.toContain("given base");
+  expect(r.stderr).not.toContain("given branch");
   const given = collect(repo, "main", "main");
   expect(given.code).not.toBe(0);
-  expect(given.stderr).toContain("Check that the given base main is the branch the current branch was cut from.");
+  expect(given.stderr).toContain("Check that the given branch to compare against main is the branch the current branch was cut from.");
 });
 
 test("Archon がベースブランチを渡さないと、訳と直し方を言って失敗し、何も返さない", () => {
