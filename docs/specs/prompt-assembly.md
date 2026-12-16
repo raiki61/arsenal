@@ -132,7 +132,7 @@ AI のノード（ステップの例では `run`、ワークフローの例で�
 
 - ステップの例で、`assemble` に代わりの値を書かずに `exec-code: true` にすると、組み立てのコードが動くので、`prompt:` に並べた部品の見出しを書けば、部品が AI のノードに届いたかを確かめられる（ひな形のコマンドが作る例は、この形である）。`system:` に並べた部品は、AI のノードの `systemPrompt` に入り、届く文には入らないので、見出しを書いても落ちる（`workflow-test` で確かめた）。
 - `<id>__assemble` に代わりの値を書いた例（ワークフローの例の多く）では、部品の文の代わりにその値が入るので、確かめられるのは、入力の配線だけである。
-- 入力が前のノードの JSON の値（オブジェクトか配列）なら、空白の無い JSON の字で入る。例は `arsenal/tests/weapons/review-docs/change.stubs.yaml` の `resolved-text-contains` にある。
+- 入力が前のノードの JSON の値（オブジェクトか配列）なら、空白の無い JSON の字で入る。例は `arsenal/tests/weapons/doc-lenses/change.stubs.yaml` の `resolved-text-contains` にある。
 
 ## 7. 決めていない事項
 

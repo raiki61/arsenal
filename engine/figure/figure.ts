@@ -53,7 +53,7 @@ type Aliases = Record<string, Record<string, string>>;
 const GATE = ["when", "trigger_rule"];
 // fan_out は、呼んだワークフローの段にだけ図にする（枠の見出しに、何ごとに 1 回ずつ動くかを出す）。足した訳: 変更を世の中の解き方と比べるワークフローが、分野ごとに地図を作るワークフローを呼ぶ（issue #193）。外す条件: fan_out を使うワークフローが無くなったとき。
 const KNOWN = new Set(["id", "depends_on", "include", "script", "workflow", "fan_out", "loop_group", "runtime", "timeout", "with", "output_format", ...GATE]);
-// 繰り返しの枠の、動くかを決めるキーは、描く所が無いので止める。呼んだワークフローの枠は、見出しに出す（足した訳: 変更のレビューが、文書に関わる変更でだけ、初見の読みのワークフローを呼ぶ。issue #222。外す条件: 条件の付いた呼ぶ段が無くなったとき）。
+// 繰り返しの枠の、動くかを決めるキーは、描く所が無いので止める。呼んだワークフローの枠は、見出しに出す（足した訳: 動く条件（when:）の付いた、ほかのワークフローを呼ぶ段がある。issue #222。外す条件: 条件の付いた呼ぶ段が無くなったとき）。
 const refuseFramedGate = (name: string, node: Node) => {
   if (node.loop_group !== undefined && GATE.some((key) => node[key] !== undefined))
     throw new Error(`${name} の ${node.id}: 枠の段の、動くかを決めるキー（${GATE.join("、")}）は、図にしていない。engine/figure/figure.ts を広げる`);
