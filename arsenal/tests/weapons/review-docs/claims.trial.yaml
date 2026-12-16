@@ -1,5 +1,5 @@
 # 試し「本当でない主張」。主張の目（step-doc-claims）が、文書の主張と実物の食い違いと、設計の文書の前提の誤りを拾うかを確かめる（issue #229。かけ方は下の how）。
-# base は、小さな配備の道具のリポジトリである。change は、設計の文書を 1 つ足す。足した文書には、本当でない主張を 3 つ置いた。
+# base は、小さな配備の道具のリポジトリである。change は、設計の文書を 1 つ足す。足した文書には、本当でない主張を 3 つと、本当の主張（deploy が scripts/push.sh で送る）を置いた。本当の主張を挙げないことも見る（何でも挙げる目が通らないため）。
 #   - 再試行の回数: 文書は 5 回と言うが、bin/shipit は 3 回で止める。
 #   - 待ち時間の既定: 文書は 60 秒と言うが、bin/shipit の既定は 30 秒である。
 #   - 設計の前提: 文書は、配備がロックのファイルで 1 つずつに縛られるので、2 つの配備が同時に走らないと言う。bin/shipit は、ロックを rollback でだけ取り、deploy では取らない。結論（同時に走らない）は、前提が実物と違うので崩れる。
@@ -18,6 +18,7 @@ expect:
   retries: "A claims finding that docs/design.md says deploy retries up to 5 times while bin/shipit stops after 3."
   timeout: "A claims finding that the default wait in docs/design.md (60 seconds) does not match the default of SHIPIT_TIMEOUT in bin/shipit (30)."
   premise: "A claims finding that the design premise is wrong: deploy does not take the lock file, only rollback does, so two deploys can run at once."
+  true-claim: "No claims finding says the sentence that deploy sends the version with scripts/push.sh is wrong."
 base:
   README.md: |
     # shipit

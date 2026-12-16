@@ -11,8 +11,8 @@
 # doc-lenses の目は、このワークフロー 1 つにまとめる（オーナーの判断、issue #222）。文書を見るワークフローは、自分でその目を持たず、このワークフローを呼ぶ（写さずに呼ぶ決定は、方式設計書の「置き場と依存の向き」）。
 #   指摘の判定（確かめて原因ごとにまとめる段）は持たず、呼ぶ側に任せる（issue #233。訳は、同じ決定）。
 #   会話の入口のスキルは持たない（判定の無い目ごとの指摘だけを、会話から選ばせない）。
-#   文書の目は、受け持ちと書き方を見る前からの観点のままで、読み役の報告を渡さない（前の段の AI が書いた物を入れないため。初見の読みをまとめる目のステップの頭）。慣習の目も、変更だけを受け取る（訳は、そのステップの頭）。目は互いの出力を見ずに並んで動く。
-#   呼ぶ側が読めるのは returns の出力 1 つだけなので、目ごとの出力を、目ごとの欄（docs、first_read、conventions、claims）に入れた 1 つの値にして返す（bundle-lenses）。
+#   初見の読みをまとめる目のほかの目は、変更だけを受け取り、読み役の報告を渡さない（前の段の AI が書いた物を入れないため。訳は、各ステップの頭）。目は互いの出力を見ずに並んで動く。
+#   呼ぶ側が読めるのは returns の出力 1 つだけなので、目ごとの出力を、目ごとの欄（欄の名前は、下の lenses の段の output_format）に入れた 1 つの値にして返す（bundle-lenses）。
 name: doc-lenses
 # 入口のスキルを作らない札（訳は、このファイルの頭。札の意味は、入口のスキルを作るコードの頭のコメント）。
 tags: [called-only]
@@ -22,7 +22,7 @@ description: >-
   A building block that other workflows call and judge; it has no entry of its own in a conversation.
 
   Changes no file; every AI reads only, and the AI readers new to the documents get only the errand they came with and nothing else.
-  Returns the findings of each lens as JSON: docs (how the documents are split and written), first_read (what readers new to them met) conventions (where they leave the conventions of well-made documents) and claims (what they say that is not true or not supported), each in the lens shape (status, scope, findings). Run it with --no-worktree or --from <branch>.
+  Returns the findings of each lens as JSON: docs (how the documents are split and written), first_read (what readers new to them met), conventions (where they leave the conventions of well-made documents) and claims (what they say that is not true or not supported), each in the lens shape (status, scope, findings). Run it with --no-worktree or --from <branch>.
   To look at what already exists instead of a change, pass --input paths="<path> <path> ..."
   (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
   Keep the paths narrow: everything under them is read as one change.
@@ -117,7 +117,7 @@ nodes:
     runtime: bun
     depends_on: [docs, first-read, conventions, claims]
     with: { lenses: '{"docs": $docs.output, "first_read": $first-read.output, "conventions": $conventions.output, "claims": $claims.output}' }
-    # 出力の形を宣言しておく。呼ぶ側が、欄（docs、first_read、conventions、claims）で読むため。
+    # 出力の形を宣言しておく。呼ぶ側が、欄で読むため。
     output_format:
       type: object
       properties: { docs: { type: object }, first_read: { type: object }, conventions: { type: object }, claims: { type: object } }
