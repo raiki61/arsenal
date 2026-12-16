@@ -1,0 +1,129 @@
+# arsenal の使い方の手引き
+
+arsenal を使う人が、入れた後に引く文書である。何をする物か、入れ方、最初の頼み方は、[README](../README.md) にある。
+
+## 必要なもの
+
+要る物の一覧は、[README の「入れる」](../README.md#入れる)にある。ここには、それぞれの入れ方と確かめ方の細部を書く。
+
+### Archon
+
+Archon（ワークフロー実行ツール）は、次の 1 行で入れる。固定した版を取り、SHA-256 を照合して `~/.local/bin/archon` に置く（`~/.local/bin` は `PATH` に入れておく）。
+
+```sh
+bun "<arsenal>/engine/launch/install-archon.ts"
+```
+
+- `<arsenal>` は arsenal の場所である。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/raiki61/arsenal/<commit の先頭 12 桁>/` に入る。探さなくても、Archon が無いか版が違えば、起動がパスを埋めたこの 1 行を出す。
+- 入れられる OS と CPU、失敗したときの動きは、[起動スクリプトの仕様の 6 章](specs/launch.md#6-版の確認)にある。
+- AI を呼ぶ所まで確かめたのは、Linux の arm64 だけである。macOS と Windows は、CI がフィクスチャ（AI を呼ばない）まで確かめている（[起動スクリプトの仕様の 9 章](specs/launch.md#9-決めていない事項)）。
+
+### Claude の認証
+
+arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワークフローの中の AI は、Claude Code だけに対応する。
+
+- 環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、会話から打つコマンドに届かない。普通のログイン（`claude` でログインした状態）で会話から届くかは、確かめていない。
+- 会話から認証を届ける仕組みの例に、[launch-auth@raiki61](https://github.com/raiki61/claude-plugins/tree/main/launch-auth) がある（`claude plugin install launch-auth@raiki61`。ほかの仕組みでもよい）。無ければ、「[会話を使わずに動かす](#会話を使わずに動かす)」で動かす。
+- どの形なら届くかは、[起動スクリプトの仕様の 5 章](specs/launch.md#5-認証)にある。
+
+### pr-review-toolkit と、ブラウザ
+
+- pr-review-toolkit は、`deep-review` の目の一部が使う。入れ方は[README の「入れる」](../README.md#入れる)の手順 2。入っていないと、ワークフローが失敗する。
+- Chrome 系のブラウザは、`design-review` が画面を撮るのに使う。`arsenal/scripts/cdp.ts` の `BROWSERS` に挙げた名前のどれかを `PATH` に置く。無いと、`cdp: no Chrome-family browser` で失敗する。
+
+## 使うときに知っておく事
+
+- かかる時間と費用: `deep-review` は重い。2026-12-11 に数えた手元の記録（目が 7 つの、完了した 20 回）では、6.5〜32 分、6〜43 ドルで、中央は約 15 分・約 18 ドルだった。変更が大きいほど伸びる。
+- 「arsenal で」を付けて頼む。付けないと、Claude Code に入っている別のレビューのスキル（`code-review`）が選ばれたことがある（[検証記録](trials.md) の検証 23）。名前で呼ぶなら `/arsenal:deep-review` と打つ。
+- 変更を見るワークフロー（`deep-review` など）が見るのは、いまのブランチがベースブランチから分かれた所から、作業ツリーまでの差分である（commit していない変更と新しいファイルも入る）。
+  - main に入った文書や今ある仕組みのように、変更の無い物を見せたいときは、見せるファイルかフォルダを頼みに書く（「arsenal で、docs/design.md をレビューして」）。指定した物の今の中身を、丸ごと足した変更として見せる。git が無視するファイルと、作業ツリーから消したファイルは入らず、中身の読めないファイル（画像など）は 1 行になる。大きさの上限は無いので、範囲は絞って頼む。`simplify-loop` は、回ごとに指定した物の今の中身を読み直すので、2 回目からは、指定した物については前の回の直しの後の中身を見る。指定の外のファイルを直したときは、回ごとの検査は通すが、後の回では見直さない。
+  - ベースブランチは、リモート `origin` の既定のブランチ（`origin` の `HEAD` の指す先）になる。`origin` が無いか、`HEAD` が実在しないブランチを指していると、差分を集める所で止まる。確かめ方: `git ls-remote --symref origin HEAD`。
+- 書き換える物:
+  - 起動スクリプトが書くのは `~/.arsenal/` の下だけである。ワークフローは、push、PR の作成、コメントの投稿をしない。
+  - 対象のファイルを書き換えるのは、定義の `description` に書き換えると書いた物だけで、commit せずに残す。取り込むかは、使う人が決める。
+- 読むだけでない所（守られない物、外へ出る物の一覧と訳は、[方式設計書の 8.2](design.md#82-書き込みとコマンドの守り) と、`design-review`、`compare-world`、`compare-world` が呼ぶ `map-field` の各定義〔[`arsenal/weapons/design-review.yaml`](../arsenal/weapons/design-review.yaml)、[`arsenal/weapons/compare-world.yaml`](../arsenal/weapons/compare-world.yaml)、[`arsenal/weapons/map-field.yaml`](../arsenal/weapons/map-field.yaml)〕の頭）:
+  - `deep-review` のセキュリティの目は、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく。
+  - `design-review` では、UX の役が書いた操作（押す、キーを送るなど）が、渡したページの上で実際に動く。ページの通信は止めないので、押すとデータが変わるページは渡さない。信用できないページは、中の字が AI を操り、手元のファイルを読ませてページから外へ送らせうるので、渡すかは使う人が決める。
+  - `compare-world` は、外のサービスに問い合わせる。リポジトリと差分は渡さないが、変更が作る仕組みを言い直した一般の問題と、その問題がどの分野の話かを言う 1 文（分野ごとに地図を作るワークフロー `map-field` に渡り、`map-field` の Web 検索の語に入る）と、対象の依存の名前と版は届く。公開していないリポジトリにかけるかは、使う人が決める。
+
+## arsenal の版を上げる
+
+`claude plugin update arsenal@raiki61` を打つ（自動では上がらない）。Archon の版が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で入れ直す。入れ直した後の起動が `archon provider add` を打てと言ったら、Claude 用のプロバイダーを入れ直す（「[動かないとき](#動かないとき)」の 1 つ目）。前に `arsenal@arsenal`（このリポジトリを直に指す一覧）から入れたなら、`claude plugin uninstall arsenal@arsenal` で外す（両方あると、同じ名前のプラグインが 2 つ読まれる）。
+
+## 会話を使わずに動かす
+
+端末から起動スクリプトを直に打つ（`archon` は直には打たない）。`<arsenal>` は arsenal の場所である（「[必要なもの](#必要なもの)」の Archon）。初めて使う前に 1 回だけ、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）を入れる。
+
+```sh
+bun <arsenal>/engine/launch/arsenal.ts provider add claude
+```
+
+対象のリポジトリの中で、次を順に打つ。足すオプション（`--input` など）と返す物は、そのワークフローの定義（`arsenal/weapons/<名前>.yaml`）の `description` にある。
+
+1. 起動する。裏で動き、出力の JSON に実行 ID が出る。`--no-worktree` は、いまの作業ツリーをそのまま読む指定である。
+
+   ```sh
+   bun <arsenal>/engine/launch/arsenal.ts workflow run deep-review --no-worktree --detach --json
+   ```
+
+2. 実行が終わるか、人の手が要る状態になるまで待つ。
+
+   ```sh
+   bun <arsenal>/engine/launch/arsenal.ts workflow wait <実行 ID> --json
+   ```
+
+3. 結果を JSON で取る。同じ実行 ID を 2 か所に渡す（`--project-of` を付けないと失敗する）。
+
+   ```sh
+   bun <arsenal>/engine/launch/arsenal.ts workflow result <実行 ID> --project-of <実行 ID> --json
+   ```
+
+   - 成否は `status` で見る（成功は `completed`、失敗は `failed`）。終了コードは、失敗でも 0 になる。失敗の理由は「[動かないとき](#動かないとき)」の「起動した後に失敗する」で見る。
+   - ワークフローが返した値は、`result.value` にある。形は、定義の `returns:` が指すノードの `output_format` にある。
+
+## 実行を再生する
+
+終わった実行（会話から動かした物も）を、流れの図の上で再生する 1 枚の HTML にする。プラグインで入れただけでも動く。実行 ID は、起動の出力にある。
+
+```sh
+bun <arsenal>/engine/replay/replay.ts <実行 ID> > replay.tmp && mv replay.tmp replay.html
+```
+
+- ワークフローを動かした会話からは、「さっきの実行の再生を見せて」と頼めばよい。`~/.arsenal/replays/` に書き出して、場所を返す。
+- HTML には、AI に渡した文、AI の発言、ツールの呼び出しの引数などが、切らずに入る。ホームのパスは `~` に縮めるが、ほかの字はそのまま入るので、人に渡すときは相手を選ぶ。
+- Archon の記録は、実行が終わってから既定で 14 日で消え、その後は作れない。書き出した HTML は消えない。
+- 何を読み、どこで止まるかは `engine/replay/` の各ファイルの頭に、再生できない実行は [方式設計書の「決めていない事項」](design.md#決めていない事項)にある。
+
+## 動かないとき
+
+まず、出力の文を読む。理由の後に直し方が続いていれば、それに従う。
+
+- 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。直に打つと、Archon のホーム（`~/.arsenal/archon-home/`）ではなく `~/.archon/` に入る。
+
+- `launch: version-mismatch` か `launch: expand-failed` で止まる: 版が違うなら、出た 1 行で入れ直す。入っている Archon のほうが新しいと言われたら、入れ直さず、新しい arsenal の写しを使う（会話なら、プラグインを読み直す）。ほかは、[起動スクリプトの仕様の 7 章](specs/launch.md#7-エラー)（エラーの種類）。
+
+- `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない（「[必要なもの](#必要なもの)」の Claude の認証）。
+
+- `Project "<名前>" is already registered at <パス>, a different clone of the same remote` で止まる:
+  - Archon は、リポジトリごとに作業場所を 1 つ登録し、作業ツリー（git worktree）は、その本体が登録されているときだけ通す（[検証記録](trials.md) の検証 25）。本体は、`git worktree list` の 1 行目のパスである。
+  - 出力が勧める `/update-project` は、いまの作業ツリーへの付け替えになるので使わない。下のコマンドで、本体へ付け替える。
+  - ただし、`<パス>` が残っていて `git worktree list` に出ないときは、別の clone なので打たない。打つと、そちらから動かせなくなる。
+  - 会話から動かしたときは、打ってよい場合だけ、会話の AI が問わずに打つ（[スキル](../skills/run-workflow/SKILL.md) の 2）。
+
+  ```sh
+  bun <arsenal>/engine/launch/arsenal.ts chat '/update-project "<名前>" <本体のパス>'
+  ```
+
+- 起動した後に失敗する: 失敗の理由は、結果の JSON には出ず、実行の記録にだけある。起動したリポジトリの中で、次を打つと、どのノードがなぜ失敗したかが出る（`workflow logs` は記録をそのまま出す）。
+
+  ```sh
+  bun <arsenal>/engine/launch/arsenal.ts workflow get <実行 ID> --verbose
+  bun <arsenal>/engine/launch/arsenal.ts workflow logs <実行 ID> --format text
+  ```
+
+  理由ごとの直し方:
+  - `Claude plugin not installed`: [README の「入れる」](../README.md#入れる)の手順 2 の pr-review-toolkit を入れる。
+  - `collect:` で始まる: 対象のブランチに変更が無い（指摘 0 件ではなく失敗になる）か、`origin` の `HEAD` が決まらない（「[使うときに知っておく事](#使うときに知っておく事)」）か、追跡していない入れ子のリポジトリ（フォルダ）がある。変更の無い物を見せるときは、見せるファイルかフォルダを頼みに書く。
+  - `pick-change:` で始まる: 見せるファイルかフォルダとして渡したパスに、ファイルが無い（無い、git が無視する物だけ、パスが空白だけ）か、リポジトリの外を指しているか、差分にできない物（入れ子のリポジトリのフォルダ、差分が空の物）がある。パスは、リポジトリの根からの字のままの形で渡す（`*` などは使えない）。
+  - `tree-state:` で始まる: 目が見ている間に、対象の作業ツリー（HEAD を含む）が変わった。
+  - `pick-fixes:` で始まる: 指摘を束ねる AI が、指摘を落とすか、2 つのまとまりに入れるか、無い指摘を指した（検証 30）。実行し直す。
