@@ -1,10 +1,11 @@
 # ワークフロー「変更を深くレビューする」。変更を目（用語集の語）で見て、指摘を判定して原因ごとにまとめる。読むだけで、対象のリポジトリを書き換えない。
 # 入力は作業ツリーの変更か指定したパスと、目的の文書のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
-# 目は、このワークフローの中に直に並べる（include:）。別のワークフローを workflow: で呼ぶと、親から読めるのは子の returns の 1 つだけで、目ごとの出力をまとめる物が要る（Archon の文書の「Limits of include:」と「Workflow Signature」）。直に並べれば、同じ実行の中で、目ごとの出力と差分を読める（開発ルールの「Archon に無い機能を、自作で補わない」の 1）。
+# 目は、このワークフローの中に直に並べる（include:）。ただし、単独のワークフローがある目（文書の目 2 つ）は、そのワークフローを呼ぶ。別のワークフローを workflow: で呼ぶと、親から読めるのは子の returns の 1 つだけで、目ごとの出力をまとめる物が要る（Archon の文書の「Limits of include:」と「Workflow Signature」）。直に並べれば、同じ実行の中で、目ごとの出力と差分を読める（開発ルールの「Archon に無い機能を、自作で補わない」の 1）。
 # 判定のステップは、目的、差分、目ごとの出力を、見出しを付けて 1 つの入力にして受け取る（方式設計書の「決めたこと」の 2）。目の名前は、「## 指摘」の下の見出しで付ける。
 # 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。変更を集める段（collect）の代わりに、後へ渡す変更を決める段（pick-change）が、指定した物の今の中身を丸ごと足した変更にする。入口の作りと訳は、pick-change の頭のコメントにある。
 # 目の前後で、対象の作業ツリーが変わっていないことを確かめる（tree-before と tree-after）。変わっていたら、判定の前に失敗させる。
 # 設計の判断の種類ごとの目（architecture、delivery）は、変更がその種類の判断を下しているときだけ動かす（オーナーの頼み。当たらない小さな直しに、目ごとの読み直しの費用をかけない）。
+# 文書の目 2 つ（documents の段が呼ぶ review-docs の中）も、変更が文書に関わるときだけ動かす（訳は、その段のコメント）。
 #   どの事実でどの目を動かすかは、このワークフローの条件（when:）が持ち、AI には流れを選ばせない（開発ルールの「合否は、AI の外にある基準で判定する」）。事実のうち、CI の定義を触ったかは字で決まるのでスクリプト（find-ci）が、残りは判断の種類を見分けるステップ（kinds）が、種類ごとの真偽で返す。
 #   動かなかった目は、動かなかったことと訳を、目の出力の代わりに判定の入力に入れる（note-skipped。Archon は、飛ばしたノードの出力を { from, if_skipped } でだけ読ませ、黙って空にしない。Archon の文書 reference/workflow-language.md の「Reading across a skipped branch」）。判定の入力のような、字をつないだ値の中で、飛ばしたノードの出力に代わりの値を書けるようになったら、note-skipped を外す。
 #   飛ばした目の後に動くノード（tree-after と note-skipped）は、trigger_rule を none_failed_min_one_success にする。既定の all_success では、飛ばした目の後が全部飛ぶ。この規則は、目が失敗したときは動かないので、目が落ちたら止まる形は変わらない（同じ文書の「trigger_rule Values」）。
@@ -24,8 +25,8 @@
 name: deep-review
 description: >-
   Reviews the change on the current branch with several lenses in parallel
-  (the repository's own rules, defects, simplification, security, silent failures, type design, documents, removal of whole parts the purpose does not need,
-  and, only when the change makes such a decision, architecture and how changes are checked and shipped)
+  (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need,
+  and, only when the change makes such a decision or concerns documents, architecture, how changes are checked and shipped, and documents, both how they are split and written and how readers new to them meet them)
   and groups the findings by root cause, dropping the findings shown to be wrong.
   It can also take given files or folders in place of a change, reading what already exists as if it were added.
   Use it when asked to review the change, or given files or folders, with arsenal (for example 「arsenal で、この変更をレビューして」「arsenal で、docs/design.md をレビューして」), or when deep-review is named.
@@ -110,10 +111,15 @@ nodes:
     include: step-type-design
     depends_on: [pick-change, tree-before]
     with: { input: $pick-change.output }
-  - id: docs
-    include: step-docs
-    depends_on: [pick-change, tree-before]
-    with: { input: $pick-change.output }
+  # 文書の目 2 つ（受け持ちと書き方を見る目と、初見の読みをまとめる目）は、文書のレビューのワークフロー（review-docs）を、別の実行として呼んで動かす（写さずに呼ぶ決めは、方式設計書の「置き場と依存の向き」）。
+  # 呼ばれた側は、同じ作業ツリーで、同じ変更（パスの指定があればそのパス）を自分で集め、目ごとの出力を欄（docs、first_read）に入れて返す。
+  # 変更が文書に関わるときだけ動かす（オーナーの判断、issue #222。読み役 2 人の分の費用と時間を、文書に関わらない変更にかけない。文書に関わるかは kinds が決める。文書の置き場はリポジトリごとに違い、字で決めるスクリプトでは決められないため）。
+  #   受け持ちと書き方を見る目も、この条件で動く。文書に関わらないと見分けた変更では、どちらの目も動かず、動かなかった事と訳が判定に入る。
+  - id: documents
+    workflow: review-docs
+    depends_on: [pick-change, tree-before, kinds]
+    when: "$kinds.output.documents == 'true'"
+    with: { paths: $INPUTS.paths }
   # 丸ごと消す目だけは、目的も受け取る（訳は、ステップ step-prune の定義の頭）。
   - id: prune
     include: step-prune
@@ -169,17 +175,37 @@ nodes:
       why: "$find-ci.output.reason $kinds.output.delivery_why"
     output_format: { type: object, properties: { text: { type: string } }, required: [text] }
 
+  - id: docs-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [kinds, documents]
+    trigger_rule: none_failed_min_one_success
+    with:
+      output: { from: $documents.output.docs, if_skipped: null }
+      why: $kinds.output.documents_why
+    output_format: { type: object, properties: { text: { type: string } }, required: [text] }
+  - id: first-read-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [kinds, documents]
+    trigger_rule: none_failed_min_one_success
+    with:
+      output: { from: $documents.output.first_read, if_skipped: null }
+      why: $kinds.output.documents_why
+    output_format: { type: object, properties: { text: { type: string } }, required: [text] }
+
   - id: tree-after
     script: tree-state
     runtime: bun
-    depends_on: [review, defects, simplify, security, silent-failures, type-design, docs, prune, architecture, delivery]
+    # 用事と読み役の段も待つ。読み役が落ちたとき、文書の目が飛ばされたまま、判定へ進まないため。
+    depends_on: [review, defects, simplify, security, silent-failures, type-design, documents, prune, architecture, delivery]
     trigger_rule: none_failed_min_one_success
     with: { before: $tree-before.output.state }
     output_format: { type: object, properties: { state: { type: string } }, required: [state] }
 
   - id: judge
     include: step-judge
-    depends_on: [pick-change, pick-purpose, tree-after, review, defects, simplify, security, silent-failures, type-design, docs, prune, architecture-note, delivery-note]
+    depends_on: [pick-change, pick-purpose, tree-after, review, defects, simplify, security, silent-failures, type-design, docs-note, first-read-note, prune, architecture-note, delivery-note]
     with:
       input: |
         ## 目的
@@ -209,7 +235,10 @@ nodes:
         $type-design.output
 
         ### docs
-        $docs.output
+        $docs-note.output.text
+
+        ### first-read
+        $first-read-note.output.text
 
         ### prune
         $prune.output

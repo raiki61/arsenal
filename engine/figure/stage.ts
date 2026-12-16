@@ -51,7 +51,7 @@ export type Face =
 export const START = "(start)";
 export const RETURNS = "(returns)";
 // 枠の中身。呼んだワークフローの枠（workflow は、呼んだワークフローの名前）か、繰り返しの枠（loop は、見出しの下に出す YAML の値の行）。
-export type Framed = { kind: "workflow"; workflow: string; each?: string } | { kind: "loop"; loop: string[] }; // each: fan_out の items（その並びの 1 つごとに、呼んだワークフローが 1 回ずつ動く）
+export type Framed = { kind: "workflow"; workflow: string; each?: string; gate?: string[] } | { kind: "loop"; loop: string[] }; // each: fan_out の items（その並びの 1 つごとに、呼んだワークフローが 1 回ずつ動く）。gate: 呼ぶ段が動くかを決めるキーの行（key: value）
 export type Frame = { id: string; x: number; y: number; w: number; h: number } & Framed;
 export type Edge = { from: string; to: string; points: Point[] }; // 線 1 本。from と to は、箱か枠の id。points は、始めから終わりまでの折れ目
 // 描く図。箱の h は配置で決まった高さ（同じ段で揃えて伸ばすと、カードの最小の高さより高い）。link は、HTML 版でカードを押すと開く文の名前。
@@ -174,7 +174,7 @@ const outer = (f: Frame, title: string, tone: Tone) =>
   text(f.x + FRAME.side, f.y + 38, f.id, `font-size="10.5" fill="${tone.sub}"`);
 // 枠 1 つ。繰り返しの枠は、見出しの下に YAML の値を 1 行ずつ出し、右の余白に、下から上へ戻る矢印を描く（中の段を、回ごとに頭からやり直す）。
 function frame(f: Frame): string {
-  if (f.kind === "workflow") return outer(f, f.each === undefined ? `workflow: ${f.workflow}` : `workflow: ${f.workflow} (fan_out: ${f.each})`, TONE.workflow);
+  if (f.kind === "workflow") return outer(f, `workflow: ${f.workflow}${f.each === undefined ? "" : ` (fan_out: ${f.each})`}${f.gate === undefined ? "" : ` (${f.gate.join(", ")})`}`, TONE.workflow);
   const right = f.x + f.w - 8;
   const [top, bottom] = [f.y + loopTop(f.loop) + 6, f.y + f.h - 14];
   return (

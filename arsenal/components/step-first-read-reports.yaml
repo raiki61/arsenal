@@ -1,0 +1,71 @@
+# ステップ「初見の読みをまとめる目」。初めて読む人（読み役）が用事を持って文書を探して読んだ報告を、文書を知る側の答えと突き合わせ、初めて読む人が止まる所と、導線（用事から目当ての文書へたどり着けるか）の崩れを、文書の問題として返す。
+# 文書の受け持ちと書き方を見る目（step-docs）と別のステップにするのは、その目に、前の段の AI が書いた物（知る側の答え、読み役の報告）を入れないためである（開発ルールの「見直しのステップには、実物だけを渡す」。オーナーの判断）。同じ所を 2 つの目が挙げても、判定の段が束ねる。
+#   このステップは、その決まりの例外である。知る側の答えは、読み役の報告と突き合わせる基準そのもので、読み役の報告は、確かめる対象そのものである。当否は、実物（変更と文書）で確かめさせる。
+# 足した訳: 変更を知っているレビューの役は、書いていない事と省いた訳を知っているので止まらない。変更を知らない読み役に探させた報告で、初見の問題と導線の崩れが見える（移す元は、オーナーが使っていた手順 firstread-loop。issue #222）。比べた結果は、issue #222 を閉じる PR の本文にある。
+# 外す条件: 読み役の報告が無くても、変更のレビューのほかの目が、変更を知らない人の止まる所を拾うようになったら外す。
+name: step-first-read-reports
+description: One lens for documents as readers new to them meet them. Checks the reports of readers who were given only an errand against the answers written by the side that knows the documents, and returns where readers stopped and where they could not find their way, as findings. Reads only.
+inputs:
+  input:
+    {
+      description: "The change to look at, as the path of a file holding it as a unified diff; the errands; the answers written by the side that knows the documents; and each reader's report; each under a heading.",
+    }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/reviewer]
+      prompt: [adapters/policies/lens, core/review/repository-rules, core/docs/first-read-reports, flows/rules-before-change, flows/step-first-read-reports]
+      input: ""
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
+    model: "@review"
+    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の「実行時の設定」）。
+    allowed_tools: [Read, Grep, Glob]
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # 出力の形の正本は、置き場の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
+    output_type: lens
+    output_format:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [done, not-applicable, tool-not-called]
+          description: "done when the lens looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the lens has a tool and could not call it."
+        reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
+        scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line; when the look was cut short by time or amount, where it stopped." }
+        findings:
+          type: array
+          description: >-
+            One finding per problem; a problem found in several places is one finding per place.
+            An empty array when there is no problem or nothing was looked at.
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Path of the file with the problem, relative to the repository root." }
+              excerpt:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "One line copied as is from the file at path, to find the place by search. No line number. Omit for something missing, such as a test."
+              problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
+              reason:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "Why it is wrong, in English on one line: the rule it breaks with the path of its document, or how it leads to a wrong result."
+            required: [path, problem, reason]
+      required: [status, reason, scope, findings]

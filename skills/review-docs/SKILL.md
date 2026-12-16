@@ -1,0 +1,103 @@
+---
+
+name: review-docs
+description: "arsenal のワークフロー review-docs。Reviews the documents a change adds or edits as a reader new to them would meet them: picks two errands such readers would come with, has a separate reader per errand, who never sees the change, find and read the documents from the repository's entry, and turns where they stopped, what they filled in and whether they found their way into findings; alongside, a second lens looks at how the documents are split and written. It can also take given files or folders in place of a change, reading what already exists as if it were added. Use it when asked to check with arsenal whether documents work for a first-time reader and whether readers can find them (for example 「arsenal で、この文書を初見の目で見て」), or when review-docs is named."
+
+# 作った物: bun run --cwd dev fix が、arsenal/weapons/review-docs.yaml の description と skills/run-workflow/SKILL.md から作る（engine/entry/entry.ts）。手で直さない。
+
+---
+
+# arsenal のワークフロー `review-docs` を動かす
+
+この手順で動かすワークフローは `review-docs` で、定義は `${CLAUDE_PLUGIN_ROOT}/arsenal/weapons/review-docs.yaml` である。定義の `description` の全文は、次のとおりである。
+
+```text
+Reviews the documents a change adds or edits as a reader new to them would meet them: picks two errands such readers would come with, has a separate reader per errand, who never sees the change, find and read the documents from the repository's entry, and turns where they stopped, what they filled in and whether they found their way into findings; alongside, a second lens looks at how the documents are split and written. It can also take given files or folders in place of a change, reading what already exists as if it were added. Use it when asked to check with arsenal whether documents work for a first-time reader and whether readers can find them (for example 「arsenal で、この文書を初見の目で見て」), or when review-docs is named.
+
+Changes no file; every AI reads only, and the readers get the errand and nothing else. Returns the findings of each lens as JSON: docs (how the documents are split and written) and first_read (what readers new to them met), each in the lens shape (status, scope, findings). Run it with --no-worktree or --from <branch>. To look at what already exists instead of a change, pass --input paths="<path> <path> ..." (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change. Keep the paths narrow: everything under them is read as one change.
+```
+
+arsenal のワークフローは、起動スクリプトを通してだけ動かす。`archon` を直接は打たない。
+
+以下のコマンドは、作業の対象のリポジトリの中で打つ。起動スクリプトは `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts"` で、1〜4 のコマンドは、これに続けて書く。5 の再生は、自分のコマンド（`engine/replay/replay.ts`）を打つ。
+
+## 1. ワークフローを確かめる
+
+動かすワークフローと、その定義の `description` の全文は、この手順の前に書いてある。全文を読み、起動のときに付けるオプションが書いてあれば、それに従う。
+
+動かす場所は、`description` が選択肢を示していても、いつも `--no-worktree`（いまの作業ツリー）にする。
+
+## 2. 起動する
+
+`description` が、文書を `--input <名前>=<パス>` で渡すように書いていれば、起動の前に用意する。
+
+- 何を書くかは、その `description` に従う。
+- 中身が分かっていれば、`mktemp` で作った一時のファイルに書き、絶対パスを渡す。対象のリポジトリと、`${CLAUDE_PLUGIN_ROOT}` の下には書かない。4 で結果を取った後に消す。
+- 分からなければ、使う人に聞く。推測で書かない。無いと言われたら、`--input` を付けずに起動する。
+
+```sh
+bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-worktree <description に書いてある、ほかのオプション> --detach --json
+```
+
+出力の JSON から、実行 ID を取る。
+
+起動が失敗したときは、出力の文が示す直し方に従う。
+
+- 出力が `archon ...` を打てと言うとき（例: `archon provider add claude`）は、`archon` を起動スクリプトに置き換えて打ち、起動し直す。
+- 道具を入れる、ログインする、など使う人の環境を変える直しは、使う人に頼む。代わりにしない。`launch: version-mismatch` のときは、出力の末尾の入れる 1 行（`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/install-archon.ts"`）を、使う人に打ってもらう。
+- 出力が `Credential preflight failed` を含むときは、代わりに直さず、出力の全文と次を使う人に伝えて止まる。
+  - 起動スクリプトに認証が届いていない。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` は、会話から打つコマンドに届かない。ログインしていないときも、同じ文になる。
+  - 直し方: 端末から起動スクリプトを打つ（`${CLAUDE_PLUGIN_ROOT}/README.md` の「会話を使わずに動かす」）。会話から使い続けるなら、使う人の側の仕組みが認証を自分の子の環境に入れ、起動スクリプトをその子として呼ぶ形にする（HOME の `.bashrc` で `export` しても消える。`${CLAUDE_PLUGIN_ROOT}/docs/specs/launch.md` の「認証」）。
+- 出力が `Project "<名前>" is already registered at <パス>, a different clone of the same remote` を含むときは、出力が勧める `/update-project` は、そのままでは打たず、`git worktree list` を打ち、`<パス>` が次のどちらに当たるかで分ける。
+  - `<パス>` が一覧に出る、または `test -e <パス>` で存在しないとき（作業ツリーの跡か、消えた場所）: 問わずに次を打ち（`<本体のパス>` は一覧の 1 行目）、断られた `workflow run` を 1 回だけ打ち直す。付け替えの成否は、終了コードでなく、打ち直しの結果で見る。また断られたら、両方の出力を見せて止まる。付け替えた事は、結果と一緒に 1 行で伝える。
+
+    ```sh
+    bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" chat '/update-project "<名前>" <本体のパス>'
+    ```
+
+  - 一覧に出ず、`<パス>` も存在するとき（別の clone）: 打たずに、出力の全文と README のこの項を伝えて止まる。
+- 直し方が分からないときと、直しても同じ失敗になるときは、出力をそのまま使う人に見せて止まる。
+
+## 3. 待つ
+
+次のコマンドを、Bash のツールの裏の実行（`run_in_background` を `true`）で打つ。ツールの `timeout` は 7200000（2 時間）にする。
+
+```sh
+bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow wait <実行 ID> --json
+```
+
+- 打った直後に、実行 ID と、裏で終わりを待っている事を、使う人に 1 行で伝え、ほかの頼みを受ける。実行が終わるか、人の手が要る状態になると、裏の実行が終わった知らせが会話に来る。来るまで、出力のファイルを読みに行かない。
+- 待つコマンドに `--timeout` は付けない。
+
+知らせが来たら、出力の最後の JSON で見分ける。`result` が `waiting` の行は、見分けに使わない。
+
+- 実行が終わった（`result` が `attention`、`attention.kind` が `terminal`）: 4 に進む。
+- 知らせが、裏の実行の時間の上限で止めたと言う（`was stopped after reaching its background time limit`）: 実行は続いているので、同じコマンドを、同じく裏でもう一度打つ。
+- それ以外（実行が止まった、見つからない、など）: 出力をそのまま使う人に見せて止まる。
+
+## 4. 結果を取る
+
+```sh
+bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow result <実行 ID> --project-of <実行 ID> --json
+```
+
+- 実行 ID は、2 か所に同じ値で渡す。
+- 成否は、JSON の `status` で判定する。成功なら `completed`、失敗なら `failed` である。終了コードでは判定しない。
+- 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取り、使う人に見せて止まる。理由が `BASE_BRANCH is not set` で始まるときは、その文に続く直し方（リモートを足し、その `HEAD` をベースブランチに向けて、`git ls-remote --symref origin HEAD` で確かめる）を、そのまま使う人に伝える。代わりに直さない。理由が `Claude plugin not installed` を含むときは、どのノードが、どのプラグインが無くて止まったかを伝え、`${CLAUDE_PLUGIN_ROOT}/README.md` の「必要なもの」の入れ方を使う人に案内する。代わりに入れない。
+- ワークフローの返した値は、`result.value` にある。
+- 結果の JSON の中身を、使う人に分かる形にまとめて返す。指摘の一覧を返すワークフローなら、指摘ごとに、ワークフローが返した欄（場所、問題、理由など）を省かずに返す。
+- 結果のうち、見ていない物や、まだ決まっていない物を表す値は、省かずに返す。
+- 結果を外へ出す操作（push、PR の作成、コメントの投稿）は、頼まれない限りしない。
+- 結果を返すときに、実行の再生の頼み方を 1 行添える（例: 「この実行を流れの図の上で見るなら、『さっきの実行の再生を見せて』と頼む」）。コマンドは添えない。
+
+## 5. 実行の再生を書き出す
+
+「さっきの実行の再生を見せて」のように、実行の中身を見たいと頼まれたら、再生の HTML を書き出して、その場所を返す。対象のリポジトリの中で打つ。
+
+```sh
+mkdir -p ~/.arsenal/replays && t=$(mktemp ~/.arsenal/replays/.writing-XXXXXX) && echo "$t" && { bun "${CLAUDE_PLUGIN_ROOT}/engine/replay/replay.ts" <実行 ID> > "$t" || { rm -f "$t"; false; }; }
+```
+
+- 実行 ID は、2 で起動した実行の物を使う。
+- 成功したら、1 行目に出た一時のファイルを、`mv <一時のファイル> ~/.arsenal/replays/<実行 ID>.html` で置き、その絶対パスを返す。
+- 失敗したら、出力の文をそのまま使う人に見せて止まる。実行が終わってから日が経った物（既定で 14 日）と、実行の後で名前を替えたか消したワークフローの実行と、再生が断る形の段を持つ実行は、作れない（断るときは、出力の文がその段を名指す）。

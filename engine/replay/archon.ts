@@ -72,6 +72,27 @@ export function readRun(text: string): Run {
   const inputs = isObj(x.metadata) && isObj(x.metadata.inputs) ? x.metadata.inputs : undefined;
   return { workflow_name: x.workflow_name, status: x.status, ...(inputs === undefined ? {} : { inputs }), nodes, rounds: readRounds(x.loop_rounds) };
 }
+// workflow runs --json（実行の一覧）のうち、親の実行 parent から workflow を呼んだ子の実行の ID（始まった順）。fan_out の無い workflow: の段の子の実行は、親の要約に ID が無く、
+// 子の行の parent_run_id で引く（Archon の文書 reference/workflow-language.md の「Cost roll-up」: the parent_run_id on the child row makes the run tree visible in archon workflow runs。欄の形は、issue #222 を閉じる PR の本文の実行で確かめた）。
+export function readSubRuns(text: string, parent: string, workflow: string): string[] {
+  const x = json(text, "workflow runs");
+  if (!isObj(x) || !Array.isArray(x.runs)) throw changed("workflow runs has no runs");
+  const rows = x.runs.map((r) => {
+    if (
+      !isObj(r) ||
+      typeof r.id !== "string" ||
+      typeof r.workflow_name !== "string" ||
+      typeof r.started_at !== "string" ||
+      (r.parent_run_id !== null && r.parent_run_id !== undefined && typeof r.parent_run_id !== "string")
+    )
+      throw changed("a run of workflow runs has no id, workflow_name or started_at, or a parent_run_id that is not text");
+    return { id: r.id, workflow: r.workflow_name, started: r.started_at, parent: r.parent_run_id };
+  });
+  return rows
+    .filter((r) => r.parent === parent && r.workflow === workflow)
+    .sort((a, b) => a.started.localeCompare(b.started))
+    .map((r) => r.id);
+}
 // ノード 1 つの名前と出力。欄の名前は、実行の要約の nodes（nodeId、outputTruncated）と、回ごとのノード（node_id、output_truncated）で違う。what は、止める文に出す、どこの物か
 function readNode(n: unknown, id: string, truncated: string, what: string): RunNode {
   if (!isObj(n) || typeof n[id] !== "string" || (n.output !== undefined && typeof n.output !== "string")) throw changed(`${what} has no ${id}, or an output that is not text`);

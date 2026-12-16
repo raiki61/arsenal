@@ -1,0 +1,11 @@
+# 組み立てのコードを実際に動かし、部品の文が、読む段と、読み終えた後に問う続きの段に届く。見出しの確かめは、このステップにだけ並ぶ流れのファイルで代表させる。AI のノードだけを差し替える。
+run: { errand: done, route: [{ path: README.md, why: "stub run" }], notes: [{ kind: unreachable, what: "stub not found" }], closed: { summary: [], errands: [], not_written: [], needed: [] } }
+followup: { errand: done, route: [{ path: README.md, why: "stub followup" }], notes: [], closed: { summary: ["stub summary"], errands: [], not_written: [], needed: [] } }
+fixture:
+  expect: completed
+  reached: [assemble, run, followup]
+  inputs: { input: "stub errand" }
+  resolved-text-contains:
+    run: "# 用事を持って探して読む流れ"
+    followup: "# 読み終えた後に問う流れ"
+exec-code: true
