@@ -4,7 +4,7 @@ arsenal を使う人が、入れた後に引く文書である。何をする物
 
 ## 必要なもの
 
-要る物の一覧は、[README の「入れる」](../README.md#入れる)にある。ここには、それぞれの入れ方と確かめ方の細部を書く。
+要る物の一覧は、[README の「入れる」](../README.md#入れる)にある。ここには、Archon、Claude の認証、ブラウザの入れ方と確かめ方の細部を書く。
 
 ### Archon
 
@@ -23,7 +23,7 @@ bun "<arsenal>/engine/launch/install-archon.ts"
 arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワークフローの中の AI は、Claude Code だけに対応する。
 
 - 環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、会話から打つコマンドに届かない。普通のログイン（`claude` でログインした状態）で会話から届くかは、確かめていない。
-- 会話から認証を届ける仕組みの例に、[launch-auth@raiki61](https://github.com/raiki61/claude-plugins/tree/main/launch-auth) がある（`claude plugin install launch-auth@raiki61`。ほかの仕組みでもよい）。無ければ、「[会話を使わずに動かす](#会話を使わずに動かす)」で動かす。
+- 会話から認証を届ける仕組みの例に、[launch-auth@raiki61](https://github.com/raiki61/claude-plugins/tree/main/launch-auth) がある（`claude plugin install launch-auth@raiki61`。ほかの仕組みでもよい）。無ければ、端末で `CLAUDE_CODE_OAUTH_TOKEN` を置いて、「[会話を使わずに動かす](#会話を使わずに動かす)」で動かす（端末から打つ起動スクリプトには届く。検証 12）。
 - どの形なら届くかは、[起動スクリプトの仕様の 5 章](specs/launch.md#5-認証)にある。
 
 ### pr-review-toolkit と、ブラウザ
@@ -52,7 +52,7 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 
 ## 会話を使わずに動かす
 
-端末から起動スクリプトを直に打つ（`archon` は直には打たない）。`<arsenal>` は arsenal の場所である（「[必要なもの](#必要なもの)」の Archon）。初めて使う前に 1 回だけ、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）を入れる。会話から動かしたことがあれば、済んでいる（会話も端末も、同じ起動スクリプトを通して、同じ Archon のホームを使う）。
+端末から起動スクリプトを直に打つ（`archon` は直には打たない）。`<arsenal>` は arsenal の場所である（「[必要なもの](#必要なもの)」の Archon）。初めて使う前に 1 回だけ、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）を入れる。会話の AI がこれを打ったことがあれば、済んでいる（会話も端末も、同じ起動スクリプトを通して、同じ Archon のホームを使う）。
 
 ```sh
 bun <arsenal>/engine/launch/arsenal.ts provider add claude

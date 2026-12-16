@@ -33,15 +33,15 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
 
 ## 入れる
 
-次の物が要る。どれも、自動では入れない。入れ方と確かめ方の細部は、[使い方の手引きの「必要なもの」](docs/usage.md#必要なもの)にある。
+次の物が要る。どれも、自動では入れない。Archon、Claude の認証、ブラウザの入れ方と確かめ方の細部は、[使い方の手引きの「必要なもの」](docs/usage.md#必要なもの)にある。
 
-| 物                  | 要る時          | 版の正本         |
-| ------------------- | --------------- | ---------------- |
-| bun                 | いつも          | `.bun-version`   |
-| Archon              | いつも          | `ARCHON_VERSION` |
-| Claude の認証       | いつも          | —                |
-| pr-review-toolkit   | `deep-review`   | —                |
-| Chrome 系のブラウザ | `design-review` | —                |
+| 物                     | 要る時          | 版の正本         |
+| ---------------------- | --------------- | ---------------- |
+| [bun](https://bun.sh/) | いつも          | `.bun-version`   |
+| Archon                 | いつも          | `ARCHON_VERSION` |
+| Claude の認証          | いつも          | —                |
+| pr-review-toolkit      | `deep-review`   | —                |
+| Chrome 系のブラウザ    | `design-review` | —                |
 
 1. arsenal を入れる。端末で次の 2 行を打つ。1 行目でプラグインの一覧 [raiki61/claude-plugins](https://github.com/raiki61/claude-plugins) を足し、2 行目で入れる。
 
