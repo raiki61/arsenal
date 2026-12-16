@@ -8,7 +8,7 @@ arsenal にワークフロー、ステップ、部品を足すか直す人のた
 
 足すときに触るのは、`arsenal/` の下の置き場である（上の図の点線の枠）。中のフォルダごとに何を置くかと、分けた訳は、[方式設計書の「置き場と依存の向き」](docs/design.md#5-置き場と依存の向き) にある。`engine/`（展開、起動、組み立て、検査、図と再生の仕組み）は読まなくてよい。
 
-足す作業は、arsenal の clone の中で行い、arsenal への PR にする（プラグインとして入った写しは書き換えない。merge は arsenal のオーナーが決める）。先に [開発ルール](docs/rules.md) を読み、その冒頭のとおり道具を入れる。すでにあるワークフローとステップを写して直すと早い。書き方の決まりは [組み立ての仕様](docs/specs/prompt-assembly.md) にある。
+足す作業は、arsenal の clone の中で行い、arsenal への PR にする（プラグインとして入った写しは書き換えない。merge は arsenal のオーナーが決める）。先に [開発ルール](docs/rules.md) を読み、下の「[通す検査](#通す検査)」の 1 のとおり道具を入れる。すでにあるワークフローとステップを写して直すと早い。書き方の決まりは [組み立ての仕様](docs/specs/prompt-assembly.md) にある。
 
 1. 部品を足す: `arsenal/prompts/<core、adapters、flows のどれか>/…/<名前>.md` に Markdown で書く（置き場所、種類、書き方は、[組み立ての仕様の 4 章](docs/specs/prompt-assembly.md#4-部品)）。
 2. ステップを足す: `bun run --cwd dev new-step step-<名前>` で、ステップとそのフィクスチャのひな形を作り、`TODO` や空の値の所を埋める（埋める所の一覧は、作られたファイルの 1 行目。型は[組み立ての仕様の 2 章](docs/specs/prompt-assembly.md#2-ステップの型)）。
@@ -23,10 +23,64 @@ arsenal にワークフロー、ステップ、部品を足すか直す人のた
 
 ## 通す検査
 
-新しいファイルを `git add` してから、[開発ルール](docs/rules.md)の冒頭の検査（`check` と、部品を足すか直したときの `read-alone`）と、次の `workflow-test` を通す（arsenal の検査は git が管理するファイルだけを見る。`workflow-test` は AI を呼ばない）。
+PR を出す前に、次を手元で通す（決まりと訳は、[開発ルール](docs/rules.md)の冒頭）。arsenal の検査は git が管理するファイルだけを見るので、新しいファイルは先に `git add` する。
 
-```sh
-bun run --cwd dev workflow-test  # Archon が要る
-```
+1. 道具を入れ、検査を通す。
 
-- `workflow-test` が落ちたら: `✘` の行の下に、どの例のどの確かめが落ちたかが出る。`resolved-text-contains` なら、部品か入力がノードに届いていない（ステップの `with:` か、ワークフローの `with:` の配線を見る）。`failed to load` なら、無いステップ、スクリプト、`returns:` の id を指している。
+   ```sh
+   bun install --cwd dev
+   bun run --cwd dev check
+   ```
+
+   - 失敗したら、表示された理由と直し方に従って直す。整形の違いだけなら、`bun run --cwd dev fix` で直る（Markdown の表も対象）。
+
+2. ワークフローとステップの配線を、フィクスチャで確かめる（Archon が要る。AI は呼ばない）。
+
+   ```sh
+   bun run --cwd dev workflow-test
+   ```
+
+   - 落ちたら、`✘` の行の下に、どの例のどの確かめが落ちたかが出る。
+   - `resolved-text-contains` なら、ノードに届いた文に、例が期待する字が無い。部品か入力がノードに届いていない（ステップの `with:` か、ワークフローの `with:` の配線を見る）か、例の期待する字が届く字と違う（見出しの字の違い、JSON の字の形の違いでも落ちる）。ノードに届く字の形は、[組み立ての仕様の 6 章](docs/specs/prompt-assembly.md#6-テスト項目)にある。
+   - `failed to load` なら、無いステップ、スクリプト、`returns:` の id を指している。
+
+3. テストを直したときは、そのファイルだけを実行する。テストの全部（`bun run --cwd dev test`）は、手元では実行しない（CI が実行する）。
+
+   ```sh
+   bun test <ファイル>
+   ```
+
+4. 部品（`arsenal/prompts/`）を足すか直したときは、ワークフロー `read-alone` を、足すか直した部品にかける。返った指摘の扱いは、[開発ルール](docs/rules.md)の冒頭にある。
+   1. リポジトリの根で、次を打つ（git が知っている物だけを拾うので、足した部品は先に `git add` する）。
+
+      ```sh
+      bun engine/launch/arsenal.ts workflow run read-alone --no-worktree --detach --json \
+        --input paths="$(git diff --name-only --diff-filter=AMR "$(git merge-base origin/main HEAD)" -- arsenal/prompts | tr '\n' ' ')"
+      ```
+
+   2. 終わりを待ち、結果を取る（打ち方は、[使い方の手引きの「会話を使わずに動かす」](docs/usage.md#会話を使わずに動かす)の 2 と 3）。
+
+## リポジトリの設定を変える
+
+GitHub のリポジトリの設定の値は、`.github/` の下のファイルが正本で、そう設定した訳は[リポジトリの設定](docs/repo-settings.md)にある。GitHub は、これらのファイルを自動では読まない。
+
+1. PR で、ファイルと[リポジトリの設定](docs/repo-settings.md)を直し、マージする。
+
+2. リポジトリの管理者が、リポジトリの根で、次を打って適用する。
+
+   ```sh
+   gh api -X PUT repos/{owner}/{repo}/vulnerability-alerts
+   gh api -X PUT repos/{owner}/{repo}/private-vulnerability-reporting
+   gh api -X PATCH repos/{owner}/{repo} --input .github/repo-settings.json
+   gh api repos/{owner}/{repo}/rulesets --jq '.[] | "\(.id) \(.name)"'
+   gh api -X PUT repos/{owner}/{repo}/rulesets/<ID> --input .github/rulesets/main.json
+   gh api -X PUT repos/{owner}/{repo}/actions/permissions --input .github/actions-permissions.json
+   ```
+
+   - ルールセットが無い場合は、4〜5 行目の代わりに、作成する。
+
+     ```sh
+     gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/main.json
+     ```
+
+3. GitHub の実際の設定が、ファイルと同じかを確かめる。GitHub は、ファイルに無い項目を既定値で足すことがある。設定を変える PR を出すときにも、突き合わせる。
