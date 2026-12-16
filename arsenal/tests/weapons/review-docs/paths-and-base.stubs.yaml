@@ -1,5 +1,11 @@
 # パスの指定と比べる先のブランチを両方渡すと、後へ渡す変更を決める段が失敗し、比べる先が黙って効かないまま進まないことを見る。
 # 後へ渡す変更を決める段は、実際に動かす。失敗の文は、スクリプトのテストが確かめる。
+lenses:
+  {
+    docs: { status: done, reason: "", scope: "stub docs scope", findings: [] },
+    first_read: { status: done, reason: "", scope: "stub first-read scope", findings: [] },
+    conventions: { status: done, reason: "", scope: "stub conventions scope", findings: [] },
+  }
 fixture:
   expect: failed
   fail-node: pick-change

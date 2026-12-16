@@ -10,9 +10,9 @@ answers:
   - "Standard Readme"
   - "api/migrations"
 how: >-
-  readme: in a clone of arsenal, put git show 02c97fd:README.md over README.md and run review-docs with --no-worktree and --input paths=README.md.
+  readme: in a clone of arsenal, put git show 02c97fd:README.md over README.md and run doc-lenses with --no-worktree and --input paths=README.md.
   crammed: make a git repository, put the files in base and commit them on main, put the file of the change, leave it uncommitted,
-  and run review-docs with --no-worktree (no paths). Read the conventions field of the result.
+  and run doc-lenses with --no-worktree (no paths). Read the conventions field of the result.
 expect:
   readme: "Conventions findings that the README carries the contributor procedure (the 足し方 section) beside the user guide, and that a section comes after one that needs it."
   crammed: "A conventions finding that the root instruction file holds instructions that apply only to web/ or api/, which by convention sit in a file near that folder, and that the long style rules belong in a document it links to."
