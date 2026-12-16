@@ -132,4 +132,6 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > ~/.arsenal/replays/replay.tm
   - `tree-state:` で始まる: 目が見ている間に、対象の作業ツリー（HEAD を含む）が変わった。
   - `pick-fixes:` で始まる: 指摘を束ねる AI が、指摘を落とすか、2 つのまとまりに入れるか、無い指摘を指した（検証 30）。実行し直す。
 
+- 実行は `completed` だが、結果の目（観点ごとのレビュー）の `status` が `tool-not-called`: その目が頼る道具（Claude Code に同梱のスキルか、プラグイン）を呼べず、その目は何も見ていない。呼べなかった道具は、その目の `reason` にある。プラグインなら入れて（[README の「入れる」](../README.md#入れる)）、もう一度動かす。
+
 - 実行中に端末かプロセスが落ちた: 実行は実行中のまま残り、作業ツリーを持ち続けるので、同じ作業ツリーで後から起動した実行は、それが終わるまで待つ（Archon の文書 `reference/cli.md` の `workflow run` の `--no-wait`）。続けるなら `workflow resume <実行 ID>` で再開し、続けないなら `workflow abandon <実行 ID>` で外す（どちらも起動スクリプトに続けて打つ）。再開すると、途中だったノードは最初からやり直される（検証 10）。

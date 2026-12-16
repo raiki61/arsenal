@@ -12,14 +12,14 @@ arsenal にワークフロー、ステップ、部品を足すか直す人のた
 
 1. 部品を足す: `arsenal/prompts/<core、adapters、flows のどれか>/…/<名前>.md` に Markdown で書く（置き場所、種類、書き方は、[組み立ての仕様の 4 章](docs/specs/prompt-assembly.md#4-部品)）。
 2. ステップを足す: `bun run --cwd dev new-step step-<名前>` で、ステップとそのフィクスチャのひな形を作り、`TODO` や空の値の所を埋める（埋める所の一覧は、作られたファイルの 1 行目。型は[組み立ての仕様の 2 章](docs/specs/prompt-assembly.md#2-ステップの型)）。
-   - `output_format` を埋めたら、フィクスチャの `run:` の値も、その形に直す（直さないと `workflow-test` が失敗する）。
-   - 新しいモデルの別名は、`arsenal/aliases.yaml` に足す。`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない（検証 13）。
+   - `output_format`（AI に返させる出力の形）を埋めたら、フィクスチャの `run:` の値（AI の代わりに返す値）も、その形に直す（直さないと `workflow-test` が失敗する）。
+   - 新しいモデルの別名は、`arsenal/aliases.yaml` に足す。`workflow-test` は別名を確かめないので、足し忘れは動かすまで分からない（[検証記録](docs/trials.md)の検証 13）。
 3. ワークフローを足す: `arsenal/weapons/<名前>.yaml` に、ステップを `include:` で取り込み、`with:` でつなぐ（[組み立ての仕様の 5 章](docs/specs/prompt-assembly.md#5-ワークフローからの使い方)）。AI を呼ばない処理は `arsenal/scripts/<名前>.ts` に書き、テストを隣に置く。
 4. ワークフローのフィクスチャを、`arsenal/tests/weapons/<名前>/` に置く（[組み立ての仕様の 6 章](docs/specs/prompt-assembly.md#6-テスト項目)）。
 
 流れの図（`docs/flows/`）と、会話からの入口のスキル（`skills/<名前>/SKILL.md`）は、`bun run --cwd dev fix` が作るので、手で書かない（[流れの図](docs/flows/README.md)）。`fix` が書き換えたファイルも、同じ PR に入れる（`check` が作り直して比べる）。
 
-書く場所と書き方が決まりに無いときは、[方式設計書の「設計の考え方」](docs/design.md#3-設計の考え方)で決める。決められないときは、近い所に置かずに止める。
+書く場所と書き方が決まりに無いときは、[方式設計書の「設計の考え方」](docs/design.md#3-設計の考え方)で決める。決められないときは、近い所に置かずに止めて、arsenal のオーナーに知らせる（issue に書く）。
 
 ## 通す検査
 
@@ -34,14 +34,14 @@ PR を出す前に、次を手元で通す（決まりと訳は、[開発ルー�
 
    - 失敗したら、表示された理由と直し方に従って直す。整形の違いだけなら、`bun run --cwd dev fix` で直る（Markdown の表も対象）。
 
-2. ワークフローとステップの配線を、フィクスチャで確かめる（Archon が要る。AI は呼ばない）。
+2. ワークフローとステップの配線を、フィクスチャで確かめる（Archon が要る。入れ方は、[使い方の手引きの「Archon」](docs/usage.md#archon)。AI は呼ばない）。
 
    ```sh
    bun run --cwd dev workflow-test
    ```
 
    - 落ちたら、`✘` の行の下に、どの例のどの確かめが落ちたかが出る。
-   - `resolved-text-contains` なら、ノードに届いた文に、例が期待する字が無い。部品か入力がノードに届いていない（ステップの `with:` か、ワークフローの `with:` の配線を見る）か、例の期待する字が届く字と違う（見出しの字の違い、JSON の字の形の違いでも落ちる）。ノードに届く字の形は、[組み立ての仕様の 6 章](docs/specs/prompt-assembly.md#6-テスト項目)にある。
+   - `resolved-text-contains` なら、ノード（ワークフローの 1 つの段）に AI への指示として届いた文に、例が期待する字が無い。部品か入力がノードに届いていない（ステップの `with:` か、ワークフローの `with:` の配線を見る）か、例の期待する字が届く字と違う（見出しの字の違い、JSON の字の形の違いでも落ちる）。ノードに届く字の形は、[組み立ての仕様の 6 章](docs/specs/prompt-assembly.md#6-テスト項目)にある。
    - `failed to load` なら、無いステップ、スクリプト、`returns:` の id を指している。
 
 3. テストを直したときは、そのファイルだけを実行する。テストの全部（`bun run --cwd dev test`）は、手元では実行しない（CI が実行する）。
@@ -77,10 +77,12 @@ GitHub のリポジトリの設定の値は、`.github/` の下のファイル�
    gh api -X PUT repos/{owner}/{repo}/actions/permissions --input .github/actions-permissions.json
    ```
 
+   - `<ID>` は、4 行目が出す一覧の、main のルールセットの id である。
+
    - ルールセットが無い場合は、4〜5 行目の代わりに、作成する。
 
      ```sh
      gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/main.json
      ```
 
-3. GitHub の実際の設定が、ファイルと同じかを確かめる。GitHub は、ファイルに無い項目を既定値で足すことがある。設定を変える PR を出すときにも、突き合わせる。
+3. GitHub の実際の設定が、ファイルと同じかを確かめる（`gh api repos/{owner}/{repo}` などで値を取って、`.github/` の下の各ファイルと見比べる）。GitHub は、ファイルに無い項目を既定値で足すことがある。設定を変える PR を出すときにも、突き合わせる。
