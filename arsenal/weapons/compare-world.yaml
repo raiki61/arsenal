@@ -1,5 +1,5 @@
 # ワークフロー「世の中の解き方と比べる」。変更が作る仕組みごとに、依存、同じ種類の製品、標準がその種類の問題をどう解いているかを探し、仕組みを分野ごとの地図の上に置き、変更の解き方と層ごとに比べ、違いを世の中の側の軸で束ねて、変更の方針に欠けている軸を先頭に返す。対象のリポジトリは読むだけで、書き換えない。
-# 入力は作業ツリーの変更か指定したパスと、目的の文書のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
+# 入力は作業ツリーの変更（比べる先のブランチを替えられる）か指定したパスと、目的の文書のパスと、前の実行が返した地図の写し（maps）だけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
 # 移す元は、オーナーが使っていた、変更が選んだ解き方を世の中の解き方と比べる仕組みである（オーナーの判断で移す）。変更のレビューと同じ頼み方（変更か指定したパスと、目的の文書）で起動する。
 # 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。変更を集める段（collect）の代わりに、後へ渡す変更を決める段（pick-change）が、指定した物の今の中身を丸ごと足した変更にする。入口の作りと訳は、pick-change の頭のコメントにある。
 # 守る性質は 2 つで、どちらも AI の申告でなく、形とスクリプトで守る。各スクリプトの約束は、その頭のコメントにある。
@@ -45,7 +45,7 @@
 #     地図の段を、取り込む部品にして、分野ごとに広げる（include: と fan_out: の組は、Archon の workflow test で確かめられない。Archon の文書 reference/cli.md）。
 #   - 地図を作るワークフローには、会話の入口のスキルを作らない（地図だけを使う事が無かった。オーナーの判断）。
 # 分野の地図（世界のモデル）の作り方と、地図の段が持たない物は、地図を作るワークフローの定義（map-field）の頭にある。ここが受け持つのは、地図に、変更の仕組みを置く所からである。
-#   - 地図は、システムの観点（system）で作り、同じモデルを、項目の時期でも切る（頭の issue #193 の項の「形」）。エンジニアの作業の流れの観点（engineer-work）は、項目の単位が違う（部品でなく、人がする作業）ので、同じモデルからは切れず、使っていない。
+#   - 地図は、システムの観点（system）で作り、同じモデルを、項目の時期でも切る（頭の issue #193 の項の「形」）。エンジニアの作業の流れの観点（engineer-work）は、項目の単位が違う（システムの部分でなく、人がする作業）ので、同じモデルからは切れず、使っていない。
 #   - 下の「持たない物」の「一般の構造の行」とは、別の物である。外した物は、出どころ無しに AI の知識で描いた構造の文だった。地図に載るのは、取り直しで抜き書きが字のまま残った項目だけである。
 # こちらの断面を組む段（ours）には、分野と、変更の仕組みの行を渡し、世界の断面を見せない。2 つを見比べるのは、対応を付ける段（match）だけである。断面を組むのに要ったのに書かれていなかった前提は、止まらずに、差の中の問い（unstated）として控える（オーナーの判断、issue #196。方式設計書の 10 章）。差の「無い」（lacking と、代わりのやり方が無い ours_only）には、相手の断面の項目の字で探した語と当たりの数を付ける（diff-models の頭のコメント）。
 # 問題の種類の数は実行まで分からないので、探すと比べるは、種類ごとに分けず、1 つのステップが全部の種類を受け持つ（開発ルールの「ワークフローのステップを、実行中に増やさない」。Archon の include: と fan_out: の組は、フィクスチャで確かめられない。Archon の文書 reference/cli.md の workflow test）。
@@ -53,7 +53,7 @@
 # 移す元は、探すと比べるにも、機械の確かめで差し戻す繰り返しを持つ。ここでは持たず、確かめに合わない物は、直さずに訳を付けて返す（探すの訳は pair-rows の notes、比べるの訳は tally-world の invalid）。上の守る 2 つの性質ではないため。実物で返らない物が出たら、繰り返しを足す。
 # 実物の変更（PR #83 の差分）にかけて分かった事から直した所:
 #   - 探す役は、問題の種類が 2 つ以上なら、種類ごとにサブエージェントを 1 つずつ立て、名前を挙げられる候補を、ページを取得して確かめる前に、見つからなかったとしない（ステップ step-world-search の定義と、それが並べる部品）。訳: 3 回目の実行で、比べる物が無い 30 組は、どれも探す役が見つからなかったとした世の中のやり方から出た。問題の種類ごとに最初の行を 1 つずつ選んだ 12 行を手で調べると、7 行は相手が実際に在り、その多くで、探す役は候補の名前を挙げながら、ページを取得していなかった。
-#   - 別の変更の仕組みの手段のせいで生まれる問題に応える行（例: ある行が足した仕組みを、別の行がテストする）は、元の行の問題の種類にも入れて比べ（group-classes）、世の中のやり方が見つかった組でも、比べる物が無い（none）を正しい答えとして数える（tally-world の verdicts。比べる役への頼みは、ステップ step-world-compare が並べる知識の、別の行の手段から生まれる問題の項）。訳: 世の中のやり方は元の行の問題を解くやり方を書いた物で、元の行の手段のせいで後から生まれた問題には触れないことがある。2 回目と 3 回目の実行で、verdicts の確かめに通らなかった組は、どれも、この種の行に、世の中のやり方が見つかったのに none と答えた組だった。
+#   - 別の変更の仕組みの手段のせいで生まれる問題に応える行（例: ある行が足した仕組みを、別の行がテストする）は、元の仕組みの問題の種類にも入れて比べ（group-classes）、世の中のやり方が見つかった組でも、比べる物が無い（none）を正しい答えとして数える（tally-world の verdicts。比べる役への頼みは、ステップ step-world-compare が並べる知識の、別の仕組みの手段から生まれる問題の項）。訳: 世の中のやり方は元の仕組みの問題を解くやり方を書いた物で、元の仕組みの手段のせいで後から生まれた問題には触れないことがある。2 回目と 3 回目の実行で、verdicts の確かめに通らなかった組は、どれも、この種の行に、世の中のやり方が見つかったのに none と答えた組だった。
 #   - 結果の数は、混ぜずに分ける。比べる物が無いは訳ごと（手段が無い、相手が見つからない、相手がその問題に触れない）に、同じは出どころで確かめたか（web か knowledge か）で数える。「無い」が本当に無いのか、「同じ」が裏づけのある同じなのかを、結果だけで見分けるため。
 #   - 直しの効き目を数で言うときは、同じ形で 2 回以上動かした揺れと並べて読む（観点の部品 judge-variance。LLM の判定は、同じ入力でも 1 割ほどの項目で揺れる）。上の直しは、1 回ずつの実行の数と、手で調べた行で決めた。数の差を効き目と読んだ所は無いが、1 回ずつの数の差は、揺れと分けていない。
 # オーナーの調べ物と見直しのスキル（一次情報で見立てを校正する物、リポジトリを診て根本の木を組む物、変更をレビューして直す物）から取り込んだ考え（形は写さず、部品の文とスクリプトで作り直した）:
@@ -66,9 +66,9 @@
 #   - 持たない物（目的に要らない物を丸ごと消す目を、このワークフローにかけて決めた）: 依頼を見ない読み手が描く一般の構造の行、世の中のやり方の当てはまる場面の欄（当てはまる条件は、実務の文に書かせる）、走らせた検索語の欄、変更が触ったファイルが読み込む依存を選ばない訳の確かめ（依存を落とさない観点は、下の issue #185 の項で観点の部品として入れた）。どれも、守る 2 つの性質に関わらない。
 #   - 移す元から、issue #185 で 1 つずつ決めて入れた物（開発ルールの「実際に困った事実があるときだけ足す」の、移すときの決まり。困った事実は、移す元の測り）:
 #     - 依存を、変えたファイルに近いマニフェストから取る（list-deps）。ロックファイルの版は入れない（訳は list-deps の頭のコメント）。
-#     - 変えたコードが読み込む依存を比べの相手から落とさない観点の部品を、仕組みを書き出す段に並べる（言い直す段はコードを読めないので、観点でなく、一覧の中から仕組みの文が頼る依存を落とさない流れの文だけを持つ）。困った事実: 2 本の実の変更で、変更の画面が使う依存を言い直しが選ばず、その依存の部品と比べるべき違いを外した。
+#     - 変えたコードが読み込む依存を比べの相手から落とさない観点の部品を、仕組みを書き出す段に並べる（言い直す段はコードを読めないので、観点でなく、一覧の中から仕組みの文が頼る依存を落とさない流れの文だけを持つ）。困った事実: 2 本の実の変更で、変更の画面が使う依存を言い直しが選ばず、その依存の部分と比べるべき違いを外した。
 #       import はスクリプトで読まない（書き方が言語ごとに違う）。差分を読める書き出す段が、仕組みの文に頼る依存の名を書く。選ばない訳を書かせる確かめは入れない。
-#     - 依存がその仕事を丸ごと引き受ける部品を持たないかを見る観点の部品を、探す段に並べる。困った事実: 同じ依存の別の文書を引いて、丸ごと持つ部品を見ずに同じとした。
+#     - 依存がその仕事を丸ごと引き受ける部分を持たないかを見る観点の部品を、探す段に並べる。困った事実: 同じ依存の別の文書を引いて、丸ごと持つ部分を見ずに同じとした。
 #     - 今の状態を理由にしない観点の部品を、比べる段に並べる（訳は比べるステップのコメント）。
 #   - 移す元から入れなかった物と訳（issue #185）:
 #     - 目的の文に手段の語が残ったら、語を指して書き直させる段。目的の文は言い直しの入力で、言い直しの出力には check-restate と 2 人目の読み手がかかるので、目的で漏れても後ろで捕まる。
@@ -82,7 +82,7 @@
 #   - 取り直しの道: 移す元は、AI に取り直しのコマンドを字のまま打たせていた。ここでは、スクリプトのノードが自分で取り直す。
 #   - 出力の文: ほかのステップと同じく英語で返させ、人に向けた文は呼び出し元が書く（変更を深くレビューするワークフローの定義の頭の「入れない物」と同じ訳）。
 # 違いの束ねと、同じ仕事かの絞り（issue #127。オーナーの判断で足した）:
-#   - 困った事実: ある公開していない変更にかけたとき、違うが 21 件返ったが、決め手の穴（変更の方針が成り立つのに要る仕組みが無い）は、どの 1 件にも書かれず、同じ欠けが 4 か所の別々の違いに散った。効かない小さな違いも同じ重さで並び、変更と違う部品を受け持つ相手が 7 件ほど混ざった。
+#   - 困った事実: ある公開していない変更にかけたとき、違うが 21 件返ったが、決め手の穴（変更の方針が成り立つのに要る仕組みが無い）は、どの 1 件にも書かれず、同じ欠けが 4 か所の別々の違いに散った。効かない小さな違いも同じ重さで並び、変更と違う仕事を受け持つ相手が 7 件ほど混ざった。
 #   - 束ねは、AI のステップ（axes）とスクリプト（fold）の組にした。1 回の頼みでは軸が 1 つの仕組みの中に閉じたので、axes は、同じ会話で 1 段上から束ね直す続きの問いまでを返す（訳はステップの頭）。軸を立てて束ね、変更の方針に照らして決めるのは意味の判断なので AI に、どの違いもちょうど 1 つの軸に入ったか、変更の方針と決めが合うか、訳があるかは字と値で決まるのでスクリプトに置く（開発ルールの「合否は、AI の外にある基準で判定する」）。合わない物は直さず、訳を付けて返す。
 #   - 変更の方針は、outline が、違いを見る前に、目的の文書と変更に書かれた理由だけから書く。書かれた理由から書いたかは、部品の文で頼むだけで、スクリプトは確かめない（確かめられるのは、空かどうかだけ）。理由が無ければ空で、軸は決めずに返る（推測した変更の方針に照らすと、作者が選んでいない考えで欠けを省いてよいとしうる。設計の考え方の 3）。作者の返事は、目的の文書に入れて渡す（入力は足さない。開発ルールの「実際に困った事実があるときだけ足す」）。
 #   - 変更のレビューの根のまとめ（開発ルールの「同じ AI への続きの問いは、ステップの中で、同じ会話に出す」の続きの問い）は流用しない。束ねる軸が違う（根の原因ではなく、世の中の側の選びと、変更の方針との関係）。比べるステップの続きの問いにもしない。続きの問いには入力を足せず、変更の方針を比べる役に見せることになるため。
@@ -94,7 +94,7 @@ description: >-
   names each mechanism the change builds, restates it as a problem class without the change's own means (checked by a script and by a second model),
   searches the web for how its dependencies, products of the same kind and standards solve that class, fetches every cited page again to check the excerpts word for word,
   compares the change's means with each of them at the layer they speak to (who does what, what crosses a boundary, how one part works inside),
-  leaving out counterparts whose practice is the work of a different part than the one the change builds,
+  leaving out counterparts whose practice does a different job than the one the change builds,
   and groups the differences along axes on the world's side, judged against the way of thinking the change states in its reasons.
   Use it when asked to compare a change, or given files or folders, with how others solve the same problem with arsenal (for example 「arsenal で、この変更を世の中の解き方と比べて」), or when compare-world is named.
 
@@ -107,9 +107,11 @@ description: >-
   Returns, as JSON, first the axes where the way of thinking needs what the change lacks, then the axes it makes fine to leave out (folded, with the reason),
   the axes and differences that did not fit the checks (misjudged, unbundled; an empty list of lacking axes is clean only when these and tally.unmapped are empty too),
   and then every place where the change differs from the world (which mechanism, against what, the world's practice, a challenge to the change, and the sources),
-  the pairs left out as the work of a different part, the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons.
+  the pairs left out as a different job, the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons.
   When the purpose document and the change write no reason for their way of thinking, the axes are returned unjudged.
   Run it with --no-worktree or --from <branch>.
+  When the current branch sits on another branch not yet merged, pass that branch's plain name (without origin/) with --input against=<branch> to leave its changes out; it cannot be combined with paths.
+  Take the branch from the user's request; when the request does not name it and the user says the branch sits on another one, ask for it; do not guess it.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
   To compare what already exists instead of a change (documents or a mechanism already merged), pass --input paths="<path> <path> ..."
@@ -122,6 +124,10 @@ inputs:
     # 既定の空は、パスの指定が無い（作業ツリーの変更を比べる）ことを言う。
     default: ""
     description: "Paths to compare as if added whole, separated by spaces, relative to the repository root. Empty to compare the change on the current branch."
+  against:
+    # 既定の空は、Archon のベースブランチと比べることを言う。Archon の --base でなく入力で替える訳は、方式設計書の「動かす場所」にある。
+    default: ""
+    description: "Plain name of the branch to take the change against in place of the base branch, such as feature/y (without origin/). Empty to use the base branch."
   purpose:
     default: ""
     description: "Absolute path of a document that states the purpose of the change, such as the pull request description or the plan. Empty when there is none."
@@ -136,6 +142,7 @@ nodes:
     when: "$INPUTS.paths == ''"
     script: collect
     runtime: bun
+    with: { against: $INPUTS.against }
     output_format: &diff
       type: object
       properties:
@@ -148,7 +155,7 @@ nodes:
     runtime: bun
     depends_on: [collect]
     trigger_rule: all_done
-    with: { paths: $INPUTS.paths, change: { from: $collect.output.diff_path, if_skipped: "" } }
+    with: { paths: $INPUTS.paths, against: $INPUTS.against, change: { from: $collect.output.diff_path, if_skipped: "" } }
     output_format: *diff
 
   # 目的の文書を決める。変更の目的は対象の文書からは読めないので、渡された物だけを見る（fallback は空）。渡された文書が読めなければ、AI を呼ぶ前に失敗する。
@@ -498,7 +505,7 @@ nodes:
   - id: compare
     # 探す段と分ける訳: 外へ出る問い合わせをする役（探す役）に、依頼の手段を見せないため（この定義の頭の、探す役に渡す物）。比べる役には、世の中のやり方を、抜き書きを外し、照合の結果を basis（web か knowledge）にして渡す。
     # 組の漏れと判定の当てはまり（比べる物が無いときだけ none）は、後の tally-world が確かめる（開発ルールの「合否は、AI の外にある基準で判定する」）。
-    # 変更の仕組みの文も渡す。世の中のやり方が、仕組みと同じ部品の仕事を受け持つかを決める材料にするため。比べる役は外へ問い合わせないので、対象の名前を含んでもよい。
+    # 変更の仕組みの文も渡す。世の中のやり方が、仕組みと同じ仕事を受け持つかを決める材料にするため。比べる役は外へ問い合わせないので、対象の名前を含んでもよい。
     # 変更の方針は渡さない。手段を好意的に読み替えずに比べさせ、変更の方針に照らすのは、後の axes だけにする。
     include: step-world-compare
     depends_on: [mark-names, pair]
@@ -662,7 +669,7 @@ nodes:
             differs: *differs
             elsewhere:
               type: array
-              description: "Every pair not compared because the counterpart's practice is the work of a different part than the one the mechanism takes on, with the reason."
+              description: "Every pair not compared because the counterpart's practice does a different job than the one the mechanism takes on, with the reason."
               items:
                 type: object
                 properties:

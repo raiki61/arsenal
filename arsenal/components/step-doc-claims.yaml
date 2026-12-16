@@ -2,7 +2,7 @@
 # 受け持ちと書き方を見る目（step-docs）と別のステップにするのは、その目の部品と流れを変えないため（オーナーの判断、issue #222 と #229）で、互いの出力を見ずに並んで動く（開発ルールの「ステップを分ける理由は 5 つに限る」の 4）。
 # 受け取るのは変更だけで、ほかの目の出力は受け取らない（開発ルールの「見直しのステップには、実物だけを渡す」）。
 # 足した訳、外す条件、外の資料（web の頁）を取りに行かない訳は、部品 core/docs/claims の末尾にある。読むツールだけを持つ。
-# 文書と実物の食い違いの部品（core/review/doc-drift）は、前からある部品を、無いと言える根拠の部品（core/review/absence-claims）は、ほかの目にも並ぶ物を使い回す。主張の目の部品（core/docs/claims）には、それらに無い事（主張の取り出し方、設計の主張の理由と前提、確かめられない主張の扱い、時点の記録が指す先）だけを置く。
+# 文書と実物の食い違いの部品（core/docs/doc-drift）は、前からある部品を、無いと言える根拠の部品（core/review/absence-claims）は、ほかの目にも並ぶ物を使い回す。主張の目の部品（core/docs/claims）には、それらに無い事（主張の取り出し方、設計の主張の理由と前提、確かめられない主張の扱い、時点の記録が指す先）だけを置く。
 name: step-doc-claims
 description: One lens for documents. Looks at the prose documents the change adds or edits, for whether what they say is true, checking each claim against the repository, and returns its findings. Reads only.
 inputs:
@@ -14,7 +14,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/reviewer]
-      prompt: [adapters/policies/lens, core/review/repository-rules, core/docs/claims, core/review/doc-drift, core/review/absence-claims, flows/rules-before-change, flows/step-doc-claims]
+      prompt: [adapters/policies/lens, core/review/repository-rules, core/docs/claims, core/docs/doc-drift, core/review/absence-claims, flows/rules-before-change, flows/step-doc-claims]
       input: ""
     output_format:
       type: object

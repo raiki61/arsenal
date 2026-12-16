@@ -15,7 +15,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/sorter]
-      prompt: [core/design/architecture-decision, core/delivery/delivery-decision, core/docs/documents-concern, flows/step-decision-kinds]
+      prompt: [core/design/architecture-decision, core/delivery/decision, core/docs/documents-concern, flows/step-decision-kinds]
       input: ""
     output_format:
       type: object
