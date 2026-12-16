@@ -1,5 +1,5 @@
 # ワークフロー「変更を深くレビューする」。変更を目（用語集の語）で見て、指摘を判定して原因ごとにまとめる。読むだけで、対象のリポジトリを書き換えない。
-# 入力は作業ツリーの変更か指定したパスと、目的の文書のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
+# 入力は作業ツリーの変更（比べる先のブランチを替えられる）か指定したパスと、目的の文書のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
 # 目は、このワークフローの中に直に並べる（include:）。ただし、単独のワークフローがある目（review-docs の目）は、そのワークフローを呼ぶ。別のワークフローを workflow: で呼ぶと、親から読めるのは子の returns の 1 つだけで、目ごとの出力をまとめる物が要る（Archon の文書の「Limits of include:」と「Workflow Signature」）。直に並べれば、同じ実行の中で、目ごとの出力と差分を読める（開発ルールの「Archon に無い機能を、自作で補わない」の 1）。
 # 判定のステップは、目的、差分、目ごとの出力を、見出しを付けて 1 つの入力にして受け取る（方式設計書の「決めたこと」の 2）。目の名前は、「## 指摘」の下の見出しで付ける。
 # 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。変更を集める段（collect）の代わりに、後へ渡す変更を決める段（pick-change）が、指定した物の今の中身を丸ごと足した変更にする。入口の作りと訳は、pick-change の頭のコメントにある。
@@ -36,9 +36,7 @@ description: >-
   Returns, first, where the change strains, whether the judged units are many for the change's size and purpose and, when they are, why they are many (the change's design, the review, or the change's scope), ahead of the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
-  The change runs from where the current branch forked off the base branch to the working tree.
-  When the current branch sits on another branch not yet merged, pass that branch with --input base=<branch> to leave its changes out (in a run with --no-worktree or --from <branch> alike).
-  It is read only as a branch, on origin first and then locally; a name that is not such a branch fails the run, and so does passing it together with paths.
+  When the current branch sits on another branch not yet merged, pass that branch with --input base=<branch> to leave its changes out; it cannot be combined with paths.
   To review what already exists instead of a change (documents or a mechanism already merged), pass --input paths="<path> <path> ..."
   (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
   Keep the paths narrow: there is no size limit, and everything under them is read as one change.

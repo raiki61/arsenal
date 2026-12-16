@@ -20,7 +20,7 @@
 #     変更の外を直さないことは、流れの文で頼むだけで、仕組みでは止めていない。書いた所は作業ツリーに残り、人が見る。変更の外を書き換えて困った事実が出たら、守る所の確かめと同じ形で止めるかを考える。
 # 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。回ごとに、変更を集める段（collect）の代わりに、後へ渡す変更を決める段（pick-change）が、指定した物の今の中身を丸ごと足した変更にする。入口の作りと訳は、pick-change の頭のコメントにある。
 #   回ごとに作業ツリーから読み直すので、2 回目からは、指定した物については前の回の直しの後の中身を見る。指定の外を直したときは、検査は通すが、後の回では見直さない（止める段は、困った事実が出るまで足さない。窓口の決定）。繰り返しの中で when: と if_skipped が効くことは、Archon の文書（guides/loop-nodes.md の「How it works」と、本体のノードの when:）と検証 37 による。
-# 入力は作業ツリーの変更か指定したパスと、検査のコマンドだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
+# 入力は作業ツリーの変更（比べる先のブランチを替えられる）か指定したパスと、検査のコマンドだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
 # 繰り返しは loop_group で書き、中でステップを include: する（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。
 name: simplify-loop
 description: >-
@@ -39,9 +39,7 @@ description: >-
   Run it with --no-worktree, so that the fixes land in the working tree you are on, and pass the command that runs your repository's checks with --input gate='<command>'.
   Ask the user for that command when the repository's own documents do not say it; do not guess it.
   Pass light checks that finish in a few minutes (lint, type checks, fast unit tests that touch what changed), since they run every round; leave the full CI suite to the CI that runs after the pull request.
-  The change runs from where the current branch forked off the base branch to the working tree.
-  When the current branch sits on another branch not yet merged, pass that branch with --input base=<branch> to leave its changes out (in a run with --no-worktree or --from <branch> alike).
-  It is read only as a branch, on origin first and then locally; a name that is not such a branch fails the run, and so does passing it together with paths.
+  When the current branch sits on another branch not yet merged, pass that branch with --input base=<branch> to leave its changes out; it cannot be combined with paths.
   To simplify what already exists instead of a change (documents or code already merged), pass --input paths="<path> <path> ..."
   (relative to the repository root): each round, the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
   Later rounds re-read only those files: a fix made outside them is checked by your repository's checks but not looked at again.

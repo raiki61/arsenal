@@ -120,7 +120,7 @@ test("比べる先のブランチを渡すと、Archon のベースブランチ�
   expect(diff()).toContain("+from others");
 });
 
-test("渡したブランチは、リモート origin にあればそちらと比べ、同じ名前のタグには読み替えない", () => {
+test("渡したブランチが origin と手元の両方にあれば、新しいほうの分かれた所から比べ、push していない手元の commit も入らない。同じ名前のタグには読み替えない", () => {
   git("checkout", "-qb", "feature");
   write("feature.txt", "pushed\n");
   git("add", "-A");
@@ -132,8 +132,9 @@ test("渡したブランチは、リモート origin にあればそちらと比
   git("checkout", "-qb", "mine");
   write("mine.txt", "mine\n");
   const text = diff(repo, "feature");
-  expect(text).toContain("forked off refs/remotes/origin/feature");
-  expect(text).toContain("+local only");
+  expect(text).toContain("forked off refs/remotes/origin/feature and refs/heads/feature");
+  expect(text).toContain("+mine");
+  expect(text).not.toContain("local only");
   const r = collect(repo, "main", "release");
   expect(r.code).not.toBe(0);
   expect(r.stderr).toContain("collect: the given base release is a branch neither on origin nor in the repository.");
@@ -142,9 +143,10 @@ test("渡したブランチは、リモート origin にあればそちらと比
 for (const [given, says] of [
   ["no-such", "collect: the given base no-such is a branch neither on origin nor in the repository."],
   ["HEAD", 'collect: the given base "HEAD" is not a branch name.'],
+  ["@{-1}", 'collect: the given base "@{-1}" is not a branch name.'],
   [" ", 'collect: the given base " " is not a branch name.'],
 ]) {
-  test(`渡したブランチ「${given}」が無いかブランチの名前でないと、Archon のベースブランチに戻らずに、名前を挙げて失敗し、何も返さない`, () => {
+  test(`渡したブランチ「${given}」が無いか、ブランチの名前でないと、Archon のベースブランチに戻らずに、名前を挙げて失敗し、何も返さない`, () => {
     write("new.md", "new line\n");
     const r = collect(repo, "main", given);
     expect(r.code).not.toBe(0);

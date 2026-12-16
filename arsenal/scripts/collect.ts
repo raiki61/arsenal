@@ -1,7 +1,7 @@
 // 差分を集める。対象のリポジトリの作業ツリーで動く。受け取るのは BASE_BRANCH、INPUTS_BASE、ARTIFACTS_DIR で、差分の範囲は、下で writeChange に渡す about の行に書いた。
 // 比べる先のブランチは、INPUTS_BASE が空でなければその名前のブランチ、空なら Archon が渡す BASE_BRANCH である。
-//   - INPUTS_BASE は、ブランチの名前としてだけ読む（タグや HEAD などに読み替えない）。リモート origin のブランチがあればそれを、無ければ手元のブランチを使う。
-//     空白だけの字、ブランチの名前にならない字、どちらにも無い名前は、失敗させる（黙って BASE_BRANCH や別の物と比べないため。方式設計書の「設計の考え方」の 3）。
+//   - INPUTS_BASE は、ブランチの名前としてだけ読む。空白だけの字、ブランチの名前にならない字、どこにも無い名前は、失敗させる
+//     （黙って BASE_BRANCH や別の物と比べないため。方式設計書の「設計の考え方」の 3）。INPUTS_BASE を受け取る訳と外す条件は、方式設計書の「動かす場所」にある。
 // 差分のファイルの置き場と出力の形は、change-diff.ts の頭のコメントにある。
 // 変更が書き換えたか消したファイルの、分かれた所の版を、ARTIFACTS_DIR/collect/before/ の下に、根からと同じパスで書き、差分のファイルの頭でその場所を言う。
 // 読む側が、決まりの文書を変更の前の版で読むためである。変更の中で決まりの文書を書き換えると、作業ツリーの版を読むレビューは、変更が自分に許した違反を指摘しない（issue #146）。
@@ -18,26 +18,34 @@ process.chdir(git(["rev-parse", "--show-toplevel"]).trim()); // ls-files は今�
 const noBase =
   " Archon could not find the base branch: the repository has no remote, or the remote's HEAD points to a branch that does not exist. Fix: add a remote and make its HEAD point to the base branch (on a bare repository, git --git-dir <remote> symbolic-ref HEAD refs/heads/<branch>; on GitHub, the default branch), then check it with git ls-remote --symref origin HEAD.";
 const has = (ref: string) => git(["rev-parse", "--verify", "--quiet", ref], [0, 1]) !== "";
+// 名前を、origin のブランチと手元のブランチの、あるほうの全部に引く（タグや HEAD などには読み替えない）。分かれた所は、そのうちいちばん新しい物を git が選ぶ
+// （git merge-base に複数を渡す形）。手元のブランチが古ければ origin の物が、push していない commit が手元にあれば手元の物が、比べる先になる。
+const branches = (name: string) => [`refs/remotes/origin/${name}`, `refs/heads/${name}`].filter(has);
 const given = process.env.INPUTS_BASE ?? "";
-const base = given === "" ? archonBase() : givenBase(given);
+const refs = given === "" ? archonBase() : givenBase(given);
 function archonBase() {
   const name = process.env.BASE_BRANCH ?? "";
   if (name === "") throw new Error(`collect: BASE_BRANCH is not set.${noBase}`);
-  // Archon は作業ツリーをリモートのベースブランチから作る。手元のベースブランチが古いとほかの人の変更が混ざるので、リモートを先に使う。
-  return has(`refs/remotes/origin/${name}`) ? `origin/${name}` : name;
+  const found = branches(name);
+  if (found.length === 0) throw new Error(`collect: the base branch ${name} is a branch neither on origin nor in the repository.${noBase}`);
+  return found;
 }
 function givenBase(name: string) {
-  if (git(["check-ref-format", "--branch", name], [0, 128]) === "") throw new Error(`collect: the given base "${name}" is not a branch name. Pass the name of a branch, such as feature/y.`);
-  const ref = [`refs/remotes/origin/${name}`, `refs/heads/${name}`].find(has);
-  if (ref === undefined) throw new Error(`collect: the given base ${name} is a branch neither on origin nor in the repository. Check the name, or git fetch first if it is only on the remote.`);
-  return ref;
+  if (git(["check-ref-format", "--branch", name], [0, 128]).trim() !== name)
+    throw new Error(`collect: the given base "${name}" is not a branch name. Pass the name of a branch as it is, such as feature/y.`);
+  const found = branches(name);
+  if (found.length === 0) throw new Error(`collect: the given base ${name} is a branch neither on origin nor in the repository. Check the name, or git fetch first if it is only on the remote.`);
+  return found;
 }
-const fork = git(["merge-base", base, "HEAD"]).trim();
+const fork = git(["merge-base", "HEAD", ...refs]).trim();
+const base = refs.join(" and ");
 const untracked = git(["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean);
 const diff = [git([...diffShape, fork]), ...untracked.map((file) => addedDiff("collect", file))].join("");
 // 変更が無いときは、失敗させる。空の差分を返すと、受け取る側が見る物の無いまま正常に終わり、問題が無いと読まれうるため（方式設計書の「設計の考え方」の 3）。
 if (diff === "")
-  throw new Error(`collect: no change: the working tree is the same as ${base} (${fork}). Start from a branch with changes (--from <branch>) or run on the working tree (--no-worktree).`);
+  throw new Error(
+    `collect: no change: the working tree is the same as ${base} (${fork}). Start from a branch with changes (--from <branch>), run on the working tree (--no-worktree), or check the branch passed with --input base.`,
+  );
 // 書き換えたか消したファイル（名前を変えた物は、元の名前を消した物に数える）の、分かれた所の版を書く。
 const before = runDir("collect/before");
 rmSync(before, { recursive: true, force: true });

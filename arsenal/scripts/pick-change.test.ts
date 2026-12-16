@@ -55,6 +55,12 @@ test("パスが空白だけなら、呼ぶ側の条件と食い違うので、�
   expect(r.stderr).toContain("pick-change: the paths are only blanks.");
 });
 
+test("パスの指定が無ければ、比べる先のブランチを渡されても、集めた変更をそのまま返す", () => {
+  const r = run("", "/artifacts/collect/change.diff", repo, "feature/y");
+  expect(r.code).toBe(0);
+  expect(JSON.parse(r.stdout)).toEqual({ diff_path: "/artifacts/collect/change.diff" });
+});
+
 test("パスの指定と比べる先のブランチを両方渡すと、比べる先が効かないので、失敗する", () => {
   write("docs/new.md", "line\n");
   const r = run("docs", "", repo, "feature/y");
