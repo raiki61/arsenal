@@ -20,9 +20,8 @@ silent-failures__assemble: { system: "stub persona", prompt: "stub assembled pro
 silent-failures__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
-first-read: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
-docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-docs__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+documents:
+  { docs: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }, first_read: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] } }
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 prune__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
@@ -47,9 +46,7 @@ fixture:
       silent-failures__run,
       type-design__assemble,
       type-design__run,
-      docs__assemble,
-      docs__run,
-      first-read,
+      documents,
       prune__assemble,
       prune__run,
       find-ci,
@@ -59,6 +56,7 @@ fixture:
       delivery__assemble,
       delivery__run,
       delivery-note,
+      docs-note,
       first-read-note,
       tree-after,
       judge__assemble,

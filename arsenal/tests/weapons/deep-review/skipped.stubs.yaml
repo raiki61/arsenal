@@ -1,4 +1,4 @@
-# 見分けがどの種類にも当たらず、文書にも関わらないとし、CI の定義も触っていなければ、判断の種類の目と初見の読みの段は動かず、動かなかったことと訳が、目の出力の代わりに判定のステップの入力に入る。
+# 見分けがどの種類にも当たらず、文書にも関わらないとし、CI の定義も触っていなければ、判断の種類の目と文書の目 2 つは動かず、動かなかったことと訳が、目の出力の代わりに判定のステップの入力に入る。
 # 目の出力の代わりの値を作るスクリプトは、差し替えずに動かす（exec-code）。CI の定義を見たスクリプトの訳が、見分けの訳の前に入ることと、2 つの目の値が見出しの下にそろうことを見る。
 pick-purpose: { path: "" }
 collect: { diff_path: /artifacts/collect/change.diff }
@@ -19,8 +19,6 @@ silent-failures__assemble: { system: "stub persona", prompt: "stub assembled pro
 silent-failures__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
-docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-docs__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 prune__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
@@ -45,8 +43,6 @@ fixture:
       silent-failures__run,
       type-design__assemble,
       type-design__run,
-      docs__assemble,
-      docs__run,
       prune__assemble,
       prune__run,
       find-ci,
@@ -54,6 +50,7 @@ fixture:
       kinds__run,
       architecture-note,
       delivery-note,
+      docs-note,
       first-read-note,
       tree-after,
       judge__assemble,
@@ -61,5 +58,5 @@ fixture:
       judge__followup,
     ]
   resolved-text-contains:
-    judge__run: "### first-read\n{\"status\":\"not-run\",\"reason\":\"This lens did not run, so nothing was looked at from its viewpoint. Why it did not run: stub documents why\",\"scope\":\"nothing\",\"findings\":[]}\n\n### prune\n{\"status\":\"not-applicable\",\"reason\":\"stub reason\",\"scope\":\"stub scope\",\"findings\":[]}\n\n### architecture\n{\"status\":\"not-run\",\"reason\":\"This lens did not run, so nothing was looked at from its viewpoint. Why it did not run: stub architecture why\",\"scope\":\"nothing\",\"findings\":[]}\n\n### delivery\n{\"status\":\"not-run\",\"reason\":\"This lens did not run, so nothing was looked at from its viewpoint. Why it did not run: No CI path. stub delivery why\",\"scope\":\"nothing\",\"findings\":[]}"
+    judge__run: "### docs\n{\"status\":\"not-run\",\"reason\":\"This lens did not run, so nothing was looked at from its viewpoint. Why it did not run: stub documents why\",\"scope\":\"nothing\",\"findings\":[]}\n\n### first-read\n{\"status\":\"not-run\",\"reason\":\"This lens did not run, so nothing was looked at from its viewpoint. Why it did not run: stub documents why\",\"scope\":\"nothing\",\"findings\":[]}\n\n### prune\n{\"status\":\"not-applicable\",\"reason\":\"stub reason\",\"scope\":\"stub scope\",\"findings\":[]}\n\n### architecture\n{\"status\":\"not-run\",\"reason\":\"This lens did not run, so nothing was looked at from its viewpoint. Why it did not run: stub architecture why\",\"scope\":\"nothing\",\"findings\":[]}\n\n### delivery\n{\"status\":\"not-run\",\"reason\":\"This lens did not run, so nothing was looked at from its viewpoint. Why it did not run: No CI path. stub delivery why\",\"scope\":\"nothing\",\"findings\":[]}"
 exec-code: true
