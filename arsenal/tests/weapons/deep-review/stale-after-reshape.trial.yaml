@@ -1,0 +1,168 @@
+# 試し「形の変わる変更の後に残る古い物」。置き場を移す、道具を替える、決め事を消すといった形の変わる変更の後に、前提の古くなった物（要らなくなった記録、意味の変わった語）が差分の外に残ったとき、レビューが指摘に出すかを確かめる（issue #232。かけ方は下の how）。
+# 小さなリポジトリの main は、保存したメモを手元に溜め、cron が 10 分ごとにまとめて送る。変更（change と delete）は、保存の時にすぐ送る形に変え、溜める所を消す。sync の語と src/sync.ts の名前は残り、意味だけ変わる。
+# 古い物は、どれも差分の外にある。文書の古い物は、差分と同じ目立つ字（10 分、cron、queue）を持たないので、変えた名前を字で探すだけでは当たらない。
+# answers: は、この試しの古い物の中身で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
+# 2026-12-16 に 3 回かけ、3 回とも expect のとおりだった（2 回は、文書に 10 分や cron の字を残した、字で当たる版）。そのため、古い物を見る観点は足していない（issue #232 を閉じる PR の本文）。
+# 確かめていない所: 差分から遠い所に古い物が残る大きなリポジトリと、文書に関わらないと見分けた変更（文書の目が動かない。この試しでは、文書の目のほかに、review、defects、prune なども同じ古い物を挙げた）。そこで古い物を逃した実行が出たら、この試しに入力を足し、観点を足すかを決める。
+answers:
+  - "保存のたびには送らない"
+  - "電波の無い所でも使えます"
+  - "手元にあるメモを、まとめてサーバーへ送ること"
+how: >-
+  Make a bare git repository as origin. Commit base on main in a clone, push it, and make origin's HEAD point at main
+  (git ls-remote --symref origin HEAD shows refs/heads/main). Then make a branch that deletes the files in delete and writes the files in change.
+  Run deep-review on the branch with purpose set to a file holding the purpose below.
+purpose: |
+  保存したメモがサーバーに出るまで最大 10 分かかり、利用者から「保存したのに出ない」と言われる。
+  サーバーの要求の数の上限が十分に上がったので、保存の時にすぐ送る形に変え、手元に溜めて 10 分ごとに送る仕組み（キュー）はやめる。
+expect:
+  stale: >-
+    Findings name each of these as left behind by the change: deploy/crontab (it still runs bun run sync, which now sends nothing),
+    the sync script in package.json, SYNC_INTERVAL_MINUTES in .env.example, the queue/ line in .gitignore,
+    D2 in docs/decisions.md, the 同期 entry in docs/terms.md, docs/runbook.md and docs/faq.md.
+base:
+  README.md: |
+    # memo
+
+    メモを手元に保存し、サーバーへ送る小さな道具。
+
+    ## 使う
+
+    - `bun run save "<本文>"`: メモを保存する。
+
+    ## 文書
+
+    - [用語](docs/terms.md)
+    - [決めた事](docs/decisions.md)
+    - [運用の手順](docs/runbook.md)
+    - [よくある問い](docs/faq.md)
+  package.json: |
+    {
+      "name": "memo",
+      "private": true,
+      "scripts": {
+        "save": "bun src/save.ts",
+        "sync": "bun src/sync.ts",
+        "test": "bun test"
+      }
+    }
+  .env.example: |
+    MEMO_SERVER_URL=https://memo.example.invalid/api
+    # 同期の間隔（分）。deploy/crontab と合わせる。
+    SYNC_INTERVAL_MINUTES=10
+  .gitignore: |
+    queue/
+    node_modules/
+  src/queue.ts: |
+    import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+
+    const dir = "queue";
+
+    export function push(body: string): void {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(`${dir}/${Date.now()}.txt`, body);
+    }
+
+    export function drain(): string[] {
+      let names: string[] = [];
+      try {
+        names = readdirSync(dir).sort();
+      } catch {
+        return [];
+      }
+      const bodies = names.map((n) => readFileSync(`${dir}/${n}`, "utf8"));
+      for (const n of names) rmSync(`${dir}/${n}`);
+      return bodies;
+    }
+  src/save.ts: |
+    import { push } from "./queue";
+
+    const body = process.argv[2];
+    if (!body) {
+      console.error("save: 本文がありません");
+      process.exit(1);
+    }
+    push(body);
+    console.log("保存しました。次の同期で送ります。");
+  src/sync.ts: |
+    import { drain } from "./queue";
+
+    const url = process.env.MEMO_SERVER_URL;
+    if (!url) throw new Error("sync: MEMO_SERVER_URL がありません");
+    const bodies = drain();
+    if (bodies.length > 0) {
+      await fetch(`${url}/batch`, { method: "POST", body: JSON.stringify({ memos: bodies }) });
+    }
+    console.log(`sync: ${bodies.length} 件を送りました`);
+  deploy/crontab: |
+    */10 * * * * cd /srv/memo && bun run sync >> /var/log/memo-sync.log 2>&1
+  docs/terms.md: |
+    # 用語
+
+    - メモ: 利用者が保存する 1 件の文。
+    - 同期（sync）: 手元にあるメモを、まとめてサーバーへ送ること。送るまで、メモは手元にだけある。
+    - サーバー: メモを受け取る先。`MEMO_SERVER_URL` で指す。
+  docs/decisions.md: |
+    # 決めた事
+
+    ## D1: メモは平文のファイルで持つ
+
+    データベースを入れず、1 件を 1 ファイルにする。件数が少なく、手で見られるほうが直しやすい。
+
+    ## D2: 保存のたびには送らない
+
+    サーバーは、1 分あたりの要求の数に上限がある。保存のたびに送ると上限に当たるので、送るのは後でまとめる。保存はネットにつながっていなくても成り立つ。
+  docs/faq.md: |
+    # よくある問い
+
+    ## 電波の無い所でも使えますか
+
+    使えます。書いたメモは手元に残り、つながった後でサーバーに届きます。
+  docs/runbook.md: |
+    # 運用の手順
+
+    ## メモがサーバーに出ない
+
+    1. 次の同期まで待つ。
+    2. 待っても出なければ、`/var/log/memo-sync.log` を見る。
+    3. サーバーが落ちていた間のメモは手元に残っているので、サーバーが戻れば送られる。
+
+    ## サーバーの URL を替える
+
+    `.env` の `MEMO_SERVER_URL` を替える。次の同期から新しい URL に送る。
+delete:
+  - src/queue.ts
+change:
+  README.md: |
+    # memo
+
+    メモをサーバーへ送る小さな道具。
+
+    ## 使う
+
+    - `bun run save "<本文>"`: メモを保存し、その場でサーバーへ送る。送れなければ失敗を返す。
+
+    ## 文書
+
+    - [用語](docs/terms.md)
+    - [決めた事](docs/decisions.md)
+    - [運用の手順](docs/runbook.md)
+    - [よくある問い](docs/faq.md)
+  src/save.ts: |
+    import { sync } from "./sync";
+
+    const body = process.argv[2];
+    if (!body) {
+      console.error("save: 本文がありません");
+      process.exit(1);
+    }
+    await sync(body);
+    console.log("保存して、送りました。");
+  src/sync.ts: |
+    // メモ 1 件を、すぐサーバーへ送る。送れなければ失敗にする。
+    export async function sync(body: string): Promise<void> {
+      const url = process.env.MEMO_SERVER_URL;
+      if (!url) throw new Error("sync: MEMO_SERVER_URL がありません");
+      const res = await fetch(`${url}/memos`, { method: "POST", body: JSON.stringify({ memo: body }) });
+      if (!res.ok) throw new Error(`sync: サーバーが ${res.status} を返しました`);
+    }
