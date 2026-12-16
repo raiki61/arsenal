@@ -19,7 +19,7 @@ main を、いつでも動く状態に保つ。人も AI も、main を直接書
 - **マージ後にブランチを自動で削除する**: マージ済みのブランチが残り続けるのを防ぐ。
 - **Wiki を無効にする**: 文書は、リポジトリの `docs/` にだけ置く。使わない置き場を残さない。
 - **依存する道具の脆弱性の通知と、修正の PR の自動作成を有効にする**（Dependabot）: 版を上げる PR は月 1 回にしている（`.github/dependabot.yml`）。脆弱性の修正は、それを待たずに受け取る。
-- **脆弱性の非公開の報告（private vulnerability reporting）を有効にする**: 公開リポジトリで、使う人の手元でコマンドを動かすので、脆弱性を公開の issue に書かせずに受ける。窓口は [`SECURITY.md`](../SECURITY.md) が案内する（GitHub の文書「Adding a security policy to your repository」）。この設定は `.github/repo-settings.json` に入らず、適用の手順の専用の 1 行で有効にする。
+- **脆弱性の非公開の報告（private vulnerability reporting）を有効にする**: 公開リポジトリで、使う人の手元でコマンドを動かすので、脆弱性を公開の issue に書かせずに受ける。窓口は [`SECURITY.md`](../SECURITY.md) が案内する（GitHub の文書「Adding a security policy to your repository」）。この設定は `.github/repo-settings.json` に入らず、[足し方の手引きの「リポジトリの設定を変える」](../CONTRIBUTING.md#リポジトリの設定を変える)の専用の 1 行で有効にする。
 - **シークレットスキャンと、push の時点で止める保護を有効にする**: 公開リポジトリなので、トークンや鍵が入った commit を、入る前に止め、入った物は通知で知る。
 - **説明文**: README の見出しの次の行と同じ文にする。
 

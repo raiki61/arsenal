@@ -1,5 +1,5 @@
 # ステップ「世の中の解き方を探す」。問題の種類ごとに、依存、同じ種類の製品、標準がどう解いているかを web で探し、抜き書きと、相手ごとの行を返す。
-# web のツールを持つ。受け取るのは問題の種類（言い直しの段が書いた検索の語を含む）と依存の名前だけで、読むツールを持たないので、対象のリポジトリも差分も読めない（決めた訳は方式設計書の「設計の考え方」の柱の下の小さな決まりの、外へ問い合わせるツールの項）。
+# web のツールを持ち、読むツールを持たないので、対象のリポジトリも差分も読めない。受け取る物は、inputs の説明にある（決めた訳は方式設計書の「設計の考え方」の柱の下の小さな決まりの、外へ問い合わせるツールの項）。
 # 種類の数は実行まで分からないので、1 つのステップの中で、AI がサブエージェントに分けて探す（開発ルールの「ワークフローのステップを、実行中に増やさない」）。
 name: step-world-search
 description: One step that finds on the web how dependencies, products of the same kind and standards solve each problem class, with verbatim excerpts. Has web search, web fetch and subagents (Agent) only; cannot read the repository.

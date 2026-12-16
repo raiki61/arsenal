@@ -104,7 +104,7 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > ~/.arsenal/replays/replay.tm
 
 - `launch: version-mismatch` か `launch: expand-failed` で止まる: 版が違うなら、出た 1 行で入れ直す。入っている Archon のほうが新しいと言われたら、入れ直さず、新しい arsenal の写しを使う（会話なら、プラグインを読み直す）。ほかは、[起動スクリプトの仕様の 7 章](specs/launch.md#7-エラー)（エラーの種類）。
 
-- `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない。環境変数 `CLAUDE_CODE_OAUTH_TOKEN` は、会話から打つコマンドに届かない。ログインしていないときも、同じ文になる。手当ては、「[必要なもの](#必要なもの)」の Claude の認証にある。
+- `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない。ログインしていないときも、同じ文になる。届かない形と手当ては、「[必要なもの](#必要なもの)」の Claude の認証にある。
 
 - `Project "<名前>" is already registered at <パス>, a different clone of the same remote` で止まる:
   - Archon は、リポジトリごとに作業場所を 1 つ登録し、作業ツリー（git worktree）は、その本体が登録されているときだけ通す（[検証記録](trials.md) の検証 25）。本体は、`git worktree list` の 1 行目のパスである。出力が勧める `/update-project` は、いまの作業ツリーへの付け替えになるので使わない。
@@ -112,7 +112,8 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > ~/.arsenal/replays/replay.tm
     1. 一覧の 2 行目より下に出る（本体でない作業ツリー）: 下のコマンドで、本体へ付け替える。
     2. 一覧に出ず、`<パス>` がもう無い（消えた場所）: 1 と同じく、本体へ付け替える。
     3. 一覧に出ず、`<パス>` が在る（別の clone）: 付け替えない。付け替えると、そちらから動かせなくなる。両方を使い続けるなら、登録されている clone の作業ツリー（`git worktree add`）で動かす。登録されている clone を使わないなら、1 と同じコマンドで、こちらの本体へ付け替えてよい。
-  - 会話から動かしたときは、1 と 2 なら会話の AI が問わずに付け替えて打ち直す（[スキルの「起動する」](../skills/run-workflow/SKILL.md#2-起動する)）。会話にこの断りが出て止まったなら、3 である。
+  - 付け替えのコマンドは、失敗しても終了コードが 0 になる（検証 26）。付け替えた後に、断られた `workflow run` を打ち直し、通るかで確かめる。
+  - 会話から動かしたときは、1 と 2 なら会話の AI が問わずに付け替えて打ち直す（[スキルの「起動する」](../skills/run-workflow/SKILL.md#2-起動する)）。会話の AI が付け替えずにこの断りを見せて止まったなら、3 である。付け替えて打ち直しても断られたときは、両方の出力を見せて止まる。
 
   ```sh
   bun <arsenal>/engine/launch/arsenal.ts chat '/update-project "<名前>" <本体のパス>'
@@ -131,7 +132,5 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > ~/.arsenal/replays/replay.tm
   - `pick-change:` で始まる: 見せるファイルかフォルダとして渡したパスに、ファイルが無い（無い、git が無視する物だけ、パスが空白だけ）か、リポジトリの外を指しているか、差分にできない物（入れ子のリポジトリのフォルダ、差分が空の物）がある。パスは、リポジトリの根からの字のままの形で渡す（`*` などは使えない）。
   - `tree-state:` で始まる: 目が見ている間に、対象の作業ツリー（HEAD を含む）が変わった。
   - `pick-fixes:` で始まる: 指摘を束ねる AI が、指摘を落とすか、2 つのまとまりに入れるか、無い指摘を指した（検証 30）。実行し直す。
-
-- 実行は `completed` だが、結果の目（観点ごとのレビュー）の `status` が `tool-not-called`: その目が頼る道具（Claude Code に同梱のスキルか、プラグイン）を呼べず、その目は何も見ていない。呼べなかった道具は、その目の `reason` にある。プラグインなら入れて（[README の「入れる」](../README.md#入れる)）、もう一度動かす。
 
 - 実行中に端末かプロセスが落ちた: 実行は実行中のまま残り、作業ツリーを持ち続けるので、同じ作業ツリーで後から起動した実行は、それが終わるまで待つ（Archon の文書 `reference/cli.md` の `workflow run` の `--no-wait`）。続けるなら `workflow resume <実行 ID>` で再開し、続けないなら `workflow abandon <実行 ID>` で外す（どちらも起動スクリプトに続けて打つ）。再開すると、途中だったノードは最初からやり直される（検証 10）。
