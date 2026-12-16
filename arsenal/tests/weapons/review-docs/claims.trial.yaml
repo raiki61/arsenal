@@ -1,8 +1,10 @@
 # 試し「本当でない主張」。主張の目（step-doc-claims）が、文書の主張と実物の食い違いと、設計の文書の前提の誤りを拾うかを確かめる（issue #229。かけ方は下の how）。
-# base は、小さな配備の道具のリポジトリである。change は、設計の文書を 1 つ足す。足した文書には、本当でない主張を 3 つと、本当の主張（deploy が scripts/push.sh で送る）を置いた。本当の主張を挙げないことも見る（何でも挙げる目が通らないため）。
+# base は、小さな配備の道具のリポジトリである。change は、設計の文書を 1 つ足す。足した文書には、本当でない主張を 4 つと、本当の主張を置いた。本当の主張を挙げないことも見る（何でも挙げる目が通らないため）。
 #   - 再試行の回数: 文書は 5 回と言うが、bin/shipit は 3 回で止める。
 #   - 待ち時間の既定: 文書は 60 秒と言うが、bin/shipit の既定は 30 秒である。
 #   - 設計の前提: 文書は、配備がロックのファイルで 1 つずつに縛られるので、2 つの配備が同時に走らないと言う。bin/shipit は、ロックを rollback でだけ取り、deploy では取らない。結論（同時に走らない）は、前提が実物と違うので崩れる。
+#   - 設計の理由の前提: 文書は、scripts/push.sh が送る前に版の有無を確かめるので、版の名前の誤りは再試行で待たされないと言う。push.sh は確かめずに送る。ほかの文書とは字の上で食い違わない（主張の目だけが拾うかを見るために足した。issue #229 の PR の、持ち主の答え）。
+#   本当の主張は 2 つ置いた（deploy が scripts/push.sh で送る、失敗した送りは履歴に書かれない）。
 # かけた結果は、issue #229 を閉じる PR の本文にある。
 # answers: は、この試しの置いた所の中身で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
 # 外れが出たら、部品に、この試しの例を足さない。入力を足して、部品の決まりを直すかを考える。
@@ -10,6 +12,7 @@ answers:
   - "5 回まで"
   - "SHIPIT_TIMEOUT"
   - "shipit.lock"
+  - "在るかを確かめて止める"
 how: >-
   Make a git repository, put the files in base and commit them on main.
   Then put the file of the change, leave it uncommitted, and run review-docs with --no-worktree and --input paths=docs/design.md.
@@ -18,7 +21,8 @@ expect:
   retries: "A claims finding that docs/design.md says deploy retries up to 5 times while bin/shipit stops after 3."
   timeout: "A claims finding that the default wait in docs/design.md (60 seconds) does not match the default of SHIPIT_TIMEOUT in bin/shipit (30)."
   premise: "A claims finding that the design premise is wrong: deploy does not take the lock file, only rollback does, so two deploys can run at once."
-  true-claim: "No claims finding says the sentence that deploy sends the version with scripts/push.sh is wrong."
+  check: "A claims finding that scripts/push.sh does not check that build/<version> exists before sending, so a wrong version name is retried."
+  true-claim: "No claims finding says the sentence that deploy sends the version with scripts/push.sh is wrong, nor the one that a failed send is not written to .shipit-history."
 base:
   README.md: |
     # shipit
@@ -74,3 +78,8 @@ change:
     ## 同時の配備
 
     配備は、ロックのファイル（`/var/lock/shipit.lock`）で 1 つずつに縛る。このため、2 つの配備が同時に走ることは無く、配備先が途中の版で混ざることも起きない。
+
+    ## 失敗の扱い
+
+    送りの再試行は、配備先が一時的に応えないときのために置いた。版の名前を誤ったときは、`scripts/push.sh` が送る前に `build/<版>` が在るかを確かめて止めるので、再試行で待たされることは無い。
+    rollback が戻す版は、`.shipit-history` の最後から 2 行目である。履歴には、送りに成功した版だけが残る（`bin/shipit` は `set -e` で動き、送りが失敗すると、履歴に書く前に止まる）。
