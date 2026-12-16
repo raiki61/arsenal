@@ -45,7 +45,7 @@ const diff = [git([...diffShape, fork]), ...untracked.map((file) => addedDiff("c
 // 変更が無いときは、失敗させる。空の差分を返すと、受け取る側が見る物の無いまま正常に終わり、問題が無いと読まれうるため（方式設計書の「設計の考え方」の 3）。
 if (diff === "")
   throw new Error(
-    `collect: no change: the working tree is the same as ${base} (${fork}). Start from a branch with changes (--from <branch>), run on the working tree (--no-worktree), or check the branch passed with --input base.`,
+    `collect: no change: the working tree is the same as ${base} (${fork}). Start from a branch with changes (--from <branch>) or run on the working tree (--no-worktree).${given === "" ? "" : ` Check that the given base ${given} is the branch the current branch was cut from.`}`,
   );
 // 書き換えたか消したファイル（名前を変えた物は、元の名前を消した物に数える）の、分かれた所の版を書く。
 const before = runDir("collect/before");

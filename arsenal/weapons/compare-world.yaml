@@ -1,5 +1,5 @@
 # ワークフロー「世の中の解き方と比べる」。変更が作る仕組みごとに、依存、同じ種類の製品、標準がその種類の問題をどう解いているかを探し、仕組みを分野ごとの地図の上に置き、変更の解き方と層ごとに比べ、違いを世の中の側の軸で束ねて、変更の方針に欠けている軸を先頭に返す。対象のリポジトリは読むだけで、書き換えない。
-# 入力は作業ツリーの変更（比べる先のブランチを替えられる）か指定したパスと、目的の文書のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
+# 入力は作業ツリーの変更（比べる先のブランチを替えられる）か指定したパスと、目的の文書のパスと、前の実行が返した地図の写し（maps）だけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。ただし、web を探すステップと、抜き書きを取り直すスクリプトが、外のサイトへ問い合わせる。
 # 移す元は、オーナーが使っていた、変更が選んだ解き方を世の中の解き方と比べる仕組みである（オーナーの判断で移す）。変更のレビューと同じ頼み方（変更か指定したパスと、目的の文書）で起動する。
 # 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。変更を集める段（collect）の代わりに、後へ渡す変更を決める段（pick-change）が、指定した物の今の中身を丸ごと足した変更にする。入口の作りと訳は、pick-change の頭のコメントにある。
 # 守る性質は 2 つで、どちらも AI の申告でなく、形とスクリプトで守る。各スクリプトの約束は、その頭のコメントにある。
@@ -111,6 +111,7 @@ description: >-
   When the purpose document and the change write no reason for their way of thinking, the axes are returned unjudged.
   Run it with --no-worktree or --from <branch>.
   When the current branch sits on another branch not yet merged, pass that branch's plain name (without origin/) with --input base=<branch> to leave its changes out; it cannot be combined with paths.
+  Take the branch from the user's request; when the request does not name it and the user says the branch sits on another one, ask for it; do not guess it.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
   To compare what already exists instead of a change (documents or a mechanism already merged), pass --input paths="<path> <path> ..."

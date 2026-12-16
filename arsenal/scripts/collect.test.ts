@@ -170,6 +170,10 @@ test("変更が無いと、レビューする変更が無いと言って失敗�
   expect(r.code).not.toBe(0);
   expect(r.stdout).toBe("");
   expect(r.stderr).toContain("collect: no change: ");
+  expect(r.stderr).not.toContain("given base");
+  const given = collect(repo, "main", "main");
+  expect(given.code).not.toBe(0);
+  expect(given.stderr).toContain("Check that the given base main is the branch the current branch was cut from.");
 });
 
 test("Archon がベースブランチを渡さないと、訳と直し方を言って失敗し、何も返さない", () => {

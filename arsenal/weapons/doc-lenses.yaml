@@ -24,6 +24,7 @@ description: >-
   Changes no file; every AI reads only, and the AI readers new to the documents get only the errand they came with and nothing else.
   Returns the findings of each lens as JSON: docs (how the documents are split and written), first_read (what readers new to them met) and conventions (where they leave the conventions of well-made documents), each in the lens shape (status, scope, findings). Run it with --no-worktree or --from <branch>.
   When the current branch sits on another branch not yet merged, pass that branch's plain name (without origin/) with --input base=<branch> to leave its changes out; it cannot be combined with paths.
+  Take the branch from the user's request; when the request does not name it and the user says the branch sits on another one, ask for it; do not guess it.
   To look at what already exists instead of a change, pass --input paths="<path> <path> ..."
   (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
   Keep the paths narrow: everything under them is read as one change.
