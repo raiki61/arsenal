@@ -157,7 +157,8 @@ test("動くかを決めるキー（when: と trigger_rule:）は、ステップ
   expect(gate("side")).toEqual(["when: $collect.output.go == 'true'"]);
   expect(gate("last")).toEqual([]);
   put("arsenal/weapons/outer.yaml", OUTER.replace("    workflow: inner\n", "    workflow: inner\n    when: \"$collect.output.go == 'true'\"\n"));
-  await expect(build(repo, "outer")).rejects.toThrow("outer の call: 枠の段の、動くかを決めるキー");
+  const called = await build(repo, "outer");
+  expect(called.frames.find((f) => f.id === "call")).toMatchObject({ kind: "workflow", gate: ["when: $collect.output.go == 'true'"] });
   put(
     "arsenal/weapons/looped.yaml",
     "name: looped\nnodes:\n  - id: rounds\n    when: \"$x.output == 'y'\"\n    loop_group:\n      max_iterations: 2\n      nodes:\n        - id: a\n          include: step-a\n",

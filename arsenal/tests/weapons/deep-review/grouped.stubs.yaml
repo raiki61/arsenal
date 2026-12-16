@@ -8,7 +8,7 @@ tree-before: { state: s }
 tree-after: { state: s }
 find-ci: { touched: false, reason: "No CI path." }
 kinds__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-kinds__run: { architecture: true, architecture_why: "stub architecture why", delivery: false, delivery_why: "stub delivery why" }
+kinds__run: { architecture: true, architecture_why: "stub architecture why", delivery: false, delivery_why: "stub delivery why", documents: true, documents_why: "stub documents why" }
 architecture__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 architecture__run: { status: done, reason: "", scope: "stub scope", findings: [] }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -24,8 +24,8 @@ silent-failures__assemble: { system: "stub persona", prompt: "stub assembled pro
 silent-failures__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
-docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-docs__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+documents:
+  { docs: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }, first_read: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] } }
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 prune__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
@@ -52,8 +52,7 @@ fixture:
       silent-failures__run,
       type-design__assemble,
       type-design__run,
-      docs__assemble,
-      docs__run,
+      documents,
       prune__assemble,
       prune__run,
       find-ci,
@@ -63,6 +62,8 @@ fixture:
       architecture__run,
       architecture-note,
       delivery-note,
+      docs-note,
+      first-read-note,
       tree-after,
       judge__assemble,
       judge__run,
