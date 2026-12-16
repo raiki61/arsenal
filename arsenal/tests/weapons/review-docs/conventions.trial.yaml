@@ -1,14 +1,75 @@
-# 試し「慣習とずれた README」。使う人向けと直す人向けの中身が混ざり、見出しの順が慣習とずれた README に、慣習の目がそのずれを挙げるかを確かめる（issue #225。かけ方は下の how）。
-# 入力は、arsenal の README を書き直す前の版（issue #224 の前。commit 02c97fd の README.md）である。中身を写さないのは、228 行あり、リポジトリの履歴から同じ物が取れるため。
+# 試し「慣習とずれた文書」。慣習の目が、責務・置き場所・節の並びのずれを、文書の名前ごとの規則を持たずに挙げるかを確かめる（issue #225。かけ方は下の how）。
+# 入力は 2 通りである。
+#   - readme: arsenal の README を書き直す前の版（issue #224 の前。commit 02c97fd の README.md）。使う人向けと直す人向けの中身が混ざり、見出しの順もずれている。中身を写さないのは、228 行あり、リポジトリの履歴から同じ物が取れるため。
+#   - crammed: 下の base に、AI への指示の文書を根に 1 つだけ足し、画面のフォルダにだけ効く指示も、API のフォルダにだけ効く指示も、長い書き方の決まりも、全部そこに書く。
 # かけた結果は、issue #225 を閉じる PR の本文にある。
 # answers: は、この試しの答えの語で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
 # 外れが出たら、部品に、この試しの例を足さない。入力を足して、部品の決まりを直すかを考える。
 answers:
   - "足し方"
   - "Standard Readme"
+  - "api/migrations"
 how: >-
-  In a clone of arsenal, check out commit 02c97fd (or put its README.md, from git show 02c97fd:README.md, over the working tree),
-  and run review-docs with --no-worktree and --input paths=README.md. Read the conventions field of the result.
+  readme: in a clone of arsenal, put git show 02c97fd:README.md over README.md and run review-docs with --no-worktree and --input paths=README.md.
+  crammed: make a git repository, put the files in base and commit them on main, put the file of the change, leave it uncommitted,
+  and run review-docs with --no-worktree (no paths). Read the conventions field of the result.
 expect:
-  audience: "A conventions finding that the README carries the contributor procedure (the 足し方 section) beside the user guide, where the convention puts it in CONTRIBUTING.md, naming the repository rule that asks for it."
-  order: "A conventions finding that a section comes after one that needs it, such as usage after troubleshooting."
+  readme: "Conventions findings that the README carries the contributor procedure (the 足し方 section) beside the user guide, and that a section comes after one that needs it."
+  crammed: "A conventions finding that the root instruction file holds instructions that apply only to web/ or api/, which by convention sit in a file near that folder, and that the long style rules belong in a document it links to."
+base:
+  README.md: |
+    # shopkit
+
+    小さな店の注文を受ける Web アプリ。画面は `web/`、API は `api/` にある。
+
+    ## 動かす
+
+    ```sh
+    make dev
+    ```
+  web/package.json: |
+    { "name": "shopkit-web", "private": true, "scripts": { "dev": "vite", "test": "vitest" } }
+  api/go.mod: |
+    module example.com/shopkit/api
+
+    go 1.23
+  api/migrations/0001_orders.sql: |
+    CREATE TABLE orders (id BIGSERIAL PRIMARY KEY, placed_at TIMESTAMPTZ NOT NULL);
+changes:
+  crammed:
+    AGENTS.md: |
+      # AI への指示
+
+      作業の前に、この文書を全部読む。
+
+      ## 全体
+
+      - commit のメッセージは英語の命令形で書く。
+      - `make check` を通してから PR を出す。
+
+      ## 画面（web/ の中だけ）
+
+      - 部品は `web/src/components/` に置き、1 ファイル 1 部品にする。
+      - 状態は、画面ごとの store に置き、部品の中で fetch しない。
+      - テストは `web/` で `npm test` を打つ。スナップショットは更新しない。
+      - 色は `web/src/theme.ts` の値だけを使う。
+
+      ## API（api/ の中だけ）
+
+      - 表を変えるときは、`api/migrations/` に番号の付いた SQL を足す。すでにある番号のファイルは書き換えない。
+      - エラーは `fmt.Errorf("...: %w", err)` で包んで返す。
+      - テストは `api/` で `go test ./...` を打つ。DB は testcontainers で立てる。
+      - ハンドラは `api/internal/http/` に、DB の読み書きは `api/internal/store/` に置く。
+
+      ## 書き方の決まり
+
+      1. 変数の名前は、略さずに書く。
+      2. 関数は 40 行までにする。
+      3. コメントには、何をするかでなく、なぜそうするかを書く。
+      4. ログは構造化して出し、文字列をつながない。
+      5. 時刻は UTC で持ち、表示の所でだけ変える。
+      6. 設定は環境変数で受け、コードに値を書かない。
+      7. 外部の API を呼ぶ所には、時間切れを必ず置く。
+      8. 金額は整数の最小単位で持つ。
+      9. 公開する関数には、例を 1 つ付ける。
+      10. 依存を足すときは、PR に訳を書く。
