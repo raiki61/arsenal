@@ -1,8 +1,7 @@
-# ステップ「慣習の目」。変更が足した文書と直した文書（散文の文書）を、同じ種類のよくできた文書の慣習に沿っているかの観点で見て、指摘を返す。
-# 慣習は、文書の種類ごとに部品に書かず、1 つの問いで、AI の知識で見させる（オーナーの判断、issue #225。種類ごとに書くと、種類が増えるたびに部品が増える）。web で慣習を調べる段は置かない（開発ルールの「実際に困った事実があるときだけ足す」）。AI の知識が古いか誤ると分かった事実が出たら、調べる段を足すかを考える。
-# 文書の目（step-docs）と別のステップにするのは、文書の目の部品と流れを変えないため（オーナーの判断、issue #225）で、2 つは互いの出力を見ずに並んで動く（開発ルールの「ステップを分ける理由は 5 つに限る」の 4）。
-# 照らす決まりの部品（core/review/repository-rules）は並べない。この目は、リポジトリの決まりに合うかではなく、外の慣習に合うかを見て、決まりが慣習と違う形を求める所も挙げるため。
-# 足した訳: README の見出しの順と、使う人向けと直す人向けの中身の分け方が慣習とずれていたのを、文書の目も初見の読みも拾わなかった（issue #224、#225）。外す条件: ほかの目が、慣習とのずれを拾うようになったとき。
+# ステップ「慣習の目」。変更が足した文書と直した文書（散文の文書）を、同じ種類のよくできた文書の慣習に沿っているかの観点で見て、指摘を返す。慣習を 1 つの問いで AI の知識に見させる訳と、web で調べない訳は、部品 core/docs/conventions の末尾にある。
+# 受け持ちと書き方を見る目（step-docs）と別のステップにするのは、その目の部品と流れを変えないため（オーナーの判断、issue #225）で、2 つは互いの出力を見ずに並んで動く（開発ルールの「ステップを分ける理由は 5 つに限る」の 4）。
+# 受け取るのは変更だけで、読み役の報告と文書を知る側の答えは受け取らない。前の段の AI が書いた物を入れると、文書を慣習と比べる見方が、その要約に引きずられるため（開発ルールの「見直しのステップには、実物だけを渡す」）。
+# 照らす決まりの部品（core/review/repository-rules）を並べるのは、リポジトリの決まりが慣習と違う形を求める所で、どの文書の決まりかを、変更の前の版で言わせるため。決まりに従っていても、慣習とずれていれば挙げる（観点の部品）。
 name: step-doc-conventions
 description: One lens for documents. Looks at the prose documents the change adds or edits, for whether they follow the conventions of well-made documents of the same kind, and returns its findings. Reads only.
 inputs:
@@ -14,7 +13,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/reviewer]
-      prompt: [adapters/policies/lens, core/docs/conventions, flows/step-doc-conventions]
+      prompt: [adapters/policies/lens, core/review/repository-rules, core/docs/conventions, flows/rules-before-change, flows/step-doc-conventions]
       input: ""
     output_format:
       type: object

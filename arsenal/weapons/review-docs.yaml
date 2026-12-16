@@ -110,7 +110,7 @@ nodes:
     script: bundle-lenses
     runtime: bun
     depends_on: [docs, first-read, conventions]
-    with: { docs: $docs.output, first_read: $first-read.output, conventions: $conventions.output }
+    with: { lenses: '{"docs": $docs.output, "first_read": $first-read.output, "conventions": $conventions.output}' }
     # 出力の形を宣言しておく。呼ぶ側が、欄（docs、first_read、conventions）で読むため。
     output_format:
       type: object
