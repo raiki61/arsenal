@@ -6,7 +6,7 @@ GitHub のリポジトリ（arsenal）の設定について、そう設定した
 - [`.github/rulesets/main.json`](../.github/rulesets/main.json): main ブランチの保護ルール（GitHub のルールセットという機能）。
 - [`.github/actions-permissions.json`](../.github/actions-permissions.json): GitHub Actions で使える action の制限。
 
-GitHub は、これらのファイルを自動では読まない。設定を変えて適用する手順は、[足し方の手引きの「リポジトリの設定を変える」](../CONTRIBUTING.md#リポジトリの設定を変える)にある。
+GitHub は、これらのファイルを自動では読まない。適用した後は、GitHub の実際の設定と突き合わせる。GitHub は、ファイルに無い項目を既定値で足すことがあるためである。設定を変えて適用する手順は、[足し方の手引きの「リポジトリの設定を変える」](../CONTRIBUTING.md#リポジトリの設定を変える)にある。
 
 ## 設定の狙い
 

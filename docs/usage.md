@@ -133,4 +133,4 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > ~/.arsenal/replays/replay.tm
   - `tree-state:` で始まる: 目が見ている間に、対象の作業ツリー（HEAD を含む）が変わった。
   - `pick-fixes:` で始まる: 指摘を束ねる AI が、指摘を落とすか、2 つのまとまりに入れるか、無い指摘を指した（検証 30）。実行し直す。
 
-- 実行中に端末かプロセスが落ちた: 実行は実行中のまま残り、作業ツリーを持ち続けるので、同じ作業ツリーで後から起動した実行は、それが終わるまで待つ（Archon の文書 `reference/cli.md` の `workflow run` の `--no-wait`）。続けるなら `workflow resume <実行 ID>` で再開し、続けないなら `workflow abandon <実行 ID>` で外す（どちらも起動スクリプトに続けて打つ）。再開すると、途中だったノードは最初からやり直される（検証 10）。
+- 実行中に端末かプロセスが落ちた: 実行は実行中のまま残り、作業ツリー（`--no-worktree` なら、いまの作業ツリー）を持ち続けるので、同じ作業ツリーで後から起動した実行は、それが終わるまで待つ（Archon の文書 `reference/cli.md` の `workflow run` の `--no-wait`）。実行 ID を控えていなければ、`bun <arsenal>/engine/launch/arsenal.ts workflow runs --json` の一覧で探す。続けるなら `bun <arsenal>/engine/launch/arsenal.ts workflow resume <実行 ID>` で再開し、結果は「[会話を使わずに動かす](#会話を使わずに動かす)」の 2 と 3 で取る。続けないなら `bun <arsenal>/engine/launch/arsenal.ts workflow abandon <実行 ID>` で外す。再開すると、途中だったノードは最初からやり直される（検証 10）。

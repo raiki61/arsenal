@@ -36,7 +36,7 @@ export function newStep(root: string, name: string, followup = false): string[] 
   const files: Record<string, string> = {
     [step]: file(`${fill.filter((place) => !shared.includes(place)).join(", ")}（組み立ての仕様の「ステップの型」）`, "ステップが何をするか", value),
     [`${ARSENAL}/tests/${PLACE.step}/${name}/assembled.stubs.yaml`]: file(
-      `${ai.map((node) => `${node.id}:`).join(", ")}（AI のノードの答えの代わり。output_format に合う値）。部品を並べたら、fixture.resolved-text-contains に部品の見出しを足す（組み立ての仕様の「テスト項目」）`,
+      `${ai.map((node) => `${node.id}:`).join(", ")}（AI のノードの答えの代わり。output_format に合う値）。部品を並べたら、fixture.resolved-text-contains に、prompt: に並べた部品の見出しを足す（system: の部品は届く文に入らない。組み立ての仕様の「テスト項目」）`,
       "この例が何を確かめるか",
       example,
     ),
