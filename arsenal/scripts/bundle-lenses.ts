@@ -5,6 +5,7 @@
 function fail(why: string): never {
   throw new Error(`bundle-lenses: ${why}`);
 }
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const text = process.env.INPUTS_LENSES ?? "";
 let lenses: unknown;
 try {
@@ -12,9 +13,9 @@ try {
 } catch {
   fail(`INPUTS_LENSES is not JSON: ${text.slice(0, 80)}`);
 }
-if (typeof lenses !== "object" || lenses === null || Array.isArray(lenses) || Object.keys(lenses).length === 0) fail("INPUTS_LENSES is not a non-empty map of lens names to lens outputs.");
+if (!isObject(lenses) || Object.keys(lenses).length === 0) fail("INPUTS_LENSES is not a non-empty map of lens names to lens outputs.");
 for (const [name, out] of Object.entries(lenses)) {
-  if (typeof out !== "object" || out === null || Array.isArray(out)) fail(`the output of lens ${name} is not a JSON object.`);
+  if (!isObject(out)) fail(`the output of lens ${name} is not a JSON object.`);
 }
 // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
 process.stdout.write(JSON.stringify(lenses));
