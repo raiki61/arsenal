@@ -1,4 +1,4 @@
-# 文書を見る目だけのワークフロー（doc-lenses）を呼んだ段の出力が、目の欄ごとに見出しを付けて、集めた変更と一緒に判定のステップの入力に入り、判定を返して完了する。
+# ワークフロー doc-lenses を呼んだ段の出力が、目の欄ごとに見出しを付けて、集めた変更と一緒に判定のステップの入力に入り、判定を返して完了する。
 # 確かめる字は、変更と、3 つの目の見出しと出力の頭で、目の名前が deep-review と同じ見出しに付き、欄の値が JSON のまま届くことを見る。
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-change: { diff_path: /artifacts/collect/change.diff }

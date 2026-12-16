@@ -1,0 +1,11 @@
+# 試し「2 つの目が同じ所を挙げる」。review-docs を単独で動かしたとき、doc-lenses の 2 つの目が同じ所を挙げた指摘が、判定で 1 つのまとまりになるかと、パスの指定が doc-lenses に渡るかを確かめる（issue #233。かけ方は下の how）。
+# 入力は、arsenal の使い方の手引き（commit 00e02a2 の docs/usage.md）である。その「使うときに知っておく事」の費用の注は、測った時より後に目が増えたことを、日付でなく目の足し引きで書いている。2026-12-16 の実行で、文書の目と慣習の目の両方がここを挙げた。
+# かけた結果は、issue #233 を閉じる PR の本文にある。
+# answers: は、この試しの答えの語で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
+# 外れが出たら、部品に、この試しの例を足さない。入力を足して、部品の決まりを直すかを考える。
+answers:
+  - "かかる時間と費用"
+how: >-
+  In a clone of arsenal, put git show 00e02a2:docs/usage.md over docs/usage.md and run review-docs with --no-worktree and --input paths=docs/usage.md.
+  Read units in the result.
+expect: "One unit on the cost note under かかる時間と費用 in docs/usage.md whose findings come from both the docs lens and the conventions lens, and no second unit on the same note."

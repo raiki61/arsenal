@@ -1,4 +1,4 @@
-# ワークフロー「文書を目で見る」。ほかのワークフローが呼ぶ、文書を見る目だけの段。変更が足した文書と直した文書を、初めて読む人の用事を決めて、変更を知らない読み役 2 人に入口から探して読ませ、止まった所と導線（用事から目当ての文書へたどり着けるか）を、目の指摘として返す。文書の受け持ちと書き方を見る文書の目（step-docs）と、よくできた文書の慣習に沿っているかを見る慣習の目（step-doc-conventions）も並べ、目の指摘を、判定せずに目ごとに返す。読むだけで、対象のリポジトリを書き換えない。
+# ワークフロー doc-lenses。ほかのワークフローが呼ぶ、文書を見る目（doc-lenses の目）を並べた段。変更が足した文書と直した文書を、初めて読む人の用事を決めて、変更を知らない読み役 2 人に入口から探して読ませ、止まった所と導線（用事から目当ての文書へたどり着けるか）を、目の指摘として返す。文書の受け持ちと書き方を見る文書の目（step-docs）と、よくできた文書の慣習に沿っているかを見る慣習の目（step-doc-conventions）も並べ、目の指摘を、判定せずに目ごとに返す。読むだけで、対象のリポジトリを書き換えない。
 # 入力は作業ツリーの変更か指定したパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
 # 変更が無い対象（main に入った文書）は、パス（paths）を指定してかける。入口の作りと訳は、pick-change の頭のコメントにある。
 # どの役も読むツールまでしか持たないので、作業ツリーが変わらないかの確かめは置かない。
@@ -8,7 +8,7 @@
 #   - 用事を人に聞く事。変更のレビューの中でも人に聞かずに動かすため、用事は変更を読んだ AI が決める（訳は、ステップ step-errands の頭）。
 #   - 一般の知識で答えると外れる問い。問いの元は前の周の申告で、周を回さないので候補が無い。
 #   - 読み役が使ったツールの記録を見る事。記録は後の段に渡らないので、開いた順は報告から読む（塞げない物は、ステップ step-first-read の頭）。
-# 文書を見る目は、このワークフロー 1 つにまとめる（オーナーの判断、issue #222）。文書を見るワークフローは、自分でその目を持たず、このワークフローを呼ぶ（写さずに呼ぶ決定は、方式設計書の「置き場と依存の向き」）。
+# doc-lenses の目は、このワークフロー 1 つにまとめる（オーナーの判断、issue #222）。文書を見るワークフローは、自分でその目を持たず、このワークフローを呼ぶ（写さずに呼ぶ決定は、方式設計書の「置き場と依存の向き」）。
 #   指摘の判定（確かめて原因ごとにまとめる段）は持たず、呼ぶ側に任せる（issue #233。訳は、同じ決定）。
 #   会話の入口のスキルは持たない（判定の無い目ごとの指摘だけを、会話から選ばせない）。
 #   文書の目は、受け持ちと書き方を見る前からの観点のままで、読み役の報告を渡さない（前の段の AI が書いた物を入れないため。初見の読みをまとめる目のステップの頭）。慣習の目も、変更だけを受け取る（訳は、そのステップの頭）。目は互いの出力を見ずに並んで動く。
@@ -17,11 +17,11 @@ name: doc-lenses
 # 入口のスキルを作らない札（訳は、このファイルの頭。札の意味は、入口のスキルを作るコードの頭のコメント）。
 tags: [called-only]
 description: >-
-  Runs the lenses that look at the documents a change adds or edits (which lenses, and why, is in the head comment of this file), without judging their findings.
+  Runs the lenses that look at the documents a change adds or edits (which lenses, and why, is in the head comment of arsenal/weapons/doc-lenses.yaml), without judging their findings.
   It can also take given files or folders in place of a change, reading what already exists as if it were added.
   A building block that other workflows call and judge; it has no entry of its own in a conversation.
 
-  Changes no file; every AI reads only, and the readers get the errand and nothing else.
+  Changes no file; every AI reads only, and the AI readers new to the documents get only the errand they came with and nothing else.
   Returns the findings of each lens as JSON: docs (how the documents are split and written), first_read (what readers new to them met) and conventions (where they leave the conventions of well-made documents), each in the lens shape (status, scope, findings). Run it with --no-worktree or --from <branch>.
   To look at what already exists instead of a change, pass --input paths="<path> <path> ..."
   (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.

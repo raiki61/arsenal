@@ -1,4 +1,4 @@
-# 文書を見る目だけのワークフロー（doc-lenses）を呼ぶ段が失敗したら、判定は動かずに、実行が失敗で止まる。呼ぶ段の失敗は、差し替えの値を置かないことで起こす（呼ぶ段は、差し替えが無いと試しの中で失敗する。Archon の文書 reference/cli.md の workflow test）。
+# ワークフロー doc-lenses を呼ぶ段が失敗したら、判定は動かずに、実行が失敗で止まる。呼ぶ段の失敗は、差し替えの値を置かないことで起こす（呼ぶ段は、差し替えが無いと試しの中で失敗する。Archon の文書 reference/cli.md の workflow test）。
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-change: { diff_path: /artifacts/collect/change.diff }
 fixture:
