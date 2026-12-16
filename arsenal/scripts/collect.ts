@@ -18,27 +18,28 @@ process.chdir(git(["rev-parse", "--show-toplevel"]).trim()); // ls-files は今�
 const noBase =
   " Archon could not find the base branch: the repository has no remote, or the remote's HEAD points to a branch that does not exist. Fix: add a remote and make its HEAD point to the base branch (on a bare repository, git --git-dir <remote> symbolic-ref HEAD refs/heads/<branch>; on GitHub, the default branch), then check it with git ls-remote --symref origin HEAD.";
 const has = (ref: string) => git(["rev-parse", "--verify", "--quiet", ref], [0, 1]) !== "";
-// 名前を、origin のブランチと手元のブランチの、あるほうの全部に引く（タグや HEAD などには読み替えない）。分かれた所は、そのうちいちばん新しい物を git が選ぶ
-// （git merge-base に複数を渡す形）。手元のブランチが古ければ origin の物が、push していない commit が手元にあれば手元の物が、比べる先になる。
-const branches = (name: string) => [`refs/remotes/origin/${name}`, `refs/heads/${name}`].filter(has);
 const given = process.env.INPUTS_BASE ?? "";
 const refs = given === "" ? archonBase() : givenBase(given);
 function archonBase() {
   const name = process.env.BASE_BRANCH ?? "";
   if (name === "") throw new Error(`collect: BASE_BRANCH is not set.${noBase}`);
-  const found = branches(name);
-  if (found.length === 0) throw new Error(`collect: the base branch ${name} is a branch neither on origin nor in the repository.${noBase}`);
-  return found;
+  // Archon は作業ツリーをリモートのベースブランチから作る。手元のベースブランチが古いとほかの人の変更が混ざるので、リモートを先に使う。
+  return [has(`refs/remotes/origin/${name}`) ? `origin/${name}` : name];
 }
+// 渡された名前は、origin のブランチと手元のブランチの、あるほうの全部に引く（タグや HEAD などには読み替えない）。全部を git merge-base に渡すと、
+// 今のブランチとそれらの共通の祖先のうち最も良い物が返る。片方がもう片方を含むとき（手元が古い、push していない commit が手元にある）は、新しいほうの分かれた所になる。
 function givenBase(name: string) {
   if (git(["check-ref-format", "--branch", name], [0, 128]).trim() !== name)
     throw new Error(`collect: the given base "${name}" is not a branch name. Pass the name of a branch as it is, such as feature/y.`);
-  const found = branches(name);
-  if (found.length === 0) throw new Error(`collect: the given base ${name} is a branch neither on origin nor in the repository. Check the name, or git fetch first if it is only on the remote.`);
+  const found = [`refs/remotes/origin/${name}`, `refs/heads/${name}`].filter(has);
+  if (found.length === 0) {
+    const hint = name.startsWith("origin/") ? ` Pass the name without origin/ (${name.slice("origin/".length)}).` : " Check the name, or git fetch first if it is only on the remote.";
+    throw new Error(`collect: the given base ${name} is a branch neither on origin nor in the repository.${hint}`);
+  }
   return found;
 }
 const fork = git(["merge-base", "HEAD", ...refs]).trim();
-const base = refs.join(" and ");
+const base = refs.length === 1 ? refs[0] : `the nearer of ${refs.join(" and ")}`;
 const untracked = git(["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean);
 const diff = [git([...diffShape, fork]), ...untracked.map((file) => addedDiff("collect", file))].join("");
 // 変更が無いときは、失敗させる。空の差分を返すと、受け取る側が見る物の無いまま正常に終わり、問題が無いと読まれうるため（方式設計書の「設計の考え方」の 3）。

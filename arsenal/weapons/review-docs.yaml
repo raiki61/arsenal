@@ -23,7 +23,7 @@ description: >-
 
   Changes no file; every AI reads only, and the readers get the errand and nothing else.
   Returns the findings of each lens as JSON: docs (how the documents are split and written), first_read (what readers new to them met) and conventions (where they leave the conventions of well-made documents), each in the lens shape (status, scope, findings). Run it with --no-worktree or --from <branch>.
-  When the current branch sits on another branch not yet merged, pass that branch with --input base=<branch> to leave its changes out; it cannot be combined with paths.
+  When the current branch sits on another branch not yet merged, pass that branch's plain name (without origin/) with --input base=<branch> to leave its changes out; it cannot be combined with paths.
   To look at what already exists instead of a change, pass --input paths="<path> <path> ..."
   (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
   Keep the paths narrow: everything under them is read as one change.
@@ -35,7 +35,7 @@ inputs:
   base:
     # 既定の空は、Archon のベースブランチと比べることを言う。Archon の --base でなく入力で替える訳は、方式設計書の「動かす場所」にある。
     default: ""
-    description: "Branch to take the change against in place of the base branch. Empty to use the base branch."
+    description: "Plain name of the branch to take the change against in place of the base branch, such as feature/y (without origin/). Empty to use the base branch."
 returns: lenses
 nodes:
   - id: collect

@@ -132,7 +132,7 @@ test("渡したブランチが origin と手元の両方にあれば、新しい
   git("checkout", "-qb", "mine");
   write("mine.txt", "mine\n");
   const text = diff(repo, "feature");
-  expect(text).toContain("forked off refs/remotes/origin/feature and refs/heads/feature");
+  expect(text).toContain("forked off the nearer of refs/remotes/origin/feature and refs/heads/feature");
   expect(text).toContain("+mine");
   expect(text).not.toContain("local only");
   const r = collect(repo, "main", "release");
@@ -142,6 +142,7 @@ test("渡したブランチが origin と手元の両方にあれば、新しい
 
 for (const [given, says] of [
   ["no-such", "collect: the given base no-such is a branch neither on origin nor in the repository."],
+  ["origin/main", "collect: the given base origin/main is a branch neither on origin nor in the repository. Pass the name without origin/ (main)."],
   ["HEAD", 'collect: the given base "HEAD" is not a branch name.'],
   ["@{-1}", 'collect: the given base "@{-1}" is not a branch name.'],
   [" ", 'collect: the given base " " is not a branch name.'],
