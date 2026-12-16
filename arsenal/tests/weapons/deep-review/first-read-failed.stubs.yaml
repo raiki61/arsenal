@@ -1,4 +1,4 @@
-# 読み役の 1 人が失敗したら、文書の目は動かず、判定と作業ツリーの確かめ（tree-after）も動かずに、実行が失敗で止まる。読み役の失敗は、AI のノードに差し替えの値を置かないことで起こす（差し替えの無い AI のノードは、試しの中で失敗する）。
+# 初見の読みのワークフローを呼ぶ段が失敗したら、判定と作業ツリーの確かめ（tree-after）は動かずに、実行が失敗で止まる。呼ぶ段の失敗は、差し替えの値を置かないことで起こす（呼ぶ段は、差し替えが無いと試しの中で失敗する。Archon の文書 reference/cli.md の workflow test）。
 # 確かめる字は、目的のパスから目の出力の頭までで、3 つの値が見出しを付けて 1 つの入力に入り、目の名前が見出しに付き、目の出力が JSON のまま届くことを見る。集めた変更が、目の AI のノードに届くことも見る（目的を受け取らない目は同じ配線なので 1 つで見る）。丸ごと消す目には、目的のパスと、見る範囲としての集めた変更が、見出しを付けて届くことを見る。
 # 判断の種類の目は、見分けが当たるとした目（architecture）だけが動き、当たらず CI の定義も触らない目（delivery）は動かない（delivery のノードが reached に無く、差し替えの値も無いので、動けば止まる）。目の出力の代わりの値を作るスクリプトは、差し替えずに動かす（exec-code）。
 pick-purpose: { path: /work/purpose.md }
@@ -24,19 +24,6 @@ silent-failures__assemble: { system: "stub persona", prompt: "stub assembled pro
 silent-failures__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 type-design__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 type-design__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
-errands__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-errands__run:
-  {
-    first: "stub errand 1",
-    second: "stub errand 2",
-    answers: { where_first: ["stub where 1"], where_second: ["stub where 2"], summary: ["stub summary"], not_written: ["stub not written"], needed: ["stub needed"] },
-  }
-reader-1__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
-reader-2__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
-reader-2__run: { errand: partly, route: [{ path: README.md, why: "stub run 2" }], notes: [], closed: { summary: [], errands: [], not_written: [], needed: [] } }
-reader-2__followup: { errand: partly, route: [{ path: README.md, why: "stub followup 2" }], notes: [], closed: { summary: ["stub summary 2"], errands: [], not_written: [], needed: [] } }
-first-read__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-first-read__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 docs__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -46,6 +33,6 @@ judge__run: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] },
 judge__followup: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: read, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
 fixture:
   expect: failed
-  fail-node: reader-1__run
+  fail-node: first-read
   inputs: { purpose: /work/purpose.md }
 exec-code: true

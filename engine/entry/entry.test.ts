@@ -45,11 +45,12 @@ test("足した、直した、消したワークフローの違いを check が�
   });
 });
 
-test("ほかのワークフローが workflow: で呼ぶワークフローには、入口を作らない", () => {
+test("tags に called-only を持つワークフローには入口を作らず、呼ばれるだけのワークフローには作る", () => {
   inRepo((root, put) => {
-    put("arsenal/weapons/outer.yaml", "name: outer\ndescription: Does outer.\nnodes:\n  - id: call\n    workflow: inner\n");
-    put("arsenal/weapons/inner.yaml", "name: inner\ndescription: Does inner.\nnodes: []\n");
-    expect(entrySkills(root, false)).toEqual(["skills/outer/SKILL.md"]);
+    put("arsenal/weapons/outer.yaml", "name: outer\ndescription: Does outer.\nnodes:\n  - id: call\n    workflow: inner\n  - id: also\n    workflow: alone\n");
+    put("arsenal/weapons/inner.yaml", "name: inner\ntags: [called-only]\ndescription: Does inner.\nnodes: []\n");
+    put("arsenal/weapons/alone.yaml", "name: alone\ndescription: Does alone.\nnodes: []\n");
+    expect(entrySkills(root, false)).toEqual(["skills/alone/SKILL.md", "skills/outer/SKILL.md"]);
   });
 });
 

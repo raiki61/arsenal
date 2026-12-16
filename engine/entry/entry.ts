@@ -1,7 +1,7 @@
 // 会話の入口のスキル（skills/<名前>/SKILL.md）を、ワークフローの定義から作る。ワークフロー 1 本に、同じ名前のスキルを 1 つ作る。
-// ほかのワークフローが workflow: のノードで呼ぶワークフローには作らない（呼ばれる部品で、会話から単独で選ばせない。Archon の文書 reference/workflow-language.md の「Limits of include:」の、部品として使うワークフローの扱い）。
-//   どれが呼ばれるかは、定義のノードの workflow: から決め、名前を並べた表は持たない（呼ぶ側を直せば、入口がそろう）。
-//   足した訳: 地図を作るワークフローを、ほかのワークフローの部品として分けたとき、地図だけを使う事が無いので、入口を作らないとオーナーが決めた（issue #193）。入れた日: 2026-12-15。外す条件: 呼ばれるワークフローにも、会話の入口が要る事が出たとき。
+// 定義の tags に called-only を持つワークフロー（ほかのワークフローが呼ぶ部品で、会話から単独では選ばせない物）には作らない。tags は、Archon が意味を付けない札の欄である（Archon の文書 reference/workflow-language.md の tags）。
+//   札は、呼ばれる側の定義が自分で書き、名前を並べた表は持たない。呼ばれるかどうかでは決めない。ほかのワークフローの段は写さずに呼ぶので、呼ばれるワークフローにも、単独で使う物がある（方式設計書の「置き場と依存の向き」の決定）。
+//   足した訳: 地図を作るワークフローを、ほかのワークフローの部品として分けたとき、地図だけを使う事が無いので、入口を作らないとオーナーが決めた（issue #193）。呼ばれるかで決めていたのを、単独でも使う初見の読みのワークフローを呼ぶようにしたとき（issue #222）、札で決める形に替えた。入れた日: 2026-12-15。外す条件: 入口の無いワークフローが無くなったとき。
 // 中身は、ワークフローの定義の description（Archon の文書 reference/workflow-language.md: 会話の AI がワークフローを選ぶときに読む欄）と、
 // 共通の手順（skills/run-workflow/SKILL.md）の本文をつないだ物である。ここが持つのは、頭の数行の書き方だけで、個別のワークフローの名前も中身も知らない。
 // スキルの説明（いつも会話に載る）は、description の最初の段落（何をするかと、いつ使うか）から作り、description の全文は本文（呼ばれたときに載る）に入れる。
@@ -24,6 +24,7 @@ const WORKFLOWS = `${ARSENAL}/${PLACE.workflow}`; // ワークフローの定義
 const SKILLS = "skills"; // 入口のスキルの置き場
 const LIMIT = 1024; // スキルの説明の上限の字数（頭のコメントの entry-description-fits）
 const SOURCE = "run-workflow"; // 共通の手順。作る元で、作る物ではない
+const CALLED_ONLY = "called-only"; // 入口を作らない札（頭のコメント）
 const skillFile = (name: string) => `${SKILLS}/${name}/SKILL.md`;
 
 // 共通の手順の本文。頭書きと、頭の見出しを除いた所から。
@@ -83,12 +84,10 @@ function entries(root: string): Map<string, string> {
     .flatMap((file) => {
       const name = file.match(NAME)?.[1];
       if (name === undefined) return []; // 名前の決まりに合わない物は、展開が止める
-      return [{ name, file, doc: Bun.YAML.parse(readFileSync(join(root, WORKFLOWS, file), "utf8")) as { description?: unknown; nodes?: unknown } }];
+      return [{ name, file, doc: Bun.YAML.parse(readFileSync(join(root, WORKFLOWS, file), "utf8")) as { description?: unknown; tags?: unknown } }];
     });
-  // ほかのワークフローが workflow: のノードで呼ぶワークフロー（頭のコメント）
-  const called = new Set(docs.flatMap(({ doc }) => (Array.isArray(doc?.nodes) ? doc.nodes.flatMap((node) => (typeof node?.workflow === "string" ? [node.workflow] : [])) : [])));
   for (const { name, file, doc } of docs) {
-    if (called.has(name)) continue;
+    if (Array.isArray(doc?.tags) && doc.tags.includes(CALLED_ONLY)) continue; // 呼ばれる部品だけのワークフロー（頭のコメント）
     if (typeof doc?.description !== "string" || doc.description.trim() === "") throw new Error(`${WORKFLOWS}/${file}: description が無い（入口のスキルの説明に使う）`);
     want.set(skillFile(name), entry(name, file, doc.description, body));
   }

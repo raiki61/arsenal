@@ -27,6 +27,8 @@
 #   - 抜き書きが、その項目を本当に言っているかの確かめ（射程の外の引用）。取り直しは字が在るかだけを見る。崩しにかける段が見るのは、汎用品の区分の項目だけである。
 #   - 出どころの種類の付け違いの確かめ。区分は種類から決まるので、付け違いは区分の誤りになる。崩しにかける段は、製品がする事を言っていない抜き書きを外すが、ほかの区分の付け違いは見ない。地図を読む人が、抜き書きと種類を見て直す。
 name: map-field
+# 入口のスキルを作らない札（会話から単独では使わない。オーナーの判断、issue #193。札の意味は、入口のスキルを作るコードの頭のコメント）。
+tags: [called-only]
 description: >-
   Maps a field from one sentence that names it, cut by one viewpoint: guesses the cut from knowledge alone, searches the web for candidate sources, reads them for the rows and the items of that cut,
   searches again for the empty cells and the guessed items the cut lacks, and challenges the items placed as built by products until no more of them break;
