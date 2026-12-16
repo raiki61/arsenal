@@ -4,6 +4,7 @@
 //   - 呼ぶワークフローは、変更を集める段（collect）を、パスの指定が無いときだけ動かし（when:）、この段を all_done で待たせる。この段が、指定のパスか集めた変更の 1 つを後へ渡すので、後の段は変えない。
 //   - 集める段に指定の枝を足さないのは、引数で枝分かれするまとめになるため（方式設計書の「設計の考え方」の 2）。
 // 受け取るのは、指定したパス（INPUTS_PATHS。空白で区切った、リポジトリの根からのパス。空の字なら指定が無い。空白だけの字は、呼ぶ側の条件と食い違うので失敗させる）と、集めた変更の差分のファイルのパス（INPUTS_CHANGE。指定が無いときだけ使う）。
+// 比べる先のブランチ（INPUTS_AGAINST）も受け取る。パスの指定と一緒に空でない字が来たら、失敗させる。指定したパスは比べずに丸ごと足すので、比べる先が黙って効かないため。両方を読むのはこの段だけなので、ここで断る。比べる先を集める段に渡すのは、同じ集め方で比べる先だけが替わる物で、上の、集める段の振る舞いを引数で分ける事には当たらない。INPUTS_AGAINST を受け取る訳と外す条件は、方式設計書の「動かす場所」にある。
 // パスは、git のパスの書き方（* や :! など）でなく、字のままで読む（--literal-pathspecs）。
 // パスの指定があれば、その下のファイル（追跡している物と、無視されていない追跡していない物）の作業ツリーの中身を、無い所から丸ごと足した差分にして、ARTIFACTS_DIR/pick-change/change.diff に書く。
 // すでにある文書や仕組みを、変更と同じ形で読む側に渡すためである。読む側は、ファイルの頭の文で、どちらの差分かを知る。
@@ -21,6 +22,8 @@ import { git, repoRoot } from "./tree-hash";
 
 const given = process.env.INPUTS_PATHS ?? "";
 const paths = given.split(/\s+/).filter(Boolean);
+if (paths.length > 0 && (process.env.INPUTS_AGAINST ?? "") !== "")
+  throw new Error("pick-change: both paths and a branch to compare against were given. Given paths are read whole and compared with nothing, so pass either the paths or the branch, not both.");
 if (given !== "" && paths.length === 0) throw new Error("pick-change: the paths are only blanks. Pass paths relative to the repository root, or leave the paths out to use the change.");
 if (paths.length === 0) {
   const change = (process.env.INPUTS_CHANGE ?? "").trim();

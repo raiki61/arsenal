@@ -1,5 +1,5 @@
 # ワークフロー「変更を深くレビューする」。変更を目（用語集の語）で見て、指摘を判定して原因ごとにまとめる。読むだけで、対象のリポジトリを書き換えない。
-# 入力は作業ツリーの変更か指定したパスと、目的の文書のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
+# 入力は作業ツリーの変更（比べる先のブランチを替えられる）か指定したパスと、目的の文書のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
 # 目は、このワークフローの中に直に並べる（include:）。ただし、文書を見る目（doc-lenses の目）は、それを並べたワークフロー doc-lenses を呼ぶ。別のワークフローを workflow: で呼ぶと、親から読めるのは子の returns の 1 つだけで、目ごとの出力をまとめる物が要る（Archon の文書の「Limits of include:」と「Workflow Signature」）。直に並べれば、同じ実行の中で、目ごとの出力と差分を読める（開発ルールの「Archon に無い機能を、自作で補わない」の 1）。
 # 判定のステップは、目的、差分、目ごとの出力を、見出しを付けて 1 つの入力にして受け取る（方式設計書の「決めたこと」の 2）。目の名前は、「## 指摘」の下の見出しで付ける。
 # 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。変更を集める段（collect）の代わりに、後へ渡す変更を決める段（pick-change）が、指定した物の今の中身を丸ごと足した変更にする。入口の作りと訳は、pick-change の頭のコメントにある。
@@ -36,6 +36,8 @@ description: >-
   Returns, first, where the change strains, whether the judged units are many for the change's size and purpose and, when they are, why they are many (the change's design, the review, or the change's scope), ahead of the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
+  When the current branch sits on another branch not yet merged, pass that branch's plain name (without origin/) with --input against=<branch> to leave its changes out; it cannot be combined with paths.
+  Take the branch from the user's request; when the request does not name it and the user says the branch sits on another one, ask for it; do not guess it.
   To review what already exists instead of a change (documents or a mechanism already merged), pass --input paths="<path> <path> ..."
   (relative to the repository root): the files under them, as they are in the working tree, are read as a change that adds them whole, and the branch needs no change.
   Keep the paths narrow: there is no size limit, and everything under them is read as one change.
@@ -47,6 +49,10 @@ inputs:
     # 既定の空は、パスの指定が無い（作業ツリーの変更を見る）ことを言う。
     default: ""
     description: "Paths to review as if added whole, separated by spaces, relative to the repository root. Empty to review the change on the current branch."
+  against:
+    # 既定の空は、Archon のベースブランチと比べることを言う。Archon の --base でなく入力で替える訳は、方式設計書の「動かす場所」にある。
+    default: ""
+    description: "Plain name of the branch to take the change against in place of the base branch, such as feature/y (without origin/). Empty to use the base branch."
   purpose:
     default: ""
     description: "Absolute path of a document that states the purpose of the change, such as the pull request description or the plan. Empty when there is none."
@@ -57,6 +63,7 @@ nodes:
     when: "$INPUTS.paths == ''"
     script: collect
     runtime: bun
+    with: { against: $INPUTS.against }
     output_format: &diff
       type: object
       properties:
@@ -69,7 +76,7 @@ nodes:
     runtime: bun
     depends_on: [collect]
     trigger_rule: all_done
-    with: { paths: $INPUTS.paths, change: { from: $collect.output.diff_path, if_skipped: "" } }
+    with: { paths: $INPUTS.paths, against: $INPUTS.against, change: { from: $collect.output.diff_path, if_skipped: "" } }
     output_format: *diff
 
   # 目的の文書を決める。変更の目的は対象の文書からは読めないので、渡された物だけを見る（fallback は空）。
@@ -112,14 +119,14 @@ nodes:
     depends_on: [pick-change, tree-before]
     with: { input: $pick-change.output }
   # doc-lenses の目（どれがあるかは doc-lenses の頭）は、doc-lenses を、別の実行として呼んで動かす（写さずに呼ぶ決めは、方式設計書の「置き場と依存の向き」）。
-  # 呼ばれた側は、同じ作業ツリーで、同じ変更（パスの指定があればそのパス）を自分で集め、目ごとの出力を欄（docs、first_read、conventions）に入れて返す。
+  # 呼ばれた側は、同じ作業ツリーで、同じ変更（パスの指定と比べる先のブランチを受け継ぐ）を自分で集め、目ごとの出力を欄（docs、first_read、conventions）に入れて返す。
   # 変更が文書に関わるときだけ動かす（オーナーの判断、issue #222。読み役 2 人の分の費用と時間を、文書に関わらない変更にかけない。文書に関わるかは kinds が決める。文書の置き場はリポジトリごとに違い、字で決めるスクリプトでは決められないため）。
   #   doc-lenses の目は、どれもこの条件で動く。文書に関わらないと見分けた変更では、どの目も動かず、動かなかった事と訳が判定に入る。
   - id: documents
     workflow: doc-lenses
     depends_on: [pick-change, tree-before, kinds]
     when: "$kinds.output.documents == 'true'"
-    with: { paths: $INPUTS.paths }
+    with: { paths: $INPUTS.paths, against: $INPUTS.against }
   # 丸ごと消す目だけは、目的も受け取る（訳は、ステップ step-prune の定義の頭）。
   - id: prune
     include: step-prune
