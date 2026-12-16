@@ -6,7 +6,7 @@
     {
       "id": "documents",
       "kind": "workflow",
-      "workflow": "review-docs",
+      "workflow": "doc-lenses",
       "gate": [
         "when: $kinds.output.documents == 'true'"
       ],
