@@ -151,6 +151,37 @@ const trees: Example[][] = [
       errors: ["engine: error[cannot-check]", "arsenal/weapons: error[cannot-check]", "arsenal/scripts: error[cannot-check]", "arsenal/prompts: error[cannot-check]"],
     },
   ],
+  // ワークフローを呼ぶ段: 返す欄の 1 つを読み忘れ、返さない欄を読む段は止まる。出力の全体だけを読む段と、fan_out の段は見ない。
+  [
+    {
+      file: "arsenal/weapons/inner.yaml",
+      text: "name: inner\nreturns: out\nnodes:\n  - id: out\n    script: s\n    output_format: { type: object, required: [a, b] }\n",
+      errors: [],
+    },
+    {
+      file: "arsenal/weapons/outer.yaml",
+      text: 'name: outer\nnodes:\n  - id: c\n    workflow: inner\n  - id: j\n    script: s\n    with: { x: "$c.output.a $c.output.z" }\n',
+      errors: [
+        'arsenal/weapons/outer.yaml（nodes.0: inner が返す欄 "b" を読んでいない）: error[reads-all-returned-fields]',
+        'arsenal/weapons/outer.yaml（nodes.0: inner が返さない欄 "z" を読んでいる）: error[reads-all-returned-fields]',
+      ],
+    },
+    {
+      file: "arsenal/weapons/whole.yaml",
+      text: "name: whole\nnodes:\n  - id: c\n    workflow: inner\n  - id: f\n    workflow: inner\n    fan_out: { items: [] }\n  - id: j\n    script: s\n    with: { x: $c.output, y: $f.output.a }\n",
+      errors: [],
+    },
+    // フィクスチャの差し替えの値: 返す欄が欠け、返さない欄がある値は止まる。差し替えを置かない段は見ない。
+    {
+      file: "arsenal/tests/weapons/outer/miss.stubs.yaml",
+      text: "c: { a: 1, z: 2 }\nj: {}\n",
+      errors: [
+        'arsenal/tests/weapons/outer/miss.stubs.yaml（c: inner が返す欄 "b" が無い）: error[stubs-have-returned-fields]',
+        'arsenal/tests/weapons/outer/miss.stubs.yaml（c: inner が返さない欄 "z" がある）: error[stubs-have-returned-fields]',
+      ],
+    },
+    { file: "arsenal/tests/weapons/outer/failed.stubs.yaml", text: "j: {}\n", errors: [] },
+  ],
 ];
 const expected = trees.flatMap((tree) => tree.flatMap((example) => example.errors));
 

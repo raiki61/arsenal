@@ -2,7 +2,7 @@
 // 例外は、検査そのものが調べられない場合の報告（調べる場所が git の管理下にない、ファイルを読めない）で、
 // これは定義ではないので、末尾の check と、check が呼ぶ関数に直接書いてある。
 // 使い方: bun engine/lint/rules.ts（どこから実行しても、このリポジトリのルートを調べる）。手元では bun run --cwd dev check が呼ぶ。
-// 読むのは、tests/ を除く置き場（arsenal/）と、engine/ である。tests/ からは、試しの答えの語（下の「部品の写しと、試しの答えの語」）だけを読む。置き場のフォルダの名前は、展開（engine/expand/expand.ts の ARSENAL と PLACE）から引く。
+// 読むのは、tests/ を除く置き場（arsenal/）と、engine/ である。tests/ からは、試しの答えの語（下の「部品の写しと、試しの答えの語」）と、ワークフローのフィクスチャの、ワークフローを呼ぶ段の差し替えの値（stubs-have-returned-fields）だけを読む。置き場のフォルダの名前は、展開（engine/expand/expand.ts の ARSENAL と PLACE）から引く。
 // ここのステップの型（stepForm）を読むのは、ひな形（engine/scaffold/new-step.ts）だけである。
 //
 // 定義に書くこと（理由は docs/rules.md の「検査の書き方」）
@@ -196,6 +196,53 @@ function sameOutput(doc: unknown, load: (path: string) => unknown): string[] {
   return Bun.deepEquals(run.output_format, types[run.output_type], true) ? [] : [`${at}: ${OUTPUT_TYPES} の ${show(run.output_type)} の形と同じでない`];
 }
 
+// 呼ばれるワークフローが返す欄（returns の段の output_format の required）。読めなければ undefined。
+function returnedFields(called: unknown): string[] | undefined {
+  if (!isObj(called) || !Array.isArray(called.nodes)) return undefined;
+  const id = isObj(called.returns) ? called.returns.node : called.returns;
+  const returned = called.nodes.find((node) => isObj(node) && node.id === id);
+  const required = isObj(returned) && isObj(returned.output_format) ? returned.output_format.required : undefined;
+  return Array.isArray(required) ? required.map(String) : undefined;
+}
+// ワークフローを呼ぶ段（workflow:）ごとに、呼ぶ側が読む欄（$<段>.output.<欄>）が、呼んだワークフローの返す欄（returns の段の output_format の required）と同じかを見る。
+// どの欄があるかは、呼ばれる側の定義から読み、ここには書かない（欄を足すときに、検査を直さない）。
+// 欄を読まずに、出力の全体（$<段>.output）だけを読む段と、fan_out の段（出力は子の実行ごとの並び）は見ない。
+function readsAllFields(doc: unknown, load: (path: string) => unknown): string[] {
+  if (!isObj(doc) || !Array.isArray(doc.nodes)) return [];
+  const text = JSON.stringify(doc);
+  return doc.nodes.flatMap((node, index) => {
+    if (!isObj(node) || typeof node.workflow !== "string" || node.fan_out !== undefined || typeof node.id !== "string") return [];
+    const at = `nodes.${index}`;
+    const reads = new Set([...text.matchAll(new RegExp(`\\$${node.id.replace(/[-]/g, "\\-")}\\.output\\.([A-Za-z0-9_]+)`, "g"))].map((match) => match[1]));
+    if (reads.size === 0) return [];
+    const required = returnedFields(load(`${ARSENAL}/${PLACE.workflow}/${node.workflow}.yaml`));
+    if (required === undefined) return [`${at}: 呼んだ ${node.workflow} の returns の段に、output_format の required が無い`];
+    const fields = new Set(required);
+    return [
+      ...[...fields].filter((field) => !reads.has(field)).map((field) => `${at}: ${node.workflow} が返す欄 ${show(field)} を読んでいない`),
+      ...[...reads].filter((field) => !fields.has(field)).map((field) => `${at}: ${node.workflow} が返さない欄 ${show(field)} を読んでいる`),
+    ];
+  });
+}
+
+// フィクスチャ（arsenal/tests/<ワークフローの置き場>/<名前>/）が、ワークフローを呼ぶ段に差し替えの値（対応表）を置くなら、呼んだワークフローの返す欄を全部、過不足なく持つかを見る。
+// 欠けた欄は、Archon の workflow test では失敗せずに空になり、つなぎの誤りを見逃すため。差し替えを置かない段（失敗させる例）と、fan_out の段は見ない。
+function stubsHaveReturnedFields(doc: unknown, file: string, load: (path: string) => unknown): string[] {
+  const name = file.split("/").at(-2);
+  const workflow = load(`${ARSENAL}/${PLACE.workflow}/${name}.yaml`);
+  if (!isObj(doc) || !isObj(workflow) || !Array.isArray(workflow.nodes)) return [];
+  return workflow.nodes.flatMap((node) => {
+    if (!isObj(node) || typeof node.workflow !== "string" || node.fan_out !== undefined || typeof node.id !== "string" || !isObj(doc[node.id])) return [];
+    const required = returnedFields(load(`${ARSENAL}/${PLACE.workflow}/${node.workflow}.yaml`));
+    if (required === undefined) return [`${node.id}: 呼んだ ${node.workflow} の returns の段に、output_format の required が無い`];
+    const keys = Object.keys(doc[node.id] as object);
+    return [
+      ...required.filter((field) => !keys.includes(field)).map((field) => `${node.id}: ${node.workflow} が返す欄 ${show(field)} が無い`),
+      ...keys.filter((key) => !required.includes(key)).map((key) => `${node.id}: ${node.workflow} が返さない欄 ${show(key)} がある`),
+    ];
+  });
+}
+
 // ステップの型。この形が正本である。docs/specs/prompt-assembly.md の「ステップの型」は、型の例と、型にした理由を持つ。
 // doc は、調べるステップ。followup は、続きの問いの形を足すか。渡さなければ、doc が 3 つ目のノードを持つかで決まる。ひな形は doc を渡さず、followup を選ぶ。
 export const stepForm = (file: string, has: (path: string) => boolean, doc?: unknown, followup?: boolean): unknown => {
@@ -279,6 +326,30 @@ const structural: Rule[] = [
     fact: "PR #40 で、同じ形を返す目のステップ 6 つが出力の形を手で写していて、ステップごとに欄の説明と必須の欄がずれた（commit 7c7b58e で、そろえ直した）。",
     premise: "Archon が、出力の形を 1 か所に書いて引く機能を持ったら外せる（そのときは、その機能に替える）。",
     added: "2026-12-09",
+  },
+  {
+    id: "reads-all-returned-fields",
+    dir: inPlace(PLACE.workflow),
+    files: /./,
+    yaml: (doc, _file, _has, load) => readsAllFields(doc, load),
+    message:
+      "ワークフローを呼ぶ段の出力から読む欄が、呼んだワークフローの返す欄（returns の段の output_format の required）とそろっていない。理由: 返す欄を読み忘れると、その欄の値（目の指摘など）が、失敗せずに黙って後へ届かない。",
+    note: "直し方: 括弧の中の欄を、呼ぶ側で読む（判定の入力の見出しの下に置くなど）か、呼ばれる側の required から外す。欄の名前を検査に書いて通さない。",
+    fact: "PR #239 で文書の目を 1 つ足したとき、返す欄を、呼ばれる側のワークフローと、それを呼ぶ 2 つのワークフローと、フィクスチャに手でつないだ。変更のレビューの判定は、つなぎの書き違いを止める物が無いと挙げた（実行 ad8cabb2）。オーナーの判断で入れた（PR #239）。",
+    premise: "Archon が、呼ぶ側の読む欄と呼ばれる側の返す欄の食い違いを、読み込みのときに止めるようになったら外せる。",
+    added: "2026-12-16",
+  },
+  {
+    id: "stubs-have-returned-fields",
+    dir: `${ARSENAL}/tests/${PLACE.workflow}`,
+    files: /\.stubs\.yaml$/,
+    yaml: (doc, file, _has, load) => stubsHaveReturnedFields(doc, file, load),
+    message:
+      "フィクスチャの、ワークフローを呼ぶ段の差し替えの値が、呼んだワークフローの返す欄（returns の段の output_format の required）とそろっていない。理由: 欠けた欄は、workflow-test で失敗せずに空として後へ渡り、つなぎの誤りを見逃す。",
+    note: "直し方: 括弧の中の欄を、差し替えの値に足すか消す。値は、呼ばれる側の output_format の形に合わせる。",
+    fact: "PR #239 で、差し替えの値から返す欄を 1 つ消しても、bun run --cwd dev workflow-test は通った（呼ぶ側の判定の入力の、その見出しの下が空になる）。",
+    premise: "Archon の workflow test が、差し替えの値を、呼ばれる側の output_format に照らして止めるようになったら外せる。",
+    added: "2026-12-16",
   },
 ];
 
