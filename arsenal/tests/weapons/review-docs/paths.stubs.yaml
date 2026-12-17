@@ -6,6 +6,8 @@ lenses:
     first_read: { status: done, reason: "", scope: "stub first-read scope", findings: [] },
     conventions: { status: done, reason: "", scope: "stub conventions scope", findings: [] },
     claims: { status: done, reason: "", scope: "stub claims scope", findings: [] },
+    style: { status: done, reason: "", scope: "stub style scope", findings: [] },
+    selection: { status: done, reason: "", scope: "stub selection scope", findings: [] },
   }
 judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
 judge__run: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }

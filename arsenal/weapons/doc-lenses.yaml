@@ -1,4 +1,4 @@
-# ワークフロー doc-lenses。ほかのワークフローが呼ぶ、文書を見る目（doc-lenses の目）を並べた段。変更が足した文書と直した文書を、初めて読む人の用事を決めて、変更を知らない読み役 2 人に入口から探して読ませ、止まった所と導線（用事から目当ての文書へたどり着けるか）を、目の指摘として返す。文書の受け持ちと書き方を見る文書の目（step-docs）と、よくできた文書の慣習に沿っているかを見る慣習の目（step-doc-conventions）と、文書が言っている事が本当かを見る主張の目（step-doc-claims）も並べ、目の指摘を、判定せずに目ごとに返す。読むだけで、対象のリポジトリを書き換えない。
+# ワークフロー doc-lenses。ほかのワークフローが呼ぶ、文書を見る目（doc-lenses の目）を並べた段。変更が足した文書と直した文書を、初めて読む人の用事を決めて、変更を知らない読み役 2 人に入口から探して読ませ、止まった所と導線（用事から目当ての文書へたどり着けるか）を、目の指摘として返す。文書の受け持ちと書き方を見る文書の目（step-docs）と、よくできた文書の慣習に沿っているかを見る慣習の目（step-doc-conventions）と、文書が言っている事が本当かを見る主張の目（step-doc-claims）と、文が整っているかを見る書きぶりの目（step-doc-style）と、書き残す事の選びを見る選びの目（step-doc-selection）も並べ、目の指摘を、判定せずに目ごとに返す。読むだけで、対象のリポジトリを書き換えない。
 # 入力は作業ツリーの変更（比べる先のブランチを替えられる）か指定したパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
 # 変更が無い対象（main に入った文書）は、パス（paths）を指定してかける。入口の作りと訳は、pick-change の頭のコメントにある。
 # どの役も読むツールまでしか持たないので、作業ツリーが変わらないかの確かめは置かない。
@@ -22,7 +22,7 @@ description: >-
   A building block that other workflows call and judge; it has no entry of its own in a conversation.
 
   Changes no file; every AI reads only, and the AI readers new to the documents get only the errand they came with and nothing else.
-  Returns the findings of each lens as JSON: docs (how the documents are split and written), first_read (what readers new to them met), conventions (where they leave the conventions of well-made documents) and claims (what they say that is not true or not supported), each in the lens shape (status, scope, findings). Run it with --no-worktree or --from <branch>.
+  Returns the findings of each lens as JSON: docs (how the documents are split and written), first_read (what readers new to them met), conventions (where they leave the conventions of well-made documents), claims (what they say that is not true or not supported), style (sentences that are not clean) and selection (what they leave out that readers who know the defaults need, or say that such readers already know), each in the lens shape (status, scope, findings). Run it with --no-worktree or --from <branch>.
   When the current branch sits on another branch not yet merged, pass that branch's plain name (without origin/) with --input against=<branch> to leave its changes out; it cannot be combined with paths.
   Take the branch from the user's request; when the request does not name it and the user says the branch sits on another one, ask for it; do not guess it.
   To look at what already exists instead of a change, pass --input paths="<path> <path> ..."
@@ -119,13 +119,25 @@ nodes:
     depends_on: [pick-change]
     with: { input: $pick-change.output }
 
+  # 文書の文が整っているかを見る目。変更だけを受け取る（訳は、ステップ step-doc-style の頭）。
+  - id: style
+    include: step-doc-style
+    depends_on: [pick-change]
+    with: { input: $pick-change.output }
+
+  # 文書が書き残す事の選びを見る目。変更だけを受け取る（訳は、ステップ step-doc-selection の頭）。
+  - id: selection
+    include: step-doc-selection
+    depends_on: [pick-change]
+    with: { input: $pick-change.output }
+
   - id: lenses
     script: bundle-lenses
     runtime: bun
-    depends_on: [docs, first-read, conventions, claims]
-    with: { lenses: '{"docs": $docs.output, "first_read": $first-read.output, "conventions": $conventions.output, "claims": $claims.output}' }
+    depends_on: [docs, first-read, conventions, claims, style, selection]
+    with: { lenses: '{"docs": $docs.output, "first_read": $first-read.output, "conventions": $conventions.output, "claims": $claims.output, "style": $style.output, "selection": $selection.output}' }
     # 出力の形を宣言しておく。呼ぶ側が、欄で読むため。
     output_format:
       type: object
-      properties: { docs: { type: object }, first_read: { type: object }, conventions: { type: object }, claims: { type: object } }
-      required: [docs, first_read, conventions, claims]
+      properties: { docs: { type: object }, first_read: { type: object }, conventions: { type: object }, claims: { type: object }, style: { type: object }, selection: { type: object } }
+      required: [docs, first_read, conventions, claims, style, selection]

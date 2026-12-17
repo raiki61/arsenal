@@ -13,7 +13,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/reviewer]
-      prompt: [adapters/policies/lens, core/review/repository-rules, core/docs/conventions, flows/rules-before-change, flows/step-doc-conventions]
+      prompt: [adapters/policies/lens, core/review/repository-rules, core/docs/prose-scope, core/docs/conventions, flows/rules-before-change, flows/step-doc-conventions]
       input: ""
     output_format:
       type: object
