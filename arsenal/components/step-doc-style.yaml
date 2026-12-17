@@ -1,7 +1,7 @@
 # ステップ「書きぶりの目」。変更が足した文書と直した文書（散文の文書）の文が整っているか（重複、回りくどさ、詰め込み、まとまりの無さ、語）を見て、指摘を返す。足した訳と外す条件は、部品 core/docs/style の末尾にある。
 # 受け持ちと書き方を見る目（step-docs）と別のステップにするのは、その目の部品と流れを変えないため（オーナーの判断、issue #222 と #230）で、互いの出力を見ずに並んで動く（開発ルールの「ステップを分ける理由は 5 つに限る」の 4）。
 # 受け取るのは変更だけで、ほかの目の出力は受け取らない（開発ルールの「見直しのステップには、実物だけを渡す」）。
-# 語（略語、内輪の語、作った呼び名）の判断は、前からある部品 core/docs/abbreviations を並べて使い、観点の部品（core/docs/style）に写さない（方式設計書の「設計の考え方」の 2）。
+# 語（略語、内輪の語、作った呼び名）の部品 core/docs/abbreviations は並べない。並べた場合と並べない場合で、試し style の作った呼び名を同じく拾い、答えが変わらなかった（組み立ての仕様の「部品」の、一般の知識を並べない決まり。比べは、issue #230 を閉じる PR の本文）。
 # 照らす決まりの部品（core/review/repository-rules）を並べるのは、リポジトリの決まりか検査が止めるか許す書き方を、変更の前の版で見分けさせるため。
 name: step-doc-style
 description: One lens for documents. Looks at the prose documents the change adds or edits, for whether their sentences are clean (no repetition, roundabout wording, crammed paragraphs, loose structure or terms readers cannot follow), and returns its findings. Reads only.
@@ -14,7 +14,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/reviewer]
-      prompt: [adapters/policies/lens, core/review/repository-rules, core/docs/style, core/docs/abbreviations, flows/rules-before-change, flows/step-doc-style]
+      prompt: [adapters/policies/lens, core/review/repository-rules, core/docs/prose-scope, core/docs/style, flows/rules-before-change, flows/step-doc-style]
       input: ""
     output_format:
       type: object

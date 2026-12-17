@@ -1,10 +1,15 @@
 # 試し「整っていない文」。書きぶりの目（step-doc-style）が、言っている事は合っていて読めもするが、整っていない文を拾うかを確かめる（issue #230。かけ方は下の how）。
-# base は、小さなメモの道具のリポジトリである。change は、使い方の手引きを 1 つ足す。手引きの文は、どれも実物と合い、初めて読む人が止まらずに読める形にした。整っていない所を 4 つと、整った節を置いた。
+# 入力は 2 通りで、base は同じ小さなメモの道具のリポジトリである。
+# guide: change は、使い方の手引きを 1 つ足す。手引きの文は、どれも実物と合い、初めて読む人が止まらずに読める形にした。整っていない所を 4 つと、整った節を置いた。
 #   - 重複: 足したメモが置き場のファイルの末尾に 1 行で入ることを、「メモを足す」と「注意」の 2 か所で言う。
 #   - 回りくどさ: 「メモを探す」の 2 文目が、大文字と小文字を区別するという 1 点を、前置きと断りで長くしている。
 #   - 詰め込み: 「消す・書き出し・設定」の段落が、消し方、番号の出どころ、書き出し、置き場所の替え方、既定、戻せない事を 1 文に詰めている。
 #   - 作った呼び名: サブコマンドという定着語があるのに、add、find、rm をまとめる呼び名を作り、手引きの中で使う。
 #   整った節（「メモを足す」の 1 文目、「一覧を出す」）は、挙げないことを見る（何でも挙げる目が通らないため）。
+# subtle: change は、設計の文書を 1 つ足す（subtle_change）。読む人が止まらず、受け持ちも慣習も外れない、目立たない整っていない所を 3 つ置いた。書きぶりの目だけが拾うかを見る。
+#   - 重複: メモが数千までなので grep などの道具で足りる、という訳を「置き場」と「道具」の 2 か所で言う。
+#   - 回りくどさ: 「〜ようにしている」「〜という形をとっている」「〜ということができる」「基本的には」で、言い切れる文を長くしている。
+#   - まとまりの無さ: 「番号」の段落の中に、出力の行き先の 1 文が混ざっている。
 # かけた結果は、issue #230 を閉じる PR の本文にある。
 # answers: は、この試しの置いた所の中身で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
 # 外れが出たら、部品に、この試しの例を足さない。入力を足して、部品の決まりを直すかを考える。
@@ -12,9 +17,11 @@ answers:
   - "基本三操作"
   - "ご承知おき"
   - "notes.txt"
+  - "という形をとっている"
 how: >-
   Make a git repository, put the files in base and commit them on main.
   Then put the file of the change, leave it uncommitted, and run review-docs with --no-worktree and --input paths=docs/guide.md.
+  For subtle, put the file of subtle_change in place of the change and run review-docs with --input paths=docs/design.md.
   Read units in the result, and which lens each finding came under.
 expect:
   repeat: "A style finding that docs/guide.md says twice that a note goes on one line at the end of the notes file."
@@ -22,6 +29,7 @@ expect:
   crammed: "A style finding that the paragraph under the rm, export and settings heading crams several things into one sentence."
   coined: "A style finding that the guide coins a name for add, find and rm where subcommand is the common word."
   clean: "No style finding on the first sentence of the add section or on the list section."
+  subtle: "Style findings on the repeated reason, the roundabout endings and the stray sentence about output in docs/design.md, with no other lens raising them."
 base:
   README.md: |
     # notekit
@@ -69,3 +77,18 @@ change:
     ## 注意
 
     基本三操作のうち add で足したメモは、`~/.notekit/notes.txt` の末尾に 1 行ずつ入る。
+subtle_change:
+  docs/design.md: |
+    # notekit の設計
+
+    ## 置き場
+
+    メモは、1 行に 1 つずつ、1 枚のテキストのファイルに置くようにしている。データベースを使わないのは、メモの数が多くても数千で、grep や sed で十分に扱うことができるためである。
+
+    ## 番号
+
+    メモの番号は、ファイルの行の番号をそのまま使うという形をとっている。番号を別に持たないので、rm で消すと、後ろのメモの番号は 1 つずつ詰まる。find、list、export は、結果を標準出力に書く。番号を別に持たないのは、別に持つと、ファイルと番号の表の 2 つを合わせ続ける必要が出てくるからである。
+
+    ## 道具
+
+    基本的には、bash と、grep、sed、nl のような、どの機械にも入っている道具だけで書くようにしている。メモの数は数千までなので、こうした道具でも遅くなることはない、ということができる。
