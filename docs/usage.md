@@ -6,7 +6,7 @@ arsenal を入れた後に、使う人が引く手引きである。
 
 ### Archon
 
-Archon（ワークフロー実行ツール）は、次の 1 行で入れる。固定した版を取り、SHA-256 を照合して `~/.local/bin/archon` に置く（`~/.local/bin` は `PATH` に入れておく）。
+Archon（ワークフロー実行ツール）は、次の 1 行で入れる。その arsenal が固定した版を取り、SHA-256 を照合して、版ごとの名前で `~/.arsenal/bin/archon-<版>` に置く（`PATH` に入れなくてよい。起動スクリプトが、この場所の Archon を動かす）。
 
 ```sh
 bun "<arsenal>/engine/launch/install-archon.ts"
@@ -14,6 +14,7 @@ bun "<arsenal>/engine/launch/install-archon.ts"
 
 - `<arsenal>` は arsenal の場所である（clone して使うなら、clone の根）。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/raiki61/arsenal/<commit の先頭 12 桁>/` に入る（`ls ~/.claude/plugins/cache/raiki61/arsenal/` で見られる）。探さなくても、Archon が無いか版が違えば、起動がパスを埋めたこの 1 行を出す。
 - 入れられる OS と CPU、失敗したときの動きは、[起動スクリプトの仕様の 6 章](specs/launch.md#6-版の確認)にある。
+- `~/.local/bin/archon` は、Archon を `~/.local/bin` に置く版の arsenal の写しが使う。入れるスクリプトは、これを消さず、書き換えない。消してよい時期は、「[古い版の Archon を片付ける](#古い版の-archon-を片付ける)」にある。
 - AI を呼ぶ所まで確かめたのは、Linux の arm64 だけである。macOS と Windows は、CI がフィクスチャ（AI を呼ばない）まで確かめている（[起動スクリプトの仕様の 9 章](specs/launch.md#9-決めていない事項)）。
 
 ### Claude の認証
@@ -54,7 +55,16 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 
 ## arsenal の版を上げる
 
-`claude plugin update arsenal@raiki61` を打つ（自動では上がらない）。Archon の版が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で入れ直す。入れ直した後の起動が `archon provider add` を打てと言ったら、Claude 用のプロバイダーを入れ直す（「[動かないとき](#動かないとき)」の 1 つ目）。前に `arsenal@arsenal`（このリポジトリを直に指す一覧）から入れたなら、`claude plugin uninstall arsenal@arsenal` で外す（両方あると、同じ名前のプラグインが 2 つ読まれる）。
+`claude plugin update arsenal@raiki61` を打つ（自動では上がらない）。Archon の版が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で新しい版を入れる。前の版の Archon は残り、プラグインを読み直していない会話は、前の版のまま動く。入れた後の起動が `archon provider add` を打てと言ったら、Claude 用のプロバイダーを入れ直す（「[動かないとき](#動かないとき)」の 1 つ目）。前に `arsenal@arsenal`（このリポジトリを直に指す一覧）から入れたなら、`claude plugin uninstall arsenal@arsenal` で外す（両方あると、同じ名前のプラグインが 2 つ読まれる）。
+
+### 古い版の Archon を片付ける
+
+入れるスクリプトも起動スクリプトも、古い版の Archon を消さない。プラグインを読み直していない会話が、前の写しから、前の版を使い続けるためである。消すときは、手で消す。
+
+- 消してよいのは、どの arsenal の写しも固定していない版である。写しが固定した版は、写しの `ARCHON_VERSION` の 1 行目にある（`head -1 ~/.claude/plugins/cache/raiki61/arsenal/*/ARCHON_VERSION`）。Claude Code は、更新で外れたプラグインの写しを、14 日たってから消す（使っている会話があれば消さない。Claude Code の文書 plugins/loading の「Cleanup of previous versions」）。
+- `~/.arsenal/bin/archon-<版>` は、そのファイルを消す（`rm ~/.arsenal/bin/archon-<版>`）。
+- `~/.local/bin/archon` は、それを使う写し（Archon を `~/.local/bin` に置く版）が残っていなければ消してよい（`grep -l .local/bin ~/.claude/plugins/cache/raiki61/arsenal/*/engine/launch/install-archon.ts` が何も出さなければ）。arsenal のほかに `archon` を直に打つ使い方があれば、残す。
+- 消し過ぎても壊れない。要る版が無ければ、起動が `launch: version-mismatch` で止まって入れる 1 行を出すので、それを打てば戻る。
 
 ## 会話を使わずに動かす
 
@@ -109,7 +119,7 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > ~/.arsenal/replays/replay.tm
 
 - 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。直に打つと、Archon のホーム（`~/.arsenal/archon-home/`）ではなく `~/.archon/` に入る。
 
-- `launch: version-mismatch` か `launch: expand-failed` で止まる: 版が違うなら、出た 1 行で入れ直す。入っている Archon のほうが新しいと言われたら、入れ直さず、新しい arsenal の写しを使う（会話なら、プラグインを読み直す）。ほかは、[起動スクリプトの仕様の 7 章](specs/launch.md#7-エラー)（エラーの種類）。
+- `launch: version-mismatch` か `launch: expand-failed` で止まる: 版の Archon が無いか違うなら、出た 1 行で入れる。ほかは、[起動スクリプトの仕様の 7 章](specs/launch.md#7-エラー)（エラーの種類）。
 
 - `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない。ログインしていないときも、同じ文になる。届かない形と手当ては、「[必要なもの](#必要なもの)」の Claude の認証にある。
 

@@ -34,17 +34,21 @@ async function install(sha: string) {
   return { stderr, code };
 }
 
-test("SHA-256 が合えば、~/.local/bin/archon に、実行できる形で置く", async () => {
+test("SHA-256 が合えば、~/.arsenal/bin/archon-<版> に、実行できる形で置き、~/.local/bin/archon には触らない", async () => {
+  // 古い arsenal の写しが使う、共有の置き場の archon。別の版を入れても、変わらずに残る。
+  mkdirSync(join(home, ".local/bin"), { recursive: true });
+  writeFileSync(join(home, `.local/bin/archon${EXE}`), "old archon");
   const r = await install(SHA);
   expect(r.code).toBe(0);
-  const archon = join(home, `.local/bin/archon${EXE}`);
+  const archon = join(home, `.arsenal/bin/archon-v0.0.1${EXE}`);
   expect(readFileSync(archon, "utf8")).toBe(BODY);
   if (process.platform !== "win32") expect(statSync(archon).mode & 0o111).not.toBe(0); // Windows には実行の権限が無く、.exe の名前で実行できる
+  expect(readFileSync(join(home, `.local/bin/archon${EXE}`), "utf8")).toBe("old archon");
 });
 
 test("SHA-256 が合わなければ、何も置かずに、終了コード 1 で止まる", async () => {
   const r = await install("0".repeat(64));
   expect(r.code).toBe(1);
   expect(r.stderr).toStartWith(`install-archon: SHA-256 of ${NAME} is ${SHA}`);
-  expect(existsSync(join(home, ".local/bin"))).toBe(false);
+  expect(existsSync(join(home, ".arsenal"))).toBe(false);
 });

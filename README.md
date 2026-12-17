@@ -61,7 +61,7 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
 
 3. Claude Code にログインしておく。認証が会話から起動スクリプトに届かないときの手当ては、[使い方の手引きの「Claude の認証」](docs/usage.md#claude-の認証)にある。
 
-4. Archon を入れる。arsenal を入れた後に初めて頼むと、起動が `launch: version-mismatch` で止まり、Archon を入れる 1 行（arsenal の場所を埋めた物）を出す。それを端末でそのまま打ち、もう一度頼む。先に入れるなら、[使い方の手引きの「Archon」](docs/usage.md#archon)の 1 行を打つ。
+4. Archon を入れる。arsenal を入れた後に初めて頼むと、起動が `launch: version-mismatch` で止まり、Archon を入れる 1 行（arsenal の場所を埋めた物）を出す。それを端末でそのまま打ち、もう一度頼む。Archon は、arsenal が固定した版ごとに `~/.arsenal/bin/` に入る（`PATH` に入れなくてよい）。先に入れるなら、[使い方の手引きの「Archon」](docs/usage.md#archon)の 1 行を打つ。
 
 ## 使う
 
