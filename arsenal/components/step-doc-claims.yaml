@@ -14,7 +14,17 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/reviewer]
-      prompt: [adapters/policies/lens, core/review/repository-rules, core/docs/claims, core/docs/doc-drift, core/review/absence-claims, flows/rules-before-change, flows/step-doc-claims]
+      prompt:
+        [
+          adapters/policies/lens,
+          core/review/repository-rules,
+          core/docs/prose-scope,
+          core/docs/claims,
+          core/docs/doc-drift,
+          core/review/absence-claims,
+          flows/rules-before-change,
+          flows/step-doc-claims,
+        ]
       input: ""
     output_format:
       type: object

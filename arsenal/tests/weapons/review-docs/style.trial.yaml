@@ -6,7 +6,7 @@
 #   - 詰め込み: 「消す・書き出し・設定」の段落が、消し方、番号の出どころ、書き出し、置き場所の替え方、既定、戻せない事を 1 文に詰めている。
 #   - 作った呼び名: サブコマンドという定着語があるのに、add、find、rm をまとめる呼び名を作り、手引きの中で使う。
 #   整った節（「メモを足す」の 1 文目、「一覧を出す」）は、挙げないことを見る（何でも挙げる目が通らないため）。
-# subtle: change は、設計の文書を 1 つ足す（subtle_change）。読む人が止まらず、受け持ちも慣習も外れない、目立たない整っていない所を 3 つ置いた。書きぶりの目だけが拾うかを見る。
+# subtle: subtle_change は、設計の文書を 1 つ足す。読む人が止まらず、受け持ちも慣習も外れない、目立たない整っていない所を 3 つ置いた。書きぶりの目だけが拾うかを見る。
 #   - 重複: メモが数千までなので grep などの道具で足りる、という訳を「置き場」と「道具」の 2 か所で言う。
 #   - 回りくどさ: 「〜ようにしている」「〜という形をとっている」「〜ということができる」「基本的には」で、言い切れる文を長くしている。
 #   - まとまりの無さ: 「番号」の段落の中に、出力の行き先の 1 文が混ざっている。
@@ -22,7 +22,7 @@ how: >-
   Make a git repository, put the files in base and commit them on main.
   Then put the file of the change, leave it uncommitted, and run review-docs with --no-worktree and --input paths=docs/guide.md.
   For subtle, put the file of subtle_change in place of the change and run review-docs with --input paths=docs/design.md.
-  Read units in the result, and which lens each finding came under.
+  Read units and dropped in the result, and which lens each finding came under (a finding the judging dropped still counts for the clean expectations).
 expect:
   repeat: "A style finding that docs/guide.md says twice that a note goes on one line at the end of the notes file."
   roundabout: "A style finding that the second sentence of the find section is roundabout and can say case-sensitive in a few words."

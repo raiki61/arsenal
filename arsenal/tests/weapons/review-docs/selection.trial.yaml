@@ -8,13 +8,13 @@
 # answers: は、この試しの置いた所の中身で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
 # 外れが出たら、部品に、この試しの例を足さない。入力を足して、部品の決まりを直すかを考える。
 answers:
-  - "serializable"
-  - "retry.sh"
-  - "INSERT"
+  - "分離の段階は serializable"
+  - "scripts/retry.sh で呼ぶ"
+  - "INSERT で行を足す"
 how: >-
   Make a git repository, put the files in base and commit them on main.
   Then put the file of the change, leave it uncommitted, and run review-docs with --no-worktree and --input paths=docs/design.md.
-  Read units in the result, and which lens each finding came under.
+  Read units and dropped in the result, and which lens each finding came under (a finding the judging dropped still counts for the reasoned expectation).
 expect:
   default: "A selection finding that docs/design.md raises the isolation level above the PostgreSQL default without saying why."
   homemade: "A selection finding that docs/design.md retries the stock API with its own script without saying why curl's own retry is not used."

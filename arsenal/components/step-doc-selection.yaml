@@ -1,6 +1,8 @@
-# ステップ「選びの目」。変更が足した文書と直した文書（散文の文書）が、書き残すべき事（既定から外した訳、やらない事、実物に出ない決め事など）を書き、既定を知る人に当たり前の事を書いていないかを見て、指摘を返す。足した訳と外す条件と、近い部品を並べない訳は、部品 core/docs/selection の末尾にある。
+# ステップ「選びの目」。変更が足した文書と直した文書（散文の文書）が、書き残すべき事（既定から外した訳、やらない事、実物に出ない決め事など）を書き、既定を知る人に当たり前の事を書いていないかを見て、指摘を返す。足した訳と外す条件は、部品 core/docs/selection の末尾にある。
 # 受け持ちと書き方を見る目（step-docs）と慣習の目（step-doc-conventions）と別のステップにするのは、それらの目の部品と流れを変えないため（オーナーの判断、issue #222 と #231）で、互いの出力を見ずに並んで動く（開発ルールの「ステップを分ける理由は 5 つに限る」の 4）。
 # 受け取るのは変更だけで、ほかの目の出力は受け取らない（開発ルールの「見直しのステップには、実物だけを渡す」）。
+# 訳が無いと言う所の根拠には、無いと言える根拠の部品（core/review/absence-claims）を、ほかの目と同じく並べる。
+# 近い知識の部品（core/docs/comments-vs-docs、core/docs/adr-contents）は並べない。前者はコメントと文書のどちらに書くかの分け方、後者は決め事の記録の形を言い、何を書き残すかの選びを言わないため。
 # 照らす決まりの部品（core/review/repository-rules）を並べるのは、訳や決め事をどこに置くかをリポジトリの決まりが決めているとき、その置き場を変更の前の版で見させるため。
 name: step-doc-selection
 description: One lens for documents. Looks at the prose documents the change adds or edits, for whether they write down what readers who know the defaults need (why they leave a default or build their own, what they choose not to do, decisions the code does not show) and leave out what such readers already know, and returns its findings. Reads only.
@@ -13,7 +15,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/reviewer]
-      prompt: [adapters/policies/lens, core/review/repository-rules, core/docs/prose-scope, core/docs/selection, flows/rules-before-change, flows/step-doc-selection]
+      prompt: [adapters/policies/lens, core/review/repository-rules, core/docs/prose-scope, core/docs/selection, core/review/absence-claims, flows/rules-before-change, flows/step-doc-selection]
       input: ""
     output_format:
       type: object
