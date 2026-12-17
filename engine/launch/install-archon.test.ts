@@ -34,16 +34,19 @@ async function install(sha: string) {
   return { stderr, code };
 }
 
-test("SHA-256 が合えば、~/.arsenal/bin/archon-<版> に、実行できる形で置き、~/.local/bin/archon には触らない", async () => {
-  // 古い arsenal の写しが使う、共有の置き場の archon。別の版を入れても、変わらずに残る。
+test("SHA-256 が合えば、~/.arsenal/bin/archon-<タグ> に、実行できる形で置き、ほかの版と ~/.local/bin/archon には触らない", async () => {
+  // ほかの版の Archon と、~/.local/bin に置く版の arsenal の写しが使う archon。別の版を入れても、変わらずに残る。
   mkdirSync(join(home, ".local/bin"), { recursive: true });
   writeFileSync(join(home, `.local/bin/archon${EXE}`), "old archon");
+  mkdirSync(join(home, ".arsenal/bin"), { recursive: true });
+  writeFileSync(join(home, `.arsenal/bin/archon-v9.9.9${EXE}`), "other archon");
   const r = await install(SHA);
   expect(r.code).toBe(0);
   const archon = join(home, `.arsenal/bin/archon-v0.0.1${EXE}`);
   expect(readFileSync(archon, "utf8")).toBe(BODY);
   if (process.platform !== "win32") expect(statSync(archon).mode & 0o111).not.toBe(0); // Windows には実行の権限が無く、.exe の名前で実行できる
   expect(readFileSync(join(home, `.local/bin/archon${EXE}`), "utf8")).toBe("old archon");
+  expect(readFileSync(join(home, `.arsenal/bin/archon-v9.9.9${EXE}`), "utf8")).toBe("other archon");
 });
 
 test("SHA-256 が合わなければ、何も置かずに、終了コード 1 で止まる", async () => {

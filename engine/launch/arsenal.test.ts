@@ -25,7 +25,7 @@ let tmp: string;
 let repo: string;
 let home: string;
 let bin: string;
-let placed: string; // 起動スクリプトが動かす、版の置き場の Archon
+let placed: string; // 起動スクリプトが動かす、固定した版の Archon（~/.arsenal/bin/archon-<タグ>）
 
 // 実行ファイルを作るのは 1 回だけにする（大きいため）。版は、テストごとに書き直す。
 // 一時フォルダは、本当のパスに直す。macOS の /var は /private/var を指し、Windows の一時フォルダは短い名前（RUNNER~1 など）で返り、起動スクリプトが出すパスと字が合わないため。
@@ -41,7 +41,7 @@ beforeEach(() => {
   tmp = realpathSync.native(mkdtempSync(join(tmpdir(), "launch-")));
   home = join(tmp, "home");
   mkdirSync(home);
-  // 版の置き場に、偽物を置く（大きいので、写さずにリンクする）。偽物は、自分の隣の version の字を版として出す。
+  // 固定した版の Archon の場所に、偽物を置く（大きいので、写さずにリンクする）。偽物は、自分の隣の version の字を版として出す。
   placed = join(home, ".arsenal/bin", `archon-${PINNED}${EXE}`);
   mkdirSync(dirname(placed), { recursive: true });
   linkSync(join(bin, `archon${EXE}`), placed);
@@ -88,7 +88,7 @@ test("認証の値は、出力にも引数にも現れない", async () => {
   expect(r.stdout + r.stderr).not.toContain(TOKEN);
 });
 
-test("版の置き場の Archon の版が違うと、version-mismatch で終了し、起動しない", async () => {
+test("~/.arsenal/bin/archon-<タグ> の版が違うと、version-mismatch で終了し、起動しない", async () => {
   writeFileSync(join(dirname(placed), "version"), "v0.0.1");
   const r = await launch(["status"]);
   expect(r.code).toBe(1);
@@ -97,13 +97,21 @@ test("版の置き場の Archon の版が違うと、version-mismatch で終了�
   expect(r.stdout).toBe("");
 });
 
-test("版の置き場に Archon が無いと、PATH に archon があっても動かさず、version-mismatch で入れる 1 行を出す", async () => {
+test("~/.arsenal/bin/archon-<タグ> が無いと、PATH に archon があっても動かさず、version-mismatch で入れる 1 行を出す", async () => {
   rmSync(placed);
   const r = await launch(["status"], { PATH: `${bin}${delimiter}${process.env.PATH}` });
   expect(r.code).toBe(1);
   expect(r.stderr).toStartWith(`launch: version-mismatch: ARCHON_VERSION pins ${PINNED}, but ${placed} cannot run: `);
   expect(r.stderr).toContain("install it with");
   expect(r.stdout).toBe("");
+});
+
+test("~/.arsenal/bin/archon-<タグ> が動いても版が読めないと、version-mismatch で終了コードと標準エラーの頭を出す", async () => {
+  writeFileSync(join(dirname(placed), "version"), "garbage");
+  const r = await launch(["status"]);
+  expect(r.code).toBe(1);
+  expect(r.stderr).toContain(`but ${placed} is unknown (exit 0: `);
+  expect(r.stderr).toContain("install it with");
 });
 
 test("workflow run のとき、展開先と設定の 2 つが足され、ほかは変わらない", async () => {

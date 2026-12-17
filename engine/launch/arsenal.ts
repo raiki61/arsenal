@@ -1,10 +1,9 @@
 // 起動スクリプト。Archon を起動する、ただ 1 つの入口。動かす直前に展開（engine/expand/）を呼び、展開先を Archon に渡す。境界は docs/specs/launch.md の「境界」。
 // このフォルダには、ほかに、Archon に渡す設定の仕組みの側（archon-config.yaml）、フィクスチャを動かす workflow-test.ts、Archon を入れる install-archon.ts を置く（役は、それぞれの頭）。
-import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { expand } from "../expand/expand";
-import { archonPath } from "./install-archon";
+import { archon, pinned } from "./install-archon";
 
 const repo = join(import.meta.dir, "../..");
 // 環境変数は、呼び出し元の値をそのまま渡す。認証と Claude Code の設定フォルダは、呼び出し元が決めた物だからである（docs/specs/launch.md の「環境変数、向け直す場所、展開」）。
@@ -17,8 +16,6 @@ function fail(kind: string, detail: string): never {
   process.exit(1);
 }
 
-const pinned = readFileSync(join(repo, "ARCHON_VERSION"), "utf8").split("\n")[0] as string;
-const archon = archonPath(pinned);
 const install = `; install it with: bun "${join(import.meta.dir, "install-archon.ts")}"`;
 let installed: string | undefined;
 let why = "";

@@ -125,24 +125,24 @@
 
 ## 6. 版の確認
 
-起動スクリプトが動かす Archon は、版の置き場の `~/.arsenal/bin/archon-<版>`（Windows は `archon-<版>.exe`）である。`<版>` は、リポジトリの `ARCHON_VERSION`（形は[方式設計書の 6.1](../design.md#61-バージョンの固定)）の 1 行目（`v<版>` のように `v` を付けた形）をそのまま使う。`PATH` の `archon` は使わない。置き場を版ごとに分けた訳は、[方式設計書の 6.1](../design.md#61-バージョンの固定) にある。
+起動スクリプトが動かす Archon は、`~/.arsenal/bin/archon-<タグ>`（Windows は `archon-<タグ>.exe`）である。`<タグ>` は、リポジトリの `ARCHON_VERSION`（形は[方式設計書の 6.1](../design.md#61-バージョンの固定)）の 1 行目を、`v` を含めてそのまま使う（例: `archon-v0.19.0`）。`PATH` の `archon` は使わない。
 
-起動スクリプトは、その場所に Archon があり、`--version` の出力（`Archon CLI v<版>` の形）の版が `ARCHON_VERSION` の 1 行目と文字列で一致することを確認する。無いか一致しない場合は、起動せずにエラーで終了する。
+起動スクリプトは、その場所の Archon を `--version` で動かし、出力（`Archon CLI <タグ>` の形）のタグが `ARCHON_VERSION` の 1 行目と文字列で一致することを確認する。動かせないか一致しない場合は、起動せずにエラーで終了する。
 
 ### Archon を入れるスクリプト
 
 `engine/launch/install-archon.ts` は、起動スクリプトとは別のコマンドで、使う人が打ったときだけ動く（入れる方法を 1 つにした訳は、[方式設計書の 6.1](../design.md#61-バージョンの固定)）。Archon を起動しないので、[2 章](#2-境界)の入口には当たらない。引数とオプションを持たない。
 
 - 成果物の名前は、`archon-<OS>-<CPU>` である。OS と CPU は、bun の `process.platform` と `process.arch` の値をそのまま使う（例: `linux`、`arm64`）。Windows だけは、Archon の配る名前に合わせて、OS を `windows` にし、末尾に `.exe` を付ける（例: `archon-windows-x64.exe`。Archon のリリースの成果物の名前）。`ARCHON_VERSION` にその名前の行が無い環境では、入れない。
-- 取得した物の SHA-256 が `ARCHON_VERSION` の値と合ったときだけ、版の置き場（上）に置く。実行ごとに別の一時の名前で書いてから付け替える。
-- ほかの版の Archon と、`~/.local/bin/archon`（Archon を `~/.local/bin` に置く版の arsenal の写しが使う）は、消さず、書き換えない。片付け方は、[使い方の手引きの「古い版の Archon を片付ける」](../usage.md#古い版の-archon-を片付ける)にある。
+- 取得した物の SHA-256 が `ARCHON_VERSION` の値と合ったときだけ、`~/.arsenal/bin/archon-<タグ>`（上）に置く。実行ごとに別の一時の名前で書いてから付け替え、付け替える前に失敗したら、一時のファイルを消す。
+- ほかのタグの Archon と、`~/.local/bin/archon` は、消さず、書き換えない。片付け方は、[使い方の手引きの「古い版の Archon を片付ける」](../usage.md#古い版の-archon-を片付ける)にある。
 - 失敗したときは、どの失敗でも、終了コード 1 で、標準エラーに `install-archon: <詳細>` の 1 行を出す。照合の前の失敗（行が無い、取得できない、5 分で取得が終わらない、SHA-256 が合わない）では、何も置かない。
 
 ## 7. エラー
 
 - 終了コード 1 で終了する。
 - 標準エラーに、`launch: <エラーの種類>: <詳細>` の形式で 1 行を出す。
-- エラーの種類: `version-mismatch`（版の置き場に Archon が無いか、版が違う）、`expand-failed`（展開できない。置き場に決まりの外のファイルがある、ワークフローが無い、設定のファイルが無い、など）。`version-mismatch` で版が読めなかったときは、`--version` の終了コードと標準エラーの頭も出す。`version-mismatch` には、Archon を入れる 1 行（`bun "<arsenal>/engine/launch/install-archon.ts"`。`<arsenal>` は、起動スクリプトのある arsenal の場所を埋める）を足す。起動スクリプト自身は、入れない（理由は、[方式設計書の 6.1](../design.md#61-バージョンの固定)）。
+- エラーの種類: `version-mismatch`（固定した版の Archon を動かせないか、版が違う）、`expand-failed`（展開できない。置き場に決まりの外のファイルがある、ワークフローが無い、設定のファイルが無い、など）。`version-mismatch` で、Archon を動かせなかった（ファイルが無いなど）ときは、その理由の文を出す。動いたが版が読めなかったときは、`--version` の終了コードと標準エラーの頭を出す。`version-mismatch` には、Archon を入れる 1 行（`bun "<arsenal>/engine/launch/install-archon.ts"`。`<arsenal>` は、起動スクリプトのある arsenal の場所を埋める）を足す。起動スクリプト自身は、入れない（理由は、[方式設計書の 6.1](../design.md#61-バージョンの固定)）。
 - Archon を起動した後は、Archon の終了コードと出力を、そのまま返す。
 
 ## 8. テスト項目

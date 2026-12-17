@@ -54,7 +54,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       # 固定した版の Archon を、SHA-256 を照合してから入れる。使う人と同じスクリプトを使う（理由は docs/design.md の「バージョンの固定」）。
-      # 起動スクリプトは、版の置き場の Archon を直に動かすので、PATH には足さない。
+      # 起動スクリプトは、~/.arsenal/bin の、固定した版の Archon を直に動かすので、PATH には足さない。
       - name: Archon を入れる
         run: bun engine/launch/install-archon.ts
       - run: bun run --cwd dev workflow-test
