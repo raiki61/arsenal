@@ -1,0 +1,68 @@
+# ステップ「書きぶりの目」。変更が足した文書と直した文書（散文の文書）の文が整っているか（重複、回りくどさ、詰め込み、まとまりの無さ、語）を見て、指摘を返す。足した訳と外す条件は、部品 core/docs/style の末尾にある。
+# 受け持ちと書き方を見る目（step-docs）と別のステップにするのは、その目の部品と流れを変えないため（オーナーの判断、issue #222 と #230）で、互いの出力を見ずに並んで動く（開発ルールの「ステップを分ける理由は 5 つに限る」の 4）。
+# 受け取るのは変更だけで、ほかの目の出力は受け取らない（開発ルールの「見直しのステップには、実物だけを渡す」）。
+# 語（略語、内輪の語、作った呼び名）の判断は、前からある部品 core/docs/abbreviations を並べて使い、観点の部品（core/docs/style）に写さない（方式設計書の「設計の考え方」の 2）。
+# 照らす決まりの部品（core/review/repository-rules）を並べるのは、リポジトリの決まりか検査が止めるか許す書き方を、変更の前の版で見分けさせるため。
+name: step-doc-style
+description: One lens for documents. Looks at the prose documents the change adds or edits, for whether their sentences are clean (no repetition, roundabout wording, crammed paragraphs, loose structure or terms readers cannot follow), and returns its findings. Reads only.
+inputs:
+  input: { description: "The change to look at, as the path of a file holding it as a unified diff." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/reviewer]
+      prompt: [adapters/policies/lens, core/review/repository-rules, core/docs/style, core/docs/abbreviations, flows/rules-before-change, flows/step-doc-style]
+      input: ""
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
+    model: "@review"
+    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の「実行時の設定」）。
+    allowed_tools: [Read, Grep, Glob]
+    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    # 出力の形の正本は、置き場の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
+    output_type: lens
+    output_format:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [done, not-applicable, tool-not-called]
+          description: "done when the lens looked at the change with its viewpoint (and with its tool, when it has one); not-applicable when the viewpoint does not fit the change; tool-not-called when the lens has a tool and could not call it."
+        reason: { type: string, pattern: "^[^\\n]*$", description: "Why the status is not done, in one English line. Empty for done." }
+        scope: { type: string, pattern: "^[^\\n]*$", description: "What was looked at and what was not, in one English line; when the look was cut short by time or amount, where it stopped." }
+        findings:
+          type: array
+          description: >-
+            One finding per problem; a problem found in several places is one finding per place.
+            An empty array when there is no problem or nothing was looked at.
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Path of the file with the problem, relative to the repository root." }
+              excerpt:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "One line copied as is from the file at path, to find the place by search. No line number. Omit for something missing, such as a test."
+              problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
+              reason:
+                type: string
+                pattern: "^[^\\n]*$"
+                description: "Why it is wrong, in English on one line: the rule it breaks with the path of its document, or how it leads to a wrong result."
+            required: [path, problem, reason]
+      required: [status, reason, scope, findings]

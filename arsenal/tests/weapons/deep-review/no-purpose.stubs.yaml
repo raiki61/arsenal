@@ -12,6 +12,8 @@ docs-note: { text: "stub docs note" }
 first-read-note: { text: "stub first-read note" }
 conventions-note: { text: "stub conventions note" }
 claims-note: { text: "stub claims note" }
+style-note: { text: "stub style note" }
+selection-note: { text: "stub selection note" }
 delivery-note: { text: "{}" }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 review__run: { status: done, reason: "", scope: "stub scope", findings: [] }
@@ -31,6 +33,8 @@ documents:
     first_read: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] },
     conventions: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] },
     claims: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] },
+    style: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] },
+    selection: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] },
   }
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 prune__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
@@ -69,6 +73,8 @@ fixture:
       first-read-note,
       conventions-note,
       claims-note,
+      style-note,
+      selection-note,
       tree-after,
       judge__assemble,
       judge__run,

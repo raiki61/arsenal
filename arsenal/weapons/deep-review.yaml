@@ -26,7 +26,7 @@ name: deep-review
 description: >-
   Reviews the change on the current branch with several lenses in parallel
   (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need,
-  and, only when the change makes such a decision or concerns documents, architecture, how changes are checked and shipped, and documents, how they are split and written, how readers new to them meet them, whether they follow the conventions of well-made documents and whether what they say is true)
+  and, only when the change makes such a decision or concerns documents, architecture, how changes are checked and shipped, and documents, how they are split and written, how readers new to them meet them, whether they follow the conventions of well-made documents, whether what they say is true, whether they read cleanly and whether they write down the right things)
   and groups the findings by root cause, dropping the findings shown to be wrong.
   It can also take given files or folders in place of a change, reading what already exists as if it were added.
   Use it when asked to review the change, or given files or folders, with arsenal (for example 「arsenal で、この変更をレビューして」「arsenal で、docs/design.md をレビューして」), or when deep-review is named.
@@ -218,6 +218,24 @@ nodes:
       output: { from: $documents.output.claims, if_skipped: null }
       why: $kinds.output.documents_why
     output_format: { type: object, properties: { text: { type: string } }, required: [text] }
+  - id: style-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [kinds, documents]
+    trigger_rule: none_failed_min_one_success
+    with:
+      output: { from: $documents.output.style, if_skipped: null }
+      why: $kinds.output.documents_why
+    output_format: { type: object, properties: { text: { type: string } }, required: [text] }
+  - id: selection-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [kinds, documents]
+    trigger_rule: none_failed_min_one_success
+    with:
+      output: { from: $documents.output.selection, if_skipped: null }
+      why: $kinds.output.documents_why
+    output_format: { type: object, properties: { text: { type: string } }, required: [text] }
 
   - id: tree-after
     script: tree-state
@@ -245,6 +263,8 @@ nodes:
         first-read-note,
         conventions-note,
         claims-note,
+        style-note,
+        selection-note,
         prune,
         architecture-note,
         delivery-note,
@@ -288,6 +308,12 @@ nodes:
 
         ### claims
         $claims-note.output.text
+
+        ### style
+        $style-note.output.text
+
+        ### selection
+        $selection-note.output.text
 
         ### prune
         $prune.output
