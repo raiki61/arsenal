@@ -25,6 +25,7 @@ documents:
     docs: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] },
     first_read: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] },
     conventions: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] },
+    claims: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] },
   }
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 prune__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
@@ -63,6 +64,7 @@ fixture:
       docs-note,
       first-read-note,
       conventions-note,
+      claims-note,
       tree-after,
       judge__assemble,
       judge__run,

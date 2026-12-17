@@ -26,7 +26,7 @@ name: deep-review
 description: >-
   Reviews the change on the current branch with several lenses in parallel
   (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need,
-  and, only when the change makes such a decision or concerns documents, architecture, how changes are checked and shipped, and documents, how they are split and written, how readers new to them meet them and whether they follow the conventions of well-made documents)
+  and, only when the change makes such a decision or concerns documents, architecture, how changes are checked and shipped, and documents, how they are split and written, how readers new to them meet them, whether they follow the conventions of well-made documents and whether what they say is true)
   and groups the findings by root cause, dropping the findings shown to be wrong.
   It can also take given files or folders in place of a change, reading what already exists as if it were added.
   Use it when asked to review the change, or given files or folders, with arsenal (for example 「arsenal で、この変更をレビューして」「arsenal で、docs/design.md をレビューして」), or when deep-review is named.
@@ -119,7 +119,7 @@ nodes:
     depends_on: [pick-change, tree-before]
     with: { input: $pick-change.output }
   # doc-lenses の目（どれがあるかは doc-lenses の頭）は、doc-lenses を、別の実行として呼んで動かす（写さずに呼ぶ決めは、方式設計書の「ほかのワークフローを呼ぶ」）。
-  # 呼ばれた側は、同じ作業ツリーで、同じ変更（パスの指定と比べる先のブランチを受け継ぐ）を自分で集め、目ごとの出力を欄（docs、first_read、conventions）に入れて返す。
+  # 呼ばれた側は、同じ作業ツリーで、同じ変更（パスの指定と比べる先のブランチを受け継ぐ）を自分で集め、目ごとの出力を欄（欄の名前は、doc-lenses の returns の段の output_format）に入れて返す。
   # 変更が文書に関わるときだけ動かす（オーナーの判断、issue #222。読み役 2 人の分の費用と時間を、文書に関わらない変更にかけない。文書に関わるかは kinds が決める。文書の置き場はリポジトリごとに違い、字で決めるスクリプトでは決められないため）。
   #   doc-lenses の目は、どれもこの条件で動く。文書に関わらないと見分けた変更では、どの目も動かず、動かなかった事と訳が判定に入る。
   - id: documents
@@ -209,6 +209,15 @@ nodes:
       output: { from: $documents.output.conventions, if_skipped: null }
       why: $kinds.output.documents_why
     output_format: { type: object, properties: { text: { type: string } }, required: [text] }
+  - id: claims-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [kinds, documents]
+    trigger_rule: none_failed_min_one_success
+    with:
+      output: { from: $documents.output.claims, if_skipped: null }
+      why: $kinds.output.documents_why
+    output_format: { type: object, properties: { text: { type: string } }, required: [text] }
 
   - id: tree-after
     script: tree-state
@@ -222,7 +231,24 @@ nodes:
   - id: judge
     include: step-judge
     depends_on:
-      [pick-change, pick-purpose, tree-after, review, defects, simplify, security, silent-failures, type-design, docs-note, first-read-note, conventions-note, prune, architecture-note, delivery-note]
+      [
+        pick-change,
+        pick-purpose,
+        tree-after,
+        review,
+        defects,
+        simplify,
+        security,
+        silent-failures,
+        type-design,
+        docs-note,
+        first-read-note,
+        conventions-note,
+        claims-note,
+        prune,
+        architecture-note,
+        delivery-note,
+      ]
     with:
       input: |
         ## 目的
@@ -259,6 +285,9 @@ nodes:
 
         ### conventions
         $conventions-note.output.text
+
+        ### claims
+        $claims-note.output.text
 
         ### prune
         $prune.output

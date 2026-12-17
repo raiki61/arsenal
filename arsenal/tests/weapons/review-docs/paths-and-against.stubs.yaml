@@ -5,6 +5,7 @@ lenses:
     docs: { status: done, reason: "", scope: "stub docs scope", findings: [] },
     first_read: { status: done, reason: "", scope: "stub first-read scope", findings: [] },
     conventions: { status: done, reason: "", scope: "stub conventions scope", findings: [] },
+    claims: { status: done, reason: "", scope: "stub claims scope", findings: [] },
   }
 fixture:
   expect: failed
