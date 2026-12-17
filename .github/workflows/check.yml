@@ -54,10 +54,9 @@ jobs:
         with:
           bun-version-file: .bun-version
       # 固定した版の Archon を、SHA-256 を照合してから入れる。使う人と同じスクリプトを使う（理由は docs/design.md の「バージョンの固定」）。
+      # 起動スクリプトは、~/.arsenal/bin の、固定した版の Archon を直に動かすので、PATH には足さない。
       - name: Archon を入れる
-        run: |
-          bun engine/launch/install-archon.ts
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        run: bun engine/launch/install-archon.ts
       - run: bun run --cwd dev workflow-test
 
   # macOS と Windows で、入れるスクリプトからフィクスチャまでと、コードのテストを動かす。
@@ -91,11 +90,6 @@ jobs:
       - name: Archon を入れる
         if: ${{ !cancelled() }}
         run: bun engine/launch/install-archon.ts
-      # PATH の足し方は OS で書き方が違うので、どの OS にもある pwsh で書く。
-      - name: ~/.local/bin を PATH に足す
-        if: ${{ !cancelled() }}
-        shell: pwsh
-        run: Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $HOME ".local/bin")
       - if: ${{ !cancelled() }}
         run: bun run --cwd dev workflow-test
 
