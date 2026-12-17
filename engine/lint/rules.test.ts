@@ -151,6 +151,75 @@ const trees: Example[][] = [
       errors: ["engine: error[cannot-check]", "arsenal/weapons: error[cannot-check]", "arsenal/scripts: error[cannot-check]", "arsenal/prompts: error[cannot-check]"],
     },
   ],
+  // ワークフローを呼ぶ段: 必ず返す欄の 1 つを読み忘れ、返す形に無い欄を読む段は止まる。返す段が include: の段なら、取り込むステップの形で比べる。
+  // 通る例（直し方で約束した物）: 出力の全体も渡す段（読み忘れを見ない）と、fan_out の段と、差し替えを置かない段。
+  [
+    {
+      file: "arsenal/weapons/inner.yaml",
+      text: "name: inner\nreturns: out\nnodes:\n  - id: out\n    script: s\n    output_format: { type: object, required: [a, b] }\n",
+      errors: [],
+    },
+    {
+      file: "arsenal/weapons/outer.yaml",
+      text: 'name: outer\nnodes:\n  - id: c\n    workflow: inner\n  - id: j\n    script: s\n    with: { x: "$c.output.a $c.output.z" }\n',
+      errors: [
+        'arsenal/weapons/outer.yaml（nodes.0: inner が必ず返す欄 "b" を読んでいない）: error[reads-all-returned-fields]',
+        'arsenal/weapons/outer.yaml（nodes.0: inner の返す形に無い欄 "z" を読んでいる）: error[reads-all-returned-fields]',
+      ],
+    },
+    {
+      file: "arsenal/weapons/whole.yaml",
+      text: "name: whole\nnodes:\n  - id: c\n    workflow: inner\n  - id: f\n    workflow: inner\n    fan_out: { items: [] }\n  - id: j\n    script: s\n    with: { x: $c.output, w: $c.output.a, y: $f.output.a }\n",
+      errors: [],
+    },
+    {
+      file: "arsenal/weapons/viastep.yaml",
+      text: "name: viastep\nreturns: run\nnodes:\n  - id: run\n    include: step-out\n",
+      errors: [],
+    },
+    {
+      file: "arsenal/components/step-out.yaml",
+      text: `name: step-out
+description: d
+inputs: { input: { description: d } }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with: { system: [], prompt: [], input: "" }
+    output_format: { type: object, properties: { system: { type: string }, prompt: { type: string } }, required: [system, prompt] }
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@x"
+    allowed_tools: [Read]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format: { type: object, properties: { p: { type: string }, q: { type: string } }, required: [p] }
+`,
+      errors: [],
+    },
+    {
+      file: "arsenal/weapons/callstep.yaml",
+      text: 'name: callstep\nnodes:\n  - id: v\n    workflow: viastep\n  - id: j\n    script: s\n    with: { x: "$v.output.q" }\n',
+      errors: ['arsenal/weapons/callstep.yaml（nodes.0: viastep が必ず返す欄 "p" を読んでいない）: error[reads-all-returned-fields]'],
+    },
+    // フィクスチャの差し替えの値: 返す欄が欠け、返さない欄がある値は止まる。差し替えを置かない段は見ない。
+    {
+      file: "arsenal/tests/weapons/outer/miss.stubs.yaml",
+      text: "c: { a: 1, z: 2 }\nj: {}\n",
+      errors: [
+        'arsenal/tests/weapons/outer/miss.stubs.yaml（c: inner が必ず返す欄 "b" が無い）: error[stubs-have-returned-fields]',
+        'arsenal/tests/weapons/outer/miss.stubs.yaml（c: inner の返す形に無い欄 "z" がある）: error[stubs-have-returned-fields]',
+      ],
+    },
+    { file: "arsenal/tests/weapons/outer/failed.stubs.yaml", text: "j: {}\n", errors: [] },
+  ],
 ];
 const expected = trees.flatMap((tree) => tree.flatMap((example) => example.errors));
 
