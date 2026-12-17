@@ -1,10 +1,12 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 
 const source = join(import.meta.dir, "../..");
 const TOKEN = "test-token-0000";
+const EXE = process.platform === "win32" ? ".exe" : "";
+const PINNED = readFileSync(join(source, "ARCHON_VERSION"), "utf8").split("\n")[0] as string;
 // Archon の代わり。受け取った引数と環境変数の名前を出す。どの OS でも実行できる形にするため、bun で 1 つの実行ファイルにする。
 const FAKE_ARCHON = `import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -23,13 +25,14 @@ let tmp: string;
 let repo: string;
 let home: string;
 let bin: string;
+let placed: string; // 起動スクリプトが動かす、固定した版の Archon（~/.arsenal/bin/archon-<タグ>）
 
 // 実行ファイルを作るのは 1 回だけにする（大きいため）。版は、テストごとに書き直す。
 // 一時フォルダは、本当のパスに直す。macOS の /var は /private/var を指し、Windows の一時フォルダは短い名前（RUNNER~1 など）で返り、起動スクリプトが出すパスと字が合わないため。
 beforeAll(() => {
   bin = realpathSync.native(mkdtempSync(join(tmpdir(), "launch-bin-")));
   writeFileSync(join(bin, "fake.ts"), FAKE_ARCHON);
-  const build = Bun.spawnSync([process.execPath, "build", "--compile", join(bin, "fake.ts"), "--outfile", join(bin, "archon")]);
+  const build = Bun.spawnSync([process.execPath, "build", "--compile", join(bin, "fake.ts"), "--outfile", join(bin, `archon${EXE}`)]);
   if (build.exitCode !== 0) throw new Error(build.stderr.toString());
 });
 afterAll(() => rmSync(bin, { recursive: true }));
@@ -38,7 +41,11 @@ beforeEach(() => {
   tmp = realpathSync.native(mkdtempSync(join(tmpdir(), "launch-")));
   home = join(tmp, "home");
   mkdirSync(home);
-  writeFileSync(join(bin, "version"), readFileSync(join(source, "ARCHON_VERSION"), "utf8").split("\n")[0] as string);
+  // 固定した版の Archon の場所に、偽物を置く（大きいので、写さずにリンクする）。偽物は、自分の隣の version の字を版として出す。
+  placed = join(home, ".arsenal/bin", `archon-${PINNED}${EXE}`);
+  mkdirSync(dirname(placed), { recursive: true });
+  linkSync(join(bin, `archon${EXE}`), placed);
+  writeFileSync(join(dirname(placed), "version"), PINNED);
   // 起動スクリプトは、自分の置かれたリポジトリから展開する。テスト用の小さい置き場を持つ写しから起動する。
   repo = join(tmp, "repo");
   for (const path of ["ARCHON_VERSION", "arsenal/aliases.yaml", "engine"]) cpSync(join(source, path), join(repo, path), { recursive: true });
@@ -49,7 +56,7 @@ afterEach(() => rmSync(tmp, { recursive: true }));
 
 async function launch(args: string[], extra: Record<string, string> = {}) {
   // Windows は、ホームを HOME ではなく USERPROFILE から取る。
-  const env: Record<string, string> = { PATH: `${bin}${delimiter}${process.env.PATH}`, HOME: home, USERPROFILE: home, CLAUDE_CODE_OAUTH_TOKEN: TOKEN, ...extra };
+  const env: Record<string, string> = { PATH: process.env.PATH ?? "", HOME: home, USERPROFILE: home, CLAUDE_CODE_OAUTH_TOKEN: TOKEN, ...extra };
   const child = Bun.spawn([process.execPath, join(repo, "engine/launch/arsenal.ts"), ...args], { env, stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
   const pick = (prefix: string) =>
@@ -81,8 +88,8 @@ test("認証の値は、出力にも引数にも現れない", async () => {
   expect(r.stdout + r.stderr).not.toContain(TOKEN);
 });
 
-test("版が違うと、version-mismatch で終了し、起動しない", async () => {
-  writeFileSync(join(bin, "version"), "v0.0.1");
+test("~/.arsenal/bin/archon-<タグ> の版が違うと、version-mismatch で終了し、起動しない", async () => {
+  writeFileSync(join(dirname(placed), "version"), "v0.0.1");
   const r = await launch(["status"]);
   expect(r.code).toBe(1);
   expect(r.stderr).toStartWith("launch: version-mismatch: ");
@@ -90,12 +97,21 @@ test("版が違うと、version-mismatch で終了し、起動しない", async 
   expect(r.stdout).toBe("");
 });
 
-test("入っている版のほうが新しいと、入れる 1 行を出さず、新しい写しを使うように言う", async () => {
-  writeFileSync(join(bin, "version"), "v99.0.0");
+test("~/.arsenal/bin/archon-<タグ> が無いと、PATH に archon があっても動かさず、version-mismatch で入れる 1 行を出す", async () => {
+  rmSync(placed);
+  const r = await launch(["status"], { PATH: `${bin}${delimiter}${process.env.PATH}` });
+  expect(r.code).toBe(1);
+  expect(r.stderr).toStartWith(`launch: version-mismatch: ARCHON_VERSION pins ${PINNED}, but ${placed} cannot run: `);
+  expect(r.stderr).toContain("install it with");
+  expect(r.stdout).toBe("");
+});
+
+test("~/.arsenal/bin/archon-<タグ> が動いても版が読めないと、version-mismatch で終了コードと標準エラーの頭を出す", async () => {
+  writeFileSync(join(dirname(placed), "version"), "garbage");
   const r = await launch(["status"]);
   expect(r.code).toBe(1);
-  expect(r.stderr).toContain("this copy of arsenal is older than the installed archon");
-  expect(r.stderr).not.toContain("install it with");
+  expect(r.stderr).toContain(`but ${placed} is unknown (exit 0: `);
+  expect(r.stderr).toContain("install it with");
 });
 
 test("workflow run のとき、展開先と設定の 2 つが足され、ほかは変わらない", async () => {
