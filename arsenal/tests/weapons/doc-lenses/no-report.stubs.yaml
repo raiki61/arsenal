@@ -1,0 +1,53 @@
+# 読み役が 2 人とも落ちたら、初見の読みをまとめる目は動かず（差し替えを置かないので、動けば失敗する）、ほかの目の結果を持って完了する。
+collect: { diff_path: /artifacts/collect/change.diff }
+pick-change: { diff_path: /artifacts/collect/change.diff }
+errands__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+errands__run:
+  {
+    errands: ["stub errand 1", "stub errand 2"],
+    answers: { where_first: ["stub where 1"], where_second: ["stub where 2"], summary: ["stub summary"], not_written: ["stub not written"], needed: ["stub needed"] },
+  }
+readers:
+  - { archon_failed: true, error: "stub: the reader was stopped", status: failed }
+  - { archon_failed: true, error: "stub: the reader was stopped", status: failed }
+docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+docs__run: { status: done, reason: "", scope: "stub docs scope", findings: [] }
+conventions__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+conventions__run: { status: done, reason: "", scope: "stub conventions scope", findings: [] }
+claims__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+style__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+selection__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+claims__run: { status: done, reason: "", scope: "stub claims scope", findings: [] }
+style__run: { status: done, reason: "", scope: "stub style scope", findings: [] }
+selection__run: { status: done, reason: "", scope: "stub selection scope", findings: [] }
+fixture:
+  expect: completed
+  reached:
+    [
+      collect,
+      pick-change,
+      errands__assemble,
+      errands__run,
+      readers,
+      reports,
+      first-read-note,
+      docs__assemble,
+      docs__run,
+      conventions__assemble,
+      conventions__run,
+      claims__assemble,
+      style__assemble,
+      selection__assemble,
+      claims__run,
+      style__run,
+      selection__run,
+      lenses,
+    ]
+  resolved-text-contains:
+    docs__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
+    conventions__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
+    claims__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
+    style__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
+    selection__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
+    errands__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
+exec-code: true

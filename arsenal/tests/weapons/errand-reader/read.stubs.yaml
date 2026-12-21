@@ -1,0 +1,10 @@
+# 用事の文だけが読み役に届き、読み終えた後の答えを入れた報告を返して完了する。
+read__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+read__run: { errand: done, route: [{ path: README.md, got: "stub run" }], gaps: [], closed: { summary: [], errands: [], not_written: [], needed: [] } }
+read__followup: { errand: done, route: [{ path: README.md, got: "stub followup" }], gaps: [], closed: { summary: ["stub summary"], errands: [], not_written: [], needed: [] } }
+fixture:
+  expect: completed
+  reached: [read__assemble, read__run, read__followup]
+  inputs: { errand: "stub errand" }
+  resolved-text-contains:
+    read__run: "stub assembled prompt\n\n# 入力\nstub errand"
