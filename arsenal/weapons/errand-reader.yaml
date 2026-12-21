@@ -1,8 +1,9 @@
 # ワークフロー errand-reader。用事を 1 つ受け取り、用事のほかに何も知らない読み役 1 人に、リポジトリの入口から文書を探して読ませ、その報告を返す。読むだけで、対象のリポジトリを書き換えない。
 # 段は、ステップ step-first-read の 1 つだけである。読み役に渡さない物と、塞げない物は、そのステップの頭のコメントにある。
-# ステップを直に取り込ませず、呼ばれるワークフローに分けた訳: 用事ごとに別の実行として動かし、1 人が落ちても、ほかの読み役の報告と、ほかの段の結果を捨てないため。同じ実行の中で段が落ちると、その実行は失敗で終わり、落ちた段の出力の代わりも後の段に渡せない（Archon の文書 reference/workflow-language.md の「Reading across a skipped branch」）。別の実行なら、呼ぶ側の fan_out が、落ちた位置に印を入れて先へ進む（同じ文書の「Join semantics」）。
+# 呼ばれるワークフローに分けた訳: 用事ごとに別の実行として動かし、1 人が落ちても、ほかの読み役の報告と、呼ぶ側のほかの段の結果を捨てないため。呼ぶ側の fan_out が、落ちた位置に印を入れて先へ進む（Archon の文書 reference/workflow-language.md の「Join semantics」）。
+#   ステップを直に取り込んで広げる形（include: と fan_out: の組）にしないのは、Archon の workflow test で確かめられないため（Archon の文書 reference/cli.md）。
 #   困った事実: 2026-12-18 から 21 日までに、読み役が API の安全判定に止められ、呼んだレビューが 9 回、ほかの目の結果ごと失われた。
-#   外す条件: 同じ実行の中で落ちた段に代わりの値を渡せるようになったら、ステップを直に取り込む形に戻す。
+#   外す条件: workflow test が include: と fan_out: の組を確かめられるようになったら、ステップを直に取り込む形に戻す。
 # 会話の入口のスキルは持たない（判定の無い 1 人分の報告だけを、会話から選ばせない）。
 name: errand-reader
 # 入口のスキルを作らない札（札の意味は、入口のスキルを作るコードの頭のコメント）。
@@ -12,10 +13,12 @@ description: >-
   A building block that other workflows call and read; it has no entry of its own in a conversation.
 
   Changes no file; the reader reads only, and gets the errand and nothing else.
+  It can be run on its own for one errand; the report then comes back as the reader wrote it, and nothing turns it into findings or judges it.
   Returns, as JSON, whether the errand got done, every file opened, where the documents fell short, and the answers asked for after reading.
   Pass the errand with --input errand="<who the reader is, what they want to get done, and what they hold in hand>". Run it with --no-worktree.
 inputs:
   errand: { required: true, description: "The errand, as told to the reader. Nothing else reaches the reader." }
+# 読むだけなので、同じ作業ツリーで、ほかの実行と並んで動ける。
 mutates_checkout: false
 returns: read
 nodes:

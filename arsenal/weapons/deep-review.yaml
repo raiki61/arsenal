@@ -15,10 +15,10 @@
 #   - 対象のリポジトリ自身の決まり（開発ルールなど）を、観点として渡す。渡さないと、決まりに反する書き方が、一般の観点のレビューでは指摘されない。
 #   - 指摘を原因ごとにまとめる判定の段を、直す段とは別の会話で置き、直す段には、まとめた後の項目だけを渡す。指摘を 1 件ずつ文面どおりに直すと、指摘ごとに専用のテストが増えた。
 # 目は、移す元と同じく、ほかの人の道具（Claude Code に同梱のスキルと、プラグイン pr-review-toolkit）に乗る（検証 24）。
-# 目が落ちても全体を止めずに「見ていない」と残す形は、Archon の決まりで取れない。失敗したノードの出力は、後のノードの入力として受け取れない
+# 目が落ちたら、全体を止める。直に並べた目には、落ちても「見ていない」と残して進む形を、Archon の決まりで取れない。失敗したノードの出力は、後のノードの入力として受け取れない
 #   （Archon の文書 reference/workflow-language.md の trigger_rule の項。「does not ... permit binding a failed output」）。目が落ちると、ワークフローは失敗で止まる（黙りはしない。検証 24）。
-#   doc-lenses の読み役だけは、落ちても止まらず、見ていない用事が指摘に書かれて届く（作りと訳は、doc-lenses の頭）。
 #   一時の失敗は Archon の既定の再試行が、それ以外は失敗からの再開（落ちたノードだけをやり直す）が受ける。
+#   doc-lenses の中の読み役だけは、落ちても止まらず、見ていない用事と訳が、その目の見た範囲の欄（scope）か訳の欄（reason）で届く。別の実行として呼び、失敗を印で受け取る形（作りと訳は、doc-lenses の頭）で、落ちてほかの目の結果を失った事実が読み役にだけあるので、ほかの目には使わない。
 # 移す元から入れない物:
 #   - 役に、呼び出し元の指示ファイルが流れ込む件: 読み込む設定の範囲を空にするので、起きない（検証 12）。
 #   - レビューの文の文体（です・ます、1 件 3 行）: 出力は型の値で、人に向けた文は呼び出し元が書く。
@@ -35,6 +35,7 @@ description: >-
   Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look.
   Needs the pr-review-toolkit plugin.
   Returns, first, where the change strains, whether the judged units are many for the change's size and purpose and, when they are, why they are many (the change's design, the review, or the change's scope), ahead of the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>.
+  A reader of the documents that stops does not stop the run: not_covered then names the errand nobody looked at, and the rest of the result stands.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
   When the current branch sits on another branch not yet merged, pass that branch's plain name (without origin/) with --input against=<branch> to leave its changes out; it cannot be combined with paths.

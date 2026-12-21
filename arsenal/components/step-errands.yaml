@@ -2,7 +2,7 @@
 # 読み役（step-first-read）と別のステップにするのは、変更を読み役に見せないためである（開発ルールの「ステップを分ける理由は 5 つに限る」の 5。変更を見るのは、このステップの側である）。読み役が変更を見ると、どこを読めばよいかを知って探さずに行き、入口から探せるかと、書いていない事で止まるかが確かめられない。
 # 用事は、変更を読んだ AI が決め、人からは受け取らない。人が渡す入口を足すと、用事の決め方が 2 つになる（開発ルールの「やり方は 1 つにする」）。用事の選び方で外れた事実が出たら、人が渡す形に替えるかを決め直す。
 # 用事は 2 つに固定する。移す元は 2〜3 個とし、読み役を用事ごとに別の会話で立てる。読み役 1 人ごとに費用がかかるので、少ないほうに決めた。2 つで足りずに見落とした事実が出たら、3 つ目を足す。
-# 変更が文書を触らないときも、変更が変えた物（振る舞い、使い方、置き場）を要る読み手の用事にする。変えた物を言う文書が無いか古いことも、読み手が止まる所に出るため。読み役を動かさない枝を置くと、飛ばした段の出力の代わりを作る段が要る。
+# 変更が文書を触らないときも、変更が変えた物（振る舞い、使い方、置き場）を要る読み手の用事にする。変えた物を言う文書が無いか古いことも、読み手が止まる所に出るため。
 # 移す元から入れない物: 用事を人に聞く事（上の訳）、読ませる前に、直す範囲を宣言する事（直す段を持たないので、範囲を後から動かす事が起きない）、一般の知識で答えると外れる問い（部品 core/docs/errands の末尾のコメント）。
 name: step-errands
 description: One step that reads the change and picks two errands for readers new to the documents the change adds or edits (or, when it touches none, to what it changes), and writes its own answers before anyone reads. Reads only.
@@ -49,16 +49,14 @@ nodes:
           type: object
           description: "The answers written by the side that knows the documents, before anyone reads them."
           properties:
-            where_first:
-              {
-                type: array,
-                minItems: 1,
-                items: { type: string, pattern: "^[^\\n]*$" },
-                description: "Where to read to get the first errand done: paths from the repository root and the parts in them, one per line.",
-              }
-            where_second: { type: array, minItems: 1, items: { type: string, pattern: "^[^\\n]*$" }, description: "Where to read to get the second errand done, in the same form." }
+            where:
+              type: array
+              minItems: 2
+              maxItems: 2
+              description: "For each errand, in the same order as errands, where to read to get it done: paths from the repository root and the parts in them, one per line."
+              items: { type: array, minItems: 1, items: { type: string, pattern: "^[^\\n]*$" } }
             summary: { type: array, minItems: 1, items: { type: string, pattern: "^[^\\n]*$" }, description: "What the documents say, in up to five lines for a colleague who does not know them." }
             not_written: { type: array, minItems: 1, items: { type: string, pattern: "^[^\\n]*$" }, description: "What the documents do not say, each with where it is, one per line." }
             needed: { type: array, minItems: 1, items: { type: string, pattern: "^[^\\n]*$" }, description: "What one must know before reading the documents, one per line." }
-          required: [where_first, where_second, summary, not_written, needed]
+          required: [where, summary, not_written, needed]
       required: [errands, answers]

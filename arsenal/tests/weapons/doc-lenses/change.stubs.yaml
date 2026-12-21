@@ -1,12 +1,10 @@
-# 初見の読みをまとめる目のほかの目には変更だけが、初見の読みをまとめる目には変更と用事と答えと報告が届き、目ごとの出力を欄に入れた 1 つの値を返して完了する（分けるスクリプト、書き足すスクリプト、まとめるスクリプトは実際に動かす）。集めた変更が用事を決める段に届く。初見の読みをまとめる目には、変更、用事、知る側の答え、用事と組にした 2 人の報告が見出しを付けて届く。用事の文だけが読み役に届くことは、errand-reader の例が確かめる。
+# 初見の読みをまとめる目のほかの目には変更だけが、初見の読みをまとめる目には変更、用事、知る側の答え、報告のファイルのパスが見出しを付けて届き、目ごとの出力を欄に入れた 1 つの値を返して完了する（分けるスクリプト、書き足すスクリプト、まとめるスクリプトは実際に動かす）。集めた変更が用事を決める段に届く。
+# readers は結果を丸ごと差し替えるので、どの並びを用事として広げるかは確かめない。
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-change: { diff_path: /artifacts/collect/change.diff }
 errands__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 errands__run:
-  {
-    errands: ["stub errand 1", "stub errand 2"],
-    answers: { where_first: ["stub where 1"], where_second: ["stub where 2"], summary: ["stub summary"], not_written: ["stub not written"], needed: ["stub needed"] },
-  }
+  { errands: ["stub errand 1", "stub errand 2"], answers: { where: [["stub where 1"], ["stub where 2"]], summary: ["stub summary"], not_written: ["stub not written"], needed: ["stub needed"] } }
 readers:
   - { errand: done, route: [{ path: README.md, got: "stub report 1" }], gaps: [], closed: { summary: ["stub summary 1"], errands: [], not_written: [], needed: [] } }
   - { errand: partly, route: [{ path: README.md, got: "stub report 2" }], gaps: [], closed: { summary: ["stub summary 2"], errands: [], not_written: [], needed: [] } }
@@ -54,5 +52,5 @@ fixture:
     style__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
     selection__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
     errands__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
-    first-read__run: '"summary":["stub summary 1"],"errands":[],"not_written":[],"needed":[]}}},{"errand":"stub errand 2","report":{"errand":"partly"'
+    first-read__run: "## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## 用事\n[\"stub errand 1\",\"stub errand 2\"]\n\n## 文書を知る側の答え\n{\"where\":[[\"stub where 1\"],[\"stub where 2\"]],\"summary\":[\"stub summary\"],\"not_written\":[\"stub not written\"],\"needed\":[\"stub needed\"]}\n\n## 読み役の報告\n"
 exec-code: true

@@ -2,16 +2,14 @@
 # 読み終えた後に、同じ会話へ、ファイルを開き直さずに答える問い（要約、来る人の用事、書いていない事、要る知識）を 1 回出す（followup。決まりは開発ルールの「同じ AI への続きの問いは、ステップの中で、同じ会話に出す」）。
 #   読んだ物を覚えている同じ読み手に問わないと、何が伝わったかを見たことにならない。問いを読む前に見せると、答えを探しながら読み、初めて読む人の読み方でなくなる（移す元の手順）。
 #   開き直さない事は、指示の文だけで守る。followup は、run と道具をそろえる決まり（キャッシュ）があり、道具を外せない。
-# 部品と出力の欄は、読んだ文書についての事実を、読んだ後に報告させる言い方で書く。読みながら考えた事や思い出した事を、その都度書き留めさせて返させる言い方をしない。
-#   足した訳: その言い方（「その都度書き留める」「湧いた着想」「頭に残っている物」）だと、@first-read（sonnet）が報告を書いている途中を、API の安全判定が「考えの中身を引き出す頼み」（reasoning_extraction）として止め、このステップを取り込んだ実行が続けて落ちた（2026-12。issue #245 と、その後の再発）。Anthropic の文書も、考えの逐次の記録を書かせる頼みを、止まる形に挙げる（https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/categories の「Reasoning extraction」）。出力の欄は前のままで部品の文だけを言い換えた版も止まらなかったので、引き金は部品の文の側である。欄は、部品の言い方にそろえた。同じ用事で比べた数は、この決まりを足した PR の本文にある。
-#   外す条件: その言い方の頼みが、@first-read のモデルで続けて通るようになったら、この決まりを外す。
+# 出力の欄の言い方は、部品 core/docs/first-read の言い方にそろえる（API の安全判定に止められる言い方があり、その決まりと訳は、その部品の末尾のコメントにある）。
 # 受け取るのは用事の文だけで、変更、ファイルの一覧、PR の本文を渡さない（用事を決めるステップの頭のコメント）。
 # 塞げる物と塞げない物:
 #   - 塞げる: web、issue、PR、コマンド（git log など）。読むツールだけを渡し、ツールの側で断つ。移す元の実測では、「調べるな」と言い渡しても、読み役は外の物を使った。外に答えがあると止まらず、申告にも出ないので、ツールで断つ。
 #   - 起きない: 対象のリポジトリの指示ファイル（CLAUDE.md、AGENTS.md）の自動の読み込み。読み込む設定の範囲を空にして動かす（検証 12、検証 33）。読み役が自分で開くのは、入口を探す読み方なので塞がない。
-#   - 塞げない: 読むツールで開ける `.git` の中（ブランチの名前、commit の文）と、リポジトリの外の絶対パス。拒むツールの指定（denied_tools）はステップの型に無い。移す元の実測では、ブランチの名前で目当てのファイルへ直行し、それを申告しなかった読み役がいた（12 人中 1 人）。ここで動かした読み役では、まだ起きていない。読み役がそれを手がかりにしたと報告から分かるときの読み方は、部品 core/docs/first-read-reports にある。起きた事実が出たら、型に拒む指定を足す。
+#   - 塞げない: 読むツールで開ける `.git` の中（ブランチの名前、commit の文）と、リポジトリの外の絶対パス。拒むツールの指定（denied_tools）はステップの型に無い。移す元の実測では、ブランチの名前で目当てのファイルへ直行し、それを申告しなかった読み役がいた（12 人中 1 人）。ここで動かした読み役では、まだ起きていない。開いた訳は聞かないので、手がかりにした事は、読み役が開いたファイルに挙げたときだけ分かる。読み役がそれを手がかりにしたと報告から分かるときの読み方は、部品 core/docs/first-read-reports にある。起きた事実が出たら、型に拒む指定を足す。
 #   - 塞げない: 読み終えた後の問い（followup）で、ファイルを開き直すこと。指示の文だけで頼む（上）。
-# 読み役の答えは、1 つの用事の 1 人分である。2 人目は、同じステップを別の用事で並べる。
+# 読み役の答えは、1 つの用事の 1 人分である。
 name: step-first-read
 description: One step in which a reader new to the repository takes an errand, finds and reads the documents from the repository's entry on its own, and reports what the documents gave for the errand and where they fell short. Reads only.
 inputs:
@@ -55,7 +53,7 @@ nodes:
         route:
           type: array
           minItems: 1
-          description: "Every file opened, from the one the reader started at."
+          description: "Every file opened, in the order opened, from the one the reader started at."
           items:
             type: object
             properties:
@@ -78,7 +76,7 @@ nodes:
                 {
                   type: string,
                   pattern: "^[^\\n]*$",
-                  description: "What the document says or does not say there, on one line. For not-written, also what filled it in; for unanswered, also where the answer is, or that it is nowhere.",
+                  description: "What the document says or does not say there, on one line. For unclear, also what would settle it; for not-written, also what filled it in; for unanswered, also where the answer is, or that it is nowhere.",
                 }
             required: [kind, what]
         closed:

@@ -2,10 +2,7 @@
 # 後へ渡す変更を決める段は、実際に動かす。差分の中身は、スクリプトのテストが確かめる。ほかの差し替えは change の例と同じ。
 errands__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 errands__run:
-  {
-    errands: ["stub errand 1", "stub errand 2"],
-    answers: { where_first: ["stub where 1"], where_second: ["stub where 2"], summary: ["stub summary"], not_written: ["stub not written"], needed: ["stub needed"] },
-  }
+  { errands: ["stub errand 1", "stub errand 2"], answers: { where: [["stub where 1"], ["stub where 2"]], summary: ["stub summary"], not_written: ["stub not written"], needed: ["stub needed"] } }
 readers:
   - { errand: done, route: [{ path: README.md, got: "stub report 1" }], gaps: [], closed: { summary: ["stub summary 1"], errands: [], not_written: [], needed: [] } }
   - { errand: partly, route: [{ path: README.md, got: "stub report 2" }], gaps: [], closed: { summary: ["stub summary 2"], errands: [], not_written: [], needed: [] } }

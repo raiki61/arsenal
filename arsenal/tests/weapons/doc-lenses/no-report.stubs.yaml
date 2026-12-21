@@ -1,12 +1,10 @@
 # 読み役が 2 人とも落ちたら、初見の読みをまとめる目は動かず（差し替えを置かないので、動けば失敗する）、ほかの目の結果を持って完了する。
+# readers は結果を丸ごと差し替えるので、join の動きそのものは確かめない（形は Archon の文書の「Join semantics」に頼る）。1 人だけが落ちたときの分け方と書き足しは、スクリプト（split-reports と note-unread）のテストが確かめる。
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-change: { diff_path: /artifacts/collect/change.diff }
 errands__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 errands__run:
-  {
-    errands: ["stub errand 1", "stub errand 2"],
-    answers: { where_first: ["stub where 1"], where_second: ["stub where 2"], summary: ["stub summary"], not_written: ["stub not written"], needed: ["stub needed"] },
-  }
+  { errands: ["stub errand 1", "stub errand 2"], answers: { where: [["stub where 1"], ["stub where 2"]], summary: ["stub summary"], not_written: ["stub not written"], needed: ["stub needed"] } }
 readers:
   - { archon_failed: true, error: "stub: the reader was stopped", status: failed }
   - { archon_failed: true, error: "stub: the reader was stopped", status: failed }

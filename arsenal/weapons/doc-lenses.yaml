@@ -1,7 +1,8 @@
 # ワークフロー doc-lenses。ほかのワークフローが呼ぶ、文書を見る目（doc-lenses の目）を並べた段。変更が足した文書と直した文書を、初めて読む人の用事を決めて、変更を知らない読み役 2 人に入口から探して読ませ、止まった所と導線（用事から目当ての文書へたどり着けるか）を、目の指摘として返す。文書の受け持ちと書き方を見る文書の目（step-docs）と、よくできた文書の慣習に沿っているかを見る慣習の目（step-doc-conventions）と、文書が言っている事が本当かを見る主張の目（step-doc-claims）と、文が整っているかを見る書きぶりの目（step-doc-style）と、書き残す事の選びを見る選びの目（step-doc-selection）も並べ、目の指摘を、判定せずに目ごとに返す。読むだけで、対象のリポジトリを書き換えない。
 # 入力は作業ツリーの変更（比べる先のブランチを替えられる）か指定したパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
 # 変更が無い対象（main に入った文書）は、パス（paths）を指定してかける。入口の作りと訳は、pick-change の頭のコメントにある。
-# 読み役が落ちても（API の安全判定に止められるなど）、実行を止めず、その用事を見ていないことと訳を、初見の読みの指摘に書いて返す。ほかの段が落ちたときは、実行が失敗で止まる。
+# 読み役が落ちても、実行を止めず、その用事を見ていないことと訳を、初見の読みの目の、見た範囲の欄（scope）か、動かなかった訳（reason）に書いて返す。ほかの段が落ちたときは、実行が失敗で止まる。
+#   落ちた訳は選ばない（API の安全判定のほか、道具の用意の誤りや取り消しも同じに扱う。訳は上の欄に残る）。実行は完了するので、再開では読み直さない。その用事を見るには、新しく動かす。
 #   読み役だけをこうする訳は、落ちてほかの目の結果ごと失われた事実が、読み役にだけあるためである（開発ルールの「実際に困った事実があるときだけ足す」。事実は errand-reader の頭）。見ていないことを値で渡すので、黙って通す形にはならない（方式設計書の「設計の考え方」の 3）。
 # どの役も読むツールまでしか持たないので、作業ツリーが変わらないかの確かめは置かない。
 # 移す元は、オーナーが使っていた、書いた文書が初めて読む人に通じるかを確かめる手順（raiki61/claude-plugins の commit de0ec3d4 の convergence-loops の firstread-loop。issue #222）。移した要点は、各ステップと部品の頭か末尾のコメントにある。
@@ -81,10 +82,10 @@ nodes:
     output_format:
       type: object
       properties:
-        reports: { type: array, items: { type: object, properties: { errand: { type: string }, report: { type: object } }, required: [errand, report] } }
+        reports_path: { type: string, description: "Absolute path of the JSON file holding each report beside its errand." }
         unread: { type: array, items: { type: object, properties: { errand: { type: string }, why: { type: string } }, required: [errand, why] } }
         any: { type: boolean }
-      required: [reports, unread, any]
+      required: [reports_path, unread, any]
 
   # 報告が 1 つも届かなければ動かさない（突き合わせる物が無い）。
   - id: first-read
@@ -103,7 +104,10 @@ nodes:
         $errands.output.answers
 
         ## 読み役の報告
-        $reports.output.reports
+        $reports.output.reports_path
+
+        ## 報告の届かなかった用事
+        $reports.output.unread
 
   # 報告の届かなかった用事を、見ていないと分かる形で、目の出力に書き足す。目が落ちたときは動かず、実行が止まる。
   - id: first-read-note
@@ -114,7 +118,14 @@ nodes:
     with:
       output: { from: $first-read.output, if_skipped: null }
       unread: $reports.output.unread
-    output_format: { type: object, properties: { status: { type: string }, reason: { type: string }, scope: { type: string }, findings: { type: array } }, required: [status, reason, scope, findings] }
+    output_format:
+      type: object
+      properties:
+        status: { type: string, enum: [done, not-applicable, tool-not-called, not-run] }
+        reason: { type: string }
+        scope: { type: string }
+        findings: { type: array }
+      required: [status, reason, scope, findings]
 
   # 文書の受け持ちと書き方を見る目。変更だけを受け取る（読み役の報告を渡さない。訳は、このファイルの頭）。
   - id: docs

@@ -1,20 +1,36 @@
-// 目の出力に、読み役の報告が届かなかった用事を書き足して返す。受け取るのは、目の出力（INPUTS_OUTPUT。JSON の字。報告が 1 つも無く、目が動かなかったときは null）と、報告の届かなかった用事の並び（INPUTS_UNREAD。用事 errand と、訳 why）。
-// 届かなかった用事が無ければ、目の出力をそのまま返す。あれば、見た範囲の欄（scope）の後ろに、見ていない用事と訳を足す。目が動かなかったときは、動かなかったことと訳を書いた値を返す（status は、目が返さない not-run。見たうえで当てはまらなかった not-applicable と分ける）。
+// 目の出力に、報告の届かなかった用事を書き足して返す。
+// 受け取る物: 目の出力（INPUTS_OUTPUT。JSON の字で、欄は status、reason、scope、findings。status は、目が返す done、not-applicable、tool-not-called のどれか。目が動かなかったときは null）と、報告の届かなかった用事の並び（INPUTS_UNREAD。用事 errand と、訳 why）。
+// 返す物: 同じ形の値。届かなかった用事が無ければ、目の出力のまま。あれば、見た範囲の欄（scope）の後ろに、見ていない用事と訳を足す。目が動かなかったときは、動かなかった目の値（note-skipped.ts の notRun）に、報告の無い用事と訳を入れる。
+//   scope と reason は 1 行の欄なので、足す字の改行は、ここで空白にする。
 // AI に「見ていないと書け」と頼まずにここで書くのは、欠けた読みを、問題が無かった読みと読ませないことを、文でなく仕組みで守るためである（方式設計書の「設計の考え方」の 3）。
-// 目の出力が JSON の物でないときと、目が動かなかったのに届かなかった用事が無いときは、失敗させる（訳の無い「見ていない」を作らない）。
+// 受け取る形でないときと、目が動かなかったのに届かなかった用事が無いときは、失敗させる（訳の無い「見ていない」を作らない）。
+// 足した訳: 読み役が落ちても、届いた報告で続けるため。外す条件: 落ちた項目を越えて進む呼び出しが無くなったとき。
+import { notRun } from "./note-skipped";
 import type { Unread } from "./split-reports";
 
-type Lens = { status: string; reason: string; scope: string; findings: unknown[] };
+const RETURNED = ["done", "not-applicable", "tool-not-called"] as const; // 目が返す状態
+type Lens = { status: (typeof RETURNED)[number]; reason: string; scope: string; findings: unknown[] };
 function fail(why: string): never {
   throw new Error(`note-unread: ${why}`);
 }
-export function note(output: Lens | null, unread: Unread[]): Lens {
-  const missing = unread.map((u) => `the errand "${u.errand.replace(/\s+/g, " ")}" (its reader returned no report: ${u.why})`).join("; ");
-  if (output === null) {
-    if (missing === "") fail("the lens did not run, but every errand has a report.");
-    return { status: "not-run", reason: `This lens did not run, so nothing was looked at from its viewpoint. No reader returned a report: ${missing}`, scope: "nothing", findings: [] };
-  }
-  if (typeof output !== "object" || typeof output.scope !== "string") fail(`INPUTS_OUTPUT is not a lens output: ${JSON.stringify(output).slice(0, 80)}`);
+const isLens = (x: unknown): x is Lens =>
+  typeof x === "object" &&
+  x !== null &&
+  "status" in x &&
+  RETURNED.some((status) => status === x.status) &&
+  "reason" in x &&
+  typeof x.reason === "string" &&
+  "scope" in x &&
+  typeof x.scope === "string" &&
+  "findings" in x &&
+  Array.isArray(x.findings);
+export function note(output: unknown, unread: Unread[]) {
+  const missing = unread
+    .map((u) => `the errand "${u.errand}" (its reader returned no report: ${u.why})`)
+    .join("; ")
+    .replace(/\s+/g, " ");
+  if (output === null) return missing === "" ? fail("the lens did not run, but no errand is without a report.") : notRun(`no report came back for these errands: ${missing}`);
+  if (!isLens(output)) return fail(`INPUTS_OUTPUT is not a lens output: ${JSON.stringify(output).slice(0, 80)}`);
   return missing === "" ? output : { ...output, scope: `${output.scope} NOT looked at: ${missing}` };
 }
 

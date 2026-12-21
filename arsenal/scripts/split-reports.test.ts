@@ -5,17 +5,15 @@ import { split } from "./split-reports";
 const failed = (error: string) => ({ archon_failed: true as const, error, status: "failed" as const });
 const report = { errand: "done", route: [], gaps: [] };
 
-test("落ちた読み役の用事を、1 行の訳と一緒に分け、届いた報告は自分の用事と組にする", () => {
+test("落ちた読み役の用事を、訳と一緒に分け、届いた報告は自分の用事と組にする", () => {
   expect(split(["a", "b"], [failed("API Error:\n\nstopped"), report])).toEqual({
     reports: [{ errand: "b", report }],
-    unread: [{ errand: "a", why: "failed: API Error: stopped" }],
-    any: true,
+    unread: [{ errand: "a", why: "failed: API Error:\n\nstopped" }],
   });
 });
 
 test("全員が落ちても失敗させず、報告が無いことを返す", () => {
   const out = split(["a", "b"], [failed("x"), failed("y")]);
-  expect(out.any).toBe(false);
   expect(out.reports).toEqual([]);
   expect(out.unread.map((u) => u.errand)).toEqual(["a", "b"]);
 });
