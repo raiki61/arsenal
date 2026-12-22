@@ -142,6 +142,8 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > ~/.arsenal/replays/replay.tm
   bun <arsenal>/engine/launch/arsenal.ts workflow logs <実行 ID> --format text
   ```
 
+  - 完了した（`completed`）結果にも、誰も見ていない所がありうる。結果の `not_covered` に、見ていない観点と訳が並ぶ。読み役が落ちたとき（API の安全判定に止められたなど）も、ここに用事と訳が入り、ほかの結果はそのまま使える。もう一度頼むと、用事を選び直して全部を動かす。落ちた読み役の記録は、`workflow runs --json` の一覧から `errand-reader` の実行 ID を探し、上のコマンドで見る。
+
   理由ごとの直し方:
   - `Claude plugin not installed`: [README の「入れる」](../README.md#入れる)の手順 2 の pr-review-toolkit を入れる。
   - `collect:` で始まる: 対象のブランチに変更が無い（指摘 0 件ではなく失敗になる）か、`origin` の `HEAD` が決まらない（「[使うときに知っておく事](#使うときに知っておく事)」）か、追跡していない入れ子のリポジトリ（フォルダ）があるか、`--input against=` で渡したブランチが無い（`origin` にも手元にも無いか、ブランチの名前でない）。渡したブランチがリモートにだけあるなら、`git fetch` してから打ち直す。変更の無い物を見せるときは、見せるファイルかフォルダを頼みに書く。
