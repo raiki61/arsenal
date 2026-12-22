@@ -166,6 +166,8 @@ bun <arsenal>/engine/launch/arsenal.ts workflow resume <実行 ID> --detach --js
   bun <arsenal>/engine/launch/arsenal.ts workflow logs <実行 ID> --format text
   ```
 
+  - 完了した（`completed`）結果にも、誰も見ていない所がありうる。結果の `not_covered` に、見ていない観点と訳が並ぶ。読み役が落ちたとき（API の安全判定に止められたなど）も、ここに用事と訳が入り、ほかの結果はそのまま使える。もう一度頼むと、用事を選び直して全部を動かす。落ちた読み役の記録は、`workflow runs --json` の一覧から `errand-reader` の実行 ID を探し、上のコマンドで見る。
+
   理由ごとの直し方:
   - AI の呼び出しの失敗（`API Error` を含むなど）: 始めから起動し直さず、「[失敗した実行を再開する](#失敗した実行を再開する)」で続きから動かす。
   - `Claude plugin not installed`: [README の「入れる」](../README.md#入れる)の手順 2 の pr-review-toolkit を入れる。

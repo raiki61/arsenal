@@ -14,6 +14,7 @@
 // ほかのワークフローを呼んだノード（workflow:）の枠の中の箱には、呼んだ先の実行（子の実行。fan_out なら項目ごとに 1 つ）の記録を、繰り返しの回と同じ形で並べる: 子の実行の k 番めを、枠の k 回めとし、
 // 子の実行の記録のノードの名前に <枠の id>. を、回の道の頭に枠と k を付けて、親の記録と時刻の順に混ぜる（merge）。回の区切りには、子の実行の ID を添える。子の実行の始まりと終わりの行は、親の物でないので混ぜない（費用は、親の実行の合計に子の分が入っている。Archon の文書 reference/workflow-language.md の「Cost roll-up」）。
 // 子の実行の中の AI に渡った文は、その子の実行の入力で組み直す。子の実行が 1 つも無かった枠（fan_out の項目が空）は、中の箱を飛ばしにする。
+// 子の実行がさらにほかのワークフローを呼んでいれば、先に子の中で同じく混ぜてから、親に混ぜる。何段でも同じ形で、回の道が 1 つずつ長くなる。
 // 止める所: 呼んだワークフローの枠の子の実行が渡されていない（refuse。記録を並べる前に止める）、記録の行が fan-out の中の物（fanOutPath。取り込んだ段の fan_out）、記録のノードか、抜ける条件の確かめの行の繰り返しが、今の定義に無い、
 // 済んだ実行で、定義のノードが記録に無い（どちらも、定義が実行の後で変わった）。実行のワークフローの定義が無い（実行の後で名前を替えたか消した）ときは、その前に図を組む所で止まる。扱えない実行を、いつどう見せるかは、方式設計書の「決めていない事項」にある。
 // 止めるときは、英語の文で Stop（engine/common/stop.ts）を投げる（再生を使う人の画面に出る。開発ルールの「定義に書くこと」）。
@@ -100,12 +101,17 @@ type Pass = {
   runs: Map<string, string>; // 呼んだワークフローの枠の回の道の鍵（keyOf）ごとの、子の実行の ID
 };
 
-// 呼んだワークフローの枠の、子の実行（項目の順）。キーは、図の枠の id
-export type Calls = Map<string, { run: Run; rows: Row[]; id: string }[]>;
+// 呼んだワークフローの枠の、子の実行（項目の順）。キーは、呼んだ実行から見た、図の枠の id。calls は、その子の実行がさらに呼んだ枠の、子の実行（呼んでいなければ省ける）
+export type Calls = Map<string, { run: Run; rows: Row[]; id: string; calls?: Calls }[]>;
 
 export function timeline(figure: Figure, parent: Run, parentRows: Row[], calls: Calls = new Map()): Timeline {
   const { slots, owner, loops } = slotsOf(figure, parent.workflow_name, calls);
-  const { run, rows, inputs, runs } = merge(parent, parentRows, calls);
+  const { run, rows, given, runs } = merge(parent, parentRows, calls);
+  // 回の道のうち、いちばん内の、呼んだワークフローの枠の回の、子の実行の入力。呼んだ枠の外なら、親の実行の入力
+  const inputs = (at: Path = []) => {
+    const key = at.map((_, i) => keyOf(at.slice(0, at.length - i))).find((key) => given.has(key));
+    return key === undefined ? run.inputs : given.get(key);
+  };
   const outputOf = outputsOf(run, owner);
   // 始まりの時刻は、記録の最初の行（readRows が、workflow_start で始まることを確かめている）
   const started = rows[0].ts;
@@ -138,41 +144,43 @@ export function timeline(figure: Figure, parent: Run, parentRows: Row[], calls: 
   return { workflow: run.workflow_name, status: run.status, started, total, cost, failure, steps: slots.map((slot) => quiet(slot.step)) };
 }
 
-// 呼んだワークフローの枠の子の実行を、親の実行の要約と記録に、枠の回として混ぜる（頭のコメント）。返すのは、混ぜた要約と記録と、回の道ごとの入力を引く物と、回の道の鍵ごとの子の実行の ID。
-function merge(parent: Run, parentRows: Row[], calls: Calls): { run: Run; rows: Row[]; inputs: (at?: Path) => Run["inputs"]; runs: Map<string, string> } {
+// 呼んだワークフローの枠の子の実行を、親の実行の要約と記録に、枠の回として混ぜる（頭のコメント）。返すのは、混ぜた要約と記録と、回の道の鍵ごとの、子の実行の入力（given）と ID（runs）。
+function merge(parent: Run, parentRows: Row[], calls: Calls): { run: Run; rows: Row[]; given: Map<string, Run["inputs"]>; runs: Map<string, string> } {
   const rounds = [...parent.rounds];
   const rows = [...parentRows];
   const given = new Map<string, Run["inputs"]>();
   const runs = new Map<string, string>();
   for (const [frame, children] of calls) {
     const name = recorded(frame);
-    const prefix = (node: string) => `${name}.${node}`;
     if (children.length === 0) {
       // 子の実行が無い（fan_out の項目が空）。枠のノードが済んだ時刻に、枠を飛ばした行を足す（中の箱が飛ばしになる）
       const done = parentRows.find((row) => row.step === name && row.type === "node_complete");
       if (done !== undefined) rows.push({ type: "node_skipped", ts: done.ts, step: name, cause: "the fan-out had no items, so no child run started", loop: [], fanOut: false });
     }
-    children.forEach((child, i) => {
+    children.forEach(({ id, ...called }, i) => {
+      const child = merge(called.run, called.rows, called.calls ?? new Map());
       const round = { group: name, iteration: i + 1 };
       const key = keyOf([round]);
       given.set(key, child.run.inputs);
-      runs.set(key, child.id);
-      rounds.push({ path: [round], nodes: child.run.nodes.map((node) => ({ ...node, nodeId: prefix(node.nodeId) })) });
-      for (const r of child.run.rounds) rounds.push({ path: [round, ...r.path], nodes: r.nodes.map((node) => ({ ...node, nodeId: prefix(node.nodeId) })) });
-      for (const row of child.rows) {
-        if (row.type === "workflow_start" || row.type === "workflow_complete" || row.type === "workflow_error") continue;
-        rows.push({ ...row, ...(row.step === undefined ? {} : { step: prefix(row.step) }), loop: [round, ...row.loop] });
-      }
+      runs.set(key, id);
+      for (const [inner, input] of child.given) given.set(`${key}/${inner}`, input);
+      for (const [inner, run] of child.runs) runs.set(`${key}/${inner}`, run);
+      const at = under(round, child.run, child.rows);
+      rounds.push(...at.rounds);
+      rows.push(...at.rows);
     });
   }
   // 時刻の順に並べる（同じ時刻は、元の順のまま。始まりの行は、親の最初の行のまま）
   const sorted = rows.map((row, i) => ({ row, i, t: Date.parse(row.ts) })).sort((a, b) => a.t - b.t || a.i - b.i);
-  const inputs = (at?: Path) => {
-    const first = at?.[0];
-    const key = first === undefined ? undefined : keyOf([first]);
-    return key !== undefined && given.has(key) ? given.get(key) : parent.inputs;
-  };
-  return { run: { ...parent, rounds }, rows: sorted.map((s) => s.row), inputs, runs };
+  return { run: { ...parent, rounds }, rows: sorted.map((s) => s.row), given, runs };
+}
+
+// 子の実行の要約と記録を、枠の回 round の物にする: ノードの名前に枠の名前を、回の道の頭に round を付け、子の実行の始まりと終わりの行を除く
+function under(round: Loop, run: Run, rows: Row[]): { rounds: Run["rounds"]; rows: Row[] } {
+  const prefix = (node: string) => `${round.group}.${node}`;
+  const rounds = [{ path: [], nodes: run.nodes }, ...run.rounds].map(({ path, nodes }) => ({ path: [round, ...path], nodes: nodes.map((node) => ({ ...node, nodeId: prefix(node.nodeId) })) }));
+  const own = rows.filter((row) => row.type !== "workflow_start" && row.type !== "workflow_complete" && row.type !== "workflow_error");
+  return { rounds, rows: own.map((row) => ({ ...row, ...(row.step === undefined ? {} : { step: prefix(row.step) }), loop: [round, ...row.loop] })) };
 }
 
 // 記録（行か、実行の要約のノード）が名指したノード。飛ばされた繰り返しの中のノードは、記録に名前が出ないので、繰り返しが飛ばされたら名指した物にする
@@ -197,12 +205,19 @@ function outputsOf(run: Run, owner: Map<string, Owner>): Pass["outputOf"] {
   };
 }
 
+// 呼んだワークフローの枠 id の子の実行が渡されているか。ほかの枠の中の枠は、囲む枠の子の実行のどれにも渡されていれば（囲む枠が動かず、子の実行が無いときも）渡されている
+function has(calls: Calls, id: string): boolean {
+  if (calls.has(id)) return true;
+  const outer = [...calls].find(([frame]) => id.startsWith(`${frame}/`));
+  return outer?.[1].every((child) => has(child.calls ?? new Map(), id.slice(outer[0].length + 1))) ?? false;
+}
+
 // 呼んだワークフローの枠で、子の実行が渡されていない物と、中の箱が、動かしたときの形（Work）を 1 つも持たない枠は、記録を結べないので、記録を並べる前に止める
 function refuse(figure: Figure, workflow: string, calls: Calls) {
   const known = new Set(figure.boxes.flatMap((box) => (box.work?.loop === undefined ? [] : outward(box.work.loop))));
   for (const frame of figure.frames) {
     const what =
-      frame.kind === "workflow" && !calls.has(frame.id)
+      frame.kind === "workflow" && !has(calls, frame.id)
         ? "calls another workflow whose child runs the replay was not given"
         : known.has(frame.id)
           ? undefined

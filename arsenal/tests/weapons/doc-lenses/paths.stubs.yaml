@@ -2,17 +2,10 @@
 # 後へ渡す変更を決める段は、実際に動かす。差分の中身は、スクリプトのテストが確かめる。ほかの差し替えは change の例と同じ。
 errands__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 errands__run:
-  {
-    first: "stub errand 1",
-    second: "stub errand 2",
-    answers: { where_first: ["stub where 1"], where_second: ["stub where 2"], summary: ["stub summary"], not_written: ["stub not written"], needed: ["stub needed"] },
-  }
-reader-1__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
-reader-1__run: { errand: done, route: [{ path: README.md, why: "stub run 1" }], notes: [], closed: { summary: [], errands: [], not_written: [], needed: [] } }
-reader-1__followup: { errand: done, route: [{ path: README.md, why: "stub followup 1" }], notes: [], closed: { summary: ["stub summary 1"], errands: [], not_written: [], needed: [] } }
-reader-2__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
-reader-2__run: { errand: partly, route: [{ path: README.md, why: "stub run 2" }], notes: [], closed: { summary: [], errands: [], not_written: [], needed: [] } }
-reader-2__followup: { errand: partly, route: [{ path: README.md, why: "stub followup 2" }], notes: [], closed: { summary: ["stub summary 2"], errands: [], not_written: [], needed: [] } }
+  { errands: ["stub errand 1", "stub errand 2"], answers: { where: [["stub where 1"], ["stub where 2"]], summary: ["stub summary"], not_written: ["stub not written"], needed: ["stub needed"] } }
+readers:
+  - { errand: done, route: [{ path: README.md, got: "stub report 1" }], gaps: [], closed: { summary: ["stub summary 1"], errands: [], not_written: [], needed: [] } }
+  - { errand: partly, route: [{ path: README.md, got: "stub report 2" }], gaps: [], closed: { summary: ["stub summary 2"], errands: [], not_written: [], needed: [] } }
 first-read__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 docs__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 docs__run: { status: done, reason: "", scope: "stub docs scope", findings: [] }
@@ -32,14 +25,11 @@ fixture:
       pick-change,
       errands__assemble,
       errands__run,
-      reader-1__assemble,
-      reader-1__run,
-      reader-1__followup,
-      reader-2__assemble,
-      reader-2__run,
-      reader-2__followup,
+      readers,
+      reports,
       first-read__assemble,
       first-read__run,
+      first-read-note,
       docs__assemble,
       docs__run,
       conventions__assemble,

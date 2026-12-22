@@ -563,6 +563,56 @@ test("fan_out で呼んだワークフロー: 子の実行が 1 つも無けれ�
   expect(() => timeline(figure, parent, callingRows(2))).toThrow("w: node map calls another workflow whose child runs the replay was not given");
 });
 
+// w が middle を呼び、middle が child を項目ごとに呼ぶ。w から見ると、child は枠の中の枠（mid/map）になる
+test("呼んだワークフローがさらに呼んだワークフロー: 内の枠の箱に、孫の実行を枠の回として並べ、文は孫の実行の入力で組み直す。孫の実行が渡されなければ止め、外の枠が飛ばされていれば内の箱も飛ばしにする", async () => {
+  put("arsenal/weapons/w.yaml", "name: w\nnodes:\n  - id: mid\n    workflow: middle\n");
+  put("arsenal/weapons/middle.yaml", CALLING.replace("name: w", "name: middle"));
+  put("arsenal/weapons/child.yaml", CHILD);
+  const parent: Run = { workflow_name: "w", status: "completed", inputs: {}, nodes: [{ nodeId: "mid" }], rounds: [] };
+  const middle: Run = {
+    workflow_name: "middle",
+    status: "completed",
+    inputs: { item: "not this" },
+    nodes: [
+      { nodeId: "collect", output: { text: '["a","b"]' } },
+      { nodeId: "map", children: ["c1", "c2"] },
+    ],
+    rounds: [],
+  };
+  const grand = new Map([
+    [
+      "map",
+      [
+        { id: "c1", run: childRun("a"), rows: childRows(2) },
+        { id: "c2", run: childRun("b"), rows: childRows(5) },
+      ],
+    ],
+  ]);
+  const rows = (type: "node_complete" | "node_skipped") =>
+    lines([
+      { type: "workflow_start", ts: at(0) },
+      { type, ts: at(9), step: "mid" },
+      { type: "workflow_complete", ts: at(9), cost_usd: 0.5 },
+    ]);
+  const figure = await build(repo, "w");
+  const tl = timeline(figure, parent, rows("node_complete"), new Map([["mid", [{ id: "m", run: middle, rows: callingRows(8), calls: grand }]]]));
+  const look = tl.steps.find((step) => step.id === "mid/map/look");
+  expect(look).toMatchObject({ state: "done", from: 2000, to: 7000, loop: "mid/map" });
+  expect(look?.items.filter((item) => item.k === "iteration")).toEqual([
+    { t: 2000, k: "iteration", loop: "mid 1 / map", n: 1, run: "c1" },
+    { t: 5000, k: "iteration", loop: "mid 1 / map", n: 2, run: "c2" },
+  ]);
+  const given = look?.items.flatMap((item) => (item.k === "prompt" ? item.parts.filter((p) => "ref" in p && p.ref === "$INPUTS.item") : []));
+  expect(given).toEqual([
+    { ref: "$INPUTS.item", text: "a" },
+    { ref: "$INPUTS.item", text: "b" },
+  ]);
+  expect(() => timeline(figure, parent, rows("node_complete"), new Map([["mid", [{ id: "m", run: middle, rows: callingRows(8) }]]]))).toThrow(
+    "w: node mid/map calls another workflow whose child runs the replay was not given",
+  );
+  expect(timeline(figure, parent, rows("node_skipped"), new Map([["mid", []]])).steps.find((step) => step.id === "mid/map/look")).toMatchObject({ state: "skipped" });
+});
+
 // 繰り返しの中の繰り返し: 外の繰り返し fields の回ごとに pick が分野を選び、内の繰り返し refute の中で look が、その分野と、内の前の回の check を読む（記録の形は検証 47）
 const NESTED =
   "name: w\nnodes:\n  - id: fields\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: pick\n          script: pick\n        - id: refute\n          depends_on: [pick]\n          loop_group:\n            max_iterations: 2\n            until_bash: 'true'\n            nodes:\n              - id: look\n                include: step-a\n                with: { input: \"field $pick.output prev $LOOP_PREV.check.output.why\" }\n              - id: check\n                script: check\n                depends_on: [look]\n";

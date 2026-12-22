@@ -1,19 +1,17 @@
-# ステップ「用事を持って探して読む」。用事の文だけを受け取り、リポジトリの入口から自分で探して読み、開いた順と、止まった所、推測や前から知っていた事で埋めた所、たどり着けなかった先、疑問、着想、読み飛ばした所を返す。
+# ステップ「用事を持って探して読む」。用事の文だけを受け取り、リポジトリの入口から自分で探して読み、開いたファイルと、文書の分からない所、書いていない事、前提の知識、たどり着けない先、答えの無い問い、触れていない使い方、要らない所を返す。
 # 読み終えた後に、同じ会話へ、ファイルを開き直さずに答える問い（要約、来る人の用事、書いていない事、要る知識）を 1 回出す（followup。決まりは開発ルールの「同じ AI への続きの問いは、ステップの中で、同じ会話に出す」）。
 #   読んだ物を覚えている同じ読み手に問わないと、何が伝わったかを見たことにならない。問いを読む前に見せると、答えを探しながら読み、初めて読む人の読み方でなくなる（移す元の手順）。
 #   開き直さない事は、指示の文だけで守る。followup は、run と道具をそろえる決まり（キャッシュ）があり、道具を外せない。
-#   問いは、読んだ文書についての問いとして書き、覚えている事を書き出させる言い方（頭に残っている物、思い出す）をしない。
-#   足した訳: 2026-12 に、その言い方の問いを @first-read（sonnet）に出した所で、1 回目の答えを書き直している途中を、API の安全判定が「考えの中身を引き出す頼み」として止め、このステップを取り込んだ実行が 2 回続けて落ちた（issue #245）。言い方を替えた後、読み役 2 人の続きの問いが通った（issue #245 を閉じる PR の本文）。止めたのが言い方か、1 回目の答えの書き直しかは、見分けていない。
-#   外す条件: 覚えている事を書き出させる言い方の問いが、@first-read のモデルで続けて通るようになったら、この決まりを外す。
+# 出力の欄の言い方は、部品 core/docs/first-read の言い方にそろえる（API の安全判定に止められる言い方があり、その決まりと訳は、その部品の末尾のコメントにある）。
 # 受け取るのは用事の文だけで、変更、ファイルの一覧、PR の本文を渡さない（用事を決めるステップの頭のコメント）。
 # 塞げる物と塞げない物:
 #   - 塞げる: web、issue、PR、コマンド（git log など）。読むツールだけを渡し、ツールの側で断つ。移す元の実測では、「調べるな」と言い渡しても、読み役は外の物を使った。外に答えがあると止まらず、申告にも出ないので、ツールで断つ。
 #   - 起きない: 対象のリポジトリの指示ファイル（CLAUDE.md、AGENTS.md）の自動の読み込み。読み込む設定の範囲を空にして動かす（検証 12、検証 33）。読み役が自分で開くのは、入口を探す読み方なので塞がない。
-#   - 塞げない: 読むツールで開ける `.git` の中（ブランチの名前、commit の文）と、リポジトリの外の絶対パス。拒むツールの指定（denied_tools）はステップの型に無い。移す元の実測では、ブランチの名前で目当てのファイルへ直行し、それを申告しなかった読み役がいた（12 人中 1 人）。ここで動かした読み役では、まだ起きていない。読み役がそれを手がかりにしたと報告から分かるときの読み方は、部品 core/docs/first-read-reports にある。起きた事実が出たら、型に拒む指定を足す。
+#   - 塞げない: 読むツールで開ける `.git` の中（ブランチの名前、commit の文）と、リポジトリの外の絶対パス。拒むツールの指定（denied_tools）はステップの型に無い。移す元の実測では、ブランチの名前で目当てのファイルへ直行し、それを申告しなかった読み役がいた（12 人中 1 人）。ここで動かした読み役では、まだ起きていない。開いた訳は聞かないので、手がかりにした事は、読み役が開いたファイルに挙げたときだけ分かる。読み役がそれを手がかりにしたと報告から分かるときの読み方は、部品 core/docs/first-read-reports にある。起きた事実が出たら、型に拒む指定を足す。
 #   - 塞げない: 読み終えた後の問い（followup）で、ファイルを開き直すこと。指示の文だけで頼む（上）。
-# 読み役の答えは、1 つの用事の 1 人分である。2 人目は、同じステップを別の用事で並べる。
+# 読み役の答えは、1 つの用事の 1 人分である。
 name: step-first-read
-description: One step in which a reader new to the repository takes an errand, finds and reads the documents from the repository's entry on its own, and reports where it stopped, what it filled in, and what it learned. Reads only.
+description: One step in which a reader new to the repository takes an errand, finds and reads the documents from the repository's entry on its own, and reports what the documents gave for the errand and where they fell short. Reads only.
 inputs:
   input: { description: "The errand, as told to the reader. Nothing else." }
 returns: followup
@@ -55,26 +53,31 @@ nodes:
         route:
           type: array
           minItems: 1
-          description: "Every file opened, in the order opened. The first is where the reader started."
+          description: "Every file opened, in the order opened, from the one the reader started at."
           items:
             type: object
             properties:
               path: { type: string, description: "Path of the file, relative to the repository root." }
-              why: { type: string, pattern: "^[^\\n]*$", description: "Why the reader opened it, or why it was a dead end, on one line." }
-            required: [path, why]
-        notes:
+              got: { type: string, pattern: "^[^\\n]*$", description: "What the file gave for the errand, or that it gave nothing, on one line." }
+            required: [path, got]
+        gaps:
           type: array
-          description: "One entry for each thing noted while reading. An empty array when nothing was noted."
+          description: "One entry for each thing to report about the documents. An empty array when there is none."
           items:
             type: object
             properties:
               kind:
                 type: string
-                enum: [stopped, guessed, known-before, unreachable, question, idea, skipped]
-                description: "stopped: could not go on; guessed: filled in what is not written; known-before: filled in with what the reader knew before; unreachable: could not get to what a text points to or what was looked for; question: a question that came up; idea: a thought that came up; skipped: read past without needing it."
-              path: { type: string, description: "Path of the file the reader was in, relative to the repository root. Omit for something looked for and not found anywhere." }
+                enum: [unclear, not-written, assumed, unreachable, unanswered, not-covered, not-needed]
+                description: "unclear: the text there does not settle what it means; not-written: the errand needs it and the document does not say it; assumed: the document uses it without explaining it; unreachable: a text points to it, or it was looked for, and it cannot be reached; unanswered: a question the errand leads to that the place does not answer; not-covered: a use or a case the document does not touch; not-needed: the errand does not need the place, or it repeats another."
+              path: { type: string, description: "Path of the file, relative to the repository root. Omit for something looked for and not found anywhere." }
               excerpt: { type: string, pattern: "^[^\\n]*$", description: "One line copied as is from the file, to find the place. Omit for something not found." }
-              what: { type: string, pattern: "^[^\\n]*$", description: "What happened there, on one line. For a question, also where it was answered, or that it was not." }
+              what:
+                {
+                  type: string,
+                  pattern: "^[^\\n]*$",
+                  description: "What the document says or does not say there, on one line. For unclear, also what would settle it; for not-written, also what filled it in; for unanswered, also where the answer is, or that it is nowhere.",
+                }
             required: [kind, what]
         closed:
           type: object
@@ -85,7 +88,7 @@ nodes:
             not_written: { type: array, items: { type: string, pattern: "^[^\\n]*$" }, description: "One line each." }
             needed: { type: array, items: { type: string, pattern: "^[^\\n]*$" }, description: "One line each." }
           required: [summary, errands, not_written, needed]
-      required: [errand, route, notes, closed]
+      required: [errand, route, gaps, closed]
 
   - id: followup
     depends_on: [run]

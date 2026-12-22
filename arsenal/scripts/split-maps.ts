@@ -5,12 +5,13 @@
 // 1 つの分野の地図ができなくても、ほかの分野で続ける（オーナーの判断、issue #207）。扱う分野が 1 つも残らなければ、訳を付けて失敗させる（地図の無いまま、こちらの断面と突き合わせない）。
 // 結果の並びの長さが作った分野の数と合わないときと、できた地図の分野が同じ位置の分野と違うときも、失敗させる（どの分野の結果かを決められない）。
 type Map = { field: string; path: string };
-type Failed = { archon_failed: true; error: string; status: "failed" | "cancelled" };
+// できなかった印の形と見分け方は、fan_out の結果を読むほかのスクリプトも、ここから引く。
+export type Failed = { archon_failed: true; error: string; status: "failed" | "cancelled" };
 export type Unmapped = { field: string; why: string };
 function fail(why: string): never {
   throw new Error(`split-maps: ${why}`);
 }
-const isFailed = (got: Map | Failed): got is Failed => typeof got === "object" && got !== null && "archon_failed" in got && got.archon_failed === true;
+export const isFailed = (got: unknown): got is Failed => typeof got === "object" && got !== null && "archon_failed" in got && got.archon_failed === true;
 export function split(fields: string[], build: string[], results: (Map | Failed)[]) {
   if (results.length !== build.length) fail(`${results.length} results came back for ${build.length} fields to map`);
   const built: Map[] = [];
