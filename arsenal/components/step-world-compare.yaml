@@ -51,7 +51,7 @@ nodes:
                 {
                   type: string,
                   enum: [same, differs, not_arising, none, elsewhere],
-                  description: "same: 同じ; differs: 違う; not_arising: 問題が生まれない (only for a line compared in the class of the line its problem arises from, never in its own class: the counterpart does not have that problem at all, and no work of the other line that stays under the counterpart's practice raises it; when it has the problem and solves it another way, differs); none: 比べる物が無い (the line has no means, the row found nothing, or, for a line compared in the class of the line its problem arises from, the row says nothing about it, or nothing about it for the work of the other line that stays under the counterpart's practice); elsewhere: 仕事が違う (the row's practice does a different job than the one the line's mechanism takes on).",
+                  description: "same: 同じ; differs: 違う; not_arising: 問題が生まれない (only for a line compared in the class of the line its problem arises from, never in its own class: the counterpart does not have that problem at all; when it has the problem and solves it another way, differs); none: 比べる物が無い (the line has no means, the row found nothing, or, for a line compared in the class of the line its problem arises from, the row says nothing about it); elsewhere: 仕事が違う (the row's practice does a different job than the one the line's mechanism takes on).",
                 }
               challenge:
                 type: string
