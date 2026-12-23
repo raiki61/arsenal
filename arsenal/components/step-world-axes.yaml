@@ -3,11 +3,11 @@
 # 足した訳: 1 回の頼みでは、軸がほぼ 1 つの仕組みの中に閉じた。PR #83 の差分にかけた 2 回で、軸 12 本と 9 本のうち、複数の仕組みにまたがった物は 2 本と 3 本で、違い 1 件だけの軸が 5 本ずつ残った（issue #127 を閉じる PR の本文）。
 # 外す条件: 1 回の頼みで、同じだけ仕組みをまたいで束ねられるようになったら、followup を外す。
 name: step-world-axes
-description: One step that groups the places where a change differs from the world along axes on the world's side, and decides for each axis whether the change's way of thinking needs what it lacks there or makes it fine to leave out. No tools.
+description: One step that groups the places where a change differs from the world along axes on the world's side, and decides for each axis whether what the change lacks there answers a cause it leaves in place or is needed by its way of thinking, or is fine to leave out. No tools.
 inputs:
   input:
     {
-      description: "The way of thinking the change chose (empty when none is written), the causes of the trouble the change leaves in place (empty when none is found), and the places where it differs from the world, each with its id, under a heading.",
+      description: "The way of thinking the change chose (empty when none is written), the causes the change leaves in place (needs of a part that the repository holds elsewhere but that do not reach it; empty when none is found), and the places where it differs from the world, each with its id, under a heading.",
     }
 returns: followup
 nodes:

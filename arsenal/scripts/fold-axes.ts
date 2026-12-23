@@ -10,7 +10,7 @@ const read = (name: string) => JSON.parse(process.env[name] || "null") ?? fail(`
 function fail(why: string): never {
   throw new Error(`fold-axes: ${why}`);
 }
-const causes: { cause: string; where: string }[] = read("INPUTS_CAUSES");
+const causes: { cause: string; needed_at: string; held_at: string }[] = read("INPUTS_CAUSES");
 const tally: { differs: { id: string }[] } = readRunFile(process.env.INPUTS_TALLIED || fail("INPUTS_TALLIED is not set."));
 const axes: Axis[] = read("INPUTS_AXES").axes;
 // 変更の方針は空でもよい値なので read を通さないが、渡されていないときは、空と読まずに失敗させる。空白だけの字は空と読む。

@@ -54,7 +54,7 @@ test("どの軸にも無い違い、2 回名指された違い、無い違いを
 });
 
 test("変更が手を付けていない原因は、どの軸も応えていなくても、そのまま返す", () => {
-  const causes = [{ cause: "the sender never learns the size limit", where: "sender.ts" }];
+  const causes = [{ cause: "the sender never learns the size limit", needed_at: "sender.ts", held_at: "limits.ts" }];
   const { out } = run([axis("a", "omittable", ["d1", "d2", "d3"])], "s", causes);
   expect(out.causes).toEqual(causes);
   expect(run([axis("a", "unjudged", ["d1", "d2", "d3"], "")], "", causes).out.causes).toEqual(causes);
