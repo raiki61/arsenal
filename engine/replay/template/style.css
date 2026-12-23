@@ -337,13 +337,17 @@ button.b:disabled {
   background: var(--bg);
   border-left: 1px solid var(--line);
 }
-#thead {
+/* 欄の上の帯: 右の欄の見出し（#thead）と、左の欄の図を広げるボタンの帯（#mapbar） */
+#thead,
+#mapbar {
   display: flex;
-  align-items: center;
-  gap: 10px;
   padding: 9px 14px;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
+}
+#thead {
+  align-items: center;
+  gap: 10px;
 }
 #tName {
   font-size: var(--text-heading);
@@ -1094,11 +1098,7 @@ footer {
   min-height: 0;
 }
 #mapbar {
-  display: flex;
   justify-content: flex-end;
-  padding: 9px 14px;
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
 }
 #stage {
   position: relative;
