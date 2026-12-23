@@ -10,6 +10,7 @@ outline__run:
     mechanisms: [{ mechanism: "Builds a retry queue.", premise: "Needed because the sender drops messages." }],
     none_reason: "",
     stance: "Delivery is made reliable in the sender, not in the transport.",
+    causes: [],
   }
 list-deps: { deps: [], notes: [] }
 mark-names:
