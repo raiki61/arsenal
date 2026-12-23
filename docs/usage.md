@@ -67,6 +67,32 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 - `~/.local/bin/archon` は、それを使う写しが残っていなければ消してよい。プラグインの写しは、`grep -lF .local/bin ~/.claude/plugins/cache/raiki61/arsenal/*/engine/launch/install-archon.ts` が何も出さなければ残っていない（上と同じく、ほかの設定フォルダと clone は手で見る）。arsenal のほかに `archon` を直に打つ使い方があれば、残す。
 - 消し過ぎても壊れない。要る版が無ければ、起動が `launch: version-mismatch` で止まって入れる 1 行を出すので、それを打てば戻る。
 
+### 終わった実行の記録を片付ける
+
+Archon は、実行ごとの記録（成果物、ログ、AI から流れてきた文）を `~/.arsenal/archon-home/` に残す。よく使うと、1 日に 1 GB ほど増える（2026-12-23 に測った）。残す日数は、終わってから 7 日にする（訳は[方式設計書の 6.1](design.md#61-バージョンの固定)）。片付けは自動では動かないので、手で打つ。
+
+1. 初めに 1 回だけ、`~/.arsenal/archon-home/config.yaml` に次を足す。日数は、ここにしか書けない。書かないと、Archon の既定の 14 日になる。
+
+   ```yaml
+   retention:
+     days: 7
+   ```
+
+2. 消える実行の数と大きさを見る。何も消さない。
+
+   ```sh
+   bun <arsenal>/engine/launch/arsenal.ts workflow cleanup --retention
+   ```
+
+3. 消す。消した記録は戻せず、その実行の再生の書き出しと再開もできなくなる。
+
+   ```sh
+   bun <arsenal>/engine/launch/arsenal.ts workflow cleanup --retention --yes
+   ```
+
+- 実行の行（状態と結果）は残る。実行中と待ちの実行の記録は、消えない。
+- `archon.db`（Archon のデータベース）は、この片付けでは小さくならず、動かすほど増える。消えるのは、AI の返事と考えの文だけで、大半を占めるツールの出力は残る。
+
 ## 会話を使わずに動かす
 
 端末から起動スクリプトを直に打つ（`archon` は直には打たない）。`<arsenal>` は arsenal の場所である（「[必要なもの](#必要なもの)」の Archon）。初めて使う前に 1 回だけ、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）を入れる。会話の AI がこれを打ったことがあれば、済んでいる（どの写しの起動スクリプトも、同じ Archon のホーム〔`~/.arsenal/archon-home/`〕を使う）。
@@ -111,7 +137,7 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > ~/.arsenal/replays/replay.tm
 
 - ワークフローを動かした会話からは、「さっきの実行の再生を見せて」と頼めばよい。`~/.arsenal/replays/` に書き出して、場所を返す。
 - HTML には、AI に渡した文、AI の発言、ツールの呼び出しの引数などが、切らずに入る。ホームのパスは `~` に縮めるが、ほかの字はそのまま入るので、人に渡すときは相手を選ぶ。
-- Archon の記録は、実行が終わってから既定で 14 日で消え、その後は作れない。書き出した HTML は消えない。
+- 記録を片付けた実行（「[終わった実行の記録を片付ける](#終わった実行の記録を片付ける)」）の再生は、作れない。書き出した HTML は消えない。
 - 何を読み、どこで止まるかは `engine/replay/` の各ファイルの頭に、再生できない実行は [方式設計書の「決めていない事項」](design.md#決めていない事項)にある。
 
 ## 失敗した実行を再開する
