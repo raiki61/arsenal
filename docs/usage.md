@@ -104,6 +104,8 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 終わった実行（会話から動かした物も）を、流れの図の上で再生する 1 枚の HTML にする。プラグインで入れただけでも動く。実行 ID は、起動の出力にある。
 
+git のリポジトリの中で、次を打つ（実行の対象のリポジトリでなくてもよい）。
+
 ```sh
 mkdir -p ~/.arsenal/replays
 bun <arsenal>/engine/replay/replay.ts <実行 ID> > ~/.arsenal/replays/replay.tmp && mv ~/.arsenal/replays/replay.tmp ~/.arsenal/replays/<実行 ID>.html

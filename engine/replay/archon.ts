@@ -1,7 +1,8 @@
 // 実行の再生の、Archon の出力を読む所。Archon の版が変わって、読む物の形が変わったら、直すのはここだけにする（方式設計書の「実行の再生」と、docs/replacing.md の版を上げる手順）。
-// 読む物は 2 つ: 実行の要約（archon workflow get <run-id> --json --verbose。ノードごとの出力の全文と、切れたかの印。繰り返しに入った実行は、回ごとのノードの出力も）と、
+// 読む物は 3 つ: 実行の要約（archon workflow get <run-id> --json --verbose。ノードごとの出力の全文と、切れたかの印。繰り返しに入った実行は、回ごとのノードの出力も）と、
 // 実行の記録（archon workflow logs <run-id>。JSON の行。ノードの始まりと終わり、AI の発言、ツール、サブエージェント）。
-// どちらも、ここ（readRun、readRows とその中の readEvent）で 1 回だけ読み、読む欄の形を確かめた型（Run、Row）にする。形が違えば、Archon の出力が変わったとして止める（開発ルールの参考資料 8）。
+// 実行の一覧（archon workflow runs --json。親の要約に ID が出ない子の実行を引く。無ければ止める条件は readSubRuns）。
+// どれも、ここ（readRun、readRows とその中の readEvent、readSubRuns）で 1 回だけ読み、読む欄の形を確かめた型（Run、Row）にする。形が違えば、Archon の出力が変わったとして止める（開発ルールの参考資料 8）。
 // 行の種類の名前と、型の欄の名前は、固定した版の Archon の物のまま（繰り返しの道の groupId だけは group にし、繰り返しの中のノードの名前は readRows でそろえる）。Archon が名前を替えたら、ここで今の名前に読み替え、出来事の並びを組む所（timeline.ts）は直さない。
 // 止めるときは、英語の文で Stop を投げる（再生を使う人の画面に出る）。
 // 入れた日: 2026-12-10（2026-12-11 に timeline.ts から分けた）
@@ -64,17 +65,23 @@ const json = (text: string, what: string): unknown => {
   if (x === undefined) throw changed(`${what} is not JSON`);
   return x;
 };
-// workflow get <run-id> --json --verbose
-export function readRun(text: string): Run {
+// workflow get <run-id> --json --verbose。id は、短い ID で頼まれても、省かれていない実行の ID（一覧の parent_run_id と比べる）
+export function readRun(text: string): Run & { id: string } {
   const x = json(text, "workflow get");
-  if (!isObj(x) || typeof x.workflow_name !== "string" || !among(STATUSES, x.status) || !Array.isArray(x.nodes)) throw changed("workflow get has no workflow_name, known status or nodes");
+  if (!isObj(x) || typeof x.id !== "string" || typeof x.workflow_name !== "string" || !among(STATUSES, x.status) || !Array.isArray(x.nodes))
+    throw changed("workflow get has no id, workflow_name, known status or nodes");
   const nodes = x.nodes.map((n): RunNode => ({ ...readNode(n, "nodeId", "outputTruncated", "a node of workflow get"), ...readChildren(n) }));
   const inputs = isObj(x.metadata) && isObj(x.metadata.inputs) ? x.metadata.inputs : undefined;
-  return { workflow_name: x.workflow_name, status: x.status, ...(inputs === undefined ? {} : { inputs }), nodes, rounds: readRounds(x.loop_rounds) };
+  return { id: x.id, workflow_name: x.workflow_name, status: x.status, ...(inputs === undefined ? {} : { inputs }), nodes, rounds: readRounds(x.loop_rounds) };
 }
 // workflow runs --json（実行の一覧）のうち、親の実行 parent から workflow を呼んだ子の実行の ID（始まった順）。fan_out の無い workflow: の段の子の実行は、親の要約に ID が無く、
 // 子の行の parent_run_id で引く（Archon の文書 reference/workflow-language.md の「Cost roll-up」: the parent_run_id on the child row makes the run tree visible in archon workflow runs。欄の形は、issue #222 を閉じる PR の本文の実行で確かめた）。
-export function readSubRuns(text: string, parent: string, workflow: string): string[] {
+// 段が動いたのに子の実行が一覧に無ければ、「飛ばした」と見せずに止める（黙って誤った再生を出した。issue #254）: 一覧が件数の上限（LISTED）まで埋まっていて漏れたかもしれないとき、段が済んでいるとき、
+// 親に、いまの定義のどの段も呼ばないワークフロー（called に無い名前）の子があるとき（呼ぶ先の名前が実行の後で変わった）。
+// どれでもなければ、始まったが済まなかった段で、子の実行を作る前に終わった（Archon は、子の実行を作る前に断る事がある）。
+// 件数の上限は、記録が残る間（replay.ts の頭）の分が入る数にする。2026-12-23 に、1 台の全部のプロジェクトの 17 日分が 1,651 件だった。
+export const LISTED = 5000;
+export function readSubRuns(text: string, parent: { id: string; rows: Row[] }, frame: { id: string; workflow: string }, called: string[]): string[] {
   const x = json(text, "workflow runs");
   if (!isObj(x) || !Array.isArray(x.runs)) throw changed("workflow runs has no runs");
   const rows = x.runs.map((r) => {
@@ -88,10 +95,17 @@ export function readSubRuns(text: string, parent: string, workflow: string): str
       throw changed("a run of workflow runs has no id, workflow_name or started_at, or a parent_run_id that is not text");
     return { id: r.id, workflow: r.workflow_name, started: r.started_at, parent: r.parent_run_id };
   });
-  return rows
-    .filter((r) => r.parent === parent && r.workflow === workflow)
+  const own = rows.filter((r) => r.parent === parent.id);
+  const children = own
+    .filter((r) => r.workflow === frame.workflow)
     .sort((a, b) => a.started.localeCompare(b.started))
     .map((r) => r.id);
+  const did = (type: Row["type"]) => parent.rows.some((row) => row.step === frame.id && row.type === type);
+  if (children.length > 0 || !(did("node_start") || did("node_complete"))) return children;
+  const missing = `node ${frame.id} of run ${parent.id} ran, but Archon lists no child run of ${frame.workflow} for it`;
+  if (rows.length >= LISTED) throw new Stop(`${missing}; the listing is full (${LISTED} runs), so the child run may be older than the runs listed`);
+  if (did("node_complete") || own.some((r) => !called.includes(r.workflow))) throw new Stop(`${missing}; the workflow that the node calls probably changed after the run`);
+  return children;
 }
 // ノード 1 つの名前と出力。欄の名前は、実行の要約の nodes（nodeId、outputTruncated）と、回ごとのノード（node_id、output_truncated）で違う。what は、止める文に出す、どこの物か
 function readNode(n: unknown, id: string, truncated: string, what: string): RunNode {
