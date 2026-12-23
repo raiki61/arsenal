@@ -104,13 +104,14 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 終わった実行（会話から動かした物も）を、流れの図の上で再生する 1 枚の HTML にする。プラグインで入れただけでも動く。実行 ID は、起動の出力にある。
 
+git のリポジトリの中で、次を打つ（実行の対象のリポジトリでなくてもよい）。
+
 ```sh
 mkdir -p ~/.arsenal/replays
 bun <arsenal>/engine/replay/replay.ts <実行 ID> > ~/.arsenal/replays/replay.tmp && mv ~/.arsenal/replays/replay.tmp ~/.arsenal/replays/<実行 ID>.html
 ```
 
 - ワークフローを動かした会話からは、「さっきの実行の再生を見せて」と頼めばよい。`~/.arsenal/replays/` に書き出して、場所を返す。
-- 打つ場所は、git のリポジトリの中なら、実行の対象のリポジトリでなくてもよい（Archon の実行の一覧は、git のリポジトリの外では、理由を出して失敗する）。
 - HTML には、AI に渡した文、AI の発言、ツールの呼び出しの引数などが、切らずに入る。ホームのパスは `~` に縮めるが、ほかの字はそのまま入るので、人に渡すときは相手を選ぶ。
 - Archon の記録は、実行が終わってから既定で 14 日で消え、その後は作れない。書き出した HTML は消えない。
 - 何を読み、どこで止まるかは `engine/replay/` の各ファイルの頭に、再生できない実行は [方式設計書の「決めていない事項」](design.md#決めていない事項)にある。

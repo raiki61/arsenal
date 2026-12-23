@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { Stop } from "../common/stop";
 import type { Figure } from "../figure/figure";
 import { load } from "../figure/load";
-import { type Row, type Run, readRows, readRun, readSubRuns } from "./archon";
+import { LISTED, readRows, readRun, readSubRuns } from "./archon";
 import { page } from "./page";
 import { type Calls, timeline } from "./timeline";
 
@@ -30,42 +30,46 @@ const archon = (...args: string[]) => {
   return child.stdout.toString();
 };
 try {
-  const read = (id: string) => ({ id, run: readRun(archon("workflow", "get", id, "--json", "--verbose")), rows: readRows(archon("workflow", "logs", id)) });
-  const { run, rows } = read(process.argv[2]);
+  const read = (id: string) => {
+    const run = readRun(archon("workflow", "get", id, "--json", "--verbose"));
+    return { id: run.id, run, rows: readRows(archon("workflow", "logs", id)) };
+  };
+  const top = read(process.argv[2]);
+  const { run, rows } = top;
   // 図は、今の定義から組み、位置は組んだ位置の控えから引く（配置の道具の無い、プラグインで入れた環境でも動く）。記録は、図の箱に並べる（扱えない実行は、ここで、その訳を言って止まる）
   const figure = load(repo, run.workflow_name);
   // 実行の一覧は、fan_out の無い呼び出しがあるときだけ、1 度だけ聞く。打った場所のプロジェクトに限らず、全部の実行を聞く（--all。対象のリポジトリの外で打つと、子の実行が見つからなかった。issue #254）。
-  // 件数の上限は、記録が残る 14 日の分が入る数にする（2026-12-23 に、1 台の全部のプロジェクトの 17 日分が 1,651 件だった。1,000 件では 9 日分しか入らない）。漏れたら、readSubRuns が止める
   let listing: string | undefined;
-  const listed = () => (listing ??= archon("workflow", "runs", "--json", "--all", "--limit", "5000"));
-  // 実行 1 つ（id。ワークフロー name）が、ほかのワークフローを呼んだ枠の、子の実行。項目が空だったか、まだ動いていない段は、子の実行が無い（fanOutOutcome は、項目が空なら書かれない。Archon の文書 reference/workflow-language.md）。
+  const listed = () => (listing ??= archon("workflow", "runs", "--json", "--all", "--limit", String(LISTED)));
+  // 実行 1 つ（ran。ワークフロー name）が、ほかのワークフローを呼んだ枠の、子の実行。項目が空だったか、まだ動いていない段は、子の実行が無い（fanOutOutcome は、項目が空なら書かれない。Archon の文書 reference/workflow-language.md）。
   // fan_out の付いた枠は、呼んだ実行の要約の fanOutOutcome から引く。fan_out の無い枠は、実行の一覧の parent_run_id から引く（readSubRuns）。一覧からは、どの段が呼んだかが分からないので、
-  // 同じワークフローを fan_out の無い 2 つ以上の段で呼ぶ実行は、結べずに止める。飛ばした段には、子の実行が無い（動いたのに見つからなければ、readSubRuns が止める）。
+  // 同じワークフローを fan_out の無い 2 つ以上の段で呼ぶ実行は、結べずに止める。飛ばした段には、子の実行が無い。
   // 子の実行がさらに呼んだ枠（枠の id が、呼んだ枠の id と / で始まる）は、枠の id を子から見た物にして、子の実行ごとに同じ事を繰り返す
-  const callsOf = (name: string, id: string, run: Run, rows: Row[], frames: Figure["frames"]): Calls => {
+  const callsOf = (name: string, ran: ReturnType<typeof read>, frames: Figure["frames"]): Calls => {
     const calls: Calls = new Map();
+    const called = frames.flatMap((frame) => (frame.kind === "workflow" && !frame.id.includes("/") ? [frame.workflow] : []));
     const plain = frames.filter((frame) => frame.kind === "workflow" && frame.each === undefined && !frame.id.includes("/"));
     for (const frame of frames) {
       if (frame.kind !== "workflow" || frame.id.includes("/")) continue;
       const inner = frames.filter((other) => other.id.startsWith(`${frame.id}/`)).map((other) => ({ ...other, id: other.id.slice(frame.id.length + 1) }));
-      let children = run.nodes.find((node) => node.nodeId === frame.id)?.children ?? [];
+      let children = ran.run.nodes.find((node) => node.nodeId === frame.id)?.children ?? [];
       if (frame.each === undefined) {
         if (plain.filter((other) => other.kind === "workflow" && other.workflow === frame.workflow).length > 1)
           throw new Stop(`${name}: more than one node calls ${frame.workflow} without fan_out; the replay cannot tell their child runs apart`);
-        children = readSubRuns(listed(), id, rows, frame.id, frame.workflow);
+        children = readSubRuns(listed(), ran, frame, called);
         if (children.length > 1) throw new Stop(`${name}: node ${frame.id} has ${children.length} child runs of ${frame.workflow}; the replay cannot tell which one the node ran`);
       }
       calls.set(
         frame.id,
         children.map((child) => {
           const got = read(child);
-          return { ...got, calls: callsOf(frame.workflow, child, got.run, got.rows, inner) };
+          return { ...got, calls: callsOf(frame.workflow, got, inner) };
         }),
       );
     }
     return calls;
   };
-  const calls = callsOf(run.workflow_name, process.argv[2], run, rows, figure.frames);
+  const calls = callsOf(run.workflow_name, top, figure.frames);
   process.stdout.write(await page(figure, timeline(figure, run, rows, calls)));
 } catch (error) {
   // 止める所で投げた物（Stop）は、その文だけを出す。ほかの失敗（コードの誤り）は、どこで起きたかが要るので、スタックも出す。Stop が包んだ元（cause）があれば、続けて出す
