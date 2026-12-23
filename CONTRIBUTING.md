@@ -34,14 +34,14 @@ PR を出す前に、次を手元で通す（決まりと訳は、[開発ルー�
 
    - 失敗したら、表示された理由と直し方に従って直す。整形の違いだけなら、`bun run --cwd dev fix` で直る（Markdown の表も対象）。
 
-2. ワークフローとステップの配線を、フィクスチャで確かめる（Archon が要る。入れ方は、[使い方の手引きの「Archon」](docs/usage.md#archon)。AI は呼ばない）。
+2. ワークフローとステップの配線を、フィクスチャで確かめる（Archon〔ワークフロー実行ツール〕が要る。入れ方は、[使い方の手引きの「Archon」](docs/usage.md#archon)。AI は呼ばない）。
 
    ```sh
    bun run --cwd dev workflow-test
    ```
 
    - 落ちたら、`✘` の行の下に、どの例のどの確かめが落ちたかが出る。
-   - `resolved-text-contains` なら、ノードに届いた文に、例が期待する字が無い。落ちた画面には、期待した字だけが出て、届いた字は出ない。原因と、届く字の形は、[組み立ての仕様の 6 章](docs/specs/prompt-assembly.md#6-テスト項目)にある。
+   - `resolved-text-contains` なら、ノード（ワークフローの中の 1 つの仕事）に届いた文に、例が期待する字が無い。落ちた画面（`workflow-test` の出力）には、期待した字だけが出て、届いた字は出ない。原因と、届く字の形は、[組み立ての仕様の 6 章](docs/specs/prompt-assembly.md#6-テスト項目)にある。
    - `failed to load` なら、無いステップ、スクリプト、`returns:` の id を指している。
 
 3. テストを直したときは、そのファイルだけを実行する。テストの全部（`bun run --cwd dev test`）は、手元では実行しない（CI が実行する）。
@@ -50,7 +50,7 @@ PR を出す前に、次を手元で通す（決まりと訳は、[開発ルー�
    bun test <ファイル>
    ```
 
-   ワークフローを足すか直したときは、`bun test engine/replay/template/state.test.ts` も実行する（実行の再生が、そのワークフローの図の線を引き当てられるかを見る）。落ちたら、ワークフローの YAML でなく `engine/` の不具合なので、issue に書く。
+   ワークフローを足すか直したときは、`bun test engine/replay/template/state.test.ts` も実行する。[実行の再生](docs/terms.md)（終わった実行を流れの図の上で再生する 1 枚の HTML）が、そのワークフローの図で、出力を渡すステップから受け取るステップへの線を見つけられるかを確かめる。落ちたら、書いたワークフローの YAML の誤りではなく `engine/` の側の不具合なので、自分で直さず [issue](https://github.com/raiki61/arsenal/issues) に書く。
 
 4. 部品（`arsenal/prompts/`）を足すか直したときは、ワークフロー `read-alone` を、足すか直した部品にかける。返った指摘の扱いは、[開発ルール](docs/rules.md)の冒頭にある。
    1. リポジトリの根で、次を打つ（git が知っている物だけを拾うので、足した部品は先に `git add` する）。
@@ -60,7 +60,7 @@ PR を出す前に、次を手元で通す（決まりと訳は、[開発ルー�
         --input paths="$(git diff --name-only --diff-filter=AMR "$(git merge-base origin/main HEAD)" -- arsenal/prompts | tr '\n' ' ')"
       ```
 
-   2. 終わりを待ち、結果を取る（打ち方は、[使い方の手引きの「会話を使わずに動かす」](docs/usage.md#会話を使わずに動かす)の 2 と 3）。
+   2. `read-alone` の実行の終わりを待ち、その結果を取る（打ち方は、[使い方の手引きの「会話を使わずに動かす」](docs/usage.md#会話を使わずに動かす)の 2 と 3）。
 
 ## リポジトリの設定を変える
 
