@@ -48,13 +48,14 @@ test("変更の方針が無いのに決めた軸、変更の方針があるの�
 });
 
 // 作り物の題材: 注文の履歴を 1 つの通知に詰めて送り（1）、上限を超えたら古い注文から切り（2）、切った数を記録する（3）。
+const challengeOf = (id: string) => `Choose the way of ${id} unless the receiver cannot join the messages.`;
 const differ = (id: string, n: number, verdict: string, arises_from: number) => ({
   id,
   n,
   mechanism: `mechanism ${n}`,
   verdict,
   arises_from,
-  challenge: `Choose the way of ${id} unless the receiver cannot join the messages.`,
+  challenge: challengeOf(id),
 });
 const orders = write({
   differs: [
@@ -66,7 +67,7 @@ const orders = write({
     { id: "d6", n: 0, mechanism: "", challenge: "c" },
   ],
 });
-const by = (...ids: string[]) => ids.map((id) => ({ id, challenge: `Choose the way of ${id} unless the receiver cannot join the messages.` }));
+const by = (...ids: string[]) => ids.map((id) => ({ id, challenge: challengeOf(id) }));
 
 test("相手の側では問題が生まれない違いが欠けている軸に入ると、要らなくなる仕組みを、条件の文を字のまま、別の欠けている軸の同じ仕組みの違いと一緒に付ける", () => {
   const { out } = run([axis("a", "lacking", ["d1", "d2", "d3", "d6"]), axis("b", "lacking", ["d4", "d5"])], "s", [], orders);

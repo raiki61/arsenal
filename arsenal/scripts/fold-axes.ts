@@ -31,16 +31,19 @@ const judged = axes.map((a) => ({ a, problem: misfit(a) }));
 const misjudged = judged.filter((j) => j.problem !== "").map(({ a, problem }) => ({ ...a, problem }));
 const fit = (verdict: Axis["verdict"]) => judged.filter((j) => j.problem === "" && j.a.verdict === verdict).map((j) => j.a);
 const lacking = fit("lacking");
+const inLacking = new Set(lacking.flatMap((o) => o.differs));
 const removes = (a: Axis) => {
   const gone = tally.differs.filter((d) => d.verdict === "not_arising" && a.differs.includes(d.id));
-  const others = tally.differs.filter((d) => !a.differs.includes(d.id) && lacking.some((o) => o.differs.includes(d.id)));
-  return [...new Map(gone.map((d) => [d.n, d])).values()].map(({ n, mechanism, arises_from }) => ({
-    n,
-    mechanism,
-    because_of: arises_from,
-    by: gone.filter((d) => d.n === n).map(({ id, challenge }) => ({ id, challenge })),
-    moot: others.filter((d) => d.n === n).map((d) => d.id),
-  }));
+  return [...Map.groupBy(gone, (d) => d.n)].map(([n, group]) => {
+    const { mechanism, arises_from } = group[0] as Differ;
+    return {
+      n,
+      mechanism,
+      because_of: arises_from,
+      by: group.map(({ id, challenge }) => ({ id, challenge })),
+      moot: tally.differs.filter((d) => d.n === n && inLacking.has(d.id) && !a.differs.includes(d.id)).map((d) => d.id),
+    };
+  });
 };
 const known = new Set(tally.differs.map((d) => d.id));
 const named = axes.flatMap((a) => a.differs);
