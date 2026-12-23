@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { build } from "../figure/figure";
 import { type Origin, type Row, type Run, readEvent, readRows, readRun } from "./archon";
+import { Player } from "./template/player";
+import { deliveries } from "./template/state";
 import { type Timeline, timeline } from "./timeline";
 
 let repo: string;
@@ -561,6 +563,42 @@ test("fan_out で呼んだワークフロー: 子の実行が 1 つも無けれ�
   const tl = timeline(figure, parent, callingRows(2), new Map([["map", []]]));
   expect(tl.steps.find((step) => step.id === "map/look")).toMatchObject({ state: "skipped", from: 2000 });
   expect(() => timeline(figure, parent, callingRows(2))).toThrow("w: node map calls another workflow whose child runs the replay was not given");
+});
+
+// 記録から、札と届いた数の決め方（template/state.ts の deliveries）まで通して見る。子の実行 2 つが並んで動き、それぞれの中の繰り返しが 2 回ずつ回る（issue #253）
+test("呼んだワークフローの中の繰り返しの出力は、子の実行ごとに、その最後の回の物だけが、同じ子の実行の後のステップへ渡る", async () => {
+  put("arsenal/weapons/w.yaml", CALLING);
+  put(
+    "arsenal/weapons/child.yaml",
+    "name: child\ninputs: { item: {} }\nnodes:\n  - id: again\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: check\n          script: check\n  - id: model\n    script: model\n    depends_on: [again]\n",
+  );
+  const loop = (n: number) => [{ group: "again", iteration: n }];
+  // 子の実行 1 つ。繰り返しの 2 回の出力の時刻（秒）を渡す
+  const child = (id: string, times: [number, number]) => ({
+    id,
+    run: {
+      workflow_name: "child",
+      status: "completed",
+      inputs: { item: id },
+      nodes: [],
+      rounds: [1, 2].map((n) => ({ path: loop(n), nodes: [{ nodeId: "again.check", output: { text: `${id}-${n}` } }] })),
+    } satisfies Run,
+    rows: lines([{ type: "workflow_start", ts: at(1) }, ...times.map((s, i): Line => ({ type: "exec_output", ts: at(s), step: "again.check", loop: loop(i + 1) }))]),
+  });
+  const parent: Run = { workflow_name: "w", status: "running", inputs: {}, nodes: [], rounds: [] };
+  const tl = timeline(await build(repo, "w"), parent, callingRows(8), new Map([["map", [child("c1", [2, 4]), child("c2", [3, 5])]]]));
+  const player = new Player(tl.steps, tl.total);
+  const [check, model] = ["map/again/check", "map/model"].map((id) => player.find(id));
+  if (!check || !model) throw new Error("the figure has no such steps");
+  expect(player.receivers(check)).toEqual([model]);
+  const sent = deliveries(check, model);
+  expect(sent).toMatchObject([
+    { t: 4000, text: "c1-2", rounds: [1, 2] },
+    { t: 5000, text: "c2-2", rounds: [2, 2] },
+  ]);
+  // 再生で出る出来事と同じ物なので、札が出る
+  const { arrived } = player.seek(player.paced.VT, true);
+  expect(sent.every((it) => arrived.some((a) => a.it === it))).toBe(true);
 });
 
 // w が middle を呼び、middle が child を項目ごとに呼ぶ。w から見ると、child は枠の中の枠（mid/map）になる

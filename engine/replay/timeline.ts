@@ -78,13 +78,13 @@ const QUIET = 15000; // AI のステップで、記録がこれより長く無�
 const CHANGED_AFTER = "the definition changed after the run";
 // 図の箱 1 つの、いまの出来事と状態。状態が替わったら、step を替える。iteration は、繰り返しの中の箱の、いま並べている回の道の鍵（keyOf）
 type Slot = { step: Step; iteration?: string };
-// 記録のノード 1 つの持ち主: 属する図の箱と、そのノードと、箱の済みと出力を決めるノード（exit）。loop は、繰り返しの中のノードの、いちばん内の繰り返しの記録の名前（外から順の id を . でつなぐ）
 // 回の道。繰り返しの外は空
 type Path = Loop[];
 // 回の道の、繰り返しの記録の名前（外の枠の id から順に . でつないだ物。例: 呼んだワークフローの枠 map の中の繰り返し refute は map.refute）と、回まで含めた鍵と、ページに出す名札（外の枠は回も付ける: map 2 / refute）
 const keyOf = (path: Path) => path.map((l) => `${l.group} ${l.iteration}`).join("/");
 const label = (path: Path) => [...path.slice(0, -1).map((l) => `${l.group} ${l.iteration}`), path.at(-1)?.group ?? ""].join(" / ");
 const roundsOf = (path: Path | undefined): { rounds?: Rounds } => (path === undefined ? {} : { rounds: path.map((l) => l.iteration) });
+// 記録のノード 1 つの持ち主: 属する図の箱と、そのノードと、箱の済みと出力を決めるノード（exit）。loop は、繰り返しの中のノードの、いちばん内の繰り返しの記録の名前（外から順の id を . でつなぐ）
 type Owner = { slot: Slot; node: Work["nodes"][number]; exit: string; loop?: string };
 // ノードの出力を、1 度だけ読んだ形。text は全文、value は JSON として読んだ値（読めなければ undefined）、truncated は記録の側で切れた印
 type Output = NonNullable<RunNode["output"]> & { value: unknown };

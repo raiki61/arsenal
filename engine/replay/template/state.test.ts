@@ -5,7 +5,7 @@ import { workflowNames } from "../../figure/figure";
 import { load } from "../../figure/load";
 import { type Calls, type Item, type Step, timeline } from "../timeline";
 import { Player } from "./player";
-import { arrived, carry, clockOf, followed, followState, handed, lineOf, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
+import { arrived, carry, clockOf, deliveries, followed, followState, lineOf, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
 
 const base: Pick<Step, "deps" | "kind" | "items"> = { deps: [], kind: "exec", items: [] };
 
@@ -99,18 +99,16 @@ test.each([
     3000,
   );
   const [a, b] = player.steps as [Played, Played];
-  expect(handed(a, b)[0]?.t).toBe(out);
+  expect(deliveries(a, b)[0]?.t).toBe(out);
   expect([arrived(b, 1500, player.byId), arrived(b, 2000, player.byId)]).toEqual([out <= 1500 ? 1 : 0, 1]);
 });
 
 test("繰り返しの中の箱は回ごとに渡すが、繰り返しの外へは最後の回の物が渡る", () => {
   const player = new Player(
     [
-      { ...base, id: "in", state: "waiting" },
       {
         ...base,
         id: "g/a",
-        deps: ["in"],
         loop: "g",
         state: "done",
         from: 0,
@@ -125,9 +123,9 @@ test("繰り返しの中の箱は回ごとに渡すが、繰り返しの外へ�
     ],
     3000,
   );
-  const [, a, b, after] = player.steps as [Played, Played, Played, Played];
+  const [a, b, after] = player.steps as [Played, Played, Played];
   expect([arrived(b, 1500, player.byId), arrived(after, 1500, player.byId), arrived(after, 3000, player.byId)]).toEqual([1, 0, 1]);
-  expect([b, after].map((to) => handed(a, to).map((it) => it.t))).toEqual([[1000, 3000], [3000]]);
+  expect([b, after].map((to) => deliveries(a, to).map((it) => it.t))).toEqual([[1000, 3000], [3000]]);
 });
 
 // 枠の中の枠: 外の枠 g の 2 回のそれぞれで、内の枠 g/h が 2 回ずつ回る。g/h/a の結果は、g の回ごとに、その回での最後の物だけが g/b へ渡る
@@ -160,7 +158,7 @@ test("枠の中の枠から外の枠の中へは、外の回ごとに、その�
     [1, 1, 0],
     [1, 1, 1],
   ]);
-  expect(to.map((n) => handed(a, n).map((it) => it.t))).toEqual([[1000, 2000, 3000, 4000], [2000, 4000], [4000]]);
+  expect(to.map((n) => deliveries(a, n).map((it) => it.t))).toEqual([[1000, 2000, 3000, 4000], [2000, 4000], [4000]]);
 });
 
 test("外の枠の回が並んで動いて出力の時刻が混ざっても、回ごとの最後の物が渡る", () => {
@@ -170,7 +168,7 @@ test("外の枠の回が並んで動いて出力の時刻が混ざっても、�
     [3000, [1, 2]],
     [4000, [2, 2]],
   ]);
-  expect(to.map((n) => handed(a, n).map((it) => it.t))).toEqual([[1000, 2000, 3000, 4000], [3000, 4000], [4000]]);
+  expect(to.map((n) => deliveries(a, n).map((it) => it.t))).toEqual([[1000, 2000, 3000, 4000], [3000, 4000], [4000]]);
 });
 
 test("枠の中の枠へ渡す物は、外の枠を出ないので回ごとに渡り、枠と名前の頭が同じだけの箱へ渡す物は、枠を出る", () => {
@@ -178,7 +176,7 @@ test("枠の中の枠へ渡す物は、外の枠を出ないので回ごとに�
   const items: Item[] = [1, 2].map((n) => ({ t: n * 1000, k: "out", text: "x", rounds: [n] }));
   const { steps } = new Player([{ ...step("map/more", "map"), items }, step("map/refute/pick", "map/refute"), step("mapped")], 2000);
   const [more, pick, mapped] = steps as [Played, Played, Played];
-  expect([pick, mapped].map((to) => handed(more, to).map((it) => it.t))).toEqual([[1000, 2000], [2000]]);
+  expect([pick, mapped].map((to) => deliveries(more, to).map((it) => it.t))).toEqual([[1000, 2000], [2000]]);
 });
 
 // 枠（繰り返しか、呼んだワークフロー）が重なるワークフローで、図に無い線を探して再生が止まった（issue #250）。例を手で並べずに全部のワークフローを見るので、枠を足したときも、ここで見つかる
