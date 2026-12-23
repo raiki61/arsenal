@@ -1,13 +1,15 @@
-# ステップ「違いを軸で束ねる」。変更と世の中の違いを、世の中の側の軸で束ね、変更の方針と、変更が手を付けていない原因に照らして、軸ごとに、欠けているか省いてよいかを決める。
+# ステップ「違いを軸で束ねる」。変更と世の中の違いを、世の中の側の軸で束ね、リポジトリにすでに在る物を探し、変更の方針と、変更が手を付けていない原因に照らして、軸ごとに、欠けているか省いてよいかを決める。読むだけで、ファイルは書き換えない。
+# リポジトリを読ませる訳: 読めない形では、変更の外にすでに在って、変更にも効いている物を、欠けていると書いた（issue #269）。読む人は、在る物をもう一度作りに行くか、結果を 1 つずつ探し直すことになる。探す段を別に作らないのは、把握と、それを使う作業を 1 つのステップに置くため（方式設計書の「ステップの分け方と、機能を足すときの条件」）で、「在るが届いていない」を決めるには、変更の方針と原因も要る。
+#   確かめていない事: 変更の方針を知って探すので、方針に都合よく探しうる。実物でそうなったら、探す段を分ける。
 # 軸を出し切った後に、同じ会話へ、1 段上から束ね直す続きの問いを 1 回出す（followup。決まりは開発ルールの「同じ AI への続きの問いは、ステップの中で、同じ会話に出す」）。2 回目の答えが 1 回目に代わる全体で、ステップはそれだけを返す。
 # 足した訳: 1 回の頼みでは、軸がほぼ 1 つの仕組みの中に閉じた。PR #83 の差分にかけた 2 回で、軸 12 本と 9 本のうち、複数の仕組みにまたがった物は 2 本と 3 本で、違い 1 件だけの軸が 5 本ずつ残った（issue #127 を閉じる PR の本文）。
 # 外す条件: 1 回の頼みで、同じだけ仕組みをまたいで束ねられるようになったら、followup を外す。
 name: step-world-axes
-description: One step that groups the places where a change differs from the world along axes on the world's side, and decides for each axis whether what the change lacks there answers a cause it leaves in place or is needed by its way of thinking, or is fine to leave out. No tools.
+description: One step that groups the places where a change differs from the world along axes on the world's side, and decides for each axis whether what the change lacks there answers a cause it leaves in place or is needed by its way of thinking, or is fine to leave out, after searching the repository for what already exists and reaches the change. Reads only.
 inputs:
   input:
     {
-      description: "The way of thinking the change chose (empty when none is written), the causes the change leaves in place (needs of a part that the repository holds elsewhere but that do not reach it; empty when none is found), and the places where it differs from the world, each with its id, under a heading.",
+      description: "The way of thinking the change chose (empty when none is written), the causes the change leaves in place (needs of a part that the repository holds elsewhere but that do not reach it; empty when none is found), the path of a file holding the change as a unified diff, and the places where it differs from the world, each with its id, under a heading.",
     }
 returns: followup
 nodes:
@@ -16,7 +18,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/weigher]
-      prompt: [core/compare/axes, flows/step-world-axes]
+      prompt: [core/compare/axes, core/review/absence-claims, flows/step-world-axes]
       followup: [core/compare/upper-axes, flows/step-world-axes-followup]
       input: ""
     output_format:
@@ -29,8 +31,8 @@ nodes:
     context: fresh
     # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@weigh"
-    # 渡された文だけで決めるので、ツールを渡さない。
-    allowed_tools: []
+    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の「実行時の設定」）。
+    allowed_tools: [Read, Grep, Glob]
     # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |
@@ -38,7 +40,7 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 違いは番号で指させる。どの違いもちょうど 1 つの軸に入ったかは、数えずに済む形で、後ろのスクリプトが確かめる（開発ルールの「合否は、AI の外にある基準で判定する」）。文の欄は 1 行に縛る（開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」）。
+    # 違いは番号で指させる。どの違いもちょうど 1 つの軸に入ったかは、数えずに済む形で、後ろのスクリプトが確かめる（開発ルールの「合否は、AI の外にある基準で判定する」）。在った場所（places）も、行番号を書かせず、写しをスクリプトが字で照合する。探した範囲（searched）は照合しない。文の欄は 1 行に縛る（開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」）。
     # 形は followup と同じ 1 つにする（&axed。違うと followup が run の会話をキャッシュから読めない。検証 29）。
     output_format: &axed
       type: object
@@ -55,13 +57,26 @@ nodes:
               verdict:
                 type: string
                 enum: [lacking, omittable, unjudged]
-                description: "lacking: 欠けている (the way of thinking needs what the world side has and the change lacks it, or it answers a cause the change leaves in place); omittable: 省いてよい (it answers no cause left in place, and the way of thinking makes it fine to leave out or the axis does not bear on it); unjudged: 決めない (only when no way of thinking is given)."
+                description: "lacking: 欠けている (the way of thinking needs what the world side has and it does not reach where it is needed, or it answers a cause the change leaves in place); omittable: 省いてよい (the repository already has it outside the change and it reaches where it is needed; or it answers no cause left in place, and the way of thinking makes it fine to leave out or the axis does not bear on it); unjudged: 決めない (only when no way of thinking is given)."
               why:
                 type: string
                 pattern: "^[^\\n]*$"
-                description: "For lacking, what is needed and missing and which part of the way of thinking needs it or which cause it answers; for omittable, which part of the way of thinking makes it fine, or why the axis does not bear on it; for unjudged, empty. One English sentence."
+                description: "For lacking, what is needed and missing and which part of the way of thinking needs it or which cause it answers; for omittable, where the repository has it and how it reaches where it is needed, or which part of the way of thinking makes it fine, or why the axis does not bear on it; for unjudged, empty. One English sentence."
               differs: { type: array, description: "The ids of the differences in this axis.", items: { type: string } }
-            required: [axis, change_side, world_side, verdict, why, differs]
+              places:
+                type: array
+                description: "Where the repository, outside the change, already has what the world side has, or something that does the same job, whether or not it reaches where it is needed. When it reaches, also the place that receives it, which may be a line of the change. Empty when nothing was found or no way of thinking is given."
+                items:
+                  type: object
+                  properties:
+                    file: { type: string, pattern: "^[^\\n]*$", description: "The path of the file, relative to the repository root." }
+                    quote: { type: string, pattern: "^[^\\n]*$", description: "One line of the file, or a part of it, copied letter for letter, without its line number." }
+                  required: [file, quote]
+              searched:
+                type: array
+                description: "The folders and files looked in and the words searched for, one each. Empty when no way of thinking is given."
+                items: { type: string, pattern: "^[^\\n]*$" }
+            required: [axis, change_side, world_side, verdict, why, differs, places, searched]
       required: [axes]
 
   - id: followup
@@ -69,7 +84,7 @@ nodes:
     # run の会話を分岐して続ける（Archon の文書 reference/workflow-language.md の「Continuing a node's own session」）。問いの文のほかは run と同じ値にする（検査 step-has-the-shape が見る。訳は検証 29）。
     context: { resume: run }
     model: "@weigh"
-    allowed_tools: []
+    allowed_tools: [Read, Grep, Glob]
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.followup

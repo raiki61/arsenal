@@ -15,7 +15,8 @@ const KIND = { uses_product: "feature", assembles_parts: "parts", builds_own: "p
 function fail(why: string): never {
   throw new Error(`check-ours: ${why}`);
 }
-const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+// 写しを字で照合する前に、空白を詰める。写しを照合するほかのスクリプトも使う。
+export const squash = (text: string) => text.replace(/\s+/g, " ").trim();
 export function check(ours: Ours, passages: { where: string; text: string }[]) {
   const rows = new Set(ours.rows.map((r) => r.id));
   if (rows.size < ours.rows.length || new Set(ours.items.map((i) => i.id)).size < ours.items.length) fail("two rows or two items have the same id.");

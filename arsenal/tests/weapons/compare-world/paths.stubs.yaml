@@ -1,5 +1,6 @@
 # パスを指定すると、変更を集める段は動かず（差し替えを置かないので、動くと、試しの作業ツリーにベースブランチが無く失敗する）、後へ渡す変更を決める段が書いた差分が、仕組みを書き出す段に届き、後の段を通って完了する。
 # 後へ渡す変更を決める段は、実際に動かす。Archon が $INPUTS.paths と if_skipped を解いて渡し、試しの作業ツリーにある展開した物（.archon/workflows/arsenal/ の下）から差分を書くことを見る。
+# 在った場所の照合も、実際に動かす。中と外の 1 つずつを挙げ、照合できない場所があっても終わりまで進み、結果の形に合うことを見る。
 # 差分の中身は、スクリプトのテストが確かめる。ほかの差し替えと実際に動かす物は、compared の例と同じ。
 pick-purpose: { path: /work/purpose.md }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -67,8 +68,23 @@ compare__run:
 axes__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
 axes__run:
   axes:
-    - { axis: "Who redelivers: the sender or the transport", change_side: "the sender", world_side: "the transport", verdict: lacking, why: "stub why", differs: [d1] }
-axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1] }] }
+    - { axis: "Who redelivers: the sender or the transport", change_side: "the sender", world_side: "the transport", verdict: lacking, why: "stub why", differs: [d1], places: [], searched: [] }
+axes__followup:
+  {
+    axes:
+      [
+        {
+          axis: "stub upper axis",
+          change_side: "stub",
+          world_side: "stub",
+          verdict: lacking,
+          why: "stub why",
+          differs: [d1],
+          places: [{ file: ".archon/workflows/arsenal/archon-plugin.json", quote: "{" }, { file: "../outside.json", quote: "{" }],
+          searched: ["stub"],
+        },
+      ],
+  }
 fixture:
   inputs: { paths: ".archon/workflows/arsenal/compare-world .archon/workflows/arsenal/archon-plugin.json" }
   reached:
@@ -96,6 +112,7 @@ fixture:
       tally,
       axes__run,
       axes__followup,
+      places,
       fold,
     ]
   resolved-text-contains:

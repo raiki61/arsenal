@@ -87,8 +87,13 @@
 #   - 変更の方針は、outline が、違いを見る前に、目的の文書と変更に書かれた理由だけから書く。書かれた理由から書いたかは、部品の文で頼むだけで、スクリプトは確かめない（確かめられるのは、空かどうかだけ）。理由が無ければ空で、軸は決めずに返る（推測した変更の方針に照らすと、作者が選んでいない考えで欠けを省いてよいとしうる。設計の考え方の 3）。作者の返事は、目的の文書に入れて渡す（入力は足さない。開発ルールの「実際に困った事実があるときだけ足す」）。
 #   - 変更の方針に照らすだけでは、方針の元にある見立ての誤りを指す違いほど、省いてよいになる。そのため、仕組みを書き出す段が、困りごとの原因のうち変更が手を付けていない物（causes）を、差分の外のコードまで辿って挙げ、axes は、それに応える違いを省かない（issue #251）。
 #     困った事実: 例の変更に 2 回かけ、2 回とも、今の作りを問う違いが「前提にしている」という訳で省かれた。1 回は、原因に当たる世の中の項目が、変更の仕組みと対応が付いた物として差から消え、違いにも出なかった。束ね方の決まりだけを直しても、消えた物は出ないので、原因は、軸に入ったかによらず、fold がそのまま結果に出す。
-#     書き出す段に足し、段を分けなかった訳: 対象のコードを読むのは、すでにこの段だけで、同じ変更の同じ理解を使う（開発ルールの「ステップを分ける理由は 5 つに限る」）。比べる段（compare）には渡さない（変更の方針を渡さないのと同じ訳）。外へ出る段にも渡さない。
+#     書き出す段に足し、段を分けなかった訳: 変更とその周りのコードを読み終えているのは、この段で、同じ変更の同じ理解を使う（開発ルールの「ステップを分ける理由は 5 つに限る」）。比べる段（compare）には渡さない（変更の方針を渡さないのと同じ訳）。外へ出る段にも渡さない。
 #     確かめていない事: 原因の在り処の字が実物にあるかと、原因に応える軸が省いてよいに入っていないかは、スクリプトで照合していない（結果を読む人に、description で伝える）。
+#   - 欠けているかを決める前に、axes がリポジトリを読み、すでに在る物を探す（issue #269。オーナーの判断）。困った事実と、探す段を分けない訳は、ステップ step-world-axes の頭にある。
+#     在って届いている物は、決めの値を足さず、省いてよい（omittable）に入れる。読む人がする事（何も足さない）が同じためで、見分けは訳と在った場所でつく。
+#     在った場所は、スクリプト（check-places）が字で照合し、行番号と、変更が足した行かを付ける。照合できなくても、決めは直さず、状態を付けて返す。探した範囲は AI の申告のままである（どちらも、結果を読む人に description で伝える）。
+#     照合を fold の中に置かない訳: fold は渡された値だけで決まり、作業ツリーを読まない。照合は作業ツリーのファイルを開く。
+#     照合を外す条件: 照合できない場所が、動かしても出てこないと分かったら外す。
 #   - 欠けている軸に、その選びを採ると要らなくなる変更の仕組み（removes）を付ける（issue #267。オーナーの判断）。困った事実: 比べる段は、ある仕組みの問題が相手の側では生まれないと書いていたのに、軸の訳には出ず、読む人が、その仕組みごと要らなくなる事に自分で気づくしかなかった。
 #     比べる段が判定の値（not_arising）で答え、fold が組む。束ねる役には書かせない（答えは比べる段にもう在り、もう一度書かせると、書き落としと書きすぎが増えうる）。別の仕組みから生まれる問題の行（level が origin）という印だけでは決めない（相手も同じ問題を持ち、解き方だけが違う事がある）。
 #     拾えない物: 言い直しで、別の仕組みから生まれる問題とされなかった仕組み。外す条件: 束ねる役の訳だけで、要らなくなる仕組みがいつも読めるようになったら外す。
@@ -115,7 +120,8 @@ description: >-
   causes: what a part behind the trouble needs, that another place in the repository holds, and that an AI read in the code, beyond the diff too, as still not reaching that part. Check these first, since the change may be aimed at the wrong spot: open needed_at and held_at, because no script checked them, and whether it produced the trouble is not known. An empty list means only that none of this kind was found.
   lacking: the axes that answer such a cause, then those where the way of thinking needs what the change lacks.
   Each carries removes: the mechanisms of the change that choosing the world side may make unneeded, since the problem they answer does not arise there. Give each with the condition in its challenge (by): when that condition holds, the mechanism stays needed. moot names the differences about the same mechanism in other lacking axes, which need no answer if it goes. An empty removes means only that no such mechanism was found.
-  omittable: the axes that are fine to leave out, folded, with the reason; no script checks them against causes, so compare the two when causes is not empty.
+  Each axis, here and in omittable, carries places: where an AI found, in the repository outside the change, what the world side has, and searched: where and for what it looked, by its own account. A script looked up each quote: matched gives the line numbers (by_change: those the change itself added), unmatched gives why, and the verdict is left as it was, so open an unmatched place yourself. A match does not prove that the thing reaches the change.
+  omittable: the axes that are fine to leave out, because the repository already has it and it reaches the change, or because the way of thinking does not need it, folded, with the reason; no script checks them against causes, so compare the two when causes is not empty.
   misjudged and unbundled: the axes and differences that did not fit the checks. An empty lacking is clean only when causes, misjudged, unbundled and tally.unmapped are empty too.
   tally: every place where the change differs from the world (tally.differs, whose ids the axes use: which mechanism, against what, the world's practice, a challenge to the change, and the sources),
   the pairs left out as a different job, the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons.
@@ -621,8 +627,9 @@ nodes:
   - id: axes
     # 違いを比べた段と分ける訳: 比べる役に変更の方針を見せないため（開発ルールの「ステップを分ける理由は 5 つに限る」の 5）。見せると、手段を変更の方針に合わせて好意的に読み替えうる。比べる段の続きの問い（開発ルールの「同じ AI への続きの問いは、ステップの中で、同じ会話に出す」）は入力を足せないので、変更の方針を渡すには、別の会話に分けるしかない。
     # 変更の方針は、仕組みを書き出す段が、違いを見る前に、書かれた理由だけから書いた物を渡す。違いを見た後に書かせると、違いを省いてよいと言うための変更の方針になりうるため。
+    # 変更（差分のパス）を渡す訳: 作業ツリーには変更も入っているので、変更が足した物を、前から在った物と取り違えないため。違いは、AI のノードへの入力でも、パスでなく字で渡す（開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」と違える）。どの違いもちょうど 1 つの軸に入れるので、全部を読み落とさずに渡す要があるため。
     include: step-world-axes
-    depends_on: [outline, tally]
+    depends_on: [pick-change, outline, tally]
     with:
       input: |
         ## 変更の方針
@@ -631,15 +638,26 @@ nodes:
         ## 変更が手を付けていない原因
         $outline.output.causes
 
+        ## 変更
+        $pick-change.output
+
         ## 違い
         $tally.output.differs
+
+  - id: places
+    # 軸ごとの、リポジトリに在った場所を、作業ツリーのファイルに当てて照合する。
+    script: check-places
+    runtime: bun
+    depends_on: [pick-change, axes]
+    with: { axes: $axes.output, diff_path: $pick-change.output.diff_path }
+    output_format: { type: object, properties: { path: { type: string, description: "Absolute path of the JSON file that holds the axes, each place with how it was matched." } }, required: [path] }
 
   - id: fold
     # 軸を、違いの番号と変更の方針に当てて確かめ、欠けている軸を先頭に並べる（開発ルールの「合否は、AI の外にある基準で判定する」）。
     script: fold-axes
     runtime: bun
-    depends_on: [outline, tally, axes]
-    with: { tallied: $tally.output.path, axes: $axes.output, stance: $outline.output.stance, causes: $outline.output.causes }
+    depends_on: [outline, tally, places]
+    with: { tallied: $tally.output.path, axes: $places.output.path, stance: $outline.output.stance, causes: $outline.output.causes }
     output_format:
       type: object
       properties:
@@ -667,6 +685,20 @@ nodes:
               verdict: { type: string, enum: [lacking, omittable, unjudged] }
               why: { type: string }
               differs: { type: array, description: "The ids of the differences (tally.differs) in this axis.", items: { type: string } }
+              places: &places
+                type: array
+                description: "Where an AI found, in the repository outside the change, what the world side has or something that does the same job, and, when it reaches where it is needed, the place that receives it. A script looked up each quote in the file; it did not check that the thing reaches."
+                items:
+                  type: object
+                  properties:
+                    file: { type: string }
+                    quote: { type: string }
+                    state: { type: string, enum: [matched, unmatched], description: "matched when the quote is on a line of the file, spaces aside. The verdict is not changed when it is unmatched." }
+                    lines: { type: array, description: "Every line number that holds the quote.", items: { type: integer } }
+                    by_change: { type: array, description: "Those of lines that the change itself added.", items: { type: integer } }
+                    why: { type: string, description: "Why the place is unmatched; empty when matched." }
+                  required: [file, quote, state, lines, by_change, why]
+              searched: &searched { type: array, description: "Where the AI says it looked and the words it says it searched for. No script checked it.", items: { type: string } }
               removes:
                 type: array
                 description: "On every lacking axis, and on no other: the mechanisms of the change that choosing the world side may make unneeded, because the problem they answer does not arise there. When the condition in a challenge of by holds, the mechanism stays needed. Empty when none was found."
@@ -682,12 +714,17 @@ nodes:
                       items: { type: object, properties: { id: { type: string }, challenge: { type: string } }, required: [id, challenge] }
                     moot: { type: array, description: "The ids of the differences about the same mechanism in other lacking axes; they need no answer if the mechanism goes.", items: { type: string } }
                   required: [n, mechanism, because_of, by, moot]
-            required: [axis, change_side, world_side, verdict, why, differs]
+            required: [axis, change_side, world_side, verdict, why, differs, places, searched]
         unjudged: { type: array, description: "The axes left unjudged because no way of thinking is written.", items: *axis }
         omittable:
           type: array
-          description: "The axes judged to answer no cause left in place and to be fine to leave out under the way of thinking, folded to the reason and the ids. No script checks them against causes."
-          items: { type: object, properties: { axis: { type: string }, why: { type: string }, differs: { type: array, items: { type: string } } }, required: [axis, why, differs] }
+          description: "The axes judged to be fine to leave out, because the repository already has it and it reaches the change, or because it answers no cause left in place and the way of thinking does not need it, folded to the reason, the ids and where the repository already has it. No script checks them against causes."
+          items:
+            {
+              type: object,
+              properties: { axis: { type: string }, why: { type: string }, differs: { type: array, items: { type: string } }, places: *places, searched: *searched },
+              required: [axis, why, differs, places, searched],
+            }
         misjudged:
           type: array
           description: "Axes whose verdict does not fit the way of thinking or that lack a reason, with the problem; in no other list."
@@ -700,8 +737,10 @@ nodes:
               verdict: { type: string, enum: [lacking, omittable, unjudged] }
               why: { type: string }
               differs: { type: array, items: { type: string } }
+              places: *places
+              searched: *searched
               problem: { type: string }
-            required: [axis, change_side, world_side, verdict, why, differs, problem]
+            required: [axis, change_side, world_side, verdict, why, differs, places, searched, problem]
         unbundled:
           {
             type: array,

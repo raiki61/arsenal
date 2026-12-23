@@ -5,26 +5,36 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const tally = { differs: [{ id: "d1" }, { id: "d2" }, { id: "d3" }], same: 1 };
-const axis = (name: string, verdict: string, differs: string[], why = `why ${name}`) => ({ axis: name, change_side: "c", world_side: "w", verdict, why, differs });
-// まとめは、それを書く tally-world.ts が返すのと同じく、ファイルのパスで渡す。
+const places = [{ file: "src/a.ts", quote: "q", state: "unmatched", lines: [], by_change: [], why: "not a file" }];
+const axis = (name: string, verdict: string, differs: string[], why = `why ${name}`) => ({
+  axis: name,
+  change_side: "c",
+  world_side: "w",
+  verdict,
+  why,
+  differs,
+  places,
+  searched: [`words of ${name}`],
+});
+// まとめと軸は、それを書く tally-world.ts と check-places.ts が返すのと同じく、ファイルのパスで渡す。
 const write = (value: object) => {
-  const path = join(mkdtempSync(join(tmpdir(), "fold-axes-")), "tally.json");
+  const path = join(mkdtempSync(join(tmpdir(), "fold-axes-")), "value.json");
   writeFileSync(path, JSON.stringify(value));
   return path;
 };
 const plain = write(tally);
 function run(axes: object[], stance?: string, causes: object[] = [], tallied = plain) {
-  const env: Record<string, string> = { PATH: process.env.PATH ?? "", INPUTS_TALLIED: tallied, INPUTS_AXES: JSON.stringify({ axes }), INPUTS_CAUSES: JSON.stringify(causes) };
+  const env: Record<string, string> = { PATH: process.env.PATH ?? "", INPUTS_TALLIED: tallied, INPUTS_AXES: write({ axes }), INPUTS_CAUSES: JSON.stringify(causes) };
   if (stance !== undefined) env.INPUTS_STANCE = stance;
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "fold-axes.ts")], { env });
   return { code: child.exitCode, out: child.exitCode === 0 ? JSON.parse(child.stdout.toString()) : null, stderr: child.stderr.toString() };
 }
 
-test("欠けている軸を先頭に、省いてよい軸を訳と番号だけに畳んで返し、まとめをそのまま添える", () => {
+test("欠けている軸を先頭に、省いてよい軸を畳んで返し、どちらにも在った場所と探した範囲を残し、まとめをそのまま添える", () => {
   const { out } = run([axis("a", "omittable", ["d1"]), axis("b", "lacking", ["d2", "d3"])], "s");
   expect(Object.keys(out)).toEqual(["stance", "causes", "lacking", "unjudged", "omittable", "misjudged", "unbundled", "tally"]);
   expect(out.lacking).toEqual([{ ...axis("b", "lacking", ["d2", "d3"]), removes: [] }]);
-  expect(out.omittable).toEqual([{ axis: "a", why: "why a", differs: ["d1"] }]);
+  expect(out.omittable).toEqual([{ axis: "a", why: "why a", differs: ["d1"], places, searched: ["words of a"] }]);
   expect([out.stance, out.unjudged, out.misjudged, out.unbundled]).toEqual(["s", [], [], []]);
   expect(out.tally).toEqual(tally);
 });
@@ -80,7 +90,7 @@ test("相手の側では問題が生まれない違いが欠けている軸に�
 test("要らなくなる仕組みは、省いてよい軸と決めない軸には付けず、省いてよい軸の違いを moot に入れない", () => {
   const { out } = run([axis("a", "lacking", ["d1", "d2"]), axis("b", "omittable", ["d3", "d4", "d5", "d6"])], "s", [], orders);
   expect(out.lacking[0].removes).toEqual([{ n: 2, mechanism: "mechanism 2", because_of: 1, by: by("d2"), moot: [] }]);
-  expect(Object.keys(out.omittable[0])).toEqual(["axis", "why", "differs"]);
+  expect(Object.keys(out.omittable[0])).toEqual(["axis", "why", "differs", "places", "searched"]);
   const all = axis("a", "unjudged", ["d1", "d2", "d3", "d4", "d5", "d6"], "");
   expect(run([all], "", [], orders).out.unjudged).toEqual([all]);
 });

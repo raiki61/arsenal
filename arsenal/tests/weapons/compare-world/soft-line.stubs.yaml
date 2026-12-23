@@ -1,7 +1,8 @@
 # 2 人目の読み手が、言い直しが手段を前提にしていると答えても、その行は軽い問題だけの行として、印を付けて比べまで進み、完了する。印の中身は、スクリプトのテストが確かめる。
 # AI のノード、差分を集める所、目的の文書を決める所、依存と名前を拾う所（作業ツリーと git を読む）、抜き書きの取り直し（網に出る）を差し替え、後へ渡す変更を決める所（集めた変更をそのまま渡す）、言い直しの確かめ、種類へのまとめ、行の組み、結果のまとめは実際に動かす。
 # 繰り返しは 1 回で抜ける（Archon の workflow test は until_bash を動かさない）。回をまたぐ受け継ぎは、スクリプトのテストが確かめる。
-collect: { diff_path: /artifacts/collect/change.diff }
+# 差分は、試しの作業ツリーに在るファイルなら何でもよい（在った場所を照合する段が、実際に開く。差分の頭の行が無いので、変更が足した行は無いと読む）。
+collect: { diff_path: .archon/workflows/arsenal/archon-plugin.json }
 pick-purpose: { path: /work/purpose.md }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 outline__run:
@@ -66,8 +67,8 @@ compare__run:
   items:
     - { class: c1, row: R1, n: 1, verdict: differs, challenge: "The request does retries in the sender; the broker owns redelivery. Choose the broker unless no broker is used.", why: "stub why" }
 axes__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
-axes__run: { axes: [{ axis: "stub axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1] }] }
-axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1] }] }
+axes__run: { axes: [{ axis: "stub axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1], places: [], searched: [] }] }
+axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1], places: [], searched: [] }] }
 fixture:
   expect: completed
   reached:
@@ -96,6 +97,7 @@ fixture:
       tally,
       axes__run,
       axes__followup,
+      places,
       fold,
     ]
 exec-code: true

@@ -1,6 +1,6 @@
 # 組み立てのコードを実際に動かし、部品の文が AI のノードのプロンプトに届く。見出しの確かめは、このステップにだけ並ぶ部品（flows/step-world-axes）で代表させる（ほかのステップと並びを取り違えても通らないため）。続きの問いは、そのステップにだけ並ぶ flows/step-world-axes-followup の見出しで確かめる。AI のノードだけを差し替える。
-run: { axes: [{ axis: "stub axis", change_side: "stub change side", world_side: "stub world side", verdict: lacking, why: "stub why", differs: [d1] }] }
-followup: { axes: [{ axis: "stub upper axis", change_side: "stub change side", world_side: "stub world side", verdict: lacking, why: "stub why", differs: [d1] }] }
+run: { axes: [{ axis: "stub axis", change_side: "stub change side", world_side: "stub world side", verdict: lacking, why: "stub why", differs: [d1], places: [], searched: [] }] }
+followup: { axes: [{ axis: "stub upper axis", change_side: "stub change side", world_side: "stub world side", verdict: lacking, why: "stub why", differs: [d1], places: [], searched: [] }] }
 fixture:
   expect: completed
   reached: [assemble, run, followup]

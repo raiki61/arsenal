@@ -36,6 +36,26 @@ export function changedPaths(text: string): Set<string> {
   }
   return paths;
 }
+// 差分の字から、変更が足した行の番号（変更の後のファイルでの番号）を、ファイルのパスごとに読む。頭の行と中身の行の見分け方は、changedPaths と同じである。
+export function addedLines(text: string): Map<string, Set<number>> {
+  const added = new Map<string, Set<number>>();
+  let lines = new Set<number>();
+  let next = 0; // 次の行の番号。0 なら、頭の行を読んでいる
+  for (const line of text.split("\n")) {
+    const hunk = /^@@ -\S+ \+(\d+)/.exec(line);
+    if (line.startsWith("diff --git ")) next = 0;
+    else if (hunk) next = Number(hunk[1]);
+    else if (next === 0) {
+      const file = /^\+\+\+ b\/(.+?)\t?$/.exec(line)?.[1];
+      if (file !== undefined) {
+        lines = new Set();
+        added.set(file, lines);
+      }
+    } else if (line.startsWith("+")) lines.add(next++);
+    else if (line.startsWith(" ")) next++;
+  }
+  return added;
+}
 // 差分のファイルのパスを、出力の形で書く。process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
 export const outputChange = (diff_path: string) => process.stdout.write(JSON.stringify({ diff_path }));
 // 差分を書いて、そのパスを出力する。about は、どんな差分かを読む側に言う文で、共通の 1 行目の後に入る。
