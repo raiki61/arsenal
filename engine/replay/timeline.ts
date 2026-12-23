@@ -24,7 +24,7 @@
 import { isObj, parse } from "../common/json";
 import { Stop } from "../common/stop";
 import { type Chunk, type Figure, type Work, workflowFile } from "../figure/figure";
-import { RETURNS } from "../figure/stage";
+import { inside, RETURNS } from "../figure/stage";
 import { type Event, type Loop, nameOf, type Row, type Run, type RunNode } from "./archon";
 import { claude } from "./claude";
 
@@ -225,9 +225,9 @@ function refuse(figure: Figure, workflow: string, calls: Calls) {
     if (what !== undefined) throw new Stop(`${workflow}: node ${frame.id} ${what}; replaying a run with such a node is not supported yet`);
   }
 }
-// 繰り返しと、それを囲む繰り返し（内から外へ）。枠の id は / で（入れ子なら <外の id>/<内の id>）、記録に出る名前は . でつなぐ
-function outward(loop: string, by: "/" | "." = "/"): string[] {
-  const parts = loop.split(by);
+// 箱か枠の id と、それを囲む枠の id（内から外へ）。枠の id は / で（入れ子なら <外の id>/<内の id>）、記録に出る名前は . でつなぐ
+function outward(id: string, by: "/" | "." = "/"): string[] {
+  const parts = id.split(by);
   return parts.map((_, i) => parts.slice(0, parts.length - i).join(by));
 }
 // 繰り返しの枠の id の、記録に出る名前
@@ -239,9 +239,9 @@ function slotsOf(figure: Figure, workflow: string, calls: Calls): { slots: Slot[
   const slots: Slot[] = [];
   const owner = new Map<string, Owner>();
   const loops = new Map(figure.frames.map((frame): [string, Slot[]] => [recorded(frame.id), []]));
-  // ワークフローのノードの箱（入口と返す物の札は、work を持たない）と、その繰り返し
-  const within = new Map(figure.boxes.flatMap((box): [string, string | undefined][] => (box.work === undefined ? [] : [[box.id, box.work.loop]])));
-  const deps = depsOf(figure, within);
+  // ワークフローのノードの箱（入口と返す物の札は、work を持たない）
+  const works = new Set(figure.boxes.flatMap((box) => (box.work === undefined ? [] : [box.id])));
+  const deps = depsOf(figure, works);
   for (const box of figure.boxes) {
     if (box.work === undefined) continue;
     const { exit, nodes, loop } = box.work;
@@ -263,13 +263,13 @@ function stepOf(figure: Figure, id: string, deps: string[], nodes: Work["nodes"]
 
 // 箱ごとの依存: ほかの箱から入る線の元（入口の札からの線は除く）。図は、枠の外との線を枠に引くことがある（中の段は外の段を depends_on に書けない）ので、枠の中の箱と枠を、どの段でも同じく、その枠の子として見る:
 // 枠から出る線は、枠の子のうち、ほかの子への線の元にならない物から出た物とし（子が枠なら、その中へ同じ事を繰り返す）、枠に入る線は、枠の子のうち、線の入らない物に入る物とする（内の枠から外の枠へ、線の入る所まで）。
-// within は、ワークフローのノードの箱ごとの、その枠の id（枠の外の箱は undefined）
-function depsOf(figure: Figure, within: Map<string, string | undefined>): (box: string) => string[] {
-  const parent = (id: string) => (id.includes("/") ? id.slice(0, id.lastIndexOf("/")) : undefined);
-  const nodes = [...within.keys(), ...figure.frames.map((frame) => frame.id)];
+// works は、ワークフローのノードの箱の id
+function depsOf(figure: Figure, works: Set<string>): (box: string) => string[] {
+  const parent = (id: string) => outward(id)[1];
+  const nodes = [...works, ...figure.frames.map((frame) => frame.id)];
   // 子 id から、同じ枠のほかの子へ線が出るか（呼んだワークフローの枠からの線は、枠の中の箱から出る）
-  const leaves = (id: string) => figure.edges.some((edge) => (edge.from === id || edge.from.startsWith(`${id}/`)) && parent(edge.to) === parent(id));
-  const ends = (from: string): string[] => (within.has(from) ? [from] : nodes.filter((id) => parent(id) === from && !leaves(id)).flatMap(ends));
+  const leaves = (id: string) => figure.edges.some((edge) => (edge.from === id || inside(edge.from, id)) && parent(edge.to) === parent(id));
+  const ends = (from: string): string[] => (works.has(from) ? [from] : nodes.filter((id) => parent(id) === from && !leaves(id)).flatMap(ends));
   const sources = (id: string): string[] => {
     const into = figure.edges.filter((edge) => edge.to === id);
     const frame = parent(id);

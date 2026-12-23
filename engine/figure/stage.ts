@@ -50,6 +50,8 @@ export type Face =
 // 位置は、図の本体の左上を原点にした値。id は、ワークフローのノードの id を、それを囲む枠（呼んだワークフローか繰り返し）の id と / でつないだ物。入口の札と返す物の札の id は、START と RETURNS。
 export const START = "(start)";
 export const RETURNS = "(returns)";
+// 箱か枠の id が、枠 frame の中か。id は、外の枠から順に / でつないだ物（例: map/refute/pick は、枠 map と、その中の枠 map/refute の中）
+export const inside = (id: string, frame: string) => id.startsWith(`${frame}/`);
 // 枠の中身。呼んだワークフローの枠（workflow は、呼んだワークフローの名前）か、繰り返しの枠（loop は、見出しの下に出す YAML の値の行）。
 export type Framed = { kind: "workflow"; workflow: string; each?: string; gate?: string[] } | { kind: "loop"; loop: string[] }; // each: fan_out の items（その並びの 1 つごとに、呼んだワークフローが 1 回ずつ動く）。gate: 呼ぶ段が動くかを決めるキーの行（key: value）
 export type Frame = { id: string; x: number; y: number; w: number; h: number } & Framed;

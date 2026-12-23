@@ -1,8 +1,7 @@
 // 再生のページの、時刻とステップの状態の計算（state.ts）と、線の引き当て（リポジトリの全部のワークフローの流れの図で見る）のテスト。画面は、ブラウザを動かす道具を入れていないので見ない（page.test.ts と同じ訳）。
 import { expect, test } from "bun:test";
-import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { ARSENAL, NAME, PLACE } from "../../expand/expand";
+import { workflowNames } from "../../figure/figure";
 import { load } from "../../figure/load";
 import { type Calls, type Item, type Step, timeline } from "../timeline";
 import { Player } from "./player";
@@ -140,8 +139,7 @@ test("枠の中の枠へ渡す物は、外の枠を出ないので回ごとに�
 
 // 枠（繰り返しか、呼んだワークフロー）が重なるワークフローで、図に無い線を探して再生が止まった（issue #250）。例を手で並べずに全部のワークフローを見るので、枠を足したときも、ここで見つかる
 const root = join(import.meta.dir, "../../..");
-const workflows = readdirSync(join(root, ARSENAL, PLACE.workflow)).flatMap((file) => file.match(NAME)?.[1] ?? []);
-test.each(workflows)("%s の、ステップから、その出力を受け取るステップへの組は、どれも図の線を通る", (name) => {
+test.each(workflowNames(root))("%s の、ステップから、その出力を受け取るステップへの組は、どれも図の線を通る", (name) => {
   const figure = load(root, name);
   // まだ何も動いていない実行の記録で、図のステップの全部を並べる
   const calls: Calls = new Map(figure.frames.map((frame) => [frame.id, []]));

@@ -2,7 +2,7 @@
 // 再生は時刻に比例させず、出来事ごとに進める。記録の無い間は縮め、発言の所では字数に応じて止まる。縮めた時刻を V、実行の時刻を T と呼ぶ。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
-import type { Edge, Stage } from "../../figure/stage";
+import { type Edge, inside, type Stage } from "../../figure/stage";
 import type { Item, Step, Timeline } from "../timeline";
 import { span } from "./words";
 
@@ -90,8 +90,6 @@ export const delivers = (n: Step) => n.state !== "failed";
 // いまの時刻までに、受け取るステップへ答えか出力を渡したか
 // to は、受け取るステップ。繰り返しの中の箱から外へは、最後の回の物が渡る
 const answered = (n: Played | undefined, to: Played, T: number) => n !== undefined && delivers(n) && (crosses(n, to) ? n.lastAt : n.outAt) <= T;
-// 箱か枠の id が、枠 frame の中か。id は、外の枠から順に / でつないだ物（例: map/refute/pick は、枠 map と、その中の枠 map/refute の中）
-const inside = (id: string, frame: string) => id.startsWith(`${frame}/`);
 // from から to へ渡る物が、from のいちばん内の枠を出るか（枠の中の枠へ渡す物は、出ない）
 export const crosses = (from: Step, to: Step) => from.loop !== undefined && !inside(to.id, from.loop);
 // from から to へ渡る物が通る、図の線（図の線 edges のうち、両端が、その箱か、それを囲む枠の物）。線の端を箱にするか枠にするかは図の側の決めなので、ここで決めない。無ければ undefined
