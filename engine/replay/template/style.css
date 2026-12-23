@@ -1,4 +1,4 @@
-/* 実行の再生のページ（index.html）の見た目。見た目と動きは、オーナーが選んだデザイナーの試作のまま（1 画素も変えない。ステップの多い実行で読めなかった所だけ、オーナーが選んだ形に直した。issue #101）で、書き方だけを次にそろえる。
+/* 実行の再生のページ（index.html）の見た目。見た目と動きは、オーナーが選んだデザイナーの試作のまま（1 画素も変えない。ステップの多い実行で読めなかった所だけ、オーナーが選んだ形に直し〔issue #101〕、図を広げるボタンを足した〔issue #260〕）で、書き方だけを次にそろえる。
    - 値（色、字の大きさ、字体、幅）は、:root の名前の付いた値から引く。部品の決まりに、生の色を書かない。
    - ID は、1 つしか無い欄を、ID だけで選ぶときに使う。部品と、部品の中の物は、それぞれの class で選ぶ。部品の class から下って選ぶのは、同じ class が別の部品にもある所（header と .who の下の .meta など）だけにする。
    - 状態（.run 実行中、.done 済み、.fail 失敗、.wait 待ち、.skip 飛ばし、.sel 選んだ）は、部品に重ねる class にする。状態の色は「状態の色」の 1 か所で決め、部品はその値を引く。
@@ -1085,12 +1085,19 @@ footer {
   }
 }
 
-/* 左の欄: 上に図、下にステップの一覧 */
+/* 左の欄: 上に図、下にステップの一覧。図の右上に、図を広げるボタン */
 #left {
+  position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
+}
+#expand {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4; /* 点だけの図の、選んだ札（3）より上 */
 }
 #stage {
   position: relative;
@@ -1112,6 +1119,24 @@ footer {
 }
 #world svg {
   display: block;
+}
+/* 図を広げている間（.wide）: 左の欄が会話の列の上まで広がり、図の欄がその全部を使う。
+   会話の列と一覧は、消さず（display: none にせず）に見えなくするだけにする。消すと、広げている間に出た通の送り方と、読んでいた位置（thread.ts が測る）が狂う */
+#main.wide > * {
+  grid-row: 1;
+}
+#main.wide > #left {
+  grid-column: 1 / -1;
+  grid-template-rows: minmax(0, 1fr) 0;
+}
+#main.wide > #side {
+  grid-column: 2;
+}
+#main.wide :is(#side, #roster) {
+  visibility: hidden;
+}
+#main.wide #stage {
+  min-height: 100%; /* 図の部品が付けた高さ（元の配置の物）は残し、戻したときにそのまま使う */
 }
 /* 箱に重ねる物: 待っている間の覆い、状態の縁、右上の札、押せる所 */
 .veil {

@@ -23,8 +23,10 @@ const paint = () => {
   player.update(performance.now());
   page.paint();
 };
-// ステップを選ぶ。マウスで選んだら、キーの入力（Space、矢印）を会話の列へ移す。キーボードで選んだとき（Enter、Space）は、行に残す
+// ステップを選ぶ。マウスで選んだら、キーの入力（Space、矢印）を会話の列へ移す。キーボードで選んだとき（Enter、Space）は、行に残す。
+// 図を広げていたら、選んだステップの会話が見えるように、元の配置に戻す
 const pick = (n: Played, byMouse: boolean) => {
+  page.widen(false);
   player.pick(n);
   player.update(performance.now());
   page.picked(n);
@@ -62,9 +64,10 @@ column.addEventListener("scroll", () => {
 // 会話の列は、押すとキーの入力を受ける（Space と矢印を、ほかの所に取られない）
 column.tabIndex = -1;
 column.addEventListener("mousedown", () => column.focus({ preventScroll: true }));
-// 押したボタンからフォーカスを外す（Space が、押したボタンをもう 1 度押さない）
+// 押したボタンからフォーカスを外す（Space が、押したボタンをもう 1 度押さない）。図を広げるボタンをキーボードで押したときは残す（変わった名前が読み上げられ、同じキーで戻せる）
 document.addEventListener("click", (e) => {
-  if (e.target instanceof Element) e.target.closest("button")?.blur();
+  const b = e.target instanceof Element ? e.target.closest("button") : null;
+  if (b !== buttons.expand || e.detail > 0) b?.blur();
 });
 const setPlaying = (on: boolean) => {
   player.playing = on;
@@ -92,6 +95,7 @@ const tick = (at: number) => {
 };
 // 見ているステップの、次か前の通へ飛ぶ。着いた通の頭に合わせ、一瞬だけ光らせる
 const step = (dir: Dir) => {
+  if (page.wide()) return; // 会話の列が見えない間は、矢印のキーでも送らない
   if (over(player.shown)) {
     page.land(thread.neighbour(dir));
     page.label();
@@ -120,7 +124,9 @@ for (const b of buttons.speeds)
   };
 // キー: Space で再生と止める、矢印で次と前の通。ページか会話の列がキーを受けているときだけ（ボタンや一覧の行がキーを受けているときは、取らない）。
 // 再生が終わった後の Space は、会話の列のスクロールに任せる
+// Esc は、どこがキーを受けていても、広げた図を元の配置に戻す
 document.addEventListener("keydown", (e) => {
+  if (e.code === "Escape") page.widen(false);
   const free = e.target === document.body || e.target === column || e.target === document.documentElement;
   if (!free) return;
   if (e.code === "Space" && player.V < VT && !e.shiftKey) {
@@ -130,6 +136,7 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "ArrowRight") step(1);
   if (e.code === "ArrowLeft") step(-1);
 });
+buttons.expand.onclick = () => page.widen(!page.wide());
 // Fit map で、図を全体が入る値に戻す
 need<HTMLElement>("#fit").onclick = page.fit;
 

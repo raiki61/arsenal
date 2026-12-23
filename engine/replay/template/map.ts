@@ -49,6 +49,8 @@ type Card = {
 };
 // 箱か札を押したときと、札にマウスが乗ったときに呼ぶ物
 type On = { pick: (id: string) => void; hover: (id: string | null) => void };
+// 図の欄に使える幅と高さ。whole は、図の欄がその全部を占めるか（図を広げている間。欄の高さは style.css が決める）
+type Room = { w: number; h: number; whole: boolean };
 // 図の座標の点を、#world の中の座標にする物
 type ToWorld = (p: { x: number; y: number }) => { x: number; y: number };
 
@@ -63,11 +65,11 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: On) {
   const place = () => placeAll(stage, cards, zoom.view(), dots);
   // 図を動かす所。見え方が変わるたびに、重ねた物を置き直す
   const zoom = panZoom(stage, world, place);
-  // 全体が入る値にする。room は、図の欄に使える幅と高さ。欄の高さは、図の高さまで縮める
-  const fit = (room: { w: number; h: number }) => {
-    const view = fitView({ x: 0, y: 0, ...room }, { w: W, h: H }, FIT);
+  // 全体が入る値にする。欄の高さは、図の高さまで縮める（room.whole なら触らない）
+  const fit = (room: Room) => {
+    const view = fitView({ x: 0, y: 0, w: room.w, h: room.h }, { w: W, h: H }, FIT);
     if (view === undefined) return;
-    stage.style.height = `${Math.min(room.h, H * view.k + FIT.margin * 2)}px`;
+    if (!room.whole) stage.style.height = `${Math.min(room.h, H * view.k + FIT.margin * 2)}px`;
     dots = false;
     zoom.fit(view);
     if (view.k < FAR && crowded(stage, cards)) {
@@ -85,9 +87,10 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: On) {
     // 名前の札と右上の札を、当てた状態で置き直す
     place,
     fit,
-    // 欄の大きさが変わったとき: 読み手が動かしていなければ、全体が入る値に合わせ直す
-    refit(room: { w: number; h: number }) {
-      if (!zoom.touched()) fit(room);
+    // 欄の大きさが変わったとき: 読み手が動かしていなければ、全体が入る値に合わせ直す。動かしていれば、見え方は変えず、欄の端に合わせて寄せた名前だけを置き直す
+    refit(room: Room) {
+      if (zoom.touched()) place();
+      else fit(room);
     },
     ...chips,
   };
