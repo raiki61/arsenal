@@ -13,7 +13,8 @@ env:
   # Archon が、裏の結果を会話に届けてから答えを求めるようになったら外せる。Archon の文書 reference/workflow-language.md の「Claude waits for background work」は、そう動くと書くが、
   # 固定した版は、裏の結果が会話に届く前に待たせるのを解く。直しは Archon の PR 7490（https://github.com/coleam00/Archon/pull/7490 ）で、それを含む版に上げたら確かめて外す。
   CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
-  # AI のノードの会話が書くプロンプトキャッシュの保持を、5 分にする。ノードは要求を続けて出すので、1 時間の保持はほとんど使われず、書き込みの高い単価（1 時間は入力の 2 倍、5 分は 1.25 倍）だけを払う。
-  # 指定しないと、定額プランの枠の中では 1 時間になり、呼び出し元の ENABLE_PROMPT_CACHING_1H も効く。この変数は、そのどちらにも勝つ（Claude Code の文書 prompt-caching の「Choose the TTL yourself」）。サブエージェントの分は、この変数では変わらない。
+  # AI のノードが書くプロンプトキャッシュの保持を、ノードの会話もサブエージェントも 5 分にする。ノードは要求を続けて出すので、1 時間の保持はほとんど使われず、書き込みの高い単価（1 時間は入力の 2 倍、5 分は 1.25 倍）だけを払う。
+  # 指定しないと、定額プランの枠の中では会話の分が 1 時間になり、呼び出し元の ENABLE_PROMPT_CACHING_1H があるとサブエージェントの分も 1 時間になる。この変数は、そのどちらにも勝つ（Claude Code の文書 prompt-caching の「Choose the TTL yourself」）。
+  # 会話とサブエージェントを別々に決める変数もあるが、値も訳も同じなので、両方に効く 1 つにする。片方だけ変える訳が出たら、別々の変数に替える。
   # Claude Code が、対話でない実行の既定を 5 分にし、呼び出し元の指定も届かなくなったら外せる。要求の間が 5 分を超えることが多くなったら、見直す。
-  CLAUDE_CODE_PROMPT_CACHE_TTL: "5m"
+  FORCE_PROMPT_CACHING_5M: "1"
