@@ -19,7 +19,7 @@ Changes no file; the reading AI has no tools and sees only the texts, and a seco
 
 arsenal のワークフローは、起動スクリプトを通してだけ動かす。`archon` を直接は打たない。
 
-以下のコマンドは、作業の対象のリポジトリの中で打つ。起動スクリプトは `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts"` で、1〜4 のコマンドは、これに続けて書く。5 の再生は、自分のコマンド（`engine/replay/replay.ts`）を打つ。
+1〜4 のコマンドは、作業の対象のリポジトリの中で打つ。起動スクリプトは `bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts"` で、どれも、これに続けて書く。5 の再生は、自分のコマンド（`engine/replay/replay.ts`）を打つ。
 
 ## 1. ワークフローを確かめる
 
@@ -126,7 +126,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow resume <実行 ID>
 
 ## 5. 実行の再生を書き出す
 
-「さっきの実行の再生を見せて」のように、実行の中身を見たいと頼まれたら、再生の HTML を書き出して、その場所を返す。対象のリポジトリの中で打つ。
+「さっきの実行の再生を見せて」のように、実行の中身を見たいと頼まれたら、再生の HTML を書き出して、その場所を返す。git のリポジトリの中で打つ（対象のリポジトリでなくてもよい）。
 
 ```sh
 mkdir -p ~/.arsenal/replays && t=$(mktemp ~/.arsenal/replays/.writing-XXXXXX) && echo "$t" && { bun "${CLAUDE_PLUGIN_ROOT}/engine/replay/replay.ts" <実行 ID> > "$t" || { rm -f "$t"; false; }; }
@@ -134,4 +134,4 @@ mkdir -p ~/.arsenal/replays && t=$(mktemp ~/.arsenal/replays/.writing-XXXXXX) &&
 
 - 実行 ID は、2 で起動した実行の物を使う。
 - 成功したら、1 行目に出た一時のファイルを、`mv <一時のファイル> ~/.arsenal/replays/<実行 ID>.html` で置き、その絶対パスを返す。
-- 失敗したら、出力の文をそのまま使う人に見せて止まる。記録を片付けた実行と、実行の後で名前を替えたか消したワークフローの実行と、再生が断る形の段を持つ実行は、作れない（断るときは、出力の文がその段を名指す）。
+- 失敗したら、出力の文をそのまま使う人に見せて止まる。Archon が記録を片付けた実行と、実行の後で名前を替えたか消したワークフローの実行と、再生が断る形の段を持つ実行は、作れない（断るときは、出力の文がその段を名指す）。

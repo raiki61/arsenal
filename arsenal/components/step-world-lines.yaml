@@ -1,6 +1,6 @@
-# ステップ「仕組みを書き出す」。変更が作る仕組みを 1 つずつ、それが補う前提と一緒に書き、変更の目的と手段と、変更の方針を書き分ける。読むだけで、ファイルは書き換えない。
+# ステップ「仕組みを書き出す」。変更が作る仕組みを 1 つずつ、それが補う前提と一緒に書き、変更の目的と手段と、変更の方針と、変更が手を付けていない原因を書き分ける。読むだけで、ファイルは書き換えない。
 name: step-world-lines
-description: One step that reads a change and names each mechanism it builds with the premise the mechanism compensates for, the purpose of the change apart from its means, and the way of thinking it chose. Reads only.
+description: One step that reads a change and names each mechanism it builds with the premise the mechanism compensates for, the purpose of the change apart from its means, the way of thinking it chose, and what the parts behind the trouble need but still do not get. Reads only.
 inputs:
   input:
     { description: "The purpose of the change (the path of a document stating it, or empty when there is none) and the path of a file holding the change as a unified diff, each under a heading." }
@@ -11,7 +11,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/outliner]
-      prompt: [core/compare/request-lines, core/compare/deps-in-use, flows/step-world-lines]
+      prompt: [core/compare/request-lines, core/compare/deps-in-use, core/compare/untouched-causes, flows/step-world-lines]
       input: ""
     output_format:
       type: object
@@ -57,4 +57,20 @@ nodes:
             pattern: "^[^\\n]*$",
             description: "The way of thinking the change chose, in one English sentence on one line, from the reasons written in the purpose document or in the change itself. Empty when no reason is written.",
           }
-      required: [purpose, means, mechanisms, none_reason, stance]
+        causes:
+          type: array
+          description: "変更が手を付けていない原因: each thing that the part that made the bad result needed to decide rightly, that another place in the repository holds, and that you read in the code as still not reaching that part (or reaching it wrong) after the change. Whether it produced the trouble is not known. Empty when none of this kind is found."
+          items:
+            type: object
+            properties:
+              cause:
+                {
+                  type: string,
+                  minLength: 1,
+                  pattern: "^[^\\n]*$",
+                  description: "Which part makes the bad result, and what it needs but does not get (or gets wrong), in one English sentence on one line.",
+                }
+              needed_at: { type: string, minLength: 1, pattern: "^[^\\n]*$", description: "The file and the name in it (function, field, section) where it would have to be handed over. One line." }
+              held_at: { type: string, minLength: 1, pattern: "^[^\\n]*$", description: "The file and the name in it where the repository holds it now. One line." }
+            required: [cause, needed_at, held_at]
+      required: [purpose, means, mechanisms, none_reason, stance, causes]
