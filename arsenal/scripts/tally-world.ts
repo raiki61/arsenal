@@ -1,6 +1,6 @@
 // 組ごとの判定（INPUTS_COMPARED）を、組んだ世の中のやり方（INPUTS_PAIRED）に当てて確かめ（下の verdicts）、結果をまとめる。黙って落とす物を作らない。比べた組が 1 つも無ければ失敗させる。
-// 返す物: purpose と purpose_read（INPUTS_NAMES の目的と、目的の文書が渡されたか。INPUTS_PURPOSE の目的の文書のパスで決める）、differs（違う組の全部。d1 からの番号、どの仕組みか、相手、層、世の中の解き方、選ばない訳の問い、出どころ）、
-//   elsewhere（世の中のやり方が、変更の仕組みとは別の仕事のやり方を書くとして比べなかった組。differs と同じ欄から、選ばない訳の問いと、世の中の解き方と出どころを除いた物）、same と none の数、same_by（same の、出どころで確かめた web と、知識だけの knowledge の数）、none_by（none の訳ごとの数）、missing（言い直しで落ちた行と、探す役が答えなかった種類の行）、invalid（確かめに合わない組と訳）、
+// 返す物: purpose と purpose_read（INPUTS_NAMES の目的と、目的の文書が渡されたか。INPUTS_PURPOSE の目的の文書のパスで決める）、differs（違う組と、相手の側ではその仕組みの問題が生まれない組の全部。d1 からの番号、判定〔verdict〕、どの仕組みか、その問題が生まれる元の仕組みの番号〔arises_from。無ければ 0〕、相手、層、世の中の解き方、選ばない訳の問い、出どころ）、
+//   elsewhere（世の中のやり方が、変更の仕組みとは別の仕事のやり方を書くとして比べなかった組。differs と同じ欄から、番号、判定、元の仕組みの番号、選ばない訳の問い、世の中の解き方、出どころを除いた物）、same と none の数、same_by（same の、出どころで確かめた web と、知識だけの knowledge の数）、none_by（none の訳ごとの数）、missing（言い直しで落ちた行と、探す役が答えなかった種類の行）、invalid（確かめに合わない組と訳）、
 //   unchecked（軽い問題が残ったまま比べた言い直しの行）、excerpts（抜き書きの状態ごとの数と、残らなかった抜き書きの訳）、notes（依存の一覧と、組んだ結果の訳を 1 つの並びにした物）、
 //   fields（分野ごとの、地図のファイルと差のファイルのパスと、観点ごとに切った並び views。INPUTS_VIEWS のパスのファイルの fields を、そのまま。形は cut-views の頭のコメント）、maps（分野ごとの地図を中身ごとまとめた束のファイルのパス INPUTS_MAPS。写して次の実行に渡すと、同じ分野の地図を作り直さない）。notes には、渡された地図のうち使われなかった物の訳（INPUTS_VIEWS のパスのファイルの notes）も足す。
 //   unmapped（地図を作る実行が失敗した分野と訳。INPUTS_UNMAPPED を、そのまま）。
@@ -10,16 +10,18 @@
 // INPUTS_PAIRED と INPUTS_RESTATED は、それを書いたスクリプトが返したファイルのパスである。下の返す物の全部は、実行の入力につれて育つので、ARTIFACTS_DIR/tally/tally.json に書き、
 //   パス（path）と、違いを束ねる AI のプロンプトに入れる differs だけを出力にする（訳は run-file.ts）。
 // verdicts: 判定を、組んだ世の中のやり方と変更の仕組みの組に当てて確かめる関数。
-// 組ごとに、ちょうど 1 つの答えがあるか、none が当てはまるか（変更の仕組みが手段を持たないか、行が何も見つけていないときは none だけ。別の仕組みの手段から生まれる問題の行は none も許す）、differs に 20 字以上の選ばない訳の問いがあるかを見る。
+// 組ごとに、ちょうど 1 つの答えがあるか、none が当てはまるか（変更の仕組みが手段を持たないか、行が何も見つけていないときは none だけ。別の仕組みの手段から生まれる問題の行は none も許す）、differs と not_arising に 20 字以上の選ばない訳の問いがあるかを見る。
+// not_arising（相手の側では、その問題が生まれない）は、別の仕組みの手段から生まれる問題の行だけに許す。
 // elsewhere は、none だけが当てはまる組（上の括弧の前半）のほかで許す。
 // 合う組は valid に、合わない組と、どの組にも当たらない答えは、訳と一緒に invalid に返す。答えを直して合わせることはしない（AI の答えの欠けを、コードで吸わない）。
 import { readRunFile, writeRunFile } from "./run-file";
 import type { Unmapped } from "./split-maps";
 
 type Row = { id: string; kind: string; name: string; version: string; layer: string; practice: string; found: boolean; basis: string; sources: { url: string }[] };
-type Member = { n: number; proposed: string; level: string };
+type Member = { n: number; proposed: string; level: string; arises_from: number };
 type Paired = { id: string; problem: string; members: Member[]; rows: Row[]; missing: string };
-type Item = { class: string; row: string; n: number; verdict: "same" | "differs" | "none" | "elsewhere"; challenge: string; why: string };
+type Item = { class: string; row: string; n: number; verdict: "same" | "differs" | "not_arising" | "none" | "elsewhere"; challenge: string; why: string };
+const isDifference = ({ verdict }: Item) => verdict === "differs" || verdict === "not_arising";
 function problem(got: Item[], member: Member, row: Row): string {
   const it = got[0];
   if (!it) return "no entry";
@@ -30,10 +32,11 @@ function problem(got: Item[], member: Member, row: Row): string {
   if (noneDue && it.verdict !== "none") return `verdict ${it.verdict} does not fit (none when the line has no means or the row found nothing)`;
   if (!noneOk && it.verdict === "none") return "verdict none does not fit (the line has means and the row found something)";
   if (it.verdict === "elsewhere" && it.why.trim() === "") return "elsewhere without the job each side takes on";
-  return it.verdict === "differs" && it.challenge.trim().length < 20 ? "differs without a challenge of 20 characters" : "";
+  if (it.verdict === "not_arising" && member.level !== "origin") return "verdict not_arising does not fit (only for a line compared in the class of the line its problem arises from)";
+  return isDifference(it) && it.challenge.trim().length < 20 ? `${it.verdict} without a challenge of 20 characters` : "";
 }
 function verdicts(paired: Paired[], items: Item[]) {
-  const valid: (Item & { level: string; means: boolean; found: Row })[] = [];
+  const valid: (Item & { level: string; arises_from: number; means: boolean; found: Row })[] = [];
   const invalid: { class: string; row: string; n: number; why: string }[] = [];
   for (const c of paired.filter((c) => c.missing === "")) {
     for (const row of c.rows) {
@@ -41,7 +44,7 @@ function verdicts(paired: Paired[], items: Item[]) {
         const got = items.filter((it) => it.class === c.id && it.row === row.id && it.n === m.n);
         const why = problem(got, m, row);
         if (why) invalid.push({ class: c.id, row: row.id, n: m.n, why });
-        else valid.push({ ...(got[0] as Item), level: m.level, means: m.proposed.trim() !== "", found: row });
+        else valid.push({ ...(got[0] as Item), level: m.level, arises_from: m.arises_from, means: m.proposed.trim() !== "", found: row });
       }
     }
   }
@@ -66,7 +69,9 @@ if (valid.length === 0) fail(`no pair of a request line and a counterpart was co
 const mechanism = (n: number) => lines.find((l) => l.n === n)?.text ?? "";
 const against = ({ kind, name, version }: Row) => ({ kind, name, version });
 const differ = ({ n, level, class: id, found: r, challenge, why }: (typeof valid)[number]) => ({ n, mechanism: mechanism(n), level, class: id, against: against(r), layer: r.layer, challenge, why });
-const compared = valid.filter((v) => v.verdict === "differs").map((v) => ({ ...differ(v), practice: v.found.practice, basis: v.found.basis, sources: v.found.sources.map((s) => s.url) }));
+const compared = valid
+  .filter(isDifference)
+  .map((v) => ({ ...differ(v), verdict: v.verdict, arises_from: v.arises_from, practice: v.found.practice, basis: v.found.basis, sources: v.found.sources.map((s) => s.url) }));
 const views = readRunFile<{ fields: object[]; differs: object[]; notes: string[] }>(process.env.INPUTS_VIEWS || fail("INPUTS_VIEWS is not set."));
 const differs = [...compared, ...views.differs].map((d, i) => ({ id: `d${i + 1}`, ...d }));
 const elsewhere = valid

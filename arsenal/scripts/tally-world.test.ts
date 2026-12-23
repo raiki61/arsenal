@@ -19,7 +19,7 @@ const paired = [
   {
     id: "c1",
     problem: "p1",
-    members: [{ n: 1, proposed: "a queue", level: "line" }],
+    members: [{ n: 1, proposed: "a queue", level: "line", arises_from: 0 }],
     rows: [r("R1"), r("R2", false), r("R3")],
     missing: "",
     map: { field: "f1", map: "/m.json", placed: [], nearby: [] },
@@ -95,6 +95,8 @@ test("違う組を、仕組み、相手、世の中の解き方、選ばない�
       layer: "architecture",
       challenge: "The request does X; nR1 does Y. Choose Y unless Z.",
       why: "w",
+      verdict: "differs",
+      arises_from: 0,
       practice: "practice R1",
       basis: "web",
       sources: ["https://e.example.org/R1"],
@@ -154,6 +156,26 @@ test("別の仕組みの手段から生まれる問題の行（origin）は、�
   expect(out.invalid).toEqual([{ class: "c1", row: "R1", n: 1, why: "verdict none does not fit (the line has means and the row found something)" }]);
   expect(out.none).toBe(1);
   expect(out.none_by).toEqual({ no_means: 0, not_found: 0, untouched: 1 });
+});
+
+test("相手の側では問題が生まれない組（not_arising）は、origin の行だけに許し、判定と元の仕組みの番号を付けて違いに入れ、選ばない訳の問いを求める", () => {
+  const members = [
+    { n: 1, proposed: "one big message", level: "line", arises_from: 0 },
+    { n: 2, proposed: "cut the oldest", level: "origin", arises_from: 1 },
+  ];
+  const pairs = [{ id: "c1", members, rows: [r("R1"), r("R3")], missing: "" }];
+  const challenge = "The request must cut because of the means of line 1; nR1 sends one by one. Choose that unless the receiver cannot join them.";
+  const line = [item("R1", "not_arising", challenge), item("R3", "same")];
+  const origin = (row: string, verdict: string, text: string) => ({ ...item(row, verdict, text), n: 2 });
+  const { out } = run([...line, origin("R1", "not_arising", challenge), origin("R3", "differs", challenge)], pairs);
+  expect(out.invalid).toEqual([{ class: "c1", row: "R1", n: 1, why: "verdict not_arising does not fit (only for a line compared in the class of the line its problem arises from)" }]);
+  expect(out.differs.slice(0, 2)).toMatchObject([
+    { id: "d1", n: 2, level: "origin", verdict: "not_arising", arises_from: 1, challenge },
+    { id: "d2", n: 2, level: "origin", verdict: "differs", arises_from: 1 },
+  ]);
+  expect([out.differs.length, out.same, out.none]).toEqual([3, 1, 0]);
+  const short = run([...line, origin("R1", "not_arising", "short"), origin("R3", "same", "")], pairs).out;
+  expect(short.invalid.at(-1)).toEqual({ class: "c1", row: "R1", n: 2, why: "not_arising without a challenge of 20 characters" });
 });
 
 test("別の仕事を受け持つ相手の組（elsewhere）は、違うにも同じにも数えずに訳と一緒に返し、何も見つけていない行には許さない", () => {
