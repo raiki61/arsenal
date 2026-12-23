@@ -5,7 +5,7 @@ import { workflowNames } from "../../figure/figure";
 import { load } from "../../figure/load";
 import { type Calls, type Item, type Step, timeline } from "../timeline";
 import { Player } from "./player";
-import { arrived, carry, clockOf, crosses, followed, followState, lineOf, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
+import { arrived, carry, clockOf, followed, followState, handed, lineOf, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
 
 const base: Pick<Step, "deps" | "kind" | "items"> = { deps: [], kind: "exec", items: [] };
 
@@ -99,7 +99,7 @@ test.each([
     3000,
   );
   const [a, b] = player.steps as [Played, Played];
-  expect(a.outAt).toBe(out);
+  expect(handed(a, b)[0]?.t).toBe(out);
   expect([arrived(b, 1500, player.byId), arrived(b, 2000, player.byId)]).toEqual([out <= 1500 ? 1 : 0, 1]);
 });
 
@@ -116,8 +116,8 @@ test("繰り返しの中の箱は回ごとに渡すが、繰り返しの外へ�
         from: 0,
         to: 3000,
         items: [
-          { t: 1000, k: "out", text: "1" },
-          { t: 3000, k: "out", text: "2" },
+          { t: 1000, k: "out", text: "1", rounds: [1] },
+          { t: 3000, k: "out", text: "2", rounds: [2] },
         ],
       },
       { ...base, id: "g/b", deps: ["g/a"], loop: "g", state: "waiting" },
@@ -125,16 +125,60 @@ test("繰り返しの中の箱は回ごとに渡すが、繰り返しの外へ�
     ],
     3000,
   );
-  const [inn, a, b, after] = player.steps as [Played, Played, Played, Played];
-  expect([a.outAt, a.lastAt]).toEqual([1000, 3000]);
+  const [, a, b, after] = player.steps as [Played, Played, Played, Played];
   expect([arrived(b, 1500, player.byId), arrived(after, 1500, player.byId), arrived(after, 3000, player.byId)]).toEqual([1, 0, 1]);
-  expect([crosses(a, b), crosses(a, after), crosses(inn, a)]).toEqual([false, true, false]);
+  expect([b, after].map((to) => handed(a, to).map((it) => it.t))).toEqual([[1000, 3000], [3000]]);
 });
 
-test("枠の中の枠へ渡す物は、外の枠を出ないので回ごとに渡り、中の枠から外の枠へ戻る物と、枠と名前の頭が同じだけの箱へ渡す物は、枠を出る", () => {
+// 枠の中の枠: 外の枠 g の 2 回のそれぞれで、内の枠 g/h が 2 回ずつ回る。g/h/a の結果は、g の回ごとに、その回での最後の物だけが g/b へ渡る
+const nestedRun = (outs: [number, number[]][]) => {
+  const player = new Player(
+    [
+      { ...base, id: "g/h/a", loop: "g/h", state: "done", from: 0, to: 9000, items: outs.map(([t, rounds]) => ({ t, k: "out", text: String(t), rounds })) },
+      { ...base, id: "g/h/c", deps: ["g/h/a"], loop: "g/h", state: "waiting" },
+      { ...base, id: "g/b", deps: ["g/h/a"], loop: "g", state: "waiting" },
+      { ...base, id: "after", deps: ["g/h/a"], state: "waiting" },
+    ],
+    9000,
+  );
+  const [a, ...to] = player.steps as [Played, ...Played[]];
+  const counts = (T: number) => to.map((n) => arrived(n, T, player.byId));
+  return { a, to, counts };
+};
+test("枠の中の枠から外の枠の中へは、外の回ごとに、その回での最後の物が渡り、届いた入力の数も、その最初の時点で変わる", () => {
+  const { a, to, counts } = nestedRun([
+    [1000, [1, 1]],
+    [2000, [1, 2]],
+    [3000, [2, 1]],
+    [4000, [2, 2]],
+  ]);
+  // 順に、内の枠の中（どの回の物も渡る）、外の枠の中、枠の外（全部の回の最後の物だけが渡る）
+  expect([1000, 1999, 2000, 3999, 4000].map(counts)).toEqual([
+    [1, 0, 0],
+    [1, 0, 0],
+    [1, 1, 0],
+    [1, 1, 0],
+    [1, 1, 1],
+  ]);
+  expect(to.map((n) => handed(a, n).map((it) => it.t))).toEqual([[1000, 2000, 3000, 4000], [2000, 4000], [4000]]);
+});
+
+test("外の枠の回が並んで動いて出力の時刻が混ざっても、回ごとの最後の物が渡る", () => {
+  const { a, to } = nestedRun([
+    [1000, [1, 1]],
+    [2000, [2, 1]],
+    [3000, [1, 2]],
+    [4000, [2, 2]],
+  ]);
+  expect(to.map((n) => handed(a, n).map((it) => it.t))).toEqual([[1000, 2000, 3000, 4000], [3000, 4000], [4000]]);
+});
+
+test("枠の中の枠へ渡す物は、外の枠を出ないので回ごとに渡り、枠と名前の頭が同じだけの箱へ渡す物は、枠を出る", () => {
   const step = (id: string, loop?: string): Step => ({ ...base, id, ...(loop === undefined ? {} : { loop }), state: "waiting" });
-  const [more, pick, mapped] = [step("map/more", "map"), step("map/refute/pick", "map/refute"), step("mapped")];
-  expect([crosses(more, pick), crosses(pick, more), crosses(more, mapped)]).toEqual([false, true, true]);
+  const items: Item[] = [1, 2].map((n) => ({ t: n * 1000, k: "out", text: "x", rounds: [n] }));
+  const { steps } = new Player([{ ...step("map/more", "map"), items }, step("map/refute/pick", "map/refute"), step("mapped")], 2000);
+  const [more, pick, mapped] = steps as [Played, Played, Played];
+  expect([pick, mapped].map((to) => handed(more, to).map((it) => it.t))).toEqual([[1000, 2000], [2000]]);
 });
 
 // 枠（繰り返しか、呼んだワークフロー）が重なるワークフローで、図に無い線を探して再生が止まった（issue #250）。例を手で並べずに全部のワークフローを見るので、枠を足したときも、ここで見つかる

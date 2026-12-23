@@ -9,7 +9,7 @@ import { lanes } from "./lanes";
 import { map } from "./map";
 import type { Arrival, Player } from "./player";
 import { roster } from "./roster";
-import { arrived, carry, crosses, type Data, followState, hands, over, type Played, pill, playLabel, spokenAt, stateText } from "./state";
+import { arrived, carry, type Data, followState, handed, hands, over, type Played, pill, playLabel, spokenAt, stateText } from "./state";
 import { Thread } from "./thread";
 import { notYet } from "./words";
 import { mapRoom } from "./zoom";
@@ -129,8 +129,7 @@ const show = (s: Screen, n: Played) => {
 // 出た出来事を描く。列の送り方は、state.ts の carry が決める。再生の中で答えか出力が出たら、渡す先へ、線の上を札が渡る
 const arrive = (s: Screen, { n, it, i }: Arrival, fresh: boolean) => {
   const { thread, player } = s;
-  // 繰り返しの外へは、最後の回の物だけが渡る
-  if (hands(it) && fresh && player.playing) for (const to of player.receivers(n)) if (!crosses(n, to) || it.t === n.lastAt) s.figure.fly(n, to);
+  if (hands(it) && fresh && player.playing) for (const to of player.receivers(n)) if (handed(n, to).includes(it)) s.figure.fly(n, to);
   if (s.drawn !== n) return;
   const how = carry(thread.pinned, player.follow, player.paused, fresh, it.k);
   const node = put(s, n, i, it, fresh);

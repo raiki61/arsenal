@@ -356,17 +356,17 @@ test("繰り返し: 中の箱に全部の回を並べ、回の区切りを入れ
   ]);
   expect((look?.items ?? []).filter((item) => ["iteration", "round", "answer"].includes(item.k))).toEqual([
     { t: 1000, k: "iteration", loop: "rounds", n: 1 },
-    { t: 2000, k: "answer", value: answerOf(1), used: true },
+    { t: 2000, k: "answer", value: answerOf(1), used: true, rounds: [1] },
     { t: 4000, k: "iteration", loop: "rounds", n: 2 },
-    { t: 5000, k: "answer", value: answerOf(2), used: true },
+    { t: 5000, k: "answer", value: answerOf(2), used: true, rounds: [2] },
   ]);
   // 抜ける条件の確かめは、繰り返しの最後の中の箱に並べる
   expect((check?.items ?? []).filter((item) => item.k !== "wait")).toEqual([
     { t: 3000, k: "iteration", loop: "rounds", n: 1 },
-    { t: 3000, k: "out", value: { why: "w1" } },
+    { t: 3000, k: "out", value: { why: "w1" }, rounds: [1] },
     { t: 3000, k: "until", loop: "rounds", n: 1, exit: 1 },
     { t: 6000, k: "iteration", loop: "rounds", n: 2 },
-    { t: 6000, k: "out", value: { why: "w2" } },
+    { t: 6000, k: "out", value: { why: "w2" }, rounds: [2] },
     { t: 6000, k: "until", loop: "rounds", n: 2, exit: 0 },
   ]);
 });
@@ -718,10 +718,10 @@ test("繰り返しの中の繰り返し: 回の道ごとに、文と出力をそ
   expect(
     (look?.items ?? []).filter((item) => ["iteration", "answer"].includes(item.k)).map((item) => (item.k === "iteration" ? `${item.loop} ${item.n}` : item.k === "answer" ? `${item.used}` : "")),
   ).toEqual(["fields 1 / refute 1", "true", "fields 1 / refute 2", "true", "fields 2 / refute 1", "true", "fields 2 / refute 2", "true"]);
-  // 内の抜ける条件の確かめは内の最後の箱に、外の抜ける条件の確かめは、外の繰り返しの最後の箱（中の繰り返しの箱も数える）に並べる
+  // 内の抜ける条件の確かめは内の最後の箱に、外の抜ける条件の確かめは、外の繰り返しの最後の箱（中の繰り返しの箱も数える）に並べる。出力は、どの回の物かを、外の繰り返しから順に持つ
   const checks = (check?.items ?? []).flatMap((item) => (item.k === "until" ? [`${item.loop} ${item.n} ${item.exit}`] : item.k === "out" ? [JSON.stringify(item)] : []));
   expect(checks.filter((x) => !x.startsWith("{"))).toEqual(["fields 1 / refute 1 1", "fields 1 / refute 2 0", "fields 1 1", "fields 2 / refute 1 1", "fields 2 / refute 2 0", "fields 2 0"]);
-  expect(checks.filter((x) => x.startsWith("{")).map((x) => JSON.parse(x).value.why)).toEqual(["w1-1", "w1-2", "w2-1", "w2-2"]);
+  expect(checks.filter((x) => x.startsWith("{")).map((x) => `${JSON.parse(x).value.why} ${JSON.parse(x).rounds}`)).toEqual(["w1-1 1,1", "w1-2 1,2", "w2-1 2,1", "w2-2 2,2"]);
 });
 
 test("繰り返しの中の繰り返しの記録は、境目で、行の名前を外の繰り返しから順にそろえ、抜ける条件の確かめの行に外の回を付ける", () => {

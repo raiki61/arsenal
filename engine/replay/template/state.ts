@@ -65,12 +65,13 @@ const squeezedOf = (marks: number[], vAt: number[], VT: number) => {
 
 // ---- ステップの、時刻から決まる状態 ----
 export type Mode = "wait" | "run" | "done" | "fail" | "skip";
+// 答えと出力の出来事
+export type Out = Extract<Item, { k: "out" | "answer" }>;
 // ステップ 1 つの、記録（Step）に再生の状態を足した物
 export type Played = Step & {
   seen: Item[]; // いまの時刻までに出た出来事
   line: string; // 一覧の行の、最後の出来事
-  outAt: number; // 答えか出力が出た時刻。出さないステップは Infinity
-  lastAt: number; // 最後に答えか出力が出た時刻。繰り返しの中の箱は回ごとに出すが、繰り返しの外へ渡るのは最後の回の物（Archon の文書 guides/loop-nodes.md の on_exhausted と、engine/figure/figure.ts の placeLoop）
+  outs: Out[]; // 受け取るステップへ渡せる答えと出力（hands）。時刻の順
   mode: Mode;
   settled: boolean; // 追っているときに、済んだのを見届けたか（見届けたら、答えを見せて止まるのを、もうしない）
 };
@@ -83,15 +84,21 @@ export const modeOf = (n: Step, T: number): Mode => {
 // 動き出してから時刻 T までの長さ（済んだステップは、かかった長さ）。記録にまだ出ていないステップは 0
 const elapsed = (n: Step, T: number) => (n.state === "waiting" ? 0 : ("to" in n ? Math.min(T, n.to) : T) - n.from);
 // 受け取るステップへ渡す出来事か: スクリプトの出力と、ワークフローが使わなかった（used が false）と決まっていない AI の答え。
-// 渡したかは、ここだけで決める（図の上を渡る札、届いた入力の数、会話の列の「渡した先」と答えの札の色、ステップを選んだときに着く答え）
-export const hands = (it: Item) => it.k === "out" || (it.k === "answer" && it.used !== false);
+// 渡す物かは、ここだけで決める（図の上を渡る札、届いた入力の数、会話の列の「渡した先」と答えの札の色、ステップを選んだときに着く答え）。枠の中の箱の物が、どの回にどの箱へ渡るかは、下の handed
+export const hands = (it: Item): it is Out => it.k === "out" || (it.k === "answer" && it.used !== false);
 // 失敗したステップは、何も渡していない（渡した先を書かず、入力が届いた数に数えず、線の上も渡らない）
 export const delivers = (n: Step) => n.state !== "failed";
-// いまの時刻までに、受け取るステップへ答えか出力を渡したか
-// to は、受け取るステップ。繰り返しの中の箱から外へは、最後の回の物が渡る
-const answered = (n: Played | undefined, to: Played, T: number) => n !== undefined && delivers(n) && (crosses(n, to) ? n.lastAt : n.outAt) <= T;
-// from から to へ渡る物が、from のいちばん内の枠を出るか（枠の中の枠へ渡す物は、出ない）
-export const crosses = (from: Step, to: Step) => from.loop !== undefined && !inside(to.id, from.loop);
+// from から to へ渡った答えと出力（時刻の順）。図の上を渡る札と、届いた入力の数は、どちらもこれで決める。
+// from と to の両方を囲む枠の、同じ回の中では、どの枠も出ない物は全部が、枠を出る物は最後の物だけが渡る（枠の外へ渡るのは、最後の回の物。Archon の文書 guides/loop-nodes.md の on_exhausted と、engine/figure/figure.ts の placeLoop）。
+// 枠の中の枠から外の枠の中へなら、外の枠の回ごとに 1 つ、どの枠も共にしない所へなら、全部の回で 1 つになる
+export const handed = (from: Played, to: Step): Out[] => {
+  if (!delivers(from)) return [];
+  const frames = from.loop?.split("/") ?? [];
+  const shared = frames.filter((_, i) => inside(to.id, frames.slice(0, i + 1).join("/"))).length;
+  if (shared === frames.length) return from.outs;
+  const round = (it: Out) => (it.rounds ?? []).slice(0, shared).join("/");
+  return from.outs.filter((it, i) => !from.outs.slice(i + 1).some((later) => round(later) === round(it)));
+};
 // from から to へ渡る物が通る、図の線（図の線 edges のうち、両端が、その箱か、それを囲む枠の物）。線の端を箱にするか枠にするかは図の側の決めなので、ここで決めない。無ければ undefined
 export const lineOf = (edges: Edge[], from: Step, to: Step) => {
   const at = (step: Step, end: string) => step.id === end || inside(step.id, end);
@@ -108,8 +115,13 @@ export function followed(steps: Played[], shown: Played | null): Played | undefi
 const mark = (n: Played) => (n.mode === "fail" ? "✕" : "✓");
 export const stateText = (n: Played, T: number, clock: (ms: number) => string) =>
   n.mode === "wait" ? "waiting" : n.mode === "skip" ? "skipped" : n.mode === "run" ? `● ${clock(elapsed(n, T))}` : `${mark(n)} ${span(elapsed(n, T))}`;
-// 入力の数は、依存するステップの数。届いたのは、そのうち、いまの時刻までに答えか出力を渡した物
-export const arrived = (n: Played, T: number, byId: Map<string, Played>) => n.deps.filter((d) => answered(byId.get(d), n, T)).length;
+// 入力の数は、依存するステップの数。届いたのは、そのうち、いまの時刻までに答えか出力を 1 度でも渡した物。
+// 外の枠の回が替わっても、数え直さない。数を出すのは動き出す前だけで、箱は最初の回から最後の回まで動いたままである。外の枠の回は並んで動くこともあり、数え直す時点が 1 つに決まらない
+export const arrived = (n: Played, T: number, byId: Map<string, Played>) =>
+  n.deps.filter((d) => {
+    const from = byId.get(d);
+    return from !== undefined && handed(from, n).some((it) => it.t <= T);
+  }).length;
 // ready は、届いた入力の数（arrived）
 export const pill = (n: Played, T: number, clock: (ms: number) => string, ready: number) =>
   n.mode === "wait" ? `${ready}/${n.deps.length}` : n.mode === "run" ? clock(elapsed(n, T)) : n.mode === "skip" ? "skip" : mark(n);
