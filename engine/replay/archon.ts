@@ -74,7 +74,9 @@ export function readRun(text: string): Run {
 }
 // workflow runs --json（実行の一覧）のうち、親の実行 parent から workflow を呼んだ子の実行の ID（始まった順）。fan_out の無い workflow: の段の子の実行は、親の要約に ID が無く、
 // 子の行の parent_run_id で引く（Archon の文書 reference/workflow-language.md の「Cost roll-up」: the parent_run_id on the child row makes the run tree visible in archon workflow runs。欄の形は、issue #222 を閉じる PR の本文の実行で確かめた）。
-export function readSubRuns(text: string, parent: string, workflow: string): string[] {
+// 段 node が動いたのに（親の記録の行 parentRows で見る）、子の実行が一覧に無ければ、「飛ばした」と見せずに止める（黙って誤った再生を出した。issue #254）。無い訳は、件数の上限から漏れたか、段の呼ぶワークフローの名前が実行の後で変わったかである。
+// ただし、失敗した段は、子の実行を作る前に落ちたのかもしれない。一覧は新しい順で、子は親より後に始まるので、親が一覧にあれば、子が件数の上限から漏れた事は無く、子の実行は無いと分かる。
+export function readSubRuns(text: string, parent: string, parentRows: Row[], node: string, workflow: string): string[] {
   const x = json(text, "workflow runs");
   if (!isObj(x) || !Array.isArray(x.runs)) throw changed("workflow runs has no runs");
   const rows = x.runs.map((r) => {
@@ -88,10 +90,16 @@ export function readSubRuns(text: string, parent: string, workflow: string): str
       throw changed("a run of workflow runs has no id, workflow_name or started_at, or a parent_run_id that is not text");
     return { id: r.id, workflow: r.workflow_name, started: r.started_at, parent: r.parent_run_id };
   });
-  return rows
+  const children = rows
     .filter((r) => r.parent === parent && r.workflow === workflow)
     .sort((a, b) => a.started.localeCompare(b.started))
     .map((r) => r.id);
+  const did = (type: Row["type"]) => parentRows.some((row) => row.step === node && row.type === type);
+  if (children.length === 0 && (did("node_complete") || (did("node_start") && !rows.some((r) => r.id === parent))))
+    throw new Stop(
+      `node ${node} of run ${parent} ran, but its child run of ${workflow} is not among the ${rows.length} runs that Archon listed; either the definition changed after the run, or the child run is past the listing's limit`,
+    );
+  return children;
 }
 // ノード 1 つの名前と出力。欄の名前は、実行の要約の nodes（nodeId、outputTruncated）と、回ごとのノード（node_id、output_truncated）で違う。what は、止める文に出す、どこの物か
 function readNode(n: unknown, id: string, truncated: string, what: string): RunNode {
