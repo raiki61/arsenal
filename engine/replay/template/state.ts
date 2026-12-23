@@ -2,7 +2,7 @@
 // 再生は時刻に比例させず、出来事ごとに進める。記録の無い間は縮め、発言の所では字数に応じて止まる。縮めた時刻を V、実行の時刻を T と呼ぶ。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
-import type { Stage } from "../../figure/stage";
+import { type Edge, inside, type Stage } from "../../figure/stage";
 import type { Item, Step, Timeline } from "../timeline";
 import { span } from "./words";
 
@@ -90,10 +90,13 @@ export const delivers = (n: Step) => n.state !== "failed";
 // いまの時刻までに、受け取るステップへ答えか出力を渡したか
 // to は、受け取るステップ。繰り返しの中の箱から外へは、最後の回の物が渡る
 const answered = (n: Played | undefined, to: Played, T: number) => n !== undefined && delivers(n) && (crosses(n, to) ? n.lastAt : n.outAt) <= T;
-// from から to へ渡る物が、繰り返しの枠を出るか
-export const crosses = (from: Step, to: Step) => from.loop !== undefined && from.loop !== to.loop;
-// from から to へ渡る物が通る、図の線の端（図は、繰り返しの枠をまたぐ線を、中の箱でなく枠に引く）
-export const lineEnds = (from: Step, to: Step): [string, string] => [from.loop !== to.loop ? (from.loop ?? from.id) : from.id, from.loop !== to.loop ? (to.loop ?? to.id) : to.id];
+// from から to へ渡る物が、from のいちばん内の枠を出るか（枠の中の枠へ渡す物は、出ない）
+export const crosses = (from: Step, to: Step) => from.loop !== undefined && !inside(to.id, from.loop);
+// from から to へ渡る物が通る、図の線（図の線 edges のうち、両端が、その箱か、それを囲む枠の物）。線の端を箱にするか枠にするかは図の側の決めなので、ここで決めない。無ければ undefined
+export const lineOf = (edges: Edge[], from: Step, to: Step) => {
+  const at = (step: Step, end: string) => step.id === end || inside(step.id, end);
+  return edges.find((edge) => at(from, edge.from) && at(to, edge.to));
+};
 // 追っているときに見せるステップ: 見せているステップが動いていればそのまま。ほかは、動いている AI のステップ、動いているステップ、見せているステップ（待ちでなければ）、定義の順で最後の済んだステップ、最初のステップの順
 export function followed(steps: Played[], shown: Played | null): Played | undefined {
   if (shown?.mode === "run") return shown;

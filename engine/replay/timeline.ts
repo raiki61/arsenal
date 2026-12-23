@@ -24,7 +24,7 @@
 import { isObj, parse } from "../common/json";
 import { Stop } from "../common/stop";
 import { type Chunk, type Figure, type Work, workflowFile } from "../figure/figure";
-import { RETURNS } from "../figure/stage";
+import { inside, RETURNS } from "../figure/stage";
 import { type Event, type Loop, nameOf, type Row, type Run, type RunNode } from "./archon";
 import { claude } from "./claude";
 
@@ -61,7 +61,7 @@ export type Item = { t: number } & (
 // 前のノードの会話を分岐して続けた AI のノードの、続けた元。node は、定義（context: { resume: <ノード> }）が指す元のノードの記録の名前、origin は、記録の会話の始まり方（Row の origin。記録に無ければ省く）。
 export type Resumes = { node: string; origin?: Opening };
 // 図の箱 1 つ（ワークフローのノード 1 つ）の出来事。状態ごとに、持つ時刻が決まる: from は動き出した時刻（飛ばしは、飛ばされた時刻か、中のノードが動き出した時刻）、to は済んだか失敗した時刻。
-// returns は、箱の出力をワークフローが返す物（返す物の札へ線がある）。loop は、繰り返しの中の箱の、その繰り返しの id（図の枠の id と同じ。図は、枠をまたぐ依存の線を、枠に引く）。
+// returns は、箱の出力をワークフローが返す物（返す物の札へ線がある）。loop は、枠（繰り返しか、呼んだワークフロー）の中の箱の、いちばん内の枠の id（図の枠の id と同じ）。
 export type Step = { id: string; deps: string[]; kind: "agent" | "exec"; returns?: true; loop?: string; items: Item[] } & Times;
 type Times =
   | { state: "waiting" } // 記録にまだ出ていない
@@ -225,9 +225,9 @@ function refuse(figure: Figure, workflow: string, calls: Calls) {
     if (what !== undefined) throw new Stop(`${workflow}: node ${frame.id} ${what}; replaying a run with such a node is not supported yet`);
   }
 }
-// 繰り返しと、それを囲む繰り返し（内から外へ）。枠の id は / で（入れ子なら <外の id>/<内の id>）、記録に出る名前は . でつなぐ
-function outward(loop: string, by: "/" | "." = "/"): string[] {
-  const parts = loop.split(by);
+// 箱か枠の id と、それを囲む枠の id（内から外へ）。枠の id は / で（入れ子なら <外の id>/<内の id>）、記録に出る名前は . でつなぐ
+function outward(id: string, by: "/" | "." = "/"): string[] {
+  const parts = id.split(by);
   return parts.map((_, i) => parts.slice(0, parts.length - i).join(by));
 }
 // 繰り返しの枠の id の、記録に出る名前
@@ -239,9 +239,9 @@ function slotsOf(figure: Figure, workflow: string, calls: Calls): { slots: Slot[
   const slots: Slot[] = [];
   const owner = new Map<string, Owner>();
   const loops = new Map(figure.frames.map((frame): [string, Slot[]] => [recorded(frame.id), []]));
-  // ワークフローのノードの箱（入口と返す物の札は、work を持たない）と、その繰り返し
-  const within = new Map(figure.boxes.flatMap((box): [string, string | undefined][] => (box.work === undefined ? [] : [[box.id, box.work.loop]])));
-  const deps = depsOf(figure, within);
+  // ワークフローのノードの箱（入口と返す物の札は、work を持たない）
+  const works = new Set(figure.boxes.flatMap((box) => (box.work === undefined ? [] : [box.id])));
+  const deps = depsOf(figure, works);
   for (const box of figure.boxes) {
     if (box.work === undefined) continue;
     const { exit, nodes, loop } = box.work;
@@ -261,19 +261,21 @@ function stepOf(figure: Figure, id: string, deps: string[], nodes: Work["nodes"]
   return { id, deps, kind: nodes.some((node) => node.ai !== undefined) ? "agent" : "exec", ...returns, ...(loop === undefined ? {} : { loop }), state: "waiting", items: [] };
 }
 
-// 箱ごとの依存: ほかの箱から入る線の元（入口の札からの線は除く）。繰り返しの枠から出る線は、枠の中の出口の箱（枠の中の線の元にならない箱）から出た物とし、
-// 枠に入る線は、枠の中の入口の箱（枠の中の線の先にならない箱）に入る物とする（中の段は外の段を depends_on に書けないので、図は外との線を枠に引く。engine/figure/figure.ts の placeLoop）。
-// within は、ワークフローのノードの箱ごとの、その繰り返しの id（繰り返しの外の箱は undefined）
-function depsOf(figure: Figure, within: Map<string, string | undefined>): (box: string) => string[] {
-  const loops = new Set([...within.values()].filter((loop) => loop !== undefined));
-  const inside = (edge: { from: string; to: string }, loop: string) => within.get(edge.from) === loop && within.get(edge.to) === loop;
-  const exits = (loop: string) => [...within].flatMap(([id, at]) => (at === loop && !figure.edges.some((edge) => edge.from === id && inside(edge, loop)) ? [id] : []));
-  const ends = (from: string): string[] => (within.has(from) ? [from] : loops.has(from) ? exits(from) : []);
-  return (box) => {
-    const loop = within.get(box);
-    const entry = loop !== undefined && !figure.edges.some((edge) => edge.to === box && inside(edge, loop));
-    return [...new Set(figure.edges.flatMap((edge) => (edge.to === box || (entry && edge.to === loop) ? ends(edge.from) : [])))];
+// 箱ごとの依存: ほかの箱から入る線の元（入口の札からの線は除く）。図は、枠の外との線を枠に引くことがある（中の段は外の段を depends_on に書けない）ので、枠の中の箱と枠を、どの段でも同じく、その枠の子として見る:
+// 枠から出る線は、枠の子のうち、ほかの子への線の元にならない物から出た物とし（子が枠なら、その中へ同じ事を繰り返す）、枠に入る線は、枠の子のうち、線の入らない物に入る物とする（内の枠から外の枠へ、線の入る所まで）。
+// works は、ワークフローのノードの箱の id
+function depsOf(figure: Figure, works: Set<string>): (box: string) => string[] {
+  const parent = (id: string) => outward(id)[1];
+  const nodes = [...works, ...figure.frames.map((frame) => frame.id)];
+  // 子 id から、同じ枠のほかの子へ線が出るか（呼んだワークフローの枠からの線は、枠の中の箱から出る）
+  const leaves = (id: string) => figure.edges.some((edge) => (edge.from === id || inside(edge.from, id)) && parent(edge.to) === parent(id));
+  const ends = (from: string): string[] => (works.has(from) ? [from] : nodes.filter((id) => parent(id) === from && !leaves(id)).flatMap(ends));
+  const sources = (id: string): string[] => {
+    const into = figure.edges.filter((edge) => edge.to === id);
+    const frame = parent(id);
+    return into.length === 0 && frame !== undefined ? sources(frame) : into.flatMap((edge) => ends(edge.from));
   };
+  return (box) => [...new Set(sources(box))];
 }
 
 // 図が付けた文の記号を、実行の値で埋める物。inputs は、回の道ごとの、実行に渡した入力を引く物（呼んだワークフローの枠の中は、その回の子の実行の入力）。outputOf は、ノードの出力を引く物。at は、枠の中のノードの文なら、その回の道

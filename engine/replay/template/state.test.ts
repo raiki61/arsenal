@@ -1,8 +1,11 @@
-// 再生のページの、時刻とステップの状態の計算（state.ts）のテスト。画面は、ブラウザを動かす道具を入れていないので見ない（page.test.ts と同じ訳）。
+// 再生のページの、時刻とステップの状態の計算（state.ts）と、線の引き当て（リポジトリの全部のワークフローの流れの図で見る）のテスト。画面は、ブラウザを動かす道具を入れていないので見ない（page.test.ts と同じ訳）。
 import { expect, test } from "bun:test";
-import type { Item, Step } from "../timeline";
+import { join } from "node:path";
+import { workflowNames } from "../../figure/figure";
+import { load } from "../../figure/load";
+import { type Calls, type Item, type Step, timeline } from "../timeline";
 import { Player } from "./player";
-import { arrived, carry, clockOf, crosses, followed, followState, lineEnds, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
+import { arrived, carry, clockOf, crosses, followed, followState, lineOf, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
 
 const base: Pick<Step, "deps" | "kind" | "items"> = { deps: [], kind: "exec", items: [] };
 
@@ -100,7 +103,7 @@ test.each([
   expect([arrived(b, 1500, player.byId), arrived(b, 2000, player.byId)]).toEqual([out <= 1500 ? 1 : 0, 1]);
 });
 
-test("繰り返しの中の箱は回ごとに渡すが、繰り返しの外へは最後の回の物が、枠に引いた線を通って渡る", () => {
+test("繰り返しの中の箱は回ごとに渡すが、繰り返しの外へは最後の回の物が渡る", () => {
   const player = new Player(
     [
       { ...base, id: "in", state: "waiting" },
@@ -126,11 +129,29 @@ test("繰り返しの中の箱は回ごとに渡すが、繰り返しの外へ�
   expect([a.outAt, a.lastAt]).toEqual([1000, 3000]);
   expect([arrived(b, 1500, player.byId), arrived(after, 1500, player.byId), arrived(after, 3000, player.byId)]).toEqual([1, 0, 1]);
   expect([crosses(a, b), crosses(a, after), crosses(inn, a)]).toEqual([false, true, false]);
-  expect([lineEnds(a, b), lineEnds(a, after), lineEnds(inn, a)]).toEqual([
-    ["g/a", "g/b"],
-    ["g", "after"],
-    ["in", "g"],
-  ]);
+});
+
+test("枠の中の枠へ渡す物は、外の枠を出ないので回ごとに渡り、中の枠から外の枠へ戻る物と、枠と名前の頭が同じだけの箱へ渡す物は、枠を出る", () => {
+  const step = (id: string, loop?: string): Step => ({ ...base, id, ...(loop === undefined ? {} : { loop }), state: "waiting" });
+  const [more, pick, mapped] = [step("map/more", "map"), step("map/refute/pick", "map/refute"), step("mapped")];
+  expect([crosses(more, pick), crosses(pick, more), crosses(more, mapped)]).toEqual([false, true, true]);
+});
+
+// 枠（繰り返しか、呼んだワークフロー）が重なるワークフローで、図に無い線を探して再生が止まった（issue #250）。例を手で並べずに全部のワークフローを見るので、枠を足したときも、ここで見つかる
+const root = join(import.meta.dir, "../../..");
+test.each(workflowNames(root))("%s の、ステップから、その出力を受け取るステップへの組は、どれも図の線を通る", (name) => {
+  const figure = load(root, name);
+  // まだ何も動いていない実行の記録で、図のステップの全部を並べる
+  const calls: Calls = new Map(figure.frames.map((frame) => [frame.id, []]));
+  const { steps } = timeline(
+    figure,
+    { workflow_name: name, status: "running", inputs: {}, nodes: [], rounds: [] },
+    [{ type: "workflow_start", ts: "2026-01-01T00:00:00.000Z", loop: [], fanOut: false }],
+    calls,
+  );
+  const player = new Player(steps, 0);
+  const missing = player.steps.flatMap((from) => player.receivers(from).flatMap((to) => (lineOf(figure.edges, from, to) === undefined ? [`${from.id} → ${to.id}`] : [])));
+  expect(missing).toEqual([]);
 });
 
 test("Follow のボタンは、済んだ実行では押せず、追っている間に上へ戻すと止め、再生のボタンは終わりで始めからにする", () => {

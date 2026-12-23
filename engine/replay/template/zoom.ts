@@ -13,6 +13,12 @@ const FILL = 56; // 画面の上の箱の幅がこれ以上なら、名前の札
 // 右上の札の幅（動いている間と、ほか）、高さ、カードの右の端からの間と、縮めたときに札を大きく保つ上限（画面の倍率と、カードの幅の割合）
 export const PILL = { run: 50, other: 30, height: 22, inset: 4, maxScreenPx: 0.8, maxOfCard: 0.45 };
 
+const MAP_MIN = 440; // 図の欄に残す高さ（px）。高さ 1000 の画面の左の欄の、およそ半分
+const ROSTER_EDGE = 14; // 一覧の上下の余白と線の分（試作の値）
+// 図の欄に使える高さ: 左の欄の高さ left から、一覧の全部の行の高さ rows を引いた物。
+// 一覧が長くても MAP_MIN は残し、入りきらない行は一覧の中でスクロールする（引くだけだと、40 行の実行で図の欄が 1px になった。issue #250）。低い窓では、一覧の側が無くならないように、半分ずつにする
+export const mapRoom = (left: number, rows: number) => Math.max(left - rows - ROSTER_EDGE, Math.min(MAP_MIN, left / 2));
+
 // 名前の札の置き場（欄の中の CSS）。box は、view の位置に左上を置く物（#world）の中の座標。広い箱（fill）では箱と同じ所と大きさ、狭い箱と点だけの図では箱の真ん中
 export function tagPlace(box: Outline, { k, ox, oy }: View, dots: boolean): { fill: boolean; css: string } {
   const w = box.width * k;

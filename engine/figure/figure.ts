@@ -35,6 +35,7 @@ type Doc = { inputs?: Record<string, { default?: unknown } | null>; returns?: st
 const readYaml = <T>(repo: string, file: string): T => Bun.YAML.parse(readFileSync(join(repo, file), "utf8")) as T;
 const readDoc = (repo: string, file: string) => readYaml<Doc>(repo, file);
 export const workflowFile = (name: string) => `${ARSENAL}/${PLACE.workflow}/${name}.yaml`;
+export const workflowNames = (repo: string) => readdirSync(join(repo, ARSENAL, PLACE.workflow)).flatMap((file) => file.match(NAME)?.[1] ?? []); // 置き場の、全部のワークフローの名前
 const readStep = (repo: string, include: string): Doc => readDoc(repo, `${ARSENAL}/${PLACE.step}/${include}.yaml`);
 // AI のノード（prompt: を持つ物）か。
 const isAi = (node: Node): node is Node & { prompt: string } => typeof node.prompt === "string";
@@ -564,9 +565,8 @@ export async function draw(figure: Figure): Promise<{ svg: string; html: string 
 
 // 全部の図を、書かずに作る（作れなければ build が投げる）。want は、書く物（根からのパスと中身）。have は、書く物（図と控え）のうち、置き場にある物
 async function figures(repo: string) {
-  const workflows = readdirSync(join(repo, ARSENAL, PLACE.workflow)).flatMap((file) => file.match(NAME)?.[1] ?? []);
   const want = new Map<string, string>();
-  for (const name of workflows) {
+  for (const name of workflowNames(repo)) {
     const figure = await build(repo, name);
     const { svg, html } = await draw(figure);
     want.set(flowFile(name, "svg"), svg).set(flowFile(name, "html"), html).set(flowFile(name, "json"), placed(figure));
