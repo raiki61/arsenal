@@ -174,7 +174,7 @@ test("外の枠の回が並んで動いて出力の時刻が混ざっても、�
 test("枠の中の枠へ渡す物は、外の枠を出ないので回ごとに渡り、枠と名前の頭が同じだけの箱へ渡す物は、枠を出る", () => {
   const step = (id: string, loop?: string): Step => ({ ...base, id, ...(loop === undefined ? {} : { loop }), state: "waiting" });
   const items: Item[] = [1, 2].map((n) => ({ t: n * 1000, k: "out", text: "x", rounds: [n] }));
-  const { steps } = new Player([{ ...step("map/more", "map"), items }, step("map/refute/pick", "map/refute"), step("mapped")], 2000);
+  const { steps } = new Player([{ ...step("map/more", "map"), items }, step("map/inner/pick", "map/inner"), step("mapped")], 2000);
   const [more, pick, mapped] = steps as [Played, Played, Played];
   expect([pick, mapped].map((to) => deliveries(more, to).map((it) => it.t))).toEqual([[1000, 2000], [2000]]);
 });
