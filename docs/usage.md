@@ -116,7 +116,7 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > ~/.arsenal/replays/replay.tm
 
 ## 終わった実行の記録を片付ける
 
-終わった実行の成果物、ログ、ワークフローの写しと、AI から流れてきた文を、Archon の片付けで消す。残す日数と訳は、[方式設計書の 6.3](design.md#63-終わった実行の記録を残す日数)にある。片付けは自動では動かないので、手で打つ。
+終わった実行の成果物、ログ、ワークフローの写しと、AI から流れてきた文を、Archon の片付けで消す。残す日数と訳は、[方式設計書の 6.3](design.md#63-終わった実行の記録を残す日数)にある。片付けはひとりでには動かないので、OS の予約（systemd のタイマー、cron など）に登録して、1 日 1 回動かす。
 
 1. 初めに 1 回だけ、`~/.arsenal/archon-home/config.yaml` に次を足す。
 
@@ -131,13 +131,39 @@ bun <arsenal>/engine/replay/replay.ts <実行 ID> > ~/.arsenal/replays/replay.tm
    bun <arsenal>/engine/launch/arsenal.ts workflow cleanup --retention
    ```
 
-3. 残したい実行があれば、先に再生を書き出す（「[実行を再生する](#実行を再生する)」）。消した記録は戻せず、その実行の再生の書き出しも再開もできなくなる。
+3. 残したい実行があれば、消える前に再生を書き出す（「[実行を再生する](#実行を再生する)」）。消した記録は戻せず、その実行の再生の書き出しも再開もできなくなる。
 
-4. 消す。`--retention` を落とさない（落とすと、実行の状態と結果まで消す別の片付けになる）。
+4. 消すコマンドを 1 回打って、通るかを確かめる。`--retention` を落とさない（落とすと、実行の状態と結果まで消す別の片付けになる）。
 
    ```sh
    bun <arsenal>/engine/launch/arsenal.ts workflow cleanup --retention --yes
    ```
+
+5. 同じコマンドを、OS の予約に登録する。機械ごとに 1 回だけする。
+   - `bun` と `<arsenal>` は、絶対パスで書く。`<arsenal>` には、clone した arsenal のような、版が上がっても変わらない場所を使う。プラグインの写しは、版ごとにフォルダの名前が変わり、古い物は消える。
+
+   - 前の回が終わる前に次を始めず、時間の上限も付けない。止まっていて逃した回は、次に起きたときに動かす。出力と失敗を、後から見られる所に残す。
+
+   - systemd なら、次の 2 つを `~/.config/systemd/user/` に置き、`systemctl --user enable --now arsenal-retention.timer` を打つ。ログインしていないときも動かすには、`loginctl enable-linger` も打つ。失敗は `systemctl --user --failed` に、直近の出力は `~/.arsenal/retention.log` に残る。
+
+     ```ini
+     # arsenal-retention.service
+     [Service]
+     Type=oneshot
+     ExecStart=<bun> <arsenal>/engine/launch/arsenal.ts workflow cleanup --retention --yes
+     StandardOutput=truncate:%h/.arsenal/retention.log
+     StandardError=inherit
+     ```
+
+     ```ini
+     # arsenal-retention.timer
+     [Timer]
+     OnCalendar=daily
+     Persistent=true
+
+     [Install]
+     WantedBy=timers.target
+     ```
 
 - 実行の状態と結果は残る。
 - 実行中と待ちの実行の記録は消えない。ただし、その実行が呼んだ別の実行は、終わって日数を過ぎていれば消え、呼んだ側の再生も作れなくなる。
