@@ -63,8 +63,12 @@ export function view(player: Player, data: Data, clock: (ms: number) => string, 
   const s: Screen = { player, timeline, clock, on, thread, figure, rows, line, out, buttons: controls(), drawn: null, wide: false };
   heading(timeline);
   drawExpand(s);
-  // 図の欄に使える大きさ
-  const room = () => ({ w: left.clientWidth, h: s.wide ? left.clientHeight : mapRoom(left.clientHeight, rows.height()), whole: s.wide });
+  // 図の欄に使える大きさ。左の欄から、図の上の帯を除き、広げていなければ一覧の分も除く
+  const bar = need<HTMLElement>("#mapbar");
+  const room = () => {
+    const h = left.clientHeight - bar.offsetHeight;
+    return { w: left.clientWidth, h: s.wide ? h : mapRoom(h, rows.height()) };
+  };
   // 欄の大きさが変わったら、読み手が図を動かしていなければ、図を全体が入る値に合わせ直し、時間の線の札も合わせ直す（ページを開いたときは、ビューアがまだ大きさを持たないことがある）
   new ResizeObserver(() => {
     figure.refit(room());
