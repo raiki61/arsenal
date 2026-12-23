@@ -616,6 +616,31 @@ test("呼んだワークフローがさらに呼んだワークフロー: 内の
 // 繰り返しの中の繰り返し: 外の繰り返し fields の回ごとに pick が分野を選び、内の繰り返し refute の中で look が、その分野と、内の前の回の check を読む（記録の形は検証 47）
 const NESTED =
   "name: w\nnodes:\n  - id: fields\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: pick\n          script: pick\n        - id: refute\n          depends_on: [pick]\n          loop_group:\n            max_iterations: 2\n            until_bash: 'true'\n            nodes:\n              - id: look\n                include: step-a\n                with: { input: \"field $pick.output prev $LOOP_PREV.check.output.why\" }\n              - id: check\n                script: check\n                depends_on: [look]\n";
+test("枠の中の枠の依存: 線の入る箱に、外の枠へ入る線の元を足さず、枠の中の枠が入口か出口でも、その中の箱までたどる", async () => {
+  // 中の段は、外の段を depends_on に書かない。inner は、繰り返しだけを持つ（枠の入口も出口も、その中の枠）
+  const loop = (id: string, script: string, more = "") =>
+    `  - id: ${id}\n${more}    loop_group:\n      until_bash: "true"\n      max_iterations: 2\n      nodes:\n        - id: ${script}\n          script: ${script}\n`;
+  put(
+    "arsenal/weapons/w.yaml",
+    "name: w\nnodes:\n  - id: collect\n    script: collect\n  - id: call\n    workflow: child\n    depends_on: [collect]\n  - id: after\n    script: after\n    depends_on: [call]\n",
+  );
+  put(
+    "arsenal/weapons/child.yaml",
+    `name: child\nreturns: only\nnodes:\n  - id: first\n    script: first\n${loop("rounds", "try", "    depends_on: [first]\n")}  - id: last\n    script: last\n    depends_on: [rounds]\n  - id: only\n    workflow: inner\n    depends_on: [last]\n`,
+  );
+  put("arsenal/weapons/inner.yaml", `name: inner\nreturns: again\nnodes:\n${loop("again", "step")}`);
+  const none = new Map([["call", []]]);
+  const { steps } = timeline(await build(repo, "w"), { workflow_name: "w", status: "running", inputs: {}, nodes: [], rounds: [] }, lines([{ type: "workflow_start", ts: at(0) }]), none);
+  expect(Object.fromEntries(steps.map((step) => [step.id, step.deps]))).toEqual({
+    collect: [],
+    "call/first": ["collect"],
+    "call/rounds/try": ["call/first"],
+    "call/last": ["call/rounds/try"],
+    "call/only/again/step": ["call/last"],
+    after: ["call/only/again/step"],
+  });
+});
+
 test("繰り返しの中の繰り返し: 回の道ごとに、文と出力をその回の値で組み直し、前の回を指す記号は内の繰り返しの前の回で、外の回が替わると空に戻る", async () => {
   put("arsenal/weapons/w.yaml", NESTED);
   const verdict = (f: number, r: number) => JSON.stringify({ why: `w${f}-${r}` });

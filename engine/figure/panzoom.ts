@@ -14,24 +14,23 @@ type Room = { x: number; y: number; w: number; h: number };
 export type Fit = { most: number; margin: number; above: number };
 
 const ZOOM = {
-  min: 0.05, // 倍率の下限と上限。下限は、段の多い縦長の図（40 段で高さ約 7500）が、高さ 440 の欄（実行の再生）に全部入る値。0.1 では下の半分が欄の外に出た（issue #250）
+  min: 0.1, // 手で拡大と縮小をするときの、倍率の下限と上限
   max: 4,
   wheel: 0.01, // Ctrl 付きのホイールの 1 の動きで、倍率を exp(0.01) 倍にする（トラックパッドのつまむ動きの細かい値で、指に付いて来る速さ）
   notch: 0.2, // 1 回のホイールで変える倍率の上限（exp(0.2) で約 1.22 倍。マウスのホイールの 1 刻みが、大きく跳ばない）
   least: 50, // 範囲がこれより狭いか低いときは、まだ大きさが決まっていない（ページを開いたときのビューア）
   drag: 4, // 押してから、縦と横に合わせてこれより多く動いたら、つかんで動かしたと見る（押したのに数えない）
 };
-const clamp = (k: number) => Math.max(ZOOM.min, Math.min(ZOOM.max, k));
 
-// 全体が入る値。size は図の大きさ。範囲の大きさが決まっていなければ undefined
+// 全体が入る値。手の縮小の下限（ZOOM.min）は掛けない（掛けると、縦に長い図の下が欄の外に出た。issue #250）。size は図の大きさ。範囲の大きさが決まっていなければ undefined
 export function fitView(room: Room, size: { w: number; h: number }, fit: Fit): View | undefined {
   if (room.w < ZOOM.least || room.h < ZOOM.least) return undefined;
-  const k = Math.max(ZOOM.min, Math.min((room.w - fit.margin * 2) / size.w, (room.h - fit.margin * 2) / size.h, fit.most));
+  const k = Math.min((room.w - fit.margin * 2) / size.w, (room.h - fit.margin * 2) / size.h, fit.most);
   return { k, ox: room.x + (room.w - size.w * k) / 2, oy: room.y + fit.margin + Math.max(0, room.h - fit.margin * 2 - size.h * k) * fit.above };
 }
-// 欄の中の (px, py) を動かさずに、倍率を to にする（下限と上限の間に収める）
+// 欄の中の (px, py) を動かさずに、倍率を to にする（下限と上限の間に収める。全体が入る値が下限より小さければ、いまの倍率を下限にする）
 export function zoomAt({ k, ox, oy }: View, px: number, py: number, to: number): View {
-  const n = clamp(to);
+  const n = Math.max(Math.min(ZOOM.min, k), Math.min(ZOOM.max, to));
   return { k: n, ox: px - ((px - ox) * n) / k, oy: py - ((py - oy) * n) / k };
 }
 // Ctrl 付きのホイールの動き deltaY で、倍率 k を変えた先

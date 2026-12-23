@@ -12,8 +12,7 @@ import { roster } from "./roster";
 import { arrived, carry, crosses, type Data, followState, hands, over, type Played, pill, playLabel, spokenAt, stateText } from "./state";
 import { Thread } from "./thread";
 import { notYet } from "./words";
-
-const MAP_MIN = 440; // 図の欄に残す高さ（px）。高さ 1000 の画面の左の欄の、およそ半分
+import { mapRoom } from "./zoom";
 
 const FOLLOW = {
   on: ["Following the run", "On: shows the running step and keeps its newest message in view. Click to stop; picking a step also stops it."],
@@ -56,9 +55,8 @@ export function view(player: Player, data: Data, clock: (ms: number) => string, 
   const out = { state: need("#tState"), live: need("#live"), cost: need("#cost"), name: need("#tName") };
   const s: Screen = { player, timeline, clock, on, thread, figure, rows, line, out, buttons: controls(), drawn: null };
   heading(timeline);
-  // 図の欄に使える大きさ: 左の欄の幅と、左の欄の高さから一覧の行の高さと、一覧の上下の余白と線の分（試作の値）を引いた物。
-  // 一覧が長くても、図の欄に MAP_MIN は残し、入りきらない行は一覧の中でスクロールする（引くだけだと、40 行の実行で図の欄が 1px になった。issue #250）。低い窓では、一覧の側が無くならないように、半分ずつにする
-  const room = () => ({ w: left.clientWidth, h: Math.max(left.clientHeight - rows.height() - 14, Math.min(MAP_MIN, left.clientHeight / 2)) });
+  // 図の欄に使える大きさ
+  const room = () => ({ w: left.clientWidth, h: mapRoom(left.clientHeight, rows.height()) });
   // 欄の大きさが変わったら、読み手が図を動かしていなければ、図を全体が入る値に合わせ直し、時間の線の札も合わせ直す（ページを開いたときは、ビューアがまだ大きさを持たないことがある）
   new ResizeObserver(() => {
     figure.refit(room());

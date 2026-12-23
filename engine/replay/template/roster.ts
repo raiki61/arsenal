@@ -43,7 +43,7 @@ export function roster(el: HTMLElement, ids: string[], on: { pick: (id: string, 
       r.last.textContent = look.mode === "wait" ? "" : keepPairs(look.line);
       r.st.textContent = look.mode === "wait" ? "" : look.state;
     },
-    // 行の高さの合計（図の欄に使える高さを、左の欄から引いて決める）。行は字の折り返しで高さが変わるので、置いた後に測るしかない
+    // 行の高さの合計。行は字の折り返しで高さが変わるので、置いた後に測るしかない
     height: () => [...el.children].reduce((h, e) => h + (e as HTMLElement).offsetHeight, 0),
   };
 }

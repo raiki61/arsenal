@@ -90,19 +90,14 @@ export const delivers = (n: Step) => n.state !== "failed";
 // いまの時刻までに、受け取るステップへ答えか出力を渡したか
 // to は、受け取るステップ。繰り返しの中の箱から外へは、最後の回の物が渡る
 const answered = (n: Played | undefined, to: Played, T: number) => n !== undefined && delivers(n) && (crosses(n, to) ? n.lastAt : n.outAt) <= T;
-// from から to へ渡る物が、from のいちばん内の枠を出るか（枠の中の枠へ渡す物は、出ない）。箱の id は、枠の id に / でつないだ物
-export const crosses = (from: Step, to: Step) => from.loop !== undefined && !to.id.startsWith(`${from.loop}/`);
-// 箱と、それを囲む枠の id（内から外へ。例: map/refute/pick、map/refute、map）
-const around = ({ id }: Step) => id.split("/").map((_, i, parts) => parts.slice(0, parts.length - i).join("/"));
-// from から to へ渡る物が通る、図の線。枠をまたぐ線の端が、中の箱か、どの段の枠かは、枠の種類と向きで違う（図の側の決め）ので、ここで決めずに、図にある線 edges から、内の端を先に探す。無ければ undefined
-export const lineEnds = (edges: Edge[], from: Step, to: Step): Edge | undefined => {
-  const heads = around(to);
-  for (const tail of around(from))
-    for (const head of heads) {
-      const line = edges.find((edge) => edge.from === tail && edge.to === head);
-      if (line !== undefined) return line;
-    }
-  return undefined;
+// 箱か枠の id が、枠 frame の中か。id は、外の枠から順に / でつないだ物（例: map/refute/pick は、枠 map と、その中の枠 map/refute の中）
+const inside = (id: string, frame: string) => id.startsWith(`${frame}/`);
+// from から to へ渡る物が、from のいちばん内の枠を出るか（枠の中の枠へ渡す物は、出ない）
+export const crosses = (from: Step, to: Step) => from.loop !== undefined && !inside(to.id, from.loop);
+// from から to へ渡る物が通る、図の線（図の線 edges のうち、両端が、その箱か、それを囲む枠の物）。線の端を箱にするか枠にするかは図の側の決めなので、ここで決めない。無ければ undefined
+export const lineOf = (edges: Edge[], from: Step, to: Step) => {
+  const at = (step: Step, end: string) => step.id === end || inside(step.id, end);
+  return edges.find((edge) => at(from, edge.from) && at(to, edge.to));
 };
 // 追っているときに見せるステップ: 見せているステップが動いていればそのまま。ほかは、動いている AI のステップ、動いているステップ、見せているステップ（待ちでなければ）、定義の順で最後の済んだステップ、最初のステップの順
 export function followed(steps: Played[], shown: Played | null): Played | undefined {

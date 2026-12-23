@@ -12,7 +12,7 @@
 import { fitView, panZoom, type View } from "../../figure/panzoom";
 import { type Edge, type Outline, outlineOf, type Stage, stageSvg, viewBox } from "../../figure/stage";
 import { make } from "./dom";
-import { lineEnds, type Mode, PLAY, type Played } from "./state";
+import { lineOf, type Mode, PLAY, type Played } from "./state";
 import { FAR, FIT, PILL, pillPlace, tagPlace } from "./zoom";
 
 // 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ（一覧の行か、名前の札）、pill は右上の札の字、got は、待っている間に入力が 1 つでも届いたか（届くまで札を出さない）
@@ -241,11 +241,14 @@ const flights = (world: HTMLElement, svg: SVGSVGElement, edges: Edge[], onWorld:
   let flying: { c: HTMLElement; path: SVGPathElement; len: number; p: number }[] = [];
   return {
     // 出力が、線の上を from から to へ渡る札を出す。線の上の点は、描いた線の形からしか分からないので、描いた線に聞く。
-    // 線が見つからなければ、札を出さない（投げると、札 1 つのために再生の全部が止まる。issue #250）。見つからない組が無い事は、state.test.ts が全部のワークフローで見る
+    // 線が見つからなければ、開発者用のコンソールに書いて、札を出さない（投げると、札 1 つのために再生の全部が止まる。issue #250）。どの組にも図の線がある事は、state.test.ts が全部のワークフローで見る
     fly(from: Played, to: Played) {
-      const line = lineEnds(edges, from, to);
+      const line = lineOf(edges, from, to);
       const path = line && svg.querySelector<SVGPathElement>(`path.edge[data-from="${CSS.escape(line.from)}"][data-to="${CSS.escape(line.to)}"]`);
-      if (!path) return;
+      if (!path) {
+        console.error(`replay: the figure has no line from ${from.id} to ${to.id}`);
+        return;
+      }
       const c = make("div", "chip");
       c.append(make("span", "", "output"));
       world.append(c);
