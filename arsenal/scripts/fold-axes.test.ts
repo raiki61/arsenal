@@ -18,7 +18,7 @@ const axis = (name: string, verdict: string, differs: string[], why = `why ${nam
 });
 // まとめと軸は、それを書く tally-world.ts と check-places.ts が返すのと同じく、ファイルのパスで渡す。
 const write = (value: object) => {
-  const path = join(mkdtempSync(join(tmpdir(), "fold-axes-")), "tally.json");
+  const path = join(mkdtempSync(join(tmpdir(), "fold-axes-")), "value.json");
   writeFileSync(path, JSON.stringify(value));
   return path;
 };
