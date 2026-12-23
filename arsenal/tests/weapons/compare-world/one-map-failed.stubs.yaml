@@ -17,6 +17,7 @@ outline__run:
       ],
     none_reason: "",
     stance: "Delivery is made reliable in the sender, not in the transport.",
+    causes: [],
   }
 list-deps: { deps: [], notes: [] }
 mark-names:
