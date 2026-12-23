@@ -36,6 +36,9 @@ type Got = ({ text: string } | { value: unknown }) & { truncated?: true };
 // 組み直した文の、ひと続き。ref の無い物は、定義に書いた字。ref は、定義に書いた記号（$collect.output など）で、記録から値を引けた物と、引けなかった物（missing）がある。
 // 切れた出力から欄を引けなかった物は、missing と truncated の両方を持つ。
 export type Piece = { text: string } | ({ ref: string } & (Got | { missing: true; truncated?: true }));
+// 答えか出力が、枠のどの回の物か。箱を囲む枠の、外から順の、何回めか（1 から）。枠の外の箱の物は、持たない。
+// 回の区切り（iteration）からは引かない: 外の枠の回が並んで動くと（fan_out）、前の回の出力が、次の回の区切りの後に出ることがある
+export type Rounds = number[];
 // ステップの出来事。t は、実行の始まりからの時刻（ミリ秒）。
 export type Item = { t: number } & (
   | { k: "system" | "prompt"; parts: Piece[]; resumes?: Resumes } // AI に渡した文（組み直した物）
@@ -47,8 +50,8 @@ export type Item = { t: number } & (
   // AI の答え。used は、ワークフローが、この答えを箱の出力として使ったか。受け取るステップへ渡すのは、used が false でない答えだけ（決めるのは、ページの state.ts の hands）。
   // 箱は、出力を決めるノード（exit）の出力を渡すので、exit より前の AI のノードの答え（同じ会話を続ける 2 つ目の AI のノードに代わられる答え）は false。
   // exit の答えは、exit の出力と同じなら true、違えば false（答えを 2 回出した AI の 1 回目）。exit の出力が記録に無いか、JSON として読めず、決められなければ省く。
-  | { k: "answer"; value: unknown; used?: boolean }
-  | ({ k: "out" } & (Got | { missing: true })) // スクリプトの出力。missing は、実行の要約に出力が無い物
+  | { k: "answer"; value: unknown; used?: boolean; rounds?: Rounds }
+  | ({ k: "out"; rounds?: Rounds } & (Got | { missing: true })) // スクリプトの出力。missing は、実行の要約に出力が無い物
   | { k: "error"; node: string; error?: string } // ノードの失敗。node は記録のノードの名前、error は失敗の訳（記録に無ければ省く）
   | { k: "skipped"; cause: unknown } // 飛ばし。cause は、記録にある飛ばした訳のまま
   | { k: "warning"; code: string; message: string } // AI のツールの注意
@@ -75,12 +78,13 @@ const QUIET = 15000; // AI のステップで、記録がこれより長く無�
 const CHANGED_AFTER = "the definition changed after the run";
 // 図の箱 1 つの、いまの出来事と状態。状態が替わったら、step を替える。iteration は、繰り返しの中の箱の、いま並べている回の道の鍵（keyOf）
 type Slot = { step: Step; iteration?: string };
-// 記録のノード 1 つの持ち主: 属する図の箱と、そのノードと、箱の済みと出力を決めるノード（exit）。loop は、繰り返しの中のノードの、いちばん内の繰り返しの記録の名前（外から順の id を . でつなぐ）
 // 回の道。繰り返しの外は空
 type Path = Loop[];
 // 回の道の、繰り返しの記録の名前（外の枠の id から順に . でつないだ物。例: 呼んだワークフローの枠 map の中の繰り返し refute は map.refute）と、回まで含めた鍵と、ページに出す名札（外の枠は回も付ける: map 2 / refute）
 const keyOf = (path: Path) => path.map((l) => `${l.group} ${l.iteration}`).join("/");
 const label = (path: Path) => [...path.slice(0, -1).map((l) => `${l.group} ${l.iteration}`), path.at(-1)?.group ?? ""].join(" / ");
+const roundsOf = (path: Path | undefined): { rounds?: Rounds } => (path === undefined ? {} : { rounds: path.map((l) => l.iteration) });
+// 記録のノード 1 つの持ち主: 属する図の箱と、そのノードと、箱の済みと出力を決めるノード（exit）。loop は、繰り返しの中のノードの、いちばん内の繰り返しの記録の名前（外から順の id を . でつなぐ）
 type Owner = { slot: Slot; node: Work["nodes"][number]; exit: string; loop?: string };
 // ノードの出力を、1 度だけ読んだ形。text は全文、value は JSON として読んだ値（読めなければ undefined）、truncated は記録の側で切れた印
 type Output = NonNullable<RunNode["output"]> & { value: unknown };
@@ -336,7 +340,7 @@ function place(pass: Pass, row: Row, name: string, t: number) {
   else if (row.type === "node_complete") complete(at, name, t, from);
   else if (row.type === "node_error") fail(slot, row, name, t);
   else if (row.type === "node_skipped") skip(pass, at, row, name, t, from, loop);
-  else if (row.type === "exec_output" && name === exit) items.push(scriptOutput(pass.outputOf(name, loop), t));
+  else if (row.type === "exec_output" && name === exit) items.push(scriptOutput(pass.outputOf(name, loop), t, loop));
   else if (row.event !== undefined) aiEvent(pass, name, exit, row.event, t, items, loop);
 }
 
@@ -400,10 +404,10 @@ function skip(pass: Pass, { slot, exit }: Owner, row: Row, name: string, t: numb
 }
 
 // スクリプトの出力。記録の行では末尾だけに切れている（Archon の文書 guides/script-nodes.md）ので、実行の要約の全文（found）から作る
-function scriptOutput(found: Output | undefined, t: number): Item {
-  if (found === undefined) return { t, k: "out", missing: true };
+function scriptOutput(found: Output | undefined, t: number, loop: Path | undefined): Item {
+  if (found === undefined) return { t, k: "out", missing: true, ...roundsOf(loop) };
   const { text, value, ...cut } = found;
-  return { t, k: "out", ...textOrValue(text, value), ...cut };
+  return { t, k: "out", ...textOrValue(text, value), ...cut, ...roundsOf(loop) };
 }
 
 // 記録のノードが動き出した: 繰り返しの新しい回なら回の区切りを、やり直しなら何回めかを書き、AI のノードなら、渡した文を組み直して並べる。loop は、繰り返しの中のノードの、その回
@@ -446,7 +450,7 @@ function aiCall(pass: Pass, path: string, exit: string, e: Extract<Event, { k: "
   else if (call.k === "answer") {
     // 箱が渡すのは、exit のノードの出力（実行の要約）。exit より前のノードの答えは、使われない。exit の答えは、その出力と同じ物を使った物にする。出力が JSON として読めなければ（切れた出力など）、どの答えを使ったかは決められない。
     const final = pass.outputOf(exit, loop)?.value;
-    items.push({ t, k: "answer", value: e.raw, ...(exit !== path ? { used: false } : final === undefined ? {} : { used: Bun.deepEquals(final, e.raw) }) });
+    items.push({ t, k: "answer", value: e.raw, ...(exit !== path ? { used: false } : final === undefined ? {} : { used: Bun.deepEquals(final, e.raw) }), ...roundsOf(loop) });
   } else {
     // 下の subtask の running で、持ち主が分かれば付け直す
     items.push({ t, k: "tool", name, line: call.line, who: caller(pass, live) });

@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { build } from "../figure/figure";
 import { type Origin, type Row, type Run, readEvent, readRows, readRun } from "./archon";
+import { Player } from "./template/player";
+import { deliveries } from "./template/state";
 import { type Timeline, timeline } from "./timeline";
 
 let repo: string;
@@ -356,17 +358,17 @@ test("繰り返し: 中の箱に全部の回を並べ、回の区切りを入れ
   ]);
   expect((look?.items ?? []).filter((item) => ["iteration", "round", "answer"].includes(item.k))).toEqual([
     { t: 1000, k: "iteration", loop: "rounds", n: 1 },
-    { t: 2000, k: "answer", value: answerOf(1), used: true },
+    { t: 2000, k: "answer", value: answerOf(1), used: true, rounds: [1] },
     { t: 4000, k: "iteration", loop: "rounds", n: 2 },
-    { t: 5000, k: "answer", value: answerOf(2), used: true },
+    { t: 5000, k: "answer", value: answerOf(2), used: true, rounds: [2] },
   ]);
   // 抜ける条件の確かめは、繰り返しの最後の中の箱に並べる
   expect((check?.items ?? []).filter((item) => item.k !== "wait")).toEqual([
     { t: 3000, k: "iteration", loop: "rounds", n: 1 },
-    { t: 3000, k: "out", value: { why: "w1" } },
+    { t: 3000, k: "out", value: { why: "w1" }, rounds: [1] },
     { t: 3000, k: "until", loop: "rounds", n: 1, exit: 1 },
     { t: 6000, k: "iteration", loop: "rounds", n: 2 },
-    { t: 6000, k: "out", value: { why: "w2" } },
+    { t: 6000, k: "out", value: { why: "w2" }, rounds: [2] },
     { t: 6000, k: "until", loop: "rounds", n: 2, exit: 0 },
   ]);
 });
@@ -563,6 +565,42 @@ test("fan_out で呼んだワークフロー: 子の実行が 1 つも無けれ�
   expect(() => timeline(figure, parent, callingRows(2))).toThrow("w: node map calls another workflow whose child runs the replay was not given");
 });
 
+// 記録から、札と届いた数の決め方（template/state.ts の deliveries）まで通して見る。子の実行 2 つが並んで動き、それぞれの中の繰り返しが 2 回ずつ回る（issue #253）
+test("呼んだワークフローの中の繰り返しの出力は、子の実行ごとに、その最後の回の物だけが、同じ子の実行の後のステップへ渡る", async () => {
+  put("arsenal/weapons/w.yaml", CALLING);
+  put(
+    "arsenal/weapons/child.yaml",
+    "name: child\ninputs: { item: {} }\nnodes:\n  - id: again\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: check\n          script: check\n  - id: model\n    script: model\n    depends_on: [again]\n",
+  );
+  const loop = (n: number) => [{ group: "again", iteration: n }];
+  // 子の実行 1 つ。繰り返しの 2 回の出力の時刻（秒）を渡す
+  const child = (id: string, times: [number, number]) => ({
+    id,
+    run: {
+      workflow_name: "child",
+      status: "completed",
+      inputs: { item: id },
+      nodes: [],
+      rounds: [1, 2].map((n) => ({ path: loop(n), nodes: [{ nodeId: "again.check", output: { text: `${id}-${n}` } }] })),
+    } satisfies Run,
+    rows: lines([{ type: "workflow_start", ts: at(1) }, ...times.map((s, i): Line => ({ type: "exec_output", ts: at(s), step: "again.check", loop: loop(i + 1) }))]),
+  });
+  const parent: Run = { workflow_name: "w", status: "running", inputs: {}, nodes: [], rounds: [] };
+  const tl = timeline(await build(repo, "w"), parent, callingRows(8), new Map([["map", [child("c1", [2, 4]), child("c2", [3, 5])]]]));
+  const player = new Player(tl.steps, tl.total);
+  const [check, model] = ["map/again/check", "map/model"].map((id) => player.find(id));
+  if (!check || !model) throw new Error("the figure has no such steps");
+  expect(player.receivers(check)).toEqual([model]);
+  const sent = deliveries(check, model);
+  expect(sent).toMatchObject([
+    { t: 4000, text: "c1-2", rounds: [1, 2] },
+    { t: 5000, text: "c2-2", rounds: [2, 2] },
+  ]);
+  // 再生で出る出来事と同じ物なので、札が出る
+  const { arrived } = player.seek(player.paced.VT, true);
+  expect(sent.every((it) => arrived.some((a) => a.it === it))).toBe(true);
+});
+
 // w が middle を呼び、middle が child を項目ごとに呼ぶ。w から見ると、child は枠の中の枠（mid/map）になる
 test("呼んだワークフローがさらに呼んだワークフロー: 内の枠の箱に、孫の実行を枠の回として並べ、文は孫の実行の入力で組み直す。孫の実行が渡されなければ止め、外の枠が飛ばされていれば内の箱も飛ばしにする", async () => {
   put("arsenal/weapons/w.yaml", "name: w\nnodes:\n  - id: mid\n    workflow: middle\n");
@@ -718,10 +756,10 @@ test("繰り返しの中の繰り返し: 回の道ごとに、文と出力をそ
   expect(
     (look?.items ?? []).filter((item) => ["iteration", "answer"].includes(item.k)).map((item) => (item.k === "iteration" ? `${item.loop} ${item.n}` : item.k === "answer" ? `${item.used}` : "")),
   ).toEqual(["fields 1 / refute 1", "true", "fields 1 / refute 2", "true", "fields 2 / refute 1", "true", "fields 2 / refute 2", "true"]);
-  // 内の抜ける条件の確かめは内の最後の箱に、外の抜ける条件の確かめは、外の繰り返しの最後の箱（中の繰り返しの箱も数える）に並べる
+  // 内の抜ける条件の確かめは内の最後の箱に、外の抜ける条件の確かめは、外の繰り返しの最後の箱（中の繰り返しの箱も数える）に並べる。出力は、どの回の物かを、外の繰り返しから順に持つ
   const checks = (check?.items ?? []).flatMap((item) => (item.k === "until" ? [`${item.loop} ${item.n} ${item.exit}`] : item.k === "out" ? [JSON.stringify(item)] : []));
   expect(checks.filter((x) => !x.startsWith("{"))).toEqual(["fields 1 / refute 1 1", "fields 1 / refute 2 0", "fields 1 1", "fields 2 / refute 1 1", "fields 2 / refute 2 0", "fields 2 0"]);
-  expect(checks.filter((x) => x.startsWith("{")).map((x) => JSON.parse(x).value.why)).toEqual(["w1-1", "w1-2", "w2-1", "w2-2"]);
+  expect(checks.filter((x) => x.startsWith("{")).map((x) => `${JSON.parse(x).value.why} ${JSON.parse(x).rounds}`)).toEqual(["w1-1 1,1", "w1-2 1,2", "w2-1 2,1", "w2-2 2,2"]);
 });
 
 test("繰り返しの中の繰り返しの記録は、境目で、行の名前を外の繰り返しから順にそろえ、抜ける条件の確かめの行に外の回を付ける", () => {

@@ -3,7 +3,7 @@
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Item, Step } from "../timeline";
-import { delivers, followed, hands, modeOf, over, PLAY, type Played, pace } from "./state";
+import { delivers, followed, modeOf, over, PLAY, type Played, pace } from "./state";
 import { summary } from "./words";
 
 // 時刻を動かして出た出来事 1 つ。i は、そのステップの出た出来事（seen）の中の位置
@@ -30,10 +30,7 @@ export class Player {
   private readonly to: Map<Played, Played[]>; // ステップごとの、答えか出力を渡す先（失敗したステップは、何も渡していない）
 
   constructor(steps: Step[], total: number) {
-    this.steps = steps.map((s) => {
-      const out = s.items.flatMap((it) => (hands(it) ? [it.t] : []));
-      return { ...s, seen: [], line: "", outAt: Math.min(...out), lastAt: out.length === 0 ? Number.POSITIVE_INFINITY : Math.max(...out), mode: "wait" as const, settled: false };
-    });
+    this.steps = steps.map((s) => ({ ...s, seen: [], line: "", mode: "wait" as const, settled: false }));
     this.byId = new Map(this.steps.map((n) => [n.id, n]));
     this.queue = this.steps.flatMap((n) => n.items.map((it) => ({ n, it }))).sort((a, b) => a.it.t - b.it.t);
     this.paced = pace(steps, total);
