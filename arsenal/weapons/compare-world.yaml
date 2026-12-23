@@ -89,6 +89,9 @@
 #     困った事実: 例の変更に 2 回かけ、2 回とも、今の作りを問う違いが「前提にしている」という訳で省かれた。1 回は、原因に当たる世の中の項目が、変更の仕組みと対応が付いた物として差から消え、違いにも出なかった。束ね方の決まりだけを直しても、消えた物は出ないので、原因は、軸に入ったかによらず、fold がそのまま結果に出す。
 #     書き出す段に足し、段を分けなかった訳: 対象のコードを読むのは、すでにこの段だけで、同じ変更の同じ理解を使う（開発ルールの「ステップを分ける理由は 5 つに限る」）。比べる段（compare）には渡さない（変更の方針を渡さないのと同じ訳）。外へ出る段にも渡さない。
 #     確かめていない事: 原因の在り処の字が実物にあるかと、原因に応える軸が省いてよいに入っていないかは、スクリプトで照合していない（結果を読む人に、description で伝える）。
+#   - 欠けている軸に、その選びを採ると要らなくなる変更の仕組み（removes）を付ける（issue #267。オーナーの判断）。困った事実: 比べる段は、ある仕組みの問題が相手の側では生まれないと書いていたのに、軸の訳には出ず、読む人が、その仕組みごと要らなくなる事に自分で気づくしかなかった。
+#     比べる段が判定の値（not_arising）で答え、fold が組む。束ねる役には書かせない（答えは比べる段にもう在り、もう一度書かせると、書き落としと書きすぎが増えうる）。別の仕組みから生まれる問題の行（level が origin）という印だけでは決めない（相手も同じ問題を持ち、解き方だけが違う事がある）。
+#     拾えない物: 言い直しで、別の仕組みから生まれる問題とされなかった仕組み。外す条件: 束ねる役の訳だけで、要らなくなる仕組みがいつも読めるようになったら外す。
 #   - 変更のレビューの根のまとめ（開発ルールの「同じ AI への続きの問いは、ステップの中で、同じ会話に出す」の続きの問い）は流用しない。束ねる軸が違う（根の原因ではなく、世の中の側の選びと、変更の方針との関係）。比べるステップの続きの問いにもしない。続きの問いには入力を足せず、変更の方針を比べる役に見せることになるため。
 #   - 同じ仕事かは、比べるステップの中で、比べる前に決める。探す役は依頼の手段を見ない（外への問い合わせに乗せない）ので決められず、別のステップにすると、比べる役と同じ組を同じ材料で読み直す（開発ルールの「ステップを分ける理由は 5 つに限る」の、分ける理由に当たらない）。同じ仕事を別の持ち場で受け持つ相手は絞らない（違う解き方として比べる値がある）。
 #   - 費用と時間の上限: 足す AI の呼び出しは、束ねる 1 回と、同じ会話で 1 段上から束ね直す続きの問いの 1 回。足す前の 1 回の実行の費用と時間の 2 割までとし、超えたら、束ねる役の別名の effort を下げて比べる。測った値は、この形を入れた PR の本文にある。
@@ -111,6 +114,7 @@ description: >-
   Returns JSON, in this order.
   causes: what a part behind the trouble needs, that another place in the repository holds, and that an AI read in the code, beyond the diff too, as still not reaching that part. Check these first, since the change may be aimed at the wrong spot: open needed_at and held_at, because no script checked them, and whether it produced the trouble is not known. An empty list means only that none of this kind was found.
   lacking: the axes that answer such a cause, then those where the way of thinking needs what the change lacks.
+  Each carries removes: the mechanisms of the change that choosing the world side may make unneeded, since the problem they answer does not arise there. Give each with the condition in its challenge (by): when that condition holds, the mechanism stays needed. moot names the differences about the same mechanism in other lacking axes, which need no answer if it goes. An empty removes means only that no such mechanism was found.
   omittable: the axes that are fine to leave out, folded, with the reason; no script checks them against causes, so compare the two when causes is not empty.
   misjudged and unbundled: the axes and differences that did not fit the checks. An empty lacking is clean only when causes, misjudged, unbundled and tally.unmapped are empty too.
   tally: every place where the change differs from the world (tally.differs, whose ids the axes use: which mechanism, against what, the world's practice, a challenge to the change, and the sources),
@@ -564,7 +568,7 @@ nodes:
         differs: &differs
           type: array
           description: >-
-            Every pair where the change's means differs from a counterpart's practice, then the differences made from the maps of the fields, read by who builds each item in the world:
+            Every pair where the change's means differs from a counterpart's practice, or where the problem the mechanism answers does not arise for the counterpart, then the differences made from the maps of the fields, read by who builds each item in the world:
             the world items of the field the change lacks where the user puts pieces together, each company builds its own, or only standards, research or criticism speak of it (candidates for a real gap), what the change builds for itself where products offer it as a feature,
             and the world's other way for a mechanism with no item on the map. World items that products offer as a feature and the change lacks are not differences (installing a tool settles them), nor are items outside the field.
           items:
@@ -573,6 +577,14 @@ nodes:
               id: { type: string, description: "The id of the difference (d1, d2, ...), as the axes name it." }
               n: &n { type: integer, description: "The number of the request line (mechanism); 0 for a world item of a field's map that the change has no mechanism for." }
               mechanism: &mechanism { type: string, description: "The mechanism the change builds, with the premise it compensates for." }
+              verdict:
+                {
+                  type: string,
+                  enum: [differs, not_arising],
+                  description: "not_arising when the problem the mechanism answers comes from the means of another mechanism (arises_from) and does not arise for the counterpart; differs otherwise. Absent for a difference made from a field's map.",
+                }
+              arises_from:
+                { type: integer, description: "The number of the mechanism whose means gives rise to the problem of this one; 0 when none does. Absent for a difference made from a field's map." }
               level: &level { type: string, enum: [line, origin], description: "line, or origin when the line is compared in the class of the line whose means gives rise to its problem." }
               class: { type: string, description: "The class of the compared pair; empty for a difference made from a field's map." }
               field: { type: string, description: "The field whose map the difference is made from; absent for a compared pair." }
@@ -655,6 +667,21 @@ nodes:
               verdict: { type: string, enum: [lacking, omittable, unjudged] }
               why: { type: string }
               differs: { type: array, description: "The ids of the differences (tally.differs) in this axis.", items: { type: string } }
+              removes:
+                type: array
+                description: "On every lacking axis, and on no other: the mechanisms of the change that choosing the world side may make unneeded, because the problem they answer does not arise there. When the condition in a challenge of by holds, the mechanism stays needed. Empty when none was found."
+                items:
+                  type: object
+                  properties:
+                    n: { type: integer, description: "The number of the mechanism." }
+                    mechanism: *mechanism
+                    because_of: { type: integer, description: "The number of the mechanism whose means gives rise to the problem this one answers." }
+                    by:
+                      type: array
+                      description: "The differences of this axis judged not_arising for the mechanism, each with its challenge word for word, the condition included."
+                      items: { type: object, properties: { id: { type: string }, challenge: { type: string } }, required: [id, challenge] }
+                    moot: { type: array, description: "The ids of the differences about the same mechanism in other lacking axes; they need no answer if the mechanism goes.", items: { type: string } }
+                  required: [n, mechanism, because_of, by, moot]
             required: [axis, change_side, world_side, verdict, why, differs]
         unjudged: { type: array, description: "The axes left unjudged because no way of thinking is written.", items: *axis }
         omittable:
