@@ -1,7 +1,8 @@
 # 仕組みが 1 つの変更で、言い直しが通り、探す役の行が組まれ、比べる役の答えと、違いを軸で束ねる役の答えまで、全部のノードを通って完了する。結果の中身（違う組、出どころ、数、軸の並び）は、スクリプトのテストが確かめる。
 # AI のノード、差分を集める所、目的の文書を決める所、依存と名前を拾う所（作業ツリーと git を読む）、抜き書きの取り直し（網に出る）を差し替え、後へ渡す変更を決める所（集めた変更をそのまま渡す）、言い直しの確かめ、抜き書きの上限を出す所、種類へのまとめ、地図のできた分野を分ける所、行の組み、結果のまとめ、軸の確かめは実際に動かす。
 # 繰り返しは 1 回で抜ける（Archon の workflow test は until_bash を動かさない）。回をまたぐ受け継ぎは、スクリプトのテストが確かめる。
-collect: { diff_path: /artifacts/collect/change.diff }
+# 差分は、試しの作業ツリーに在るファイルなら何でもよい（在った場所を照合する段が、実際に開く。差分の頭の行が無いので、変更が足した行は無いと読む）。
+collect: { diff_path: .archon/workflows/arsenal/archon-plugin.json }
 pick-purpose: { path: /work/purpose.md }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 outline__run:
@@ -68,8 +69,8 @@ compare__run:
 axes__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
 axes__run:
   axes:
-    - { axis: "Who redelivers: the sender or the transport", change_side: "the sender", world_side: "the transport", verdict: lacking, why: "stub why", differs: [d1] }
-axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1] }] }
+    - { axis: "Who redelivers: the sender or the transport", change_side: "the sender", world_side: "the transport", verdict: lacking, why: "stub why", differs: [d1], places: [], searched: [] }
+axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1], places: [], searched: [] }] }
 fixture:
   expect: completed
   reached:
@@ -99,12 +100,13 @@ fixture:
       tally,
       axes__run,
       axes__followup,
+      places,
       fold,
     ]
   resolved-text-contains:
-    outline__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
+    outline__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\".archon/workflows/arsenal/archon-plugin.json\"}"
     search__run: "## 抜き書きの数の上限\n"
     compare__run: '"world_column":"product"'
     match__run: "## 基準にする断面（世界の断面）\n/work/map.json"
-    axes__run: "## 変更の方針\nDelivery is made reliable in the sender, not in the transport.\n\n## 変更が手を付けていない原因\n[{\"cause\":\"The sender never learns that a message was lost.\",\"needed_at\":\"sender.ts send\",\"held_at\":\"queue.ts lost\"}]\n\n## 違い\n"
+    axes__run: "## 変更の方針\nDelivery is made reliable in the sender, not in the transport.\n\n## 変更が手を付けていない原因\n[{\"cause\":\"The sender never learns that a message was lost.\",\"needed_at\":\"sender.ts send\",\"held_at\":\"queue.ts lost\"}]\n\n## 変更\n{\"diff_path\":\".archon/workflows/arsenal/archon-plugin.json\"}\n\n## 違い\n"
 exec-code: true

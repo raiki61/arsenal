@@ -1,6 +1,7 @@
 # 前の実行が返した地図の束（このフォルダの given-maps.json。地図を中身ごと持つ）を maps で渡すと、分野の文が字まで同じ分野では、地図を作るワークフロー（map）が子の実行を作らずに空で済み、渡した地図が、その分野の世界のモデルになる。
 # 渡した控えの分野の文は、言い直しの段に先に渡り、こちらの断面は、渡した地図と突き合わされる。ほかの差し替えと実際に動かす物は、compared の例と同じ。
-collect: { diff_path: /artifacts/collect/change.diff }
+# 差分は、試しの作業ツリーに在るファイルなら何でもよい（在った場所を照合する段が、実際に開く。差分の頭の行が無いので、変更が足した行は無いと読む）。
+collect: { diff_path: .archon/workflows/arsenal/archon-plugin.json }
 pick-purpose: { path: /work/purpose.md }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 outline__run:
@@ -66,12 +67,12 @@ compare__run:
 axes__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
 axes__run:
   axes:
-    - { axis: "Who redelivers: the sender or the transport", change_side: "the sender", world_side: "the transport", verdict: lacking, why: "stub why", differs: [d1] }
-axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1] }] }
+    - { axis: "Who redelivers: the sender or the transport", change_side: "the sender", world_side: "the transport", verdict: lacking, why: "stub why", differs: [d1], places: [], searched: [] }
+axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1], places: [], searched: [] }] }
 fixture:
   inputs: { maps: ".archon/workflows/arsenal/compare-world/fixtures/given-maps.json" }
   expect: completed
-  reached: [known, restated__run, group, need, mapped, pick-field, ours__run, match__run, keep, pair, compare__run, views, tally, axes__run, fold]
+  reached: [known, restated__run, group, need, mapped, pick-field, ours__run, match__run, keep, pair, compare__run, views, tally, axes__run, places, fold]
   resolved-text-contains:
     restated__run: "## ほかの行の分野\n[\"Message delivery between services\"]"
     match__run: "known-fields/1.json"

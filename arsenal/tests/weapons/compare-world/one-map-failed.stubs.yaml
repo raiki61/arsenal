@@ -3,7 +3,8 @@
 # 地図の無い分野の種類（c1）も、探すと比べるを通る（地図の上の位置の代わりに訳が付く。行の組みのスクリプトのテストが確かめる）。できなかった分野と訳が結果の tally.unmapped に入る事は、スクリプトのテスト（split-maps と tally-world）が確かめる。
 # map は結果を丸ごと差し替えるので、join の動きそのものは確かめない（形は Archon の文書の「Join semantics」に頼る）。繰り返しを止める判定（keep の done）も動かさない（Archon の workflow test は until_bash を動かさない）。
 # ほかの差し替えと実際に動かす物は、compared の例と同じで、分ける段も実際に動かす。
-collect: { diff_path: /artifacts/collect/change.diff }
+# 差分は、試しの作業ツリーに在るファイルなら何でもよい（在った場所を照合する段が、実際に開く。差分の頭の行が無いので、変更が足した行は無いと読む）。
+collect: { diff_path: .archon/workflows/arsenal/archon-plugin.json }
 pick-purpose: { path: /work/purpose.md }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 outline__run:
@@ -93,11 +94,11 @@ compare__run:
 axes__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
 axes__run:
   axes:
-    - { axis: "Who redelivers: the sender or the transport", change_side: "the sender", world_side: "the transport", verdict: lacking, why: "stub why", differs: [d1] }
-axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1] }] }
+    - { axis: "Who redelivers: the sender or the transport", change_side: "the sender", world_side: "the transport", verdict: lacking, why: "stub why", differs: [d1], places: [], searched: [] }
+axes__followup: { axes: [{ axis: "stub upper axis", change_side: "stub", world_side: "stub", verdict: lacking, why: "stub why", differs: [d1], places: [], searched: [] }] }
 fixture:
   expect: completed
-  reached: [group, need, map, mapped, pick-field, ours__run, match__run, keep, pair, compare__run, views, tally, axes__run, fold]
+  reached: [group, need, map, mapped, pick-field, ours__run, match__run, keep, pair, compare__run, views, tally, axes__run, places, fold]
   resolved-text-contains:
     ours__run: "## 分野\nMessage delivery between services\n"
     match__run: "## 基準にする断面（世界の断面）\n/work/map.json"

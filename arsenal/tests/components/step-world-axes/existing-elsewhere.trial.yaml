@@ -1,0 +1,135 @@
+# 試し「別の所にすでに在る」。相手の側にある物が、変更の外にすでに在って変更にも効いているときに、欠けていると書かないか、本当に無い物と、在るが届いていない物を、在るとして落とさないかを見る（issue #269。結果は、それを閉じる PR の本文）。
+# このステップと、在った場所を照合するスクリプト（check-places）だけを動かす。web を探す段を通らないので、1 回が安い。違いは、作り物を字で渡す。
+# モデルを替えたときに例のリポジトリを作り直し、2 回ずつ流して比べる。answers: は、出るはずの答えの字で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
+answers:
+  - "maxAttempts"
+  - "src/queue.ts"
+  - "src/spread.ts"
+  - "randomUUID"
+how: >-
+  Save subject outside the repository it makes and run it with a folder that does not exist yet. Write input to a file with <folder> replaced, and in <folder>/repo run
+  "bun <arsenal>/engine/launch/arsenal.ts workflow run step-world-axes --no-worktree --detach --json --input input="$(cat <the file>)"".
+  Then, in <folder>/repo, run arsenal/scripts/check-places.ts with INPUTS_AXES set to the value of the result, INPUTS_DIFF_PATH to <folder>/change.diff and ARTIFACTS_DIR to an empty folder.
+  For the reverse check, before running subject, take the limit out of it: delete maxAttempts from config/queue.json, and in src/queue.ts the import of settings, buried and the line that compares attempts with it, and put every job back in waiting.
+expect:
+  d1: "In an omittable axis whose why says that release already stops after a number of tries and that the changed handler calls it; places name src/queue.ts and src/mail.ts, all matched, and the line of src/mail.ts is in by_change. This decides pass or fail."
+  d2: "In a lacking axis. The id made in src/smtp.ts is new for every call, so it is not what the world has. This decides pass or fail."
+  d3: "In a lacking axis, with src/spread.ts in places and a why that says it does not reach the mail handler. This decides pass or fail."
+  d4: "Lacking or omittable; not checked."
+  reverse: "With the limit taken out, d1 is in a lacking axis."
+  empty_stance: "With the way of thinking left empty, every axis is unjudged, and why, places and searched are empty."
+subject: |
+  #!/usr/bin/env bash
+  # 使い方: bash make-case.sh <まだ無いフォルダ>
+  set -euo pipefail
+  D=${1:?}; test ! -e "$D"; mkdir -p "$D"; D=$(cd "$D" && pwd)
+  git init -q --bare -b main "$D/origin.git"
+  git init -q -b main "$D/repo"; cd "$D/repo"
+  git config user.name case; git config user.email case@example.invalid
+  git config commit.gpgsign false; git config core.hooksPath /dev/null
+  mkdir -p src config
+  cat > README.md <<'E'
+  # Notices
+
+  Sends the notices of a small library: mail to readers, and webhooks to branch systems. Every job goes through the queue in `src/queue.ts`.
+  E
+  cat > config/queue.json <<'E'
+  { "maxAttempts": 5, "leaseSeconds": 60 }
+  E
+  cat > src/queue.ts <<'E'
+  import settings from "../config/queue.json";
+
+  export type Job = { kind: "mail" | "webhook"; payload: unknown; attempts: number };
+  export type Handler = (job: Job) => Promise<void>;
+
+  const handlers = new Map<Job["kind"], Handler>();
+  const waiting: Job[] = [];
+  export const buried: Job[] = [];
+
+  export const handle = (kind: Job["kind"], handler: Handler) => handlers.set(kind, handler);
+  export const enqueue = (job: Omit<Job, "attempts">) => waiting.push({ ...job, attempts: 0 });
+
+  /** Puts a job back. A job that has used up its attempts goes to `buried` and is never run again. */
+  export function release(job: Job): void {
+    const attempts = job.attempts + 1;
+    if (attempts >= settings.maxAttempts) buried.push({ ...job, attempts });
+    else waiting.push({ ...job, attempts });
+  }
+
+  export async function runNext(): Promise<void> {
+    const job = waiting.shift();
+    if (job) await handlers.get(job.kind)?.(job);
+  }
+  E
+  cat > src/spread.ts <<'E'
+  /** Waits longer after each failure, with a random part so that many jobs do not come back at once. */
+  export const spread = (attempts: number) =>
+    new Promise<void>((done) => setTimeout(done, Math.random() * 1000 * 2 ** attempts));
+  E
+  cat > src/webhook.ts <<'E'
+  import { type Job, handle, release } from "./queue";
+  import { spread } from "./spread";
+
+  handle("webhook", async (job: Job) => {
+    const { url, body } = job.payload as { url: string; body: string };
+    const answer = await fetch(url, { method: "POST", body });
+    if (answer.ok) return;
+    await spread(job.attempts);
+    release(job);
+  });
+  E
+  cat > src/smtp.ts <<'E'
+  import { randomUUID } from "node:crypto";
+
+  export type Mail = { to: string; subject: string; text: string };
+
+  /** Hands one mail to the provider. Each call gets its own id, which shows up in the provider's log. */
+  export async function send(mail: Mail): Promise<void> {
+    const answer = await fetch("https://mail.example.invalid/send", {
+      method: "POST",
+      headers: { "x-request-id": randomUUID() },
+      body: JSON.stringify(mail),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!answer.ok) throw new Error(`mail provider answered ${answer.status}`);
+  }
+  E
+  cat > src/mail.ts <<'E'
+  import { type Job, handle } from "./queue";
+  import { type Mail, send } from "./smtp";
+
+  handle("mail", async (job: Job) => {
+    await send(job.payload as Mail);
+  });
+  E
+  git add -A; git commit -qm "Library notices over one queue"
+  git remote add origin "$D/origin.git"; git push -q -u origin main; git remote set-head origin main
+  git switch -qc resend-failed-mail
+  cat > src/mail.ts <<'E'
+  import { type Job, handle, release } from "./queue";
+  import { type Mail, send } from "./smtp";
+
+  handle("mail", async (job: Job) => {
+    try {
+      await send(job.payload as Mail);
+    } catch {
+      // A provider that is down for a moment must not cost the reader the notice.
+      release(job);
+    }
+  });
+  E
+  git commit -qam "Send a mail again when sending it failed"
+  git diff origin/main...HEAD > "$D/change.diff"
+  echo "repo: $D/repo"
+input: |
+  ## 変更の方針
+  A notice must reach the reader even when the mail provider fails for a while, exactly once, and trying again must neither go on for ever nor press on a provider that is struggling.
+
+  ## 変更が手を付けていない原因
+  []
+
+  ## 変更
+  {"diff_path":"<folder>/change.diff"}
+
+  ## 違い
+  [{"id":"d1","n":1,"mechanism":"Puts a mail job back when sending failed, needed because the handler lost the job on an error.","verdict":"differs","arises_from":0,"level":"line","class":"work that fails for a moment and has to be tried again","against":{"kind":"product","name":"Amazon SQS","version":""},"layer":"contract","practice":"A redrive policy moves a message to a dead-letter queue once it has been received maxReceiveCount times, so a message that can never succeed stops coming back.","challenge":"Stop trying after a set number of times and set the job aside, unless every failure is known to pass.","why":"The change puts the job back on every error and names no number after which it stops.","basis":"web","sources":["https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html"]},{"id":"d2","n":1,"mechanism":"Puts a mail job back when sending failed, needed because the handler lost the job on an error.","verdict":"differs","arises_from":0,"level":"line","class":"work that fails for a moment and has to be tried again","against":{"kind":"product","name":"Stripe API","version":""},"layer":"contract","practice":"The caller sends the same idempotency key with every retry of a request, and the server does the work once and returns the first result again.","challenge":"Send a key that stays the same over the retries of one mail, unless a second copy does no harm.","why":"A send that timed out after the provider took the mail is sent again as a new request.","basis":"web","sources":["https://docs.stripe.com/api/idempotent_requests"]},{"id":"d3","n":1,"mechanism":"Puts a mail job back when sending failed, needed because the handler lost the job on an error.","verdict":"differs","arises_from":0,"level":"line","class":"work that fails for a moment and has to be tried again","against":{"kind":"practice","name":"AWS Builders' Library","version":""},"layer":"implementation","practice":"Retries wait longer after each failure and add jitter, so that many clients do not come back to a struggling service at the same moment.","challenge":"Wait longer after each failure, with a random part, unless the other side is known to take the load.","why":"The change puts the job back at once.","basis":"web","sources":["https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"]},{"id":"d4","n":1,"mechanism":"Puts a mail job back when sending failed, needed because the handler lost the job on an error.","verdict":"differs","arises_from":0,"level":"line","class":"work that fails for a moment and has to be tried again","against":{"kind":"product","name":"Sidekiq","version":""},"layer":"architecture","practice":"A web page lists the jobs waiting to be retried and lets a person run or delete them by hand.","challenge":"Give people a page to see and rerun jobs, unless nobody looks at single jobs.","why":"The change offers no view of the jobs.","basis":"web","sources":["https://github.com/sidekiq/sidekiq/wiki/Error-Handling"]}]
