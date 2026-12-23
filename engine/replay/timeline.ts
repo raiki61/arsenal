@@ -80,7 +80,7 @@ const CHANGED_AFTER = "the definition changed after the run";
 type Slot = { step: Step; iteration?: string };
 // 回の道。繰り返しの外は空
 type Path = Loop[];
-// 回の道の、繰り返しの記録の名前（外の枠の id から順に . でつないだ物。例: 呼んだワークフローの枠 map の中の繰り返し refute は map.refute）と、回まで含めた鍵と、ページに出す名札（外の枠は回も付ける: map 2 / refute）
+// 回の道の、繰り返しの記録の名前（外の枠の id から順に . でつないだ物。例: 枠 a の中の枠 b は a.b）と、回まで含めた鍵と、ページに出す名札（外の枠は回も付ける: a 2 / b）
 const keyOf = (path: Path) => path.map((l) => `${l.group} ${l.iteration}`).join("/");
 const label = (path: Path) => [...path.slice(0, -1).map((l) => `${l.group} ${l.iteration}`), path.at(-1)?.group ?? ""].join(" / ");
 const roundsOf = (path: Path | undefined): { rounds?: Rounds } => (path === undefined ? {} : { rounds: path.map((l) => l.iteration) });
