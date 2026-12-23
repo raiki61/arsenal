@@ -1,5 +1,5 @@
 // 実行の再生のページの、図の部品。流れの図のカードの図を、流れの図の描く所（engine/figure/stage.ts の stageSvg）で描いて置き、箱ごとに状態を重ね、欄に合わせて縮める。ブラウザの中で動く。
-// 見た目と動きは、オーナーが選んだデザイナーの試作のまま:
+// 見た目と動き（どこまでが試作のままかは、style.css の頭）:
 // - 箱ごとに、カードの上へ部品を重ねる: 待っている間の薄い覆い（.veil）、状態の色の縁（.glow）、右上の札（.pill。待っている間は「届いた入力の数/入力の数」、動いている間は経過の時間）、押せる所（.hit）。
 // - 図の欄の見え方は、倍率と位置の 1 組（view）だけで決め、図全体（#world）に掛けた 1 つの transform で描く（流れの図の部品 panzoom.ts）。開いたときと欄の大きさが変わったときは、全体が入る値（fit）にする。
 //   読み手がつかむかホイールで動かしたら、その値を保ち、Fit map で全体が入る値に戻す。
@@ -63,11 +63,16 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: On) {
   const place = () => placeAll(stage, cards, zoom.view(), dots);
   // 図を動かす所。見え方が変わるたびに、重ねた物を置き直す
   const zoom = panZoom(stage, world, place);
-  // 全体が入る値にする。room は、図の欄に使える幅と高さ。欄の高さは、図の高さまで縮める
-  const fit = (room: { w: number; h: number }) => {
+  // 全体が入る値。room は、図の欄に使える幅と高さ。欄の高さも、図の高さまで縮めて付ける（読み手が図を動かしていても、欄は使える高さに合わせる）
+  const resize = (room: { w: number; h: number }) => {
     const view = fitView({ x: 0, y: 0, ...room }, { w: W, h: H }, FIT);
+    if (view !== undefined) stage.style.height = `${Math.min(room.h, H * view.k + FIT.margin * 2)}px`;
+    return view;
+  };
+  // 全体が入る値にする
+  const fit = (room: { w: number; h: number }) => {
+    const view = resize(room);
     if (view === undefined) return;
-    stage.style.height = `${Math.min(room.h, H * view.k + FIT.margin * 2)}px`;
     dots = false;
     zoom.fit(view);
     if (view.k < FAR && crowded(stage, cards)) {
@@ -85,9 +90,14 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: On) {
     // 名前の札と右上の札を、当てた状態で置き直す
     place,
     fit,
-    // 欄の大きさが変わったとき: 読み手が動かしていなければ、全体が入る値に合わせ直す
+    // 欄の大きさが変わったとき: 読み手が動かしていなければ、全体が入る値に合わせ直す。動かしていれば、欄の高さだけを合わせ、見え方は変えない（点だけの図の名前は、欄の端に合わせて置くので、置き直す）
     refit(room: { w: number; h: number }) {
-      if (!zoom.touched()) fit(room);
+      if (!zoom.touched()) {
+        fit(room);
+        return;
+      }
+      resize(room);
+      if (dots) place();
     },
     ...chips,
   };

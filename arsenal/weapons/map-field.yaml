@@ -7,11 +7,12 @@
 #   - scout と draw: 検索だけを持つ段が候補を集め、取得だけを持つ段が候補を読んで断面を作る。地図を作る AI に検索と取得の両方を渡すと、検索をほぼせずに記憶の URL を取り、地図がモデルの知っている物に閉じた（PR #174 の実行。1 回目は検索 0・取得 28、2 回目は検索 2・取得 34）。
 #   - place: 抜き書きを取り直して照合し、区分を決め、残った抜き書きの URL が、探す段の挙げた候補にあるかを数える。候補に 1 つも無ければ失敗する（place-items の頭のコメント）。候補は探す段の自分の報告なので、これが確かめるのは「候補の一覧に載った URL か」までである。
 #   - gaps と hunt と more: 地図の空いた所（行と、誰が作るかの区分の組で、項目の無い物と、項目の無い時期）と、見立てにあって地図に無い所だけを、語を変えて狙って探し、見つけた項目を取り直してから足し、見つからなかった所は探した語と一緒に trail に残す（覆えていない観点だけを探し、「無い」に探した跡を残す形）。
-#   - refute: 汎用品の区分に入れた項目を、別の会話が、使う側が決めて組む所の出どころで崩しにかけ、崩れた項目を割る・狭める・下げる。止める判定（split-items の頭のコメント）が止めるまで、4 回まで回す。粒を、部品の例に答えを書かずに細かくするため（例に答えを書くと細かくなり、外すと粗くなった。PR #180 の本文。反証の形）。3 つの段を入れた後の物差しと費用は、PR #174 の本文の検証 41。
+#   - challenge と apply: 汎用品の区分に入れた項目を、別の会話が、使う側が決めて組む所の出どころで 1 回だけ崩しにかけ、崩れた項目を割る・狭める・下げる。粒を、部品の例に答えを書かずに細かくするため（例に答えを書くと細かくなり、外すと粗くなった。PR #180 の本文。反証の形）。3 つの段を入れた後の物差しと費用は、PR #174 の本文の検証 41。
+#     1 回だけにする訳: 新しく崩れる項目が続けて無くなるまで回しても、ほぼいつも回数の上限まで回り、2 回目以降に足した項目だけが支えた指摘は、変更を世の中の解き方と比べた結果に 1 件も無かった。1 回目の項目だけが支えた指摘はあったので、崩しにかけること自体は残す（数は issue #265）。
 # 外へ出る物の一覧（正本）:
-#   - 探す段（scout、hunt、refute）の検索: 分野の 1 文と観点、知識だけの見立て、地図の項目の名前と空いた所、汎用品の区分の項目の名前から書いた検索語。
-#   - 取得する段（draw、hunt、refute）の取得: 候補と、役が知っているページの URL。
-#   - 取り直すスクリプト（place、more、refute の中の apply）の取得: 出どころに挙げられた URL へ、使う人の機械から取りに行く（宛先の決まりは recheck-excerpts の頭のコメント）。
+#   - 探す段（scout、hunt、challenge）の検索: 分野の 1 文と観点、知識だけの見立て、地図の項目の名前と空いた所、汎用品の区分の項目の名前から書いた検索語。
+#   - 取得する段（draw、hunt、challenge）の取得: 候補と、役が知っているページの URL。
+#   - 取り直すスクリプト（place、more、apply）の取得: 出どころに挙げられた URL へ、使う人の機械から取りに行く（宛先の決まりは recheck-excerpts の頭のコメント）。
 # 守られない物:
 #   - 分野の 1 文は、書かれたまま探す段に渡る。社内の言葉が混ざっても止める仕組みは無い（言い直しも照合も持たない。対象を読まないので、言い直して守る対象の名前が無いため）。何を渡すかは、呼ぶ側が決める。
 #   - 取り直しは、社内の網のホスト名を書かれた URL を止めない（recheck-excerpts の safeUrl のコメント）。
@@ -31,7 +32,7 @@ name: map-field
 tags: [called-only]
 description: >-
   Maps a field from one sentence that names it, cut by one viewpoint: guesses the cut from knowledge alone, searches the web for candidate sources, reads them for the rows and the items of that cut,
-  searches again for the empty cells and the guessed items the cut lacks, and challenges the items placed as built by products until no more of them break;
+  searches again for the empty cells and the guessed items the cut lacks, and challenges once the items placed as built by products;
   every item is placed by who builds it in the world, decided by a script from the kinds of its sources:
   product (products offer it as a feature), parts (products offer the pieces and leave putting them together to the user),
   own (only companies' own accounts tell of it; each builds it for itself), or unplaced (only standards or research speak of it).
@@ -57,7 +58,7 @@ mutates_checkout: false
 returns: model
 nodes:
   - id: limits
-    # 抜き書きの上限を、照合するスクリプトの値から出し、抜き書きを返す段（draw、hunt、refute の中の challenge）に渡す。上限の数を、部品の文に写さないため（値の正本は excerpt-limits の頭のコメント）。
+    # 抜き書きの上限を、照合するスクリプトの値から出し、抜き書きを返す段（draw、hunt、challenge）に渡す。上限の数を、部品の文に写さないため（値の正本は excerpt-limits の頭のコメント）。
     script: excerpt-limits
     runtime: bun
     output_format: { type: object, properties: { count: { type: integer }, chars: { type: integer } }, required: [count, chars] }
@@ -190,7 +191,7 @@ nodes:
           items: { type: object, properties: { target: { type: string }, queries: { type: array, items: { type: string } } }, required: [target, queries] }
         challenges:
           type: array
-          description: "Every answer of the rounds that challenged the product column, with the round, the item, the outcome and the queries run; absent before the first round."
+          description: "Every answer to the challenge of the product column, with the item, the outcome and the queries run; absent before the challenge."
           items: { type: object }
       required: [path, field, viewpoint, made, scope, rows, items, links, dropped, unchecked, grid, sources, trail]
 
@@ -248,76 +249,65 @@ nodes:
     with: { map: $place.output.path, hunted: $hunt.output }
     output_format: *field_map
 
-  - id: refute
-    # 汎用品の区分の項目を、使う側が決めて組む所の出どころで崩しにかけ、崩れた項目を割る・狭める・下げる。止める判定は、split-items の頭のコメントにある（取り込んだ考えの元は、オーナーの調べものの手順の反証。訳は、崩しにかけるステップの頭）。
-    # 4 回は、オーナーの調べものの手順の反証の総回数の上限に合わせた。上限に届いたときは、そこまでの地図で進む。
-    depends_on: [more, limits]
-    loop_group:
-      max_iterations: 4
-      on_exhausted: complete
-      fresh_context: true
-      until_bash: 'done=$apply.output.done; [ "$done" = true ]'
-      nodes:
-        - id: pick
-          script: pick-product
-          runtime: bun
-          with: { first: $more.output.path, prev: $LOOP_PREV.apply.output }
-          output_format:
-            type: object
-            properties:
-              path: { type: string, description: "Absolute path of the file of the map this round starts from." }
-              items: { type: array, items: { type: object } }
-              others:
-                type: array
-                description: "The items of the columns other than product. A part split off in an earlier round is here, or under items when its excerpts place it in the product column."
-                items: { type: object, properties: { id: { type: string }, name: { type: string }, row: { type: string } }, required: [id, name, row] }
-            required: [path, items, others]
-        - id: challenge
-          include: step-field-refute
-          depends_on: [pick]
-          with:
-            input: |
-              ## 分野
-              $INPUTS.field
+  - id: pick
+    script: pick-product
+    runtime: bun
+    depends_on: [more]
+    with: { map: $more.output.path }
+    output_format:
+      type: object
+      properties:
+        items: { type: array, items: { type: object } }
+        others:
+          type: array
+          description: "The items of the columns other than product."
+          items: { type: object, properties: { id: { type: string }, name: { type: string }, row: { type: string } }, required: [id, name, row] }
+      required: [items, others]
 
-              ## 観点
-              $INPUTS.viewpoint
+  - id: challenge
+    # 汎用品の区分の項目を、使う側が決めて組む所の出どころで崩しにかける（取り込んだ考えの元は、オーナーの調べものの手順の反証。訳は、崩しにかけるステップの頭。1 回だけにする訳は、頭の「世界の断面を作る段の並び」）。
+    include: step-field-refute
+    depends_on: [pick, limits]
+    with:
+      input: |
+        ## 分野
+        $INPUTS.field
 
-              ## 製品が作っているとされた項目
-              $pick.output.items
+        ## 観点
+        $INPUTS.viewpoint
 
-              ## 地図にある、ほかの区分の項目
-              $pick.output.others
+        ## 製品が作っているとされた項目
+        $pick.output.items
 
-              ## 抜き書きの数の上限
-              $limits.output.count
+        ## 地図にある、ほかの区分の項目
+        $pick.output.others
 
-              ## 抜き書きの字数の下限
-              $limits.output.chars
-        - id: apply
-          # 答えを、取り直して照合してから地図に当て、崩れた数を数え、止めるかを決める（開発ルールの「合否は、AI の外にある基準で判定する」）。
-          script: split-items
-          runtime: bun
-          depends_on: [pick, challenge]
-          timeout: 300000
-          with: { map: $pick.output.path, challenged: $challenge.output, prev: $LOOP_PREV.apply.output }
-          output_format:
-            type: object
-            properties:
-              path: { type: string, description: "Absolute path of the file of the map after this round." }
-              done: { type: boolean }
-              collapsed: { type: integer }
-              round: { type: integer }
-              invalid: { type: array, items: { type: object, properties: { item: { type: string }, why: { type: string } }, required: [item, why] } }
-            required: [path, done, collapsed, round, invalid]
+        ## 抜き書きの数の上限
+        $limits.output.count
+
+        ## 抜き書きの字数の下限
+        $limits.output.chars
+
+  - id: apply
+    # 答えを、取り直して照合してから地図に当て、崩れた項目を割る・狭める・下げる（開発ルールの「合否は、AI の外にある基準で判定する」）。
+    script: split-items
+    runtime: bun
+    depends_on: [more, challenge]
+    timeout: 300000
+    with: { map: $more.output.path, challenged: $challenge.output }
+    output_format:
+      type: object
+      properties:
+        path: { type: string, description: "Absolute path of the file of the map after the challenge." }
+        invalid: { type: array, items: { type: object, properties: { item: { type: string }, why: { type: string } }, required: [item, why] } }
+      required: [path, invalid]
 
   - id: model
-    # 返す物を、繰り返しの外のノードにする（繰り返しは、ワークフローの返す物に選べない。Archon の文書 reference/workflow-language.md の returns）。
     # 出力の形（output_format）を宣言しておく。呼ぶ側の fan_out は、形を宣言した子の結果を、文字列でなく物として集める（Archon の文書 reference/workflow-language.md の「Join semantics」）。
     script: pick-model
     runtime: bun
-    depends_on: [refute]
-    with: { field: $INPUTS.field, built: $refute.output.path }
+    depends_on: [apply]
+    with: { field: $INPUTS.field, built: $apply.output.path }
     output_format:
       type: object
       properties:

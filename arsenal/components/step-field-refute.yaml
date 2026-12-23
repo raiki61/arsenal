@@ -1,6 +1,6 @@
 # ステップ「汎用品の区分を崩しにかける」。分野の 1 文、観点の名前、汎用品（製品が機能として出す）の区分の項目、地図にあるほかの区分の項目、抜き書きの上限を受け取り、項目ごとに、使う側が決めて組む所を書いた出どころを web で探し、割る・狭める・下げる・崩れないのどれかを、抜き書きと探した語と一緒に返す。
 # 取り込んだ考えの元は、オーナーの調べものの手順の、書いた点を別の呼び出しが崩しにかけ、崩れた点を割る・狭める・下げる・外す形（オーナーの判断、issue #168）。粒を、部品の例に答えを書かずに細かくするため（例に答えを書くと細かくなり、外すと粗くなった。PR #180 の本文）。
-# 当てるのと、崩れた数を数えて止めるのは、後ろのスクリプトが受け持つ。ここは、地図を作った段とは別の会話で、先入観なしに崩しにかける（開発ルールの「ステップを分ける理由は 5 つに限る」の 2）。
+# 答えを地図に当てるのは、後ろのスクリプトが受け持つ。ここは、地図を作った段とは別の会話で、先入観なしに崩しにかける（開発ルールの「ステップを分ける理由は 5 つに限る」の 2）。
 # web のツールを持つ。読むツールを持たないので、リポジトリも差分も読めない（方式設計書の「設計の考え方」の柱の下の小さな決まりの、外へ問い合わせるツールの項）。
 name: step-field-refute
 description: One step that, for every item of a field's cut placed as built by products, searches the web for sources saying the user decides and puts together part of it, and returns for each item whether to split it (only for a part that is not already an item given, under either heading), narrow its name, lower it by dropping excerpts that do not say the product does it, or hold it, with verbatim excerpts and the queries it ran. Has web search, web fetch and subagents (Agent) only; cannot read the repository.
