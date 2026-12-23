@@ -59,7 +59,7 @@ nodes:
           }
         causes:
           type: array
-          description: "変更が手を付けていない原因: each thing a part behind the trouble needs, that another place in the repository holds, and that you read in the code as still not reaching that part (or reaching it wrong) after the change. Whether it produced the trouble is not known. Empty when none of this kind is found."
+          description: "変更が手を付けていない原因: each thing that the part that made the bad result needed to decide rightly, that another place in the repository holds, and that you read in the code as still not reaching that part (or reaching it wrong) after the change. Whether it produced the trouble is not known. Empty when none of this kind is found."
           items:
             type: object
             properties:
