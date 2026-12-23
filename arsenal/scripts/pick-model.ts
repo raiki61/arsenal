@@ -1,5 +1,5 @@
 // 分野の地図を作る流れの終わりに、できた世界のモデル（地図のファイル）を、分野と組にして返す。
-// 受け取る物: 分野の 1 文（INPUTS_FIELD）と、崩しにかける繰り返しの最後の回が書いた地図のファイルのパス（INPUTS_BUILT。形は place-items の頭のコメント）。
+// 受け取る物: 分野の 1 文（INPUTS_FIELD）と、でき上がった地図のファイルのパス（INPUTS_BUILT。形は place-items の頭のコメント）。
 // 返す物: field と path。どちらかが空なら、失敗させる（地図の無いまま、できたとしない）。
 function fail(why: string): never {
   throw new Error(`pick-model: ${why}`);
