@@ -1,6 +1,10 @@
-// 再生のページの、時刻とステップの状態の計算（state.ts）のテスト。画面は、ブラウザを動かす道具を入れていないので見ない（page.test.ts と同じ訳）。
+// 再生のページの、時刻とステップの状態の計算（state.ts）と、線の引き当て（リポジトリの全部のワークフローの流れの図で見る）のテスト。画面は、ブラウザを動かす道具を入れていないので見ない（page.test.ts と同じ訳）。
 import { expect, test } from "bun:test";
-import type { Item, Step } from "../timeline";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { load } from "../../figure/load";
+import { RETURNS, START } from "../../figure/stage";
+import { type Calls, type Item, type Step, timeline } from "../timeline";
 import { Player } from "./player";
 import { arrived, carry, clockOf, crosses, followed, followState, lineEnds, modeOf, PLAY, type Played, pace, pill, playLabel, spokenAt, stateText } from "./state";
 
@@ -126,11 +130,32 @@ test("繰り返しの中の箱は回ごとに渡すが、繰り返しの外へ�
   expect([a.outAt, a.lastAt]).toEqual([1000, 3000]);
   expect([arrived(b, 1500, player.byId), arrived(after, 1500, player.byId), arrived(after, 3000, player.byId)]).toEqual([1, 0, 1]);
   expect([crosses(a, b), crosses(a, after), crosses(inn, a)]).toEqual([false, true, false]);
-  expect([lineEnds(a, b), lineEnds(a, after), lineEnds(inn, a)]).toEqual([
-    ["g/a", "g/b"],
-    ["g", "after"],
-    ["in", "g"],
-  ]);
+});
+
+test("枠の中の枠へ渡す物は、外の枠を出ないので回ごとに渡り、中の枠から外の枠へ戻る物は、中の枠を出る", () => {
+  const outer = { ...base, id: "map/more", loop: "map", state: "waiting" } satisfies Step;
+  const inner = { ...base, id: "map/refute/pick", loop: "map/refute", state: "waiting" } satisfies Step;
+  expect([crosses(outer, inner), crosses(inner, outer)]).toEqual([false, true]);
+});
+
+// 枠が重なるワークフローで、図に無い線を探して再生が止まった（issue #250）。例を手で並べずに全部のワークフローを見るので、枠を足したときも、ここで見つかる。
+// 逆の向き（図の線のどれも、どれかの組が通る）も見て、組の側（timeline.ts の depsOf）の抜けも見つける
+const root = join(import.meta.dir, "../../..");
+const workflows = readdirSync(join(root, "arsenal/weapons")).map((file) => file.replace(/\.yaml$/, ""));
+test.each(workflows)("%s の、ステップからステップへ渡す組は、どれも図の線を通り、図の線は、どれも組が通る", (name) => {
+  const figure = load(root, name);
+  // まだ何も動いていない実行の記録で、図のステップの全部を並べる
+  const calls: Calls = new Map(figure.frames.flatMap((frame): [string, []][] => (frame.kind === "workflow" && !frame.id.includes("/") ? [[frame.id, []]] : [])));
+  const { steps } = timeline(
+    figure,
+    { workflow_name: name, status: "running", inputs: {}, nodes: [], rounds: [] },
+    [{ type: "workflow_start", ts: "2026-01-01T00:00:00.000Z", loop: [], fanOut: false }],
+    calls,
+  );
+  const pairs = steps.flatMap((to) => steps.filter((from) => to.deps.includes(from.id)).map((from) => ({ pair: `${from.id} → ${to.id}`, line: lineEnds(figure.edges, from, to) })));
+  expect(pairs.filter(({ line }) => line === undefined).map(({ pair }) => pair)).toEqual([]);
+  const passed = new Set(pairs.map(({ line }) => line));
+  expect(figure.edges.filter((edge) => edge.from !== START && edge.to !== RETURNS && !passed.has(edge)).map((edge) => `${edge.from} → ${edge.to}`)).toEqual([]);
 });
 
 test("Follow のボタンは、済んだ実行では押せず、追っている間に上へ戻すと止め、再生のボタンは終わりで始めからにする", () => {

@@ -10,9 +10,9 @@
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import { fitView, panZoom, type View } from "../../figure/panzoom";
-import { type Outline, outlineOf, type Stage, stageSvg, viewBox } from "../../figure/stage";
+import { type Edge, type Outline, outlineOf, type Stage, stageSvg, viewBox } from "../../figure/stage";
 import { make } from "./dom";
-import { type Mode, PLAY } from "./state";
+import { lineEnds, type Mode, PLAY, type Played } from "./state";
 import { FAR, FIT, PILL, pillPlace, tagPlace } from "./zoom";
 
 // 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ（一覧の行か、名前の札）、pill は右上の札の字、got は、待っている間に入力が 1 つでも届いたか（届くまで札を出さない）
@@ -75,7 +75,7 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: On) {
       place();
     }
   };
-  const chips = flights(world, svg, onWorld, () => zoom.view().k);
+  const chips = flights(world, svg, figure.edges, onWorld, () => zoom.view().k);
   return {
     // 箱に状態を当てる
     paint(id: string, look: Look) {
@@ -236,14 +236,16 @@ const crowded = (stage: HTMLElement, cards: Map<string, Card>) => {
   const rs = [...cards.values()].map((c) => c.tag.getBoundingClientRect());
   return rs.some((a, i) => a.left < pane.left || a.right > pane.right || rs.some((b, j) => j > i && overlaps(a, b)));
 };
-// 出力が線を渡る札。k は、いまの倍率を返す物
-const flights = (world: HTMLElement, svg: SVGSVGElement, onWorld: ToWorld, k: () => number) => {
+// 出力が線を渡る札。edges は、図の線。k は、いまの倍率を返す物
+const flights = (world: HTMLElement, svg: SVGSVGElement, edges: Edge[], onWorld: ToWorld, k: () => number) => {
   let flying: { c: HTMLElement; path: SVGPathElement; len: number; p: number }[] = [];
   return {
-    // 出力が、線の上を from から to へ渡る札を出す。渡す先は依存（箱どうしの線）から決まるので、線は必ずある。線の上の点は、描いた線の形からしか分からないので、描いた線に聞く
-    fly(from: string, to: string) {
-      const path = svg.querySelector<SVGPathElement>(`path.edge[data-from="${CSS.escape(from)}"][data-to="${CSS.escape(to)}"]`);
-      if (path === null) throw new Error(`replay: the figure has no line from ${from} to ${to}`);
+    // 出力が、線の上を from から to へ渡る札を出す。線の上の点は、描いた線の形からしか分からないので、描いた線に聞く。
+    // 線が見つからなければ、札を出さない（投げると、札 1 つのために再生の全部が止まる。issue #250）。見つからない組が無い事は、state.test.ts が全部のワークフローで見る
+    fly(from: Played, to: Played) {
+      const line = lineEnds(edges, from, to);
+      const path = line && svg.querySelector<SVGPathElement>(`path.edge[data-from="${CSS.escape(line.from)}"][data-to="${CSS.escape(line.to)}"]`);
+      if (!path) return;
       const c = make("div", "chip");
       c.append(make("span", "", "output"));
       world.append(c);

@@ -14,7 +14,7 @@ type Room = { x: number; y: number; w: number; h: number };
 export type Fit = { most: number; margin: number; above: number };
 
 const ZOOM = {
-  min: 0.1, // 倍率の下限と上限
+  min: 0.05, // 倍率の下限と上限。下限は、段の多い縦長の図（40 段で高さ約 7500）が、高さ 440 の欄（実行の再生）に全部入る値。0.1 では下の半分が欄の外に出た（issue #250）
   max: 4,
   wheel: 0.01, // Ctrl 付きのホイールの 1 の動きで、倍率を exp(0.01) 倍にする（トラックパッドのつまむ動きの細かい値で、指に付いて来る速さ）
   notch: 0.2, // 1 回のホイールで変える倍率の上限（exp(0.2) で約 1.22 倍。マウスのホイールの 1 刻みが、大きく跳ばない）
