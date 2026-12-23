@@ -70,7 +70,7 @@ nodes:
                 {
                   type: string,
                   pattern: "^[^\\n]*$",
-                  description: "The file and the name in it (function, field, section) where it would have to be handed over, then where the repository holds it, if anywhere. One line.",
+                  description: "The file and the name in it (function, field, section) where it would have to be handed over, then where the repository holds it. One line.",
                 }
             required: [cause, where]
       required: [purpose, means, mechanisms, none_reason, stance, causes]
