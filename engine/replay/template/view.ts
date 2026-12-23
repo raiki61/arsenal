@@ -1,5 +1,5 @@
 // 実行の再生のページの、描く所。部品（図は map.ts、一覧は roster.ts、会話の列は thread.ts、下の時間の線は lanes.ts）を置き、再生の状態（player.ts の Player）を読んで描く。
-// 再生の状態は変えない。持つのは、会話の列にいま描いてあるステップ（drawn）だけで、Player.shown と違えば作り直す。
+// 再生の状態は変えない。持つのは、会話の列にいま描いてあるステップ（drawn。Player.shown と違えば作り直す）と、図を広げているか（wide）だけ。
 // 会話の列は、見せているステップを替えたときに作り直し、時刻が進んだときは、出た出来事を足す（arrive）。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
@@ -21,9 +21,15 @@ const FOLLOW = {
   over: ["Run finished", "The run has finished. Use Restart or the timeline to watch it again."],
 } as const;
 
+// 図を広げるボタンの字と説明。ステップが 40 の実行で、図が左の欄では小さく、読みにくかったので足した（issue #260）。広げているかは、ボタンの名前（字）で伝える（読み上げソフトにも届く。名前を変えるので、aria-pressed は重ねない。W3C の APG の Button の形）
+const EXPAND = {
+  off: ["Expand map", "Show only the map. The replay keeps going."],
+  on: ["Exit expanded map", "Back to the map, the steps and the conversation (Esc). Picking a step also goes back."],
+} as const;
+
 // 読み手の操作を受ける物（view の頭の説明）
 type On = { pick: (n: Played, byMouse: boolean) => void; hover: (n: Played | null) => void; seek: (v: number) => void; follow: () => void };
-// 描く所が引く物: 再生の状態、部品、右の列の見出しの字の所、ボタン。drawn は、会話の列に描いてあるステップ（ここだけが変える）
+// 描く所が引く物: 再生の状態、部品、右の列の見出しの字の所、ボタン。drawn は、会話の列に描いてあるステップ、wide は、図を広げているか（どちらも、ここだけが変える）
 type Screen = {
   player: Player;
   timeline: Data["timeline"];
@@ -36,6 +42,7 @@ type Screen = {
   out: { state: Element; live: Element; cost: Element; name: Element };
   buttons: ReturnType<typeof controls>;
   drawn: Played | null;
+  wide: boolean;
 };
 
 // 部品を置く。on は、読み手の操作を受ける物: pick は、図の箱か一覧の行でステップを選んだとき（byMouse は、マウスで押したか）、hover は、マウスが乗ったときと離れたとき、seek は、時間の線を押した所の縮めた時刻、follow は、まだ何も出ていないステップの「Follow the run」を押したとき
@@ -53,10 +60,15 @@ export function view(player: Player, data: Data, clock: (ms: number) => string, 
   const rows = roster(need<HTMLElement>("#roster"), ids, { pick, hover });
   const line = lanes({ lanes: need("#lanes"), past: need("#past"), headline: need("#headline"), clock: need("#clock") }, player.steps, player.paced, timeline.total, clock, on.seek);
   const out = { state: need("#tState"), live: need("#live"), cost: need("#cost"), name: need("#tName") };
-  const s: Screen = { player, timeline, clock, on, thread, figure, rows, line, out, buttons: controls(), drawn: null };
+  const s: Screen = { player, timeline, clock, on, thread, figure, rows, line, out, buttons: controls(), drawn: null, wide: false };
   heading(timeline);
-  // 図の欄に使える大きさ
-  const room = () => ({ w: left.clientWidth, h: mapRoom(left.clientHeight, rows.height()) });
+  drawExpand(s);
+  // 図の欄に使える大きさ。左の欄から、図の上の帯を除き、広げていなければ一覧の分も除く
+  const bar = need<HTMLElement>("#mapbar");
+  const room = () => {
+    const h = left.clientHeight - bar.offsetHeight;
+    return { w: left.clientWidth, h: s.wide ? h : mapRoom(h, rows.height()) };
+  };
   // 欄の大きさが変わったら、読み手が図を動かしていなければ、図を全体が入る値に合わせ直し、時間の線の札も合わせ直す（ページを開いたときは、ビューアがまだ大きさを持たないことがある）
   new ResizeObserver(() => {
     figure.refit(room());
@@ -71,6 +83,14 @@ export function view(player: Player, data: Data, clock: (ms: number) => string, 
     label: () => label(s),
     drawFollow: () => drawFollow(s),
     moved: (r: ReturnType<Player["seek"]>, fresh: boolean) => moved(s, r, fresh),
+    wide: () => s.wide,
+    // 図を広げるか、元の配置に戻す。図の合わせ直しは、欄の大きさが変わったとき（上）に任せる
+    widen(on: boolean) {
+      if (s.wide === on) return;
+      s.wide = on;
+      drawExpand(s);
+      drawMoves(s);
+    },
     // 図を全体が入る値にする
     fit: () => figure.fit(room()),
     flight: (dt: number) => figure.flight(dt, player.speed),
@@ -80,6 +100,7 @@ export function view(player: Player, data: Data, clock: (ms: number) => string, 
 const controls = () => ({
   play: need<HTMLButtonElement>("#play"),
   follow: need<HTMLButtonElement>("#follow"),
+  expand: need<HTMLButtonElement>("#expand"),
   // 見ているステップの、次か前の通。済んだステップでは、時刻を変えず、会話の中の位置で探す。動いているステップでは、次か前の発言の時刻
   moves: [
     { dir: 1 as const, b: need<HTMLButtonElement>("#next"), none: ["No later message in", "This is the last message of"] },
@@ -146,6 +167,10 @@ const drawFollow = ({ player, timeline, buttons }: Screen) => {
   buttons.follow.className = `b${st === "on" || st === "paused" ? ` ${st}` : ""}`;
   [buttons.follow.textContent, buttons.follow.title] = FOLLOW[st];
 };
+const drawExpand = ({ wide, buttons }: Screen) => {
+  need("#main").classList.toggle("wide", wide);
+  [buttons.expand.textContent, buttons.expand.title] = EXPAND[wide ? "on" : "off"];
+};
 const drawHeader = (s: Screen) => {
   const { player, timeline, clock, out } = s;
   const { shown, T } = player;
@@ -179,11 +204,16 @@ const label = (s: Screen) => {
   for (const b of buttons.speeds) b.classList.toggle("on", Number(b.dataset.sp) === player.speed);
   drawMoves(s);
 };
-// ‹ msg と msg › は、行く先が無ければ押せなくする
-const drawMoves = ({ player, thread, buttons }: Screen) => {
+// ‹ msg と msg › は、行く先が無いときと、図を広げていて会話の列が見えないときは、押せなくする
+const drawMoves = ({ player, thread, buttons, wide }: Screen) => {
   const { shown } = player;
   const fin = over(shown);
   for (const { dir, b, none, tip } of buttons.moves) {
+    if (wide) {
+      b.disabled = true;
+      b.title = "The conversation is hidden while the map is expanded";
+      continue;
+    }
     b.disabled = fin ? thread.neighbour(dir) === undefined : spokenAt(shown?.items ?? [], player.T, dir) === undefined;
     b.title = b.disabled ? `${none[fin ? 0 : 1]} ${shown?.id ?? "this step"}` : tip;
   }

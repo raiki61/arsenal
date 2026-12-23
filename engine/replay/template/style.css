@@ -1,4 +1,4 @@
-/* 実行の再生のページ（index.html）の見た目。見た目と動きは、オーナーが選んだデザイナーの試作のまま（1 画素も変えない。ステップの多い実行で読めなかった所だけ、オーナーが選んだ形に直した。issue #101）で、書き方だけを次にそろえる。
+/* 実行の再生のページ（index.html）の見た目。見た目と動きと殻の形は、オーナーが選んだデザイナーの試作のまま（「デザイナーのとおりにする。中身を綺麗にするだけでいい」。オーナーの決め。1 画素も変えない。ステップの多い実行で読めなかった所だけ、オーナーが選んだ形に直し〔issue #101〕、図を広げるボタンを足した〔issue #260〕）で、書き方だけを次にそろえる。
    - 値（色、字の大きさ、字体、幅）は、:root の名前の付いた値から引く。部品の決まりに、生の色を書かない。
    - ID は、1 つしか無い欄を、ID だけで選ぶときに使う。部品と、部品の中の物は、それぞれの class で選ぶ。部品の class から下って選ぶのは、同じ class が別の部品にもある所（header と .who の下の .meta など）だけにする。
    - 状態（.run 実行中、.done 済み、.fail 失敗、.wait 待ち、.skip 飛ばし、.sel 選んだ）は、部品に重ねる class にする。状態の色は「状態の色」の 1 か所で決め、部品はその値を引く。
@@ -59,6 +59,7 @@
   --text-micro: 9.5px;
   --text-ai-disc: 8.5px;
   --gutter: 36px; /* 会話の列の、送り手の印の欄の幅 */
+  --side: clamp(440px, 64vw, 1100px); /* 右の欄の幅 */
   --measure: 720px; /* 会話の文の、1 行の長さの上限 */
   --turn: 840px; /* 会話の 1 通の幅の上限 */
   --text-sent: 13.5px;
@@ -184,7 +185,7 @@ header b {
 }
 #main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(440px, 64vw, 1100px);
+  grid-template-columns: minmax(0, 1fr) var(--side);
   min-height: 0;
 }
 
@@ -286,7 +287,7 @@ header b {
   }
 }
 
-/* 押すボタン（右の欄の見出しの Follow と、下の帯の操作）。on は入っている、paused は Follow を止めている間 */
+/* 押すボタン。on は入っている、paused は Follow を止めている間 */
 button.b {
   padding: 5px 10px;
   border: 1px solid var(--line);
@@ -336,13 +337,17 @@ button.b:disabled {
   background: var(--bg);
   border-left: 1px solid var(--line);
 }
-#thead {
+/* 欄の上の帯: 右の欄の見出し（#thead）と、左の欄の図を広げるボタンの帯（#mapbar） */
+#thead,
+#mapbar {
   display: flex;
-  align-items: center;
-  gap: 10px;
   padding: 9px 14px;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
+}
+#thead {
+  align-items: center;
+  gap: 10px;
 }
 #tName {
   font-size: var(--text-heading);
@@ -1085,12 +1090,15 @@ footer {
   }
 }
 
-/* 左の欄: 上に図、下にステップの一覧 */
+/* 左の欄: 図を広げるボタンの帯、図、ステップの一覧。ボタンを図の上に重ねないのは、右上に来た箱を隠し、箱を押したつもりで広がるため */
 #left {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
+}
+#mapbar {
+  justify-content: flex-end;
 }
 #stage {
   position: relative;
@@ -1112,6 +1120,28 @@ footer {
 }
 #world svg {
   display: block;
+}
+/* 図を広げている間（.wide）: 左の欄が会話の列の上まで広がり、図の欄がその全部を使う。
+   会話の列と一覧は、消さず（display: none にせず）、元の幅のまま見えなくするだけにする。会話の列は、消すと、広げている間に出た通の送り方と、読んでいた位置（thread.ts が測る）が狂う。一覧は、幅が変わると行の折り返しが変わり、スクロールの位置がずれる。
+   ID の決まりの値を変えるので、ID に class を重ねる（#stage.drag と同じ訳） */
+#main.wide > * {
+  grid-row: 1;
+}
+#main.wide > #left {
+  grid-column: 1 / -1;
+  grid-template-rows: auto minmax(0, 1fr) 0;
+}
+#main.wide > #side {
+  grid-column: 2;
+}
+#main.wide :is(#side, #roster) {
+  visibility: hidden;
+}
+#main.wide #roster {
+  width: calc(100% - var(--side));
+}
+#main.wide #stage {
+  min-height: 100%; /* 図の部品は、欄の高さを図の高さまで縮める。広げている間は、余った所もつかめるようにする */
 }
 /* 箱に重ねる物: 待っている間の覆い、状態の縁、右上の札、押せる所 */
 .veil {
