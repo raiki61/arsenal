@@ -432,13 +432,13 @@ for (const stop of STOPS)
 
 test("Archon の出力は、境目で形を確かめて読み、違えば止める", () => {
   const changed = "Archon's output changed";
-  const { inputs, nodes, ...rest } = run();
+  const { inputs, nodes, ...rest } = { ...run(), id: "r" };
   // Archon の形: 出力は字の欄と、切れた印の欄
   const archon = nodes.map(({ output, ...node }) => ({ ...node, ...(output === undefined ? {} : { output: output.text, outputTruncated: output.truncated === true }) }));
-  expect(readRun(JSON.stringify({ ...rest, nodes: archon, metadata: { inputs }, extra: 1 }))).toEqual(run()); // 実行に渡した入力は、metadata.inputs から平らにする
+  expect(readRun(JSON.stringify({ ...rest, nodes: archon, metadata: { inputs }, extra: 1 }))).toEqual({ ...run(), id: "r" }); // 実行に渡した入力は、metadata.inputs から平らにする
   expect(() => readRun("not json")).toThrow(changed);
-  expect(() => readRun(JSON.stringify({ workflow_name: "w", status: "completed", nodes: [{ id: "x" }] }))).toThrow(changed);
-  expect(() => readRun(JSON.stringify({ workflow_name: "w", status: "done", nodes: [] }))).toThrow(changed); // 文書に無い状態
+  expect(() => readRun(JSON.stringify({ id: "r", workflow_name: "w", status: "completed", nodes: [{ id: "x" }] }))).toThrow(changed);
+  expect(() => readRun(JSON.stringify({ id: "r", workflow_name: "w", status: "done", nodes: [] }))).toThrow(changed); // 文書に無い状態
   expect(readRun(JSON.stringify({ ...rest, nodes: [{ nodeId: "collect", output: "tail", outputTruncated: true }] })).nodes).toEqual([{ nodeId: "collect", output: { text: "tail", truncated: true } }]);
   // fan_out で呼んだノードの子の実行は、fanOutOutcome の slots から項目の順に読む（欄の名前は検証 49）
   const slots = [
@@ -759,7 +759,7 @@ test("繰り返しの中の繰り返しの記録は、境目で、行の名前�
 
 test("繰り返しの記録は、境目で回の出力と、行の名前と回をそろえて読む", () => {
   const changed = "Archon's output changed";
-  const { inputs: _, nodes: __, ...rest } = run();
+  const { inputs: _, nodes: __, ...rest } = { ...run(), id: "r" };
   // 繰り返しの回ごとの出力（loop_rounds）は、回の道と、回のノードの出力にする。繰り返しに入らなかった実行には無い
   const round = { loop_group_path: [{ groupId: "g", iteration: 1 }], nodes: [{ node_id: "g.x", state: "completed", output: "o", output_truncated: true }] };
   expect(readRun(JSON.stringify({ ...rest, nodes: [], loop_rounds: [round] })).rounds).toEqual([
