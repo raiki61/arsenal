@@ -85,6 +85,10 @@
 #   - 困った事実: ある公開していない変更にかけたとき、違うが 21 件返ったが、決め手の穴（変更の方針が成り立つのに要る仕組みが無い）は、どの 1 件にも書かれず、同じ欠けが 4 か所の別々の違いに散った。効かない小さな違いも同じ重さで並び、変更と違う仕事を受け持つ相手が 7 件ほど混ざった。
 #   - 束ねは、AI のステップ（axes）とスクリプト（fold）の組にした。1 回の頼みでは軸が 1 つの仕組みの中に閉じたので、axes は、同じ会話で 1 段上から束ね直す続きの問いまでを返す（訳はステップの頭）。軸を立てて束ね、変更の方針に照らして決めるのは意味の判断なので AI に、どの違いもちょうど 1 つの軸に入ったか、変更の方針と決めが合うか、訳があるかは字と値で決まるのでスクリプトに置く（開発ルールの「合否は、AI の外にある基準で判定する」）。合わない物は直さず、訳を付けて返す。
 #   - 変更の方針は、outline が、違いを見る前に、目的の文書と変更に書かれた理由だけから書く。書かれた理由から書いたかは、部品の文で頼むだけで、スクリプトは確かめない（確かめられるのは、空かどうかだけ）。理由が無ければ空で、軸は決めずに返る（推測した変更の方針に照らすと、作者が選んでいない考えで欠けを省いてよいとしうる。設計の考え方の 3）。作者の返事は、目的の文書に入れて渡す（入力は足さない。開発ルールの「実際に困った事実があるときだけ足す」）。
+#   - 変更の方針に照らすだけでは、方針の元にある見立ての誤りを指す違いほど、省いてよいになる。そのため、仕組みを書き出す段が、困りごとの原因のうち変更が手を付けていない物（causes）を、差分の外のコードまで辿って挙げ、axes は、それに応える違いを省かない（issue #251）。
+#     困った事実: 例の変更に 2 回かけ、2 回とも、今の作りを問う違いが「前提にしている」という訳で省かれた。1 回は、原因に当たる世の中の項目が、変更の仕組みと対応が付いた物として差から消え、違いにも出なかった。束ね方の決まりだけを直しても、消えた物は出ないので、原因は、軸に入ったかによらず、fold がそのまま結果に出す。
+#     書き出す段に足し、段を分けなかった訳: 対象のコードを読むのは、すでにこの段だけで、同じ変更の同じ理解を使う（開発ルールの「ステップを分ける理由は 5 つに限る」）。比べる段（compare）には渡さない（変更の方針を渡さないのと同じ訳）。外へ出る段にも渡さない。
+#     確かめていない事: 原因の在り処の字が実物にあるかは、スクリプトで照合していない。読む人が、在り処（where）を開いて確かめる。
 #   - 変更のレビューの根のまとめ（開発ルールの「同じ AI への続きの問いは、ステップの中で、同じ会話に出す」の続きの問い）は流用しない。束ねる軸が違う（根の原因ではなく、世の中の側の選びと、変更の方針との関係）。比べるステップの続きの問いにもしない。続きの問いには入力を足せず、変更の方針を比べる役に見せることになるため。
 #   - 同じ仕事かは、比べるステップの中で、比べる前に決める。探す役は依頼の手段を見ない（外への問い合わせに乗せない）ので決められず、別のステップにすると、比べる役と同じ組を同じ材料で読み直す（開発ルールの「ステップを分ける理由は 5 つに限る」の、分ける理由に当たらない）。同じ仕事を別の持ち場で受け持つ相手は絞らない（違う解き方として比べる値がある）。
 #   - 費用と時間の上限: 足す AI の呼び出しは、束ねる 1 回と、同じ会話で 1 段上から束ね直す続きの問いの 1 回で、入力は違いの一覧と変更の方針だけ。足す前の 1 回の実行の費用と時間の 2 割までとし、超えたら、束ねる役の別名の effort を下げて比べる。測った値は、この形を入れた PR の本文にある。
@@ -104,7 +108,8 @@ description: >-
   what users put together, what each company builds for itself, and what only standards, research or criticism speak of are added to the differences as candidates for a real gap and grouped into the axes, what products offer as a feature is listed as settled by installing a tool, and items outside the field are only shown.
   Cost and time grow with the number of fields that have to be mapped; keep a copy of the file an earlier run returned as tally.maps and pass it with --input maps=<path of the copy>: a field whose sentence is the same letter for letter is not mapped again. A field whose map-making run fails is listed in tally.unmapped with why, and the run goes on without its map; it fails only when no field has a map.
   Changes no file, but sends search queries and page fetches to outside services: the repository and the diff are not given to the searchers, and the sentence naming each field leaves the machine (the full list is in the comments at the head of arsenal/weapons/compare-world.yaml).
-  Returns, as JSON, first the axes where the way of thinking needs what the change lacks, then the axes it makes fine to leave out (folded, with the reason),
+  Returns, as JSON, first the causes of the trouble that the code, read beyond the diff, shows the change leaves in place (causes: check these before the rest, since the change may be aimed at the wrong spot),
+  then the axes where the way of thinking needs what the change lacks or that answer such a cause, then the axes it makes fine to leave out (folded, with the reason),
   the axes and differences that did not fit the checks (misjudged, unbundled; an empty list of lacking axes is clean only when these and tally.unmapped are empty too),
   and then every place where the change differs from the world (which mechanism, against what, the world's practice, a challenge to the change, and the sources),
   the pairs left out as a different job, the counts of same and of nothing to compare, and the lines and pairs that did not come back, with the reasons.
@@ -609,6 +614,9 @@ nodes:
         ## 変更の方針
         $outline.output.stance
 
+        ## 変更が手を付けていない原因
+        $outline.output.causes
+
         ## 違い
         $tally.output.differs
 
@@ -617,15 +625,22 @@ nodes:
     script: fold-axes
     runtime: bun
     depends_on: [outline, tally, axes]
-    with: { tallied: $tally.output.path, axes: $axes.output, stance: $outline.output.stance }
+    with: { tallied: $tally.output.path, axes: $axes.output, stance: $outline.output.stance, causes: $outline.output.causes }
     output_format:
       type: object
       properties:
         stance:
           { type: string, description: "The way of thinking the change chose, from the reasons written in the purpose document or the change. Empty when none is written; then no axis is judged." }
+        causes:
+          type: array
+          description: "The causes of the trouble that the code confirms and the change leaves in place, whether or not an axis answers them. That the part does not get what it needs is confirmed in the code; that this produced the trouble is not."
+          items:
+            type: object
+            properties: { cause: { type: string }, where: { type: string, description: "Where it would have to be handed over, and where the repository holds it." } }
+            required: [cause, where]
         lacking:
           type: array
-          description: "The axes on the world's side where the way of thinking needs what the change lacks, most damaging first."
+          description: "The axes on the world's side where the way of thinking needs what the change lacks, or that answer a cause the change leaves in place, most damaging first."
           items: &axis
             type: object
             properties:
@@ -736,4 +751,4 @@ nodes:
                 description: "Absolute path of the file that holds the map of every field of this run, whole. To use the maps again, copy it to a place you keep (it is a run file and is removed with the run's records) and pass the copy as --input maps=<path> to a later run.",
               }
           required: [purpose, purpose_read, differs, elsewhere, same, same_by, none, none_by, missing, invalid, unchecked, excerpts, notes, unmapped, fields, maps]
-      required: [stance, lacking, unjudged, omittable, misjudged, unbundled, tally]
+      required: [stance, causes, lacking, unjudged, omittable, misjudged, unbundled, tally]

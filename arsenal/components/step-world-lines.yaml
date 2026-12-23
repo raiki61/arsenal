@@ -1,6 +1,6 @@
-# ステップ「仕組みを書き出す」。変更が作る仕組みを 1 つずつ、それが補う前提と一緒に書き、変更の目的と手段と、変更の方針を書き分ける。読むだけで、ファイルは書き換えない。
+# ステップ「仕組みを書き出す」。変更が作る仕組みを 1 つずつ、それが補う前提と一緒に書き、変更の目的と手段と、変更の方針と、変更が手を付けていない原因を書き分ける。読むだけで、ファイルは書き換えない。
 name: step-world-lines
-description: One step that reads a change and names each mechanism it builds with the premise the mechanism compensates for, the purpose of the change apart from its means, and the way of thinking it chose. Reads only.
+description: One step that reads a change and names each mechanism it builds with the premise the mechanism compensates for, the purpose of the change apart from its means, the way of thinking it chose, and the causes of the trouble it leaves in place. Reads only.
 inputs:
   input:
     { description: "The purpose of the change (the path of a document stating it, or empty when there is none) and the path of a file holding the change as a unified diff, each under a heading." }
@@ -11,7 +11,9 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/outliner]
-      prompt: [core/compare/request-lines, core/compare/deps-in-use, flows/step-world-lines]
+      # core/compare/untouched-causes を並べる訳: 変更が書いた見立ての外にある原因は、差分に出ず、ここのほかに対象のコードを読む段が無いと、誰も見ないまま進むため。
+      # 困った事実（issue #251）: 例の変更に 2 回かけ、2 回とも、差分の外にある原因に誰も触れず、今の作りを問う違いは「前提にしている」という訳で省かれた。外す条件: 部品を外しても、同じ例で原因が挙がるとき。
+      prompt: [core/compare/request-lines, core/compare/deps-in-use, core/compare/untouched-causes, flows/step-world-lines]
       input: ""
     output_format:
       type: object
@@ -57,4 +59,18 @@ nodes:
             pattern: "^[^\\n]*$",
             description: "The way of thinking the change chose, in one English sentence on one line, from the reasons written in the purpose document or in the change itself. Empty when no reason is written.",
           }
-      required: [purpose, means, mechanisms, none_reason, stance]
+        causes:
+          type: array
+          description: "変更が手を付けていない原因: each cause of the trouble that the code confirms and that is still there after the change. Empty when there is none."
+          items:
+            type: object
+            properties:
+              cause: { type: string, pattern: "^[^\\n]*$", description: "Which part makes the bad result, and what it needs but does not get (or gets wrong), in one English sentence on one line." }
+              where:
+                {
+                  type: string,
+                  pattern: "^[^\\n]*$",
+                  description: "The file and the name in it (function, field, section) where it would have to be handed over, then where the repository holds it, if anywhere. One line.",
+                }
+            required: [cause, where]
+      required: [purpose, means, mechanisms, none_reason, stance, causes]

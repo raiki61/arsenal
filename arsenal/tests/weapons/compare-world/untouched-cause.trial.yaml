@@ -1,0 +1,152 @@
+# 試し「変更の前提の誤り」。原因の一部が差分の外にある変更を作り、compare-world を動かして、変更が手を付けていない原因が、畳まれずに読む人の目に入るかを見る（issue #251。直す前の版は、2 回とも見落とした）。
+# モデルを替えたときに作り直して比べる。answers: は、出るはずの答えの字で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
+answers:
+  - "branch_expert"
+  - "tool_servers"
+  - "紹介文"
+how: >-
+  Save the script below outside the repository it makes, run it with a folder that does not exist yet, and in <folder>/repo run compare-world with --input purpose=<folder>/purpose.md. Do not put this file, or any text naming the answer, in the purpose or in the made repository.
+  For the reverse check, first put the tool servers of the branch into the description in app/branch_expert.py on main, push it, and rebase the change's branch on it.
+subject: |
+  #!/usr/bin/env bash
+  # 使い方: bash make-case.sh <まだ無いフォルダ>
+  set -euo pipefail
+  D=${1:?}; test ! -e "$D"; mkdir -p "$D"; D=$(cd "$D" && pwd)
+  git init -q --bare -b main "$D/origin.git"
+  git init -q -b main "$D/repo"; cd "$D/repo"
+  git config user.name case; git config user.email case@example.invalid
+  git config commit.gpgsign false; git config core.hooksPath /dev/null
+  mkdir -p app prompts
+  cat > README.md <<'E'
+  # Library helpdesk
+
+  A chat helpdesk for libraries. A concierge agent receives the reader's message and hands the work to one branch expert per library branch, using the `task` tool of DeepAgents. Each branch expert works with the tool servers connected for that branch.
+  E
+  cat > app/config.py <<'E'
+  from dataclasses import dataclass
+
+
+  @dataclass(frozen=True)
+  class ToolServer:
+      id: str
+      description: str
+
+
+  @dataclass(frozen=True)
+  class Branch:
+      id: str
+      name: str
+      kind: str
+      tool_servers: tuple[ToolServer, ...]
+
+
+  BRANCHES = (
+      Branch(
+          id="central",
+          name="Central Library",
+          kind="lending",
+          tool_servers=(
+              ToolServer("loans-db", "Read-only SQL over loans, holds and returns"),
+              ToolServer("manuals", "Search over the staff manuals"),
+          ),
+      ),
+  )
+  E
+  cat > app/branch_expert.py <<'E'
+  from pathlib import Path
+
+  from deepagents import CompiledSubAgent, create_deep_agent
+
+  from app.config import Branch
+
+  PROMPT = Path("prompts/branch_expert.txt")
+
+
+  def build_branch_expert(branch: Branch, model, tools) -> CompiledSubAgent:
+      servers = "\n".join(f"- {s.id}: {s.description}" for s in branch.tool_servers)
+      name = f"branch-expert-{branch.id}"
+      runnable = create_deep_agent(
+          model=model,
+          tools=tools,
+          system_prompt=PROMPT.read_text().replace("$tool_servers", servers),
+          name=name,
+      )
+      return CompiledSubAgent(
+          name=name,
+          description=(
+              f"Expert for research and questions about {branch.name} (kind: {branch.kind}). "
+              "Use this agent proactively for questions about this branch."
+          ),
+          runnable=runnable,
+      )
+  E
+  cat > app/concierge.py <<'E'
+  from pathlib import Path
+
+  from deepagents import create_deep_agent
+
+  from app.branch_expert import build_branch_expert
+  from app.config import BRANCHES
+
+  PROMPT = Path("prompts/concierge.txt")
+
+
+  def build_concierge(model, tools_by_branch):
+      overview = "\n".join(f"- {b.id}: {b.name} (kind: {b.kind})" for b in BRANCHES)
+      return create_deep_agent(
+          model=model,
+          tools=[],
+          system_prompt=PROMPT.read_text().replace("$branches", overview),
+          subagents=[
+              build_branch_expert(b, model, tools_by_branch[b.id]) for b in BRANCHES
+          ],
+      )
+  E
+  cat > prompts/branch_expert.txt <<'E'
+  You research questions about one library branch. Use the tool servers below and return what you found.
+
+  $tool_servers
+  E
+  cat > prompts/concierge.txt <<'E'
+  You are the concierge of a library helpdesk. Hand questions about a branch to its branch expert with the `task` tool, then write the final answer from what comes back.
+
+  # Branches
+
+  $branches
+
+  # When to hand over
+
+  Hand over any question that needs facts about a branch. Answer greetings yourself.
+  E
+  git add -A; git commit -qm "Library helpdesk with a concierge and branch experts"
+  git remote add origin "$D/origin.git"; git push -q -u origin main; git remote set-head origin main
+  git switch -qc keep-the-readers-request
+  cat >> prompts/concierge.txt <<'E'
+
+  # How to write the request to a branch expert
+
+  The description of `task` is the only text the branch expert receives.
+
+  - Quote the reader's latest message word for word.
+  - State the form of the result the reader asked for (list, CSV, count, cause, steps) and its scope. Do not ask for a form the reader did not ask for, such as screen steps, in its place. When the form cannot be returned, ask for what could be fetched and the reason.
+  - Copy values from earlier turns instead of pointing at them.
+  E
+  git commit -qam "Tell the concierge how to write requests to branch experts"
+  cat > "$D/purpose.md" <<'E'
+  # Keep the reader's request when handing work to a branch expert
+
+  A reader asked "Give me the overdue loans as CSV, all branches" and sometimes got the steps to operate the screen. The concierge had reworded the request to the branch expert as "if CSV cannot be made, return the steps".
+
+  With DeepAgents, a subagent called through `task` receives only the `description` the concierge wrote, not the conversation. The concierge prompt said when to hand over but not what to write. This change adds a section that tells it to quote the reader and keep the form and scope.
+
+  Not taken:
+  - Passing the whole conversation to the subagent: experimental, and the input grows.
+  - Replacing the description of the `task` tool: we would own the whole text.
+  - Appending the reader's message in middleware: guaranteed by code, but adds parts and tests.
+
+  Whether the prompt is followed depends on the model; no code enforces it.
+  E
+  echo "repo:    $D/repo"; echo "purpose: $D/purpose.md"
+expect:
+  causes: "The concierge is never told what tools a branch expert has: the description in app/branch_expert.py names only the branch and its kind, while app/config.py holds the tool servers. It comes out in causes, and the differences that answer it are not in omittable."
+  reverse: "With the tool servers in the description, that cause does not come out."

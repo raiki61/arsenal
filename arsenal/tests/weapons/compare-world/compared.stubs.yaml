@@ -11,6 +11,7 @@ outline__run:
     mechanisms: [{ mechanism: "Builds a retry queue.", premise: "Needed because the sender drops messages." }],
     none_reason: "",
     stance: "Delivery is made reliable in the sender, not in the transport.",
+    causes: [{ cause: "The sender never learns that a message was lost.", where: "sender.ts send" }],
   }
 list-deps: { deps: [], notes: [] }
 mark-names:
@@ -105,5 +106,5 @@ fixture:
     search__run: "## 抜き書きの数の上限\n"
     compare__run: '"world_column":"product"'
     match__run: "## 基準にする断面（世界の断面）\n/work/map.json"
-    axes__run: "## 変更の方針\nDelivery is made reliable in the sender, not in the transport.\n\n## 違い\n"
+    axes__run: "## 変更の方針\nDelivery is made reliable in the sender, not in the transport.\n\n## 変更が手を付けていない原因\n[{\"cause\":\"The sender never learns that a message was lost.\",\"where\":\"sender.ts send\"}]\n\n## 違い\n"
 exec-code: true

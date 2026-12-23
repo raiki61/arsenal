@@ -9,8 +9,8 @@ const axis = (name: string, verdict: string, differs: string[], why = `why ${nam
 // まとめは、それを書く tally-world.ts が返すのと同じく、ファイルのパスで渡す。
 const tallied = join(mkdtempSync(join(tmpdir(), "fold-axes-")), "tally.json");
 writeFileSync(tallied, JSON.stringify(tally));
-function run(axes: object[], stance?: string) {
-  const env: Record<string, string> = { PATH: process.env.PATH ?? "", INPUTS_TALLIED: tallied, INPUTS_AXES: JSON.stringify({ axes }) };
+function run(axes: object[], stance?: string, causes: object[] = []) {
+  const env: Record<string, string> = { PATH: process.env.PATH ?? "", INPUTS_TALLIED: tallied, INPUTS_AXES: JSON.stringify({ axes }), INPUTS_CAUSES: JSON.stringify(causes) };
   if (stance !== undefined) env.INPUTS_STANCE = stance;
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "fold-axes.ts")], { env });
   return { code: child.exitCode, out: child.exitCode === 0 ? JSON.parse(child.stdout.toString()) : null, stderr: child.stderr.toString() };
@@ -18,7 +18,7 @@ function run(axes: object[], stance?: string) {
 
 test("欠けている軸を先頭に、省いてよい軸を訳と番号だけに畳んで返し、まとめをそのまま添える", () => {
   const { out } = run([axis("a", "omittable", ["d1"]), axis("b", "lacking", ["d2", "d3"])], "s");
-  expect(Object.keys(out)).toEqual(["stance", "lacking", "unjudged", "omittable", "misjudged", "unbundled", "tally"]);
+  expect(Object.keys(out)).toEqual(["stance", "causes", "lacking", "unjudged", "omittable", "misjudged", "unbundled", "tally"]);
   expect(out.lacking).toEqual([axis("b", "lacking", ["d2", "d3"])]);
   expect(out.omittable).toEqual([{ axis: "a", why: "why a", differs: ["d1"] }]);
   expect([out.stance, out.unjudged, out.misjudged, out.unbundled]).toEqual(["s", [], [], []]);
@@ -51,6 +51,13 @@ test("どの軸にも無い違い、2 回名指された違い、無い違いを
     { id: "d3", why: "named 2 times" },
     { id: "d9", why: "names no difference" },
   ]);
+});
+
+test("変更が手を付けていない原因は、どの軸も応えていなくても、そのまま返す", () => {
+  const causes = [{ cause: "the sender never learns the size limit", where: "sender.ts" }];
+  const { out } = run([axis("a", "omittable", ["d1", "d2", "d3"])], "s", causes);
+  expect(out.causes).toEqual(causes);
+  expect(run([axis("a", "unjudged", ["d1", "d2", "d3"], "")], "", causes).out.causes).toEqual(causes);
 });
 
 test("変更の方針が渡されていなければ、空と読まずに失敗する", () => {
