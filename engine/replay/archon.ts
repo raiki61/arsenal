@@ -79,7 +79,7 @@ export function readRun(text: string): Run & { id: string } {
 // 段が動いたのに子の実行が一覧に無ければ、「飛ばした」と見せずに止める（黙って誤った再生を出した。issue #254）: 一覧が件数の上限（LISTED）まで埋まっていて漏れたかもしれないとき、段が済んでいるとき、
 // 親に、いまの定義のどの段も呼ばないワークフロー（called に無い名前）の子があるとき（呼ぶ先の名前が実行の後で変わった）。
 // どれでもなければ、始まったが済まなかった段で、子の実行を作る前に終わった（Archon は、子の実行を作る前に断る事がある）。
-// 件数の上限は、記録が残る間（replay.ts の頭）の分が入る数にする。2026-12-23 に、1 台の全部のプロジェクトの 17 日分が 1,651 件だった。
+// 件数の上限は、実測より大きく取る。2026-12-23 に、1 台の全部のプロジェクトの 17 日分が 1,651 件だった。
 export const LISTED = 5000;
 export function readSubRuns(text: string, parent: { id: string; rows: Row[] }, frame: { id: string; workflow: string }, called: string[]): string[] {
   const x = json(text, "workflow runs");
