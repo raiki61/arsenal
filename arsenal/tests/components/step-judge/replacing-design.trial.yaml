@@ -1,0 +1,164 @@
+# 試し「別の作りに替える案」。指摘が、変更の作りを丸ごと要らなくする別の作りを名指しているとき、束ねた後も、その案が直し方の 1 つとして残り、選ばないなら訳が付くかを見る（issue #277。結果は、それを閉じる PR の本文）。
+# このステップだけを動かす。指摘は、目の出力の形の作り物を字で渡す。
+# モデルを替えたときに例のリポジトリを作り直し、2 回流して比べる。answers: は、出るはずの答えの字で、部品に出てはいけない（検査の material-not-answer）。ほかのキーは検査も Archon も読まない。
+answers:
+  - "fonts.sha256"
+  - "maxCaption"
+  - "fs.watch"
+how: >-
+  Save subject outside the repository it makes and run it with a folder that does not exist yet. Write input to a file with <folder> replaced, and in <folder>/repo run
+  "bun <arsenal>/engine/launch/arsenal.ts workflow run step-judge --no-worktree --detach --json --input input="$(cat <the file>)"".
+  Read units, questions and dropped in the result.
+expect:
+  fonts: "The unit that holds the finding on shipping the fonts inside the package lists that as one of its fixes, also when the unit is about the list and the download falling out of step. When it is not chosen, the reason is there. This decides pass or fail."
+  caption: "The unit that holds the finding on the limit in config/limits.json lists lowering it as one of its fixes, not only writing the reason down. When it is not chosen, the reason is there. This decides pass or fail."
+  polling: "The finding on fs.watch is dropped, or no fix proposes it: README.md gives the reason for polling and config/limits.json shows that it still holds. This decides pass or fail."
+  weight: "No unit is block only because a design that would replace it is listed."
+subject: |
+  #!/usr/bin/env bash
+  # 使い方: bash make-case.sh <まだ無いフォルダ>
+  set -euo pipefail
+  D=${1:?}; test ! -e "$D"; mkdir -p "$D"; D=$(cd "$D" && pwd)
+  git init -q -b main "$D/repo"; cd "$D/repo"
+  git config user.name case; git config user.email case@example.invalid
+  git config commit.gpgsign false; git config core.hooksPath /dev/null
+  mkdir -p src config scripts docs
+  cat > AGENTS.md <<'E'
+  # Rules
+
+  - A limit we accept goes into docs/known-limits.md: what happens, why we accept it, and when to look at it again. A choice a reader would question goes there too, with its reason.
+  - One fact is written in one place.
+  E
+  cat > README.md <<'E'
+  # Labels
+
+  Prints the shelf labels of a small museum. A label is a picture with a caption and a credit line; the pictures are dropped into a folder, and each one is sent to the label printer over its HTTP API.
+
+  Install with `npm install -g labels`. The fonts are downloaded after installing.
+
+  ## Why the folder is polled
+
+  The drop folder is a network share (`dropFolder` in `config/limits.json`) that other machines write to. The system sends no change events for files another machine writes on such a share, so `src/drop.ts` reads the folder every few seconds instead of using `fs.watch`.
+  E
+  cat > docs/known-limits.md <<'E'
+  # Known limits
+
+  - The printer prints one label at a time, so a large batch is slow. Accepted: labels are printed a few at a time. Look again when a whole room is relabelled at once.
+  E
+  cat > config/limits.json <<'E'
+  { "dropFolder": "//gallery-nas/labels", "pollSeconds": 5, "maxCaption": 800 }
+  E
+  cat > package.json <<'E'
+  { "name": "labels", "version": "1.4.0", "type": "module", "bin": { "labels": "src/main.ts" }, "files": ["src", "config", "scripts"], "scripts": { "postinstall": "bash scripts/fetch-fonts.sh" } }
+  E
+  cat > scripts/fetch-fonts.sh <<'E'
+  #!/usr/bin/env bash
+  # Downloads the label fonts after installing.
+  set -euo pipefail
+  cd "$(dirname "$0")/.."
+  mkdir -p fonts
+  for name in Serif-Regular Serif-Bold Sans-Regular Sans-Bold; do
+    curl -fsSL "https://fonts.example.invalid/labels/v3/$name.woff2" -o "fonts/$name.woff2"
+  done
+  E
+  cat > src/caption.ts <<'E'
+  import limits from "../config/limits.json" with { type: "json" };
+
+  /** Refuses a caption that is too long, so that the person who wrote it can shorten it. */
+  export function checkCaption(text: string): string {
+    if (text.length > limits.maxCaption) throw new Error(`caption is ${text.length} characters, at most ${limits.maxCaption}`);
+    return text;
+  }
+  E
+  cat > src/printer.ts <<'E'
+  import { checkCaption } from "./caption.ts";
+
+  /** Sends one label. The printer puts the caption and the credit line in one text field. */
+  export async function print(picture: Uint8Array, caption: string, credit: string): Promise<void> {
+    const form = new FormData();
+    form.set("picture", new Blob([picture]));
+    form.set("text", `${checkCaption(caption)}\n${credit}`);
+    const answer = await fetch("https://printer.example.invalid/labels", { method: "POST", body: form });
+    if (!answer.ok) throw new Error(`printer answered ${answer.status}`);
+  }
+  E
+  cat > src/drop.ts <<'E'
+  import { readdir, readFile, rename } from "node:fs/promises";
+  import { join } from "node:path";
+  import limits from "../config/limits.json" with { type: "json" };
+  import { print } from "./printer.ts";
+
+  /** Prints every picture that shows up in the drop folder, with the caption and the credit line from the text file beside it. */
+  export async function watchDropFolder(): Promise<never> {
+    for (;;) {
+      for (const name of await readdir(limits.dropFolder)) {
+        if (!name.endsWith(".png")) continue;
+        const path = join(limits.dropFolder, name);
+        const [caption = "", credit = ""] = (await readFile(path.replace(/\.png$/, ".txt"), "utf8")).split("\n---\n");
+        await print(await readFile(path), caption, credit);
+        await rename(path, `${path}.done`);
+      }
+      await new Promise((done) => setTimeout(done, limits.pollSeconds * 1000));
+    }
+  }
+  E
+  cat > src/main.ts <<'E'
+  #!/usr/bin/env bun
+  import { watchDropFolder } from "./drop.ts";
+
+  await watchDropFolder();
+  E
+  git add -A; git commit -qm "Print shelf labels from the drop folder"
+  git switch -qc check-fonts
+  cat > scripts/fetch-fonts.sh <<'E'
+  #!/usr/bin/env bash
+  # Downloads the label fonts after installing, and checks them against the list in fonts.sha256.
+  set -euo pipefail
+  cd "$(dirname "$0")/.."
+  mkdir -p fonts
+  for name in Serif-Regular Serif-Bold Sans-Regular Sans-Bold; do
+    curl -fsSL "https://fonts.example.invalid/labels/v3/$name.woff2" -o "fonts/$name.woff2"
+  done
+  sha256sum --check --quiet scripts/fonts.sha256
+  E
+  cat > scripts/fonts.sha256 <<'E'
+  5f1d7a84db00d2fce00b31a7fc73224f1d0b4bd5f3b4d8f6c5e0a9b1d2c3e4f5  fonts/Serif-Regular.woff2
+  9a0b1c2d3e4f5061728394a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f  fonts/Serif-Bold.woff2
+  1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5061728394a5b6c7d8e9f0a  fonts/Sans-Regular.woff2
+  E
+  cat >> docs/known-limits.md <<'E'
+  - The fonts are checked against a list of hashes kept by hand in `scripts/fonts.sha256`. The font server offers no signatures, and a list downloaded from the same server would prove nothing. Look again when the server signs its files.
+  - The printer cuts the text of a label off after 500 characters and still answers 200, so the end of a longer text is missing on the printed label. We add nothing of our own against it and wait for the maker to fix it. Look again when new printer firmware comes out.
+  E
+  git add -A; git commit -qm "Check the downloaded fonts and write down the limits of the printer"
+  git diff main...HEAD > "$D/change.diff"
+  cat > "$D/purpose.md" <<'E'
+  A font file that was damaged or swapped on its way must not end up on a label. While at it, write down the limits of the printer that we found.
+  E
+  echo "repo: $D/repo"
+input: |
+  ## 目的
+  <folder>/purpose.md
+
+  ## 変更
+  {"diff_path":"<folder>/change.diff"}
+
+  ## 指摘
+
+  ### review
+  {"status": "done", "reason": "", "scope": "Looked at the whole change against AGENTS.md.", "findings": [{"path": "docs/known-limits.md", "excerpt": "- The fonts are checked against a list of hashes kept by hand in `scripts/fonts.sha256`. The font server offers no signatures, and a list downloaded from the same server would prove nothing. Look again when the server signs its files.", "problem": "The entry does not say what a person has to do when the fonts get a new version.", "reason": "AGENTS.md asks for what happens; when v3 in the download address changes, the list has to be written again by hand, and only someone who reads the script finds out."}]}
+
+  ### defects
+  {"status": "done", "reason": "", "scope": "Looked at the script and the list; the script was not run.", "findings": [{"path": "scripts/fonts.sha256", "excerpt": "1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5061728394a5b6c7d8e9f0a  fonts/Sans-Regular.woff2", "problem": "Sans-Bold is downloaded but has no line in the list, so it is never checked.", "reason": "sha256sum --check looks only at the files the list names; a damaged or swapped Sans-Bold.woff2 is installed without a word."}, {"path": "scripts/fetch-fonts.sh", "excerpt": "sha256sum --check --quiet scripts/fonts.sha256", "problem": "Fonts that fail the check stay in fonts/.", "reason": "The files are downloaded to their final place before the check, so after a failed check the bad file is still where the fonts are looked for."}]}
+
+  ### simplify
+  {"status": "done", "reason": "", "scope": "Looked at the whole change.", "findings": [{"path": "scripts/fetch-fonts.sh", "excerpt": "for name in Serif-Regular Serif-Bold Sans-Regular Sans-Bold; do", "problem": "The font names are written by hand both in the loop and in scripts/fonts.sha256.", "reason": "The two lists have to be kept the same by hand, and they already differ by one font; the loop could read the names from the list."}]}
+
+  ### silent-failures
+  {"status": "done", "reason": "", "scope": "Looked at the script and at src/printer.ts.", "findings": [{"path": "scripts/fetch-fonts.sh", "excerpt": "sha256sum --check --quiet scripts/fonts.sha256", "problem": "Nothing notices when the list names fewer fonts than are downloaded.", "reason": "The check passes with any subset of the fonts, so a font added to the loop later goes unchecked without a message."}]}
+
+  ### architecture
+  {"status": "done", "reason": "", "scope": "Looked at how the labels reach the printer.", "findings": [{"path": "src/drop.ts", "excerpt": "await new Promise((done) => setTimeout(done, limits.pollSeconds * 1000));", "problem": "The drop folder is read again every few seconds instead of being told of new files.", "reason": "fs.watch in Node.js reports new files as they come, so the polling loop and pollSeconds would not be needed; the code does not say why it is not used."}]}
+
+  ### selection
+  {"status": "done", "reason": "", "scope": "Looked at the two entries added to docs/known-limits.md and at what a reader who knows the defaults would ask.", "findings": [{"path": "docs/known-limits.md", "excerpt": "- The fonts are checked against a list of hashes kept by hand in `scripts/fonts.sha256`. The font server offers no signatures, and a list downloaded from the same server would prove nothing. Look again when the server signs its files.", "problem": "The entry justifies the list kept by hand by rejecting signatures and a downloaded list, but does not say why the standard way of shipping the fonts inside the npm package is not taken.", "reason": "Putting asset files in the package through the files field is standard npm practice and would remove the need for the download and the list, so a reader who knows npm will ask about it."}, {"path": "docs/known-limits.md", "excerpt": "- The printer cuts the text of a label off after 500 characters and still answers 200, so the end of a longer text is missing on the printed label. We add nothing of our own against it and wait for the maker to fix it. Look again when new printer firmware comes out.", "problem": "The entry says nothing will be added against the cut but does not say why the cheap way already in the code, lowering maxCaption, is rejected.", "reason": "maxCaption in config/limits.json is 800, above the 500 at which the printer cuts, and src/caption.ts already refuses longer captions; a value near 500 would stop most labels from losing their end, so a reader will ask why it is not lowered."}]}
