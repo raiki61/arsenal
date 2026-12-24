@@ -20,7 +20,7 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
 
 ![deep-review の中と、返る物の図](docs/review-result.svg)
 
-`deep-review` では、変更を、目（観点ごとのレビュー）が並んで見る。判定が、指摘を実物で確かめて原因ごとに束ねる。返るのは、図のとおり、原因ごとのまとまり、いくつかのまとまりに共通する元の原因（根）、誤りと分かって外した指摘などである。返る欄の全部は、`arsenal/components/step-judge.yaml` の `output_format` にある。
+`deep-review` では、変更を、目（観点ごとのレビュー）が並んで見る。判定が、指摘を実物で確かめて原因ごとに束ねる。返るのは、図のとおり、原因ごとのまとまり、いくつかのまとまりに共通する元の原因（根）、誤りと分かって外した指摘などである。返る欄は、`arsenal/components/step-judge.yaml` の `output_format` にある。そこで番号になっている指摘は、全文に戻って返り、判定が使い漏らした指摘などの欄（`misplaced`。`arsenal/scripts/attach-findings.ts` の頭）が付く。
 
 ## 動く仕組み
 

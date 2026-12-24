@@ -1,4 +1,4 @@
-// 束ねた指摘（INPUTS_GROUPS）と、目ごとの出力（INPUTS_LENSES）と、撮った画像の一覧（INPUTS_SHOTS と INPUTS_UX_SHOTS。止まった画面と、動かした場面の、それぞれを書いたファイルのパス）から、直す物を選び、終わりかを決める。
+// 束ねた指摘（INPUTS_GROUPS）と、目ごとの出力（INPUTS_LENSES。目の名前から目の出力への対応表を書いたファイルのパス）と、撮った画像の一覧（INPUTS_SHOTS と INPUTS_UX_SHOTS。止まった画面と、動かした場面の、それぞれを書いたファイルのパス）から、直す物を選び、終わりかを決める。
 // まとまりの重さ（一番重い指摘の重さ）と言った目の数は、AI に数えさせず、ここで数える。どの指摘もちょうど 1 つのまとまりに入っていなければ失敗する。
 // 見終えていない目と、JavaScript が誤った場面は、not_seen に入れ、1 つでもあれば終わりにしない。
 // medium は 2 つ以上の目が言ったときだけ直す。1 つの目の指摘をそのまま当てると行き過ぎ、次に逆の指摘が出た（手で回した記録。issue #67）。
@@ -10,7 +10,7 @@ const fail = (why: string): never => {
   throw new Error(`pick-fixes: ${why}`);
 };
 const read = (name: string) => JSON.parse(process.env[name] || fail(`${name} is not set.`));
-const lenses: Record<string, Lens> = read("INPUTS_LENSES");
+const lenses: Record<string, Lens> = readRunFile(process.env.INPUTS_LENSES || fail("INPUTS_LENSES is not set."));
 const { groups }: { groups: { key: string; problem: string; members: { lens: string; index: number }[] }[] } = read("INPUTS_GROUPS");
 type Shot = { images: { scene: string; error?: string }[] };
 const shots: Shot[] = [readRunFile(process.env.INPUTS_SHOTS || fail("INPUTS_SHOTS is not set.")), readRunFile(process.env.INPUTS_UX_SHOTS || fail("INPUTS_UX_SHOTS is not set."))];

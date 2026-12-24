@@ -17,7 +17,8 @@ description: >-
   Use it when asked to check documents with arsenal, for a first-time reader, for conventions, truth, clean writing or what they write down (for example 「arsenal で、この文書を初見の目で見て」), or when review-docs is named.
 
   Changes no file; every AI reads only, and the readers get the errand and nothing else.
-  Returns the judgment as JSON, in the shape the judging step declares (the output_format of arsenal/components/step-judge.yaml, the same as deep-review's): first, where the documents strain and whether the judged units are many, ahead of the judged units (label, ways to fix, questions), the roots above them and the dropped findings.
+  Returns the judgment as JSON, in the shape the judging step declares (the output_format of arsenal/components/step-judge.yaml, the same as deep-review's) with each finding in full in place of its number: first, where the documents strain and whether the judged units are many, ahead of the judged units (label, ways to fix, questions), the roots above them and the dropped findings.
+  misplaced then names the findings the judging left out (missing, with their full text), used more than once (repeated) or pointed to though they do not exist (unknown): report every one of them; when all three are empty, every finding was used exactly once.
   In a unit's fixes, a way that would replace the design is listed even when it is not chosen: report every way with why it is or is not taken, not only the chosen one.
   Each finding keeps the lens it came under (units[].findings[].lens and dropped[].lens: docs, first-read, conventions, claims, style or selection).
   A reader that stops does not stop the run: not_covered then names the errand nobody looked at, and the rest of the result stands.
@@ -36,7 +37,7 @@ inputs:
     # 既定の空は、Archon のベースブランチと比べることを言う。Archon の --base でなく入力で替える訳は、方式設計書の「動かす場所」にある。
     default: ""
     description: "Plain name of the branch to take the change against in place of the base branch, such as feature/y (without origin/). Empty to use the base branch."
-returns: judge
+returns: attach
 nodes:
   - id: collect
     # パスの指定があれば動かさない。変更の無いブランチで指定したときに、変更が無いと言って失敗しないため。
@@ -63,31 +64,48 @@ nodes:
     workflow: doc-lenses
     with: { paths: $INPUTS.paths, against: $INPUTS.against }
 
-  # 目の名前は、deep-review の判定の入力と同じ見出しにする。
+  # 指摘に、目の名前と番号を付ける。目の名前は、deep-review と同じにする。
+  - id: number
+    script: number-findings
+    runtime: bun
+    depends_on: [lenses]
+    with:
+      names: [docs, first-read, conventions, claims, style, selection]
+      docs: $lenses.output.docs
+      first-read: $lenses.output.first_read
+      conventions: $lenses.output.conventions
+      claims: $lenses.output.claims
+      style: $lenses.output.style
+      selection: $lenses.output.selection
+    output_format:
+      type: object
+      properties:
+        findings: { type: array, items: { type: object, properties: { lens: { type: string }, index: { type: integer, minimum: 0 } }, required: [lens, index] } }
+        lenses: { type: object }
+        path: { type: string }
+      required: [findings, lenses, path]
+
   - id: judge
     include: step-judge
-    depends_on: [pick-change, lenses]
+    depends_on: [pick-change, number]
     with:
       input: |
         ## 変更
         $pick-change.output
 
+        ## 観点ごとの、見た範囲
+        $number.output.lenses
+
         ## 指摘
+        $number.output.findings
 
-        ### docs
-        $lenses.output.docs
-
-        ### first-read
-        $lenses.output.first_read
-
-        ### conventions
-        $lenses.output.conventions
-
-        ### claims
-        $lenses.output.claims
-
-        ### style
-        $lenses.output.style
-
-        ### selection
-        $lenses.output.selection
+  # 判定が番号で指した指摘を、全文に戻す。返す値は、判定のステップの output_format の、番号を全文に替えた形に、スクリプトの頭にある misplaced を足した物である。
+  - id: attach
+    script: attach-findings
+    runtime: bun
+    depends_on: [number, judge]
+    with: { judged: $judge.output, lenses: $number.output.path }
+    output_format:
+      type: object
+      properties: { units: { type: array }, dropped: { type: array }, misplaced: { type: object } }
+      required: [units, dropped, misplaced]
