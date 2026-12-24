@@ -123,33 +123,37 @@ nodes:
         ## 制約
         $INPUTS.constraints
 
-  # 目ごとの出力の対応表は、ここに 1 回だけ書き、番号を付ける所と選ぶ所が同じ物を読む（&lenses）。
+  # 目ごとの出力は、ここで 1 回だけ受け取り、選ぶ所は、ここで書いたファイルを読む。
   - id: number
     script: number-findings
     runtime: bun
     depends_on: [information-designer, typographer, consistency-designer, first-time-user, ux-designer]
     with:
-      lenses: &lenses >-
-        {"information-designer": $information-designer.output, "typographer": $typographer.output,
-        "consistency-designer": $consistency-designer.output, "first-time-user": $first-time-user.output, "ux-designer": $ux-designer.output}
+      names: [information-designer, typographer, consistency-designer, first-time-user, ux-designer]
+      information-designer: $information-designer.output
+      typographer: $typographer.output
+      consistency-designer: $consistency-designer.output
+      first-time-user: $first-time-user.output
+      ux-designer: $ux-designer.output
     output_format:
       type: object
       properties:
         findings: { type: array, items: { type: object, properties: { lens: { type: string }, index: { type: integer, minimum: 0 } }, required: [lens, index] } }
-      required: [findings]
+        path: { type: string }
+      required: [findings, path]
 
   - id: merge
     include: step-merge-findings
     depends_on: [number]
-    with: { input: $number.output }
+    with: { input: $number.output.findings }
 
   - id: pick
     script: pick-fixes
     runtime: bun
-    depends_on: [merge]
+    depends_on: [number, merge]
     with:
       groups: $merge.output
-      lenses: *lenses
+      lenses: $number.output.path
       shots: $shoot.output.path
       ux_shots: $shoot-ux.output.path
     output_format:

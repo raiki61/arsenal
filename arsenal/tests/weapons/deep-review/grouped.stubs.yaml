@@ -1,5 +1,6 @@
-# 目的の文書のパス、集めた変更、目の出力が、判定のステップの入力に入り、AI のノードに届き、判定を返して完了する。
-# 確かめる字は、目的のパスから目の出力の頭までで、3 つの値が見出しを付けて 1 つの入力に入り、目の名前が見出しに付き、目の出力が JSON のまま届くことを見る。集めた変更が、目の AI のノードに届くことも見る（目的を受け取らない目は同じ配線なので 1 つで見る）。丸ごと消す目には、目的のパスと、見る範囲としての集めた変更が、見出しを付けて届くことを見る。
+# 目的の文書のパス、集めた変更、目の出力が、判定のステップの入力に入り、AI のノードに届き、判定が番号で返した指摘を全文に戻すスクリプトまで動いて完了する。
+# 番号を付けるスクリプトと、全文に戻すスクリプトは、差し替えずに動かす（exec-code）。戻した中身は、スクリプトのテストが確かめる。
+# 確かめる字は、目的のパスから目の見た範囲の頭までで、値が見出しを付けて 1 つの入力に入り、目の見た範囲が目の名前に付いて届くことを見る。集めた変更が、目の AI のノードに届くことも見る（目的を受け取らない目は同じ配線なので 1 つで見る）。丸ごと消す目には、目的のパスと、見る範囲としての集めた変更が、見出しを付けて届くことを見る。
 # 判断の種類の目は、見分けが当たるとした目（architecture）だけが動き、当たらず CI の定義も触らない目（delivery）は動かない（delivery のノードが reached に無く、差し替えの値も無いので、動けば止まる）。目の出力の代わりの値を作るスクリプトは、差し替えずに動かす（exec-code）。
 pick-purpose: { path: /work/purpose.md }
 collect: { diff_path: /artifacts/collect/change.diff }
@@ -37,7 +38,32 @@ prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 prune__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
 judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
 judge__run: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: read, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
-judge__followup: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: read, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+judge__followup:
+  {
+    strain: "",
+    why_many: { verdict: not-many, why: "stub why", reasons: [] },
+    purpose: read,
+    not_covered: [],
+    units:
+      [
+        {
+          key: "src/a.ts sub wrong sign",
+          label: block,
+          disposition: not-applicable,
+          defer_reason: "",
+          origin: wrong-logic,
+          cause: "stub cause",
+          why_chain: [],
+          fixes: [],
+          chosen: -1,
+          findings: [{ lens: review, index: 0 }],
+        },
+      ],
+    roots: [],
+    leverage: "",
+    questions: [],
+    dropped: [],
+  }
 fixture:
   expect: completed
   inputs: { purpose: /work/purpose.md }
@@ -76,12 +102,14 @@ fixture:
       style-note,
       selection-note,
       tree-after,
+      number,
       judge__assemble,
       judge__run,
       judge__followup,
+      attach,
     ]
   resolved-text-contains:
     review__run: /artifacts/collect/change.diff
     prune__run: "## 目的\n/work/purpose.md\n\n## 見る範囲\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
-    judge__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## 指摘\n\n### review\n{\"status\":\"done\""
+    judge__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## 観点ごとの、見た範囲\n{\"review\":{\"status\":\"done\""
 exec-code: true

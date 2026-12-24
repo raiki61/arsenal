@@ -14,7 +14,7 @@ judge__run: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] },
 judge__followup: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
 fixture:
   expect: completed
-  reached: [pick-change, lenses, judge__assemble, judge__run, judge__followup]
+  reached: [pick-change, lenses, number, judge__assemble, judge__run, judge__followup, attach]
   inputs: { paths: ".archon/workflows/arsenal/review-docs" }
   resolved-text-contains:
     judge__run: "## 変更\n{\"diff_path\":\""

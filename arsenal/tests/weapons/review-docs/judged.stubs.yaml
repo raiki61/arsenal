@@ -1,5 +1,5 @@
-# ワークフロー doc-lenses を呼んだ段の出力が、目の欄ごとに見出しを付けて、集めた変更と一緒に判定のステップの入力に入り、判定を返して完了する。
-# 確かめる字は、変更と、目の見出しと出力の頭で、目の名前が deep-review と同じ見出しに付き、欄の値が JSON のまま届くことを見る。
+# ワークフロー doc-lenses を呼んだ段の出力が、目の名前と番号を付けて、集めた変更と一緒に判定のステップの入力に入り、判定が番号で返した指摘を全文に戻すスクリプトまで動いて完了する。戻した中身は、スクリプトのテストが確かめる。
+# 確かめる字は、変更と、目ごとの見た範囲と、番号を付けた指摘で、目の名前が deep-review と同じ名前になり、指摘が JSON のまま届くことを見る。
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-change: { diff_path: /artifacts/collect/change.diff }
 lenses:
@@ -14,9 +14,35 @@ lenses:
   }
 judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
 judge__run: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
-judge__followup: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
+judge__followup:
+  {
+    strain: "",
+    why_many: { verdict: not-many, why: "stub why", reasons: [] },
+    purpose: missing,
+    not_covered: [],
+    units:
+      [
+        {
+          key: "src/a.ts sub wrong sign",
+          label: block,
+          disposition: not-applicable,
+          defer_reason: "",
+          origin: wrong-logic,
+          cause: "stub cause",
+          why_chain: [],
+          fixes: [],
+          chosen: -1,
+          findings: [{ lens: docs, index: 0 }],
+        },
+      ],
+    roots: [],
+    leverage: "",
+    questions: [],
+    dropped: [],
+  }
 fixture:
   expect: completed
-  reached: [collect, pick-change, lenses, judge__assemble, judge__run, judge__followup]
+  reached: [collect, pick-change, lenses, number, judge__assemble, judge__run, judge__followup, attach]
   resolved-text-contains:
-    judge__run: "# 入力\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## 指摘\n\n### docs\n{\"status\":\"done\",\"reason\":\"\",\"scope\":\"stub docs scope\",\"findings\":[{\"path\":\"docs/usage.md\",\"excerpt\":\"cost\",\"problem\":\"stub docs problem\",\"reason\":\"stub docs reason\"}]}\n\n### first-read\n{\"status\":\"done\",\"reason\":\"\",\"scope\":\"stub first-read scope\",\"findings\":[]}\n\n### conventions\n{\"status\":\"done\",\"reason\":\"\",\"scope\":\"stub conventions scope\",\"findings\":[{\"path\":\"docs/usage.md\",\"excerpt\":\"cost\",\"problem\":\"stub conventions problem\",\"reason\":\"stub conventions reason\"}]}\n\n### claims\n{\"status\":\"done\",\"reason\":\"\",\"scope\":\"stub claims scope\",\"findings\":[]}\n\n### style\n{\"status\":\"done\",\"reason\":\"\",\"scope\":\"stub style scope\",\"findings\":[]}\n\n### selection\n{\"status\":\"done\",\"reason\":\"\",\"scope\":\"stub selection scope\""
+    judge__run: "# 入力\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## 観点ごとの、見た範囲\n{\"docs\":{\"status\":\"done\",\"reason\":\"\",\"scope\":\"stub docs scope\"},\"first-read\":{\"status\":\"done\",\"reason\":\"\",\"scope\":\"stub first-read scope\"},\"conventions\":{\"status\":\"done\",\"reason\":\"\",\"scope\":\"stub conventions scope\"},\"claims\":{\"status\":\"done\",\"reason\":\"\",\"scope\":\"stub claims scope\"},\"style\":{\"status\":\"done\",\"reason\":\"\",\"scope\":\"stub style scope\"},\"selection\":{\"status\":\"done\",\"reason\":\"\",\"scope\":\"stub selection scope\"}}\n\n## 指摘\n[{\"path\":\"docs/usage.md\",\"excerpt\":\"cost\",\"problem\":\"stub docs problem\",\"reason\":\"stub docs reason\",\"lens\":\"docs\",\"index\":0},{\"path\":\"docs/usage.md\",\"excerpt\":\"cost\",\"problem\":\"stub conventions problem\",\"reason\":\"stub conventions reason\",\"lens\":\"conventions\",\"index\":0}]"
+exec-code: true
