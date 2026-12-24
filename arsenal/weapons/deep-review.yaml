@@ -35,6 +35,7 @@ description: >-
   Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look.
   Needs the pr-review-toolkit plugin.
   Returns, first, where the change strains, whether the judged units are many for the change's size and purpose and, when they are, why they are many (the change's design, the review, or the change's scope), ahead of the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>.
+  In a unit's fixes, a way that would replace the design is listed even when it is not chosen: report every way with why it is or is not taken, not only the chosen one.
   A reader of the documents that stops does not stop the run: not_covered then names the errand nobody looked at, and the rest of the result stands.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
   taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
