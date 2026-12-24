@@ -1,4 +1,5 @@
 # ステップ「セキュリティの目」。Claude Code に同梱のスキル security-review を呼ぶ。
+# 当たる物の部品（core/review/security-concern）は、変更が安全に触れるかを見分けるステップと同じ物を並べ、当たる物の書き方を 1 か所にする。
 name: step-security
 description: One lens for security. Calls the bundled security-review skill on the change and returns its findings. Can run commands; does not stop writes.
 inputs:
@@ -10,7 +11,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/reviewer]
-      prompt: [adapters/policies/lens, adapters/policies/tool, adapters/runtime-notes/call-lens-tool, core/review/security, flows/lens]
+      prompt: [core/review/security-concern, adapters/policies/lens, adapters/policies/tool, adapters/runtime-notes/call-lens-tool, core/review/security, flows/lens]
       input: ""
     output_format:
       type: object

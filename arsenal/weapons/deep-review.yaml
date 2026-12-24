@@ -6,6 +6,9 @@
 # 目の前後で、対象の作業ツリーが変わっていないことを確かめる（tree-before と tree-after）。変わっていたら、判定の前に失敗させる。
 # 設計の判断の種類ごとの目（architecture、delivery）は、変更がその種類の判断を下しているときだけ動かす（オーナーの頼み。当たらない小さな直しに、目ごとの読み直しの費用をかけない）。
 # doc-lenses の目（documents の段が呼ぶ doc-lenses の中）も、変更が文書に関わるときだけ動かす（訳は、その段のコメント）。
+# 型の設計の目（type-design）と安全の目（security）も、変更が型の設計に関わるときと、安全に触れるときだけ動かす（オーナーの判断、issue #278）。
+#   困った事実: 手元の完了した 365 回（2026-12-24 に数えた）で、型の設計の目だけが挙げた必須のまとまりは 2 つ、安全の目だけが挙げたまとまりは 0 だった。まれに重い物を見つけうるので、外さずに条件を付ける。
+#   当たらないと見分けた変更で、この 2 つの目にしか見つけられない必須の問題が見つかったら、当たる物の部品を直すか、条件を外す。
 #   どの事実でどの目を動かすかは、このワークフローの条件（when:）が持ち、AI には流れを選ばせない（開発ルールの「合否は、AI の外にある基準で判定する」）。事実のうち、CI の定義を触ったかは字で決まるのでスクリプト（find-ci）が、残りは判断の種類を見分けるステップ（kinds）が、種類ごとの真偽で返す。
 #   動かなかった目は、動かなかったことと訳を、目の出力の代わりに判定の入力に入れる（note-skipped。Archon は、飛ばしたノードの出力を { from, if_skipped } でだけ読ませ、黙って空にしない。Archon の文書 reference/workflow-language.md の「Reading across a skipped branch」）。判定の入力のような、字をつないだ値の中で、飛ばしたノードの出力に代わりの値を書けるようになったら、note-skipped を外す。
 #   飛ばした目の後に動くノード（tree-after と note-skipped）は、trigger_rule を none_failed_min_one_success にする。既定の all_success では、飛ばした目の後が全部飛ぶ。この規則は、目が失敗したときは動かないので、目が落ちたら止まる形は変わらない（同じ文書の「trigger_rule Values」）。
@@ -26,8 +29,8 @@
 name: deep-review
 description: >-
   Reviews the change on the current branch with several lenses in parallel
-  (the repository's own rules, defects, simplification, security, silent failures, type design, removal of whole parts the purpose does not need,
-  and, only when the change makes such a decision or concerns documents, architecture, how changes are checked and shipped, and documents, how they are split and written, how readers new to them meet them, whether they follow the conventions of well-made documents, whether what they say is true, whether their sentences are clean, and whether they write down what readers who know the defaults need)
+  (the repository's own rules, defects, simplification, silent failures, removal of whole parts the purpose does not need,
+  and, only when the change makes such a decision or concerns such a thing, architecture, how changes are checked and shipped, type design, security, and documents, how they are split and written, how readers new to them meet them, whether they follow the conventions of well-made documents, whether what they say is true, whether their sentences are clean, and whether they write down what readers who know the defaults need)
   and groups the findings by root cause, dropping the findings shown to be wrong.
   It can also take given files or folders in place of a change, reading what already exists as if it were added.
   Use it when asked to review the change, or given files or folders, with arsenal (for example 「arsenal で、この変更をレビューして」「arsenal で、docs/design.md をレビューして」), or when deep-review is named.
@@ -108,16 +111,8 @@ nodes:
     include: step-simplify
     depends_on: [pick-change, tree-before]
     with: { input: $pick-change.output }
-  - id: security
-    include: step-security
-    depends_on: [pick-change, tree-before]
-    with: { input: $pick-change.output }
   - id: silent-failures
     include: step-silent-failures
-    depends_on: [pick-change, tree-before]
-    with: { input: $pick-change.output }
-  - id: type-design
-    include: step-type-design
     depends_on: [pick-change, tree-before]
     with: { input: $pick-change.output }
   # doc-lenses の目（どれがあるかは doc-lenses の頭）は、doc-lenses を、別の実行として呼んで動かす（写さずに呼ぶ決めは、方式設計書の「ほかのワークフローを呼ぶ」）。
@@ -141,7 +136,7 @@ nodes:
         ## 見る範囲
         $pick-change.output
 
-  # 設計の判断の種類を見分ける（訳は、このファイルの頭）。CI の定義を触ったかは字で、残りは変更を読んで決める。
+  # 設計の判断の種類と、文書、型の設計、安全に関わるかを見分ける（訳は、このファイルの頭）。CI の定義を触ったかは字で、残りは変更を読んで決める。
   - id: find-ci
     script: find-ci
     runtime: bun
@@ -165,6 +160,16 @@ nodes:
     depends_on: [pick-change, tree-before, kinds, find-ci]
     when: "$find-ci.output.touched == 'true' || $kinds.output.delivery == 'true'"
     with: { input: $pick-change.output }
+  - id: type-design
+    include: step-type-design
+    depends_on: [pick-change, tree-before, kinds]
+    when: "$kinds.output.type_design == 'true'"
+    with: { input: $pick-change.output }
+  - id: security
+    include: step-security
+    depends_on: [pick-change, tree-before, kinds]
+    when: "$kinds.output.security == 'true'"
+    with: { input: $pick-change.output }
   - id: architecture-note
     script: note-skipped
     runtime: bun
@@ -182,6 +187,24 @@ nodes:
     with:
       output: { from: $delivery.output, if_skipped: null }
       why: "$find-ci.output.reason $kinds.output.delivery_why"
+    output_format: { type: object, properties: { text: { type: string } }, required: [text] }
+  - id: type-design-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [kinds, type-design]
+    trigger_rule: none_failed_min_one_success
+    with:
+      output: { from: $type-design.output, if_skipped: null }
+      why: $kinds.output.type_design_why
+    output_format: { type: object, properties: { text: { type: string } }, required: [text] }
+  - id: security-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [kinds, security]
+    trigger_rule: none_failed_min_one_success
+    with:
+      output: { from: $security.output, if_skipped: null }
+      why: $kinds.output.security_why
     output_format: { type: object, properties: { text: { type: string } }, required: [text] }
 
   - id: docs-note
@@ -258,9 +281,9 @@ nodes:
         review,
         defects,
         simplify,
-        security,
+        security-note,
         silent-failures,
-        type-design,
+        type-design-note,
         docs-note,
         first-read-note,
         conventions-note,
@@ -291,13 +314,13 @@ nodes:
         $simplify.output
 
         ### security
-        $security.output
+        $security-note.output.text
 
         ### silent-failures
         $silent-failures.output
 
         ### type-design
-        $type-design.output
+        $type-design-note.output.text
 
         ### docs
         $docs-note.output.text

@@ -5,7 +5,19 @@ tree-before: { state: s }
 tree-after: { state: s }
 find-ci: { touched: false, reason: "No CI path." }
 kinds__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-kinds__run: { architecture: true, architecture_why: "stub architecture why", delivery: false, delivery_why: "stub delivery why", documents: true, documents_why: "stub documents why" }
+kinds__run:
+  {
+    architecture: true,
+    architecture_why: "stub architecture why",
+    delivery: false,
+    delivery_why: "stub delivery why",
+    documents: true,
+    documents_why: "stub documents why",
+    type_design: true,
+    type_design_why: "stub type design why",
+    security: true,
+    security_why: "stub security why",
+  }
 architecture__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 review__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 review__run:

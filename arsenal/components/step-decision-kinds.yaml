@@ -2,10 +2,11 @@
 # 種類と、当たるとする物は、観点の部品（種類ごとに 1 本）が持ち、このステップは並べるだけにする。当たる物の書き方を 1 か所にするため（方式設計書の「設計の考え方」の 2）。
 # 足した訳: 判断の種類ごとの観点を、当たらない小さな直しにまで当てると、観点ごとに差分を読み直す費用がかかる（オーナーの頼み）。観点ごとの読み直しの費用が、見分けの費用より小さくなったら外す。
 # 文書に関わるか（documents）は、判断の種類ではないが、同じ見分けで決まり、同じ形で目を動かすか決めるので、ここに並べる（オーナーの判断、issue #222）。文書の置き場はリポジトリごとに違い、決まった場所の字で決めるスクリプトでは見分けられないため、AI に決めさせる。
+# 型の設計に関わるか（type_design）と、安全に触れるか（security）も、同じ見分けで決まり、同じ形で目を動かすか決めるので、ここに並べる（オーナーの判断、issue #278）。安全に触れるかは中身で決まり、ファイルの名前や拡張子の字では見分けられないため、AI に決めさせる。
 # ステップを分ける訳: 開発ルールの「ステップを分ける理由は 5 つに限る」の 3。差分を読んで見分ける調べは長く、返す物は種類ごとの真偽と訳 1 文だけである。
 # 当たるか迷ったら、当たるとさせる（output_format の説明）。当たらないとした誤りは、その種類の観点の見落としにつながり、当たるとした誤りより重いため（方式設計書の「設計の考え方」の 3。判定できないときは止める側に倒す）。
 name: step-decision-kinds
-description: One sorting step. Reads the change and returns, for each kind of decision, whether the change makes one and why, and whether the change concerns documents and why. Looks for no problem. Reads only.
+description: One sorting step. Reads the change and returns, for each kind of decision, whether the change makes one and why, and whether the change concerns documents, type design and security, and why. Looks for no problem. Reads only.
 inputs:
   input: { description: "The change to sort, as the path of a file holding it as a unified diff." }
 returns: run
@@ -15,7 +16,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/sorter]
-      prompt: [core/design/architecture-decision, core/delivery/decision, core/docs/documents-concern, flows/step-decision-kinds]
+      prompt: [core/design/architecture-decision, core/delivery/decision, core/docs/documents-concern, core/design/type-design-concern, core/review/security-concern, flows/step-decision-kinds]
       input: ""
     output_format:
       type: object
@@ -73,4 +74,26 @@ nodes:
             pattern: "^[^\\n]*$",
             description: "Why, in one English sentence: which text for readers the change adds, edits or makes stale, or what the change touches and why none of it concerns documents.",
           }
-      required: [architecture, architecture_why, delivery, delivery_why, documents, documents_why]
+        type_design:
+          {
+            type: boolean,
+            description: "true when the change concerns type design, as the prompt defines it, and also when unsure, including when the whole diff was not read to its end; false only after reading the whole diff.",
+          }
+        type_design_why:
+          {
+            type: string,
+            pattern: "^[^\\n]*$",
+            description: "Why, in one English sentence: which shape of data or rule on its values the change adds or edits, or what the change touches and why none of it concerns type design.",
+          }
+        security:
+          {
+            type: boolean,
+            description: "true when the change touches security, as the prompt defines it, and also when unsure, including when the whole diff was not read to its end; false only after reading the whole diff.",
+          }
+        security_why:
+          {
+            type: string,
+            pattern: "^[^\\n]*$",
+            description: "Why, in one English sentence: which protection, protected thing or boundary with the outside the change touches, or what the change touches and why none of it is such a thing.",
+          }
+      required: [architecture, architecture_why, delivery, delivery_why, documents, documents_why, type_design, type_design_why, security, security_why]
