@@ -9,10 +9,10 @@ type Lens = { status: "done" | "not-seen"; reason: string; findings: { severity:
 const fail = (why: string): never => {
   throw new Error(`pick-fixes: ${why}`);
 };
-const read = (name: string) => JSON.parse(process.env[name] || fail(`${name} is not set.`));
-const readFile = <T>(name: string) => readRunFile<T>(process.env[name] || fail(`${name} is not set.`));
+const env = (name: string) => process.env[name] || fail(`${name} is not set.`);
+const readFile = <T>(name: string) => readRunFile<T>(env(name));
 const lenses = readFile<Record<string, Lens>>("INPUTS_LENSES");
-const { groups }: { groups: { key: string; problem: string; members: { lens: string; index: number }[] }[] } = read("INPUTS_GROUPS");
+const { groups }: { groups: { key: string; problem: string; members: { lens: string; index: number }[] }[] } = JSON.parse(env("INPUTS_GROUPS"));
 type Shot = { images: { scene: string; error?: string }[] };
 const shots = [readFile<Shot>("INPUTS_SHOTS"), readFile<Shot>("INPUTS_UX_SHOTS")];
 const seen = new Set<string>();

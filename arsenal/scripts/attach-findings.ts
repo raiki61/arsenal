@@ -22,8 +22,12 @@ const unknown: (Ref & { place: string })[] = [];
 // 指した指摘を全文に戻す。存在しなければ、unknown に入れて外す。
 const attach = ({ lens, index, ...rest }: Ref, place: string) => {
   const found = all.get(name({ lens, index }));
-  found ? found.places.push(place) : unknown.push({ lens, index, place, ...rest });
-  return found ? [{ lens, finding: found.finding, ...rest }] : [];
+  if (!found) {
+    unknown.push({ lens, index, place, ...rest });
+    return [];
+  }
+  found.places.push(place);
+  return [{ lens, finding: found.finding, ...rest }];
 };
 const units = judged.units.map((unit) => ({ ...unit, findings: unit.findings.flatMap((ref) => attach(ref, `unit ${unit.key}`)) }));
 const dropped = judged.dropped.flatMap((ref) => attach(ref, "dropped"));
