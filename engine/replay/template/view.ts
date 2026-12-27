@@ -125,7 +125,7 @@ const put = (s: Screen, n: Played, i: number, it: Item, fresh: boolean) =>
     it,
     n.seen[i - 1],
     fresh,
-    s.player.receivers(n).map((x) => x.id),
+    s.player.handedTo(n, it).map((x) => x.id),
   );
 // 会話の列を、ステップ n で作り直す。まだ何も出ていなければ、いつ始まるかと、入力がいくつ届いたかを、列の真ん中に出す
 const show = (s: Screen, n: Played) => {

@@ -2,7 +2,7 @@
 // 再生は時刻に比例させず、出来事ごとに進める。記録の無い間は縮め、発言の所では字数に応じて止まる。縮めた時刻を V、実行の時刻を T と呼ぶ。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
-import { type Edge, inside, type Stage } from "../../figure/stage";
+import { type Edge, inside, RETURNS, type Stage } from "../../figure/stage";
 import type { Item, Step, Timeline } from "../timeline";
 import { span } from "./words";
 
@@ -83,18 +83,38 @@ export const modeOf = (n: Step, T: number): Mode => {
 // 動き出してから時刻 T までの長さ（済んだステップは、かかった長さ）。記録にまだ出ていないステップは 0
 const elapsed = (n: Step, T: number) => (n.state === "waiting" ? 0 : ("to" in n ? Math.min(T, n.to) : T) - n.from);
 // 受け取るステップへ渡す出来事か: スクリプトの出力と、ワークフローが使わなかった（used が false）と決まっていない AI の答え。
-// 渡す物かは、ここだけで決める（図の上を渡る札、届いた入力の数、会話の列の「渡した先」と答えの札の色、ステップを選んだときに着く答え）。枠の中の箱の物が、どの回にどの箱へ渡ったかは、下の deliveries が決め、札と数だけが従う（「渡した先」は、回で絞らず、受け取るステップの全部を書く）
+// 渡す物かは、ここだけで決める（図の上を渡る札、届いた入力の数、会話の列の「渡した先」と答えの札の色、ステップを選んだときに着く答え）。枠の中の箱の、どの回の物がどの箱へ渡ったかは、下の handedOver が決める
 export const hands = (it: Item): it is Out => it.k === "out" || (it.k === "answer" && it.used !== false);
 // 失敗したステップは、何も渡していない（渡した先を書かず、入力が届いた数に数えず、線の上も渡らない）
 export const delivers = (n: Step) => n.state !== "failed";
-// from から、それに依存する to へ渡った答えと出力（時刻の順）。図の上を渡る札と、届いた入力の数は、どちらもこれで決める。
-// from を囲む枠のどれも出ない物は、全部が渡る。枠を出る物は、from と to の両方を囲む枠の同じ回の中で、時刻が最後の 1 つを渡った物とする（枠の中の枠から外の枠の中へなら、外の枠の回ごとに 1 つ。両方を囲む枠が無ければ、全部の回で 1 つ）。
-// 繰り返しの枠なら、それが最後の回の物である（Archon の文書 guides/loop-nodes.md の on_exhausted と、engine/figure/figure.ts の placeLoop）。fan_out で呼んだワークフローの枠なら、子の実行の全部の結果が 1 つの並びで渡るので、最後の 1 つは、その並びがそろった時点を表す
-export const deliveries = (from: Step, to: Step): Out[] => {
+// from を囲む枠（外から順の id）と、そのうち、to も囲む物の数
+const around = (from: Step, to: string) => {
+  const names = from.loop?.split("/") ?? [];
+  const frames = names.map((_, i) => names.slice(0, i + 1).join("/"));
+  return { frames, shared: frames.filter((frame) => inside(to, frame)).length };
+};
+// from から to（ステップか、返す物の札〔RETURNS〕の id）へ渡った答えと出力（時刻の順）。会話の列の「渡した先」は、これで決める。
+// from を囲む枠のどれも出ない物は、全部が渡る。枠を出る物は、後の物に代わられなかった物だけが渡る: 出る枠のうち、回が違う最初の枠が繰り返しなら、後の回の物が代わる（渡るのは最後の回の物。Archon の文書 guides/loop-nodes.md の on_exhausted と、
+// engine/figure/figure.ts の placeLoop）。呼んだワークフロー（fan_out）なら、子の実行の全部の結果が 1 つの並びで渡るので、代わらない。to も囲む枠の回が違う物も、回ごとに渡るので、代わらない
+export const handedOver = (from: Step, to: string): Out[] => {
   if (!delivers(from)) return [];
   const outs = from.items.filter(hands);
-  const frames = from.loop?.split("/") ?? [];
-  const shared = frames.filter((_, i) => inside(to.id, frames.slice(0, i + 1).join("/"))).length;
+  const { frames, shared } = around(from, to);
+  if (shared === frames.length) return outs;
+  const replaces = (later: Out, it: Out) => {
+    const apart = frames.findIndex((_, i) => later.rounds?.[i] !== it.rounds?.[i]);
+    return apart === -1 || (apart >= shared && !from.called?.includes(frames[apart] ?? ""));
+  };
+  return outs.filter((it, i) => !outs.slice(i + 1).some((later) => replaces(later, it)));
+};
+// it が、ワークフローの返した物として渡った答えか
+export const returned = (n: Step, it: Item) => n.returns === true && handedOver(n, RETURNS).some((x) => x === it);
+// from から、それに依存する to へ、結果がそろった時点の物（時刻の順）。図の上を渡る札と、届いた入力の数は、どちらもこれで決める。
+// 渡った物（handedOver）のうち、from と to の両方を囲む枠の同じ回の中で、時刻が最後の 1 つ（枠の中の枠から外の枠の中へなら、外の枠の回ごとに 1 つ。両方を囲む枠が無ければ、全部の回で 1 つ）。
+// fan_out で呼んだワークフローの枠を出る物は、子の実行の数だけ渡るが、1 つの並びで渡るので、その並びがそろった最後の 1 つにする。枠を出ない物は、全部
+export const deliveries = (from: Step, to: Step): Out[] => {
+  const outs = handedOver(from, to.id);
+  const { frames, shared } = around(from, to.id);
   if (shared === frames.length) return outs;
   const round = (it: Out) => (it.rounds ?? []).slice(0, shared).join("/");
   return outs.filter((it, i) => !outs.slice(i + 1).some((later) => round(later) === round(it)));

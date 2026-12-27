@@ -124,7 +124,7 @@ export class Thread {
     this.lastMsg = undefined;
     this.answerAt = undefined;
   }
-  // n の出来事 it を、列に足す。prev は、同じステップの 1 つ前に出た出来事。fresh は、いま出た物（出てくる動きを付ける）。to は、答えか出力を渡した先（渡していなければ空）
+  // n の出来事 it を、列に足す。prev は、同じステップの 1 つ前に出た出来事。fresh は、いま出た物（出てくる動きを付ける）。to は、it を渡した先（渡していなければ空）
   put(n: Step, it: Item, prev: Item | undefined, fresh: boolean, to: string[]) {
     const d = render(n, it, { to, clock: this.clock, prev });
     const add = (node: HTMLElement) => {
