@@ -1,4 +1,3 @@
-// 比べる世の中のやり方を組むスクリプト（pair-rows.ts）のテスト。
 import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,7 +22,6 @@ const found = {
   ],
 };
 const checked = { status: { "c1/x1": { state: "kept" }, "c1/x2": { state: "dropped" } } };
-// 種類はファイルで受け取り、classes と notes はファイルに書いて path を返すので、出力の compare と path に、path のファイルの中身を並べて返す。
 function run() {
   const dir = mkdtempSync(join(tmpdir(), "pair-rows-"));
   writeFileSync(join(dir, "classes.json"), JSON.stringify({ classes }));

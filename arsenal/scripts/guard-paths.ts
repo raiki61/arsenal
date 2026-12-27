@@ -1,7 +1,6 @@
-// 守る所（with: の paths。INPUTS_PATHS。空白で区切った、リポジトリの根からのパス）の状態を、1 つのハッシュにして返す（state）。見る物は、tree-hash.ts の頭のコメントにある。
-// 守るのは、対象のリポジトリの根に印のファイル（with: の marker。INPUTS_MARKER）があるときだけで、無いときは state を unguarded にする。
-// 印があるのに守る所のどれかが無いときは、失敗させる。パスの書き間違いや名前替えで、黙って守らなくならないため。
-// with: の before（INPUTS_BEFORE）が空でないときは、今の状態と比べ、違えば失敗させる。書き換えたまま、黙って続けないため。返す値には、受け取った paths と marker も入れる（後で比べる側が、同じ値を写さずに受け取る）。
+// 守る所（INPUTS_PATHS。空白で区切った、リポジトリの根からのパス）の状態を、1 つのハッシュにして返す（state）。見る物は、tree-hash.ts の頭のコメントにある。
+// 守るのは、対象のリポジトリの根に印のファイル（INPUTS_MARKER）があるときだけである。印があるのに守る所のどれかが無いときは、失敗させる。パスの書き間違いや名前替えで、黙って守らなくならないため。
+// INPUTS_BEFORE が空でなければ、今の状態と比べ、違えば失敗させる。返す値に paths と marker も入れるのは、後で比べる側が、同じ値を写さずに受け取るため。
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot, treeHash } from "./tree-hash";
@@ -26,5 +25,5 @@ const missing = guarded && before === "" ? list.filter((path) => !existsSync(joi
 if (missing.length > 0) fail(`${missing.join(", ")} not found although ${marker} is there. Fix the paths given to this node.`);
 const state = guarded ? treeHash(list) : "unguarded";
 if (before !== "" && before !== state) changed();
-// process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
+// process.exit を呼ばない（訳は run-file.ts の頭）
 process.stdout.write(JSON.stringify({ state, paths, marker }));

@@ -1,4 +1,4 @@
-// 分野の地図を組むスクリプト（place-items.ts）と、共有の field-items の区分と URL の決め方のテスト。取り直しは、抜き書きを取り直すスクリプトのテストが確かめるので、ここでは照合の結果（状態）を渡して確かめる。
+// 共有の field-items の区分と URL の決め方も、ここで確かめる。取り直しは、抜き書きを取り直すスクリプトのテストが確かめるので、照合の結果（状態）を渡す。
 import { expect, test } from "bun:test";
 import { column, urlKey } from "./field-items";
 import { place } from "./place-items";

@@ -1,4 +1,3 @@
-// 地図のできた分野と、できなかった分野に分けるスクリプト（split-maps.ts）のテスト。
 import { expect, test } from "bun:test";
 import { split } from "./split-maps";
 

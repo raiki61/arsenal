@@ -1,4 +1,3 @@
-// こちらの断面の根拠を確かめるスクリプト（check-ours.ts）のテスト。
 import { expect, test } from "bun:test";
 import { check } from "./check-ours";
 

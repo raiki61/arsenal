@@ -1,5 +1,4 @@
-// 差分を集めるスクリプト（collect.ts）のテスト。テストはスクリプトの隣に置き、展開でスクリプトと一緒に写る（方式設計書の「置き場と依存の向き」）。
-// ワークフローのフィクスチャは、ほとんどがこのスクリプトのノードを差し替える。実際に動かすのは、変更が無いと失敗する例だけで、ここの処理の中身はこのテストが確かめる。
+// ワークフローのフィクスチャは、ほとんどがこのスクリプトのノードを差し替えるので、ここの処理の中身はこのテストだけが確かめる。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

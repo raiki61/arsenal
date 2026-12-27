@@ -1,4 +1,3 @@
-// 目的の文書を決めるスクリプト（pick-purpose.ts）のテスト。テストはスクリプトの隣に置く（方式設計書の「置き場と依存の向き」）。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

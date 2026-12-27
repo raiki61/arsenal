@@ -1,4 +1,3 @@
-// 扱う分野と、地図を作る分野を決めるスクリプト（list-fields.ts）のテスト。
 import { expect, test } from "bun:test";
 import { LIMIT, list } from "./list-fields";
 

@@ -1,4 +1,3 @@
-// 2 つの断面の差を決めるスクリプト（diff-models.ts）のテスト。
 import { expect, test } from "bun:test";
 import { diff } from "./diff-models";
 

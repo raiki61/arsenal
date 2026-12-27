@@ -1,4 +1,3 @@
-// 言い直した行を問題の種類にまとめるスクリプト（group-classes.ts）のテスト。
 import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,7 +17,6 @@ const row = (n: number, problem: string, over: object = {}) => ({
   ...over,
 });
 const deps = { deps: [{ name: "hono", version: "4.0.0", ecosystem: "npm" }], notes: [] };
-// 言い直しの結果はファイルで受け取り、classes はファイルに書いて path を返すので、out には、出力の search と、path のファイルの classes を並べる。
 function run(accepted: object[], missing: object[] = []) {
   const dir = mkdtempSync(join(tmpdir(), "group-classes-"));
   writeFileSync(join(dir, "restated.json"), JSON.stringify({ accepted, missing }));

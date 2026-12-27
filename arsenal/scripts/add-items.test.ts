@@ -1,4 +1,4 @@
-// 地図に項目を足すスクリプト（add-items.ts）のテスト。取り直しは、照合の結果（状態）を渡して確かめる。
+// 網に出ないように、取り直しは、照合の結果（状態）を渡して確かめる。
 import { expect, test } from "bun:test";
 import { add } from "./add-items";
 

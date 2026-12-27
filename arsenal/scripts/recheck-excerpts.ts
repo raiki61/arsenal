@@ -1,10 +1,7 @@
-// 抜き書き（INPUTS_FOUND の classes[].excerpts）を、同じ URL から機械が取り直した本文で照合し、抜き書きごとの状態（kept、dropped、unchecked と訳）を返す。
-// 渡された字は、取得の道具が要約した物でありうるので、原文の記録にならない。照合は、ここで取り直した本文だけで行う（取り直しは pageText、照合の形は normalize）。
-// 落とす物: 網に出してよい URL でない、MIN_CHARS 字より短い、取り直せない（網に届かない、転送が 5 回を超える）、答えが 2xx でない、正規化した本文に字のまま無い。
-// 種類ごとに MAX_PER_CLASS を超えた物は照合しない（unchecked）。上限の数の正本は、この 2 つの値である。同じ URL（# と末尾の / の違いは同じ）は 1 度だけ取る。照合は check、種類ごとの全部は recheck（取り直しの関数を引数で受け取る）。
+// 抜き書き（INPUTS_FOUND の classes[].excerpts）を、同じ URL から機械が取り直した本文で照合し、抜き書きごとの状態を返す。
+// 渡された字は、取得の道具が要約した物でありうるので、原文の記録にならない。照合は、ここで取り直した本文だけで行う。
 // safeUrl: 網に出してよい URL か。https で、host が点を持つ名（IP の字、localhost、点の無い社内の名は不可）で、利用者名と合言葉を持たない物だけ。名前を引いた先の IP は確かめないので、社内の網の名前を名指された URL は止めない。
-// normalize: 本文と抜き書きを、比べる形にする。HTML の札（script、style、noscript、注釈は中身ごと）を外し、文字の参照を戻し、NFKC にそろえ、飾りの引用符と線をそろえ、
-//   Markdown のリンクの形と飾りの字を外し、空白を詰め、小文字にする。取得の道具が見せた字と、取り直した本文の書き方の違いで、字のままの抜き書きを落とさないため。
+// normalize: 取得の道具が見せた字と、取り直した本文の書き方の違い（HTML の札、文字の参照、飾りの引用符と線、Markdown の記号、空白、大小）で、字のままの抜き書きを落とさないため。
 export function safeUrl(url: string): boolean {
   try {
     const u = new URL(url.trim());
@@ -32,9 +29,8 @@ export function normalize(text: string): string {
   out = out.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*`#>|]/g, " ");
   return out.replace(/\s+/g, " ").trim().toLowerCase();
 }
-// pageText: 転送は、網に出してよい URL（safeUrl）にだけ、5 回まで付いていく。ほかの転送は、3xx の答えのまま返す。5 回を超えたら、訳を付けて投げる。
-//   本文は、頭の 2 MiB まで読んだら読むのをやめる（大きなページを丸ごと取らないため）。字は、Content-Type の charset で読む（無いか、知らない名なら UTF-8）。網に届かなければ、例外のまま投げる。
 const HEADERS = { "User-Agent": "excerpt-recheck/1", Accept: "text/html, text/plain;q=0.9, */*;q=0.5" };
+// 大きなページを丸ごと取らないため。
 const CAP = 2 * 1024 * 1024;
 async function head(res: Response): Promise<string> {
   const reader = res.body?.getReader();
@@ -56,6 +52,7 @@ const decoder = (label: string) => {
     return new TextDecoder();
   }
 };
+// 転送は、網に出してよい URL（safeUrl）にだけ付いていく。ほかの転送は、3xx の答えのまま返す。
 export async function pageText(url: string): Promise<{ code: number; body: string }> {
   let next = url;
   for (let hop = 0; hop <= 5; hop++) {
@@ -101,6 +98,6 @@ export async function recheck(classes: { id: string; excerpts: Excerpt[] }[], fe
 if (import.meta.main) {
   const found: { classes: { id: string; excerpts: Excerpt[] }[] } = JSON.parse(process.env.INPUTS_FOUND || "null") ?? fail("INPUTS_FOUND is not set.");
   const status = await recheck(found.classes, pageText);
-  // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
+  // process.exit を呼ばない（訳は run-file.ts の頭）
   process.stdout.write(JSON.stringify({ status }));
 }

@@ -1,7 +1,8 @@
-// 変更が作る仕組みの一覧（INPUTS_OUTLINE。仕組み、目的、手段）から、番号を付けた変更の仕組みと、対象の名前と、手段の語を返す。対象のリポジトリの作業ツリーで動く。
-// 対象の名前は、作業ツリーのフォルダの名と origin の持ち主と名前（形によらず全部）と、行と目的の文の中の識別子のうち対象が定めた物: 追跡しているか新しいファイルのパス（とその後ろの部分と各段の名）、
-//   文書を除くファイルのコメントでない行の定義の形（def、class、const など、行の頭のキーか代入、SQL の CREATE）。行に書かれた世の中の製品や標準の名前を数えないため（移す元で、データベースの名前が数えられ、言い直しが 3 回差し戻されて落ちた）。
-// 仕組みが 1 つも無ければ、比べる物が無いので、AI の書いた訳を添えて失敗させる。git が失敗したら、名前が無いと読まずに失敗させる（どちらも方式設計書の「設計の考え方」の 3。失敗に数えないのは、grep の 1「当たり無し」と remote get-url の 2「origin が無い」だけ）。
+// 変更が作る仕組みの一覧（INPUTS_OUTLINE）から、番号を付けた変更の仕組みと、対象の名前（own_names）と、手段の語を返す。対象のリポジトリの作業ツリーで動く。
+// 対象の名前は、作業ツリーのフォルダの名と origin の持ち主と名前（形によらず全部）と、行と目的の文の中の識別子のうち対象が定めた物である。対象が定めた物は、追跡しているか新しいファイルのパス（とその後ろの部分と各段の名）と、
+//   文書を除くファイルのコメントでない行の定義の形（def、class、const など、行の頭のキーか代入、SQL の CREATE）。
+//   対象が定めた物に絞るのは、行に書かれた世の中の製品や標準の名前を数えないため（データベースの名前が数えられ、言い直しが落ちた）。
+// 仕組みが 1 つも無ければ、比べる物が無いので失敗させる。git が失敗したら、名前が無いと読まずに失敗させる（方式設計書の「設計の考え方」の 3。失敗に数えないのは、grep の 1「当たり無し」と remote get-url の 2「origin が無い」だけ）。
 import { basename } from "node:path";
 import { identifiers, literal, meansWords } from "./names";
 import { repoRoot, git as run } from "./tree-hash";
@@ -34,5 +35,5 @@ const defined = (name: string) => {
   return found.some((line) => !/^\s*(#|\/\/|\/\*|\*|--|<!--)/.test(line) && forms.some((form) => form.test(line)));
 };
 const own_names = [...new Set([...repo, ...[...identifiers([...lines.map((l) => l.text), outline.purpose].join("\n"))].filter((name) => paths.has(name) || defined(name))])].sort();
-// process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
+// process.exit を呼ばない（訳は run-file.ts の頭）
 process.stdout.write(JSON.stringify({ lines, purpose: outline.purpose, means: outline.means, own_names, means_words: meansWords(outline.means) }));

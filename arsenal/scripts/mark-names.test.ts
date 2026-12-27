@@ -1,4 +1,3 @@
-// 変更の仕組みと対象の名前を拾うスクリプト（mark-names.ts）のテスト。使い捨てのリポジトリに、定義と言及を置いて動かす。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

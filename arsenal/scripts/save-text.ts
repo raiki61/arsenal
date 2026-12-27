@@ -1,5 +1,4 @@
-// INPUTS_TEXT を ARTIFACTS_DIR/save/<INPUTS_NAME> に字のまま書き、{ path } を返す。
-// ワークフローから script: で直に呼ぶ入口で、書くのは run-file の writeRunText である（run-file は共有の物で、script: で呼ばない）。
+// ワークフローから script: で直に、字（INPUTS_TEXT）をファイルに書く入口。run-file は共有の物で、script: で呼ばないので、別に置く。
 import { writeRunText } from "./run-file";
 
 const fail = (why: string): never => {

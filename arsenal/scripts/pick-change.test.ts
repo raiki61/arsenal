@@ -1,4 +1,3 @@
-// 後へ渡す変更を決めるスクリプト（pick-change.ts）のテスト。テストはスクリプトの隣に置く（方式設計書の「置き場と依存の向き」）。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -95,7 +94,6 @@ test("指定したパスのどれかにファイルが無ければ、そのパ�
   expect(r.stderr).toContain("pick-change: no file under missing.md ");
 });
 
-// 頭のコメントに書いた、失敗する場合。どれも pick-change: で始まるエラーを出し、何も返さない。
 const failures: [string, () => string, string][] = [
   [
     "git が無視する物だけのパス",

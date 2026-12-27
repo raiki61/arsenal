@@ -1,4 +1,3 @@
-// 在った場所を照合するスクリプト（check-places.ts）のテスト。
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

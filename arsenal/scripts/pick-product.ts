@@ -1,7 +1,6 @@
-// 崩しにかける段に渡す、汎用品（product）の区分の項目と、地図にあるほかの区分の項目を、地図（INPUTS_MAP のパスのファイル。形は place-items の頭のコメント）から選ぶ。
-// 返す物: items（汎用品の区分の項目の、id、名前、行の名前、当てはまる条件と、抜き書きごとの id、URL、出どころの種類。下げる答えが、外す抜き書きを id で名指すため）、
-//   others（汎用品でない区分の項目の、id、名前、行の名前）。項目は、観点と分野で決まる大きさに収まる。
-// others を渡す訳: 崩しにかける段が、すでに地図にある項目を知らないと、同じ所をもう一度割り、地図の項目が重なる（issue #194）。
+// 崩しにかける段に渡す、汎用品（product）の区分の項目（items）と、地図にあるほかの区分の項目（others）を、地図（INPUTS_MAP のパスのファイル。形は place-items の頭のコメント）から選ぶ。
+// items に抜き書きの id を付けるのは、下げる答えが、外す抜き書きを id で名指すため。
+// others を渡すのは、崩しにかける段が、すでに地図にある項目を知らないと、同じ所をもう一度割り、地図の項目が重なるため（issue #194）。
 import type { Kept, Row } from "./field-items";
 import { readRunFile } from "./run-file";
 
@@ -18,6 +17,6 @@ export const others = (map: Map) => map.items.filter((i) => i.column !== "produc
 
 if (import.meta.main) {
   const map = readRunFile<Map>(process.env.INPUTS_MAP || fail("INPUTS_MAP is not set."));
-  // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
+  // process.exit を呼ばない（訳は run-file.ts の頭）
   process.stdout.write(JSON.stringify({ items: products(map), others: others(map) }));
 }

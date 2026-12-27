@@ -1,4 +1,3 @@
-// 分野ごとに世界のモデルを使う繰り返しの、この回の分野と地図を決めるスクリプト（pick-field.ts）のテスト。
 import { expect, test } from "bun:test";
 import { pick } from "./pick-field";
 

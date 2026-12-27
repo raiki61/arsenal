@@ -1,4 +1,4 @@
-// 守る所の状態を取るスクリプト（guard-paths.ts）のテスト。いつも通すだけの実装が、ここで落ちることを確かめる。
+// いつも通すだけの実装が、ここで落ちることを確かめる。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

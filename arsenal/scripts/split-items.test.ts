@@ -1,4 +1,4 @@
-// 崩しにかけた答えを地図に当てるスクリプト（split-items.ts）のテスト。取り直しは、照合の結果（状態）を渡して確かめる。
+// 網に出ないように、取り直しは、照合の結果（状態）を渡して確かめる。
 import { expect, test } from "bun:test";
 import { split } from "./split-items";
 

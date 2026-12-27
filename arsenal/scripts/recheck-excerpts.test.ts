@@ -1,5 +1,4 @@
-// 抜き書きを取り直して照合するスクリプト（recheck-excerpts.ts）のテスト。網に出ずに確かめる。
-// 照合（check と recheck）は、取り直しの関数に偽のページを渡して確かめ、取り直し（pageText）は、手元の 127.0.0.1 のサーバーに向けて確かめる。
+// 網に出ずに確かめる。照合は偽のページを渡し、取り直し（pageText）は手元の 127.0.0.1 のサーバーに向ける。
 import { afterAll, expect, test } from "bun:test";
 import { join } from "node:path";
 import { normalize, pageText, recheck, safeUrl } from "./recheck-excerpts";
