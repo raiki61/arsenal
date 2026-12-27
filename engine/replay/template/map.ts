@@ -10,11 +10,11 @@
 // 図をつかんで動かす所と、拡大と縮小をする所は、流れの図の部品（engine/figure/panzoom.ts）に任せる。見え方の計算は zoom.ts にある。ここは、見え方が変わるたびに、図の上に重ねた物を置き直す。札の字の大きさは置いた後にしか分からないので、重なりとはみ出しは、置いてから測る（crowded と aside の 2 か所）。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
-import { fitView, panZoom, type Size, type View } from "../../figure/panzoom";
+import { panZoom, type Size, type View } from "../../figure/panzoom";
 import { type Edge, type Outline, outlineOf, type Stage, stageSvg, viewBox } from "../../figure/stage";
 import { make } from "./dom";
 import { lineOf, type Mode, PLAY, type Played } from "./state";
-import { FAR, FIT, inSight, PILL, pillPlace, readView, reveal, tagPlace } from "./zoom";
+import { FAR, FIT, inSight, PILL, pillPlace, readView, reveal, tagPlace, wholeView } from "./zoom";
 
 // 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ（一覧の行か、名前の札）、pill は右上の札の字、got は、待っている間に入力が 1 つでも届いたか（届くまで札を出さない）
 type Look = { mode: Mode; sel: boolean; hot: boolean; pill: string; got: boolean };
@@ -101,7 +101,7 @@ class Sight {
   }
   // 読み手が動かしていないときの見え方。room は、図の欄に使える幅と高さ。欄の高さも、図の高さまで縮めて付ける（読み手が図を動かしていても、欄は使える高さに合わせる）
   private resize(room: Size) {
-    const view = this.reading ? readView(room, this.size, this.spot()) : fitView({ x: 0, y: 0, ...room }, this.size, FIT);
+    const view = this.reading ? readView(room, this.size, this.spot()) : wholeView(room, this.size);
     if (view !== undefined) this.stage.style.height = `${Math.min(room.h, this.size.h * view.k + FIT.margin * 2)}px`;
     return view;
   }
@@ -143,7 +143,8 @@ class Sight {
     const pane = { w: this.stage.clientWidth, h: this.stage.clientHeight };
     if (spot === undefined || (before !== undefined && !inSight(view, pane, before))) return;
     // 動かした印は変えない（読み手が倍率を変えていたら、欄の大きさが変わったときも、倍率を戻さない）
-    this.zoom.pan(reveal(view, pane, this.size, spot));
+    const next = reveal(view, pane, this.size, spot);
+    if (next !== view) this.zoom.pan(next);
   }
   // 欄の大きさが変わったとき: 読み手が動かしていなければ、その欄での見え方に合わせ直す。動かしていれば、欄の高さだけを合わせ、見え方は変えない（点だけの図の名前は、欄の端に合わせて置くので、置き直す）
   refit(room: Size) {

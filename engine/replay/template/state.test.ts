@@ -128,11 +128,14 @@ test("繰り返しの中の箱は回ごとに渡すが、繰り返しの外へ�
   expect([b, after].map((to) => deliveries(a, to).map((it) => it.t))).toEqual([[1000, 3000], [3000]]);
 });
 
+// 回の道 rounds で、時刻 t に出た出力
+const out = (t: number, rounds: number[]): Item => ({ t, k: "out", text: String(t), rounds });
+
 // 枠の中の枠: 外の枠 g の 2 回のそれぞれで、内の枠 g/h が 2 回ずつ回る。g/h/a の結果は、g の回ごとに、その回での最後の物だけが g/b へ渡る
 const nestedRun = (outs: [number, number[]][]) => {
   const player = new Player(
     [
-      { ...base, id: "g/h/a", loop: "g/h", state: "done", from: 0, to: 9000, items: outs.map(([t, rounds]) => ({ t, k: "out", text: String(t), rounds })) },
+      { ...base, id: "g/h/a", loop: "g/h", state: "done", from: 0, to: 9000, items: outs.map(([t, rounds]) => out(t, rounds)) },
       { ...base, id: "g/h/c", deps: ["g/h/a"], loop: "g/h", state: "waiting" },
       { ...base, id: "g/b", deps: ["g/h/a"], loop: "g", state: "waiting" },
       { ...base, id: "after", deps: ["g/h/a"], state: "waiting" },
@@ -198,7 +201,6 @@ test("渡した先の字は、渡った回の物にだけ書く。内と外の 2
 });
 
 test("fan_out で呼んだ子の実行の結果には、どれにも渡した先の字を書き、子の中の繰り返しでは、子ごとの最後の回にだけ書く。札は、並びがそろった時点の 1 枚のまま", () => {
-  const out = (t: number, rounds: number[]): Item => ({ t, k: "out", text: String(t), rounds });
   const player = new Player(
     [
       { ...base, id: "map/look", loop: "map", called: ["map"], state: "done", from: 0, to: 9000, items: [out(1000, [2]), out(2000, [1]), out(3000, [3])] },
@@ -223,7 +225,7 @@ test("繰り返しの中の fan_out では、繰り返しの最後の回の子�
     [1, 1],
     [1, 2],
     [2, 1],
-  ].map((rounds, i) => ({ t: (i + 1) * 1000, k: "out", text: "x", rounds }));
+  ].map((rounds, i) => out((i + 1) * 1000, rounds));
   const player = new Player(
     [
       { ...base, id: "g/map/look", loop: "g/map", called: ["g/map"], state: "done", from: 0, to: 3000, items },

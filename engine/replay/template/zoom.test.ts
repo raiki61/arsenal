@@ -1,7 +1,6 @@
 // 再生のページの、図の欄の見え方の計算（zoom.ts）のテスト。全体が入る値と拡大と縮小の計算のテストは、部品の側（engine/figure/panzoom.test.ts）にある。
 import { expect, test } from "bun:test";
-import { fitView } from "../../figure/panzoom";
-import { FIT, inSight, mapRoom, pillPlace, readView, reveal, tagPlace } from "./zoom";
+import { inSight, mapRoom, pillPlace, readView, reveal, tagPlace, wholeView } from "./zoom";
 
 test("図の欄の高さは、一覧の残りを使い、一覧が長くても 440 を、低い窓では左の欄の半分を残す", () => {
   expect([mapRoom(900, 200), mapRoom(900, 1000), mapRoom(500, 1000)]).toEqual([686, 440, 250]);
@@ -26,7 +25,7 @@ test("広げた図は、横の全体が入る倍率を 75% から 100% までに
   expect(readView(room, { w: 800, h: 5000 }, undefined)).toEqual({ k: 1, ox: 412, oy: 12 });
   expect(readView(room, { w: 2000, h: 5000 }, undefined)).toEqual({ k: 0.8, ox: 12, oy: 12 });
   expect(readView(room, { w: 6000, h: 5000 }, undefined)).toEqual({ k: 0.75, ox: 12, oy: 12 });
-  expect(readView(room, { w: 400, h: 400 }, undefined)).toEqual(fitView({ x: 0, y: 0, ...room }, { w: 400, h: 400 }, FIT));
+  expect(readView(room, { w: 400, h: 400 }, undefined)).toEqual(wholeView(room, { w: 400, h: 400 }));
   expect(readView({ w: 0, h: 0 }, { w: 400, h: 400 }, undefined)).toBeUndefined();
 });
 

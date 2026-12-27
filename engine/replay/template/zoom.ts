@@ -9,10 +9,12 @@ import type { Mode } from "./state";
 export const FAR = 0.6; // これより小さい倍率では、カードの中身の代わりに名前の札を見せる
 // 全体が入る値は、1.4 倍より大きくせず、図の周りを 12 空け、上に寄せる（欄の高さを、図の高さまで縮める。残りは下の一覧が使う。図を広げている間は、一覧が見えず、図の欄が全部を使い、Fit map を押したときだけ、この値にする）
 export const FIT: Fit = { most: 1.4, margin: 12, above: 0 };
+// 全体が入る値（Fit map の値）。欄の大きさが決まっていなければ undefined
+export const wholeView = (room: Size, size: Size) => fitView({ x: 0, y: 0, ...room }, size, FIT);
 // 図を広げたときの、字の読める見え方。倍率は、横の全体が入る値を、READABLE から 100% までに収めた物で、図の全体が入る値のほうが大きい小さな図では、全体が入る値のまま。
 // 図の頭から見せ、入らない続きは動かして見る。spot（見せているステップの箱）が欄の外に出るなら、それが見える所にする。欄の大きさが決まっていなければ undefined
 export function readView(room: Size, size: Size, spot: Outline | undefined): View | undefined {
-  const whole = fitView({ x: 0, y: 0, ...room }, size, FIT);
+  const whole = wholeView(room, size);
   if (whole === undefined) return undefined;
   const k = Math.max(whole.k, Math.min(1, Math.max(READABLE, (room.w - FIT.margin * 2) / size.w)));
   const view = { k, ox: Math.max(FIT.margin, (room.w - size.w * k) / 2), oy: FIT.margin };

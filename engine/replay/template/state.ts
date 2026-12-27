@@ -97,7 +97,7 @@ const unreplaced = (outs: Out[], replaces: (later: Out, it: Out) => boolean) => 
 // from から to（ステップか、返す物の札〔RETURNS〕の id）へ渡った答えと出力（時刻の順）。会話の列の「渡した先」は、これで決める。
 // from を囲む枠のどれも出ない物は、全部が渡る。枠を出る物は、後の物に代わられなかった物だけが渡る: 出る枠のうち、回が違う最初の枠が繰り返しなら、後の回の物が代わる（渡るのは最後の回の物。Archon の文書 guides/loop-nodes.md の on_exhausted と、
 // engine/figure/figure.ts の placeLoop）。呼んだワークフロー（fan_out）なら、子の実行の全部の結果が 1 つの並びで渡るので、代わらない。to も囲む枠の回が違う物も、回ごとに渡るので、代わらない
-export const handedOver = (from: Step, to: string): Out[] => {
+const handedOver = (from: Step, to: string): Out[] => {
   if (!delivers(from)) return [];
   const outs = from.items.filter(hands);
   const { frames, shared } = around(from, to);

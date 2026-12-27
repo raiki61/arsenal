@@ -11,7 +11,7 @@ export type View = { k: number; ox: number; oy: number };
 // 幅と高さ（図の欄や、図の大きさ）
 export type Size = { w: number; h: number };
 // 欄の中で、全体を収める範囲
-type Room = { x: number; y: number; w: number; h: number };
+type Room = Size & { x: number; y: number };
 // 全体が入る値の決め方。most は倍率の上限、margin は図の周りに空ける幅、above は、余った高さのうち図の上に空ける割合（0 は上に寄せる、0.5 は真ん中）。横は、いつも真ん中に置く
 export type Fit = { most: number; margin: number; above: number };
 
