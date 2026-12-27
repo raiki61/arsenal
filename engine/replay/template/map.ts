@@ -1,7 +1,7 @@
 // 実行の再生のページの、図の部品。流れの図のカードの図を、流れの図の描く所（engine/figure/stage.ts の stageSvg）で描いて置き、箱ごとに状態を重ね、欄に合わせて縮める。ブラウザの中で動く。
 // 見た目と動き（どこまでが試作のままかは、style.css の頭）:
 // - 箱ごとに、カードの上へ部品を重ねる: 待っている間の薄い覆い（.veil）、状態の色の縁（.glow）、右上の札（.pill。待っている間は「届いた入力の数/入力の数」、動いている間は経過の時間）、押せる所（.hit）。
-// - 図の欄の見え方は、倍率と位置の 1 組（view）だけで決め、図全体（#world）に掛けた 1 つの transform で描く（流れの図の部品 panzoom.ts）。開いたときと欄の大きさが変わったときは、全体が入る値（fit）にする。
+// - 図の欄の見え方は、倍率と位置の 1 組（view）だけで決め、図全体（#world）に掛けた 1 つの transform で描く（流れの図の部品 panzoom.ts）。開いたときと欄の大きさが変わったときは（図を広げている間を除く）、全体が入る値（fit）にする。
 //   読み手がつかむかホイールで動かしたら、その値を保ち、Fit map で全体が入る値に戻す。
 //   図を広げたとき（widen）は、カードの中の字が読める値（zoom.ts の readView）にし、入らない続きは動かして見る。元の配置に戻すと（narrow）、広げる前の見え方に戻す。
 // - 縮めたとき（far）は、カードの中身を隠し、線と、箱ごとの名前の札（.ntag）を見せる。全体が入る値で、札どうしが重なるか欄からはみ出るなら、札を点だけにする（dots）。
@@ -10,7 +10,7 @@
 // 図をつかんで動かす所と、拡大と縮小をする所は、流れの図の部品（engine/figure/panzoom.ts）に任せる。見え方の計算は zoom.ts にある。ここは、見え方が変わるたびに、図の上に重ねた物を置き直す。札の字の大きさは置いた後にしか分からないので、重なりとはみ出しは、置いてから測る（crowded と aside の 2 か所）。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
-import { fitView, panZoom, type View } from "../../figure/panzoom";
+import { fitView, panZoom, type Size, type View } from "../../figure/panzoom";
 import { type Edge, type Outline, outlineOf, type Stage, stageSvg, viewBox } from "../../figure/stage";
 import { make } from "./dom";
 import { lineOf, type Mode, PLAY, type Played } from "./state";
@@ -48,8 +48,6 @@ type Card = {
   look: Look;
   spot: Outline; // 名前の札を置く外形（#world の中の座標）
 };
-// 図の欄に使える幅と高さ
-type Room = { w: number; h: number };
 // 箱か札を押したときと、札にマウスが乗ったときに呼ぶ物
 type On = { pick: (id: string) => void; hover: (id: string | null) => void };
 // 図の座標の点を、#world の中の座標にする物
@@ -84,7 +82,7 @@ class Sight {
   constructor(
     private readonly stage: HTMLElement,
     world: HTMLElement,
-    private readonly size: Room,
+    private readonly size: Size,
     private readonly cards: Map<string, Card>,
   ) {
     this.zoom = panZoom(stage, world, () => this.place());
@@ -102,13 +100,13 @@ class Sight {
     return [...this.cards.values()].find((c) => c.look.sel)?.spot;
   }
   // 読み手が動かしていないときの見え方。room は、図の欄に使える幅と高さ。欄の高さも、図の高さまで縮めて付ける（読み手が図を動かしていても、欄は使える高さに合わせる）
-  private resize(room: Room) {
+  private resize(room: Size) {
     const view = this.reading ? readView(room, this.size, this.spot()) : fitView({ x: 0, y: 0, ...room }, this.size, FIT);
     if (view !== undefined) this.stage.style.height = `${Math.min(room.h, this.size.h * view.k + FIT.margin * 2)}px`;
     return view;
   }
   // 読み手が動かしていないときの見え方にする
-  private settle(room: Room) {
+  private settle(room: Size) {
     const view = this.resize(room);
     if (view === undefined) return;
     this.dots = false;
@@ -119,19 +117,19 @@ class Sight {
     }
   }
   // 全体が入る値にする
-  fit(room: Room) {
+  fit(room: Size) {
     this.reading = false;
     this.settle(room);
   }
   // 図を広げた: 字の読める値にする。読み手が動かしていた見え方は、取っておく
-  widen(room: Room) {
+  widen(room: Size) {
     this.kept = this.zoom.touched() ? this.zoom.view() : undefined;
     this.reading = true;
     this.seen = this.spot();
     this.settle(room);
   }
   // 元の配置に戻した: 広げる前の見え方に戻す
-  narrow(room: Room) {
+  narrow(room: Size) {
     this.fit(room);
     if (this.kept !== undefined) this.zoom.move(this.kept);
   }
@@ -144,13 +142,11 @@ class Sight {
     const view = this.zoom.view();
     const pane = { w: this.stage.clientWidth, h: this.stage.clientHeight };
     if (spot === undefined || (before !== undefined && !inSight(view, pane, before))) return;
-    const next = reveal(view, pane, this.size, spot);
-    // 読み手が倍率を変えていたら、動かした印を残す（欄の大きさが変わったときに、倍率を戻さない）
-    if (this.zoom.touched()) this.zoom.move(next);
-    else this.zoom.fit(next);
+    // 動かした印は変えない（読み手が倍率を変えていたら、欄の大きさが変わったときも、倍率を戻さない）
+    this.zoom.pan(reveal(view, pane, this.size, spot));
   }
   // 欄の大きさが変わったとき: 読み手が動かしていなければ、その欄での見え方に合わせ直す。動かしていれば、欄の高さだけを合わせ、見え方は変えない（点だけの図の名前は、欄の端に合わせて置くので、置き直す）
-  refit(room: Room) {
+  refit(room: Size) {
     if (!this.zoom.touched()) {
       this.settle(room);
       return;

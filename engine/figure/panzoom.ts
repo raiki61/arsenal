@@ -8,6 +8,8 @@
 
 // 見え方: 倍率 k と、図の左上を置く、欄の中の位置
 export type View = { k: number; ox: number; oy: number };
+// 幅と高さ（図の欄や、図の大きさ）
+export type Size = { w: number; h: number };
 // 欄の中で、全体を収める範囲
 type Room = { x: number; y: number; w: number; h: number };
 // 全体が入る値の決め方。most は倍率の上限、margin は図の周りに空ける幅、above は、余った高さのうち図の上に空ける割合（0 は上に寄せる、0.5 は真ん中）。横は、いつも真ん中に置く
@@ -26,7 +28,7 @@ const ZOOM = {
 };
 
 // 全体が入る値。手の縮小の下限（ZOOM.min）は掛けない（掛けると、縦に長い図の下が欄の外に出た。issue #250）。size は図の大きさ。範囲の大きさが決まっていなければ undefined
-export function fitView(room: Room, size: { w: number; h: number }, fit: Fit): View | undefined {
+export function fitView(room: Room, size: Size, fit: Fit): View | undefined {
   if (room.w < ZOOM.least || room.h < ZOOM.least) return undefined;
   const k = Math.min((room.w - fit.margin * 2) / size.w, (room.h - fit.margin * 2) / size.h, fit.most);
   return { k, ox: room.x + (room.w - size.w * k) / 2, oy: room.y + fit.margin + Math.max(0, room.h - fit.margin * 2 - size.h * k) * fit.above };
@@ -69,15 +71,17 @@ export function panZoom(stage: HTMLElement, layer: HTMLElement | SVGElement, sho
   return {
     // いまの見え方
     view: () => view,
-    // 読み手が図を動かしたか（全体が入る値にした後に、つかむ、ホイール、zoom で動かしたか）
+    // 読み手が図を動かしたか（fit で置いた後に、つかむ、ホイール、zoom で動かしたか）
     touched: () => touched,
-    // 全体が入る値（fitView で決めた物）にし、動かしていない印に戻す
+    // ページが決めた見え方（全体が入る値か、字の読める値）にし、動かしていない印に戻す
     fit(next: View) {
       touched = false;
       show(next);
     },
     // 読み手が動かした見え方（前に取っておいた物）に戻す
     move,
+    // 動かした印（touched）を変えずに、見え方を替える（ページが、見せる所へ図を送る）
+    pan: show,
     // 欄の真ん中を動かさずに、倍率を k にする（拡大と縮小のボタン）
     zoom(k: number) {
       move(zoomAt(view, stage.clientWidth / 2, stage.clientHeight / 2, k));

@@ -52,6 +52,11 @@ export const START = "(start)";
 export const RETURNS = "(returns)";
 // 箱か枠の id が、枠 frame の中か。id は、外の枠から順に / でつないだ物（例: a/b/c は、枠 a と、その中の枠 a/b の中）
 export const inside = (id: string, frame: string) => id.startsWith(`${frame}/`);
+// 箱か枠の id と、それを囲む枠の id（内から外へ）。枠の id は / で（入れ子なら <外の id>/<内の id>）、記録に出る名前は . でつなぐ
+export function outward(id: string, by: "/" | "." = "/"): string[] {
+  const parts = id.split(by);
+  return parts.map((_, i) => parts.slice(0, parts.length - i).join(by));
+}
 // 枠の中身。呼んだワークフローの枠（workflow は、呼んだワークフローの名前）か、繰り返しの枠（loop は、見出しの下に出す YAML の値の行）。
 export type Framed = { kind: "workflow"; workflow: string; each?: string; gate?: string[] } | { kind: "loop"; loop: string[] }; // each: fan_out の items（その並びの 1 つごとに、呼んだワークフローが 1 回ずつ動く）。gate: 呼ぶ段が動くかを決めるキーの行（key: value）
 export type Frame = { id: string; x: number; y: number; w: number; h: number } & Framed;

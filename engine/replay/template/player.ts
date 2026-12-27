@@ -3,7 +3,7 @@
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Item, Step } from "../timeline";
-import { delivers, followed, handedOver, modeOf, over, PLAY, type Played, pace } from "./state";
+import { delivers, followed, isHandedTo, modeOf, over, PLAY, type Played, pace } from "./state";
 import { summary } from "./words";
 
 // 時刻を動かして出た出来事 1 つ。i は、そのステップの出た出来事（seen）の中の位置
@@ -46,7 +46,7 @@ export class Player {
   }
   // n の出来事 it を渡した先のステップ（渡っていない物は空）
   handedTo(n: Played, it: Item) {
-    return this.receivers(n).filter((to) => handedOver(n, to.id).some((x) => x === it));
+    return this.receivers(n).filter((to) => isHandedTo(n, to.id, it));
   }
   // 時刻を、縮めた時刻 to に動かし、出た出来事を、出た順に返す。back は、時刻を戻したか（戻したら、出た出来事を空にしてから足し直す）。
   // fresh は、再生と ‹ msg・msg › で進めたか。ほか（開いたとき、読み手が帯で飛んだとき）は、飛んだ先の時刻で済んでいるステップの、答えを見せて止まるのを省く

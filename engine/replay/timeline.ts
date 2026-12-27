@@ -24,7 +24,7 @@
 import { isObj, parse } from "../common/json";
 import { Stop } from "../common/stop";
 import { type Chunk, type Figure, type Work, workflowFile } from "../figure/figure";
-import { inside, RETURNS } from "../figure/stage";
+import { inside, outward, RETURNS } from "../figure/stage";
 import { type Event, type Loop, nameOf, type Row, type Run, type RunNode } from "./archon";
 import { claude } from "./claude";
 
@@ -229,11 +229,6 @@ function refuse(figure: Figure, workflow: string, calls: Calls) {
           : `is a ${frame.kind === "workflow" ? "call" : "loop"} whose steps the replay cannot bind to the run's records`;
     if (what !== undefined) throw new Stop(`${workflow}: node ${frame.id} ${what}; replaying a run with such a node is not supported yet`);
   }
-}
-// 箱か枠の id と、それを囲む枠の id（内から外へ）。枠の id は / で（入れ子なら <外の id>/<内の id>）、記録に出る名前は . でつなぐ
-function outward(id: string, by: "/" | "." = "/"): string[] {
-  const parts = id.split(by);
-  return parts.map((_, i) => parts.slice(0, parts.length - i).join(by));
 }
 // 繰り返しの枠の id の、記録に出る名前
 const recorded = (frame: string) => frame.replaceAll("/", ".");

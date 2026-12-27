@@ -2,7 +2,7 @@
 // 倍率と位置（View）と、図を動かす所は、流れの図の部品（engine/figure/panzoom.ts）にある。数は、オーナーが選んだデザイナーの試作の値。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
-import { type Fit, fitView, READABLE, type View } from "../../figure/panzoom";
+import { type Fit, fitView, READABLE, type Size, type View } from "../../figure/panzoom";
 import type { Outline } from "../../figure/stage";
 import type { Mode } from "./state";
 
@@ -11,7 +11,7 @@ export const FAR = 0.6; // これより小さい倍率では、カードの中�
 export const FIT: Fit = { most: 1.4, margin: 12, above: 0 };
 // 図を広げたときの、字の読める見え方。倍率は、横の全体が入る値を、READABLE から 100% までに収めた物で、図の全体が入る値のほうが大きい小さな図では、全体が入る値のまま。
 // 図の頭から見せ、入らない続きは動かして見る。spot（見せているステップの箱）が欄の外に出るなら、それが見える所にする。欄の大きさが決まっていなければ undefined
-export function readView(room: { w: number; h: number }, size: { w: number; h: number }, spot: Outline | undefined): View | undefined {
+export function readView(room: Size, size: Size, spot: Outline | undefined): View | undefined {
   const whole = fitView({ x: 0, y: 0, ...room }, size, FIT);
   if (whole === undefined) return undefined;
   const k = Math.max(whole.k, Math.min(1, Math.max(READABLE, (room.w - FIT.margin * 2) / size.w)));
@@ -19,12 +19,12 @@ export function readView(room: { w: number; h: number }, size: { w: number; h: n
   return spot === undefined ? view : reveal(view, room, size, spot);
 }
 // 箱 spot の真ん中が、欄の中に見えているか
-export const inSight = ({ k, ox, oy }: View, room: { w: number; h: number }, spot: Outline) => {
+export const inSight = ({ k, ox, oy }: View, room: Size, spot: Outline) => {
   const [x, y] = [ox + (spot.x + spot.width / 2) * k, oy + (spot.y + spot.height / 2) * k];
   return x >= 0 && x <= room.w && y >= 0 && y <= room.h;
 };
 // 箱 spot の全部が欄に見えるように、倍率を変えずに動かした見え方。もう見えていれば、同じ物を返す。縦と横のそれぞれで、欄の真ん中に寄せ（図の端より外は見せない）、欄より大きい箱は、頭を欄の頭に合わせる
-export function reveal(view: View, room: { w: number; h: number }, size: { w: number; h: number }, spot: Outline): View {
+export function reveal(view: View, room: Size, size: Size, spot: Outline): View {
   const along = (at: number, start: number, length: number, pane: number, whole: number) => {
     const [from, long] = [start * view.k, length * view.k];
     if (at + from >= 0 && at + from + long <= pane) return at;

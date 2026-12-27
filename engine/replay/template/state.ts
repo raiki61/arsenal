@@ -2,7 +2,7 @@
 // 再生は時刻に比例させず、出来事ごとに進める。記録の無い間は縮め、発言の所では字数に応じて止まる。縮めた時刻を V、実行の時刻を T と呼ぶ。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
-import { type Edge, inside, RETURNS, type Stage } from "../../figure/stage";
+import { type Edge, inside, outward, RETURNS, type Stage } from "../../figure/stage";
 import type { Item, Step, Timeline } from "../timeline";
 import { span } from "./words";
 
@@ -89,10 +89,11 @@ export const hands = (it: Item): it is Out => it.k === "out" || (it.k === "answe
 export const delivers = (n: Step) => n.state !== "failed";
 // from を囲む枠（外から順の id）と、そのうち、to も囲む物の数
 const around = (from: Step, to: string) => {
-  const names = from.loop?.split("/") ?? [];
-  const frames = names.map((_, i) => names.slice(0, i + 1).join("/"));
+  const frames = from.loop === undefined ? [] : outward(from.loop).reverse();
   return { frames, shared: frames.filter((frame) => inside(to, frame)).length };
 };
+// outs（時刻の順）のうち、後の物に代わられない物
+const unreplaced = (outs: Out[], replaces: (later: Out, it: Out) => boolean) => outs.filter((it, i) => !outs.slice(i + 1).some((later) => replaces(later, it)));
 // from から to（ステップか、返す物の札〔RETURNS〕の id）へ渡った答えと出力（時刻の順）。会話の列の「渡した先」は、これで決める。
 // from を囲む枠のどれも出ない物は、全部が渡る。枠を出る物は、後の物に代わられなかった物だけが渡る: 出る枠のうち、回が違う最初の枠が繰り返しなら、後の回の物が代わる（渡るのは最後の回の物。Archon の文書 guides/loop-nodes.md の on_exhausted と、
 // engine/figure/figure.ts の placeLoop）。呼んだワークフロー（fan_out）なら、子の実行の全部の結果が 1 つの並びで渡るので、代わらない。to も囲む枠の回が違う物も、回ごとに渡るので、代わらない
@@ -105,10 +106,12 @@ export const handedOver = (from: Step, to: string): Out[] => {
     const apart = frames.findIndex((_, i) => later.rounds?.[i] !== it.rounds?.[i]);
     return apart === -1 || (apart >= shared && !from.called?.includes(frames[apart] ?? ""));
   };
-  return outs.filter((it, i) => !outs.slice(i + 1).some((later) => replaces(later, it)));
+  return unreplaced(outs, replaces);
 };
+// it が、from から to へ渡ったか
+export const isHandedTo = (from: Step, to: string, it: Item) => hands(it) && handedOver(from, to).includes(it);
 // it が、ワークフローの返した物として渡った答えか
-export const returned = (n: Step, it: Item) => n.returns === true && handedOver(n, RETURNS).some((x) => x === it);
+export const returned = (n: Step, it: Item) => n.returns === true && isHandedTo(n, RETURNS, it);
 // from から、それに依存する to へ、結果がそろった時点の物（時刻の順）。図の上を渡る札と、届いた入力の数は、どちらもこれで決める。
 // 渡った物（handedOver）のうち、from と to の両方を囲む枠の同じ回の中で、時刻が最後の 1 つ（枠の中の枠から外の枠の中へなら、外の枠の回ごとに 1 つ。両方を囲む枠が無ければ、全部の回で 1 つ）。
 // fan_out で呼んだワークフローの枠を出る物は、子の実行の数だけ渡るが、1 つの並びで渡るので、その並びがそろった最後の 1 つにする。枠を出ない物は、全部
@@ -117,7 +120,7 @@ export const deliveries = (from: Step, to: Step): Out[] => {
   const { frames, shared } = around(from, to.id);
   if (shared === frames.length) return outs;
   const round = (it: Out) => (it.rounds ?? []).slice(0, shared).join("/");
-  return outs.filter((it, i) => !outs.slice(i + 1).some((later) => round(later) === round(it)));
+  return unreplaced(outs, (later, it) => round(later) === round(it));
 };
 // from から to へ渡る物が通る、図の線（図の線 edges のうち、両端が、その箱か、それを囲む枠の物）。線の端を箱にするか枠にするかは図の側の決めなので、ここで決めない。無ければ undefined
 export const lineOf = (edges: Edge[], from: Step, to: Step) => {
