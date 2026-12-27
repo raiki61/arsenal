@@ -13,6 +13,9 @@ type Room = { x: number; y: number; w: number; h: number };
 // 全体が入る値の決め方。most は倍率の上限、margin は図の周りに空ける幅、above は、余った高さのうち図の上に空ける割合（0 は上に寄せる、0.5 は真ん中）。横は、いつも真ん中に置く
 export type Fit = { most: number; margin: number; above: number };
 
+// カードの中の字が読める倍率の下限。全体が入る倍率がこれより小さい図は、読ませる所では、この倍率までにして、続きは動かして見せる
+export const READABLE = 0.75;
+
 const ZOOM = {
   min: 0.1, // 手で拡大と縮小をするときの、倍率の下限と上限
   max: 4,
@@ -73,6 +76,8 @@ export function panZoom(stage: HTMLElement, layer: HTMLElement | SVGElement, sho
       touched = false;
       show(next);
     },
+    // 読み手が動かした見え方（前に取っておいた物）に戻す
+    move,
     // 欄の真ん中を動かさずに、倍率を k にする（拡大と縮小のボタン）
     zoom(k: number) {
       move(zoomAt(view, stage.clientWidth / 2, stage.clientHeight / 2, k));

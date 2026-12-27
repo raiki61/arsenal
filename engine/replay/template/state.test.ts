@@ -219,7 +219,11 @@ test("fan_out で呼んだ子の実行の結果には、どれにも渡した先
 });
 
 test("繰り返しの中の fan_out では、繰り返しの最後の回の子の実行にだけ、渡した先の字を書く（前の回のほうが子が多くても）", () => {
-  const items: Item[] = [[1, 1], [1, 2], [2, 1]].map((rounds, i) => ({ t: (i + 1) * 1000, k: "out", text: "x", rounds }));
+  const items: Item[] = [
+    [1, 1],
+    [1, 2],
+    [2, 1],
+  ].map((rounds, i) => ({ t: (i + 1) * 1000, k: "out", text: "x", rounds }));
   const player = new Player(
     [
       { ...base, id: "g/map/look", loop: "g/map", called: ["g/map"], state: "done", from: 0, to: 3000, items },

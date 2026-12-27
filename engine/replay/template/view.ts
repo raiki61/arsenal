@@ -23,7 +23,7 @@ const FOLLOW = {
 
 // 図を広げるボタンの字と説明。ステップが 40 の実行で、図が左の欄では小さく、読みにくかったので足した（issue #260）。広げているかは、ボタンの名前（字）で伝える（読み上げソフトにも届く。名前を変えるので、aria-pressed は重ねない。W3C の APG の Button の形）
 const EXPAND = {
-  off: ["Expand map", "Show only the map. The replay keeps going."],
+  off: ["Expand map", "Show only the map, large enough to read. Scroll or drag it to see the rest; Fit map shows all of it. The replay keeps going."],
   on: ["Exit expanded map", "Back to the map, the steps and the conversation (Esc). Picking a step also goes back."],
 } as const;
 
@@ -69,9 +69,9 @@ export function view(player: Player, data: Data, clock: (ms: number) => string, 
     const h = left.clientHeight - bar.offsetHeight;
     return { w: left.clientWidth, h: s.wide ? h : mapRoom(h, rows.height()) };
   };
-  // 欄の大きさが変わったら、読み手が図を動かしていなければ、図を全体が入る値に合わせ直し、時間の線の札も合わせ直す（ページを開いたときは、ビューアがまだ大きさを持たないことがある）
+  // 欄の大きさが変わったら、読み手が図を動かしていなければ、図をその大きさに合わせ直し、時間の線の札も合わせ直す（ページを開いたときは、ビューアがまだ大きさを持たないことがある）
   new ResizeObserver(() => {
-    figure.refit(room());
+    figure.sight.refit(room());
     line.fit();
   }).observe(left);
   return {
@@ -84,15 +84,17 @@ export function view(player: Player, data: Data, clock: (ms: number) => string, 
     drawFollow: () => drawFollow(s),
     moved: (r: ReturnType<Player["seek"]>, fresh: boolean) => moved(s, r, fresh),
     wide: () => s.wide,
-    // 図を広げるか、元の配置に戻す。図の合わせ直しは、欄の大きさが変わったとき（上）に任せる
+    // 図を広げるか、元の配置に戻す
     widen(on: boolean) {
       if (s.wide === on) return;
       s.wide = on;
       drawExpand(s);
+      if (on) figure.sight.widen(room());
+      else figure.sight.narrow(room());
       drawMoves(s);
     },
     // 図を全体が入る値にする
-    fit: () => figure.fit(room()),
+    fit: () => figure.sight.fit(room()),
     flight: (dt: number) => figure.flight(dt, player.speed),
   };
 }
@@ -193,7 +195,9 @@ const paint = (s: Screen) => {
     figure.paint(n.id, { mode: n.mode, sel, hot: n === player.hover, pill: pill(n, T, clock, ready), got: ready > 0 });
     s.rows.draw(n.id, { mode: n.mode, kind: n.kind, line: n.line, state: stateText(n, T, clock), sel, hov: n === player.hover });
   }
-  figure.place();
+  figure.sight.place();
+  // 図を広げている間は、見せるステップが替わったら、図も動かす。元の配置では、読み手が動かさない限り全体が見えているので、動かさない
+  if (s.wide) figure.sight.follow();
   drawHeader(s);
   s.line.draw(T, player.V);
 };

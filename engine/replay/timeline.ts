@@ -264,7 +264,16 @@ function slotsOf(figure: Figure, workflow: string, calls: Calls): { slots: Slot[
 function stepOf(figure: Figure, id: string, deps: string[], nodes: Work["nodes"], loop: string | undefined): Step {
   const returns = figure.edges.some((edge) => edge.from === id && edge.to === RETURNS) ? { returns: true as const } : {};
   const called = figure.frames.flatMap((frame) => (frame.kind === "workflow" && inside(id, frame.id) ? [frame.id] : []));
-  return { id, deps, kind: nodes.some((node) => node.ai !== undefined) ? "agent" : "exec", ...returns, ...(loop === undefined ? {} : { loop }), ...(called.length === 0 ? {} : { called }), state: "waiting", items: [] };
+  return {
+    id,
+    deps,
+    kind: nodes.some((node) => node.ai !== undefined) ? "agent" : "exec",
+    ...returns,
+    ...(loop === undefined ? {} : { loop }),
+    ...(called.length === 0 ? {} : { called }),
+    state: "waiting",
+    items: [],
+  };
 }
 
 // 箱ごとの依存: ほかの箱から入る線の元（入口の札からの線は除く）。図は、枠の外との線を枠に引くことがある（中の段は外の段を depends_on に書けない）ので、枠の中の箱と枠を、どの段でも同じく、その枠の子として見る:
