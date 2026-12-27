@@ -1,7 +1,7 @@
 # パスを指定すると、変更を集める段は動かず（差し替えを置かないので、動くと、試しの作業ツリーにベースブランチが無く失敗する）、後へ渡す変更を決める段が書いた差分が、目と判定に届いて完了する。
 # 後へ渡す変更を決める段は、実際に動かす。Archon が $INPUTS.paths と if_skipped を解いて渡し、試しの作業ツリーにある展開した物（.archon/workflows/arsenal/ の下）から差分を書くことを見る。
 # 差分の中身は、スクリプトのテストが確かめる。ほかの差し替えは grouped の例と同じ。
-# 判定の入力では、doc-lenses の欄ごとの値が、それぞれの見出しの下に届くことを、欄ごとに違う値で見る（欄の名前の書き違いを拾うため）。
+# 判定の入力では、doc-lenses の欄ごとの値が、それぞれの目の名前に付いて届くことを、欄ごとに違う値で見る（欄の名前の書き違いを拾うため）。
 pick-purpose: { path: /work/purpose.md }
 tree-before: { state: s }
 tree-after: { state: s }
@@ -69,12 +69,14 @@ fixture:
       style-note,
       selection-note,
       tree-after,
+      number,
       judge__assemble,
       judge__run,
       judge__followup,
+      attach,
     ]
   resolved-text-contains:
     review__run: /pick-change/change.diff"}
     prune__run: "## 見る範囲\n{\"diff_path\":\""
-    judge__run: "### conventions\n{\"status\":\"not-applicable\",\"reason\":\"stub reason\",\"scope\":\"stub conventions scope\",\"findings\":[]}\n\n### claims\n{\"status\":\"not-applicable\",\"reason\":\"stub reason\",\"scope\":\"stub claims scope\",\"findings\":[]}\n\n### style\n{\"status\":\"not-applicable\",\"reason\":\"stub reason\",\"scope\":\"stub style scope\",\"findings\":[]}\n\n### selection\n{\"status\":\"not-applicable\",\"reason\":\"stub reason\",\"scope\":\"stub selection scope\""
+    judge__run: '"conventions":{"status":"not-applicable","reason":"stub reason","scope":"stub conventions scope"},"claims":{"status":"not-applicable","reason":"stub reason","scope":"stub claims scope"},"style":{"status":"not-applicable","reason":"stub reason","scope":"stub style scope"},"selection":{"status":"not-applicable","reason":"stub reason","scope":"stub selection scope"}'
 exec-code: true

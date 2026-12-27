@@ -5,11 +5,10 @@
 # 判定を出し切った後に、同じ会話へ、根まで束ね直す続きの問いを 1 回出す（followup。決まりは方式設計書の「値と文脈の引き継ぎ」）。2 回目の答えが 1 回目に代わる全体で、ステップはそれだけを返す。
 # 足した訳: 1 回の頼みでは、まとまりを並べて上の原因まで上がる所が浅かった。PR #68 の差分で、1 回目の 48 のまとまりのうち上の原因に触れた物は 1 つで、続きの問いで 12 の根に束ね直した（issue #70 と、それを閉じる PR の本文）。
 # 外す条件: 1 回の頼みで、同じだけ根まで束ねられるようになったら、followup を外し、roots の欄を 1 回目に埋めさせる。
-# 確かめていない事: 指摘が数十件を超える入力で、指摘を写し落とさずに返せるか。漏れを数える仕組みは持たない（下の output_format のコメント）ので、落ちても止まらない。数十件を超える指摘が出る変更にかけたときに確かめる。
 name: step-judge
 description: One judging step. Checks the review findings against the change, groups them by root cause, labels each group and orders the ways to fix it. Reads only; changes no file.
 inputs:
-  input: { description: "The review findings to judge, with what the workflow passes alongside them, each under a heading." }
+  input: { description: "The review findings to judge, each with the name of its lens and its index within that lens, with what the workflow passes alongside them, each under a heading." }
 returns: followup
 nodes:
   - id: assemble
@@ -17,7 +16,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/judge]
-      prompt: [core/review/judging, core/review/judge, core/review/repository-rules, core/review/finding-trees, flows/rules-before-change, flows/step-judge]
+      prompt: [core/review/judging, core/review/judge, core/review/repository-rules, core/review/finding-trees, flows/rules-before-change, flows/numbered-findings, flows/step-judge]
       followup: [core/review/many-units, core/review/roots, flows/step-judge-followup]
       input: ""
     output_format:
@@ -40,9 +39,8 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # ユニットごとに指摘を写させる。判定した後の項目だけで、直す作業に足りる値にするため（移す元から引き継いだ要件。issue #6）。
-    # 指摘 1 件は、目の出力の欄を写さず、受け取ったまま 1 つの値で返させる。目の出力の形が変わっても、このステップを直さずに済む（設計の考え方の 1）。
-    # 落とした指摘も、入力から写させ、理由と一緒に別の配列で返させる。AI が落とすと申告した指摘を、写し忘れと見分けるため。漏れを数える仕組みは持たない。
+    # 指摘は写させず、入力で指摘に付いた目の名前と番号で指させる。写させると、指摘が多いときに、写しが縮むか抜けても、成功で終わった（issue #281）。全文に戻すのと、どの指摘もちょうど 1 回だけ使われたかの確かめは、番号を受け取る側がする。
+    # 落とした指摘も、理由と一緒に別の配列で返させる。AI が落とすと申告した指摘を、抜けた指摘と見分けるため。
     # 文の欄は 1 行に縛る。そのまま別の AI のノードの入力に置ける値にするため（開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」）。
     # key と questions は、回をまたいで同じ原因と同じ問いを突き合わせられる形で返させる（移す元から引き継いだ要件。issue #6）。
     # fixes は、選ばなかった替える案も並べて返させる（訳は、部品 core/review/judging の末尾のコメント）。案のための欄を足さないのは、fixes、chosen、questions で足りたため（流した結果は、issue #277 を閉じる PR の本文）。
@@ -151,9 +149,9 @@ nodes:
                 items:
                   type: object
                   properties:
-                    lens: { type: string, description: "The name of the lens the finding came under." }
-                    finding: { type: object, description: "The finding as it came in, unchanged." }
-                  required: [lens, finding]
+                    lens: &lens { type: string, description: "The lens name given with the finding." }
+                    index: &index { type: integer, minimum: 0, description: "The index given with the finding." }
+                  required: [lens, index]
             required: [key, label, disposition, defer_reason, origin, cause, why_chain, fixes, chosen, findings]
         roots:
           type: array
@@ -223,10 +221,10 @@ nodes:
           items:
             type: object
             properties:
-              lens: { type: string, description: "The name of the lens the finding came under." }
-              finding: { type: object, description: "The finding as it came in, unchanged." }
+              lens: *lens
+              index: *index
               why: { type: string, pattern: "^[^\\n]*$", description: "What shows the finding is wrong, in English on one line, with the path of what was read." }
-            required: [lens, finding, why]
+            required: [lens, index, why]
       required: [strain, why_many, purpose, not_covered, units, roots, leverage, questions, dropped]
 
   - id: followup
