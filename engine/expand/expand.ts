@@ -14,14 +14,14 @@ export const PLACE = { workflow: "weapons", step: "components", material: "promp
 export const KINDS = ["core", "adapters", "flows"] as const;
 export const NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/; // パックの入口の名前の決まり（英小文字、数字、ハイフン）。ひな形（engine/scaffold/）も使う
 
-// 無いフォルダは、空として扱う。エディターや OS が作るファイル（. で始まる名前、~ で終わる名前）は、拾わない。
+// エディターや OS が作るファイル（. で始まる名前、~ で終わる名前）は、拾わない。
 const ignored = (file: string) => file.split("/").some((part) => part.startsWith(".") || part.endsWith("~"));
 const walk = (dir: string) => readdirSync(dir, { recursive: true, encoding: "utf8" }).map((file) => file.replaceAll(sep, "/")); // 区切りは、OS によらず / にそろえる（Windows では \ で返る）
 const files = (dir: string): string[] => (existsSync(dir) ? walk(dir).filter((file) => !ignored(file) && statSync(join(dir, file)).isFile()) : []);
 
 export const SCRIPTS = ".shared/scripts"; // 展開先で、script: の名前のコードが置かれる所（Archon の文書の guides/script-nodes.md）
 export const STEP = "step-"; // ステップの名前の頭に要る字。ひな形（engine/scaffold/）も使う
-// prefix は、名前の頭に要る字（ステップは step-。ファイル名、name:、include:、展開先を 1 つの名前にするため）。
+// ステップの名前の頭（prefix）を求めるのは、ファイル名、name:、include:、展開先を 1 つの名前にするため。
 const yamls = (repo: string, dir: string, prefix = "") =>
   files(join(repo, dir)).map((file): [name: string, body: Buffer] => {
     const name = file.match(NAME)?.[1];
@@ -29,7 +29,6 @@ const yamls = (repo: string, dir: string, prefix = "") =>
     return [name, readFileSync(join(repo, dir, file))];
   });
 
-// ワークフローとステップの、展開先の YAML のパス。
 const yamlIn = (dir: string) => `${dir}/${dir}.yaml`;
 
 const fixtures = (repo: string, owners: Record<string, string[]>): Entry[] =>
@@ -40,7 +39,7 @@ const fixtures = (repo: string, owners: Record<string, string[]>): Entry[] =>
     return [`${name}/fixtures/${rest.join("/")}`, readFileSync(join(repo, "tests", file))];
   });
 
-// 展開した物の、パックの根からのパスと中身を、パスの順に並べる（ハッシュを、読んだ順によらず同じにするため）。repo はリポジトリの根、place は置き場。
+// パスの順に並べるのは、ハッシュを、読んだ順によらず同じにするため。
 function layout(repo: string, place = join(repo, ARSENAL)): Entry[] {
   const workflows = yamls(place, PLACE.workflow).sort(byPath); // 入口の並びを、読んだ順によらず同じにする
   if (workflows.length === 0) throw new Error(`${ARSENAL}/${PLACE.workflow}/ has no <name>.yaml`);
@@ -53,7 +52,7 @@ function layout(repo: string, place = join(repo, ARSENAL)): Entry[] {
     ...steps.map(([name, body]): Entry => [yamlIn(name), body]),
     ...fixtures(place, { [PLACE.workflow]: workflows.map(([name]) => name), [PLACE.step]: steps.map(([name]) => name) }),
     ...copy(`${ARSENAL}/${PLACE.material}`, PLACE.material),
-    ...copy("engine/assemble", SCRIPTS), // 組み立てのコードと、ワークフローのスクリプトは、同じ所に写る
+    ...copy("engine/assemble", SCRIPTS),
     ...copy(`${ARSENAL}/scripts`, SCRIPTS),
     ["archon-plugin.json", Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)],
     [".config/run-config.yaml", Buffer.from([`${ARSENAL}/aliases.yaml`, "engine/launch/archon-config.yaml"].map((file) => readFileSync(join(repo, file), "utf8")).join("\n"))],
@@ -64,7 +63,7 @@ function layout(repo: string, place = join(repo, ARSENAL)): Entry[] {
   return all;
 }
 
-// 展開して、展開先のパスを返す。parent は、展開先を並べる親フォルダ（起動スクリプトは ~/.arsenal/packs を渡す）。
+// parent は、展開先を並べる親フォルダ。
 export function expand(repo: string, parent: string): string {
   const tree = layout(repo);
   const hash = createHash("sha256");

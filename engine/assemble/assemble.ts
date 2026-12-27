@@ -6,14 +6,14 @@ import { join } from "node:path";
 
 // 部品のフォルダの名前は、展開（engine/expand/expand.ts）が部品を写す先と同じ字。展開先では単独で動くので、読み込まずに字で持つ（合っていることは、展開した形でこのコードを動かすフィクスチャ〔exec-code〕が確かめる）。
 const MATERIALS = "prompts";
-// 返す欄。with: の同じ名前の欄に並べた部品を、つないで返す。followup（続きの問い）は、with: に書いたステップにだけ返す（決まりは、組み立ての仕様の「ステップの型」）。
+// followup（続きの問い）は、with: に書いたステップにだけ返す（決まりは、組み立ての仕様の「ステップの型」）。
 export const FIELDS = ["system", "prompt", "followup"] as const;
 const OPTIONAL: readonly string[] = ["followup"];
-// つないだ文の中の範囲。text を順につなぐと、返す文になる。path のある範囲は部品の本文、無い範囲は、部品の間に挟む字。
+// path の無い範囲は、部品の間に挟む字。
 export type Part = { path?: string; text: string };
-// 部品の中の Markdown のコメント（<!-- … -->）は、人のための書き添えで、AI には渡さない。前の空行ごと取り除く。
+// コメントは、人のための書き添えで、AI には渡さない。
 const COMMENT = /\n*<!--[\s\S]*?-->/g;
-// names の部品を、書いた順に、改行を 1 つ挟んで並べる。つなぎ方は、ここだけが持つ。
+// 部品のつなぎ方は、ここだけが持つ。
 export const parts = (pack: string, names: string[]): Part[] =>
   names.flatMap((path, i) => [...(i === 0 ? [] : [{ text: "\n" }]), { path, text: readFileSync(join(pack, MATERIALS, `${path}.md`), "utf8").replace(COMMENT, "") }]);
 

@@ -1,4 +1,3 @@
-// 会話の入口のスキルを作る所（entry.ts）を確かめる。ワークフローを足す、直す、消すと、check が違いを返し、書くとそろうこと。共通の手順には触らないこと。
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

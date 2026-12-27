@@ -1,16 +1,16 @@
 // 流れの図。ワークフローごとに、段をカード、depends_on を線にした図を、YAML から作る（docs/flows/<名前>.svg と <名前>.html と、組んだ位置の控えの <名前>.json）。
-// SVG はノードのつながりを見る物。HTML は同じ SVG に、ステップごとの、AI に渡る文（組み立てた結果）を足した 1 枚で、カードを押すと図の上に重なって開く（HTML の dialog。閉じるボタン、Esc、ダイアログの外を押すかで閉じる）。
+// SVG はノードのつながりを見る物。HTML は同じ SVG に、ステップごとの、AI に渡る文（組み立てた結果）を足した 1 枚で、カードを押すと開く。
 // 使い方: bun run --cwd dev fix が、作り直して書く。図（SVG と HTML）は YAML と部品から作る写しなので、git に入れず（.gitignore）、見る人が手元で作る（置き場の README）。
 // 位置の控え（JSON）は、配置の道具の無い所で図を組む load.ts が読むので、git に入れる。
-// bun run --cwd dev check は --check を付けて呼び、全部の図を書かずに作って、作れないとき（図にしていないキー、無いワークフローを呼ぶ、呼び出しの輪）に失敗する。
-// 位置の控えは、作った物と入れた物を比べ、違えば失敗する（Biome の check と --write の分け方と同じ）。図を入れた物と比べないのは、比べる相手を git に持たないため。作れない図は、見る人が fix を打ったときに初めて分かるので、check で先に止める。
+// bun run --cwd dev check は --check を付けて呼び、全部の図を書かずに作って、作れないとき（図にしていないキー、無いワークフローを呼ぶ、呼び出しの輪）と、位置の控えが入れた物と違うときに失敗する。
+// 図（SVG と HTML）を比べないのは、比べる相手を git に持たないため。作れない図は、見る人が fix を打ったときに初めて分かるので、check で先に止める。
 // 足した訳: ワークフローの YAML は、ステップを include: で取り込むので、1 枚だけ読んでも流れが分からず、オーナーが PR #48 の流れを追えなかった（issue #54）。
 // 手で書いた流れの説明は、YAML が変わるたびに直す写しになるので、図は YAML から作り、写しを持たない（開発ルールの「同じことを 2 か所に書かない」）。
 // ここが持つのは、図の組み方（YAML から、カードの中身と並べ方を決める）と、SVG と HTML へのまとめ方だけである（図の本体の描き方は stage.ts）。ほかの知識は、持ち主から引く: 置き場のフォルダの名前と部品の種類の呼び方（KINDS）は展開（engine/expand/）、
 // モデルの値は arsenal/aliases.yaml。AI に渡る文と、その中の部品ごとの範囲は、組み立てのコード（engine/assemble/assemble.ts の parts）を呼んで作る（つなぎ方を、ここに写さない）。
 // 箱の位置と線の道筋は、配置の道具（ELK の layered。elkjs を dev/package.json で版を固定）に任せる。見た目は、オーナーが選んだ試作を下限にした。
-// 繰り返し（loop_group:）は、中の段を囲む枠にし、枠の見出しの下に、抜ける条件と回数の上限などを YAML の値のまま出し、右の余白に、回の終わりから頭へ戻る矢印を描く（issue #6。描き方は stage.ts）。
-// 作り方は 2 段: 組む（build。YAML を、箱と線と位置のデータ Figure にする）と、描く（draw。Figure を SVG と HTML の字にする）。図の本体（枠、線、カード）を SVG にする所は、ブラウザの中でも動くように stage.ts に分けてある（描く図は Stage。Figure から toStage で作る）。図の上に別の物を重ねて描く物は、Figure か Stage を受け取り、HTML を読まない。配置の道具の無い所で図を組むときは、位置を控えから引く load.ts の load で Figure を得る。
+// 繰り返し（loop_group:）は、中の段を囲む枠にし、右の余白に、回の終わりから頭へ戻る矢印を描く（issue #6）。
+// 組む所（build。YAML を Figure にする）と、描く所（draw）を分ける。図の本体を SVG にする所は、ブラウザの中でも動くように stage.ts に分けてある。図の上に別の物を重ねて描く物は、Figure か Stage を受け取り、HTML を読まない。
 // 入れた日: 2026-12-09
 // 位置の控えを比べる確かめ（placement-matches-yaml）の足した訳: 配置の道具の無い所（プラグインで入れただけの所）でも図を組めるように、位置を控えから読む形を足した（issue #64）。古い控えは図を誤って見せるので、check で止める。
 // 根拠の事実: ステップに続きの問いを足した PR #88 を、控えを入れたブランチに取り込んだとき、ステップの YAML だけが変わり、git に入れた控えの 1 本で、そのステップのカードの幅と高さが、YAML から組む物と合わなくなった（取り込みの commit 94e5a71 で作り直した）。入れた日: 2026-12-10。外す条件: 控えから位置を読む物が無くなったとき。
@@ -25,28 +25,27 @@ import { esc, fields, type Layer, layers, render as renderSpans, spans, type Tag
 import { body, DEFS, type Edge, type Face, FONT, FRAME, type Frame, type Framed, INK, loopTop, measure, PAD, type Point, RETURNS, ROOT, START, type Stage, stageSvg, text, width } from "./stage";
 import { STYLE } from "./style";
 
-export const FLOWS = "docs/flows"; // 図と位置の控えの置き場。SVG、HTML、JSON は全部ここで作るので、ワークフローの無い物は消す（ほかのファイルには触らない）
-export const flowFile = (workflow: string, ext: "svg" | "html" | "json") => `${FLOWS}/${workflow}.${ext}`; // ワークフロー 1 本の、図と控えのファイル
+export const FLOWS = "docs/flows"; // SVG、HTML、JSON は全部ここで作るので、ワークフローの無い物は消す（ほかのファイルには触らない）
+export const flowFile = (workflow: string, ext: "svg" | "html" | "json") => `${FLOWS}/${workflow}.${ext}`;
 
-// ワークフローかステップの YAML 1 枚のうち、読む所。inputs は、入力の名前と宣言（default は、渡されなかったときの値）。returns は、結果を返すワークフローとステップだけが書く。
+// 読む所だけの型。returns は、結果を返すワークフローとステップだけが書く。
 type Node = Record<string, unknown> & { id: string; depends_on?: string[]; include?: string; workflow?: string; with?: Record<string, unknown> };
 type Doc = { inputs?: Record<string, { default?: unknown } | null>; returns?: string; nodes: Node[] };
-// 定義の YAML を 1 枚読む。file は、repo の根からのパス。ワークフローとステップの置き場のパスは、ここだけで組む。
 const readYaml = <T>(repo: string, file: string): T => Bun.YAML.parse(readFileSync(join(repo, file), "utf8")) as T;
 const readDoc = (repo: string, file: string) => readYaml<Doc>(repo, file);
+// ワークフローとステップの置き場のパスは、ここから下の 3 つだけで組む。
 export const workflowFile = (name: string) => `${ARSENAL}/${PLACE.workflow}/${name}.yaml`;
-export const workflowNames = (repo: string) => readdirSync(join(repo, ARSENAL, PLACE.workflow)).flatMap((file) => file.match(NAME)?.[1] ?? []); // 置き場の、全部のワークフローの名前
+export const workflowNames = (repo: string) => readdirSync(join(repo, ARSENAL, PLACE.workflow)).flatMap((file) => file.match(NAME)?.[1] ?? []);
 const readStep = (repo: string, include: string): Doc => readDoc(repo, `${ARSENAL}/${PLACE.step}/${include}.yaml`);
-// AI のノード（prompt: を持つ物）か。
 const isAi = (node: Node): node is Node & { prompt: string } => typeof node.prompt === "string";
-// ワークフローの YAML が、ステップの入力に渡す値（取り込むノードの with:）のうち、字の値を名前で引く。字でない値（並びなど）は、記号のまま出る。
+// 字でない値（並びなど）は、記号のまま出る。
 const stringsOf = (passed: Record<string, unknown>) => (name: string) => (typeof passed[name] === "string" ? passed[name] : undefined);
 // 取り込んだステップの中のノードの、記録に出る名前（<箱の id>__<ノードの id>。Archon の文書 reference/workflow-language.md の「Namespacing」）。
 const inner = (box: string, id: string) => `${box}__${id}`;
 // AI のノードの context: が、前のノードの会話を分岐して続ける形（{ resume: <ノード> }。Archon の文書 reference/workflow-language.md の context）なら、続ける元のノードの、記録に出る名前。
 const resumes = (box: string, context: unknown) =>
   typeof context === "object" && context !== null && "resume" in context && typeof context.resume === "string" ? inner(box, context.resume) : undefined;
-type Card = { face: Face; w: number; h: number; dialog?: { id: string; html: string } }; // face は描く中身、w と h はカードの幅と、中身が入る最小の高さ。dialog は、HTML 版でカードを押すと開く中身と、その名前
+type Card = { face: Face; w: number; h: number; dialog?: { id: string; html: string } }; // w と h は、カードの幅と、中身が入る最小の高さ。dialog は、HTML 版でカードを押すと開く中身と、その名前
 type Aliases = Record<string, Record<string, string>>;
 // ワークフローのノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、黙って落とさずに止め、ここを広げる。
 // 段が動くかを決めるキー。ステップとスクリプトのカードに、YAML の値のまま 1 行ずつ出す（飛ぶことのある段を、図から読めるようにする）。
@@ -67,28 +66,27 @@ const eachOf = (name: string, node: Node) => {
   if (typeof fan.items !== "string") throw new Error(`${name} の ${node.id}: fan_out に items が無い`);
   return fan.items;
 };
-// YAML のキーと値を、図に出す 1 行（key: value。字でない値は JSON）にする。繰り返しの枠の値の行と、カードの条件の行が使う。
 const valueLines = (keys: string[], from: Record<string, unknown>) =>
   keys.filter((key) => from[key] !== undefined).map((key) => `${key}: ${typeof from[key] === "string" ? from[key] : JSON.stringify(from[key])}`);
 const gateOf = (node: Node) => valueLines(GATE, node);
-// 繰り返し（loop_group:）のキー。nodes は枠の中の段に、ほかは枠の見出しの下に、YAML の値のまま出す（抜ける条件、回数の上限、上限に届いたときの扱い、会話の引き継ぎ）。ほかのキーが来たら止める。
+// 繰り返し（loop_group:）のキー。nodes のほかは、枠の見出しの下に出す。ほかのキーが来たら止める。
 const LOOP = ["until_bash", "until", "max_iterations", "on_exhausted", "fresh_context"];
 // ステップの AI のノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、同じく止める（skills: と plugins: を黙って落とし、渡した道具が図から読めなかった。issue #56）。
 const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools", "skills", "plugins", "systemPrompt", "prompt", "output_type", "output_format"]);
 
 // ---- カードの色と中身 ----
-// 部品の置き場（1 段目のフォルダ）ごとの色。tint は札と範囲の薄い地の元の色、deep はその地の上で読める字の色。SVG の札も、開いた文の札も、ここから引く。
+// tint は札と範囲の薄い地の元の色、deep はその地の上で読める字の色。
 const COLOR: Record<(typeof KINDS)[number], { tint: string; deep: string }> = {
   core: { tint: "#0ea5e9", deep: "#0369a1" },
   adapters: { tint: "#8b5cf6", deep: "#6d28d9" },
   flows: { tint: "#f59e0b", deep: "#b45309" },
 };
-const HEAD = 92; // SVG 版の、頭の見出しの高さ
-// 枠の中の余白（配置の道具の書き方）。top は見出しの分、right は繰り返しの戻る矢印の分を足す。
+const HEAD = 92;
+// 配置の道具の書き方。top は見出しの分、right は繰り返しの戻る矢印の分を足す。
 const padding = (top: number, right = FRAME.side) => `[top=${top},left=${FRAME.side},bottom=${FRAME.side},right=${right}]`;
 const LOOP_GAP = 12; // 繰り返しの枠の、値の行と中の箱の間
 const LOOP_ARROW = 24; // 繰り返しの枠の、右の戻る矢印に空ける幅（右の余白に、その半分を足す）
-// 繰り返しの YAML の値を確かめ、中の段と、見出しの下に出す値の行にする。図にしていない形かキーなら止める。at は、止める文に出す場所。
+// at は、止める文に出す場所。
 function loopSpec(at: string, value: unknown): { nodes: Node[]; lines: string[] } {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new Error(`${at}: 繰り返しの図にしていない形（loop_group がキーと値の対応表でない）。engine/figure/figure.ts を広げる`);
@@ -100,13 +98,12 @@ function loopSpec(at: string, value: unknown): { nodes: Node[]; lines: string[] 
 }
 const cardOf = (face: Face, dialog?: Card["dialog"]): Card => ({ face, ...measure(face), ...(dialog === undefined ? {} : { dialog }) });
 
-// ステップの AI のノードと、部品を並べるスクリプトのノード（with: は、組み立てのコードが返す欄〔FIELDS〕ごとの部品の名前の並びと、ステップへの入力を空にする input）。
+// Assemble の with: の input は、ステップへの入力を空にする欄。
 type Ai = Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: unknown; skills?: string[]; plugins?: string[] };
 type Field = (typeof FIELDS)[number];
 type Assemble = Node & { script: string; with: Partial<Record<Field, string[]>> & { input?: string } };
-// ステップの YAML から、カードにするノードを引く。図にしていない形なら止める。
 function stepNodes(step: string, doc: Doc): { ai: Ai; follow: Ai | undefined; assemble: Assemble } {
-  // 1 つ目の AI のノードと、続きの問い（同じ会話を続ける 2 つ目の AI のノード。ステップの型が、問いの文のほかを 1 つ目と同じ値にする）。
+  // follow は、続きの問い（同じ会話を続ける 2 つ目の AI のノード）。ステップの型が、モデルや道具を 1 つ目と同じ値にするので、図には、問いの文と resume だけを出す。
   const [ai, follow, ...rest] = doc.nodes.filter(isAi) as Ai[];
   if (rest.length > 0) throw new Error(`${step}: AI のノードが 3 つ以上ある。engine/figure/figure.ts を広げる`);
   const assemble = doc.nodes.find((node) => typeof node.script === "string") as Assemble | undefined;
@@ -118,15 +115,12 @@ function stepNodes(step: string, doc: Doc): { ai: Ai; follow: Ai | undefined; as
   }
   return { ai, follow, assemble };
 }
-// 続きの問いの文の見出し。部品の並びの見出しと、開いた文の見出しに使う
 const followTitle = (follow: Ai) => `${follow.id}.prompt`;
-// カードの部品の並び（with: の欄ごと）と、開いた文の範囲の札（部品のパスで引く）。
 function materialGroups(step: string, ai: Ai, follow: Ai | undefined, assemble: Assemble) {
-  // 部品の並びの見出し。その並びが入る、AI のノードの欄の名前（開いた文の見出しと同じ字）にする。入る先が無ければ、with: の欄の名前のまま。
+  // 見出しは、その並びが入る、AI のノードの欄の名前（開いた文の見出しと同じ字）にする。入る先が無ければ、with: の欄の名前のまま。
   const into = (key: string) =>
     (["systemPrompt", "prompt"] as const).find((name) => fields(ai[name] ?? "", assemble.id).includes(key)) ??
     (follow !== undefined && fields(follow.prompt, assemble.id).includes(key) ? followTitle(follow) : key);
-  // 部品の札（字と色）。カードの並びと、開いた文の範囲の札が引く。開いた文の札は、部品のパスで引く
   const tags = new Map<string, Tag>();
   const groups = FIELDS.flatMap((key) => {
     const names = assemble.with[key];
@@ -143,11 +137,9 @@ function materialGroups(step: string, ai: Ai, follow: Ai | undefined, assemble: 
   }));
   return { groups, tags };
 }
-// AI に渡る文 1 本の HTML。スクリプトの出力（$<id>.output.<欄>）は、動かした結果で埋め、部品ごとの範囲に分けて出す。ほかの $ の記号は、動かすときに入る値なので、置き札にする。
-// 範囲の並べ方と HTML の形は、spans.ts にある。ここは、組み立てのコードの返す範囲と、札の字と色を渡すだけ。
+// 組み立てのコードの出力は部品の文に、ワークフローが字で渡した入力はその値に替える。残る $ の記号は、動かすときに入る値なので、置き札にする。
 function fillText(step: string, template: string, assemble: Assemble, tags: Map<string, Tag>, repo: string, passed: Record<string, unknown>): string {
   try {
-    // 組み立てのコードが返す欄（FIELDS）のうち、with: に並びのある欄だけが、範囲を持つ
     const list = spans(
       template,
       assemble.id,
@@ -168,8 +160,7 @@ function fillText(step: string, template: string, assemble: Assemble, tags: Map<
   }
 }
 
-// ステップのカード。AI のノード（prompt: を持つ物）と、その前に部品を並べるスクリプトのノードを、1 枚のカード（描く中身の Face）にする。
-// AI に渡る文は、組み立てのコードを呼んで作る。repo は、部品を読む根（置き場の arsenal/）。passed は、ワークフローの YAML が、このステップの入力に渡す値（取り込むノードの with:）。
+// repo は、部品を読む根（置き場の arsenal/）。passed は、ワークフローの YAML が、このステップの入力に渡す値。
 function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: string, passed: Record<string, unknown>, gate: string[]): Card {
   const { ai, follow, assemble } = stepNodes(step, doc);
   const { groups, tags } = materialGroups(step, ai, follow, assemble);
@@ -177,7 +168,6 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   if (alias === undefined) throw new Error(`${step}: モデルの別名 ${ai.model} が ${ARSENAL}/aliases.yaml に無い`);
   const model = `${alias.model} · effort ${alias.effort ?? "-"}`;
   const detail = [`model: ${ai.model}`, ...(ai.context === "fresh" ? ["context: fresh"] : []), ...(follow === undefined ? [] : [`${follow.id}: resume`])].join("  ·  ");
-  // 渡す道具（使えるツール、スキル、プラグイン）。YAML の値をそのまま、AI の箱の中に、札を付けた行で出す（ツールは 1 行にまとめ、スキルとプラグインは 1 つ 1 行）。書いていない物の行は出さない。
   const allowed = ai.allowed_tools ?? [];
   const tools = [
     ...(allowed.length === 0 ? [] : [{ label: "allowed_tools", name: allowed.join(" / ") }]),
@@ -218,13 +208,12 @@ const LAYOUT = {
   "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
 };
 
-// HTML 版の CSS。決まりは style.ts に書き、ここは、色（INK）と字体（FONT）を変数にした宣言（stage.ts の ROOT）を 1 度だけ渡す。
 const CSS = `${ROOT}${STYLE}`;
 
-// 組んだ図。ワークフロー 1 本を、箱と線と、その位置にした物。描く関数（draw）と、同じ図の上に重ねて描く物が引く。位置と id の決まりは、描く図（stage.ts の Stage）と同じ。
-type Box = { id: string; x: number; y: number; h: number; card: Card; work?: Work }; // カード 1 枚。幅は card.w。h は配置で決まった高さ（同じ段で揃えて伸ばすと、card.h より高い）
+// 位置と id の決まりは、描く図（stage.ts の Stage）と同じ。
+type Box = { id: string; x: number; y: number; h: number; card: Card; work?: Work }; // h は配置で決まった高さ（同じ段で揃えて伸ばすと、card.h より高い）
 export type Figure = { workflow: string; w: number; h: number; frames: Frame[]; boxes: Box[]; edges: Edge[] }; // 枠と箱の並びは、YAML に書いた順（呼んだワークフローの中の物は、枠の位置に入る。入口と返す物の札は最後）
-type Spot = { id: string; x: number; y: number; w: number; h: number }; // 箱 1 つの位置と大きさ
+type Spot = { id: string; x: number; y: number; w: number; h: number };
 // 箱の、動かしたときの形。図の上に重ねる物が、実行の記録を箱に結び、AI に渡った文を実行の値で埋めるのに使う。図の本体のワークフローのノードの箱と、その中の枠（繰り返しと、呼んだワークフロー。枠の中の枠も、深さを問わず）の中の箱にだけ付く（入口と返す物の札には無い）。
 // nodes は、記録に出るノード（取り込んだステップの中のノードの名前は inner の形。繰り返しの中のノードは、その前に、外の繰り返しから順の <繰り返しの id>. が付く。検証 47）と、AI のノードなら、渡す文（system は systemPrompt）。
 // resumes は、前のノードの会話を分岐して続ける AI のノード（context: { resume: <ノード> }）の、続ける元のノードの記録に出る名前。
@@ -236,20 +225,20 @@ export type Work = { exit: string; loop?: string; nodes: { name: string; ai?: { 
 // input は、実行に渡す入力の名前。value は、定義が決めた値（入力の既定の値か、ワークフローがステップの入力に渡す、字でない値。無ければ undefined）。出どころの無い記号（$ARTIFACTS_DIR など、Archon が動かすときに入れる値）は、value が undefined。
 export type Chunk = { text: string } | { ref: string; node: string; path: string[]; prev?: true } | { ref: string; input?: string; value: unknown };
 
-// カードの段 1 つを済ませるノード。exit は、その記録に出る名前。step は、取り込んだステップの YAML（スクリプトの段には無い）。
+// カードの段 1 つを済ませるノード。exit は、その記録に出る名前。step は、取り込んだステップの YAML。
 type Final = { node: Node; exit: string; step?: Doc };
-// 組み立ての途中の物。compose が作り、段を足す関数（addWorkflow と placeNodes と、その下）が書き足す。edges は、線の元と先の箱の id。
+// 組み立ての途中の物。段を足す関数が書き足す。edges は、線の元と先の箱の id。
 type Composing = {
   repo: string;
   aliases: Aliases;
   cards: Map<string, Card>;
-  frames: Map<string, Framed>; // 枠の id と、枠の中身
+  frames: Map<string, Framed>;
   loops: Map<string, Map<string, Final>>; // 繰り返しの枠の id と、その中のカードの段ごとの済ませるノード（placeNodes の finals）
   calls: Map<string, { doc: Doc; finals: Map<string, Final> }>; // 呼んだワークフローの枠の id と、そのワークフローの YAML と、その段ごとの済ませるノード
-  steps: ElkNode[]; // ステップのカードの箱（呼んだワークフローの中の物も）。配置の後で、同じ段の物の高さを揃える
+  steps: ElkNode[]; // 呼んだワークフローの中の物も入る。配置の後で、同じ段の物の高さを揃える
   edges: [string, string][];
 };
-// 1 本のワークフローの段を足し、その YAML と、入口の段と、親へ返す段（returns）と、カードの段ごとの済ませるノード（finals）を返す。呼んだワークフローは、枠の中に同じく足す。
+// exit は、親へ返す段（returns）。
 function addWorkflow(ctx: Composing, name: string, prefix: string, calling: string[]): { doc: Doc; nodes: ElkNode[]; entries: string[]; exit?: string; finals: Map<string, Final> } {
   if (calling.includes(name)) throw new Error(`${[...calling, name].join(" → ")}: ワークフローの呼び出しが輪になっている`);
   const file = workflowFile(name);
@@ -258,8 +247,7 @@ function addWorkflow(ctx: Composing, name: string, prefix: string, calling: stri
   const placed = placeNodes(ctx, name, doc.nodes, prefix, calling);
   return { ...placed, doc, exit: doc.returns === undefined ? undefined : placed.exit(doc.returns, "returns") };
 }
-// 段の並び（ワークフローの nodes か、繰り返しの中の nodes）を箱にし、並びの中の depends_on を線にする。name は、止める文に出すワークフローの名前。
-// finals は、カードの段の id と、その段を済ませるノードの、記録に出る名前（exit）と、取り込んだステップの YAML。Work と、ワークフローの値の中の出力の記号の両方が引く
+// name は、止める文に出すワークフローの名前。
 function placeNodes(ctx: Composing, name: string, list: Node[], prefix: string, calling: string[]) {
   const nodes: ElkNode[] = [];
   const exits: Record<string, string> = {}; // 段の id と、そこから線が出る箱。箱に入る線は、いつもその段の箱（prefix + id）に入る
@@ -293,7 +281,6 @@ function placeNodes(ctx: Composing, name: string, list: Node[], prefix: string, 
   const entries = list.filter((node) => (node.depends_on ?? []).length === 0).map((node) => `${prefix}${node.id}`);
   return { nodes, entries, exit, finals };
 }
-// 呼んだワークフロー（workflow）の段を、枠にして足す。返すのは、枠の箱と、線が出る箱。
 function placeCall(ctx: Composing, id: string, workflow: string, name: string, calling: string[], each: string | undefined, gate: string[]): { box: ElkNode; exit: string } {
   const called = addWorkflow(ctx, workflow, `${id}/`, [...calling, name]);
   ctx.frames.set(id, { kind: "workflow", workflow, ...(each === undefined ? {} : { each }), ...(gate.length === 0 ? {} : { gate }) });
@@ -301,7 +288,6 @@ function placeCall(ctx: Composing, id: string, workflow: string, name: string, c
   const box = { id, children: called.nodes, layoutOptions: { ...LAYOUT, "elk.padding": padding(FRAME.top) } }; // 間隔の設定は子の箱に引き継がれないので、枠にも渡す
   return { box, exit: called.exit ?? id }; // 親から読めるのは、呼んだワークフローの returns だけなので、線はそこから出す。returns が無ければ、枠から出す
 }
-// 繰り返しの段を、枠にして足す。返すのは、枠の箱。
 function placeLoop(ctx: Composing, id: string, node: Node, name: string, calling: string[]): ElkNode {
   const group = loopSpec(`${name} の ${node.id}`, node.loop_group);
   const looped = placeNodes(ctx, name, group.nodes, `${id}/`, calling);
@@ -321,7 +307,6 @@ function placeLoop(ctx: Composing, id: string, node: Node, name: string, calling
     },
   };
 }
-// ステップかスクリプトの段を、カードにして足す。返すのは、カードの箱と、段を済ませるノード。
 function placeCard(ctx: Composing, id: string, node: Node, name: string): { box: ElkNode; final: Final } {
   let card: Card;
   let final: Final;
@@ -346,7 +331,6 @@ function placeCard(ctx: Composing, id: string, node: Node, name: string): { box:
 // 外の繰り返し（outer。いちばん外の繰り返しには無い）。図の本体の段には無い。
 // 呼んだワークフローの枠も、同じ形で表す（頭は <枠の id>.）。top は、その枠か、それを囲む呼んだワークフローの YAML と段ごとの済ませるノード（枠の中の段の文の記号は、そのワークフローの物で埋める）。
 type Within = { prefix: string; finals: Map<string, Final>; outer?: Within; top?: { doc: Doc; finals: Map<string, Final> } };
-// 段の中のノードの、記録に出る名前（繰り返しの中なら、頭を付ける）
 const recorded = (x: string, loop?: Within) => `${loop?.prefix ?? ""}${x}`;
 // node と passed と step は、カードの段の定義と、その段の with: と、取り込んだステップの YAML。doc と finals は、図の本体のワークフローの YAML と、その段ごとの済ませるノード。
 // 繰り返しの中の段（loop）では、記録に出る名前に頭を付け、同じ繰り返しの段を指す記号は、その段の済ませるノードにする（ほかの段は、図の本体の段）。
@@ -366,7 +350,7 @@ function stepExit(id: string, finals: Map<string, Final>, loop?: Within): string
   if (sibling !== undefined) return recorded(sibling.exit, loop);
   return loop?.outer !== undefined ? stepExit(id, finals, loop.outer) : (finals.get(id)?.exit ?? id);
 }
-// カードの段 1 つの、動かしたときの形（Work）。後の段を指す記号もあるので、段を全部足してから作る。loop は、繰り返しの中の段のときの、その繰り返し。
+// 後の段を指す記号もあるので、段を全部足してから作る。
 function workOf({ node, exit, step }: Final, doc: Doc, finals: Map<string, Final>, loop?: Within): Work {
   const passed = node.with ?? {};
   const named = (x: string) => recorded(x, loop);
@@ -411,8 +395,7 @@ function worksOf(ctx: Composing, doc: Doc, finals: Map<string, Final>): Map<stri
   return works;
 }
 
-// repo のワークフロー 1 本の、カードと、配置の道具に渡す箱と線（位置はまだ無い）。
-// ワークフローとステップの YAML に、図にしていないキーや、無い物の名指しがあれば、止める。
+// 図にしていないキーや、無い物の名指しがあれば、止める。
 export function compose(repo: string, workflow: string): { cards: Map<string, Card>; frames: Map<string, Framed>; steps: ElkNode[]; laid: ElkNode; works: Map<string, Work> } {
   const aliases = readYaml<{ aliases: Aliases }>(repo, `${ARSENAL}/aliases.yaml`).aliases;
   const ctx: Composing = { repo, aliases, cards: new Map(), frames: new Map(), loops: new Map(), calls: new Map(), steps: [], edges: [] };
@@ -439,7 +422,7 @@ export function compose(repo: string, workflow: string): { cards: Map<string, Ca
   return { cards, frames, steps, laid, works };
 }
 
-// 配置の道具が返した図の、箱と枠の位置（根からの位置）と、線の折れ目。位置は、親の箱からの相対で返るので、根からの位置に直す。線の位置は、線を置いた箱（container）からの相対で返る。
+// 位置は、親の箱からの相対で返るので、根からの位置に直す。線の位置は、線を置いた箱（container）からの相対で返る。
 function flatten(graph: ElkNode, workflow: string): { at: Map<string, Spot>; edges: Edge[] } {
   const root = { x: 0, y: 0 };
   const at = new Map<string, Spot>();
@@ -461,7 +444,6 @@ function flatten(graph: ElkNode, workflow: string): { at: Map<string, Spot>; edg
   return { at, edges };
 }
 
-// repo のワークフロー 1 本を、箱と線と位置に組む。カードの中身と大きさを決め、位置と線の道筋は配置の道具に任せる。
 // 配置の道具（elkjs）は dev/ に入る開発用の道具なので、ここで初めて読む（使う人の手元で動く物は、組んだ位置の控えを読む load を使う）。
 export async function build(repo: string, workflow: string): Promise<Figure> {
   const { cards, frames, steps, laid, works } = compose(repo, workflow);
@@ -505,24 +487,20 @@ export async function build(repo: string, workflow: string): Promise<Figure> {
   };
 }
 
-// 組んだ位置の控え（docs/flows/<名前>.json）。組んだ図から、カードの中身を除き、箱の幅を足した物。fix が書き、check が作り直して比べ、load.ts が読む（置く訳と外す条件は load.ts の頭）。
+// git に入れる位置の控え（docs/flows/<名前>.json）の形。控えを置く訳と外す条件は、load.ts の頭にある。
 export type Placed = Omit<Figure, "boxes"> & { boxes: Spot[] };
-// 組んだ図から、箱のカードの中身を除き、幅を足す（控えに書く形）。
 export const toPlaced = (figure: Figure): Placed => ({ ...figure, boxes: figure.boxes.map(({ id, x, y, h, card }) => ({ id, x, y, w: card.w, h })) });
 const placed = (figure: Figure): string => `${JSON.stringify(toPlaced(figure), null, 2)}\n`;
-// 組んだ図から、描く図（Stage）を作る。カードの中身と、押すと開く文の名前だけを渡す（開く文の HTML は渡さない）。
 export const toStage = (figure: Figure): Stage => ({
   ...figure,
   boxes: figure.boxes.map(({ id, x, y, h, card }) => ({ id, x, y, h, face: card.face, ...(card.dialog === undefined ? {} : { link: card.dialog.id }) })),
 });
 
-// 組んだ図を、SVG と HTML の字にする。
-// 図の本体（枠、線、カード）は 1 度だけ描き、SVG 版は見出しと地の色を足して包み、HTML 版は本体だけを入れて、見出しは HTML で出す。
+// 2 つの版は、同じ Stage を同じ関数（stage.ts の body）で描く。押すリンクと目印は、HTML 版にだけ付く。
 export async function draw(figure: Figure): Promise<{ svg: string; html: string }> {
   const { workflow } = figure;
   const stage = toStage(figure);
 
-  // SVG 版: 見出しと地の色を足し、本体を見出しの下の、横の真ん中に置く。
   const w = Math.max(figure.w + PAD * 2, width(workflow, 26) + PAD * 2);
   const h = figure.h + HEAD + PAD;
   const svg = [
@@ -539,7 +517,6 @@ export async function draw(figure: Figure): Promise<{ svg: string; html: string 
     "",
   ].join("\n");
 
-  // HTML 版: 本体だけの SVG を入れ、見出しと操作の帯は HTML で出す。
   const dialogs = figure.boxes.flatMap((box) => (box.card.dialog === undefined ? [] : [box.card.dialog.html])); // 開く文は、YAML に書いた順
   const html = await onePage(
     join(import.meta.dir, "flow.html"),
@@ -563,7 +540,6 @@ export async function draw(figure: Figure): Promise<{ svg: string; html: string 
   return { svg, html };
 }
 
-// 全部の図を、書かずに作る（作れなければ build が投げる）。want は、書く物（根からのパスと中身）。have は、書く物（図と控え）のうち、置き場にある物
 async function figures(repo: string) {
   const want = new Map<string, string>();
   for (const name of workflowNames(repo)) {
@@ -571,7 +547,7 @@ async function figures(repo: string) {
     const { svg, html } = await draw(figure);
     want.set(flowFile(name, "svg"), svg).set(flowFile(name, "html"), html).set(flowFile(name, "json"), placed(figure));
   }
-  // 書く物（図と控え）のうち、置き場にある物。置き場のほかのファイル（README、OS やエディターが作るファイル）には触らない
+  // 置き場のほかのファイル（README、OS やエディターが作るファイル）には触らない。
   const have = existsSync(join(repo, FLOWS))
     ? readdirSync(join(repo, FLOWS))
         .filter((file) => /\.(svg|html|json)$/.test(file))
@@ -579,12 +555,11 @@ async function figures(repo: string) {
     : [];
   return { want, have };
 }
-// 位置の控えのうち、作った物と違う物（無い控え、古い控え、ワークフローの無い控え）の、根からのパス
+// 無い控え、古い控え、ワークフローの無い控えの、根からのパスを返す。
 export async function staleFigures(repo: string): Promise<string[]> {
   const { want, have } = await figures(repo);
   return [...new Set([...want.keys(), ...have])].filter((file) => file.endsWith(".json") && (!existsSync(join(repo, file)) || readFileSync(join(repo, file), "utf8") !== want.get(file))).sort();
 }
-// 図と控えを書いて、ワークフローの無い図と控えを消し、書いたファイルの根からのパスを返す
 export async function writeFigures(repo: string): Promise<string[]> {
   const { want, have } = await figures(repo);
   mkdirSync(join(repo, FLOWS), { recursive: true });

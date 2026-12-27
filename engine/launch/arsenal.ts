@@ -22,7 +22,7 @@ let why = "";
 try {
   const version = Bun.spawnSync([archon, "--version"], { env, stdout: "pipe", stderr: "pipe" });
   installed = version.stdout.toString().match(/^Archon CLI (v\S+)/m)?.[1];
-  // 版が読めなかったときは、Archon が失敗した理由（終了コードと標準エラーの頭）も出す。
+  // 版が読めないだけでは直せないので、Archon が失敗した理由も出す。
   if (installed === undefined) why = ` (exit ${version.exitCode}: ${version.stderr.toString().split("\n")[0]})`;
 } catch (error) {
   fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but ${archon} cannot run: ${error instanceof Error ? error.message : String(error)}${install}`);
