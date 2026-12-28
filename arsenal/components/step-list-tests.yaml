@@ -1,0 +1,53 @@
+# ステップ「テストを書き出す」。
+# 触ったファイルの全部に答えさせるのは、見落としたファイルと、テストの無いファイルを、後で見分けられるようにするため。
+name: step-list-tests
+description: One step that reads a change and lists every test it adds or edits, file by file. Judges nothing. Reads only.
+inputs:
+  input: { description: "The change to look at, as the path of a file holding it as a unified diff." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/test-lister]
+      prompt: [core/testing/tests-of-a-change, flows/step-list-tests]
+      input: ""
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@list-tests"
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        files:
+          type: array
+          description: "One entry for every file the change touches and does not delete, with or without tests."
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Path of the file, relative to the repository root." }
+              tests:
+                type: array
+                description: "Every test the change adds or edits in this file. An empty array when there is none."
+                items:
+                  type: object
+                  properties:
+                    name: { type: string, pattern: "^[^\\n]*$", description: "The name of the test, with the names of the groups around it." }
+                    line: { type: string, pattern: "^[^\\n]*$", description: "The one line of the file that holds the name of the test, copied as it is. No line number." }
+                    near: { type: boolean, description: "true when the test is near the change (変更に近い)." }
+                  required: [name, line, near]
+            required: [path, tests]
+      required: [files]
