@@ -3,7 +3,7 @@
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Item, Step } from "../timeline";
-import { delivers, followed, modeOf, over, PLAY, type Played, pace } from "./state";
+import { delivers, followed, isHandedTo, modeOf, over, PLAY, type Played, pace } from "./state";
 import { summary } from "./words";
 
 // 時刻を動かして出た出来事 1 つ。i は、そのステップの出た出来事（seen）の中の位置
@@ -27,7 +27,7 @@ export class Player {
   readonly paced: ReturnType<typeof pace>;
   private readonly queue: { n: Played; it: Item }[]; // 全部のステップの出来事を、時刻の順に
   private applied = 0; // queue のうち、出した出来事の数
-  private readonly to: Map<Played, Played[]>; // ステップごとの、答えか出力を渡す先（失敗したステップは、何も渡していない）
+  private readonly to: Map<Played, Played[]>; // ステップごとの、答えか出力を受け取るステップ（どの回の物が渡るかは handedTo。失敗したステップは、何も渡していない）
 
   constructor(steps: Step[], total: number) {
     this.steps = steps.map((s) => ({ ...s, seen: [], line: "", mode: "wait" as const, settled: false }));
@@ -40,9 +40,13 @@ export class Player {
   find(id: string | null) {
     return id === null ? null : (this.byId.get(id) ?? null);
   }
-  // n が答えか出力を渡す先のステップ
+  // n の答えか出力を受け取るステップ
   receivers(n: Played) {
     return this.to.get(n) ?? [];
+  }
+  // n の出来事 it を渡した先のステップ（渡っていない物は空）
+  handedTo(n: Played, it: Item) {
+    return this.receivers(n).filter((to) => isHandedTo(n, to.id, it));
   }
   // 時刻を、縮めた時刻 to に動かし、出た出来事を、出た順に返す。back は、時刻を戻したか（戻したら、出た出来事を空にしてから足し直す）。
   // fresh は、再生と ‹ msg・msg › で進めたか。ほか（開いたとき、読み手が帯で飛んだとき）は、飛んだ先の時刻で済んでいるステップの、答えを見せて止まるのを省く

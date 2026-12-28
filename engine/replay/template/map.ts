@@ -1,19 +1,20 @@
 // 実行の再生のページの、図の部品。流れの図のカードの図を、流れの図の描く所（engine/figure/stage.ts の stageSvg）で描いて置き、箱ごとに状態を重ね、欄に合わせて縮める。ブラウザの中で動く。
 // 見た目と動き（どこまでが試作のままかは、style.css の頭）:
 // - 箱ごとに、カードの上へ部品を重ねる: 待っている間の薄い覆い（.veil）、状態の色の縁（.glow）、右上の札（.pill。待っている間は「届いた入力の数/入力の数」、動いている間は経過の時間）、押せる所（.hit）。
-// - 図の欄の見え方は、倍率と位置の 1 組（view）だけで決め、図全体（#world）に掛けた 1 つの transform で描く（流れの図の部品 panzoom.ts）。開いたときと欄の大きさが変わったときは、全体が入る値（fit）にする。
+// - 図の欄の見え方は、倍率と位置の 1 組（view）だけで決め、図全体（#world）に掛けた 1 つの transform で描く（流れの図の部品 panzoom.ts）。開いたときと欄の大きさが変わったときは（図を広げている間を除く）、全体が入る値（fit）にする。
 //   読み手がつかむかホイールで動かしたら、その値を保ち、Fit map で全体が入る値に戻す。
+//   図を広げたとき（widen）は、カードの中の字が読める値（zoom.ts の readView）にし、入らない続きは動かして見る。元の配置に戻すと（narrow）、広げる前の見え方に戻す。
 // - 縮めたとき（far）は、カードの中身を隠し、線と、箱ごとの名前の札（.ntag）を見せる。全体が入る値で、札どうしが重なるか欄からはみ出るなら、札を点だけにする（dots）。
 //   点だけのときも、箱ごとの名前を、ほかの点と名前にかからない向きに出す（aside）。置けない名前は出さず、選んだ箱の名前は先に置く。
 // - 出力は、図の線の上を、渡す先の箱へ札（.chip）が渡る。縮めたとき（far）は、札を字の無い横長の粒にする（受け手の多いステップで、札が重なって欄の外で切れたため。issue #101）。
 // 図をつかんで動かす所と、拡大と縮小をする所は、流れの図の部品（engine/figure/panzoom.ts）に任せる。見え方の計算は zoom.ts にある。ここは、見え方が変わるたびに、図の上に重ねた物を置き直す。札の字の大きさは置いた後にしか分からないので、重なりとはみ出しは、置いてから測る（crowded と aside の 2 か所）。
 // 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
-import { fitView, panZoom, type View } from "../../figure/panzoom";
+import { panZoom, type Size, type View } from "../../figure/panzoom";
 import { type Edge, type Outline, outlineOf, type Stage, stageSvg, viewBox } from "../../figure/stage";
 import { make } from "./dom";
 import { lineOf, type Mode, PLAY, type Played } from "./state";
-import { FAR, FIT, PILL, pillPlace, tagPlace } from "./zoom";
+import { FAR, FIT, inSight, PILL, pillPlace, readView, reveal, tagPlace, wholeView } from "./zoom";
 
 // 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ（一覧の行か、名前の札）、pill は右上の札の字、got は、待っている間に入力が 1 つでも届いたか（届くまで札を出さない）
 type Look = { mode: Mode; sel: boolean; hot: boolean; pill: string; got: boolean };
@@ -57,50 +58,103 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: On) {
   const { world, svg, VB, W, H } = mount(stage, figure);
   // 図の座標の点を、#world の中の座標にする（viewBox の左上が、#world の左上に来る）。名前の札と、線を渡る札は、#world の中に置く
   const onWorld: ToWorld = (p) => ({ x: p.x - VB.x, y: p.y - VB.y });
-  let dots = false;
   const cards = overlays(stage, svg, figure, ids, on, onWorld);
-  // 名前の札と右上の札を、いまの view と状態で置く
-  const place = () => placeAll(stage, cards, zoom.view(), dots);
-  // 図を動かす所。見え方が変わるたびに、重ねた物を置き直す
-  const zoom = panZoom(stage, world, place);
-  // 全体が入る値。room は、図の欄に使える幅と高さ。欄の高さも、図の高さまで縮めて付ける（読み手が図を動かしていても、欄は使える高さに合わせる）
-  const resize = (room: { w: number; h: number }) => {
-    const view = fitView({ x: 0, y: 0, ...room }, { w: W, h: H }, FIT);
-    if (view !== undefined) stage.style.height = `${Math.min(room.h, H * view.k + FIT.margin * 2)}px`;
-    return view;
-  };
-  // 全体が入る値にする
-  const fit = (room: { w: number; h: number }) => {
-    const view = resize(room);
-    if (view === undefined) return;
-    dots = false;
-    zoom.fit(view);
-    if (view.k < FAR && crowded(stage, cards)) {
-      dots = true;
-      place();
-    }
-  };
-  const chips = flights(world, svg, figure.edges, onWorld, () => zoom.view().k);
+  const sight = new Sight(stage, world, { w: W, h: H }, cards);
   return {
     // 箱に状態を当てる
     paint(id: string, look: Look) {
       const c = cards.get(id);
       if (c !== undefined) paintCard(c, look);
     },
-    // 名前の札と右上の札を、当てた状態で置き直す
-    place,
-    fit,
-    // 欄の大きさが変わったとき: 読み手が動かしていなければ、全体が入る値に合わせ直す。動かしていれば、欄の高さだけを合わせ、見え方は変えない（点だけの図の名前は、欄の端に合わせて置くので、置き直す）
-    refit(room: { w: number; h: number }) {
-      if (!zoom.touched()) {
-        fit(room);
-        return;
-      }
-      resize(room);
-      if (dots) place();
-    },
-    ...chips,
+    sight,
+    ...flights(world, svg, figure.edges, onWorld, () => sight.scale()),
   };
+}
+// 図の欄の見え方を決めて、図と、重ねた物を置く
+class Sight {
+  private dots = false;
+  private reading = false; // 読み手が動かしていないときの見え方が、字の読める値か（ほかは、全体が入る値）
+  private kept: View | undefined; // 広げる前に、読み手が動かしていた見え方
+  private seen: Outline | undefined; // 広げている間に、最後に見せたステップの箱
+  private readonly zoom: ReturnType<typeof panZoom>; // 図を動かす所。見え方が変わるたびに、重ねた物を置き直す
+
+  // size は図の大きさ
+  constructor(
+    private readonly stage: HTMLElement,
+    world: HTMLElement,
+    private readonly size: Size,
+    private readonly cards: Map<string, Card>,
+  ) {
+    this.zoom = panZoom(stage, world, () => this.place());
+  }
+  // いまの倍率
+  scale() {
+    return this.zoom.view().k;
+  }
+  // 名前の札と右上の札を、いまの見え方と、当てた状態で置く
+  place() {
+    placeAll(this.stage, this.cards, this.zoom.view(), this.dots);
+  }
+  // 見せているステップの箱
+  private spot() {
+    return [...this.cards.values()].find((c) => c.look.sel)?.spot;
+  }
+  // 読み手が動かしていないときの見え方。room は、図の欄に使える幅と高さ。欄の高さも、図の高さまで縮めて付ける（読み手が図を動かしていても、欄は使える高さに合わせる）
+  private resize(room: Size) {
+    const view = this.reading ? readView(room, this.size, this.spot()) : wholeView(room, this.size);
+    if (view !== undefined) this.stage.style.height = `${Math.min(room.h, this.size.h * view.k + FIT.margin * 2)}px`;
+    return view;
+  }
+  // 読み手が動かしていないときの見え方にする
+  private settle(room: Size) {
+    const view = this.resize(room);
+    if (view === undefined) return;
+    this.dots = false;
+    this.zoom.fit(view);
+    if (view.k < FAR && crowded(this.stage, this.cards)) {
+      this.dots = true;
+      this.place();
+    }
+  }
+  // 全体が入る値にする
+  fit(room: Size) {
+    this.reading = false;
+    this.settle(room);
+  }
+  // 図を広げた: 字の読める値にする。読み手が動かしていた見え方は、取っておく
+  widen(room: Size) {
+    this.kept = this.zoom.touched() ? this.zoom.view() : undefined;
+    this.reading = true;
+    this.seen = this.spot();
+    this.settle(room);
+  }
+  // 元の配置に戻した: 広げる前の見え方に戻す
+  narrow(room: Size) {
+    this.fit(room);
+    if (this.kept !== undefined) this.zoom.move(this.kept);
+  }
+  // 見せるステップが替わったら、その箱が見える所まで図を動かす（倍率は変えない）。前に見せていた箱が欄に見えているときだけ動かす: 読み手が図を動かして、ほかの所を見ている間は、引き戻さない。
+  // ログの画面が、一番下を見ている間だけ、新しい行へ送るのと同じ形（会話の列の pinned も同じ）
+  follow() {
+    const [spot, before] = [this.spot(), this.seen];
+    if (spot === before) return;
+    this.seen = spot;
+    const view = this.zoom.view();
+    const pane = { w: this.stage.clientWidth, h: this.stage.clientHeight };
+    if (spot === undefined || (before !== undefined && !inSight(view, pane, before))) return;
+    // 動かした印は変えない（読み手が倍率を変えていたら、欄の大きさが変わったときも、倍率を戻さない）
+    const next = reveal(view, pane, this.size, spot);
+    if (next !== view) this.zoom.pan(next);
+  }
+  // 欄の大きさが変わったとき: 読み手が動かしていなければ、その欄での見え方に合わせ直す。動かしていれば、欄の高さだけを合わせ、見え方は変えない（点だけの図の名前は、欄の端に合わせて置くので、置き直す）
+  refit(room: Size) {
+    if (!this.zoom.touched()) {
+      this.settle(room);
+      return;
+    }
+    this.resize(room);
+    if (this.dots) this.place();
+  }
 }
 // 図を #world に描いて stage に置き、#world に図の大きさを付ける。W と H は図の幅と高さ
 const mount = (stage: HTMLElement, figure: Stage) => {
