@@ -9,7 +9,7 @@ import { squash } from "./check-ours";
 import { slashed, writeRunFile } from "./run-file";
 import { repoRoot } from "./tree-hash";
 
-type Place = { file: string; quote: string };
+export type Place = { file: string; quote: string };
 export type Checked = Place & { state: "matched" | "unmatched"; lines: number[]; by_change: number[]; why: string };
 function fail(why: string): never {
   throw new Error(`check-places: ${why}`);

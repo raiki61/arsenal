@@ -17,7 +17,7 @@ description: >-
   Each test comes with the mistake it catches, the lowest layer that can catch it and its layer now, the mark and why, the tests that catch the same mistake instead, what would be missed, what was read as evidence, and where to break the code to verify (break_at). For substitutes and break_at, state says whether the quoted line is in the file.
   Always report checked and not_checked, and every entry of left. Report flagged in full; treat unproven as tests to keep, and say what is lacking; give kept as a count unless the user asks for more.
   The marks are candidates: they can differ from run to run, so tell the user to break the code at break_at and see that the substitute turns red before removing a test.
-  Looks at up to 40 tests in a run: first those that directly check behavior the change adds or alters, then the others; within each, added tests before edited ones. The rest are in left; to look at them, run it again with paths.
+  Looks at up to 40 tests in a run: first those that directly check behavior the change adds or alters, then the others; within each, added tests before edited ones. The rest are in left; to look at those in other files, run it again with paths naming these files. When one file holds more than 40 tests, those past its first 40 cannot be reached: say so.
   The run fails when the change adds or edits no test.
   Run it with --no-worktree or --from <branch>.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
