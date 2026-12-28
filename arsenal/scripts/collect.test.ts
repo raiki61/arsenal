@@ -29,8 +29,8 @@ function collect(cwd = repo, base = "main", given = "") {
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "collect.ts")], { cwd, env: { ...env(), BASE_BRANCH: base, INPUTS_AGAINST: given, ARTIFACTS_DIR: work } });
   return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
 }
-const diff = (cwd = repo, given = "") => {
-  const r = collect(cwd, "main", given);
+const diff = (cwd = repo, given = "", base = "main") => {
+  const r = collect(cwd, base, given);
   expect(r.code).toBe(0);
   expect(JSON.parse(r.stdout)).toEqual({ diff_path: slashed(join(work, "collect", "change.diff")) });
   return readFileSync(join(work, "collect", "change.diff"), "utf8");
@@ -185,10 +185,7 @@ test("Archon がベースブランチを渡さないと、.archon/config.yaml �
   git("--git-dir", join(work, "origin.git"), "symbolic-ref", "HEAD", "refs/heads/trunk");
   git("remote", "add", "origin", join(work, "origin.git"));
   write("mine.txt", "mine\n");
-  const text = () => {
-    expect(collect(repo, "").code).toBe(0);
-    return readFileSync(join(work, "collect", "change.diff"), "utf8");
-  };
+  const text = () => diff(repo, "", "");
   expect(text()).toContain("forked off trunk,");
   expect(text()).toContain("+on develop");
   mkdirSync(join(repo, ".archon"));

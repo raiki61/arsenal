@@ -17,8 +17,8 @@ const noBase =
   " No base branch was found: Archon passed none, .archon/config.yaml has no worktree.baseBranch, and the repository has no remote origin, or the remote's HEAD points to a branch that does not exist. Fix: add a remote and make its HEAD point to the base branch (on a bare repository, git --git-dir <remote> symbolic-ref HEAD refs/heads/<branch>; on GitHub, the default branch), then check it with git ls-remote --symref origin HEAD. Or set worktree.baseBranch in .archon/config.yaml.";
 const has = (ref: string) => git(["rev-parse", "--verify", "--quiet", ref], [0, 1]) !== "";
 const given = process.env.INPUTS_AGAINST ?? "";
-const refs = given === "" ? archonBase() : givenBase(given);
-function archonBase() {
+const refs = given === "" ? defaultBase() : givenBase(given);
+function defaultBase() {
   const name = process.env.BASE_BRANCH || configuredBase() || remoteHead();
   if (name === "") throw new Error(`collect: BASE_BRANCH is not set.${noBase}`);
   // Archon は作業ツリーをリモートのベースブランチから作る。手元のベースブランチが古いとほかの人の変更が混ざるので、リモートを先に使う。

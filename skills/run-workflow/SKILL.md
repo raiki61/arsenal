@@ -19,7 +19,7 @@ description: arsenal のワークフローを会話から動かす共通の手�
 
 # - 待つコマンドの --timeout: 付けないと、始まる前の実行を待つときに、結果を出さずに終わる（検証 51）。長い値にするのは、待つ時間に上限を置くためではないため。waiting の行と、時間の上限で止まった待つコマンドの扱いは、検証 27。
 
-# - 利用の上限の後の再開: --json で起動した実行は、Archon の wake を回す物が無いと自分では続かない（Archon の文書 reference/cli.md の workflow run の「Without following」）。
+# - 利用の上限の後の再開: --json で起動した実行は、時刻の来た実行を起こす Archon の命令（workflow wake）を打つ物が無いと、時刻を過ぎても止まったままになる（Archon の文書 reference/cli.md の workflow run の「Without following」）。
 
 # - 結果の status で判定する: ワークフローが失敗しても終了コードは 0 になる（Archon の文書 reference/cli.md）。
 
@@ -81,7 +81,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow try --workflow <�
 
 - 出力が `archon ...` を打てと言うとき（例: `archon provider add claude`）は、`archon` を起動スクリプトに置き換えて打ち、起動し直す。
 - 道具を入れる、ログインする、など使う人の環境を変える直しは、使う人に頼む。代わりにしない。`launch: version-mismatch` のときは、出力の末尾の入れる 1 行（`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/install-archon.ts"`）を、使う人に打ってもらう。
-- 出力が `--no-queue refuses to queue it` を含むときは、この作業ツリーで、別の実行がまだ終わっていない。`workflow runs --json` の一覧から、`working_path` がいまの作業ツリーで、`status` が `pending`、`running`、`paused` のどれかの実行を探し、その実行を使う人に伝え、3 の待つコマンドで終わりを待ってから起動し直す。
+- 出力が `--no-queue refuses to queue it` を含むときは、この作業ツリーで、別の実行がまだ終わっていない。`workflow runs --json` の一覧から、`working_path` がいまの作業ツリーで、`status` が `pending`、`running`、`paused` のどれかの実行を探し、その実行を使う人に伝え、3 の待つコマンドで終わりを待ってから起動し直す。待つコマンドが、終わり（`attention.kind` が `terminal`）のほかで戻ったら、その実行は待っても終わらないので、起動し直さず、続けるか外すか（`workflow abandon --run <実行 ID>`）を使う人に聞く。
 - 直し方が分からないときと、直しても同じ失敗になるときは、出力をそのまま使う人に見せて止まる。
 
 ## 3. 待つ
@@ -99,7 +99,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow wait <実行 ID> -
 
 - 実行が終わった（`result` が `attention`、`attention.kind` が `terminal`）: 4 に進む。
 - 知らせが、裏の実行の時間の上限で止めたと言う（`was stopped after reaching its background time limit`）か、待つコマンドの時間が切れた（`result` が `deadline`）: 実行は続いているので、同じコマンドを、同じく裏でもう一度打つ。
-- 利用の上限で止まっている（`attention.kind` が `usage_limit`）: 実行は、上限が空いても自分では続かない。`attention.resumeAt` の時刻と、それまでも作業ツリーを変えない事を使う人に伝え、その時刻まで裏の実行で `sleep` する。知らせが来たら、作業ツリーが起動の前と同じかを見て、「[失敗した実行を再開する](#失敗した実行を再開する)」のコマンドで再開し、3 に戻って待つ。使う人が、早く続けたいと言えばすぐに再開し、やめたいと言えば `workflow abandon --run <実行 ID>` を打つ。
+- 利用の上限で止まっている（`attention.kind` が `usage_limit`）: 実行は、上限が空いても自分では続かない。`attention.resumeAt` の時刻と、それまでも作業ツリーを変えない事を使う人に伝え、その時刻まで裏の実行で `sleep` する（ツールの `timeout` は、待つコマンドと同じ）。時刻より前に止められたら、残りをもう一度 `sleep` する。時刻を過ぎたら、作業ツリーが起動の前と同じかを見て、「[失敗した実行を再開する](#失敗した実行を再開する)」のコマンドで再開し、3 に戻って待つ。使う人が、早く続けたいと言えばすぐに再開し、やめたいと言えば `workflow abandon --run <実行 ID>` を打つ。
 - それ以外（実行が止まった、見つからない、など）: 出力をそのまま使う人に見せて止まる。
 
 ## 4. 結果を取る
@@ -110,7 +110,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow result <実行 ID>
 
 - 実行 ID は、2 か所に同じ値で渡す。
 - 成否は、JSON の `status` で判定する。成功なら `completed`、失敗なら `failed` である。終了コードでは判定しない。
-- 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取る。下の「[失敗した実行を再開する](#失敗した実行を再開する)」に当たれば再開し、当たらなければ、理由を使う人に見せて止まる。理由が `Credential preflight failed` で始まるときは、代わりに直さず、理由の全文と、`${CLAUDE_PLUGIN_ROOT}/docs/usage.md` の「動かないとき」の、この断りの項（訳と、そこから指す手当て）を伝えて止まる。理由が `BASE_BRANCH is not set` で始まるときは、その文に続く直し方（リモートを足し、その `HEAD` をベースブランチに向けて、`git ls-remote --symref origin HEAD` で確かめる）を、そのまま使う人に伝える。代わりに直さない。理由が `Claude plugin not installed` を含むときは、どのノードが、どのプラグインが無くて止まったかを伝え、`${CLAUDE_PLUGIN_ROOT}/README.md` の「入れる」の入れ方を使う人に案内する。代わりに入れない。
+- 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取る。下の「[失敗した実行を再開する](#失敗した実行を再開する)」に当たれば再開し、当たらなければ、理由を使う人に見せて止まる。理由が `Credential preflight failed` で始まるときは、代わりに直さず、理由の全文と、`${CLAUDE_PLUGIN_ROOT}/docs/usage.md` の「動かないとき」の、この断りの項（理由と、そこから指す手当て）を伝えて止まる。理由が `BASE_BRANCH is not set` で始まるときは、その文に続く直し方を、そのまま使う人に伝える。代わりに直さない。理由が `Claude plugin not installed` を含むときは、どのノードが、どのプラグインが無くて止まったかを伝え、`${CLAUDE_PLUGIN_ROOT}/README.md` の「入れる」の入れ方を使う人に案内する。代わりに入れない。
 - 起動の前に作った一時のファイルは、結果を返した後に消す。失敗で止まるときは、再開できる実行なら消さずに場所を伝え、再開できないか、再開しないなら消す。
 - ワークフローの返した値は、`result.value` にある。
 - 結果の JSON の中身を、使う人に分かる形にまとめて返す。指摘の一覧を返すワークフローなら、指摘ごとに、ワークフローが返した欄（場所、問題、理由など）を省かずに返す。

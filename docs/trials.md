@@ -618,7 +618,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 ### v0.20.2 で確かめ直した結果
 
-- **並んだ段が無くても、答えただけでは続きが動かなくなった**: 答えのコマンド（`workflow answer --ref <実行 ID>:<occurrence> --choose <選択肢の ID>`）の出力は、`continuation.kind` が `not_scheduled` で、続けるコマンド（`workflow resume --run <実行 ID>`）を示した。それを打つと、どちらの形も続きが動き、完了した。
+- **質問と並んで動くノードが無い形でも、答えただけでは続きが動かなくなった**: 答えのコマンド（`workflow answer --ref <実行 ID>:<occurrence> --choose <選択肢の ID>`）の出力は、`continuation.kind` が `not_scheduled` で、続けるコマンド（`workflow resume --run <実行 ID>`）を示した。それを打つと、並ぶ形も並ばない形も、続きが動いて完了した。
 - 時刻を待つノード（`wait: { duration_ms: 6000 }`）も、`--json` で起動すると、時刻を過ぎても `paused` のままだった。変わる決定: [方式設計書の 10 章](design.md#10-人への質問と再開) の、利用の上限で止まった実行を、会話の AI が時刻を待って再開する形。
 
 ## 検証 47: 繰り返しの中の繰り返しのノードが、実行の記録にどの名前と回で出るか
