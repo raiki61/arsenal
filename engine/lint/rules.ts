@@ -253,6 +253,25 @@ function stubsHaveReturnedFields(doc: unknown, file: string, load: (path: string
   });
 }
 
+// ステップの 1 つ目の AI のノードの型（下の stepForm が使う）。
+const runForm = {
+  id: "run",
+  depends_on: ["assemble"],
+  context: "fresh", // AI のノードは、前のノードの会話を引き継がずに始める（方式設計書の「決めたこと」）
+  model: alias,
+  allowed_tools: strings,
+  // 渡した道具の一部（読ませないパスなど）を止めるステップだけが書く。
+  denied_tools: optional(strings),
+  // 出力の種類の札（Archon の output_type）。書いたステップは、output_format を、置き場の出力の形の正本の、その札の形と同じにする（上の sameOutput）。
+  output_type: optional(string),
+  // スキルとプラグインは、ほかの人の道具に乗るステップだけが書く。
+  skills: optional(strings),
+  plugins: optional(strings),
+  systemPrompt: "$assemble.output.system",
+  prompt: "$assemble.output.prompt\n\n# 入力\n$INPUTS.input\n",
+  output_format: map,
+};
+
 // ステップの型。この形が正本である。docs/specs/prompt-assembly.md の「ステップの型」は、型の例と、型にした理由を持つ。
 // doc は、調べるステップ。followup は、続きの問いの形を足すか。渡さなければ、doc が 3 つ目のノードを持つかで決まる。ひな形は doc を渡さず、followup を選ぶ。
 export const stepForm = (file: string, has: (path: string) => boolean, doc?: unknown, followup?: boolean): unknown => {
@@ -266,21 +285,6 @@ export const stepForm = (file: string, has: (path: string) => boolean, doc?: unk
   });
   const fields = follows ? ["system", "prompt", "followup"] : ["system", "prompt"];
   const assembled = Object.fromEntries(fields.map((field) => [field, { type: "string" }]));
-  const runForm = {
-    id: "run",
-    depends_on: ["assemble"],
-    context: "fresh", // AI のノードは、前のノードの会話を引き継がずに始める（方式設計書の「決めたこと」）
-    model: alias,
-    allowed_tools: strings,
-    // 出力の種類の札（Archon の output_type）。書いたステップは、output_format を、置き場の出力の形の正本の、その札の形と同じにする（上の sameOutput）。
-    output_type: optional(string),
-    // スキルとプラグインは、ほかの人の道具に乗るステップだけが書く。
-    skills: optional(strings),
-    plugins: optional(strings),
-    systemPrompt: "$assemble.output.system",
-    prompt: "$assemble.output.prompt\n\n# 入力\n$INPUTS.input\n",
-    output_format: map,
-  };
   return {
     // 名前は、ファイル名と同じにする（決まった値なので、ひな形はファイル名から置く）。step- で始めることは、展開が止める（docs/specs/launch.md の「環境変数、向け直す場所、展開」）。
     name: basename(file, ".yaml"),

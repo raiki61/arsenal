@@ -671,3 +671,23 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 ### v0.19.0 で確かめ直した結果
 
 - 費用の項は、確かめていない（AI を呼ばない子のワークフローで確かめた）。
+
+## 検証 50: ステップの `denied_tools` に書いたパス付きの拒む指定が、Read、Grep、Glob に効くか
+
+Archon の版を上げたら確かめ直す（入れ替えの作業）。
+
+変わる決定: 読むツールだけを渡したステップに `.git` の中を開かせない守りを、`denied_tools: ["Read(//**/.git)"]` で書く事。効かないなら、対象の文書だけを写した場所で読ませるなど、別の形が要る。
+
+目的: Archon の文書（reference/workflow-language.md の「`allowed_tools` and `denied_tools` for Tool Restrictions」）は、ツールの名前を書く形だけを書き、パス付きの形が Claude Code に届くかを書いていない。Claude Code の文書 permissions の「Read and Edit」は、`Read(<パス>)` の拒む指定を Grep と Glob に当てるのは最善の努力だと書く。2026-12-28。
+
+方法（結果を変えうる条件）:
+
+- Archon は v0.19.0、Claude Code は 2.1.358、モデルは claude-sonnet-5-6。起動スクリプトから `--no-worktree` で動かした。
+- `.git` がフォルダのリポジトリと、その git worktree（`.git` がファイルで、元のリポジトリの `.git/worktrees/<名前>` を指す）のそれぞれで、`run` と、その会話を続ける `followup` を持つステップに、決めた呼び出しをそのまま打たせた。拒む指定の無い形、`Read(.git)`、`Read(//**/.git)` を比べた。結果は、会話の記録の、ツールの戻りで見た。
+
+### 結果（実機で確かめた事実）
+
+- **`Read(//**/.git)`** は、フォルダでも worktree でも、`.git` そのもの、その中のファイル、worktree の指す先（作業フォルダの外）への Read、Grep、Glob を、`run` でも `followup` でも断った。リポジトリの根からの Glob の結果からも、`.git` の中のファイルが消えた。
+- **`Read(.git)`** は、フォルダでは同じに効いたが、worktree の指す先は 3 つのツールのどれでも開けた。
+- **拒む指定が無い**と、どれも開けた。リポジトリの根からの Grep だけは、指定が無くても `.git` の中を探さなかった。
+- ふつうの文書、`.github/` の中、`.gitignore` は、どの形でも読めた。
