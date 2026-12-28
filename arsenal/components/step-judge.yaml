@@ -4,7 +4,7 @@
 # 動かなかった目の代わりの値も、同じ例外に入る。何を見ていないかを言う値で、見ていない観点として扱わせる。
 # 判定を出し切った後に、同じ会話へ、根まで束ね直す続きの問いを 1 回出す（followup）。
 # 足した訳: 1 回の頼みでは、まとまりを並べて上の原因まで上がる所が浅かった（issue #70 と、それを閉じる PR の本文）。
-# 外す条件: 1 回の頼みで、同じだけ根まで束ねられるようになったら、followup を外し、roots の欄を 1 回目に埋めさせる。
+# 外す条件: 1 回の頼みで、同じだけ根まで束ねられるようになったら、followup を外し、roots の欄（と、続きの問いで埋める strain、why_many）を 1 回目に埋めさせる。
 name: step-judge
 description: One judging step. Checks the review findings against the change, groups them by root cause, labels each group and orders the ways to fix it. Reads only; changes no file.
 inputs:

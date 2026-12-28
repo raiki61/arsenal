@@ -21,6 +21,7 @@ nodes:
     depends_on: [assemble]
     context: fresh
     model: "@merge"
+    # 入力だけで束ねるので、ツールを渡さない（空の並びは、組み込みのツールが無い。Archon の文書の allowed_tools の項）。
     allowed_tools: []
     systemPrompt: $assemble.output.system
     prompt: |
