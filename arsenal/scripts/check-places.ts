@@ -15,7 +15,7 @@ function fail(why: string): never {
   throw new Error(`check-places: ${why}`);
 }
 // root は、リンクを解いた絶対パスで渡す（外を指すかを、リンクを解いた先のパスと比べるため）。
-export function check<A extends { places: Place[] }>(axes: A[], root: string, diff: string): (Omit<A, "places"> & { places: Checked[] })[] {
+export function locator(root: string, diff: string): <P extends Place>(place: P) => P & Omit<Checked, keyof Place> {
   const added = addedLines(diff);
   const outside = (path: string) => {
     const rel = relative(root, path);
@@ -41,7 +41,11 @@ export function check<A extends { places: Place[] }>(axes: A[], root: string, di
       return unmatched(`the file cannot be read (${(e as NodeJS.ErrnoException).code ?? e})`);
     }
   };
-  return axes.map((a) => ({ ...a, places: a.places.map((p) => ({ ...p, ...look(p) })) }));
+  return (place) => ({ ...place, ...look(place) });
+}
+export function check<A extends { places: Place[] }>(axes: A[], root: string, diff: string): (Omit<A, "places"> & { places: Checked[] })[] {
+  const locate = locator(root, diff);
+  return axes.map((a) => ({ ...a, places: a.places.map(locate) }));
 }
 
 if (import.meta.main) {

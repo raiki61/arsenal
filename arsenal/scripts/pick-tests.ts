@@ -6,7 +6,7 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { changedPaths } from "./change-diff";
-import { check } from "./check-places";
+import { locator } from "./check-places";
 import { writeRunText } from "./run-file";
 import { repoRoot } from "./tree-hash";
 
@@ -21,10 +21,11 @@ type Found = Omit<Test, "id"> & { near: boolean };
 const rank = ({ near, by }: Found) => (near ? 0 : 2) + (by === "added" ? 0 : 1);
 export function pick(files: Listed[], root: string, diff: string): { tests: Test[]; left: Left[] } {
   const touched = [...changedPaths(diff)].filter((path) => statSync(join(root, path), { throwIfNoEntry: false })?.isFile());
+  const locate = locator(root, diff);
   const look = (path: string, { name, line, near }: Listed["tests"][number]): Found | Left => {
     if (!touched.includes(path)) return { path, name, line, why: "not a file the change touches" };
-    const [place] = check([{ places: [{ file: path, quote: line }] }], root, diff).flatMap((c) => c.places);
-    if (place?.state !== "matched") return { path, name, line, why: place?.why ?? "" };
+    const place = locate({ file: path, quote: line });
+    if (place.state !== "matched") return { path, name, line, why: place.why };
     return { path, name, line, lines: place.lines, by: place.by_change.length > 0 ? "added" : "edited", near };
   };
   const seen = new Map(files.flatMap(({ path, tests }) => tests.map((test) => [JSON.stringify([path, test.name, test.line]), look(path, test)] as const)));

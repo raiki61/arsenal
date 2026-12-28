@@ -4,7 +4,7 @@
 // 代わりのテストが、それ自体も消す印なら、証拠に数えない。両方を消すと、どちらも捕まえていた間違いを見逃すため。
 // 照合が言うのは、写した行が在ることだけで、代わりのテストが本当にその間違いを捕まえるかは確かめない。
 import { realpathSync } from "node:fs";
-import { type Checked, check } from "./check-places";
+import { locator } from "./check-places";
 import type { Left, Test } from "./pick-tests";
 import { readRunFile } from "./run-file";
 import { repoRoot } from "./tree-hash";
@@ -26,11 +26,15 @@ function fail(why: string): never {
   throw new Error(`tally-tests: ${why}`);
 }
 export function tally(answers: Answer[], tests: Test[], before: Left[], root: string) {
-  const locate = (places: Place[]) => (check([{ places }], root, "")[0]?.places ?? []).map(({ by_change: _, ...place }) => place as Omit<Checked, "by_change"> & Place);
+  const find = locator(root, "");
+  const locate = (place: Place) => {
+    const { by_change: _, ...found } = find(place); // 差分を渡していないので、いつも空である
+    return found;
+  };
   const of = (id: string) => answers.filter((answer) => answer.id === id);
   const answered = tests.flatMap((test) => {
     const [answer, ...more] = of(test.id);
-    return answer && more.length === 0 ? [{ ...test, ...answer, substitutes: locate(answer.substitutes), break_at: locate([answer.break_at])[0] }] : [];
+    return answer && more.length === 0 ? [{ ...test, ...answer, substitutes: answer.substitutes.map(locate), break_at: locate(answer.break_at) }] : [];
   });
   const removed = answered.filter((t) => t.mark === "remove");
   const problemOf = ({ mark, read, missed, substitutes }: (typeof answered)[number]) => {
