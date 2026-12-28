@@ -596,6 +596,8 @@ test("呼んだワークフローの中の繰り返しの出力は、子の実�
     { t: 4000, text: "c1-2", rounds: [1, 2] },
     { t: 5000, text: "c2-2", rounds: [2, 2] },
   ]);
+  // 会話の列の渡した先の字も、渡った 2 つにだけ付く
+  expect(check.items.filter((it) => player.handedTo(check, it).length > 0)).toEqual(sent);
   // 再生で出る出来事と同じ物なので、札が出る
   const { arrived } = player.seek(player.paced.VT, true);
   expect(sent.every((it) => arrived.some((a) => a.it === it))).toBe(true);
