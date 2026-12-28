@@ -1,5 +1,5 @@
 # 回の直しの後に、対象のリポジトリの検査が通らなければ、検査の出力と変更が検査の失敗を直す段に届き、直した後の合否判定が通れば、守る所の確かめと集計に進んで完了する。
-# 検査のコマンドは、1 回目は通らずに印のファイルを置き、2 回目は印があって通る。直す段の AI の代わりに、このコマンドの印が「直した」ことになる。検査、合否判定、守る所の確かめ、集計は実際に動かす。
+# 検査のコマンドは、1 回目は通らずに印のファイルを置き、2 回目は印があって通る。直す段の AI の代わりに、このコマンドの印が「直した」ことになる。
 guard-before: { state: "unguarded", paths: "weapons", marker: "MARK" }
 collect: { diff_path: /artifacts/collect/change.diff }
 fix__assemble: { system: "stub persona", prompt: "stub assembled prompt" }

@@ -1,5 +1,5 @@
 # パスを指定すると、変更を集める段は動かず（差し替えを置かないので、動くと、試しの作業ツリーにベースブランチが無く失敗する）、後へ渡す変更を決める段が書いた差分が、用事を決める段と初見の読みをまとめる目に届いて完了する。
-# 後へ渡す変更を決める段は、実際に動かす。差分の中身は、スクリプトのテストが確かめる。ほかの差し替えは change の例と同じ。
+# 差分の中身は、スクリプトのテストが確かめる。ほかの差し替えは change の例と同じ。
 errands__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 errands__run:
   { errands: ["stub errand 1", "stub errand 2"], answers: { where: [["stub where 1"], ["stub where 2"]], summary: ["stub summary"], not_written: ["stub not written"], needed: ["stub needed"] } }

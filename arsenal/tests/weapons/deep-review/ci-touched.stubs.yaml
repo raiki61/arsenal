@@ -1,4 +1,4 @@
-# CI の定義を触ったら、見分けが当たらないとしても、確かめ方と届け方の目（delivery）が動き、その出力が、そのまま判定のステップの入力に入る。目の出力の代わりの値を作るスクリプトは、差し替えずに動かす（exec-code）。
+# CI の定義を触ったら、見分けが当たらないとしても、確かめ方と届け方の目（delivery）が動き、その出力が、そのまま判定のステップの入力に入る。
 pick-purpose: { path: "" }
 collect: { diff_path: /artifacts/collect/change.diff }
 tree-before: { state: s }

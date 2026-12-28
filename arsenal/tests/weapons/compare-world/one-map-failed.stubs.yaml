@@ -1,9 +1,7 @@
-# 変更が 2 つの分野に属し、1 つめの分野（行 1 の種類 c1）の地図を作る実行が失敗する（地図を作るワークフロー map の結果の 1 つめに、失敗の印が入る）と、分ける段（mapped）がその分野を外し、
-# 分野ごとの繰り返し（fields）は、地図のある 2 つめの分野から始まって完了する。外さないと、繰り返しの 1 回めが地図の無い分野を選び、この回の分野を決める所（pick-field）が失敗する。
+# 変更が 2 つの分野に属し、1 つめの分野（行 1 の種類 c1）の地図を作る実行が失敗すると、分ける段（mapped）がその分野を外し、分野ごとの繰り返し（fields）は、地図のある 2 つめの分野から始まって完了する。外さないと、繰り返しの 1 回めが地図の無い分野を選び、この回の分野を決める所（pick-field）が失敗する。
 # 地図の無い分野の種類（c1）も、探すと比べるを通る（地図の上の位置の代わりに訳が付く。行の組みのスクリプトのテストが確かめる）。できなかった分野と訳が結果の tally.unmapped に入る事は、スクリプトのテスト（split-maps と tally-world）が確かめる。
 # map は結果を丸ごと差し替えるので、join の動きそのものは確かめない（形は Archon の文書の「Join semantics」に頼る）。繰り返しを止める判定（keep の done）も動かさない（Archon の workflow test は until_bash を動かさない）。
-# ほかの差し替えと実際に動かす物は、compared の例と同じで、分ける段も実際に動かす。
-# 差分は、試しの作業ツリーに在るファイルなら何でもよい（在った場所を照合する段が、実際に開く。差分の頭の行が無いので、変更が足した行は無いと読む）。
+# ほかの差し替えは、compared の例と同じ。
 collect: { diff_path: .archon/workflows/arsenal/archon-plugin.json }
 pick-purpose: { path: /work/purpose.md }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -58,8 +56,6 @@ restated__run:
   }
 leak__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 leak__run: { items: [{ n: 1, presupposes: false, why: "" }, { n: 2, presupposes: false, why: "" }] }
-# 地図を作るワークフロー（map）は、別の実行なので差し替える。1 つめの分野の位置に失敗の印を、2 つめの分野の位置に作った地図を返させる。
-# 分野ごとの繰り返し（fields）は、AI のノードと、ファイルを読み書きするスクリプトを差し替える。扱う分野と、この回の分野を決める所は実際に動かす。地図の控え（keep）は、compared の例と同じ maps.json を指す。
 map:
   - { archon_failed: true, error: "stub: the map-making run failed", status: failed }
   - { field: "Message delivery between services", path: /work/map.json }

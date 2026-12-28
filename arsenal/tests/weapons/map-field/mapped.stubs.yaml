@@ -1,5 +1,5 @@
 # 分野の 1 文と観点の名前が、見出しを付けて見立てる役と探す役の入力に入り、探す役の候補が、分野と観点と一緒に地図を作る役の入力に入り、地図を組む段、狙って探す段、崩しにかける段を通って、できた地図を分野と組にして返す。
-# 地図を組む段と足す段と当てる段は、網に出て抜き書きを取り直すので差し替える。組み方とページの中身は、スクリプトのテストが確かめる。抜き書きの上限を出す段と、返す物を決める段は実際に動かす。
+# 地図を組む段と足す段と当てる段は、網に出て抜き書きを取り直すので差し替える。組み方とページの中身は、スクリプトのテストが確かめる。
 guess__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 guess__run: { viewpoint: system, items: [{ name: "stub guessed item", row: "stub row", side: opposite }] }
 scout__assemble: { system: "stub persona", prompt: "stub assembled prompt" }

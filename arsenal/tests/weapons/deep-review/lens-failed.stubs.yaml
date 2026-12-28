@@ -1,4 +1,4 @@
-# 動いた判断の種類の目（architecture）が失敗したら、飛ばした目の後に動くノードの規則（none_failed_min_one_success）でも、判定まで進まずに、実行が失敗で止まる。 目の失敗は、AI のノードに差し替えの値を置かないことで起こす（差し替えの無い AI のノードは、試しの中で失敗する）。
+# 動いた判断の種類の目（architecture）が失敗したら、飛ばした目の後に動くノードの規則（none_failed_min_one_success）でも、判定まで進まずに、実行が失敗で止まる。目の失敗は、AI のノードに差し替えの値を置かないことで起こす（差し替えの無い AI のノードは、試しの中で失敗する）。
 pick-purpose: { path: /work/purpose.md }
 collect: { diff_path: /artifacts/collect/change.diff }
 tree-before: { state: s }

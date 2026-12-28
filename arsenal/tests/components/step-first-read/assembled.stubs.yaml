@@ -1,4 +1,4 @@
-# 組み立てのコードを実際に動かし、部品の文が、読む段と、読み終えた後に問う続きの段に届く。見出しの確かめは、このステップにだけ並ぶ流れのファイルで代表させる。AI のノードだけを差し替える。
+# 組み立てた部品の文が、AI の最初のノードと、続きの問いのノード（followup）に届く。確かめる見出しは、どちらも、このステップにだけ並ぶ部品の物にする（ほかのステップと並びを取り違えたら落ちるように）。
 run: { errand: done, route: [{ path: README.md, got: "stub run" }], gaps: [{ kind: unreachable, what: "stub not found" }], closed: { summary: [], errands: [], not_written: [], needed: [] } }
 followup: { errand: done, route: [{ path: README.md, got: "stub followup" }], gaps: [], closed: { summary: ["stub summary"], errands: [], not_written: [], needed: [] } }
 fixture:
