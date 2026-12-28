@@ -1,0 +1,17 @@
+# 変更のパスが書き出すステップに、目的と変更と一覧のパスが見出しを付けて点検するステップに入り、答えを一覧に当てた結果を返して完了する。
+collect: { diff_path: /artifacts/collect/change.diff }
+pick-change: { diff_path: /artifacts/collect/change.diff }
+pick-purpose: { path: /work/purpose.md }
+list__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+list__run: { files: [{ path: a.test.ts, tests: [{ name: one, line: 'test("one")', near: true }] }] }
+pick-tests: { tests_path: /artifacts/pick-tests/tests.json, left_path: /artifacts/pick-tests/left.json }
+audit__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+audit__run: { answers: [] }
+tally: { checked: 0, not_checked: 1, flagged: [], unproven: [], kept: [], left: [{ path: a.test.ts }], unknown: [] }
+fixture:
+  expect: completed
+  inputs: { purpose: /work/purpose.md }
+  reached: [collect, pick-change, pick-purpose, list__assemble, list__run, pick-tests, audit__assemble, audit__run, tally]
+  resolved-text-contains:
+    list__run: "/artifacts/collect/change.diff"
+    audit__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## テストの一覧\n/artifacts/pick-tests/tests.json"

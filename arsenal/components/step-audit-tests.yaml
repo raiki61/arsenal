@@ -1,0 +1,83 @@
+# ステップ「テストを点検する」。
+# コマンドを実行する道具を渡さないので、本体を壊して確かめることはせず、壊す所を返すだけにする。
+name: step-audit-tests
+description: One step that looks at the listed tests one by one and marks each as keep, shrink, remove, move or rewrite, with the evidence. Does not look for missing tests. Reads only.
+inputs:
+  input:
+    {
+      description: "The purpose of the change (the path of a document stating it, or empty when there is none), the change (the path of a file holding it as a unified diff) and the tests to look at (the path of a JSON file with the id, path, name and line of each), each under a heading.",
+    }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/test-auditor]
+      prompt: [core/testing/lowest-layer, core/testing/test-worth, core/testing/removal-evidence, flows/step-audit-tests]
+      input: ""
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@review"
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        answers:
+          type: array
+          description: "One entry for every test in the list, in the order given."
+          items:
+            type: object
+            properties:
+              id: { type: string, description: "The id of the test in the list." }
+              catches:
+                { type: string, pattern: "^[^\\n]*$", description: "The mistake the test catches: what in the code, broken how, turns it red. In one English line; say so when it catches none." }
+              lowest_layer: &layer
+                type: string
+                enum: [static, unit, combined, real-parts, running]
+                description: "static: 静的な検査; unit: 単体; combined: 組み合わせ; real-parts: 本物の相手; running: 実物の起動. For lowest_layer, the lowest layer that can catch the mistake; for current_layer, the layer the test is in now."
+              current_layer: *layer
+              mark: { type: string, enum: [keep, shrink, remove, move, rewrite], description: "keep: 残す; shrink: 縮める; remove: 消す; move: 移す; rewrite: 書き直す." }
+              reason: { type: string, pattern: "^[^\\n]*$", description: "Why this mark, in English on one line. For keep because of missing evidence, what is missing." }
+              substitutes:
+                type: array
+                description: "The tests that catch the same mistake instead. An empty array when there is none or the mark is keep."
+                items:
+                  type: object
+                  properties:
+                    file: { type: string, description: "Path of the file, relative to the repository root." }
+                    quote: { type: string, pattern: "^[^\\n]*$", description: "The one line of the file that holds the name of that test, copied as it is. No line number." }
+                    how: { type: string, pattern: "^[^\\n]*$", description: "Which assertion of that test catches the mistake, in one English line." }
+                  required: [file, quote, how]
+              missed:
+                { type: string, pattern: "^[^\\n]*$", description: "What goes uncaught when the test is removed, shrunk or moved, in one English line; nothing when nothing does. Empty for keep." }
+              read:
+                type: object
+                description: "What was read as evidence, as paths or names, in one English line each. Empty for what was not read."
+                properties:
+                  subject: { type: string, pattern: "^[^\\n]*$", description: "The code the test protects and its entry point (本体)." }
+                  callers: { type: string, pattern: "^[^\\n]*$", description: "Uses of that code outside tests (呼び出し元); none found, with where it was searched, when there is none." }
+                  neighbours: { type: string, pattern: "^[^\\n]*$", description: "Other tests that go through the same code (隣のテスト)." }
+                  origin: { type: string, pattern: "^[^\\n]*$", description: "Where the reason the test exists was read (在る訳), and the reason." }
+                required: [subject, callers, neighbours, origin]
+              break_at:
+                type: object
+                properties:
+                  file: { type: string, description: "Path of the file, relative to the repository root." }
+                  quote: { type: string, pattern: "^[^\\n]*$", description: "One line of the code to break, copied as it is from the file. No line number." }
+                  how: { type: string, pattern: "^[^\\n]*$", description: "How to break it, and which tests should then turn red, in one English line." }
+                required: [file, quote, how]
+            required: [id, catches, lowest_layer, current_layer, mark, reason, substitutes, missed, read, break_at]
+      required: [answers]
