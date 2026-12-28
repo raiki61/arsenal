@@ -3,7 +3,6 @@
 // 形と字は、オーナーが選んだデザイナーの試作のまま（左の欄の印で送り手を分ける: W はワークフロー、AI、番号の丸は sub-agent）。
 // 試作と違うのは、答えの値の見せ方だけ: 試作は欄の名前（problem、path など）で見出しと等幅を決めたが、欄の名前は答えの形の側の知識なので、ここでは値の形で決める（words.ts の looks）。
 // 試作に無い、同じ会話を続ける 2 つ目の AI のノード（ステップの続きの問い。開発ルールの「同じ AI への続きの問いは、ステップの中で、同じ会話に出す」）は、新しい形を作らず、試作の部品で見せる: 代わられた答えは、試作の 2 回答えた AI の灰の答え（replaced）、続けたことは、送った文の頭の行と飛び先の札の字。
-// 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import { isObj } from "../../common/json";
 import { esc } from "../../figure/spans";
@@ -14,11 +13,11 @@ import { type Agent, count, dedent, flat, looks, short, sub, UNKNOWN } from "./w
 
 // 飛び先の一覧の組。この順に並べる
 export const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
-// 飛び先の一覧の札 1 つ。group は組、at は飛び先。cls は札の形: ans は渡した答え（か出力）で組の先頭に置く、old は渡さなかった答え、amb は文に入れた形のある値（実行の入力、既定の値、ほかのステップの出力）、sm はサブエージェントの札。agent は、サブエージェントの札の束ね先
+// at は飛び先。cls は札の形: ans は渡した答え（か出力）で組の先頭に置く、old は渡さなかった答え、amb は文に入れた形のある値（実行の入力、既定の値、ほかのステップの出力）、sm はサブエージェントの札。agent は、サブエージェントの札の束ね先
 export type Jump = { group: (typeof GROUPS)[number]; text: string; at: Element; cls: "" | "ans" | "old" | "amb" | "sm"; agent?: Agent };
 // 出来事 1 件を作った物。kind は、通（msg）、道具の行（tool。続く道具の行は 1 つの表にまとめる）、ほか（other。記録の無い間は、字は時刻で変わるので、空の行を作り、使う側が書く）
 type Drawn = { node: HTMLElement; jumps: Jump[]; kind: "msg" | "tool" | "other" };
-// 作るのに要る、ステップの外の事。to は、この出来事の答えか出力を渡した先のステップ（渡していなければ空）。prev は、同じステップの 1 つ前の出来事
+// to は、この出来事の答えか出力を渡した先のステップ（渡していなければ空）。prev は、同じステップの 1 つ前の出来事
 type Context = { to: string[]; clock: (ms: number) => string; prev?: Item };
 // AI に渡した文は、Archon の記録に残らないので、今の定義に実行の値を入れて組み直した物だと、prompt の頭の行で断る（systemPrompt の頭の行には付けていない）
 const REBUILT = "What the AI received is rebuilt from the workflow and step definitions in this repository, filled with the values from the run's records. Archon does not keep the text as sent.";
@@ -61,7 +60,6 @@ const value = (v: unknown): HTMLElement => {
   if (!isObj(v)) return md(String(v));
   return objectValue(v);
 };
-// 並びの値: 短い値だけなら箇条、ほかは #番号のカード
 const arrayValue = (v: unknown[]) => {
   if (v.length === 0) return make("span", "empty", "none");
   if (v.every((x) => typeof x !== "object" || x === null)) {
@@ -81,7 +79,6 @@ const arrayValue = (v: unknown[]) => {
   });
   return box;
 };
-// 欄のある値: 短い字の欄は札、ほかは名前の付いた塊
 const objectValue = (v: Record<string, unknown>) => {
   const o = make("div", "obj");
   const chips = make("div", "chips");
@@ -97,7 +94,6 @@ const objectValue = (v: Record<string, unknown>) => {
   if (chips.children.length === 0) chips.remove();
   return o;
 };
-// 札にしない欄 1 つ。plain でない字の値は、等幅の塊にする
 const field = (k: string, x: unknown, plain: boolean) => {
   const nested = typeof x === "object";
   const f = make("div", `f${nested ? " nest" : ""}`);
@@ -110,7 +106,6 @@ const paint = (el: HTMLElement, a: { c: string }) => {
   el.style.setProperty("--agent", a.c);
   return el;
 };
-// 番号の丸
 export const disc = (a: { num: string; c: string }) => paint(make("span", "disc", a.num), a);
 // 組み直した文: 定義に書いた字はそのまま、値の記号は、その名前の札の下に中身を出す。空の塊は作らない。値の直前の、見出しだけの字は、その値の塊へ移す。
 // 形のある値（data）の塊だけ、色を変える。refs は、その値の塊（飛び先に足す物）と、その記号。
@@ -140,7 +135,6 @@ const parts = (list: Piece[]) => {
   });
   return { box, refs };
 };
-// 値の記号の塊: 記号の札と、その後ろの字（refNote）、移した見出し（lead）、中身
 const refPart = (p: Extract<Piece, { ref: string }>, lead: string) => {
   const d = make("div", `part${"value" in p ? " data" : ""}`);
   const h = make("div", "ph");
@@ -151,28 +145,24 @@ const refPart = (p: Extract<Piece, { ref: string }>, lead: string) => {
   else if ("text" in p) d.append(md(p.text));
   return d;
 };
-// 記号の札の後ろの字: 記録に値が無いか、記録の側で切れたか、値が何を持つか
 const refNote = (p: Extract<Piece, { ref: string }>) => {
   const cut = p.truncated ? " — cut short in the run's records" : "";
   return "missing" in p ? (cut === "" ? " — no value in the run's records" : `${cut}, before this value`) : `${"value" in p && count(p.value) !== "" ? ` — ${count(p.value)}` : ""}${cut}`;
 };
-// 前のノードの会話を分岐して続けた AI のノードに渡した文の、頭の行に足す字（said）と、飛び先の札に足す字（tag）。記録が続けたと書いていなければ、そう断る
+// said は送った文の頭の行に、tag は飛び先の札に足す字。記録が続けたと書いていなければ、そう断る
 const resumed = (r: Resumes | undefined) => {
   if (r === undefined) return { said: "", tag: "" };
   if (r.origin === "resumed") return { said: ` · continues the conversation of ${r.node}`, tag: " (continued)" };
   return { said: ` · to continue the conversation of ${r.node}; ${r.origin === undefined ? "the run's records do not say it did" : `the run's records say ${r.origin}`}`, tag: " (to continue)" };
 };
-// 道具の行の、呼んだ者を見分ける字。同じ者が続く行は、丸の代わりに縦の線にする
+// 道具の行で、同じ者が続く行は、丸の代わりに縦の線にする
 const caller = (it: Item) => (it.k !== "tool" ? undefined : typeof it.who === "string" ? it.who : it.who.sub);
 
-// 通の出来事（記録の出来事のうち、道具の行とほか〔other〕でない物）
 type Said = Exclude<Item, { k: "tool" | "round" | "iteration" | "until" | "error" | "skipped" | "warning" | "fail" | "wait" }>;
-// 飛び先の札 1 つ
 const jumpTo = (group: Jump["group"], text: string, at: Element, cls: Jump["cls"] = "", agent?: Agent): Jump => ({ group, text, at, cls, ...(agent === undefined ? {} : { agent }) });
 const txt = (cls: string, text: string) => make("span", cls, text);
 const drawn = (node: HTMLElement, ...jumps: Jump[]): Drawn => ({ node, kind: "msg", jumps });
 
-// 出来事 1 件を作る。
 export const render = (n: Step, it: Item, ctx: Context): Drawn => {
   const other = (node: HTMLElement): Drawn => ({ node, kind: "other", jumps: [] });
   switch (it.k) {
@@ -204,7 +194,7 @@ export const render = (n: Step, it: Item, ctx: Context): Drawn => {
       return message(n, it, ctx);
   }
 };
-// 道具の表の 1 行: 呼んだ者の印、道具、引数、時刻。引数がパスなら、フォルダを薄く、ファイル名を濃く
+// 引数がパスなら、フォルダを薄く、ファイル名を濃く
 const toolRow = (n: Step, it: Extract<Item, { k: "tool" }>, ctx: Context) => {
   const row = make("div");
   let who: HTMLElement;
@@ -227,7 +217,6 @@ const toolRow = (n: Step, it: Extract<Item, { k: "tool" }>, ctx: Context) => {
   row.append(who, make("span", "tn", it.name), arg, make("span", "at", `+${ctx.clock(it.t)}`));
   return row;
 };
-// 通の出来事を作る。答えか出力を渡した先（handed）は、答えと出力の頭の行に書く
 const message = (n: Step, it: Said, ctx: Context): Drawn => {
   const when = `+${ctx.clock(it.t)}`;
   const handed = ctx.to.length > 0 ? `→ handed to ${ctx.to.join(", ")}` : "";
@@ -238,7 +227,6 @@ const message = (n: Step, it: Said, ctx: Context): Drawn => {
       return drawn(m, jumpTo("Sent", `systemPrompt${tag}`, m));
     }
     case "prompt": {
-      // 値の塊の札は、prompt の札の後ろに並べる
       const { box, refs } = parts(it.parts);
       const rebuilt = txt("meta", "rebuilt from the definitions");
       rebuilt.title = REBUILT;
@@ -288,7 +276,6 @@ const bubble = (cls: string, from: "W" | "AI" | Agent, title: string, meta: stri
   m.append(av, b);
   return m;
 };
-// スクリプトのステップの出力。頭の行は、ステップの名前と、渡した先
 const output = (n: Step, it: Extract<Item, { k: "out" }>, handed: string, when: string) => {
   const body = "value" in it ? value(it.value) : "missing" in it ? make("span", "empty", "no output in the run's records") : it.text === "" ? value("") : md(`\`\`\`\n${it.text}\n\`\`\``);
   const m = bubble("answer", "W", n.id, `${handed}${"truncated" in it && it.truncated ? " (cut short in the run's records)" : ""}`, body, when, { role: ["ans", "OUTPUT"] });

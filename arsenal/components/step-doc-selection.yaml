@@ -1,7 +1,7 @@
-# ステップ「選びの目」。変更が足した文書と直した文書（散文の文書）が、書き残すべき事（既定から外した訳、やらない事、実物に出ない決め事など）を書き、既定を知る人に当たり前の事を書いていないかを見て、指摘を返す。足した訳と外す条件は、部品 core/docs/selection の末尾にある。
-# 受け持ちと書き方を見る目（step-docs）と慣習の目（step-doc-conventions）と別のステップにするのは、それらの目の部品と流れを変えないため（オーナーの判断、issue #222 と #231）で、互いの出力を見ずに並んで動く（開発ルールの「ステップを分ける理由は 5 つに限る」の 4）。
-# 受け取るのは変更だけで、ほかの目の出力は受け取らない（開発ルールの「見直しのステップには、実物だけを渡す」）。
-# 訳が無いと言う所の根拠には、無いと言える根拠の部品（core/review/absence-claims）を、ほかの目と同じく並べる。
+# ステップ「選びの目」。
+# 受け持ちと書き方を見る目（step-docs）と慣習の目（step-doc-conventions）と別のステップにするのは、それらの目の部品と流れを変えないため（オーナーの判断、issue #222 と #231）。
+# 受け取るのは変更だけで、前の段の AI が書いた物は受け取らない。見方が、その要約に引きずられるため（開発ルールの「見直しのステップには、実物だけを渡す」）。
+# 足した訳と外す条件は、部品 core/docs/selection の末尾にある。
 # 近い知識の部品（core/docs/comments-vs-docs、core/docs/adr-contents）は並べない。前者はコメントと文書のどちらに書くかの分け方、後者は決め事の記録の形を言い、何を書き残すかの選びを言わないため。
 # 照らす決まりの部品（core/review/repository-rules）を並べるのは、訳や決め事をどこに置くかをリポジトリの決まりが決めているとき、その置き場を変更の前の版で見させるため。
 name: step-doc-selection
@@ -25,18 +25,14 @@ nodes:
   - id: run
     depends_on: [assemble]
     context: fresh
-    # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
     model: "@review"
-    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の「実行時の設定」）。
     allowed_tools: [Read, Grep, Glob]
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
 
       # 入力
       $INPUTS.input
-    # 出力の形の正本は、置き場の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
     output_type: lens
     output_format:
       type: object

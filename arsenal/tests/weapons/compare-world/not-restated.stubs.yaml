@@ -1,5 +1,4 @@
 # 言い直しが対象の名前を残したまま回が尽きると、比べに進まず、種類にまとめる所で、行ごとの訳を付けて失敗する。外へ出る検索語に、対象の名前を乗せないため。
-# 言い直しの確かめと、種類へのまとめは実際に動かす。
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-purpose: { path: "" }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }

@@ -12,8 +12,6 @@ import { dirname, join } from "node:path";
 import { ARSENAL, NAME, PLACE, STEP } from "../expand/expand";
 import { blank, stepForm } from "../lint/rules";
 
-// root は、リポジトリの根。作ったファイルの、根からのパスを返す。
-// followup は、続きの問いのノードを置くか。
 export function newStep(root: string, name: string, followup = false): string[] {
   if (!name.startsWith(STEP) || !NAME.test(`${name}.yaml`)) throw new Error(`${name}: ステップの名前は step-<名前>（英小文字、数字、ハイフン）にする`);
   const step = `${ARSENAL}/${PLACE.step}/${name}.yaml`;
@@ -29,7 +27,6 @@ export function newStep(root: string, name: string, followup = false): string[] 
     fixture: { expect: "completed", reached: form.nodes.map((node) => node.id), inputs: Object.fromEntries(Object.keys(form.inputs).map((key) => [key, "stub input"])) },
     "exec-code": true,
   };
-  // 1 行目に埋める所を書き、その下に YAML を置く。
   // Bun は参照の印（& と *）をキーの次の行に書くので、整形（biome）の形に合わせてキーの行へ寄せる。
   const yaml = (body: unknown) => Bun.YAML.stringify(body, null, 2).replace(/:\n\s+([&*]\w+)/g, ": $1");
   const file = (fill: string, rewrite: string, body: unknown) => `# 埋める所: ${fill}。埋めたら、この行を、${rewrite}の 1 行に書き換える。\n${yaml(body)}\n`;

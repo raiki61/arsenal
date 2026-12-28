@@ -1,13 +1,12 @@
 // 流れの図の HTML 版の、ページの中のスクリプト。ブラウザの中で動く。engine/figure/figure.ts が、読む物と一緒に 1 つにまとめて、HTML の script に入れる（別のファイルとしては配らない。HTML は 1 枚で完結させる）。
 // 題名と下の帯は画面に固定で、動くのは図だけ。図を動かす所と、拡大と縮小をする所は、部品（panzoom.ts）に任せ、ここは、このページの値と、下の帯のボタンをつなぐ。
 // 開いたときと、図の入れ物の大きさが変わったときは（見る人が動かしていなければ）、題名の下から下の帯の上までの真ん中に、全体が入る大きさにする（上限は 100%）。カードを押すと文を開く。
-// 入れた日: 2026-12-10
 // 外す条件: 流れの図（figure.ts）を外すとき。
 import { type Fit, fitView, panZoom, READABLE } from "./panzoom";
 
 const FIT: Fit = { most: 1, margin: 0, above: 0.5 }; // 全体が入る値は 100% まで。周りの余白は図（SVG）が持つので空けない
 
-// ページに必ず在る物を取る。無ければ、図を作る側（figure.ts）とずれているので、その名前で止める。
+// 無ければ、図を作る側（figure.ts）とずれているので、その名前で止める。
 const need = <T extends Element>(root: ParentNode, selector: string): T => {
   const found = root.querySelector<T>(selector);
   if (found === null) throw new Error(`流れの図: ${selector} が無い`);
@@ -20,13 +19,12 @@ const rate = need<HTMLElement>(document, '[data-zoom="one"]'); // 今の倍率�
 const zoom = panZoom(stage, svg, (view) => {
   rate.textContent = `${Math.round(view.k * 100)}%`;
 });
-// 題名の下から下の帯の上までに、全体が入る大きさにする。
 const fit = () => {
   const top = need(document, ".top").getBoundingClientRect().bottom;
   const view = fitView({ x: 0, y: top, w: stage.clientWidth, h: need(document, ".zoom").getBoundingClientRect().top - top }, size, FIT);
   if (view !== undefined) zoom.fit(view);
 };
-// 開いたときの形。全体が入る倍率が READABLE より小さいと、カードの字が読めない（幅 900 で 34%）ので、READABLE の倍率で、図の左上を画面の左上に置く（真ん中に寄せると、幅 900 で左の段のカードが半分切れた）。全体は、Fit のボタンで見る
+// 開いたときの形。全体が入る倍率が READABLE より小さいと、カードの字が読めないので、READABLE の倍率で、図の左上を画面の左上に置く（真ん中に寄せると、幅 900 で左の段のカードが半分切れた）。全体は、Fit のボタンで見る
 const opening = () => {
   const top = need(document, ".top").getBoundingClientRect().bottom;
   const room = { x: 0, y: top, w: stage.clientWidth, h: need(document, ".zoom").getBoundingClientRect().top - top };

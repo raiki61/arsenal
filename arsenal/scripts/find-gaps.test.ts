@@ -1,4 +1,3 @@
-// 地図の空いた所を出すスクリプト（find-gaps.ts）のテスト。
 import { expect, test } from "bun:test";
 import { gaps } from "./find-gaps";
 

@@ -1,4 +1,4 @@
-# ステップ「セキュリティの目」。Claude Code に同梱のスキル security-review を呼ぶ。
+# ステップ「セキュリティの目」。
 name: step-security
 description: One lens for security. Calls the bundled security-review skill on the change and returns its findings. Can run commands; does not stop writes.
 inputs:
@@ -20,7 +20,6 @@ nodes:
   - id: run
     depends_on: [assemble]
     context: fresh
-    # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
     model: "@review"
     # security-review は、呼ばれたときに git を打って差分を集めるので、コマンドを実行するツールが要る（検証 22）。
     # Agent は、security-review が誤検知を外す下請けを別の会話で動かすために要る（検証 24）。
@@ -33,7 +32,6 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 出力の形の正本は、置き場の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
     output_type: lens
     output_format:
       type: object

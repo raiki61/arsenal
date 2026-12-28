@@ -1,15 +1,13 @@
 // 実行の再生のページの、再生の状態。画面（DOM）に触らない。
 // いまの時刻、再生中か、見せているステップ、追従しているか、ステップごとの出た出来事と状態を、ここに 1 か所で持つ。画面（view.ts）は、ここを読んで描き、操作（main.ts）は、ここを変えてから描かせる。
-// 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Item, Step } from "../timeline";
 import { delivers, followed, isHandedTo, modeOf, over, PLAY, type Played, pace } from "./state";
 import { summary } from "./words";
 
-// 時刻を動かして出た出来事 1 つ。i は、そのステップの出た出来事（seen）の中の位置
+// i は、そのステップの出た出来事（seen）の中の位置
 export type Arrival = { n: Played; it: Item; i: number };
 
-// 動いても待ってもいない（済んだ、失敗した、飛ばされた）
 const ended = (n: Played) => over(n) || n.mode === "skip";
 
 export class Player {
@@ -36,15 +34,12 @@ export class Player {
     this.paced = pace(steps, total);
     this.to = new Map(this.steps.map((n) => [n, delivers(n) ? this.steps.filter((x) => x.deps.includes(n.id)) : []]));
   }
-  // id のステップ。無ければ null
   find(id: string | null) {
     return id === null ? null : (this.byId.get(id) ?? null);
   }
-  // n の答えか出力を受け取るステップ
   receivers(n: Played) {
     return this.to.get(n) ?? [];
   }
-  // n の出来事 it を渡した先のステップ（渡っていない物は空）
   handedTo(n: Played, it: Item) {
     return this.receivers(n).filter((to) => isHandedTo(n, to.id, it));
   }
@@ -74,7 +69,7 @@ export class Player {
     }
     return { back, arrived };
   }
-  // いまの時刻で、ステップごとの状態を決め、追っているなら、見せるステップを決める。now は実時間。
+  // now は実時間。
   // 追って見ているステップが再生の中で済んだら、答えを PLAY.holdMs だけ見せてから移る
   update(now: number) {
     for (const n of this.steps) n.mode = modeOf(n, this.T);
@@ -83,19 +78,18 @@ export class Player {
     if (!this.follow || this.paused || now < this.holdUntil) return;
     this.shown = followed(this.steps, shown) ?? shown;
   }
-  // 読み手がステップを選ぶ。追うのを止める
   pick(n: Played) {
     this.setFollow(false);
     this.shown = n;
   }
-  // 追うかを替える。読み手が Follow を入れたときは、見ているステップが済んでいても、答えを見せて止まらずに移る
+  // 読み手が Follow を入れたときは、見ているステップが済んでいても、答えを見せて止まらずに移る
   setFollow(on: boolean) {
     this.follow = on;
     this.paused = false;
     const { shown } = this;
     if (on && shown !== null && ended(shown)) this.settle(shown, 0);
   }
-  // 見ているステップが済んだのを見届け、答えを until（実時間）まで見せる
+  // until は実時間
   private settle(n: Played, until: number) {
     n.settled = true;
     this.holdUntil = until;

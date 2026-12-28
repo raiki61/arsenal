@@ -1,6 +1,5 @@
 # 変更の 2 つの分野のどちらも、地図を作る実行が失敗すると、分ける段（mapped）が失敗し、実行が失敗する。地図の無いまま比べを返さない。
-# fail-node が確かめるのは、失敗したのが分ける段である事だけで、訳の文（分野ごとの訳を並べる）は、スクリプトのテスト（split-maps）が確かめる。
-# ほかの差し替えと実際に動かす物は、compared の例と同じで、分ける段も実際に動かす。
+# fail-node が確かめるのは、失敗したのが分ける段である事だけで、訳の文は、スクリプトのテスト（split-maps）が確かめる。ほかの差し替えは、compared の例と同じ。
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-purpose: { path: /work/purpose.md }
 outline__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -55,7 +54,7 @@ restated__run:
   }
 leak__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 leak__run: { items: [{ n: 1, presupposes: false, why: "" }, { n: 2, presupposes: false, why: "" }] }
-# 地図を作るワークフロー（map）は、別の実行なので差し替え、2 つの分野の位置のどちらにも失敗の印を返させる。分ける段の後の段（分野ごとの繰り返しと、比べから後）には届かないので、差し替えを置かない。
+# 分ける段の後の段（分野ごとの繰り返しと、比べから後）には届かないので、差し替えを置かない。
 # 探す段は、分ける段を待たずに動くので、差し替えを置く。
 map:
   - { archon_failed: true, error: "stub: the first map-making run failed", status: failed }

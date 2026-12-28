@@ -1,4 +1,3 @@
-// 前の実行が返した地図の束から、地図のある分野の文と、地図のファイルのパスを返すスクリプト（known-fields.ts）のテスト。
 import { expect, test } from "bun:test";
 import { known } from "./known-fields";
 

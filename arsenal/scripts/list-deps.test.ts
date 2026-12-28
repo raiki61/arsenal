@@ -1,4 +1,3 @@
-// 依存を並べるスクリプト（list-deps.ts）のテスト。使い捨てのリポジトリに、マニフェストを置いて動かす。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

@@ -1,4 +1,3 @@
-// 目の出力を、動かなかった目にも値のある形で返すスクリプト（note-skipped.ts）のテスト。テストはスクリプトの隣に置く（方式設計書の「置き場と依存の向き」）。
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 

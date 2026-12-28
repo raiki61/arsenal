@@ -1,13 +1,11 @@
-// 会話の入口のスキル（skills/<名前>/SKILL.md）を、ワークフローの定義から作る。ワークフロー 1 本に、同じ名前のスキルを 1 つ作る。
+// 会話の入口のスキル（skills/<名前>/SKILL.md）を、ワークフローの定義と共通の手順（skills/run-workflow/SKILL.md）から作る。個別のワークフローの名前も中身も、ここは知らない。
 // 定義の tags に called-only を持つワークフロー（ほかのワークフローが呼ぶ部品で、会話から単独では選ばせない物）には作らない。tags は、Archon が意味を付けない札の欄である（Archon の文書 reference/workflow-language.md の tags）。
 //   札は、呼ばれる側の定義が自分で書き、名前を並べた表は持たない。呼ばれるかどうかでは決めない。ほかのワークフローの段は写さずに呼ぶので、呼ばれるワークフローにも、単独で使う物がある（方式設計書の「ほかのワークフローを呼ぶ」）。
 //   足した訳: 地図を作るワークフローを、ほかのワークフローの部品として分けたとき、地図だけを使う事が無いので、入口を作らないとオーナーが決めた（issue #193）。呼ばれるかで決めていたのを、単独でも使う初見の読みのワークフローを呼ぶようにしたとき（issue #222）、札で決める形に替えた。入れた日: 2026-12-15。外す条件: 入口の無いワークフローが無くなったとき。
-// 中身は、ワークフローの定義の description（Archon の文書 reference/workflow-language.md: 会話の AI がワークフローを選ぶときに読む欄）と、
-// 共通の手順（skills/run-workflow/SKILL.md）の本文をつないだ物である。ここが持つのは、頭の数行の書き方だけで、個別のワークフローの名前も中身も知らない。
-// スキルの説明（いつも会話に載る）は、description の最初の段落（何をするかと、いつ使うか）から作り、description の全文は本文（呼ばれたときに載る）に入れる。
+// スキルの説明（いつも会話に載る）には、description の最初の段落だけを使い、全文は本文（呼ばれたときに載る）に入れる。
 // 手順の本文をスキルの中に入れる訳と、選ばなかった案は、方式設計書の「会話からの入口（プラグインとスキル）」 にある。
-// 使い方: bun run --cwd dev fix が書き、ワークフローの無いスキルを消す。bun run --cwd dev check は --check を付けて呼び、作った物と入れた物を比べ、違えば失敗する（流れの図の作り方と同じ口）。
-// 作った物を git に入れるのは、プラグインで入れた人の手元には作る道具（dev/）が無いため。作った物の印は、頭書きのコメントと .gitattributes。
+// 使い方: bun run --cwd dev fix が書き、ワークフローの無いスキルを、フォルダごと消す（手で書いたスキルも消える。残すのは共通の手順だけ）。bun run --cwd dev check は --check を付けて呼び、作った物と入れた物を比べる。
+// 作った物を git に入れるのは、プラグインで入れた人の手元には作る道具（dev/）が無いため。
 // 足した訳: 入口のスキルを人が手で書くと、説明がワークフローの定義とスキルの 2 か所になり、ワークフローを足す・消す・名前を替えるたびに、人が合わせることになった（PR #81 のオーナーの指摘）。
 // 入れた日: 2026-12-10
 // 外す条件: 会話の入口をワークフローごとのスキルにしなくなったとき。
@@ -19,15 +17,14 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { ARSENAL, NAME, PLACE } from "../expand/expand";
 
-const WORKFLOWS = `${ARSENAL}/${PLACE.workflow}`; // ワークフローの定義の置き場の、根からのパス
+const WORKFLOWS = `${ARSENAL}/${PLACE.workflow}`;
 
-const SKILLS = "skills"; // 入口のスキルの置き場
-const LIMIT = 1024; // スキルの説明の上限の字数（頭のコメントの entry-description-fits）
+const SKILLS = "skills";
+const LIMIT = 1024; // 頭のコメントの entry-description-fits
 const SOURCE = "run-workflow"; // 共通の手順。作る元で、作る物ではない
 const CALLED_ONLY = "called-only"; // 入口を作らない札（頭のコメント）
 const skillFile = (name: string) => `${SKILLS}/${name}/SKILL.md`;
 
-// 共通の手順の本文。頭書きと、頭の見出しを除いた所から。
 function procedure(root: string): string {
   const text = readFileSync(join(root, skillFile(SOURCE)), "utf8");
   const body = text.replace(/^---\n[\s\S]*?\n---\n/, "");
@@ -35,18 +32,16 @@ function procedure(root: string): string {
   return body.replace(/^\s*# .*\n+/, "");
 }
 
-// description を段落に分け、段落ごとに空白をまとめた物。段落は、読んだ後の字の改行で区切る（定義の >- では、空行が改行になり、ほかの行の替わり目は空白になる）。
-// 最初の段落が、何をするかと、いつ使うか（頼み方の例）である。
+// 段落は、読んだ後の字の改行で区切る（定義の >- では、空行が改行になり、ほかの行の替わり目は空白になる）。
 const paragraphs = (description: string) =>
   description
     .trim()
     .split(/\n+/)
     .map((part) => part.replace(/\s+/g, " ").trim());
 
-// 入口のスキル 1 つの字。name はワークフローの名前、file は定義のファイル、description はその定義の description。
 function entry(name: string, file: string, description: string, body: string): string {
   const parts = paragraphs(description);
-  const when = `arsenal のワークフロー ${name}。${parts[0]}`; // 説明は最初の段落だけ。細かい事（起動のオプション、返す物、失敗する条件）は、本文に入れる全文で読ませる
+  const when = `arsenal のワークフロー ${name}。${parts[0]}`;
   const length = [...when].length;
   if (length > LIMIT)
     throw new Error(
@@ -75,7 +70,6 @@ function entry(name: string, file: string, description: string, body: string): s
   ].join("\n");
 }
 
-// 作る物の全部（根からのパスと字）。
 function entries(root: string): Map<string, string> {
   const body = procedure(root);
   const want = new Map<string, string>();
@@ -87,15 +81,14 @@ function entries(root: string): Map<string, string> {
       return [{ name, file, doc: Bun.YAML.parse(readFileSync(join(root, WORKFLOWS, file), "utf8")) as { description?: unknown; tags?: unknown } }];
     });
   for (const { name, file, doc } of docs) {
-    if (Array.isArray(doc?.tags) && doc.tags.includes(CALLED_ONLY)) continue; // 呼ばれる部品だけのワークフロー（頭のコメント）
+    if (Array.isArray(doc?.tags) && doc.tags.includes(CALLED_ONLY)) continue;
     if (typeof doc?.description !== "string" || doc.description.trim() === "") throw new Error(`${WORKFLOWS}/${file}: description が無い（入口のスキルの説明に使う）`);
     want.set(skillFile(name), entry(name, file, doc.description, body));
   }
   return want;
 }
 
-// check なら書かずに、入れた物と違うスキルの根からのパスを返す（無い、古い、ワークフローの無いスキル）。
-// そうでなければ、書いて、ワークフローの無いスキルを消し、書いたファイルの根からのパスを返す。共通の手順と、置き場のほかのファイルには触らない。
+// check なら書かずに、入れた物と違うスキル（無い、古い、ワークフローの無いスキル）のパスを返す。
 export function entrySkills(root: string, check: boolean): string[] {
   const want = entries(root);
   const have = existsSync(join(root, SKILLS))

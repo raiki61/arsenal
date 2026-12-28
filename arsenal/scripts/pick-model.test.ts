@@ -1,4 +1,3 @@
-// できた世界のモデルを、分野と組にして返すスクリプト（pick-model.ts）のテスト。
 import { expect, test } from "bun:test";
 import { model } from "./pick-model";
 

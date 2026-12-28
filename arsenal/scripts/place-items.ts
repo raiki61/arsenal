@@ -1,15 +1,10 @@
-// 分野の地図（1 つの観点で切った断面）を組む。地図を作る役が返した物（INPUTS_DRAWN の viewpoint、scope、rows、items）の抜き書きを、同じ URL から取り直して照合し、
-// 抜き書きが 1 つも残らなかった項目と、無い行を指す項目を外し、両端の項目が残り、抜き書きが 1 つ以上残ったつながり（links）だけを残し、残った項目ごとに、残った抜き書きの出どころの種類（kind）から、誰が作っているかの区分（column）を決める。
-// 頭に、分野の 1 文（INPUTS_FIELD）、観点の名前（INPUTS_VIEWPOINT）、組んだ日（made。UTC の日付）を付ける。役が使った観点の名前が渡した名前と違えば、組まずに失敗する。
-// 残った抜き書きごとに、その URL が、検索で見つけた候補（INPUTS_CANDIDATES の candidates）にあるか（searched）を付け、候補の数と、検索で見つけた出どころの残った数を返す。
-//   同じ URL かは、# より後と末尾の / を外し、host を小文字にして比べる。候補が 1 つも無いか、検索で見つけた出どころが 1 つも残らなければ、組まずに失敗する（地図がモデルの知っている物に閉じたと見る。オーナーの判断、issue #168）。
-//   検索での発見を役の手順の文で頼まず、ここで数えて求める訳: モデルの知識は学んだ時期より古く、検索での発見はモデルを替えても要る（方式設計書の「設計の考え方」の 3）。
-// 取り直しと照合は、抜き書きを取り直すスクリプト（recheck-excerpts）の関数をそのまま使う（照合のやり方を 2 つにしない）。項目を、そちらの言う種類（1 つの id と抜き書きの並び）として渡す。
-// 区分の決め方と、項目を残す決め方は、共有の field-items の頭のコメントにある。
-// 返す物（地図は実行の入力につれて育つので、ファイルにも書き、パスを返す。開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」）:
-//   path、field、viewpoint、made、scope、rows、items（残った項目。抜き書きは残った物だけで、searched 付き）、links（残ったつながり。同じ形の抜き書き付き）、dropped（外した項目とつながりと訳）、unchecked（上限を超えて照合しなかった抜き書きの数）、
-//   sources（candidates: 候補の数、searched: 残った抜き書きのうち候補の URL の物の数、remembered: 候補に無い URL の物の数）、
-//   grid（行ごとに、区分ごとの項目の id と名前の並び。行の順は rows のまま）、trail（狙って探して見つからなかった所と、探した語。ここでは空）。
+// 分野の地図（1 つの観点で切った断面）を組む。地図を作る役が返した物（INPUTS_DRAWN）の抜き書きを取り直して照合し、残った物だけで組む。
+// 区分の決め方と、項目を残す決め方は field-items に、取り直しと照合は recheck-excerpts にある（やり方を 2 つにしない）。
+// 残った抜き書きごとに、その URL が、検索で見つけた候補（INPUTS_CANDIDATES）にあるか（searched）を付ける。候補が無いか、検索で見つけた出どころが 1 つも残らなければ、組まずに失敗する（地図がモデルの知っている物に閉じたと見る。オーナーの判断、issue #168）。
+//   検索での発見を役の手順の文で頼まず、ここで数えて求めるのは、モデルの知識が学んだ時期より古く、モデルを替えても要るため（方式設計書の「設計の考え方」の 3）。
+// 返す物（同じ物をファイルにも書き、そのパス path を足す）:
+//   field（分野の 1 文）、viewpoint（観点の名前）、made（組んだ日。UTC）、scope、rows、items（残った項目。column は区分）、links（残ったつながり）、dropped（外した項目とつながりと訳）、unchecked（上限を超えて照合しなかった抜き書きの数）、
+//   sources（candidates: 候補の数、searched: 残った抜き書きのうち候補の URL の物の数、remembered: 候補に無い URL の物の数）、grid（行と区分ごとの項目）、trail（狙って探して見つからなかった所と、探した語。ここでは空）。
 import { countSources, gridOf, type Item, keep, type Link, linkGroup, pruneLinks, type Row, unique, urlKey } from "./field-items";
 import { pageText, recheck, type Status } from "./recheck-excerpts";
 import { writeRunFile } from "./run-file";
@@ -60,6 +55,6 @@ if (import.meta.main) {
     ),
   };
   const path = writeRunFile("place-items", "map.json", map);
-  // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
+  // process.exit を呼ばない（訳は run-file.ts の頭）
   process.stdout.write(JSON.stringify({ path, ...map }));
 }

@@ -1,4 +1,3 @@
-// 検査を動かして結果を返すスクリプト（run-checks.ts）のテスト。通っても通らなくても失敗せず、通ったかと、出力の末尾を書いたファイルを返すことを確かめる。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

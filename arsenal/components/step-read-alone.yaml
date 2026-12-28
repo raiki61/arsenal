@@ -1,6 +1,6 @@
-# ステップ「文だけから外を読み取る」。AI に向けて書かれた文を、ほかに何も持たずに読み、文ごとに、文の外の段や仕組みと、文の読み手に入力がどう届くかが読めるかを、そう読める字と一緒に返す。
-# ツールを渡さない。読み手が文の外（リポジトリ、ほかの文書）を読めると、文に書かれていない事を外から補って読み、文だけから読める事と混ざるため（方式設計書の「設計の考え方」の 3。読ませない事を、頼む文でなく、渡す物で決める）。
-# そのため、文は入力に字のまま入る。ファイルで渡すと、読むツールが要る（開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」の外れ。大きさは、指定した文の数と長さで決まり、指定する人が絞る）。
+# ステップ「文だけから外を読み取る」。
+# ツールを渡さない。読み手が文の外（リポジトリ、ほかの文書）を読めると、文に書かれていない事を外から補って読み、文だけから読める事と混ざるため。
+# そのため、文は入力に字のまま入る。開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」の外れである（ファイルで渡すと、読むツールが要る。大きさは、指定する人が絞る）。
 name: step-read-alone
 description: One step that reads texts written for an AI with nothing else, and returns, for each text, what it lets a reader tell about its outside. No tools.
 inputs:
@@ -22,11 +22,8 @@ nodes:
   - id: run
     depends_on: [assemble]
     context: fresh
-    # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@cold-read"
-    # 入力の文だけで答えるので、ツールを渡さない（訳は、このファイルの頭）。
     allowed_tools: []
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt

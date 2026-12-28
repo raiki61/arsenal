@@ -1,4 +1,3 @@
-// 図を欄の中で動かす部品（panzoom.ts）の、画面に触らない計算のテスト。
 import { expect, test } from "bun:test";
 import { fitView, wheelTo, zoomAt } from "./panzoom";
 
@@ -7,7 +6,6 @@ test("全体が入る値は、図の周りを空けて範囲に収め、横は�
   expect(fitView({ x: 0, y: 0, w: 524, h: 1000 }, { w: 1000, h: 400 }, top)).toEqual({ k: 0.5, ox: 12, oy: 12 });
   expect(fitView({ x: 0, y: 0, w: 2000, h: 2000 }, { w: 100, h: 100 }, top)?.k).toBe(1.4); // 小さい図は、上限より大きくしない
   expect(fitView({ x: 0, y: 0, w: 40, h: 800 }, { w: 100, h: 100 }, top)).toBeUndefined();
-  // 真ん中に置く範囲は、範囲の左上からの位置で返す
   expect(fitView({ x: 0, y: 90, w: 500, h: 600 }, { w: 1000, h: 400 }, { most: 1, margin: 0, above: 0.5 })).toEqual({ k: 0.5, ox: 0, oy: 90 + 200 });
   // 手の縮小の下限より小さくしないと入らない図も、全体を入れる
   expect(fitView({ x: 0, y: 0, w: 100, h: 100 }, { w: 100, h: 5000 }, { most: 1, margin: 0, above: 0.5 })).toEqual({ k: 0.02, ox: 49, oy: 0 });

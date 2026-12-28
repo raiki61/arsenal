@@ -1,4 +1,4 @@
-# ステップ「仕組みを書き出す」。変更が作る仕組みを 1 つずつ、それが補う前提と一緒に書き、変更の目的と手段と、変更の方針と、変更が手を付けていない原因を書き分ける。読むだけで、ファイルは書き換えない。
+# ステップ「仕組みを書き出す」。
 name: step-world-lines
 description: One step that reads a change and names each mechanism it builds with the premise the mechanism compensates for, the purpose of the change apart from its means, the way of thinking it chose, and what the parts behind the trouble need but still do not get. Reads only.
 inputs:
@@ -21,18 +21,14 @@ nodes:
   - id: run
     depends_on: [assemble]
     context: fresh
-    # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@outline"
-    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の「実行時の設定」）。
     allowed_tools: [Read, Grep, Glob]
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
 
       # 入力
       $INPUTS.input
-    # 文の欄は 1 行に縛る（開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」）。
     output_format:
       type: object
       properties:

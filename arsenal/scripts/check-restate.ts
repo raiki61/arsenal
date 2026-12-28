@@ -1,13 +1,8 @@
 // 言い直しの 1 回分（INPUTS_RESTATED）を、機械の照合と、手段の漏れの判定（INPUTS_LEAK）で確かめ、前の回までの結果（INPUTS_PREV。最初の回は空）に重ねて返す。
-// 受け取る物: 変更の仕組みと対象の名前と手段の語（INPUTS_NAMES）、依存の一覧（INPUTS_DEPS）。問題の重い軽いは、下の problems が決める。
-// 問題の無い行は、その回の答えで決まり、後の回では差し替えない（clean）。軽い問題だけの行は、直近の答えを残す（soft）。どの回の後でも、その時点の結果を返す:
-//   accepted は、決まった行と、軽い問題だけの答えがどれかの回にあった行（直近のその答えと、残った問題を unchecked に）。missing は、どの回にも重い問題の無い答えが無かった行。done は、全部の行が決まったとき。
-//   違う回で決まった行どうしで、名指した元の行（arises_from）が accepted の中で合わなくなったら、名指しを 0 にし、その訳を unchecked に足す。
-// rejection は、差し戻した訳の全部（前の回の分を含む）である。変更の仕組みの番号に当たらない答えも、訳にする。
-// 結果の全部（done、round、clean、soft、accepted、missing、rejection）は、実行の入力につれて育つので、ARTIFACTS_DIR/restate/round-<回>.json に書き、パス（path）を返す（訳は run-file.ts）。
-// 出力に残すのは、繰り返しを止めるかを決める done、round、言い直す AI のプロンプトに入れる rejection と fields と、path である。前の回の結果（INPUTS_PREV）も、その path から読む。
-// fields は、決まった行（clean）の分野の文を、重ねずに行の番号の順に並べた物である。後の回で言い直す行の分野を、決まった行と同じ文にさせるために渡す。
-//   足した訳: 回をまたいで決まった行の分野の文が、同じ分野でも言い回しが違い、分野ごとの地図が 7 行で 5 枚になった（issue #193 の実行 4d702e26。3 枚は同じ分野の言い替え）。
+// 問題の無い答えの行は、後の回では差し替えない（clean）。軽い問題だけの行は、直近の答えを残し（soft）、残った問題を unchecked に付けて accepted に入れる。どの回にも重い問題の無い答えが無かった行が missing である。
+// accepted に入れる行が名指した元の行（arises_from）が、accepted に残らないか、残った答えと合わなければ、名指しを 0 にし、その訳を unchecked に足す。1 回目でも、元の行だけが重い問題で落ちれば起きる。
+// 出力に残すのは、繰り返しを止めるかを決める done、round と、言い直す AI のプロンプトに入れる rejection、fields と、結果の全部を書いたファイルのパス（path。訳は run-file.ts）だけにする。
+// fields（決まった行の分野の文）を渡すのは、後の回で言い直す行の分野を、決まった行と同じ文にさせるため。言い回しが違うと、同じ分野の地図が何枚もできた（issue #193）。
 import { identifiers, type MeansWord, meansIn, namesIn } from "./names";
 import { readRunFile, writeRunFile } from "./run-file";
 
@@ -16,7 +11,6 @@ type Problem = { msg: string; soft: boolean };
 type Names = { lines: { n: number; where: string; text: string }[]; own_names: string[]; means_words: MeansWord[] };
 type Dep = { name: string; version: string; ecosystem: string };
 const blank = (s: unknown) => typeof s !== "string" || s.trim() === "";
-// fields: 1 行の答えの欄を見る。
 function fields(c: Restated, own: string[], names: Names, deps: Dep[], add: (n: number, msg: string, soft?: boolean) => void) {
   if (c.queries.length < 1 || c.queries.length > 3) add(c.n, "queries must be 1 to 3 strings");
   for (const [key, text] of [["problem", c.problem], ["activity", c.activity], ["field", c.field], ...c.queries.map((q) => ["queries", q])] as [string, string][]) {
@@ -34,8 +28,8 @@ function fields(c: Restated, own: string[], names: Names, deps: Dep[], add: (n: 
   const stray = c.deps.filter((d) => !deps.some((dep) => dep.name.toLowerCase() === d.toLowerCase()));
   if (stray.length) add(c.n, `deps ${JSON.stringify(stray)} are not in the dependency list`);
 }
-// problems: 言い直した行の、機械で見つかる問題を、行の番号ごとに返す。
-// 重い問題（soft: false）は行を差し戻し、どの回の答えにも残れば行を落とす: 対象の名前（検索語は外のサービスに出るので、対象の名前は出さない）、識別子の形の手段の語、欠けた欄、合わない番号、一覧に無い依存。軽い問題（soft: true）だけの答えは、決まらなくても、印を付けて比べに進める: 漢字かカタカナの手段の語（問題そのものの語であることが多い。移す元で、4 本の変更で落ちた 19 行のうち 13 行がこれで落ちた）。
+// 重い問題（soft: false）は行を差し戻し、どの回の答えにも残れば行を落とす。対象の名前を重くするのは、検索語が外のサービスに出るため。
+// 軽い問題（soft: true）だけの答えは、印を付けて比べに進める。漢字かカタカナの手段の語は、問題そのものの語であることが多く、重くしたときは、落ちた行の多くがこれで落ちた。
 function problems(classes: Restated[], names: Names, deps: Dep[]) {
   const count = names.lines.length;
   const byN = new Map<number, Problem[]>();
@@ -53,9 +47,7 @@ function problems(classes: Restated[], names: Names, deps: Dep[]) {
   origins(rows, count, add);
   return { byN, rows, stray };
 }
-// origins: 言い直した行が、問題の生まれる元に名指した行（arises_from）を確かめる。
-// 名指せるのは、自分の手段を持つ別の行で、名指し返していない行だけである。名指しの無い行は 0 にする。
-// misfit: 名指しが、rows の中の元の行の答えに合わない訳（合えば空）。同じ回の答えにも、回をまたいで決まった行にも使う。
+// 返すのは、名指し（arises_from）が rows の中の元の行の答えに合わない訳。同じ回の答えにも、回をまたいで決まった行にも使う。
 function misfit(c: Restated, rows: Map<number, Restated>): string {
   const origin = rows.get(c.arises_from);
   if (origin === undefined) return `arises_from names line ${c.arises_from}, which has no entry`;
@@ -109,7 +101,7 @@ const accepted = names.lines.flatMap(({ n, where }) => {
 const missing = names.lines.filter(({ n }) => !settled.has(n)).map(({ n }) => ({ n, why: `restate gave up after round ${round}: ${msgs(n).join(" / ")}` }));
 const now = [...stray, ...names.lines.filter(({ n }) => !clean[n]).flatMap(({ n }) => msgs(n))];
 const rejection = [...prev.rejection, ...now.map((m) => `round ${round}: ${m}`)];
-// process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
+// process.exit を呼ばない（訳は run-file.ts の頭）
 const done = names.lines.every(({ n }) => clean[n]);
 const path = writeRunFile("restate", `round-${round}.json`, { done, round, clean, soft, accepted, missing, rejection });
 const settledFields = [...new Set(names.lines.flatMap(({ n }) => (clean[n] ? [clean[n].field] : [])))];

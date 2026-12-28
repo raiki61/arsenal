@@ -1,14 +1,12 @@
 # モデルと effort の別名。ステップの model: には別名だけを書き、値はここで替える（方式設計書の「モデルと effort」）。
 # このファイルには aliases: だけを書く。展開が、後ろに仕組みの設定をつなげて、Archon に渡す 1 つの設定を作る。同じキーは後ろが丸ごと勝つので、ほかのキーは書いても効かない（起動スクリプトの仕様の「環境変数、向け直す場所、展開」）。
 #
-# 値の決め方（どの別名にも共通）。後ろで誤りが止まらない役は上位のモデル（opus）の effort medium に、止まる役は下位のモデル（sonnet）の effort high にした。下の訳は、opus が Opus 5.5 を、sonnet が Sonnet 5.5 を指す版で調べた。
-# - モデル: 役の誤りを後ろの段が止めるなら下位のモデル（sonnet）の effort high、止めないなら上位のモデル、と分ける。役ごとの止める段の有無は、各別名の上に書いた。
-# - effort: Opus 5.5 は medium を既定にし、前のモデルの段を持ち越さず medium から始めるよう書かれている（Claude Code の文書「Model configuration」: "When you move from Opus 5 to Opus 5.5, start at medium rather than carrying over the level you used on Opus 5."）。
-#   Opus 5.5 の medium は、コーディングと知識の仕事の評価で Opus 5 の high と同じか上回り、前のモデルの effort のままだと、回が長く、出力のトークンが増える（Claude API の文書の、Opus 5.5 の「What's new」と移行の手引き: "Claude Opus 5.5 at medium matches or exceeds Claude Opus 5 at high on coding and knowledge-work evaluations"、"If you keep the effort value you set for Claude Opus 5, expect longer turns and more output tokens."）。
-# - 費用か時間で困ったら、モデルを替える前に effort を動かす。手を抜いて誤った（ファイルを読み飛ばした、確かめを飛ばした）なら effort を、文脈が揃っていても誤ったならモデルを上げる（claude.com のブログの、Claude Code のモデルと effort の選び方の記事: "If Claude got it wrong by skipping a file, not running the tests, or bailing on a refactor partway through, pick a higher effort level."）。
+# 値の決め方（どの別名にも共通）。役の誤りを後ろの段が止めないなら上位のモデル（opus）の effort medium、止めるなら下位のモデル（sonnet）の effort high にした。役ごとの止める段の有無は、各別名の上に書いた。訳は、opus が Opus 5.5 を、sonnet が Sonnet 5.5 を指す版で調べた。
+# - effort を medium から始める訳: Opus 5.5 は medium を既定にし、前のモデルの段を持ち越さず medium から始めるよう書かれている（Claude Code の文書「Model configuration」）。前のモデルの effort のままだと、回が長く、出力のトークンが増える（Claude API の文書の、Opus 5.5 の「What's new」と移行の手引き）。
+# - 費用か時間で困ったら、モデルを替える前に effort を動かす。手を抜いて誤った（ファイルを読み飛ばした、確かめを飛ばした）なら effort を、文脈が揃っていても誤ったならモデルを上げる（claude.com のブログの、Claude Code のモデルと effort の選び方の記事）。
 aliases:
   # 変更を読んで指摘を集める役（変更を受け取り、指摘を返す）。後ろに判定の役（@judge）を置くと誤った指摘は落ちるが、見落としは後ろのどの段も拾わず、判定の役を置かずに指摘をそのまま返す使い方もある。そのため上位のモデルにする。
-  # コードレビューで Opus 5.5 は Sonnet 5.5 より難しい既知の欠陥を多く、高い精度で見つけた（CodeRabbit のブログ「Claude Sonnet 5.5 for code review」、13 件で 8〜10 件対 6 件。測ったのはレビューの製品を売る会社）。
+  # コードレビューで Opus 5.5 は Sonnet 5.5 より難しい既知の欠陥を多く、高い精度で見つけた（CodeRabbit のブログ「Claude Sonnet 5.5 for code review」。測ったのはレビューの製品を売る会社）。
   "@review": { provider: claude, model: opus, effort: medium }
   # レビューの指摘を確かめて、原因ごとにまとめる判定の役（変更と指摘を受け取り、根本の原因ごとのまとまりを返す）。素材を集める役（@review）とは別の役なので分ける（方式設計書の「モデルと effort」）。
   # 判定の誤り（正しい指摘を落とす、原因を取り違える）は、後ろの段が無く、そのまま使う人に渡るので、上位のモデルにする。
@@ -18,7 +16,7 @@ aliases:
   "@sort": { provider: claude, model: opus, effort: medium }
   # 変更を直す役（変更と、直す物〔簡素化の指摘か、通らなかった検査の出力〕を受け取り、作業ツリーを書き換え、直した所を返す）。
   # 直しの誤りは後ろで止まる。直した後に対象のリポジトリの検査が走って、通らなければ止まり、直しは commit せずに作業ツリーに残して人が見る。そのため下位のモデルを effort high で使う。
-  # Sonnet 5.5 は low の effort では、頼まれない限り確かめずに済んだと言うことがある（Anthropic の手引きを引いた CodeRabbit のブログ: "at low effort it can report a code change as done without running a check unless the prompt asks for one"）。そのため effort は下げない。
+  # Sonnet 5.5 は low の effort では、頼まれない限り確かめずに済んだと言うことがある（Anthropic の手引きを引いた CodeRabbit のブログ）。そのため effort は下げない。
   # 検査を通るが直しの質が足りないなら、モデルを上げる。
   "@fix": { provider: claude, model: sonnet, effort: high }
   # 画面を読む役（画面の画像と見る物を受け取り、1 つの観点の指摘か、動かして確かめる場面を返す）。後ろの束ねる役（@merge）は当否を決めないので、誤りを止める段が無い。そのため上位のモデルにする。
@@ -39,10 +37,10 @@ aliases:
   # 変更の手段と、世の中のやり方を、同じ仕事かを決めてから層ごとに比べる役（変更の仕組み、問題の種類、手段、世の中のやり方を受け取り、組ごとの判定と選ばない訳の問いを返す）。
   "@compare": { provider: claude, model: opus, effort: high }
   # 違いを世の中の側の軸で束ね、変更の方針と、変更が手を付けていない原因と、リポジトリにすでに在る物に照らして、欠けている軸と省いてよい軸に分ける役（変更の方針、原因、変更、違いを受け取り、リポジトリを探して、軸ごとの決めと、在った場所を返す）。
-  # 後ろのスクリプトは、どの違いもちょうど 1 つの軸に入ったかと、形と、在った場所の写しだけを見て、決めの誤り（要る欠けを省いてよいとする）は止めない。そのため上位のモデルにし、effort は共通の決め方どおり medium から始める。
+  # 後ろのスクリプトは、どの違いもちょうど 1 つの軸に入ったかと、形と、在った場所の写しだけを見て、決めの誤り（要る欠けを省いてよいとする）は止めない。そのため上位のモデルにする。
   "@weigh": { provider: claude, model: opus, effort: medium }
   # 分野を観点で切った断面の項目を、web のページから見つけ、抜き書きごとの出どころの種類を返す役（分野、観点、候補か空いた所を受け取り、項目と抜き書きを返す）。
-  # 後ろのスクリプトは、抜き書きが字のまま在るかだけを確かめ、出どころの種類の付け違い（区分を決める元）と、項目の見落としは止めない。そのため上位のモデルにし、effort は共通の決め方どおり medium から始める。
+  # 後ろのスクリプトは、抜き書きが字のまま在るかだけを確かめ、出どころの種類の付け違い（区分を決める元）と、項目の見落としは止めない。そのため上位のモデルにする。
   "@map": { provider: claude, model: opus, effort: medium }
   # 分野の 1 文と観点から、地図の出どころの候補を web の検索だけで探す役（分野と観点を受け取り、候補の URL と、見つけた検索の語を返す）。
   # 候補の誤りは、後ろの地図を作る役が読んで捨て、取り直しのスクリプトが字で確かめるので、下位のモデルを effort high で使う。見落としは後ろで拾われないので、候補の幅で困ったら上げる。
@@ -54,10 +52,10 @@ aliases:
   # 対応の付け違いは、後ろのスクリプトが id の当否しか見ず、差の種類を誤らせる。そのため上位のモデルにする。
   "@match": { provider: claude, model: opus, effort: medium }
   # AI に向けて書かれた文を、ほかに何も持たずに読み、文の外について読み取れる事を返す役（文を受け取り、文ごとの読み取りを返す）。
-  # 読み落としは、後ろのどの段も拾わず、外を知る文がそのまま残る。そのため上位のモデルにし、effort は共通の決め方どおり medium から始める。
+  # 読み落としは、後ろのどの段も拾わず、外を知る文がそのまま残る。そのため上位のモデルにする。
   "@cold-read": { provider: claude, model: opus, effort: medium }
   # 文から読み取れた事を、対象のリポジトリの決まりに照らし、反する物を挙げる役（読み取りを受け取り、目の形の指摘を返す）。
-  # 誤り（反する物を通す）は、後ろのどの段も止めない。そのため上位のモデルにし、effort は共通の決め方どおり medium から始める。
+  # 誤り（反する物を通す）は、後ろのどの段も止めない。そのため上位のモデルにする。
   "@judge-readings": { provider: claude, model: opus, effort: medium }
   # 出どころを見ずに、分野の断面の項目を見立てる役（分野と観点を受け取り、項目の見立てを返す）。
   # 見立ては根拠にせず、探す種と比べる相手にだけ使い、誤りは後ろの探す段と取り直しで落ちる。そのため下位のモデルを effort high で使う。見立ての幅で困ったら上げる。

@@ -1,4 +1,3 @@
-// その回に直した中心の実のある指摘を数えるスクリプト（count-core.ts）のテスト。
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 

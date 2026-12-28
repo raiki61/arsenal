@@ -63,7 +63,7 @@
   --measure: 720px; /* 会話の文の、1 行の長さの上限 */
   --turn: 840px; /* 会話の 1 通の幅の上限 */
   --text-sent: 13.5px;
-  --card-shadow: 0 1px 3px rgba(var(--strong-rgb), 0.08), 0 0 0 1px rgba(var(--strong-rgb), 0.05); /* カードの影 */
+  --card-shadow: 0 1px 3px rgba(var(--strong-rgb), 0.08), 0 0 0 1px rgba(var(--strong-rgb), 0.05);
 }
 
 /* 状態の色。状態の class（.run 実行中、.done 済み、.fail 失敗）を重ねた部品（一覧の行、図の縁と右上の札、名前の札）は、ここの値を引く。
@@ -189,7 +189,6 @@ header b {
   min-height: 0;
 }
 
-/* ステップの一覧 */
 #roster {
   padding: 6px 8px;
   overflow: auto;
@@ -287,7 +286,7 @@ header b {
   }
 }
 
-/* 押すボタン。on は入っている、paused は Follow を止めている間 */
+/* on は入っている、paused は Follow を止めている間 */
 button.b {
   padding: 5px 10px;
   border: 1px solid var(--line);
@@ -830,7 +829,7 @@ button.b:disabled {
 .av.sav {
   border-radius: 50%;
   font-size: var(--text-note);
-  background: var(--agent); /* 返事をしたサブエージェントの色。ページの中のスクリプトが印に置く */
+  background: var(--agent); /* ページの中のスクリプトが印に置く */
 }
 /* 頭の行と本文。カード（AI、サブエージェント、答えの通）の形は、下の「カード」で足す */
 .bub {
@@ -985,7 +984,6 @@ button.b:disabled {
   background: var(--amber-100);
 }
 
-/* 下の帯: 操作、時間の線、時計 */
 footer {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1341,7 +1339,6 @@ footer {
 .dots .ntag.bare b {
   display: none;
 }
-/* 向きの class は、名前を置いた札に付く */
 .dots .ntag.side b {
   left: 14px;
   top: 50%;

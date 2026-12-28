@@ -8,7 +8,6 @@
 //   点だけのときも、箱ごとの名前を、ほかの点と名前にかからない向きに出す（aside）。置けない名前は出さず、選んだ箱の名前は先に置く。
 // - 出力は、図の線の上を、渡す先の箱へ札（.chip）が渡る。縮めたとき（far）は、札を字の無い横長の粒にする（受け手の多いステップで、札が重なって欄の外で切れたため。issue #101）。
 // 図をつかんで動かす所と、拡大と縮小をする所は、流れの図の部品（engine/figure/panzoom.ts）に任せる。見え方の計算は zoom.ts にある。ここは、見え方が変わるたびに、図の上に重ねた物を置き直す。札の字の大きさは置いた後にしか分からないので、重なりとはみ出しは、置いてから測る（crowded と aside の 2 か所）。
-// 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import { panZoom, type Size, type View } from "../../figure/panzoom";
 import { type Edge, type Outline, outlineOf, type Stage, stageSvg, viewBox } from "../../figure/stage";
@@ -16,13 +15,13 @@ import { make } from "./dom";
 import { lineOf, type Mode, PLAY, type Played } from "./state";
 import { FAR, FIT, inSight, PILL, pillPlace, readView, reveal, tagPlace, wholeView } from "./zoom";
 
-// 箱 1 つに当てる状態。sel は見せているステップ、hot はマウスが乗ったステップ（一覧の行か、名前の札）、pill は右上の札の字、got は、待っている間に入力が 1 つでも届いたか（届くまで札を出さない）
+// sel は見せているステップ、hot はマウスが乗ったステップ（一覧の行か、名前の札）、pill は右上の札の字、got は、待っている間に入力が 1 つでも届いたか（届くまで札を出さない）
 type Look = { mode: Mode; sel: boolean; hot: boolean; pill: string; got: boolean };
 
 // 点だけのとき、箱の名前を出す向き: 上（""）、右、左、下、1 段離した上と下の順に試す（後の 2 つは、ステップの多い図で、近い向きが全部ふさがったとき）
 const SIDES = ["", "side", "lside", "under", "over2", "under2"] as const;
 type Side = (typeof SIDES)[number];
-const SIDE_CLASSES = SIDES.filter((x) => x !== ""); // 向きの class（上は class を付けない）
+const SIDE_CLASSES = SIDES.filter((x) => x !== "");
 const CLEAR = { gap: 2, edge: 2, top: 1 }; // 札どうしの間に空ける幅と、点だけのときの名前を欄の横と上の端から離す幅
 const CHIP_PX = 12; // 線を渡る札の、画面の上の字の大きさ
 const NS = "http://www.w3.org/2000/svg";
@@ -34,7 +33,6 @@ const shape = (name: string, attrs: Record<string, string | number>, parent: Ele
 };
 const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right + CLEAR.gap && b.left < a.right + CLEAR.gap && a.top < b.bottom + CLEAR.gap && b.top < a.bottom + CLEAR.gap;
 
-// 箱ごとの、カードの外形、重ねる部品、名前の札
 type Card = {
   box: Outline;
   veil: SVGElement;
@@ -48,12 +46,9 @@ type Card = {
   look: Look;
   spot: Outline; // 名前の札を置く外形（#world の中の座標）
 };
-// 箱か札を押したときと、札にマウスが乗ったときに呼ぶ物
 type On = { pick: (id: string) => void; hover: (id: string | null) => void };
-// 図の座標の点を、#world の中の座標にする物
 type ToWorld = (p: { x: number; y: number }) => { x: number; y: number };
 
-// 図を stage に置く。figure は描く図、ids は状態を重ねるステップ、on は、箱か札を押したときと、札にマウスが乗ったときに呼ぶ物
 export function map(stage: HTMLElement, figure: Stage, ids: string[], on: On) {
   const { world, svg, VB, W, H } = mount(stage, figure);
   // 図の座標の点を、#world の中の座標にする（viewBox の左上が、#world の左上に来る）。名前の札と、線を渡る札は、#world の中に置く
@@ -61,7 +56,6 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: On) {
   const cards = overlays(stage, svg, figure, ids, on, onWorld);
   const sight = new Sight(stage, world, { w: W, h: H }, cards);
   return {
-    // 箱に状態を当てる
     paint(id: string, look: Look) {
       const c = cards.get(id);
       if (c !== undefined) paintCard(c, look);
@@ -70,13 +64,12 @@ export function map(stage: HTMLElement, figure: Stage, ids: string[], on: On) {
     ...flights(world, svg, figure.edges, onWorld, () => sight.scale()),
   };
 }
-// 図の欄の見え方を決めて、図と、重ねた物を置く
 class Sight {
   private dots = false;
   private reading = false; // 読み手が動かしていないときの見え方が、字の読める値か（ほかは、全体が入る値）
   private kept: View | undefined; // 広げる前に、読み手が動かしていた見え方
   private seen: Outline | undefined; // 広げている間に、最後に見せたステップの箱
-  private readonly zoom: ReturnType<typeof panZoom>; // 図を動かす所。見え方が変わるたびに、重ねた物を置き直す
+  private readonly zoom: ReturnType<typeof panZoom>;
 
   // size は図の大きさ
   constructor(
@@ -87,15 +80,12 @@ class Sight {
   ) {
     this.zoom = panZoom(stage, world, () => this.place());
   }
-  // いまの倍率
   scale() {
     return this.zoom.view().k;
   }
-  // 名前の札と右上の札を、いまの見え方と、当てた状態で置く
   place() {
     placeAll(this.stage, this.cards, this.zoom.view(), this.dots);
   }
-  // 見せているステップの箱
   private spot() {
     return [...this.cards.values()].find((c) => c.look.sel)?.spot;
   }
@@ -116,19 +106,16 @@ class Sight {
       this.place();
     }
   }
-  // 全体が入る値にする
   fit(room: Size) {
     this.reading = false;
     this.settle(room);
   }
-  // 図を広げた: 字の読める値にする。読み手が動かしていた見え方は、取っておく
   widen(room: Size) {
     this.kept = this.zoom.touched() ? this.zoom.view() : undefined;
     this.reading = true;
     this.seen = this.spot();
     this.settle(room);
   }
-  // 元の配置に戻した: 広げる前の見え方に戻す
   narrow(room: Size) {
     this.fit(room);
     if (this.kept !== undefined) this.zoom.move(this.kept);
@@ -156,7 +143,6 @@ class Sight {
     if (this.dots) this.place();
   }
 }
-// 図を #world に描いて stage に置き、#world に図の大きさを付ける。W と H は図の幅と高さ
 const mount = (stage: HTMLElement, figure: Stage) => {
   const world = make("div");
   world.id = "world";
@@ -173,7 +159,6 @@ const mount = (stage: HTMLElement, figure: Stage) => {
   for (const a of svg.querySelectorAll("a")) a.addEventListener("click", (e) => e.preventDefault());
   return { world, svg, VB, W, H };
 };
-// 箱ごとに、カードの上へ部品を重ね、名前の札を stage に置く
 const overlays = (stage: HTMLElement, svg: SVGSVGElement, figure: Stage, ids: string[], on: On, onWorld: ToWorld) => {
   const cards = new Map<string, Card>();
   const boxes = new Map(figure.boxes.map((b) => [b.id, b]));
@@ -216,7 +201,6 @@ const overlays = (stage: HTMLElement, svg: SVGSVGElement, figure: Stage, ids: st
   }
   return cards;
 };
-// 箱に状態を当てる
 const paintCard = (c: Card, look: Look) => {
   c.look = look;
   c.veil.classList.toggle("off", look.mode !== "wait" && look.mode !== "skip");
@@ -224,7 +208,7 @@ const paintCard = (c: Card, look: Look) => {
   c.pill.setAttribute("class", `pill ${look.mode}${look.mode === "wait" && look.got ? " got" : ""}`);
   c.pillText.textContent = look.pill;
 };
-// 名前の札と、右上の札を、view と状態で置く。図（#world）は、部品が見え方の transform で置く
+// 図（#world）は、部品が見え方の transform で置く
 const placeAll = (stage: HTMLElement, cards: Map<string, Card>, view: View, dots: boolean) => {
   stage.classList.toggle("far", view.k < FAR);
   stage.classList.toggle("dots", dots);
@@ -287,20 +271,17 @@ const aside = (stage: HTMLElement, cards: Map<string, Card>, dots: boolean) => {
     taken.push(placed ?? put(""));
   }
 };
-// 2 つの矩形の真ん中どうしの距離
 const apart = (a: DOMRect, b: DOMRect) => Math.hypot(a.x + a.width / 2 - (b.x + b.width / 2), a.y + a.height / 2 - (b.y + b.height / 2));
-// 点だけのときの名前（r）を、欄（pane）の横と上の端から CLEAR だけ離して収めるのに、ずらす幅
 const nudge = (r: DOMRect, pane: DOMRect) => ({
   dx: r.left < pane.left + CLEAR.edge ? pane.left + CLEAR.edge - r.left : r.right > pane.right - CLEAR.edge ? pane.right - CLEAR.edge - r.right : 0,
   dy: r.top < pane.top + CLEAR.top ? pane.top + CLEAR.top - r.top : 0,
 });
-// 名前の札が、重なるか、欄の横からはみ出るか
 const crowded = (stage: HTMLElement, cards: Map<string, Card>) => {
   const pane = stage.getBoundingClientRect();
   const rs = [...cards.values()].map((c) => c.tag.getBoundingClientRect());
   return rs.some((a, i) => a.left < pane.left || a.right > pane.right || rs.some((b, j) => j > i && overlaps(a, b)));
 };
-// 出力が線を渡る札。edges は、図の線。k は、いまの倍率を返す物
+// k は、いまの倍率を返す物
 const flights = (world: HTMLElement, svg: SVGSVGElement, edges: Edge[], onWorld: ToWorld, k: () => number) => {
   let flying: { c: HTMLElement; path: SVGPathElement; len: number; p: number }[] = [];
   return {
@@ -318,7 +299,7 @@ const flights = (world: HTMLElement, svg: SVGSVGElement, edges: Edge[], onWorld:
       world.append(c);
       flying.push({ c, path, len: path.getTotalLength(), p: 0 });
     },
-    // 札を dt（実時間）× speed だけ進める。渡り終えた札は消す。札の字は、倍率によらず同じ大きさに見せる
+    // dt は実時間。札の字は、倍率によらず同じ大きさに見せる
     flight(dt: number, speed: number) {
       flying = flying.filter((f) => {
         f.p += (dt * speed) / PLAY.flightMs;
@@ -334,7 +315,6 @@ const flights = (world: HTMLElement, svg: SVGSVGElement, edges: Edge[], onWorld:
         return true;
       });
     },
-    // 札を全部消す（時刻を戻したときと、再生でなく飛んだとき）
     clear() {
       for (const f of flying) f.c.remove();
       flying = [];

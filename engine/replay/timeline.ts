@@ -18,7 +18,6 @@
 // 止める所: 呼んだワークフローの枠の子の実行が渡されていない（refuse。記録を並べる前に止める）、記録の行が fan-out の中の物（fanOutPath。取り込んだ段の fan_out）、記録のノードか、抜ける条件の確かめの行の繰り返しが、今の定義に無い、
 // 済んだ実行で、定義のノードが記録に無い（どちらも、定義が実行の後で変わった）。実行のワークフローの定義が無い（実行の後で名前を替えたか消した）ときは、その前に図を組む所で止まる。扱えない実行を、いつどう見せるかは、方式設計書の「決めていない事項」にある。
 // 止めるときは、英語の文で Stop（engine/common/stop.ts）を投げる（再生を使う人の画面に出る。開発ルールの「定義に書くこと」）。
-// 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 
 import { isObj, parse } from "../common/json";
@@ -28,33 +27,33 @@ import { inside, outward, RETURNS } from "../figure/stage";
 import { type Event, type Loop, nameOf, type Row, type Run, type RunNode } from "./archon";
 import { claude } from "./claude";
 
-// 実行の状態（終わった、失敗した、など）と、前のノードの会話を続けた AI のノードの会話の始まり方（新しく始めた、続けた、続けられずに新しく始めた）。ページに出す字は、Archon の記録の字のまま。
+// Opening は、前のノードの会話を続けた AI のノードの会話の始まり方（resume-failed-cold は、続けられずに新しく始めた）。ページに出す字は、どちらも Archon の記録の字のまま。
 export type Status = "pending" | "running" | "paused" | "completed" | "failed" | "cancelled";
 export type Opening = "fresh" | "resumed" | "resume-failed-cold";
 // 記録から引いた値。JSON として読めて形のある物は value、ほかは文のまま text。truncated は、記録の側で切れた物。
 type Got = ({ text: string } | { value: unknown }) & { truncated?: true };
-// 組み直した文の、ひと続き。ref の無い物は、定義に書いた字。ref は、定義に書いた記号（$collect.output など）で、記録から値を引けた物と、引けなかった物（missing）がある。
+// ref は、定義に書いた記号（$collect.output など）で、無い物は、定義に書いた字。missing は、記録から値を引けなかった記号。
 // 切れた出力から欄を引けなかった物は、missing と truncated の両方を持つ。
 export type Piece = { text: string } | ({ ref: string } & (Got | { missing: true; truncated?: true }));
 // 答えか出力が、枠のどの回の物か。箱を囲む枠の、外から順の、何回めか（1 から）。枠の外の箱の物は、持たない。
 // 回の区切り（iteration）からは引かない: 外の枠の回が並んで動くと（fan_out）、前の回の出力が、次の回の区切りの後に出ることがある
 export type Rounds = number[];
-// ステップの出来事。t は、実行の始まりからの時刻（ミリ秒）。
+// t は、実行の始まりからの時刻（ミリ秒）。
 export type Item = { t: number } & (
-  | { k: "system" | "prompt"; parts: Piece[]; resumes?: Resumes } // AI に渡した文（組み直した物）
-  | { k: "say"; text: string } // AI の発言
-  | { k: "tool"; name: string; line: string; who: "ai" | "unsure" | { sub: string } } // ツールの呼び出し。who は、呼んだ者: AI、サブエージェント（Agent の呼び出しの id）、unsure（サブエージェントが動いていて、誰の呼び出しか記録から決められない）
-  | { k: "ask"; id: string; to: string; type?: string; text: string } // サブエージェントへの頼み。type は、サブエージェントの種類。記録に無いか、AI のツールの既定の種類なら省く
-  | { k: "reply"; id: string; text: string } // サブエージェントの返事
+  | { k: "system" | "prompt"; parts: Piece[]; resumes?: Resumes }
+  | { k: "say"; text: string }
+  | { k: "tool"; name: string; line: string; who: "ai" | "unsure" | { sub: string } } // who は、呼んだ者: AI、サブエージェント（Agent の呼び出しの id）、unsure（サブエージェントが動いていて、誰の呼び出しか記録から決められない）
+  | { k: "ask"; id: string; to: string; type?: string; text: string } // type は、記録に無いか、AI のツールの既定の種類なら省く
+  | { k: "reply"; id: string; text: string }
   | { k: "skill"; name: string; text: string }
   // AI の答え。used は、ワークフローが、この答えを箱の出力として使ったか。受け取るステップへ渡すのは、used が false でない答えだけ（決めるのは、ページの state.ts の hands）。
   // 箱は、出力を決めるノード（exit）の出力を渡すので、exit より前の AI のノードの答え（同じ会話を続ける 2 つ目の AI のノードに代わられる答え）は false。
   // exit の答えは、exit の出力と同じなら true、違えば false（答えを 2 回出した AI の 1 回目）。exit の出力が記録に無いか、JSON として読めず、決められなければ省く。
   | { k: "answer"; value: unknown; used?: boolean; rounds?: Rounds }
-  | ({ k: "out"; rounds?: Rounds } & (Got | { missing: true })) // スクリプトの出力。missing は、実行の要約に出力が無い物
+  | ({ k: "out"; rounds?: Rounds } & (Got | { missing: true })) // missing は、実行の要約に出力が無い物
   | { k: "error"; node: string; error?: string } // ノードの失敗。node は記録のノードの名前、error は失敗の訳（記録に無ければ省く）
-  | { k: "skipped"; cause: unknown } // 飛ばし。cause は、記録にある飛ばした訳のまま
-  | { k: "warning"; code: string; message: string } // AI のツールの注意
+  | { k: "skipped"; cause: unknown } // cause は、記録にある飛ばした訳のまま
+  | { k: "warning"; code: string; message: string }
   | { k: "fail"; text: string } // ツールの失敗
   | { k: "round"; node: string; attempt: number } // やり直し。attempt は、何回めか
   | { k: "iteration"; loop: string; n: number; run?: string } // 枠の回の始まり。loop は枠の名札（入れ子なら、外の枠の id と回を前に付ける。下の label）、n は何回めか（1 から）、run は、呼んだワークフローの枠なら、その回の子の実行の ID
@@ -63,7 +62,7 @@ export type Item = { t: number } & (
 );
 // 前のノードの会話を分岐して続けた AI のノードの、続けた元。node は、定義（context: { resume: <ノード> }）が指す元のノードの記録の名前、origin は、記録の会話の始まり方（Row の origin。記録に無ければ省く）。
 export type Resumes = { node: string; origin?: Opening };
-// 図の箱 1 つ（ワークフローのノード 1 つ）の出来事。状態ごとに、持つ時刻が決まる: from は動き出した時刻（飛ばしは、飛ばされた時刻か、中のノードが動き出した時刻）、to は済んだか失敗した時刻。
+// 図の箱 1 つ（ワークフローのノード 1 つ）の出来事。from は動き出した時刻（飛ばしは、飛ばされた時刻か、中のノードが動き出した時刻）、to は済んだか失敗した時刻。
 // returns は、箱の出力をワークフローが返す物（返す物の札へ線がある）。loop は、枠（繰り返しか、呼んだワークフロー）の中の箱の、いちばん内の枠の id（図の枠の id と同じ）。
 // called は、箱を囲む枠のうち、呼んだワークフローの枠の id（無ければ省く）。繰り返しの回と子の実行は、どちらも枠の回として並ぶが、枠の外へ渡る物が違う（繰り返しは最後の回の物、呼んだワークフローは子の実行の全部の物）ので、分けて持つ。
 export type Step = { id: string; deps: string[]; kind: "agent" | "exec"; returns?: true; loop?: string; called?: string[]; items: Item[] } & Times;
@@ -77,17 +76,17 @@ export type Timeline = { workflow: string; status: Status; started: string; tota
 const QUIET = 15000; // AI のステップで、記録がこれより長く無い間は、1 行の「記録なし」にする
 
 const CHANGED_AFTER = "the definition changed after the run";
-// 図の箱 1 つの、いまの出来事と状態。状態が替わったら、step を替える。iteration は、繰り返しの中の箱の、いま並べている回の道の鍵（keyOf）
+// iteration は、繰り返しの中の箱の、いま並べている回の道の鍵（keyOf）
 type Slot = { step: Step; iteration?: string };
 // 回の道。繰り返しの外は空
 type Path = Loop[];
-// 回の道の、繰り返しの記録の名前（外の枠の id から順に . でつないだ物。例: 枠 a の中の枠 b は a.b）と、回まで含めた鍵と、ページに出す名札（外の枠は回も付ける: a 2 / b）
+// 回の道の、回まで含めた鍵と、ページに出す名札（外の枠は回も付ける: a 2 / b）
 const keyOf = (path: Path) => path.map((l) => `${l.group} ${l.iteration}`).join("/");
 const label = (path: Path) => [...path.slice(0, -1).map((l) => `${l.group} ${l.iteration}`), path.at(-1)?.group ?? ""].join(" / ");
 const roundsOf = (path: Path | undefined): { rounds?: Rounds } => (path === undefined ? {} : { rounds: path.map((l) => l.iteration) });
-// 記録のノード 1 つの持ち主: 属する図の箱と、そのノードと、箱の済みと出力を決めるノード（exit）。loop は、繰り返しの中のノードの、いちばん内の繰り返しの記録の名前（外から順の id を . でつなぐ）
+// exit は、箱の済みと出力を決めるノード。loop は、繰り返しの中のノードの、いちばん内の繰り返しの記録の名前（外から順の id を . でつなぐ）
 type Owner = { slot: Slot; node: Work["nodes"][number]; exit: string; loop?: string };
-// ノードの出力を、1 度だけ読んだ形。text は全文、value は JSON として読んだ値（読めなければ undefined）、truncated は記録の側で切れた印
+// ノードの出力を、1 度だけ読んだ形。value は、JSON として読んだ値（読めなければ undefined）
 type Output = NonNullable<RunNode["output"]> & { value: unknown };
 // サブエージェントの持ち主を決めるのに持つ物。calls は、記録のノードごとの、動いているサブエージェント（頼みの呼び出しの id）。
 // sole は、返るまで、頼んだ AI が待つサブエージェント。その間のツールの呼び出しは、そのサブエージェントの物
@@ -149,7 +148,7 @@ export function timeline(figure: Figure, parent: Run, parentRows: Row[], calls: 
   return { workflow: run.workflow_name, status: run.status, started, total, cost, failure, steps: slots.map((slot) => quiet(slot.step)) };
 }
 
-// 呼んだワークフローの枠の子の実行を、親の実行の要約と記録に、枠の回として混ぜる（頭のコメント）。返すのは、混ぜた要約と記録と、回の道の鍵ごとの、子の実行の入力（given）と ID（runs）。
+// 混ぜ方は、頭のコメントにある。given と runs は、回の道の鍵ごとの、子の実行の入力と ID。
 function merge(parent: Run, parentRows: Row[], calls: Calls): { run: Run; rows: Row[]; given: Map<string, Run["inputs"]>; runs: Map<string, string> } {
   const rounds = [...parent.rounds];
   const rows = [...parentRows];
@@ -175,12 +174,11 @@ function merge(parent: Run, parentRows: Row[], calls: Calls): { run: Run; rows: 
       rows.push(...at.rows);
     });
   }
-  // 時刻の順に並べる（同じ時刻は、元の順のまま。始まりの行は、親の最初の行のまま）
+  // 同じ時刻は、元の順のまま（始まりの行は、親の最初の行のまま）
   const sorted = rows.map((row, i) => ({ row, i, t: Date.parse(row.ts) })).sort((a, b) => a.t - b.t || a.i - b.i);
   return { run: { ...parent, rounds }, rows: sorted.map((s) => s.row), given, runs };
 }
 
-// 子の実行の要約と記録を、枠の回 round の物にする: ノードの名前に枠の名前を、回の道の頭に round を付け、子の実行の始まりと終わりの行を除く
 function under(round: Loop, run: Run, rows: Row[]): { rounds: Run["rounds"]; rows: Row[] } {
   const prefix = (node: string) => `${round.group}.${node}`;
   const rounds = [{ path: [], nodes: run.nodes }, ...run.rounds].map(({ path, nodes }) => ({ path: [round, ...path], nodes: nodes.map((node) => ({ ...node, nodeId: prefix(node.nodeId) })) }));
@@ -188,7 +186,7 @@ function under(round: Loop, run: Run, rows: Row[]): { rounds: Run["rounds"]; row
   return { rounds, rows: own.map((row) => ({ ...row, ...(row.step === undefined ? {} : { step: prefix(row.step) }), loop: [round, ...row.loop] })) };
 }
 
-// 記録（行か、実行の要約のノード）が名指したノード。飛ばされた繰り返しの中のノードは、記録に名前が出ないので、繰り返しが飛ばされたら名指した物にする
+// 飛ばされた繰り返しの中のノードは、記録に名前が出ないので、繰り返しが飛ばされたら名指した物にする
 function namedIn(run: Run, rows: Row[], owner: Map<string, Owner>): Set<string> {
   const named = new Set(run.nodes.map((node) => node.nodeId));
   for (const row of rows) if (row.step !== undefined) named.add(row.step);
@@ -197,7 +195,7 @@ function namedIn(run: Run, rows: Row[], owner: Map<string, Owner>): Set<string> 
   return named;
 }
 
-// ノードの出力を引く物。繰り返しの中のノードの出力は、回の道 at のうち、そのノードの繰り返しまでの道の回の出力から引く（実行の要約の nodes は、最後の回の物だけ）。
+// 繰り返しの中のノードの出力は、回の道 at のうち、そのノードの繰り返しまでの道の回の出力から引く（実行の要約の nodes は、最後の回の物だけ）。
 // 道が、そのノードの繰り返しを通らなければ（繰り返しの外から読む物）、ほかのノードと同じく、実行の要約の nodes から
 function outputsOf(run: Run, owner: Map<string, Owner>): Pass["outputOf"] {
   const read = (nodes: RunNode[]) => new Map(nodes.flatMap((node): [string, Output][] => (node.output === undefined ? [] : [[node.nodeId, { ...node.output, value: parse(node.output.text) }]])));
@@ -210,7 +208,7 @@ function outputsOf(run: Run, owner: Map<string, Owner>): Pass["outputOf"] {
   };
 }
 
-// 呼んだワークフローの枠 id の子の実行が渡されているか。ほかの枠の中の枠は、囲む枠の子の実行のどれにも渡されていれば（囲む枠が動かず、子の実行が無いときも）渡されている
+// ほかの枠の中の枠は、囲む枠の子の実行のどれにも渡されていれば（囲む枠が動かず、子の実行が無いときも）渡されている
 function has(calls: Calls, id: string): boolean {
   if (calls.has(id)) return true;
   const outer = [...calls].find(([frame]) => id.startsWith(`${frame}/`));
@@ -233,13 +231,12 @@ function refuse(figure: Figure, workflow: string, calls: Calls) {
 // 繰り返しの枠の id の、記録に出る名前
 const recorded = (frame: string) => frame.replaceAll("/", ".");
 
-// 図の箱ごとの入れ物（定義の順）と、記録のノードの名前ごとの持ち主と、繰り返しの名前（外の繰り返しから順の id を . でつないだ物）ごとの中の箱
 function slotsOf(figure: Figure, workflow: string, calls: Calls): { slots: Slot[]; owner: Map<string, Owner>; loops: Map<string, Slot[]> } {
   refuse(figure, workflow, calls);
   const slots: Slot[] = [];
   const owner = new Map<string, Owner>();
   const loops = new Map(figure.frames.map((frame): [string, Slot[]] => [recorded(frame.id), []]));
-  // ワークフローのノードの箱（入口と返す物の札は、work を持たない）
+  // 入口と返す物の札は、work を持たない
   const works = new Set(figure.boxes.flatMap((box) => (box.work === undefined ? [] : [box.id])));
   const deps = depsOf(figure, works);
   for (const box of figure.boxes) {
@@ -255,7 +252,6 @@ function slotsOf(figure: Figure, workflow: string, calls: Calls): { slots: Slot[
   return { slots, owner, loops };
 }
 
-// 箱 1 つの、まだ記録の無い出来事。種類は、中に AI のノードがあれば AI のステップ
 function stepOf(figure: Figure, id: string, deps: string[], nodes: Work["nodes"], loop: string | undefined): Step {
   const returns = figure.edges.some((edge) => edge.from === id && edge.to === RETURNS) ? { returns: true as const } : {};
   const called = figure.frames.flatMap((frame) => (frame.kind === "workflow" && inside(id, frame.id) ? [frame.id] : []));
@@ -273,7 +269,6 @@ function stepOf(figure: Figure, id: string, deps: string[], nodes: Work["nodes"]
 
 // 箱ごとの依存: ほかの箱から入る線の元（入口の札からの線は除く）。図は、枠の外との線を枠に引くことがある（中の段は外の段を depends_on に書けない）ので、枠の中の箱と枠を、どの段でも同じく、その枠の子として見る:
 // 枠から出る線は、枠の子のうち、ほかの子への線の元にならない物から出た物とし（子が枠なら、その中へ同じ事を繰り返す）、枠に入る線は、枠の子のうち、線の入らない物に入る物とする（内の枠から外の枠へ、線の入る所まで）。
-// works は、ワークフローのノードの箱の id
 function depsOf(figure: Figure, works: Set<string>): (box: string) => string[] {
   const parent = (id: string) => outward(id)[1];
   const nodes = [...works, ...figure.frames.map((frame) => frame.id)];
@@ -288,7 +283,7 @@ function depsOf(figure: Figure, works: Set<string>): (box: string) => string[] {
   return (box) => [...new Set(sources(box))];
 }
 
-// 図が付けた文の記号を、実行の値で埋める物。inputs は、回の道ごとの、実行に渡した入力を引く物（呼んだワークフローの枠の中は、その回の子の実行の入力）。outputOf は、ノードの出力を引く物。at は、枠の中のノードの文なら、その回の道
+// inputs は、実行に渡した入力を引く物（呼んだワークフローの枠の中は、その回の子の実行の入力）。at は、枠の中のノードの文なら、その回の道
 function filler(inputs: (at?: Path) => Run["inputs"], outputOf: Pass["outputOf"]): (chunk: Chunk, at?: Path) => Piece {
   return (chunk, at) => {
     if ("text" in chunk) return chunk;
@@ -303,8 +298,7 @@ function filler(inputs: (at?: Path) => Run["inputs"], outputOf: Pass["outputOf"]
   };
 }
 
-// ノードの出力を指す記号の値。at は、繰り返しの中のノードの文なら、その回の道。前の回を指す記号（prev）は、いちばん内の繰り返しの前の回の出力で、1 回めは空の字（Archon の文書 guides/loop-nodes.md の「Cross-iteration references」）。
-// 前の回を指す記号で、回が分からなければ、分からないと印を付ける
+// 前の回を指す記号（prev）は、いちばん内の繰り返しの前の回の出力で、1 回めは空の字（Archon の文書 guides/loop-nodes.md の「Cross-iteration references」）。
 function fromNode(chunk: Extract<Chunk, { node: string }>, outputOf: Pass["outputOf"], at?: Path): Piece {
   const { ref } = chunk;
   if (chunk.prev === undefined) return fromOutput(outputOf(chunk.node, at), ref, chunk.path);
@@ -314,7 +308,6 @@ function fromNode(chunk: Extract<Chunk, { node: string }>, outputOf: Pass["outpu
   return fromOutput(outputOf(chunk.node, [...at.slice(0, -1), { ...inner, iteration: inner.iteration - 1 }]), ref, chunk.path);
 }
 
-// ノードの出力（found）から、記号の値を引く。path は、出力の JSON の中の欄の道
 function fromOutput(found: Output | undefined, ref: string, path: string[]): Piece {
   if (found === undefined) return { ref, missing: true };
   const { text, value, ...cut } = found;
@@ -324,13 +317,11 @@ function fromOutput(found: Output | undefined, ref: string, path: string[]): Pie
   return got === undefined ? { ref, missing: true, ...cut } : { ...shaped(ref, got), ...cut };
 }
 
-// 箱の状態を替える。出来事の並び（items）は、同じ物を引き継ぐ
 function change(slot: Slot, next: Exclude<Times, { state: "waiting" }>) {
   const { id, deps, kind, returns, loop, called, items } = slot.step;
   slot.step = { id, deps, kind, ...(returns === undefined ? {} : { returns }), ...(loop === undefined ? {} : { loop }), ...(called === undefined ? {} : { called }), items, ...next };
 }
 
-// 記録のノード name の行 1 つを、その箱に並べる。t は、実行の始まりからの時刻
 function place(pass: Pass, row: Row, name: string, t: number) {
   const loop = turn(row, name);
   const body = pass.loops.get(row.until === undefined ? name : nameOf([...row.loop, row.until]));
@@ -350,13 +341,12 @@ function place(pass: Pass, row: Row, name: string, t: number) {
   else if (row.event !== undefined) aiEvent(pass, name, exit, row.event, t, items, loop);
 }
 
-// 繰り返しの中の行の回の道（外の行は undefined）。fan-out の中の行は止める
 function turn(row: Row, name: string): Path | undefined {
   if (row.fanOut) throw new Stop(`node ${name} ran in a fan-out; replaying those is not supported yet`);
   return row.loop.length > 0 ? row.loop : undefined;
 }
 
-// 繰り返しの抜ける条件（until_bash）を、回の後に確かめた行。繰り返しの最後の中の箱（body の最後）に並べる。outer は、その繰り返しの外の繰り返しの回の道
+// 抜ける条件（until_bash）の確かめの行は、繰り返しの最後の中の箱（body の最後）に並べる。outer は、その繰り返しの外の繰り返しの回の道
 function until(body: Slot[] | undefined, at: NonNullable<Row["until"]>, outer: Path, t: number, file: string) {
   const slot = body?.at(-1);
   if (slot === undefined) throw new Stop(`the run's records name loop ${at.group}, which the current definition (${file}) does not have; ${CHANGED_AFTER}`);
@@ -372,20 +362,19 @@ function group(body: Slot[], row: Row, name: string, t: number) {
   if (row.type === "node_error" && last !== undefined && !body.some((slot) => slot.step.state === "failed")) fail(last, row, name, t);
 }
 
-// 箱を失敗にし、失敗を並べる。name は、失敗した記録のノード
 function fail(slot: Slot, row: Row, name: string, t: number) {
   const { step } = slot;
   change(slot, { state: "failed", from: step.state === "waiting" ? t : step.from, to: t });
   slot.step.items.push({ t, k: "error", node: name, ...(row.error === undefined ? {} : { error: row.error }) });
 }
 
-// 箱を飛ばしにし、飛ばした訳を並べる。from は、箱が動き出した時刻（まだなら t）
+// from は、箱が動き出した時刻（まだなら t）
 function skipped(slot: Slot, row: Row, t: number, from: number) {
   change(slot, { state: "skipped", from });
   slot.step.items.push({ t, k: "skipped", cause: row.cause ?? null });
 }
 
-// 繰り返しの中の箱で、回の道 loop の出来事を並べ始める。並べている回と違えば（外の繰り返しの回が替わったときも）、回の区切りを入れる
+// 並べている回と違えば（外の繰り返しの回が替わったときも）、回の区切りを入れる
 function divide(pass: Pass, slot: Slot, loop: Path, t: number) {
   const key = keyOf(loop);
   if (slot.iteration === key) return;
@@ -394,12 +383,12 @@ function divide(pass: Pass, slot: Slot, loop: Path, t: number) {
   slot.step.items.push({ t, k: "iteration", loop: label(loop), n: loop.at(-1)?.iteration ?? 0, ...(run === undefined ? {} : { run }) });
 }
 
-// 記録のノードが済んだ。取り込んだステップは、返すノードが済んだときに済む（部品を並べるノードが済んでも、まだ動いている）
+// 取り込んだステップは、返すノードが済んだときに済む（部品を並べるノードが済んでも、まだ動いている）
 function complete({ slot, exit }: Owner, name: string, t: number, from: number) {
   if (name === exit) change(slot, { state: slot.step.state === "failed" ? "failed" : "done", from, to: t });
 }
 
-// 記録のノードが飛ばされた。待っている箱か、中のノードが済んだ後に、返すノードが飛ばされた箱を、飛ばしにする。
+// 待っている箱か、中のノードが済んだ後に、返すノードが飛ばされた箱を、飛ばしにする。
 // 繰り返しの 2 回め からの飛ばし（道のどれかの繰り返しが 2 回め から。loop）は、箱の状態を替えず（前の回で動いている）、回の区切りと飛ばした訳だけを並べる
 function skip(pass: Pass, { slot, exit }: Owner, row: Row, name: string, t: number, from: number, loop: Path | undefined) {
   const { state } = slot.step;
@@ -409,14 +398,13 @@ function skip(pass: Pass, { slot, exit }: Owner, row: Row, name: string, t: numb
   } else if (state === "waiting" || (name === exit && state === "running")) skipped(slot, row, t, from);
 }
 
-// スクリプトの出力。記録の行では末尾だけに切れている（Archon の文書 guides/script-nodes.md）ので、実行の要約の全文（found）から作る
+// 記録の行では末尾だけに切れている（Archon の文書 guides/script-nodes.md）ので、実行の要約の全文（found）から作る
 function scriptOutput(found: Output | undefined, t: number, loop: Path | undefined): Item {
   if (found === undefined) return { t, k: "out", missing: true, ...roundsOf(loop) };
   const { text, value, ...cut } = found;
   return { t, k: "out", ...textOrValue(text, value), ...cut, ...roundsOf(loop) };
 }
 
-// 記録のノードが動き出した: 繰り返しの新しい回なら回の区切りを、やり直しなら何回めかを書き、AI のノードなら、渡した文を組み直して並べる。loop は、繰り返しの中のノードの、その回
 function begin(pass: Pass, at: Owner, row: Row, name: string, t: number, from: number, loop: Path | undefined) {
   const { slot } = at;
   change(slot, { state: "running", from });
@@ -434,7 +422,7 @@ function begin(pass: Pass, at: Owner, row: Row, name: string, t: number, from: n
   items.push({ t, k: "prompt", parts: ai.prompt.map(fill), ...resumes });
 }
 
-// AI のツールの出来事 1 つを、箱の出来事にする。path は記録のノード、exit は、その箱の出力を決めるノード、loop は、繰り返しの中のノードの、その回
+// path は記録のノード、exit は、その箱の出力を決めるノード
 function aiEvent(pass: Pass, path: string, exit: string, e: Event, t: number, items: Item[], loop: Path | undefined) {
   const live = pass.subs.calls.get(path) ?? [];
   pass.subs.calls.set(path, live);
@@ -445,7 +433,6 @@ function aiEvent(pass: Pass, path: string, exit: string, e: Event, t: number, it
   else subEvent(e, t, items, live);
 }
 
-// ツールの呼び出し 1 つ。ツールの名前と引数は、AI ごとの読み替え（claude）を通して読む
 function aiCall(pass: Pass, path: string, exit: string, e: Extract<Event, { k: "call" }>, t: number, items: Item[], live: string[], loop: Path | undefined) {
   const { id, name } = e;
   const call = claude(name, e.raw);
@@ -454,7 +441,6 @@ function aiCall(pass: Pass, path: string, exit: string, e: Extract<Event, { k: "
     items.push({ t, k: "ask", id, to: call.to, ...(call.type === undefined ? {} : { type: call.type }), text: call.text });
   } else if (call.k === "skill") items.push({ t, k: "skill", name: call.name, text: call.text });
   else if (call.k === "answer") {
-    // 箱が渡すのは、exit のノードの出力（実行の要約）。exit より前のノードの答えは、使われない。exit の答えは、その出力と同じ物を使った物にする。出力が JSON として読めなければ（切れた出力など）、どの答えを使ったかは決められない。
     const final = pass.outputOf(exit, loop)?.value;
     items.push({ t, k: "answer", value: e.raw, ...(exit !== path ? { used: false } : final === undefined ? {} : { used: Bun.deepEquals(final, e.raw) }), ...roundsOf(loop) });
   } else {
@@ -463,13 +449,11 @@ function aiCall(pass: Pass, path: string, exit: string, e: Extract<Event, { k: "
   }
 }
 
-// ツールの呼び出しの、呼んだ者。live は、その記録のノードの、動いているサブエージェント
 function caller(pass: Pass, live: string[]): Extract<Item, { k: "tool" }>["who"] {
   const [only] = live;
   return live.length === 1 && only !== undefined && pass.subs.sole.has(only) ? { sub: only } : live.length > 0 ? "unsure" : "ai";
 }
 
-// サブエージェントの出来事 1 つ。live は、その記録のノードの、動いているサブエージェント
 function subEvent(e: Extract<Event, { k: "sub" }>, t: number, items: Item[], live: string[]) {
   if (e.status === "started") {
     if (!live.includes(e.id)) live.push(e.id);
@@ -488,7 +472,6 @@ function subEvent(e: Extract<Event, { k: "sub" }>, t: number, items: Item[], liv
   }
 }
 
-// 記録の無い長い間を、1 行にする。
 function quiet(step: Step): Step {
   if (step.kind !== "agent") return step;
   const out: Item[] = [];
@@ -501,11 +484,10 @@ function quiet(step: Step): Step {
   return { ...step, items: out };
 }
 
-// 値の記号 1 つの中身。文字の値は、JSON として読んで textOrValue で分ける。文字でない値は、形のある値。
 function shaped(ref: string, got: unknown): Piece {
   return typeof got === "string" ? { ref, ...textOrValue(got, parse(got)) } : { ref, value: got };
 }
-// 記録の字 1 つ（Got の値の所）。JSON として読めて形があれば（value が、字を JSON として読んだ物で、物か並び）形のある値に、ほかは文のまま。値の記号と、スクリプトの出力が使う。
+// value は、text を JSON として読んだ物
 function textOrValue(text: string, value: unknown): { text: string } | { value: unknown } {
   return isObj(value) || Array.isArray(value) ? { value } : { text };
 }

@@ -10,4 +10,4 @@
 - 確かめた食い違いと、推して言う抜けは、分けて書く。混ぜると、確かめた物と確かめていない物の確かさが見分けられないためである。
 
 <!-- 出所: github/awesome-copilot の docs-sync-audit の Core Rules と Evidence Standards（<https://github.com/github/awesome-copilot/blob/main/skills/docs-sync-audit/SKILL.md>）、takt の Review Policy の Finding Decision Invariants と Fact-Checking（<https://github.com/nrslib/takt/blob/main/builtins/en/facets/partials/policies/review-common.md>）、takt の findings-handling（<https://github.com/nrslib/takt/blob/main/builtins/en/workflows/rules/findings-handling.md>） -->
-<!-- 足した訳（issue #187）: 別のリポジトリの変更で、変更の外に在った守りを、無いと指摘した外れが 2 回出た。足したのは、無いことの種類の「守っていない」、変更の中に無いことは根拠にならないという文、別の所で見つかれば無いと言わない項、探した所を名指す文である。守りの場所の例（試験の設定、終了コードなど）は書かない。issue #187 の試しの守りと同じになり、試しが部品の例をなぞるかを測るだけになるため。欠陥と黙った失敗の目に並べた訳は、その試しで、並べる前は CI でも空で通るという外れが出て、並べた後は出なかったため。外す条件: その試しで、この部品を並べずに動かしても、その外れが出なくなったとき。 -->
+<!-- 足した訳（issue #187）: 別のリポジトリの変更で、変更の外に在った守りを、無いと指摘した外れが出た。足したのは、無いことの種類の「守っていない」、変更の中に無いことは根拠にならないという文、別の所で見つかれば無いと言わない項、探した所を名指す文である。守りの場所の例（試験の設定、終了コードなど）は書かない。issue #187 の試しの守りと同じになり、試しが部品の例をなぞるかを測るだけになるため。欠陥と黙った失敗の目に並べた訳は、その試しで、並べる前は CI でも空で通るという外れが出て、並べた後は出なかったため。外す条件: その試しで、この部品を並べずに動かしても、その外れが出なくなったとき。 -->

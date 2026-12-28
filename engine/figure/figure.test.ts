@@ -1,5 +1,3 @@
-// 流れの図の、組む関数（build）と、位置の控えから組む関数（load）と、全部の図の控えを比べる関数（staleFigures）と書く関数（writeFigures）のテスト。一時のリポジトリに小さなワークフローを置いて組み、箱と線の数と対応、呼んだワークフローの枠、止まる所、書くファイルと消すファイルを見る。
-// 控えのファイル（docs/flows/<名前>.json）は、書いた物から load が同じ図を組むことと、止まる所と、check が違う控えを見つけることを見る。
 // 位置の値（配置の道具が決める物）と、描いた字は、ここでは見ない。描いた字は、見る人が手元で作って目で見る。
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -116,8 +114,8 @@ test("箱は枠の中に、線の端は箱の縁に収まる", async () => {
     const near = (id: string, p: { x: number; y: number }) => {
       const b = area.get(id);
       if (b === undefined) throw new Error(`${id} が無い`);
-      const out = Math.max(b.x - p.x, p.x - b.x - b.w, b.y - p.y, p.y - b.y - b.h); // 箱の外への距離（内なら負）
-      const edge = Math.min(p.x - b.x, b.x + b.w - p.x, p.y - b.y, b.y + b.h - p.y); // 箱の中なら、いちばん近い縁までの距離
+      const out = Math.max(b.x - p.x, p.x - b.x - b.w, b.y - p.y, p.y - b.y - b.h); // 内なら負
+      const edge = Math.min(p.x - b.x, b.x + b.w - p.x, p.y - b.y, b.y + b.h - p.y);
       return out <= 2 && (out > 0 || edge <= 2);
     };
     for (const edge of edges) {
@@ -174,7 +172,7 @@ test("呼んだワークフローが無いときと、呼び出しが輪のと�
 });
 
 test("組んだ位置の控えから、YAML と配置の道具で組む物と同じ図を組む", async () => {
-  await writeFigures(repo); // 控え（docs/flows/<名前>.json）を書く
+  await writeFigures(repo);
   const strip = (figure: Figure) => ({ ...figure, boxes: figure.boxes.map(({ card: _, ...box }) => box) });
   expect(strip(load(repo, "outer"))).toEqual(strip(await build(repo, "outer")));
   expect(readFileSync(join(repo, "docs/flows/inner.json"), "utf8").endsWith("\n")).toBe(true);

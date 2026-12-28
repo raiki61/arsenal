@@ -1,4 +1,3 @@
-// 流れの図の描く所（stage.ts）のテスト。描いた字の外へ出す値（カードの外形と、図の見える範囲）と、図の上に重ねる物が引く目印が、描いた字と合うことを見る。
 import { expect, test } from "bun:test";
 import { measure, outlineOf, type Stage, stageSvg, viewBox } from "./stage";
 

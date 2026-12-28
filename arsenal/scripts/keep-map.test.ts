@@ -1,4 +1,3 @@
-// 分野の地図の 1 回分を控えに足すスクリプト（keep-map.ts）のテスト。
 import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

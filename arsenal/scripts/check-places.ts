@@ -1,10 +1,7 @@
-// 軸（INPUTS_AXES の axes）ごとに、AI が挙げた、リポジトリに在った場所（places。file と、その行の写し quote）を、作業ツリーのファイルに当てて照合する。
-// 写しは、空白を詰めて、1 つの行の中に字のまま在るかを見る。file は、リポジトリの根からのパスである。
-// 場所ごとに付ける物: state（matched か unmatched）、lines（写しの在る行の番号の全部）、by_change（そのうち、変更が足した行。変更の差分のファイル〔INPUTS_DIFF_PATH〕から読む）、why（unmatched の訳。matched なら空）。
-//   by_change を付けるのは、作業ツリーに変更そのものも入っていて、変更が足した物が、変更の前から在った物に見えうるためである。
-// リポジトリの外を指すパス（絶対パス、..、外を指すシンボリックリンク）は、開かずに unmatched にする。AI の挙げたパスのまま開くと、使う人の機械のほかのファイルを読むためである。
-// 照合できなくても、失敗にせず、AI の答え（決め、訳、場所）も直さない（AI の答えの欠けを、コードで吸わない）。照合が言うのは、写しが在ることだけで、それが要る所に届いているかは確かめない。
-// 返す物: path（照合を付けた axes を持つファイル）。
+// 軸（INPUTS_AXES の axes）ごとに、AI が挙げた、リポジトリに在った場所（places）を、作業ツリーのファイルに当てて照合し、照合を付けた axes をファイルに書いて、パスを返す。
+// by_change（写しの在る行のうち、変更が足した行。INPUTS_DIFF_PATH の差分から読む）を付けるのは、作業ツリーに変更そのものも入っていて、変更が足した物が、変更の前から在った物に見えうるため。
+// リポジトリの外を指すパス（絶対パス、..、外を指すシンボリックリンク）は、開かずに unmatched にする。AI の挙げたパスのまま開くと、使う人の機械のほかのファイルを読むため。
+// 照合できなくても、失敗にせず、AI の答えも直さない（AI の答えの欠けを、コードで吸わない）。照合が言うのは、写しが在ることだけで、それが要る所に届いているかは確かめない。
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { addedLines } from "./change-diff";
@@ -17,7 +14,7 @@ export type Checked = Place & { state: "matched" | "unmatched"; lines: number[];
 function fail(why: string): never {
   throw new Error(`check-places: ${why}`);
 }
-// root は、リンクを解いた、リポジトリの根の絶対パス。
+// root は、リンクを解いた絶対パスで渡す（外を指すかを、リンクを解いた先のパスと比べるため）。
 export function check<A extends { places: Place[] }>(axes: A[], root: string, diff: string): (Omit<A, "places"> & { places: Checked[] })[] {
   const added = addedLines(diff);
   const outside = (path: string) => {
@@ -51,6 +48,6 @@ if (import.meta.main) {
   const { axes } = JSON.parse(process.env.INPUTS_AXES || fail("INPUTS_AXES is not set."));
   const diff = readFileSync(process.env.INPUTS_DIFF_PATH || fail("INPUTS_DIFF_PATH is not set."), "utf8");
   const path = writeRunFile("check-places", "axes.json", { axes: check(axes, realpathSync(repoRoot()), diff) });
-  // process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
+  // process.exit を呼ばない（訳は run-file.ts の頭）
   process.stdout.write(JSON.stringify({ path }));
 }

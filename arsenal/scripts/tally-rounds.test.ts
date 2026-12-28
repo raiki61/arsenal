@@ -1,4 +1,3 @@
-// 回の集計（tally-rounds.ts）のテスト。
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 

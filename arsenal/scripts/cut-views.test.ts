@@ -1,4 +1,3 @@
-// 分野のモデルと差を観点ごとに切り、違いの形にするスクリプト（cut-views.ts）のテスト。
 import { expect, test } from "bun:test";
 import { type Diff, differs, type Model, unused, views } from "./cut-views";
 

@@ -1,7 +1,8 @@
-# ステップ「慣習の目」。変更が足した文書と直した文書（散文の文書）を、同じ種類のよくできた文書の慣習に沿っているかの観点で見て、指摘を返す。慣習を 1 つの問いで AI の知識に見させる訳と、web で調べない訳は、部品 core/docs/conventions の末尾にある。
-# 受け持ちと書き方を見る目（step-docs）と別のステップにするのは、その目の部品と流れを変えないため（オーナーの判断、issue #225）で、2 つは互いの出力を見ずに並んで動く（開発ルールの「ステップを分ける理由は 5 つに限る」の 4）。
-# 受け取るのは変更だけで、読み役の報告と文書を知る側の答えは受け取らない。前の段の AI が書いた物を入れると、文書を慣習と比べる見方が、その要約に引きずられるため（開発ルールの「見直しのステップには、実物だけを渡す」）。
-# 照らす決まりの部品（core/review/repository-rules）を並べるのは、リポジトリの決まりが慣習と違う形を求める所で、どの文書の決まりかを、変更の前の版で言わせるため。決まりに従っていても、慣習とずれていれば挙げる（観点の部品）。
+# ステップ「慣習の目」。
+# 受け持ちと書き方を見る目（step-docs）と別のステップにするのは、その目の部品と流れを変えないため（オーナーの判断、issue #225）。
+# 受け取るのは変更だけで、前の段の AI が書いた物は受け取らない。見方が、その要約に引きずられるため（開発ルールの「見直しのステップには、実物だけを渡す」）。
+# 足した訳、外す条件、慣習を 1 つの問いで AI の知識に見させる訳、web で調べない訳は、部品 core/docs/conventions の末尾にある。
+# 照らす決まりの部品（core/review/repository-rules）を並べるのは、リポジトリの決まりが慣習と違う形を求める所で、どの文書の決まりかを、変更の前の版で言わせるため。
 name: step-doc-conventions
 description: One lens for documents. Looks at the prose documents the change adds or edits, for whether they follow the conventions of well-made documents of the same kind, and returns its findings. Reads only.
 inputs:
@@ -23,18 +24,14 @@ nodes:
   - id: run
     depends_on: [assemble]
     context: fresh
-    # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
     model: "@review"
-    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の「実行時の設定」）。
     allowed_tools: [Read, Grep, Glob]
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
 
       # 入力
       $INPUTS.input
-    # 出力の形の正本は、置き場の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
     output_type: lens
     output_format:
       type: object

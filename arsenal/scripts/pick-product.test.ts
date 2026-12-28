@@ -1,4 +1,3 @@
-// 崩しにかける項目を選ぶスクリプト（pick-product.ts）のテスト。
 import { expect, test } from "bun:test";
 import { others, products } from "./pick-product";
 

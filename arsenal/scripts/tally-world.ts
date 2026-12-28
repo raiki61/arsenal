@@ -1,19 +1,11 @@
-// 組ごとの判定（INPUTS_COMPARED）を、組んだ世の中のやり方（INPUTS_PAIRED）に当てて確かめ（下の verdicts）、結果をまとめる。黙って落とす物を作らない。比べた組が 1 つも無ければ失敗させる。
-// 返す物: purpose と purpose_read（INPUTS_NAMES の目的と、目的の文書が渡されたか。INPUTS_PURPOSE の目的の文書のパスで決める）、differs（違う組と、相手の側ではその仕組みの問題が生まれない組の全部。d1 からの番号、判定〔verdict〕、どの仕組みか、その問題が生まれる元の仕組みの番号〔arises_from。無ければ 0〕、相手、層、世の中の解き方、選ばない訳の問い、出どころ）、
-//   elsewhere（世の中のやり方が、変更の仕組みとは別の仕事のやり方を書くとして比べなかった組。differs と同じ欄から、番号、判定、元の仕組みの番号、選ばない訳の問い、世の中の解き方、出どころを除いた物）、same と none の数、same_by（same の、出どころで確かめた web と、知識だけの knowledge の数）、none_by（none の訳ごとの数）、missing（言い直しで落ちた行と、探す役が答えなかった種類の行）、invalid（確かめに合わない組と訳）、
-//   unchecked（軽い問題が残ったまま比べた言い直しの行）、excerpts（抜き書きの状態ごとの数と、残らなかった抜き書きの訳）、notes（依存の一覧と、組んだ結果の訳を 1 つの並びにした物）、
-//   fields（分野ごとの、地図のファイルと差のファイルのパスと、観点ごとに切った並び views。INPUTS_VIEWS のパスのファイルの fields を、そのまま。形は cut-views の頭のコメント）、maps（分野ごとの地図を中身ごとまとめた束のファイルのパス INPUTS_MAPS。写して次の実行に渡すと、同じ分野の地図を作り直さない）。notes には、渡された地図のうち使われなかった物の訳（INPUTS_VIEWS のパスのファイルの notes）も足す。
-//   unmapped（地図を作る実行が失敗した分野と訳。INPUTS_UNMAPPED を、そのまま）。
-// differs の後ろには、分野の地図から来た違い（INPUTS_VIEWS のパスのファイルの differs。欠けの候補、作り過ぎの候補、世界の別のやり方。決め方は cut-views の頭のコメント）を足し、通しの番号を付ける。
-//   地図の結果を読む所を違いの 1 か所にし、違いを束ねる段が、比べの違いと同じく変更の方針に照らして束ねるため（issue #193）。
-// 受け取る物は、ほかに、変更の仕組み（INPUTS_NAMES）、言い直しの結果（INPUTS_RESTATED）、抜き書きの照合（INPUTS_CHECKED）、依存の一覧（INPUTS_DEPS の notes）。INPUTS_PAIRED は、組んだ結果の classes と notes。
-// INPUTS_PAIRED と INPUTS_RESTATED は、それを書いたスクリプトが返したファイルのパスである。下の返す物の全部は、実行の入力につれて育つので、ARTIFACTS_DIR/tally/tally.json に書き、
-//   パス（path）と、違いを束ねる AI のプロンプトに入れる differs だけを出力にする（訳は run-file.ts）。
-// verdicts: 判定を、組んだ世の中のやり方と変更の仕組みの組に当てて確かめる関数。
-// 組ごとに、ちょうど 1 つの答えがあるか、none が当てはまるか（変更の仕組みが手段を持たないか、行が何も見つけていないときは none だけ。別の仕組みの手段から生まれる問題の行は none も許す）、differs と not_arising に 20 字以上の選ばない訳の問いがあるかを見る。
-// not_arising（相手の側では、その問題が生まれない）は、別の仕組みの手段から生まれる問題の行だけに許す。
-// elsewhere は、none だけが当てはまる組（上の括弧の前半）のほかで許す。
-// 合う組は valid に、合わない組と、どの組にも当たらない答えは、訳と一緒に invalid に返す。答えを直して合わせることはしない（AI の答えの欠けを、コードで吸わない）。
+// 組ごとの判定（INPUTS_COMPARED）を、組んだ世の中のやり方（INPUTS_PAIRED）に当てて確かめ、結果をまとめる。黙って落とす物を作らない。
+// INPUTS_PAIRED、INPUTS_RESTATED、INPUTS_VIEWS、INPUTS_MAPS は、ファイルのパスで受け取る。結果の全部もファイルに書き、出力は、そのパス（path）と、違いを束ねる AI のプロンプトに入れる differs だけにする（訳は run-file.ts）。
+// 結果の欄のうち、名前から読めない物:
+//   purpose_read（目的の文書が渡されたか）、differs の arises_from（その問題が生まれる元の仕組みの番号。無ければ 0。分野の地図から来た違いには付かない）、elsewhere（世の中のやり方が、変更の仕組みとは別の仕事のやり方を書くとして比べなかった組）、
+//   missing（言い直しで落ちた行と、探す役が答えなかった種類の行）、invalid（確かめに合わない組と訳）、unchecked（軽い問題が残ったまま比べた言い直しの行）、
+//   fields（分野ごとの地図の並び。形は cut-views の頭のコメント）、maps（分野ごとの地図を中身ごとまとめた束のパス。次の実行に渡すと、同じ分野の地図を作り直さない）、unmapped（地図を作る実行が失敗した分野と訳）。
+// differs の後ろに、分野の地図から来た違いを足すのは、違いを束ねる段が、比べの違いと同じく変更の方針に照らして束ねるため（issue #193）。
+// 確かめに合わない答えを直して合わせることはしない（AI の答えの欠けを、コードで吸わない）。
 import { readRunFile, writeRunFile } from "./run-file";
 import type { Unmapped } from "./split-maps";
 
@@ -26,7 +18,7 @@ function problem(got: Item[], member: Member, row: Row): string {
   const it = got[0];
   if (!it) return "no entry";
   if (got.length > 1) return "more than one entry";
-  // 別の仕組みの手段から生まれる問題として、その行の種類で比べる行（origin）は、相手がその問題に触れないことがあるので、none も許す（実物の 2 回で、確かめに通らなかった組がどれもこの形だった）。
+  // origin の行（別の仕組みの手段から生まれる問題として、その行の種類で比べる行）は、相手がその問題に触れないことがあるので、none も許す。
   const noneDue = member.proposed.trim() === "" || !row.found;
   const noneOk = noneDue || member.level === "origin";
   if (noneDue && it.verdict !== "none") return `verdict ${it.verdict} does not fit (none when the line has no means or the row found nothing)`;
@@ -89,7 +81,7 @@ const unchecked = restated.accepted.filter((a) => a.unchecked.length > 0).map(({
 const notes: string[] = [...read("INPUTS_DEPS").notes, ...pairNotes, ...views.notes];
 type V = (typeof valid)[number];
 const by = (verdict: string, of: (v: V) => string, keys: string[]) => Object.fromEntries(keys.map((k) => [k, valid.filter((v) => v.verdict === verdict && of(v) === k).length]));
-const reason = (v: V) => (!v.means ? "no_means" : !v.found.found ? "not_found" : "untouched"); // 比べる物が無い訳: 手段が無い、相手が見つからない、相手がその問題に触れない
+const reason = (v: V) => (!v.means ? "no_means" : !v.found.found ? "not_found" : "untouched"); // untouched は、相手がその問題に触れないこと
 const same = valid.filter((v) => v.verdict === "same").length;
 const none = valid.filter((v) => v.verdict === "none").length;
 const counts = { same, same_by: by("same", (v) => v.found.basis, ["web", "knowledge"]), none, none_by: by("none", reason, ["no_means", "not_found", "untouched"]) };
@@ -110,5 +102,5 @@ const result = {
   fields: views.fields,
   maps,
 };
-// process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
+// process.exit を呼ばない（訳は run-file.ts の頭）
 process.stdout.write(JSON.stringify({ path: writeRunFile("tally", "tally.json", result), differs }));

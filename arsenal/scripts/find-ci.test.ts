@@ -1,4 +1,3 @@
-// 差分が CI の定義を触ったかを返すスクリプト（find-ci.ts）のテスト。テストはスクリプトの隣に置く（方式設計書の「置き場と依存の向き」）。
 // 差分は、一時のリポジトリで実際の git diff から作る（手で組んだ差分は、git の出す形とずれうるため）。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -22,7 +21,6 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true }));
 
-// 作業ツリーの変更を、collect と同じ形の git diff にして渡す
 function run(withDiff = true) {
   const env: Record<string, string> = { PATH: process.env.PATH ?? "" };
   if (withDiff) {

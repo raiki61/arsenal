@@ -1,4 +1,3 @@
-// 比べた結果をまとめるスクリプト（tally-world.ts）のテスト。組ごとの確かめ（同じファイルの verdicts）も、ここから確かめる。
 import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,7 +52,7 @@ const GAP = {
   sources: [],
 };
 const UNMAPPED = [{ field: "f2", why: "failed: stub" }];
-// 組んだ結果と言い直しの結果はファイルで受け取り、結果の全部はファイルに書いて、path と differs を返す。out は、path のファイルの中身。
+// out は、path のファイルの中身。
 function run(items: object[], pairs: object[] = paired) {
   const dir = mkdtempSync(join(tmpdir(), "tally-world-"));
   writeFileSync(join(dir, "paired.json"), JSON.stringify({ classes: pairs, notes: ["b"] }));
@@ -101,7 +100,6 @@ test("違う組を、仕組み、相手、世の中の解き方、選ばない�
       basis: "web",
       sources: ["https://e.example.org/R1"],
     },
-    // 分野の地図から来た違いは、比べた組の違いの後ろに、通しの番号で並ぶ
     { id: "d2", ...GAP },
   ]);
   expect(out.elsewhere).toEqual([]);
@@ -122,9 +120,7 @@ test("違う組を、仕組み、相手、世の中の解き方、選ばない�
     ],
   });
   expect(out.notes).toEqual(["a", "b", "unused map"]);
-  // 分野ごとの並びは、受け取った物をそのまま返し、地図の控えのパスを、次の実行に渡せるように返す。
   expect([out.fields, out.maps]).toEqual([[FIELD], "/maps.json"]);
-  // 地図のできなかった分野は、訳と一緒に、受け取った物をそのまま返す。
   expect(out.unmapped).toEqual(UNMAPPED);
   expect([out.purpose, out.purpose_read]).toEqual(["p", false]);
 });

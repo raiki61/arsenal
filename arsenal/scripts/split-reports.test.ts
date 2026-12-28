@@ -1,4 +1,3 @@
-// 読み役の結果を、報告の届いた用事と届かなかった用事に分けるスクリプト（split-reports.ts）のテスト。
 import { expect, test } from "bun:test";
 import { split } from "./split-reports";
 

@@ -1,4 +1,3 @@
-// 軸を確かめて並べるスクリプト（fold-axes.ts）のテスト。
 import { expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,7 +15,6 @@ const axis = (name: string, verdict: string, differs: string[], why = `why ${nam
   places,
   searched: [`words of ${name}`],
 });
-// まとめと軸は、それを書く tally-world.ts と check-places.ts が返すのと同じく、ファイルのパスで渡す。
 const write = (value: object) => {
   const path = join(mkdtempSync(join(tmpdir(), "fold-axes-")), "value.json");
   writeFileSync(path, JSON.stringify(value));

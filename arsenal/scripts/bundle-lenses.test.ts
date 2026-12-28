@@ -1,4 +1,3 @@
-// 目ごとの出力の対応表を 1 つの値にして返すスクリプト（bundle-lenses.ts）のテスト。テストはスクリプトの隣に置く（方式設計書の「置き場と依存の向き」）。
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 

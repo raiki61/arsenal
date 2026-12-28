@@ -1,4 +1,3 @@
-// 目の出力に、報告の届かなかった用事を書き足すスクリプト（note-unread.ts）のテスト。
 import { expect, test } from "bun:test";
 import { note } from "./note-unread";
 

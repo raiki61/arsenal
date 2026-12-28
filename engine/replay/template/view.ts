@@ -1,7 +1,6 @@
 // 実行の再生のページの、描く所。部品（図は map.ts、一覧は roster.ts、会話の列は thread.ts、下の時間の線は lanes.ts）を置き、再生の状態（player.ts の Player）を読んで描く。
 // 再生の状態は変えない。持つのは、会話の列にいま描いてあるステップ（drawn。Player.shown と違えば作り直す）と、図を広げているか（wide）だけ。
 // 会話の列は、見せているステップを替えたときに作り直し、時刻が進んだときは、出た出来事を足す（arrive）。
-// 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Item } from "../timeline";
 import { make, need } from "./dom";
@@ -21,15 +20,14 @@ const FOLLOW = {
   over: ["Run finished", "The run has finished. Use Restart or the timeline to watch it again."],
 } as const;
 
-// 図を広げるボタンの字と説明。ステップが 40 の実行で、図が左の欄では小さく、読みにくかったので足した（issue #260）。広げているかは、ボタンの名前（字）で伝える（読み上げソフトにも届く。名前を変えるので、aria-pressed は重ねない。W3C の APG の Button の形）
+// 図を広げるボタンの字と説明。ステップの多い実行で、図が左の欄では小さく、読みにくかったので足した（issue #260）。広げているかは、ボタンの名前（字）で伝える（読み上げソフトにも届く。名前を変えるので、aria-pressed は重ねない。W3C の APG の Button の形）
 const EXPAND = {
   off: ["Expand map", "Show only the map, large enough to read. Scroll or drag it to see the rest; Fit map shows all of it. The replay keeps going."],
   on: ["Exit expanded map", "Back to the map, the steps and the conversation (Esc). Picking a step also goes back."],
 } as const;
 
-// 読み手の操作を受ける物（view の頭の説明）
 type On = { pick: (n: Played, byMouse: boolean) => void; hover: (n: Played | null) => void; seek: (v: number) => void; follow: () => void };
-// 描く所が引く物: 再生の状態、部品、右の列の見出しの字の所、ボタン。drawn は、会話の列に描いてあるステップ、wide は、図を広げているか（どちらも、ここだけが変える）
+// drawn は、会話の列に描いてあるステップ、wide は、図を広げているか（どちらも、ここだけが変える）
 type Screen = {
   player: Player;
   timeline: Data["timeline"];
@@ -45,7 +43,7 @@ type Screen = {
   wide: boolean;
 };
 
-// 部品を置く。on は、読み手の操作を受ける物: pick は、図の箱か一覧の行でステップを選んだとき（byMouse は、マウスで押したか）、hover は、マウスが乗ったときと離れたとき、seek は、時間の線を押した所の縮めた時刻、follow は、まだ何も出ていないステップの「Follow the run」を押したとき
+// on は、読み手の操作を受ける物: pick は、図の箱か一覧の行でステップを選んだとき（byMouse は、マウスで押したか）、hover は、マウスが乗ったときと離れたとき、seek は、時間の線を押した所の縮めた時刻、follow は、まだ何も出ていないステップの「Follow the run」を押したとき
 export function view(player: Player, data: Data, clock: (ms: number) => string, on: On) {
   const thread = new Thread(need<HTMLElement>("#thread"), need<HTMLElement>("#jump"), need<HTMLElement>("#newer"), clock);
   const left = need<HTMLElement>("#left");
@@ -63,7 +61,6 @@ export function view(player: Player, data: Data, clock: (ms: number) => string, 
   const s: Screen = { player, timeline, clock, on, thread, figure, rows, line, out, buttons: controls(), drawn: null, wide: false };
   heading(timeline);
   drawExpand(s);
-  // 図の欄に使える大きさ。左の欄から、図の上の帯を除き、広げていなければ一覧の分も除く
   const bar = need<HTMLElement>("#mapbar");
   const room = () => {
     const h = left.clientHeight - bar.offsetHeight;
@@ -84,7 +81,6 @@ export function view(player: Player, data: Data, clock: (ms: number) => string, 
     drawFollow: () => drawFollow(s),
     moved: (r: ReturnType<Player["seek"]>, fresh: boolean) => moved(s, r, fresh),
     wide: () => s.wide,
-    // 図を広げるか、元の配置に戻す
     widen(on: boolean) {
       if (s.wide === on) return;
       s.wide = on;
@@ -93,12 +89,10 @@ export function view(player: Player, data: Data, clock: (ms: number) => string, 
       else figure.sight.narrow(room());
       drawMoves(s);
     },
-    // 図を全体が入る値にする
     fit: () => figure.sight.fit(room()),
     flight: (dt: number) => figure.flight(dt, player.speed),
   };
 }
-// 再生のボタン
 const controls = () => ({
   play: need<HTMLButtonElement>("#play"),
   follow: need<HTMLButtonElement>("#follow"),
@@ -108,9 +102,8 @@ const controls = () => ({
     { dir: 1 as const, b: need<HTMLButtonElement>("#next"), none: ["No later message in", "This is the last message of"] },
     { dir: -1 as const, b: need<HTMLButtonElement>("#prev"), none: ["No earlier message in", "This is the first message of"] },
   ].map((x) => ({ ...x, tip: x.b.title })),
-  speeds: [...document.querySelectorAll<HTMLElement>("[data-sp]")], // 再生の速さ
+  speeds: [...document.querySelectorAll<HTMLElement>("[data-sp]")],
 });
-// 変わらない見出し: 実行の名前、終わりの状態、失敗の字、始めた時刻
 const heading = (timeline: Data["timeline"]) => {
   need("#title").textContent = timeline.workflow;
   const status = need("#status");
@@ -120,7 +113,6 @@ const heading = (timeline: Data["timeline"]) => {
   need("#when").textContent = `started ${timeline.started.replace("T", " ").replace(/\.\d+Z$/, " UTC")}`;
 };
 
-// n の i 番目に出た出来事 it を、会話の列に足す
 const put = (s: Screen, n: Played, i: number, it: Item, fresh: boolean) =>
   s.thread.put(
     n,
@@ -129,7 +121,6 @@ const put = (s: Screen, n: Played, i: number, it: Item, fresh: boolean) =>
     fresh,
     s.player.handedTo(n, it).map((x) => x.id),
   );
-// 会話の列を、ステップ n で作り直す。まだ何も出ていなければ、いつ始まるかと、入力がいくつ届いたかを、列の真ん中に出す
 const show = (s: Screen, n: Played) => {
   const { thread, player } = s;
   s.drawn = n;
@@ -149,7 +140,7 @@ const show = (s: Screen, n: Played) => {
   thread.toBottom();
   s.line.select(n.id);
 };
-// 出た出来事を描く。列の送り方は、state.ts の carry が決める。再生の中で答えか出力が出たら、渡す先へ、線の上を札が渡る
+// 列の送り方は、state.ts の carry が決める。再生の中で答えか出力が出たら、渡す先へ、線の上を札が渡る
 const arrive = (s: Screen, { n, it, i }: Arrival, fresh: boolean) => {
   const { thread, player } = s;
   if (hands(it) && fresh && player.playing) for (const to of player.receivers(n)) if (deliveries(n, to).includes(it)) s.figure.fly(n, to);
@@ -184,7 +175,6 @@ const drawHeader = (s: Screen) => {
   s.thread.retime(T);
   drawFollow(s);
 };
-// 描く: 図、一覧、右の列の見出しと上の帯、Follow のボタン、下の時間の線。見せるステップが、会話の列に描いてあるステップと違えば、先に作り直す
 const paint = (s: Screen) => {
   const { player, figure, clock } = s;
   if (player.shown !== null && player.shown !== s.drawn) show(s, player.shown);
@@ -222,7 +212,7 @@ const drawMoves = ({ player, thread, buttons, wide }: Screen) => {
     b.title = b.disabled ? `${none[fin ? 0 : 1]} ${shown?.id ?? "this step"}` : tip;
   }
 };
-// 時刻を動かして出た出来事を描く。back は、時刻を戻したか（図の札と会話の列を空にしてから、出た出来事を足し直す。会話の列は、次に描くときに作り直す）。
+// back は、時刻を戻したか（図の札と会話の列を空にしてから、出た出来事を足し直す。会話の列は、次に描くときに作り直す）。
 // 再生でなく飛んだとき（fresh でない）も、線を渡っている札を消す（飛んだ先では、渡っている途中の札は無い）
 const moved = (s: Screen, { back, arrived: list }: ReturnType<Player["seek"]>, fresh: boolean) => {
   if (back || !fresh) s.figure.clear();
@@ -232,7 +222,7 @@ const moved = (s: Screen, { back, arrived: list }: ReturnType<Player["seek"]>, f
   }
   for (const a of list) arrive(s, a, fresh && !back);
 };
-// 読み手がステップ n を選んだ後に描く。動いていないステップなら、ワークフローが使った答え（スクリプトなら出力）の頭に着く
+// 動いていないステップなら、ワークフローが使った答え（スクリプトなら出力）の頭に着く
 const picked = (s: Screen, n: Played) => {
   const { thread } = s;
   show(s, n);
@@ -241,7 +231,6 @@ const picked = (s: Screen, n: Played) => {
   if (thread.answerAt !== undefined && n.mode !== "run") thread.land(thread.answerAt);
   thread.here();
 };
-// 着いた通 node の頭に合わせ、一瞬だけ光らせる（次か前の通へ飛んだとき）
 const land = ({ thread }: Screen, node: Element | undefined) => {
   if (node === undefined) return;
   thread.land(node);

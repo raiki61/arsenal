@@ -1,13 +1,11 @@
-// 対象のリポジトリの直の依存の名前と版を、変えたファイルに近い、追跡しているマニフェスト（package.json、pyproject.toml の [project] の dependencies、go.mod の require）から取る。対象のリポジトリの作業ツリーで動く。
-// 受け取るのは、変更の差分のファイルのパス（INPUTS_DIFF_PATH。前置きが a/ と b/ の、git の unified diff）。
-// 変えたファイルから根まで上のフォルダへ辿り、その道にあるマニフェスト（近いマニフェスト）だけを読む。モノレポで、変更と関わらない横のパッケージの依存を混ぜないためである。パスを辿るだけなので、言語によらない。
-//   いちばん近い 1 つで止めずに根まで読むのは、ワークスペースの根に置いた依存（下のパッケージのコードも読み込む）を落とさないためである。
-//   差分から変えたパスを 1 つも読めなければ、失敗させる（読み違いを、近いマニフェストが無いのと混ぜないため）。
-//   近いマニフェストに挙げる依存が 1 つも無ければ（無いか、空か、外す物だけ）、追跡している全部のマニフェストから取る。どちらから取ったかを notes に書く。
-// 版は、マニフェストに書かれた字のままで、ロックファイルは読まない（読み方が言語とロックファイルの形ごとに違い、範囲の版のせいで違う文書を引いた事実は無い。開発ルールの「実際に困った事実があるときだけ足す」）。
+// 対象のリポジトリの直の依存の名前と版を、変更の差分（INPUTS_DIFF_PATH。ファイルのパス）で変えたファイルに近い、追跡しているマニフェストから取る。
+// 変えたファイルから根まで辿った道にあるマニフェストだけを読むのは、モノレポで、変更と関わらない横のパッケージの依存を混ぜないため。
+//   いちばん近い 1 つで止めずに根まで読むのは、ワークスペースの根に置いた依存（下のパッケージのコードも読み込む）を落とさないため。
+//   近いマニフェストに挙げる依存が 1 つも無ければ、追跡している全部のマニフェストから取る。
+// ロックファイルは読まない（読み方が言語とロックファイルの形ごとに違い、範囲の版のせいで違う文書を引いた事実は無い。開発ルールの「実際に困った事実があるときだけ足す」）。
 // 依存は、外の検索に名前と版が出るので、次の物を外し、外した数を notes に書く: 版がローカル、VCS、workspace、別名（npm:）の形の物、追跡しているマニフェスト自身の名前の物、go.mod で置き換えた（replace）物。
 // go.mod の間接の（// indirect）物は、読まない（数えない）。
-// 私的な登録所から入れた依存は、版が普通の形なので見分けられず、外さない。マニフェストが 1 つも無いときと、pyproject.toml から 1 つも読めないときも、訳を notes に書く。
+// 私的な登録所から入れた依存は、版が普通の形なので見分けられず、外さない。
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { changedPaths } from "./change-diff";
@@ -41,7 +39,6 @@ const tracked = git(["ls-files", "--", ...MANIFESTS.flatMap((file) => [file, `*/
 const texts = new Map(tracked.map((file) => [file, readFileSync(file, "utf8")] as const));
 const own = [...texts].flatMap(([file, text]) => [ownName(file, text), ...(file.endsWith("go.mod") ? replaced(text) : [])]);
 const local = (dep: Dep) => own.includes(dep.name) || /^(file:|link:|workspace:|portal:|npm:|git|github:|https?:|\.|\/|~\/)|@\s*(file|git|https?)[:+]/.test(dep.version);
-// start のフォルダから根まで上へ辿り、追跡しているマニフェストのパスを並べる。
 const above = (start: string): string[] => {
   const found: string[] = [];
   for (let dir = start; ; dir = dirname(dir)) {
@@ -51,7 +48,7 @@ const above = (start: string): string[] => {
 };
 const touched = [...changedPaths(readFileSync(diffPath, "utf8"))];
 if (touched.length === 0) throw new Error("list-deps: no changed path could be read from the diff file, so the manifests near the change cannot be chosen.");
-// 深い（変えたファイルに近い）物を先に並べる。同じ名前の依存が 2 つのマニフェストにあれば、近いほうの版を残す。
+// 近い物を先に並べるのは、同じ名前の依存が 2 つのマニフェストにあれば、近いほうの版を残すため。
 const depth = (path: string) => path.split("/").length;
 const near = [...new Set(touched.flatMap((path) => above(dirname(path))))].sort((a, b) => depth(b) - depth(a) || a.localeCompare(b));
 const fallback = !near.some((file) => read(file, texts.get(file) as string).some((dep) => !local(dep)));
@@ -68,5 +65,5 @@ const notes = [
   ...(hidden ? [`${hidden} local, VCS, aliased, replaced or own dependencies are left out.`] : []),
   ...chosen.filter((file) => file.endsWith("pyproject.toml") && read(file, texts.get(file) as string).length === 0).map((file) => `${file}: no dependency could be read from [project] dependencies.`),
 ];
-// process.exit を呼ばない。Bun は、パイプへの出力を流しきらずに終わることがある（Archon の script-nodes の文書）。
+// process.exit を呼ばない（訳は run-file.ts の頭）
 process.stdout.write(JSON.stringify({ deps, notes }));

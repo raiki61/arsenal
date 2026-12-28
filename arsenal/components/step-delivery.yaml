@@ -1,6 +1,7 @@
-# ステップ「確かめ方と届け方の目」。変更が下している確かめ方と届け方の判断（当たる物は、観点の部品 core/delivery/decision）を、壊れた変更が届く前に止まり、届いた後に戻せる形かの観点で見て、指摘を返す。
-# 足した訳: オーナーの頼み（設計の判断の種類ごとの目）。変更のレビューで、確かめ方と届け方を受け持つ目が無かった。ほかの目がこの観点を拾うようになったら外す。
-# core/delivery/ からは、当たる物を決める 1 本（core/delivery/decision。判断の種類を見分けるステップと同じ物を並べ、当たる物の書き方を 1 か所にする）だけを並べ、core/delivery/ のほかの部品は並べない。観点は、確かめ方と届け方の判断が安全かの観点の部品に 1 文ずつ書いた（組み立ての仕様の「部品」の、一般の知識を並べる線）。並べない時に取りこぼす事実が出たら、効く部品を並べて比べ直す。
+# ステップ「確かめ方と届け方の目」。
+# 足した訳: オーナーの頼み。変更のレビューで、確かめ方と届け方を受け持つ目が無かった。ほかの目がこの観点を拾うようになったら外す。
+# 当たる物を決める部品（core/delivery/decision）は、判断の種類を見分けるステップと同じ物を並べる（当たる物の書き方を 1 か所にするため）。
+# core/delivery/ の一般の知識の部品は並べず、観点は、確かめ方と届け方の判断が安全かの観点の部品に 1 文ずつ書いた。並べない時に取りこぼす事実が出たら、効く部品を並べて比べ直す。
 name: step-delivery
 description: One lens for how changes are checked and shipped. Looks at the decisions the change makes on how changes are checked and shipped, for whether a broken change is stopped before it ships and can be rolled back after, and returns its findings. Reads only.
 inputs:
@@ -22,18 +23,14 @@ nodes:
   - id: run
     depends_on: [assemble]
     context: fresh
-    # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
     model: "@review"
-    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の「実行時の設定」）。
     allowed_tools: [Read, Grep, Glob]
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
 
       # 入力
       $INPUTS.input
-    # 出力の形の正本は、置き場の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
     output_type: lens
     output_format:
       type: object

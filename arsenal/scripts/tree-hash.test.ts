@@ -1,4 +1,3 @@
-// 作業ツリーのハッシュ（tree-hash.ts）のテスト。範囲を絞った呼び方と、全体の呼び方で、何を見て何を見ないかを確かめる。
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

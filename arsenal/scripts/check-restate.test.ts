@@ -1,4 +1,3 @@
-// 言い直しを確かめて回をまたいで重ねるスクリプト（check-restate.ts）のテスト。問題の重い軽い（同じファイルの problems と origins）も、ここから確かめる。
 import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,8 +15,6 @@ const names = {
 const deps = { deps: [{ name: "hono", version: "4.0.0", ecosystem: "npm" }], notes: [] };
 const line = (n: number, over: object = {}) => ({ n, problem: `need ${n}`, activity: "work", field: "a field", proposed: `means ${n}`, arises_from: 0, queries: [`how to ${n}`], deps: [], ...over });
 const yes = (n: number[]) => ({ items: n.map((i) => ({ n: i, presupposes: false, why: "" })) });
-// 結果の全部はファイルに書き、出力には done、round、rejection と path を返すので、path のファイルの中身に path を足して返す。
-// 前の回（prev）には、前の run の返した物を JSON にして渡す。スクリプトは、その path のファイルを読む。
 function run(classes: object[], leak: object, prev = "", extra: Partial<typeof names> = {}) {
   const env = {
     PATH: process.env.PATH ?? "",
@@ -36,7 +33,6 @@ function run(classes: object[], leak: object, prev = "", extra: Partial<typeof n
   expect(out).toMatchObject({ done: whole.done, round: whole.round, rejection: whole.rejection });
   return { ...whole, fields: out.fields, path: out.path };
 }
-// 書き換えた前の回の結果を、ファイルに書いて、前の回の出力の形にする。
 function prevOf(state: object) {
   const path = join(mkdtempSync(join(tmpdir(), "check-restate-prev-")), "round.json");
   writeFileSync(path, JSON.stringify(state));

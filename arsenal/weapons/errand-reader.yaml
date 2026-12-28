@@ -1,12 +1,10 @@
 # ワークフロー errand-reader。用事を 1 つ受け取り、用事のほかに何も知らない読み役 1 人に、リポジトリの入口から文書を探して読ませ、その報告を返す。読むだけで、対象のリポジトリを書き換えない。
-# 段は、ステップ step-first-read の 1 つだけである。読み役に渡さない物と、塞げない物は、そのステップの頭のコメントにある。
+# 読み役に渡さない物と、塞げない物は、ステップ step-first-read の頭のコメントにある。
 # 呼ばれるワークフローに分けた訳: 用事ごとに別の実行として動かし、1 人が落ちても、ほかの読み役の報告と、呼ぶ側のほかの段の結果を捨てないため。呼ぶ側の fan_out が、落ちた位置に印を入れて先へ進む（Archon の文書 reference/workflow-language.md の「Join semantics」）。
-#   ステップを直に取り込んで広げる形（include: と fan_out: の組）にしないのは、Archon の workflow test で確かめられないため（Archon の文書 reference/cli.md）。
-#   困った事実: 2026-12-18 から 21 日までに、読み役が API の安全判定に止められ、呼んだレビューが 9 回、ほかの目の結果ごと失われた。
-#   外す条件: workflow test が include: と fan_out: の組を確かめられるようになったら、ステップを直に取り込む形に戻す。
-# 会話の入口のスキルは持たない（判定の無い 1 人分の報告だけを、会話から選ばせない）。
+#   困った事実: 読み役が API の安全判定に止められ、呼んだレビューが、ほかの目の結果ごと何度も失われた。
+#   外す条件: Archon の workflow test が include: と fan_out: の組を確かめられるようになったら（Archon の文書 reference/cli.md）、ステップを直に取り込む形に戻す。
 name: errand-reader
-# 入口のスキルを作らない札（札の意味は、入口のスキルを作るコードの頭のコメント）。
+# 入口のスキルを作らない札（判定の無い 1 人分の報告だけを、会話から選ばせない。札の意味は、入口のスキルを作るコードの頭のコメント）。
 tags: [called-only]
 description: >-
   Gives one errand to one reader new to the repository, who finds and reads the documents from the repository's entry on its own, and returns the reader's report.
