@@ -11,10 +11,11 @@ function run(lenses: unknown, groups: unknown, [still, ux]: [unknown, unknown] =
   const dir = mkdtempSync(join(tmpdir(), "pick-fixes-"));
   writeFileSync(join(dir, "shots.json"), JSON.stringify(still));
   writeFileSync(join(dir, "ux-shots.json"), JSON.stringify(ux));
+  writeFileSync(join(dir, "lenses.json"), JSON.stringify(lenses));
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "pick-fixes.ts")], {
     env: {
       PATH: process.env.PATH ?? "",
-      INPUTS_LENSES: JSON.stringify(lenses),
+      INPUTS_LENSES: join(dir, "lenses.json"),
       INPUTS_GROUPS: JSON.stringify({ groups }),
       INPUTS_SHOTS: join(dir, "shots.json"),
       INPUTS_UX_SHOTS: join(dir, "ux-shots.json"),

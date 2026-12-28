@@ -1,7 +1,7 @@
 # ワークフロー「変更を深くレビューする」。変更を目（用語集の語）で見て、指摘を判定して原因ごとにまとめる。読むだけで、対象のリポジトリを書き換えない。
 # 入力は作業ツリーの変更（比べる先のブランチを替えられる）か指定したパスと、目的の文書のパスだけで、単独で起動できる（開発ルールの「ワークフローは、単独で起動できる小さな単位で作る」）。外へ出す操作はしない（開発ルールの「ワークフローは、外へ出す操作をしない」）。
 # 目は、このワークフローの中に直に並べる（include:）。ただし、文書を見る目（doc-lenses の目）は、それを並べたワークフロー doc-lenses を呼ぶ。別のワークフローを workflow: で呼ぶと、親から読めるのは子の returns の 1 つだけで、目ごとの出力をまとめる物が要る（Archon の文書の「Limits of include:」と「Workflow Signature」）。直に並べれば、同じ実行の中で、目ごとの出力と差分を読める（開発ルールの「Archon に無い機能を、自作で補わない」の 1）。
-# 判定のステップは、目的、差分、目ごとの出力を、見出しを付けて 1 つの入力にして受け取る（方式設計書の「決めたこと」の 2）。目の名前は、「## 指摘」の下の見出しで付ける。
+# 判定のステップは、目的、差分、目が見た範囲、指摘を、見出しを付けて 1 つの入力にして受け取る（方式設計書の「決めたこと」の 2）。指摘には、判定の前にスクリプト（number）が目の名前と番号を付け、判定は番号で返し、その後のスクリプト（attach）が全文に戻して、抜けと重なりを結果に書く（訳は、2 つのスクリプトの頭）。
 # 変更が無い対象（main に入った文書、今ある仕組みの全体）は、パス（paths）を指定してかける。変更を集める段（collect）の代わりに、後へ渡す変更を決める段（pick-change）が、指定した物の今の中身を丸ごと足した変更にする。入口の作りと訳は、pick-change の頭のコメントにある。
 # 目の前後で、対象の作業ツリーが変わっていないことを確かめる（tree-before と tree-after）。変わっていたら、判定の前に失敗させる。
 # 設計の判断の種類ごとの目（architecture、delivery）は、変更がその種類の判断を下しているときだけ動かす（オーナーの頼み。当たらない小さな直しに、目ごとの読み直しの費用をかけない）。
@@ -34,7 +34,9 @@ description: >-
 
   Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look.
   Needs the pr-review-toolkit plugin.
-  Returns, first, where the change strains, whether the judged units are many for the change's size and purpose and, when they are, why they are many (the change's design, the review, or the change's scope), ahead of the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON. Run it with --no-worktree or --from <branch>.
+  Returns, first, where the change strains, whether the judged units are many for the change's size and purpose and, when they are, why they are many (the change's design, the review, or the change's scope), ahead of the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON.
+  misplaced then names the findings the judging left out (missing, with their full text), used more than once (repeated) or pointed to though they do not exist (unknown): report every one of them; when all three are empty, every finding was used exactly once.
+  Run it with --no-worktree or --from <branch>.
   In a unit's fixes, a way that would replace the design is listed even when it is not chosen: report every way with why it is or is not taken, not only the chosen one.
   A reader of the documents that stops does not stop the run: not_covered then names the errand nobody looked at, and the rest of the result stands.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>,
@@ -59,7 +61,7 @@ inputs:
   purpose:
     default: ""
     description: "Absolute path of a document that states the purpose of the change, such as the pull request description or the plan. Empty when there is none."
-returns: judge
+returns: attach
 nodes:
   - id: collect
     # パスの指定があれば動かさない。変更の無いブランチで指定したときに、変更が無いと言って失敗しないため。
@@ -249,13 +251,12 @@ nodes:
     with: { before: $tree-before.output.state }
     output_format: { type: object, properties: { state: { type: string } }, required: [state] }
 
-  - id: judge
-    include: step-judge
+  # 指摘に、目の名前と番号を付ける。目の名前は、ここで決める。
+  - id: number
+    script: number-findings
+    runtime: bun
     depends_on:
       [
-        pick-change,
-        pick-purpose,
-        tree-after,
         review,
         defects,
         simplify,
@@ -273,6 +274,34 @@ nodes:
         delivery-note,
       ]
     with:
+      names: [review, defects, simplify, security, silent-failures, type-design, docs, first-read, conventions, claims, style, selection, prune, architecture, delivery]
+      review: $review.output
+      defects: $defects.output
+      simplify: $simplify.output
+      security: $security.output
+      silent-failures: $silent-failures.output
+      type-design: $type-design.output
+      docs: $docs-note.output.text
+      first-read: $first-read-note.output.text
+      conventions: $conventions-note.output.text
+      claims: $claims-note.output.text
+      style: $style-note.output.text
+      selection: $selection-note.output.text
+      prune: $prune.output
+      architecture: $architecture-note.output.text
+      delivery: $delivery-note.output.text
+    output_format:
+      type: object
+      properties:
+        findings: { type: array, items: { type: object, properties: { lens: { type: string }, index: { type: integer, minimum: 0 } }, required: [lens, index] } }
+        lenses: { type: object }
+        path: { type: string }
+      required: [findings, lenses, path]
+
+  - id: judge
+    include: step-judge
+    depends_on: [pick-change, pick-purpose, tree-after, number]
+    with:
       input: |
         ## 目的
         $pick-purpose.output.path
@@ -280,49 +309,19 @@ nodes:
         ## 変更
         $pick-change.output
 
+        ## 観点ごとの、見た範囲
+        $number.output.lenses
+
         ## 指摘
+        $number.output.findings
 
-        ### review
-        $review.output
-
-        ### defects
-        $defects.output
-
-        ### simplify
-        $simplify.output
-
-        ### security
-        $security.output
-
-        ### silent-failures
-        $silent-failures.output
-
-        ### type-design
-        $type-design.output
-
-        ### docs
-        $docs-note.output.text
-
-        ### first-read
-        $first-read-note.output.text
-
-        ### conventions
-        $conventions-note.output.text
-
-        ### claims
-        $claims-note.output.text
-
-        ### style
-        $style-note.output.text
-
-        ### selection
-        $selection-note.output.text
-
-        ### prune
-        $prune.output
-
-        ### architecture
-        $architecture-note.output.text
-
-        ### delivery
-        $delivery-note.output.text
+  # 判定が番号で指した指摘を、全文に戻す。返す値は、判定のステップの output_format の、番号を全文に替えた形に、スクリプトの頭にある misplaced を足した物である。
+  - id: attach
+    script: attach-findings
+    runtime: bun
+    depends_on: [number, judge]
+    with: { judged: $judge.output, lenses: $number.output.path }
+    output_format:
+      type: object
+      properties: { units: { type: array }, dropped: { type: array }, misplaced: { type: object } }
+      required: [units, dropped, misplaced]

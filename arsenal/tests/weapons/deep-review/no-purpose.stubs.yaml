@@ -38,6 +38,8 @@ documents:
   }
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 prune__run: { status: not-applicable, reason: "stub reason", scope: "stub scope", findings: [] }
+number: { findings: [], lenses: {}, path: /artifacts/number-findings/lenses.json }
+attach: { units: [], dropped: [], misplaced: { missing: [], repeated: [], unknown: [] } }
 judge__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
 judge__run: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
 judge__followup: { strain: "", why_many: { verdict: unjudged, why: "", reasons: [] }, purpose: missing, not_covered: [], units: [], roots: [], leverage: "", questions: [], dropped: [] }
@@ -76,9 +78,11 @@ fixture:
       style-note,
       selection-note,
       tree-after,
+      number,
       judge__assemble,
       judge__run,
       judge__followup,
+      attach,
     ]
   resolved-text-contains:
     judge__run: "## 目的\n\n\n## 変更\n"

@@ -386,7 +386,7 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 ## 検証 30: 複数の目の指摘を束ねる AI が、指摘を配列の位置で指すとき、数え違えるか
 
-変わる決定: 指摘を束ねる AI に、指摘を写させず、目の名前と番号で指させる形（`arsenal/components/step-merge-findings.yaml`）と、指す番号を AI に数えさせず、スクリプトが振って渡す形（`arsenal/scripts/number-findings.ts`）。束ねから落ちた指摘と、無い指摘を指す束ねで、実行ごと失敗させる決まり（`arsenal/scripts/pick-fixes.ts`）は変えない。失敗が増えたら、この決まりを見直す材料にする。
+変わる決定: 指摘を束ねる AI に、指摘を写させず、目の名前と番号で指させる形（`arsenal/components/step-merge-findings.yaml`、`arsenal/components/step-judge.yaml`）と、指す番号を AI に数えさせず、スクリプトが振って渡す形（`arsenal/scripts/number-findings.ts`）。束ねから落ちた指摘と、無い指摘を指す束ねで、実行ごと失敗させる決まり（`arsenal/scripts/pick-fixes.ts`）は変えない。失敗が増えたら、この決まりを見直す材料にする。
 
 目的: 束ねる AI が、目ごとの出力の JSON をそのまま読み、指摘を `findings` の配列の位置（0 から数える）で指すとき、位置を誤るか。2026-12-10。
 

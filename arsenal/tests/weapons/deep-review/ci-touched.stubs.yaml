@@ -70,10 +70,12 @@ fixture:
       style-note,
       selection-note,
       tree-after,
+      number,
       judge__assemble,
       judge__run,
       judge__followup,
+      attach,
     ]
   resolved-text-contains:
-    judge__run: "### delivery\n{\"status\":\"done\""
+    judge__run: '"delivery":{"status":"done"'
 exec-code: true
