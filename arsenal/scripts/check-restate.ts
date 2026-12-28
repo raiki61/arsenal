@@ -1,6 +1,6 @@
 // 言い直しの 1 回分（INPUTS_RESTATED）を、機械の照合と、手段の漏れの判定（INPUTS_LEAK）で確かめ、前の回までの結果（INPUTS_PREV。最初の回は空）に重ねて返す。
 // 問題の無い答えの行は、後の回では差し替えない（clean）。軽い問題だけの行は、直近の答えを残し（soft）、残った問題を unchecked に付けて accepted に入れる。どの回にも重い問題の無い答えが無かった行が missing である。
-// 違う回で決まった行どうしで、名指した元の行（arises_from）が合わなくなったら、名指しを 0 にし、その訳を unchecked に足す。
+// accepted に入れる行が名指した元の行（arises_from）が、accepted に残らないか、残った答えと合わなければ、名指しを 0 にし、その訳を unchecked に足す。1 回目でも、元の行だけが重い問題で落ちれば起きる。
 // 出力に残すのは、繰り返しを止めるかを決める done、round と、言い直す AI のプロンプトに入れる rejection、fields と、結果の全部を書いたファイルのパス（path。訳は run-file.ts）だけにする。
 // fields（決まった行の分野の文）を渡すのは、後の回で言い直す行の分野を、決まった行と同じ文にさせるため。言い回しが違うと、同じ分野の地図が何枚もできた（issue #193）。
 import { identifiers, type MeansWord, meansIn, namesIn } from "./names";
