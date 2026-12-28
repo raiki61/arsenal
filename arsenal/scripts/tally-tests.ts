@@ -1,8 +1,6 @@
 // テストごとの点検の答え（INPUTS_ANSWERS。JSON の字）を、点検を頼んだテスト（INPUTS_TESTS のパスのファイル）と点検しなかった物（INPUTS_LEFT のパスのファイル）に当て、全件に 1 回ずつ答えが付いたかを確かめて、印ごとに分けて返す。
-// 返す物: 点検した数 checked、点検しなかった数 not_checked、残す以外の印 flagged、残す以外の印だが証拠の欠けた物 unproven（欠けた物が problem）、残す物 kept、点検しなかった物と訳 left、頼んでいない番号 unknown。
-// 証拠の欠けた印を、残すに直さずに分けて返すのは、AI の答えの欠けを、コードで吸わないため。
-// 代わりのテストが、それ自体も消す印なら、証拠に数えない。両方を消すと、どちらも捕まえていた間違いを見逃すため。
-// 照合が言うのは、写した行が在ることだけで、代わりのテストが本当にその間違いを捕まえるかは確かめない。
+// 証拠の欠けた印を、残すに直さずに、欠けた物（problem）を付けて unproven に分けるのは、AI の答えの欠けを、コードで吸わないため。
+// 代わりのテストが 1 つでも消す印なら、その印を unproven にする。両方を消すと、どちらも捕まえていた間違いを見逃すため。
 import { realpathSync } from "node:fs";
 import { locator, type Place } from "./check-places";
 import type { Left, Test } from "./pick-tests";

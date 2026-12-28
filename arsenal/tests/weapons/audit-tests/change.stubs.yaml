@@ -1,4 +1,4 @@
-# 変更のパスが書き出すステップに、目的と変更と一覧のパスが見出しを付けて点検するステップに入り、答えを一覧に当てた結果を返して完了する。
+# 変更のパスが書き出すステップに、目的と変更と一覧のパスが見出しを付けて点検するステップに入り、完了する。
 collect: { diff_path: /artifacts/collect/change.diff }
 pick-change: { diff_path: /artifacts/collect/change.diff }
 pick-purpose: { path: /work/purpose.md }

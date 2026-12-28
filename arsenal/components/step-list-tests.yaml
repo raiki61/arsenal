@@ -1,5 +1,4 @@
 # ステップ「テストを書き出す」。
-# 点検する役と分けるのは、点検する物の並びを、点検の前に決めるためである。点検しながら並べさせると、落としたテストが、答えの無いテストとして見えない（開発ルールの「合否は、AI の外にある基準で判定する」）。
 # 触ったファイルの全部に答えさせるのは、見落としたファイルと、テストの無いファイルを、後で見分けられるようにするため。
 name: step-list-tests
 description: One step that reads a change and lists every test it adds or edits, file by file. Judges nothing. Reads only.

@@ -18,4 +18,4 @@
 
 確かでない物は、消す、縮める、移すとしない。数や割合の目標は無い。
 
-<!-- 出所: OpenClaw の test-audit の Candidate evidence（<https://github.com/openclaw/openclaw/blob/main/.agents/skills/test-audit/references/audit.md>）。考えだけを借り、言い直した。 -->
+<!-- 出所: OpenClaw の test-audit の Candidate evidence（<https://github.com/openclaw/openclaw/blob/main/.agents/skills/test-audit/references/audit.md>）。考えだけを借り、言い直した。代わりのテストとの違いの見方は、ここで足した。 -->

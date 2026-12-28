@@ -30,5 +30,5 @@
 
 疑う形に当たっても、残すテストの条件に当たれば、消さない。守る約束が要るなら、書き直すにする。
 
-<!-- 出所: OpenClaw の test-audit の Junk patterns と Retention bar（<https://github.com/openclaw/openclaw/blob/main/.agents/skills/test-audit/references/audit.md>）。考えだけを借り、言い直した。印の分け方と、引数か経路だけが違うテストの項は、ここで足した。 -->
+<!-- 出所: OpenClaw の test-audit の Junk patterns と Retention bar（<https://github.com/openclaw/openclaw/blob/main/.agents/skills/test-audit/references/audit.md>）。考えだけを借り、言い直した。印の分け方、引数か経路だけが違うテスト、別のテストが丸ごと含むテスト、引数の表の行の項は、ここで足した。 -->
 <!-- 足した訳: テストを 1 件ずつ見るよう頼むだけでは、要るテストを「消す」とする誤りが出た。残すテストの条件と、疑うテストの形を書くと減った。外す条件: この文を AI に渡さなくても、その誤りが増えないとき。 -->

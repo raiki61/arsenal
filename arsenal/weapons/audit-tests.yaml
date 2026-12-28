@@ -1,10 +1,6 @@
 # ワークフロー「変更のテストを点検する」。読むだけで、テストを消さず、本体を壊して確かめることもしない。
-# 役目は、要らないテスト（重なる物、層が違う物、名前どおりに見ていない物）を見つけることである。足りないテストは探さない。試しで、AI の点検が挙げる抜けは 1 回ごとにばらばらで、変異テストの道具だけが見つけた抜けもあったため。
-# 変更のレビュー（指摘を原因ごとに束ねる）の目に入れないのは、返す物が違うためである。目は問題だけを返すが、ここは、点検した全件の答えと、点検しなかった物の数を返す。
-# 丸ごと消せる物を探すワークフローとも分ける。そちらは、対象を 1 件ずつには見ない。
-# 書き出す段（list）と点検する段（audit）を分ける訳は、書き出すステップの頭に、上限の数と絞り方は、pick-tests にある。
-# 1 回だけ点検し、数回かけて多数決にしない。答えは回によって変わることがあるので、結果は候補として扱い、消す前に、返る break_at のとおりに本体を壊して確かめる。
-# 変更が無い対象は、パス（paths）を指定してかける。入口の作りと訳は、pick-change の頭のコメントにある。
+# 足りないテストは探さない。AI の挙げる抜けは回ごとに変わり、漏れるため。
+# 書き出す段（list）と点検する段（audit）を分けるのは、点検する物の並びを、点検の前に決めるためである。点検しながら並べさせると、落としたテストが、答えの無いテストとして見えない（開発ルールの「合否は、AI の外にある基準で判定する」）。
 # どの役も読むツールしか持たないので、作業ツリーが変わらないかの確かめは置かない。
 name: audit-tests
 description: >-
@@ -27,11 +23,10 @@ description: >-
   To look at the tests that already exist instead of a change, pass --input paths="<path> <path> ..." (relative to the repository root).
 inputs:
   paths:
-    # 既定の空は、パスの指定が無い（作業ツリーの変更を見る）ことを言う。
     default: ""
     description: "Paths whose tests to look at as if added whole, separated by spaces, relative to the repository root. Empty to look at the change on the current branch."
   against:
-    # 既定の空は、Archon のベースブランチと比べることを言う。Archon の --base でなく入力で替える訳は、方式設計書の「動かす場所」にある。
+    # Archon の --base でなく入力で替える訳は、方式設計書の「動かす場所」にある。
     default: ""
     description: "Plain name of the branch to take the change against in place of the base branch, such as feature/y (without origin/). Empty to use the base branch."
   purpose:
@@ -60,7 +55,7 @@ nodes:
     with: { paths: $INPUTS.paths, against: $INPUTS.against, change: { from: $collect.output.diff_path, if_skipped: "" } }
     output_format: *diff
 
-  # 変更の目的は対象の文書からは読めないので、渡された物だけを見る（fallback は空）。渡された文書が読めなければ、AI を動かす前に失敗する。
+  # 変更の目的は対象の文書からは読めないので、渡された物だけを見る（fallback は空）。
   - id: pick-purpose
     script: pick-purpose
     runtime: bun
