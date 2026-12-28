@@ -1,15 +1,14 @@
 // 実行の再生のページの、時刻とステップの状態の計算。画面（DOM）に触らない。
 // 再生は時刻に比例させず、出来事ごとに進める。記録の無い間は縮め、発言の所では字数に応じて止まる。縮めた時刻を V、実行の時刻を T と呼ぶ。
-// 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import { type Edge, inside, outward, RETURNS, type Stage } from "../../figure/stage";
 import type { Item, Step, Timeline } from "../timeline";
 import { span } from "./words";
 
-// ページに埋めるデータ。ページを作る側が JSON にして埋め、ページの中のスクリプトが読む。figure は、流れの図の描く図（カードの中身と位置。描くのはページの中）
+// ページを作る側が JSON にして埋めるデータ。figure は、カードの中身と位置で、図を描くのはページの中
 export type Data = { timeline: Timeline; figure: Stage };
 
-// ---- 再生の速さ。1 か所にまとめる ----
+// ---- 再生の速さ ----
 export const PLAY = {
   maxGapMs: 2500, // 記録の無い間は、長くてもこれだけにして流す
   readBaseMs: 1200, // 発言の所で、これだけ止まり、
@@ -20,14 +19,14 @@ export const PLAY = {
   holdMs: 3500, // 追っているステップが再生の中で済んだら、答えを、これだけ（実時間）見せてから次へ移る
 };
 
-// 時刻は 分:秒 で出す。10 秒に満たない実行は、分:秒 では全部が 00:00 になるので、秒を小数 1 桁で出す（失敗した実行は 0.125 秒だった）
+// 10 秒に満たない実行は、分:秒 では全部が 00:00 になるので、秒を小数 1 桁で出す
 export const clockOf = (total: number) => (ms: number) => {
   if (total < 10000) return `${(Math.max(0, ms) / 1000).toFixed(1)}s`;
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
 
-// ---- 時刻: 時計ではなく出来事ごとに進める。marks は出来事とステップの始まりと終わりの時刻、vAt は、その縮めた時刻 ----
+// ---- 時刻。marks は出来事とステップの始まりと終わりの時刻、vAt は、その縮めた時刻 ----
 export function pace(steps: Step[], total: number) {
   const items = steps.flatMap((n) => n.items);
   const marks = [...new Set([0, total, ...items.map((it) => it.t), ...steps.flatMap((n) => (n.state === "waiting" ? [] : "to" in n ? [n.from, n.to] : [n.from]))])].sort((a, b) => a - b);
@@ -37,7 +36,7 @@ export function pace(steps: Step[], total: number) {
   const VT = Math.max(1, vAt.at(-1) ?? 1);
   return { VT, toV: (t: number) => lerp(marks, vAt, t), toT: (v: number) => lerp(vAt, marks, v), squeezed: squeezedOf(marks, vAt, VT) };
 }
-// 発言の所で止まる長さ（時刻ごと。同じ時刻に発言が重なれば、長いほう）
+// 時刻ごとの、止まる長さ。同じ時刻に発言が重なれば、長いほう
 const dwellAt = (items: Item[]) => {
   const dwell = new Map<number, number>();
   for (const it of items)
@@ -45,7 +44,6 @@ const dwellAt = (items: Item[]) => {
       dwell.set(it.t, Math.max(dwell.get(it.t) ?? 0, Math.min(PLAY.readMaxMs, PLAY.readBaseMs + JSON.stringify(it).length * PLAY.readPerCharMs)));
   return dwell;
 };
-// xs と ys の対応の、x での値（間は直線で結ぶ）
 const lerp = (xs: number[], ys: number[], x: number) => {
   if (xs.length < 2) return ys[0] ?? 0;
   let i = 1;
@@ -67,7 +65,6 @@ const squeezedOf = (marks: number[], vAt: number[], VT: number) => {
 export type Mode = "wait" | "run" | "done" | "fail" | "skip";
 // 受け取るステップへ渡す答えと出力（使わなかった答えは入らない。見分けるのは hands）
 export type Out = Extract<Item, { k: "out" }> | (Extract<Item, { k: "answer" }> & { used?: true });
-// ステップ 1 つの、記録（Step）に再生の状態を足した物
 export type Played = Step & {
   seen: Item[]; // いまの時刻までに出た出来事
   line: string; // 一覧の行の、最後の出来事
@@ -80,7 +77,6 @@ export const modeOf = (n: Step, T: number): Mode => {
   if (n.state === "running" || T < n.to) return "run";
   return n.state === "failed" ? "fail" : "done";
 };
-// 動き出してから時刻 T までの長さ（済んだステップは、かかった長さ）。記録にまだ出ていないステップは 0
 const elapsed = (n: Step, T: number) => (n.state === "waiting" ? 0 : ("to" in n ? Math.min(T, n.to) : T) - n.from);
 // 受け取るステップへ渡す出来事か: スクリプトの出力と、ワークフローが使わなかった（used が false）と決まっていない AI の答え。
 // 渡す物かは、ここだけで決める（図の上を渡る札、届いた入力の数、会話の列の「渡した先」と答えの札の色、ステップを選んだときに着く答え）。枠の中の箱の、どの回の物がどの箱へ渡ったかは、下の handedOver が決める
@@ -92,7 +88,7 @@ const around = (from: Step, to: string) => {
   const frames = from.loop === undefined ? [] : outward(from.loop).reverse();
   return { frames, shared: frames.filter((frame) => inside(to, frame)).length };
 };
-// outs（時刻の順）のうち、後の物に代わられない物
+// outs は時刻の順
 const unreplaced = (outs: Out[], replaces: (later: Out, it: Out) => boolean) => outs.filter((it, i) => !outs.slice(i + 1).some((later) => replaces(later, it)));
 // from から to（ステップか、返す物の札〔RETURNS〕の id）へ渡った答えと出力（時刻の順）。会話の列の「渡した先」は、これで決める。
 // from を囲む枠のどれも出ない物は、全部が渡る。枠を出る物は、後の物に代わられなかった物だけが渡る: 出る枠のうち、回が違う最初の枠が繰り返しなら、後の回の物が代わる（渡るのは最後の回の物。Archon の文書 guides/loop-nodes.md の on_exhausted と、
@@ -108,9 +104,7 @@ const handedOver = (from: Step, to: string): Out[] => {
   };
   return unreplaced(outs, replaces);
 };
-// it が、from から to へ渡ったか
 export const isHandedTo = (from: Step, to: string, it: Item) => hands(it) && handedOver(from, to).includes(it);
-// it が、ワークフローの返した物として渡った答えか
 export const returned = (n: Step, it: Item) => n.returns === true && isHandedTo(n, RETURNS, it);
 // from から、それに依存する to へ、結果がそろった時点の物（時刻の順）。図の上を渡る札と、届いた入力の数は、どちらもこれで決める。
 // 渡った物（handedOver）のうち、from と to の両方を囲む枠の同じ回の中で、時刻が最後の 1 つ（枠の中の枠から外の枠の中へなら、外の枠の回ごとに 1 つ。両方を囲む枠が無ければ、全部の回で 1 つ）。
@@ -122,24 +116,23 @@ export const deliveries = (from: Step, to: Step): Out[] => {
   const round = (it: Out) => (it.rounds ?? []).slice(0, shared).join("/");
   return unreplaced(outs, (later, it) => round(later) === round(it));
 };
-// from から to へ渡る物が通る、図の線（図の線 edges のうち、両端が、その箱か、それを囲む枠の物）。線の端を箱にするか枠にするかは図の側の決めなので、ここで決めない。無ければ undefined
+// from から to へ渡る物が通る、図の線（図の線 edges のうち、両端が、その箱か、それを囲む枠の物）。線の端を箱にするか枠にするかは図の側の決めなので、ここで決めない
 export const lineOf = (edges: Edge[], from: Step, to: Step) => {
   const at = (step: Step, end: string) => step.id === end || inside(step.id, end);
   return edges.find((edge) => at(from, edge.from) && at(to, edge.to));
 };
-// 追っているときに見せるステップ: 見せているステップが動いていればそのまま。ほかは、動いている AI のステップ、動いているステップ、見せているステップ（待ちでなければ）、定義の順で最後の済んだステップ、最初のステップの順
+// 追っているときに見せるステップ。steps は、定義の順
 export function followed(steps: Played[], shown: Played | null): Played | undefined {
   if (shown?.mode === "run") return shown;
   const run = steps.filter((n) => n.mode === "run");
   const ended = steps.filter(over);
   return run.find((n) => n.kind === "agent") ?? run[0] ?? (shown !== null && shown.mode !== "wait" ? shown : ended.at(-1)) ?? steps[0];
 }
-// 状態の字。一覧の行と右の列の見出しは stateText、図の箱の右上の札と、縮めた図の名前の札の下の行は pill（待っている間は「届いた入力の数/入力の数」、動いている間は経過の時間）
+// 状態の字。一覧の行と右の列の見出しは stateText、図の箱の右上の札と、縮めた図の名前の札の下の行は pill
 const mark = (n: Played) => (n.mode === "fail" ? "✕" : "✓");
 export const stateText = (n: Played, T: number, clock: (ms: number) => string) =>
   n.mode === "wait" ? "waiting" : n.mode === "skip" ? "skipped" : n.mode === "run" ? `● ${clock(elapsed(n, T))}` : `${mark(n)} ${span(elapsed(n, T))}`;
-// 入力の数は、依存するステップの数。届いたのは、そのうち、いまの時刻までに答えか出力を 1 度でも渡した物。
-// 外の枠の回が替わっても、数え直さない。枠の中の箱が数を出すのは動き出す前だけで、最初の回から最後の回まで動いたままである。外の枠の回は並んで動くこともあり、数え直す時点が 1 つに決まらない
+// 届いた入力の数。外の枠の回が替わっても、数え直さない。枠の中の箱が数を出すのは動き出す前だけで、最初の回から最後の回まで動いたままである。外の枠の回は並んで動くこともあり、数え直す時点が 1 つに決まらない
 export const arrived = (n: Played, T: number, byId: Map<string, Played>) =>
   n.deps.filter((d) => {
     const from = byId.get(d);
@@ -158,7 +151,6 @@ export const spokenAt = (items: Item[], T: number, dir: Dir) => {
   const at = ts.findLast((x) => x <= T) ?? T;
   return ts.findLast((x) => x < at - 1);
 };
-// 済んだ（か失敗した）ステップか。会話の中の位置で、次と前の通を探す
 export const over = (n: Played | null) => n !== null && (n.mode === "done" || n.mode === "fail");
 // Follow のボタンの状態: 追っている（on）、読み手が上へ戻して止めている（paused）、追っていない（off）、実行が済んだ（over）
 export const followState = (T: number, total: number, follow: boolean, paused: boolean) => (T >= total ? "over" : !follow ? "off" : paused ? "paused" : "on");
@@ -171,5 +163,4 @@ export const carry = (pinned: boolean, follow: boolean, paused: boolean, fresh: 
   if (follow && !paused) return k === "answer" && fresh ? "align" : k === "wait" ? "stay" : "bottom";
   return fresh ? "newer" : "stay";
 };
-// 再生のボタンの字。終わりまで来たら、始めから見直す字にする
 export const playLabel = (playing: boolean, V: number, VT: number) => (playing ? "❚❚ Pause" : V >= VT ? "↺ Restart" : "▶ Play");

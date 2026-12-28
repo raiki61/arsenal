@@ -15,7 +15,7 @@ test("記録の無い長い間は縮め、発言の所では読む時間を取�
     { ...base, id: "b", kind: "agent", state: "done", from: 60000, to: 61000, items: [{ t: 61000, k: "say", text: "hi" }] },
   ] satisfies Step[];
   const { VT, toV, toT, squeezed } = pace(steps, 61000);
-  expect(toV(60000)).toBe(PLAY.maxGapMs); // 60 秒の間は、PLAY.maxGapMs に縮む
+  expect(toV(60000)).toBe(PLAY.maxGapMs);
   expect(VT).toBe(PLAY.maxGapMs + 1000); // 最後の発言の読む時間は、その後に間が無いので足さない
   expect(toT(toV(60500))).toBe(60500);
   expect(squeezed).toEqual([{ at: (PLAY.maxGapMs / 2 / VT) * 100, ms: 60000 }]); // 20 秒より長い間にだけ、帯に印
@@ -128,7 +128,6 @@ test("繰り返しの中の箱は回ごとに渡すが、繰り返しの外へ�
   expect([b, after].map((to) => deliveries(a, to).map((it) => it.t))).toEqual([[1000, 3000], [3000]]);
 });
 
-// 回の道 rounds で、時刻 t に出た出力
 const out = (t: number, rounds: number[]): Item => ({ t, k: "out", text: String(t), rounds });
 
 // 枠の中の枠: 外の枠 g の 2 回のそれぞれで、内の枠 g/h が 2 回ずつ回る。g/h/a の結果は、g の回ごとに、その回での最後の物だけが g/b へ渡る

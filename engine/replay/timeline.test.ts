@@ -1,4 +1,3 @@
-// 実行の再生の、出来事の並び（timeline）のテスト。一時のリポジトリに小さなワークフローを置いて流れの図を組み、Archon の実行の要約と記録の小さな見本を手で作って渡す。
 // 見本の形は、Archon v0.18.0 の workflow get --json --verbose と workflow logs の実物から、読む所だけを残した物（検証記録の検証 31。繰り返しの記録は検証 35）。
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -15,8 +14,6 @@ const put = (file: string, body: string) => {
   mkdirSync(dirname(join(repo, file)), { recursive: true });
   writeFileSync(join(repo, file), body);
 };
-// スクリプト collect の後に、ステップ step-a を取り込んだ look が動く。look は、collect の出力とワークフローの入力 goal を、入力 input で受け取る。入力 goal の既定の値は "by default"。
-// 図を組むのに要る、モデルの別名と部品も置く。
 beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), "timeline-"));
   put("arsenal/aliases.yaml", 'aliases:\n  "@m": { provider: claude, model: opus, effort: high }\n');
@@ -35,7 +32,6 @@ afterEach(() => rmSync(repo, { recursive: true }));
 afterAll(() => {
   globalThis.onmessage = null; // elkjs が置く受け口を外す（engine/figure/figure.ts の終わりと同じ訳）
 });
-// 今の一時のリポジトリの定義から図を組み、記録を並べる。
 const play = async (run: Run, rows: Row[]) => timeline(await build(repo, "w"), run, rows);
 
 const at = (s: number) => new Date(Date.UTC(2026, 11, 9, 0, 0, s)).toISOString();
@@ -54,10 +50,8 @@ const run = (over: Partial<Run> = {}): Run => ({
   rounds: [],
   ...over,
 });
-// 見本の記録の行。loop と fanOut を書かない行は、繰り返しと fan-out の外の行。
 type Line = Omit<Row, "loop" | "fanOut"> & Partial<Pick<Row, "loop" | "fanOut">>;
 const lines = (list: Line[]): Row[] => list.map((row) => ({ loop: [], fanOut: false, ...row }));
-// AI のツールの出来事の行。出来事は、Archon の形で書き、境目（readEvent）で読んだ物を入れる
 const event = (s: number, step: string, e: Record<string, unknown>): Line => {
   const read = readEvent(e);
   return { type: "provider_event", ts: at(s), step, ...(read === undefined ? {} : { event: read }) };
@@ -281,7 +275,6 @@ test("やり直しと、ツールの失敗と、知らない AI のツールを�
   expect(step?.state).toBe("done");
 });
 
-// 繰り返し rounds の中で、step-a を取り込んだ look と、スクリプト check が回ごとに動き、look は前の回の check の出力の why を受け取る。collect が前に、after が後に動く
 const LOOPED =
   "name: w\nnodes:\n  - id: collect\n    script: collect\n  - id: rounds\n    depends_on: [collect]\n    loop_group:\n      max_iterations: 2\n      until_bash: 'true'\n      nodes:\n        - id: look\n          include: step-a\n          with: { input: \"prev $LOOP_PREV.check.output.why diff $collect.output\" }\n        - id: check\n          script: check\n          depends_on: [look]\n  - id: after\n    script: after\n    depends_on: [rounds]\n";
 test("繰り返し: 中の箱に全部の回を並べ、回の区切りを入れ、文と出力はその回の値で組み直す", async () => {
@@ -396,7 +389,6 @@ test("繰り返し: 2 回めからの飛ばしは区切りと訳だけを並べ�
   ]);
 });
 
-// 止める所。定義を変える物（define）は、一時のリポジトリの YAML を書き換える。
 const STOPS: { name: string; define?: () => void; rows: Line[]; status?: Run["status"]; error: string }[] = [
   { name: "今の定義に無いノードの記録", rows: [{ type: "node_start", ts: at(0), step: "gone" }], error: "node gone, which the current definition (arsenal/weapons/w.yaml) does not have" },
   {
@@ -466,7 +458,7 @@ test("Archon の出力は、境目で形を確かめて読み、違えば止め�
   expect(() => readRows("")).toThrow(changed);
   expect(() => readRows(text.slice(1).join("\n"))).toThrow(changed);
   expect(() => readRows(`${text[0]}\n{"type":"node_start"}`)).toThrow(changed);
-  // 行の欄の読み替え: 失敗の訳、飛ばした訳、AI のツールの出来事。知らない種類の行は other。文書に無い会話の始まり方は止める
+  // 知らない種類の行は other。文書に無い会話の始まり方は止める
   const one = (line: Record<string, unknown>) => readRows(`${text[0]}\n${JSON.stringify({ ts: at(1), ...line })}`)[1];
   expect(one({ type: "node_error", step: "look__run", error: "boom" })).toEqual({ type: "node_error", ts: at(1), step: "look__run", error: "boom", loop: [], fanOut: false });
   expect(one({ type: "node_skipped", step: "look__run", cause: { reason: "when" } })?.cause).toEqual({ reason: "when" });

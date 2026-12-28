@@ -5,7 +5,6 @@
 // 実行の記録は、起動スクリプト（engine/launch/arsenal.ts）を通して Archon に聞く（Archon の実行状態の置き場を知っているのは、起動スクリプトだけ）。読む物は archon.ts の頭に、止める所は timeline.ts と archon.ts の頭にある。
 // 図は、今のワークフローの定義から組む（実行した時点の定義の写しは、Archon の内部の置き場にしか無いため）。位置は、流れの図の位置の控え（docs/flows/<名前>.json）から引く。
 // 足した訳: 流れの図だけでは、実行 1 本で、どのステップに何が渡り、AI が何をして何を返したかが分からず、オーナーが実行を図の上で追えなかった（issue #64）。engine/replay/ のほかのファイルの足した訳も、これである。
-// 入れた日: 2026-12-10
 // 外す条件: Archon が、実行の記録を流れの上で見せる道具を持ったとき。
 import { join } from "node:path";
 import { Stop } from "../common/stop";
@@ -20,7 +19,6 @@ if (process.argv.length !== 3) {
   console.error("usage: bun engine/replay/replay.ts <run-id> > replay.html");
   process.exit(2);
 }
-// 起動スクリプトに、Archon のコマンドを渡して、標準出力を受け取る。失敗したら、Archon の言い分を出して止める。
 const archon = (...args: string[]) => {
   const child = Bun.spawnSync([process.execPath, join(repo, "engine/launch/arsenal.ts"), ...args], { stdout: "pipe", stderr: "pipe" });
   if (child.exitCode !== 0) {
@@ -36,12 +34,12 @@ try {
   };
   const top = read(process.argv[2]);
   const { run, rows } = top;
-  // 図は、今の定義から組み、位置は組んだ位置の控えから引く（配置の道具の無い、プラグインで入れた環境でも動く）。記録は、図の箱に並べる（扱えない実行は、ここで、その訳を言って止まる）
+  // 位置は、組んだ位置の控えから引く（配置の道具の無い、プラグインで入れた環境でも動く）
   const figure = load(repo, run.workflow_name);
   // 実行の一覧は、fan_out の無い呼び出しがあるときだけ、1 度だけ聞く。打った場所のプロジェクトに限らず、全部の実行を聞く（--all。対象のリポジトリの外で打つと、子の実行が見つからなかった。issue #254）。
   let listing: string | undefined;
   const listed = () => (listing ??= archon("workflow", "runs", "--json", "--all", "--limit", String(LISTED)));
-  // 実行 1 つ（ran。ワークフロー name）が、ほかのワークフローを呼んだ枠の、子の実行。項目が空だったか、まだ動いていない段は、子の実行が無い（fanOutOutcome は、項目が空なら書かれない。Archon の文書 reference/workflow-language.md）。
+  // 項目が空だったか、まだ動いていない段は、子の実行が無い（fanOutOutcome は、項目が空なら書かれない。Archon の文書 reference/workflow-language.md）。
   // fan_out の付いた枠は、呼んだ実行の要約の fanOutOutcome から引く。fan_out の無い枠は、実行の一覧の parent_run_id から引く（readSubRuns）。一覧からは、どの段が呼んだかが分からないので、
   // 同じワークフローを fan_out の無い 2 つ以上の段で呼ぶ実行は、結べずに止める。飛ばした段には、子の実行が無い。
   // 子の実行がさらに呼んだ枠（枠の id が、呼んだ枠の id と / で始まる）は、枠の id を子から見た物にして、子の実行ごとに同じ事を繰り返す
@@ -72,7 +70,7 @@ try {
   const calls = callsOf(run.workflow_name, top, figure.frames);
   process.stdout.write(await page(figure, timeline(figure, run, rows, calls)));
 } catch (error) {
-  // 止める所で投げた物（Stop）は、その文だけを出す。ほかの失敗（コードの誤り）は、どこで起きたかが要るので、スタックも出す。Stop が包んだ元（cause）があれば、続けて出す
+  // 止める所で投げた物（Stop）は、その文だけを出す。ほかの失敗（コードの誤り）は、どこで起きたかが要るので、スタックも出す。
   const told = (x: unknown): string => (x instanceof Stop ? `${x.message}${x.cause === undefined ? "" : `\ncause: ${told(x.cause)}`}` : x instanceof Error ? (x.stack ?? x.message) : String(x));
   console.error(`replay: ${told(error)}`);
   process.exitCode = 1;

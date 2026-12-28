@@ -1,6 +1,5 @@
 // 実行の再生のページの、図の欄の見え方の計算。全体が入る値の決め方（FIT）と、広げたときの字の読める見え方（readView と reveal）と、縮めたときの名前の札と右上の札の置き場を決める。画面（DOM）に触らない。
 // 倍率と位置（View）と、図を動かす所は、流れの図の部品（engine/figure/panzoom.ts）にある。数は、オーナーが選んだデザイナーの試作の値。
-// 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import { type Fit, fitView, READABLE, type Size, type View } from "../../figure/panzoom";
 import type { Outline } from "../../figure/stage";
@@ -9,7 +8,7 @@ import type { Mode } from "./state";
 export const FAR = 0.6; // これより小さい倍率では、カードの中身の代わりに名前の札を見せる
 // 全体が入る値は、1.4 倍より大きくせず、図の周りを 12 空け、上に寄せる（欄の高さを、図の高さまで縮める。残りは下の一覧が使う。図を広げている間は、一覧が見えず、図の欄が全部を使い、Fit map を押したときだけ、この値にする）
 export const FIT: Fit = { most: 1.4, margin: 12, above: 0 };
-// 全体が入る値（Fit map の値）。欄の大きさが決まっていなければ undefined
+// Fit map の値。欄の大きさが決まっていなければ undefined
 export const wholeView = (room: Size, size: Size) => fitView({ x: 0, y: 0, ...room }, size, FIT);
 // 図を広げたときの、字の読める見え方。倍率は、横の全体が入る値を、READABLE から 100% までに収めた物で、図の全体が入る値のほうが大きい小さな図では、全体が入る値のまま。
 // 図の頭から見せ、入らない続きは動かして見る。spot（見せているステップの箱）が欄の外に出るなら、それが見える所にする。欄の大きさが決まっていなければ undefined

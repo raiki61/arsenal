@@ -1,4 +1,4 @@
-// 実行の再生のページのテスト。ホームのパスを縮める所（tilde）と、ページに埋めるデータの包み方と、まとめたスクリプトが出す物を見る。画面は、ブラウザを動かす道具を入れていないので見ない（PR #65 と同じ訳）。
+// 画面は、ブラウザを動かす道具を入れていないので見ない（PR #65 と同じ訳）。
 import { expect, test } from "bun:test";
 import { homedir } from "node:os";
 import { toStage } from "../figure/figure";

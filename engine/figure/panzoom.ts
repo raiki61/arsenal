@@ -3,12 +3,10 @@
 // 欄（stage）をつかむかホイールで動かし、Ctrl（Mac は ⌘）を押しながらのホイールで、指した所を中心に拡大と縮小をする（トラックパッドのつまむ動きも、Ctrl 付きのホイールで届く）。図を描く道具の定番の割り当て。
 // つかんで動かした直後の押し（click）は、ページのどこにも届かせない（動かしたつもりで、カードや札を押したことにならない）。押した物の側で、動かしたかを見なくてよい。
 // 全体が入る値は、ページが渡す範囲と値（Fit）から fitView で決める。ページによって違うのは、その値だけにする。読み手が動かしたか（touched）を持つので、ページは、欄の大きさが変わったときに、動かしていなければ全体が入る値に合わせ直せる。
-// 入れた日: 2026-12-11
 // 外す条件: ここを読み込む物が無くなったとき。
 
 // 見え方: 倍率 k と、図の左上を置く、欄の中の位置
 export type View = { k: number; ox: number; oy: number };
-// 幅と高さ（図の欄や、図の大きさ）
 export type Size = { w: number; h: number };
 // 欄の中で、全体を収める範囲
 type Room = Size & { x: number; y: number };
@@ -38,13 +36,12 @@ export function zoomAt({ k, ox, oy }: View, px: number, py: number, to: number):
   const n = Math.max(Math.min(ZOOM.min, k), Math.min(ZOOM.max, to));
   return { k: n, ox: px - ((px - ox) * n) / k, oy: py - ((py - oy) * n) / k };
 }
-// Ctrl 付きのホイールの動き deltaY で、倍率 k を変えた先
 export const wheelTo = (k: number, deltaY: number) => k * Math.exp(Math.max(-ZOOM.notch, Math.min(ZOOM.notch, -deltaY * ZOOM.wheel)));
 
-// stage の中の layer を、つかむかホイールで動かす。shown は、見え方が変わるたびに、新しい見え方で呼ぶ物（ページが、図の上に重ねた物を置き直す）
+// shown は、見え方が変わるたびに、新しい見え方で呼ぶ物（ページが、図の上に重ねた物を置き直す）
 export function panZoom(stage: HTMLElement, layer: HTMLElement | SVGElement, shown: (view: View) => void) {
   let view: View = { k: 1, ox: 0, oy: 0 };
-  let touched = false; // 読み手が図を動かしたか
+  let touched = false;
   const show = (next: View) => {
     view = next;
     layer.style.transform = `translate(${view.ox}px,${view.oy}px) scale(${view.k})`;
@@ -69,7 +66,6 @@ export function panZoom(stage: HTMLElement, layer: HTMLElement | SVGElement, sho
   grabToMove(stage, () => view, move);
 
   return {
-    // いまの見え方
     view: () => view,
     // 読み手が図を動かしたか（fit で置いた後に、つかむ、ホイール、zoom で動かしたか）
     touched: () => touched,
@@ -89,7 +85,7 @@ export function panZoom(stage: HTMLElement, layer: HTMLElement | SVGElement, sho
   };
 }
 
-// stage をつかんで動かす。now は、いまの見え方を返す物。move は、読み手が動かした見え方で呼ぶ物
+// move は、読み手が動かした見え方で呼ぶ物
 function grabToMove(stage: HTMLElement, now: () => View, move: (next: View) => void) {
   // つかむ。押した所から ZOOM.drag を超えて動いたら、つかんで動かしたと見て、図を指に付ける
   let grab: { x: number; y: number; sx: number; sy: number } | null = null;

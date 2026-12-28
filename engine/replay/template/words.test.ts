@@ -1,4 +1,3 @@
-// 再生のページの、記録の出来事と値から字と形を決める所（words.ts）のテスト。
 import { expect, test } from "bun:test";
 import type { Step } from "../timeline";
 import { dedent, flat, gapLabel, gapTitle, keepPairs, looks, lull, notYet, summary } from "./words";
@@ -15,7 +14,6 @@ test("字の値は、欄の名前を見ずに、値の形でパスとコード�
   ]);
   expect(flat({ lens: "security", finding: { problem: "p", where: "w" } })).toEqual({ lens: "security", problem: "p", where: "w" });
   expect(flat({ problem: "outer", finding: { problem: "p" } })).toEqual({ problem: "outer", finding: { problem: "p" } }); // 同じ名前の欄があれば開かない
-  // コードの値は、全部の行に共通する頭の空白と末尾の空白を落とし、字下げの相対の形は保つ
   expect(dedent("    settings =\n      JSON.parse(x);\n\n    done  \n")).toBe("settings =\n  JSON.parse(x);\n\ndone");
 });
 

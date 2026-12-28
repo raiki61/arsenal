@@ -1,6 +1,5 @@
 // 実行の再生のページの、ページの中のスクリプトの入口。ブラウザの中で動く。殻（index.html）が読み、まとめて 1 枚に入る。
 // ページに埋めたデータ（state.ts の Data）を読み、再生の状態（player.ts）と描く所（view.ts）を作り、操作をつなぐ。操作は、状態を変えてから描かせる。見た目と動きの決めは、style.css の頭にある。
-// 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import { need } from "./dom";
 import { Player } from "./player";
@@ -12,13 +11,12 @@ const TL = DATA.timeline;
 const player = new Player(TL.steps, TL.total);
 const { VT, toV } = player.paced;
 
-// 時刻を動かす。fresh は、再生と ‹ msg・msg › で進めたか（出た出来事に、出てくる動きを付ける）
+// fresh は、再生と ‹ msg・msg › で進めたか（出た出来事に、出てくる動きを付ける）
 const seek = (to: number, fresh: boolean) => {
   page.moved(player.seek(to, fresh), fresh);
   paint();
   page.label();
 };
-// 再生の状態を、いまの時刻と実時間で決め直してから描く
 const paint = () => {
   player.update(performance.now());
   page.paint();
@@ -32,7 +30,6 @@ const pick = (n: Played, byMouse: boolean) => {
   page.picked(n);
   if (byMouse) column.focus({ preventScroll: true });
 };
-// 読み手が Follow を入れる（Follow のボタンか、まだ何も出ていないステップの「Follow the run」）
 const followAgain = () => {
   player.setFollow(true);
   paint();
@@ -93,7 +90,6 @@ const tick = (at: number) => {
   last = at;
   requestAnimationFrame(tick);
 };
-// 見ているステップの、次か前の通へ飛ぶ。着いた通の頭に合わせ、一瞬だけ光らせる
 const step = (dir: Dir) => {
   if (page.wide()) return; // 会話の列が見えない間は、矢印のキーでも送らない
   if (over(player.shown)) {
@@ -137,7 +133,6 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "ArrowLeft") step(-1);
 });
 buttons.expand.onclick = () => page.widen(!page.wide());
-// Fit map で、図を全体が入る値に戻す
 need<HTMLElement>("#fit").onclick = page.fit;
 
 // ---- 始め ----

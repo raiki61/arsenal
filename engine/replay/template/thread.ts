@@ -1,7 +1,6 @@
 // 実行の再生のページの、会話の列と、その上の飛び先の一覧。ブラウザの中で動く。
 // 見せているステップの、出た出来事を時刻の順に、文を切らずに並べる。出来事 1 件を部品にするのは message.ts で、ここは、列のどこに置くかと、飛び先の一覧にどう並べるかを決め、列を送る（どう送るかは、state.ts の carry が決める）。
 // いつ作り直し、いつ足すか（見せるステップを替えたか、時刻が進んだか）は、使う側が決める。
-// 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Item, Step } from "../timeline";
 import { make } from "./dom";
@@ -17,7 +16,7 @@ export class Thread {
   private tools: HTMLElement | null = null; // 続く道具の行をまとめる表
   private hinted: HTMLElement | null = null; // まだ何も出ていないステップの、列の真ん中の 1 行
   private lock = Number.NEGATIVE_INFINITY; // 飛び先の札を押した時刻（実時間）。押した札の印を、送った後のスクロールで動かさない間の始まり
-  lastMsg: Element | undefined; // 列の最後の通
+  lastMsg: Element | undefined;
   answerAt: Element | undefined; // 受け取るステップへ渡した答え（スクリプトなら出力。state.ts の hands）の通
   pinned = true; // 会話の列が一番下にあるか
   // 列を、スクリプトが動かした所。読み手のスクロールと分けるのに使う（読み手が上へ戻したときだけ、Follow を止める）
@@ -39,21 +38,19 @@ export class Thread {
     this.pinned = true;
     this.below.hidden = true;
   }
-  // 「↓ Newest」を出す
   newer() {
     this.below.hidden = false;
   }
-  // 着いた通の頭に合わせ、スクリプトが動かした所として覚える（読み手のスクロールに数えない）
+  // スクリプトが動かした所として覚える（読み手のスクロールに数えない）
   align(node: Element) {
     this.reveal(node);
     this.mine = this.column.scrollTop;
     this.pinned = this.bottomed(); // 同じ時刻に続けて着いた物の送り方を、スクロールの知らせより先に決めるので
   }
-  // 列の一番下から slack px までにあるか
   private bottomed(slack = 48) {
     return this.column.scrollHeight - this.column.scrollTop - this.column.clientHeight < slack;
   }
-  // 列がスクロールされたとき: 一番下に居るかを決め直し、読み手が動かしたか（スクリプトが動かした所から離れたか）を返す
+  // 読み手が動かしたか（スクリプトが動かした所から離れたか）を返す
   scrolled() {
     this.pinned = this.bottomed();
     if (this.pinned) this.below.hidden = true;
@@ -71,7 +68,7 @@ export class Thread {
     this.pinned = false;
     this.here();
   }
-  // 一瞬だけ光らせる。続けて同じ通に着いたときも、光らせ直す
+  // 続けて同じ通に着いたときも、光らせ直す
   flash(node: Element) {
     node.animate([{ background: "var(--indigo-50)" }, { background: "transparent" }], { duration: 1200, easing: "ease-out" });
   }
@@ -87,7 +84,7 @@ export class Thread {
     };
     return b;
   }
-  // 飛び先の一覧: 組ごとの行に札を足す。組の行は、使うときに作り、GROUPS の順に並べる。ans の札は組の先頭に置く。サブエージェントは、番号ごとに 1 つの札にまとめる
+  // 組の行は、使うときに作り、GROUPS の順に並べる。サブエージェントは、番号ごとに 1 つの札にまとめる
   private addJump(j: Jump) {
     let found = this.rows.get(j.group);
     if (found === undefined) {
@@ -112,7 +109,6 @@ export class Thread {
     } else if (j.cls === "ans") found.items.prepend(b);
     else found.items.append(b);
   }
-  // 会話の列と、飛び先の一覧を空にする
   clear() {
     this.column.textContent = "";
     this.jumps.textContent = "";
@@ -124,7 +120,7 @@ export class Thread {
     this.lastMsg = undefined;
     this.answerAt = undefined;
   }
-  // n の出来事 it を、列に足す。prev は、同じステップの 1 つ前に出た出来事。fresh は、いま出た物（出てくる動きを付ける）。to は、it を渡した先（渡していなければ空）
+  // prev は、同じステップの 1 つ前に出た出来事。fresh は、いま出た物（出てくる動きを付ける）。to は、it を渡した先（渡していなければ空）
   put(n: Step, it: Item, prev: Item | undefined, fresh: boolean, to: string[]) {
     const d = render(n, it, { to, clock: this.clock, prev });
     const add = (node: HTMLElement) => {
@@ -153,7 +149,6 @@ export class Thread {
     this.hinted = node;
     this.column.append(node);
   }
-  // 記録の無い間の字を、いまの時刻 T で書き直す: 返事を待っているサブエージェントの丸（居なければ、記録が無いだけ）と、長さ
   retime(T: number) {
     for (const w of this.lulls) {
       const { who, tail } = lull(w.n, w.it, T);

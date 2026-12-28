@@ -1,6 +1,5 @@
 // 実行の再生のページの、下の時間の線。ステップごとの棒、縮めた間の札、過ぎた所の地、いまの時刻の線と、時計の字。ブラウザの中で動く。
 // 線を押すか引くと、その所の縮めた時刻を、使う側に渡す（時刻を動かすのは、使う側）。
-// 入れた日: 2026-12-10
 // 外す条件: replay.ts の頭と同じ。
 import type { Step } from "../timeline";
 import { make } from "./dom";
@@ -11,7 +10,7 @@ const GAP_PX = 6; // 縮めた間の札どうしに空ける幅
 const EDGE_PX = 4; // 縮めた間の札を、帯の端から離す幅
 type Parts = { lanes: HTMLElement; past: HTMLElement; headline: HTMLElement; clock: HTMLElement };
 
-// 時間の線を置く。steps は棒を引くステップ（始まっていない物は引かない）、paced は縮めた時刻（state.ts の pace）、seek は、押した所の縮めた時刻を受ける物
+// seek は、押した所の縮めた時刻を受ける物
 export function lanes(el: Parts, steps: Step[], paced: ReturnType<typeof pace>, total: number, clock: (ms: number) => string, seek: (v: number) => void) {
   const { VT, toV, squeezed } = paced;
   const bars = new Map<string, HTMLElement>();
@@ -24,7 +23,7 @@ export function lanes(el: Parts, steps: Step[], paced: ReturnType<typeof pace>, 
     el.lanes.append(bar);
     bars.set(n.id, bar);
   });
-  // 縮めた間の札。帯の右の 3 割にある札（end）は、点線の左へ字を出す
+  // 帯の右の 3 割にある札（end）は、点線の左へ字を出す
   const gaps = squeezed.map(({ at, ms }): Gap => {
     const end = at > 70;
     const g = make("div", end ? "squeeze end" : "squeeze");
@@ -36,7 +35,6 @@ export function lanes(el: Parts, steps: Step[], paced: ReturnType<typeof pace>, 
     el.lanes.append(g);
     return { label, ms, end };
   });
-  // 押すか引くと、その時刻へ
   let scrub = false;
   const scrubTo = (e: PointerEvent) => {
     const r = el.lanes.getBoundingClientRect();
@@ -54,18 +52,15 @@ export function lanes(el: Parts, steps: Step[], paced: ReturnType<typeof pace>, 
     scrub = false;
   });
   return {
-    // いまの時刻を描く。T は実行の時刻、V は縮めた時刻
     draw(T: number, V: number) {
       el.clock.textContent = `${clock(T)} / ${clock(total)}`;
       const p = `${(V / VT) * 100}%`;
       el.headline.style.left = p;
       el.past.style.width = p;
     },
-    // 見せているステップの棒を、藍にする
     select(id: string | undefined) {
       for (const [at, bar] of bars) bar.classList.toggle("sel", at === id);
     },
-    // 縮めた間の札を、帯の幅に合わせて置き直す
     fit: () => fitGaps(el.lanes, gaps),
   };
 }
@@ -90,7 +85,7 @@ function fitGaps(lanes: HTMLElement, gaps: Gap[]) {
     groups.push({ group, r });
   }
 }
-// まとめた札 1 枚の字を出し、その矩形を返す。2 つ以上をまとめた札は、点線の近くに置くため、長さの並びと説明の 2 行にする（words.ts の gapLabel）。帯（L）からはみ出るなら短い字にする
+// 2 つ以上をまとめた札は、点線の近くに置くため、長さの並びと説明の 2 行にする（words.ts の gapLabel）
 function showGroup(group: Group, L: DOMRect): DOMRect {
   for (const { label } of group) label.textContent = "";
   const last = group.at(-1) ?? group[0];
