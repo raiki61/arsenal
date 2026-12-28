@@ -74,7 +74,7 @@ const gateOf = (node: Node) => valueLines(GATE, node);
 // 繰り返し（loop_group:）のキー。nodes は枠の中の段に、ほかは枠の見出しの下に、YAML の値のまま出す（抜ける条件、回数の上限、上限に届いたときの扱い、会話の引き継ぎ）。ほかのキーが来たら止める。
 const LOOP = ["until_bash", "until", "max_iterations", "on_exhausted", "fresh_context"];
 // ステップの AI のノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、同じく止める（skills: と plugins: を黙って落とし、渡した道具が図から読めなかった。issue #56）。
-const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools", "skills", "plugins", "systemPrompt", "prompt", "output_type", "output_format"]);
+const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools", "denied_tools", "skills", "plugins", "systemPrompt", "prompt", "output_type", "output_format"]);
 
 // ---- カードの色と中身 ----
 // 部品の置き場（1 段目のフォルダ）ごとの色。tint は札と範囲の薄い地の元の色、deep はその地の上で読める字の色。SVG の札も、開いた文の札も、ここから引く。
@@ -101,7 +101,7 @@ function loopSpec(at: string, value: unknown): { nodes: Node[]; lines: string[] 
 const cardOf = (face: Face, dialog?: Card["dialog"]): Card => ({ face, ...measure(face), ...(dialog === undefined ? {} : { dialog }) });
 
 // ステップの AI のノードと、部品を並べるスクリプトのノード（with: は、組み立てのコードが返す欄〔FIELDS〕ごとの部品の名前の並びと、ステップへの入力を空にする input）。
-type Ai = Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; context?: unknown; skills?: string[]; plugins?: string[] };
+type Ai = Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; denied_tools?: string[]; context?: unknown; skills?: string[]; plugins?: string[] };
 type Field = (typeof FIELDS)[number];
 type Assemble = Node & { script: string; with: Partial<Record<Field, string[]>> & { input?: string } };
 // ステップの YAML から、カードにするノードを引く。図にしていない形なら止める。
@@ -181,6 +181,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   const allowed = ai.allowed_tools ?? [];
   const tools = [
     ...(allowed.length === 0 ? [] : [{ label: "allowed_tools", name: allowed.join(" / ") }]),
+    ...(ai.denied_tools ?? []).map((name) => ({ label: "denied_tools", name })),
     ...(ai.skills ?? []).map((name) => ({ label: "skills", name })),
     ...(ai.plugins ?? []).map((name) => ({ label: "plugins", name })),
   ];
