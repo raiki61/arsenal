@@ -9,7 +9,7 @@ import { isObj } from "../../common/json";
 import { esc } from "../../figure/spans";
 import type { Item, Piece, Resumes, Step } from "../timeline";
 import { make } from "./dom";
-import { delivers, hands } from "./state";
+import { hands, returned } from "./state";
 import { type Agent, count, dedent, flat, looks, short, sub, UNKNOWN } from "./words";
 
 // 飛び先の一覧の組。この順に並べる
@@ -18,7 +18,7 @@ export const GROUPS = ["Answer", "Sent", "Sub-agents", "Calls"] as const;
 export type Jump = { group: (typeof GROUPS)[number]; text: string; at: Element; cls: "" | "ans" | "old" | "amb" | "sm"; agent?: Agent };
 // 出来事 1 件を作った物。kind は、通（msg）、道具の行（tool。続く道具の行は 1 つの表にまとめる）、ほか（other。記録の無い間は、字は時刻で変わるので、空の行を作り、使う側が書く）
 type Drawn = { node: HTMLElement; jumps: Jump[]; kind: "msg" | "tool" | "other" };
-// 作るのに要る、ステップの外の事。to は、答えか出力を渡した先のステップ（渡していなければ空）。prev は、同じステップの 1 つ前の出来事
+// 作るのに要る、ステップの外の事。to は、この出来事の答えか出力を渡した先のステップ（渡していなければ空）。prev は、同じステップの 1 つ前の出来事
 type Context = { to: string[]; clock: (ms: number) => string; prev?: Item };
 // AI に渡した文は、Archon の記録に残らないので、今の定義に実行の値を入れて組み直した物だと、prompt の頭の行で断る（systemPrompt の頭の行には付けていない）
 const REBUILT = "What the AI received is rebuilt from the workflow and step definitions in this repository, filled with the values from the run's records. Archon does not keep the text as sent.";
@@ -300,11 +300,9 @@ const answer = (n: Step, it: Extract<Item, { k: "answer" }>, handed: string, whe
   const nth = all.indexOf(it) + 1;
   const old = !hands(it);
   const which = all.length > 1 ? `${nth} of ${all.length}${it.used === undefined ? "" : ` · ${it.used ? "used" : "replaced"}`}` : "";
-  const to = old ? "" : deliveredTo(n, handed);
+  const to = handed !== "" ? ` ${handed}` : returned(n, it) ? " → returned by the workflow" : "";
   const m = bubble(old ? "answer old" : "answer", "AI", "AI", `${[which, count(it.value)].filter((x) => x !== "").join(" · ")}${to}`, value(it.value), when, {
     role: old ? ["old", "ANSWER"] : ["ans", "ANSWER"],
   });
   return drawn(m, old ? jumpTo("Answer", `answer ${nth} (replaced)`, m, "old") : jumpTo("Answer", "answer", m, "ans"));
 };
-// 渡した答えの頭の行に足す、渡した先の字。失敗したステップは何も渡していない
-const deliveredTo = (n: Step, handed: string) => (!delivers(n) ? "" : handed !== "" ? ` ${handed}` : n.returns === true ? " → returned by the workflow" : "");

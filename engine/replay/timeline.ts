@@ -24,7 +24,7 @@
 import { isObj, parse } from "../common/json";
 import { Stop } from "../common/stop";
 import { type Chunk, type Figure, type Work, workflowFile } from "../figure/figure";
-import { inside, RETURNS } from "../figure/stage";
+import { inside, outward, RETURNS } from "../figure/stage";
 import { type Event, type Loop, nameOf, type Row, type Run, type RunNode } from "./archon";
 import { claude } from "./claude";
 
@@ -65,7 +65,8 @@ export type Item = { t: number } & (
 export type Resumes = { node: string; origin?: Opening };
 // 図の箱 1 つ（ワークフローのノード 1 つ）の出来事。状態ごとに、持つ時刻が決まる: from は動き出した時刻（飛ばしは、飛ばされた時刻か、中のノードが動き出した時刻）、to は済んだか失敗した時刻。
 // returns は、箱の出力をワークフローが返す物（返す物の札へ線がある）。loop は、枠（繰り返しか、呼んだワークフロー）の中の箱の、いちばん内の枠の id（図の枠の id と同じ）。
-export type Step = { id: string; deps: string[]; kind: "agent" | "exec"; returns?: true; loop?: string; items: Item[] } & Times;
+// called は、箱を囲む枠のうち、呼んだワークフローの枠の id（無ければ省く）。繰り返しの回と子の実行は、どちらも枠の回として並ぶが、枠の外へ渡る物が違う（繰り返しは最後の回の物、呼んだワークフローは子の実行の全部の物）ので、分けて持つ。
+export type Step = { id: string; deps: string[]; kind: "agent" | "exec"; returns?: true; loop?: string; called?: string[]; items: Item[] } & Times;
 type Times =
   | { state: "waiting" } // 記録にまだ出ていない
   | { state: "running"; from: number }
@@ -229,11 +230,6 @@ function refuse(figure: Figure, workflow: string, calls: Calls) {
     if (what !== undefined) throw new Stop(`${workflow}: node ${frame.id} ${what}; replaying a run with such a node is not supported yet`);
   }
 }
-// 箱か枠の id と、それを囲む枠の id（内から外へ）。枠の id は / で（入れ子なら <外の id>/<内の id>）、記録に出る名前は . でつなぐ
-function outward(id: string, by: "/" | "." = "/"): string[] {
-  const parts = id.split(by);
-  return parts.map((_, i) => parts.slice(0, parts.length - i).join(by));
-}
 // 繰り返しの枠の id の、記録に出る名前
 const recorded = (frame: string) => frame.replaceAll("/", ".");
 
@@ -262,7 +258,17 @@ function slotsOf(figure: Figure, workflow: string, calls: Calls): { slots: Slot[
 // 箱 1 つの、まだ記録の無い出来事。種類は、中に AI のノードがあれば AI のステップ
 function stepOf(figure: Figure, id: string, deps: string[], nodes: Work["nodes"], loop: string | undefined): Step {
   const returns = figure.edges.some((edge) => edge.from === id && edge.to === RETURNS) ? { returns: true as const } : {};
-  return { id, deps, kind: nodes.some((node) => node.ai !== undefined) ? "agent" : "exec", ...returns, ...(loop === undefined ? {} : { loop }), state: "waiting", items: [] };
+  const called = figure.frames.flatMap((frame) => (frame.kind === "workflow" && inside(id, frame.id) ? [frame.id] : []));
+  return {
+    id,
+    deps,
+    kind: nodes.some((node) => node.ai !== undefined) ? "agent" : "exec",
+    ...returns,
+    ...(loop === undefined ? {} : { loop }),
+    ...(called.length === 0 ? {} : { called }),
+    state: "waiting",
+    items: [],
+  };
 }
 
 // 箱ごとの依存: ほかの箱から入る線の元（入口の札からの線は除く）。図は、枠の外との線を枠に引くことがある（中の段は外の段を depends_on に書けない）ので、枠の中の箱と枠を、どの段でも同じく、その枠の子として見る:
@@ -320,8 +326,8 @@ function fromOutput(found: Output | undefined, ref: string, path: string[]): Pie
 
 // 箱の状態を替える。出来事の並び（items）は、同じ物を引き継ぐ
 function change(slot: Slot, next: Exclude<Times, { state: "waiting" }>) {
-  const { id, deps, kind, returns, loop, items } = slot.step;
-  slot.step = { id, deps, kind, ...(returns === undefined ? {} : { returns }), ...(loop === undefined ? {} : { loop }), items, ...next };
+  const { id, deps, kind, returns, loop, called, items } = slot.step;
+  slot.step = { id, deps, kind, ...(returns === undefined ? {} : { returns }), ...(loop === undefined ? {} : { loop }), ...(called === undefined ? {} : { called }), items, ...next };
 }
 
 // 記録のノード name の行 1 つを、その箱に並べる。t は、実行の始まりからの時刻

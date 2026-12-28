@@ -49,6 +49,11 @@ export type Face =
 export const START = "(start)";
 export const RETURNS = "(returns)";
 export const inside = (id: string, frame: string) => id.startsWith(`${frame}/`);
+// 内から外へ並べる。枠の id は / で（入れ子なら <外の id>/<内の id>）、記録に出る名前は . でつなぐ。
+export function outward(id: string, by: "/" | "." = "/"): string[] {
+  const parts = id.split(by);
+  return parts.map((_, i) => parts.slice(0, parts.length - i).join(by));
+}
 // loop は、見出しの下に出す YAML の値の行。
 export type Framed = { kind: "workflow"; workflow: string; each?: string; gate?: string[] } | { kind: "loop"; loop: string[] }; // each: fan_out の items（その並びの 1 つごとに、呼んだワークフローが 1 回ずつ動く）。gate: 呼ぶ段が動くかを決めるキーの行（key: value）
 export type Frame = { id: string; x: number; y: number; w: number; h: number } & Framed;
