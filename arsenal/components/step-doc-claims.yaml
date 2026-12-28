@@ -1,8 +1,8 @@
-# ステップ「主張の目」。変更が足した文書と直した文書（散文の文書）が言っている事が本当かを、主張ごとに、リポジトリの中の実物で確かめて、指摘を返す。設計の文書の主張は、理由と前提まで見る。
-# 受け持ちと書き方を見る目（step-docs）と別のステップにするのは、その目の部品と流れを変えないため（オーナーの判断、issue #222 と #229）で、互いの出力を見ずに並んで動く（開発ルールの「ステップを分ける理由は 5 つに限る」の 4）。
-# 受け取るのは変更だけで、ほかの目の出力は受け取らない（開発ルールの「見直しのステップには、実物だけを渡す」）。
-# 足した訳、外す条件、外の資料（web の頁）を取りに行かない訳は、部品 core/docs/claims の末尾にある。読むツールだけを持つ。
-# 文書と実物の食い違いの部品（core/docs/doc-drift）は、前からある部品を、無いと言える根拠の部品（core/review/absence-claims）は、ほかの目にも並ぶ物を使い回す。主張の目の部品（core/docs/claims）には、それらに無い事（主張の取り出し方、設計の主張の理由と前提、確かめられない主張の扱い、時点の記録が指す先）だけを置く。
+# ステップ「主張の目」。
+# 受け持ちと書き方を見る目（step-docs）と別のステップにするのは、その目の部品と流れを変えないため（オーナーの判断、issue #222 と #229）。
+# 受け取るのは変更だけで、前の段の AI が書いた物は受け取らない。見方が、その要約に引きずられるため（開発ルールの「見直しのステップには、実物だけを渡す」）。
+# 足した訳、外す条件、外の資料（web の頁）を取りに行かない訳は、部品 core/docs/claims の末尾にある。
+# 主張の目の部品（core/docs/claims）には、一緒に並べる、文書と実物の食い違い（core/docs/doc-drift）と、無いと言える根拠（core/review/absence-claims）の部品に無い事だけを置く。
 name: step-doc-claims
 description: One lens for documents. Looks at the prose documents the change adds or edits, for whether what they say is true, checking each claim against the repository, and returns its findings. Reads only.
 inputs:
@@ -34,18 +34,14 @@ nodes:
   - id: run
     depends_on: [assemble]
     context: fresh
-    # 変更を読んで指摘を集める役の別名。値と理由は aliases.yaml にある。
     model: "@review"
-    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の「実行時の設定」）。
     allowed_tools: [Read, Grep, Glob]
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
 
       # 入力
       $INPUTS.input
-    # 出力の形の正本は、置き場の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
     output_type: lens
     output_format:
       type: object

@@ -1,4 +1,4 @@
-# ステップ「レビュー」。input が指す変更を読み、指摘を JSON で返す。差分そのものはファイルで渡す（開発ルールの「値の渡し方は、型を付けた JSON とファイルの 2 通りにする」）。
+# ステップ「レビュー」。
 name: step-review
 description: One review step. Reads the change the input points to and returns the findings. Reads only; changes no file.
 inputs:
@@ -8,9 +8,8 @@ nodes:
   - id: assemble
     script: assemble
     runtime: bun
-    # 直し残しの知識と、その探し方（変更の外を字で探す。repo-search）を並べる。フォルダを動かす変更で図の札が、章を移す変更で別の文書の案内が、
-    # 変更が触っていないファイルに古い名前のまま残り、差分だけを読むレビューで見つからなかったため。字の参照の全部を見る検査が入ったら外す。
-    # 同じ事実の写しの知識も、同じ探し方を使うので、ここに並べる（足した訳と外す条件は、その部品の末尾のコメント）。
+    # 直し残しの知識（stale-references）と、変更の外を字で探す探し方（repo-search）を並べる訳: 変更が触っていないファイルに残った古い名前が、差分だけを読むレビューで見つからなかった。字の参照の全部を見る検査が入ったら外す。
+    # 同じ事実の写しの知識（single-source）も、同じ探し方を使うので、ここに並べる（足した訳と外す条件は、その部品の末尾のコメント）。
     with:
       system: [adapters/personas/reviewer]
       prompt: [core/review/repo-search, core/review/stale-references, core/review/single-source, core/review/review, core/review/repository-rules, flows/rules-before-change, flows/step-review]
@@ -23,20 +22,15 @@ nodes:
   - id: run
     depends_on: [assemble]
     context: fresh
-    # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@review"
-    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の「実行時の設定」）。
     allowed_tools: [Read, Grep, Glob]
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
 
       # 入力
       $INPUTS.input
-    # 出力の形の正本は、置き場の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
     output_type: lens
-    # 行の番号は書かせず、箇所の 1 行を写させる（excerpt）。AI が差分から数えた番号は、動かして確かめたときにずれたため。
     output_format:
       type: object
       properties:

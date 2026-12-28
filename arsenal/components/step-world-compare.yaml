@@ -1,5 +1,4 @@
-# ステップ「世の中の解き方と比べる」。問題の種類ごとに、変更の仕組みが選んだ手段と、世の中のやり方（依存、製品、標準）のやり方を、世の中のやり方の層で比べる。
-# 組ごとに、判定を 1 つずつ返す。比べる前に、世の中のやり方が変更の仕組みと同じ仕事を受け持つかを決め、受け持たない組は比べずに elsewhere と返す（受け持ちの決め方は、観点の部品にある）。
+# ステップ「世の中の解き方と比べる」。
 name: step-world-compare
 description: One step that compares, for each problem class, the means each request line chose with how each counterpart solves the class, at the counterpart's layer. No tools.
 inputs:
@@ -13,7 +12,7 @@ nodes:
     with:
       system: [adapters/personas/comparer]
       # core/review/current-state-as-reason を並べる訳: 変更の仕組みの文に、対象の今の状態（設定、CI、置き方、無い道具）が書かれていることがあり、相手のやり方が当たらない訳を、それで立てうるため。
-      # 困った事実（移す元の測り。issue #185）: 実の変更で、版を上げる道具が無いという今の状態を土台に、世の中と同じとした。外す条件: 部品を外しても、訳に今の状態を使わないと、実の変更で示せたとき。
+      # 困った事実（移す元の測り。issue #185）: 版を上げる道具が無いという今の状態を土台に、世の中と同じとした。外す条件: 部品を外しても、訳に今の状態を使わないと、実の変更で示せたとき。
       prompt: [core/compare/layers, core/compare/comparing, core/review/current-state-as-reason, flows/step-world-compare]
       input: ""
     output_format:
@@ -24,11 +23,8 @@ nodes:
   - id: run
     depends_on: [assemble]
     context: fresh
-    # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@compare"
-    # 渡された文だけで比べるので、ツールを渡さない。
     allowed_tools: []
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt

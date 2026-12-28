@@ -1,6 +1,6 @@
-# ステップ「読み取りを決まりに照らす」。AI に向けて書かれた文から、その文の外について読み取れた事を受け取り、対象のリポジトリの決まりに照らして、反する物を目の形で返す。
-# 読み取る役とは別の会話にする。読み取る役に決まりとリポジトリを見せると、文に書かれていない事を外から補って読むため（開発ルールの「ステップを分ける理由は 5 つに限る」の 5）。ここは、決まりと文を読むツールを持つ。
-# 照らす決まりは、役の部品が言う。照らす決まりの観点の部品（core/review/repository-rules）は並べない。その部品は、変更の前の版で読む決まりを言い、変更を受け取らないここでは当たらないため。
+# ステップ「読み取りを決まりに照らす」。
+# 読み取る役とは別の会話にする。読み取る役に決まりとリポジトリを見せると、文に書かれていない事を外から補って読むため（開発ルールの「ステップを分ける理由は 5 つに限る」の 5）。
+# 照らす決まりは、役の部品が言う。照らす決まりの観点の部品（core/review/repository-rules）を並べないのは、その部品が、変更の前の版で読む決まりを言い、変更を受け取らないここでは当たらないため。
 name: step-judge-readings
 description: One step that takes what texts written for an AI let a reader tell about their outside, and returns, in the lens shape, those that break the repository's own rules. Reads only; changes no file.
 inputs:
@@ -22,18 +22,14 @@ nodes:
   - id: run
     depends_on: [assemble]
     context: fresh
-    # 値と、その理由は、別名の定義（aliases.yaml）にある。
     model: "@judge-readings"
-    # 読むツールだけにする。書くツールとコマンドを実行するツールが無いので、ファイルを書き換えられない（方式設計書の「実行時の設定」）。
     allowed_tools: [Read, Grep, Glob]
-    # systemPrompt は Claude Code の既定の指示を丸ごと置き換える。役の部品が、AI への指示のすべてになる。
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
 
       # 入力
       $INPUTS.input
-    # 出力の形の正本は、置き場の output-types.yaml の札 lens である（形の訳もそこ。検査が、同じかを見る）。
     output_type: lens
     output_format:
       type: object

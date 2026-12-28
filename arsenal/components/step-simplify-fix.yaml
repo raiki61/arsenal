@@ -1,4 +1,4 @@
-# ステップ「簡素化の指摘を直す」。Claude Code に同梱のスキル simplify を呼び、スキルが採った指摘を直させ、指摘ごとに重さ（実のある・ささい）と、当たった場所（中心・端）を返す。
+# ステップ「簡素化の指摘を直す」。
 name: step-simplify-fix
 description: One fixing step. Calls the bundled simplify skill on the change, lets it fix what it takes, and returns each finding with its weight (substantive or trivial) and place (core or edge). Writes to the working tree.
 inputs:
@@ -29,9 +29,8 @@ nodes:
   - id: run
     depends_on: [assemble]
     context: fresh
-    # 変更を直す役の別名。値と理由は aliases.yaml にある。
     model: "@fix"
-    # 書くツール（Edit、Write）を渡し、コマンドを実行するツール（Bash）は渡さない。書けるのは、ファイルの書き換えだけで、git の操作と、検査のコマンドは打てない。
+    # コマンドを実行するツール（Bash）は渡さないので、git の操作と、検査のコマンドは打てない。
     # ツールの制限は、スキルとサブエージェントにも効く（検証 22）。
     allowed_tools: [Read, Grep, Glob, Edit, Write, Agent]
     skills: [simplify]
@@ -41,7 +40,6 @@ nodes:
 
       # 入力
       $INPUTS.input
-    # 出力の形の正本は、置き場の output-types.yaml の札 simplify-round である（形の訳もそこ。検査が、同じかを見る）。
     output_type: simplify-round
     output_format:
       type: object
