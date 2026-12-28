@@ -202,7 +202,7 @@ test("ベースブランチがどこからも決まらないと、訳と直し�
   const r = collect(repo, "");
   expect(r.code).not.toBe(0);
   expect(r.stdout).toBe("");
-  expect(r.stderr).toContain("collect: BASE_BRANCH is not set. Archon could not find the base branch");
+  expect(r.stderr).toContain("collect: BASE_BRANCH is not set. No base branch was found");
   expect(r.stderr).toContain("Fix: ");
 });
 

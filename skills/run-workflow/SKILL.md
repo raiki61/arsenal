@@ -98,8 +98,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow wait <実行 ID> -
 知らせが来たら、出力の最後の JSON で見分ける。`result` が `waiting` の行は、見分けに使わない。
 
 - 実行が終わった（`result` が `attention`、`attention.kind` が `terminal`）: 4 に進む。
-- 知らせが、裏の実行の時間の上限で止めたと言う（`was stopped after reaching its background time limit`）: 実行は続いているので、同じコマンドを、同じく裏でもう一度打つ。
-- 待つコマンドの時間が切れた（`result` が `deadline`）: 実行は続いているので、同じコマンドを、同じく裏でもう一度打つ。
+- 知らせが、裏の実行の時間の上限で止めたと言う（`was stopped after reaching its background time limit`）か、待つコマンドの時間が切れた（`result` が `deadline`）: 実行は続いているので、同じコマンドを、同じく裏でもう一度打つ。
 - 利用の上限で止まっている（`attention.kind` が `usage_limit`）: 実行は、上限が空いても自分では続かない。`attention.resumeAt` の時刻と、それまでも作業ツリーを変えない事を使う人に伝え、その時刻まで裏の実行で `sleep` する。知らせが来たら、作業ツリーが起動の前と同じかを見て、「[失敗した実行を再開する](#失敗した実行を再開する)」のコマンドで再開し、3 に戻って待つ。使う人が、早く続けたいと言えばすぐに再開し、やめたいと言えば `workflow abandon --run <実行 ID>` を打つ。
 - それ以外（実行が止まった、見つからない、など）: 出力をそのまま使う人に見せて止まる。
 

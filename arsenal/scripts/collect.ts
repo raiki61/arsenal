@@ -14,7 +14,7 @@ import { git as run } from "./tree-hash";
 const git = (args: string[], ok = [0]) => run(args, ok, "collect").toString();
 process.chdir(git(["rev-parse", "--show-toplevel"]).trim()); // ls-files は今いるフォルダの下しか見ないので、根に移る
 const noBase =
-  " Archon could not find the base branch: the repository has no remote, or the remote's HEAD points to a branch that does not exist. Fix: add a remote and make its HEAD point to the base branch (on a bare repository, git --git-dir <remote> symbolic-ref HEAD refs/heads/<branch>; on GitHub, the default branch), then check it with git ls-remote --symref origin HEAD.";
+  " No base branch was found: Archon passed none, .archon/config.yaml has no worktree.baseBranch, and the repository has no remote origin, or the remote's HEAD points to a branch that does not exist. Fix: add a remote and make its HEAD point to the base branch (on a bare repository, git --git-dir <remote> symbolic-ref HEAD refs/heads/<branch>; on GitHub, the default branch), then check it with git ls-remote --symref origin HEAD. Or set worktree.baseBranch in .archon/config.yaml.";
 const has = (ref: string) => git(["rev-parse", "--verify", "--quiet", ref], [0, 1]) !== "";
 const given = process.env.INPUTS_AGAINST ?? "";
 const refs = given === "" ? archonBase() : givenBase(given);
