@@ -99,7 +99,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
    - 成否は `status` で見る（成功は `completed`、失敗は `failed`）。終了コードは、失敗でも 0 になる。失敗の理由は「[動かないとき](#動かないとき)」の「起動した後に失敗する」で見る。
    - ワークフローが返した値は、`result.value` にある。形は、定義の `returns:` が指すノードの `output_format` にある。
 
-`--no-worktree` を付けずに、Archon が作るワークツリーで動かすとき、作業中のブランチに変更を加えたいなら、`workflow try --workflow <名前> --project <プロジェクト> --from <ブランチ>` で、そのブランチを起点にする。`<プロジェクト>` は、`project list` に出る、対象のリポジトリの本体（`KIND` が `repo`）の名前である（無ければ、本体で `project add --path .` を打って登録する）。結果は、Archon が作ったブランチから、元のブランチに fast-forward で取り込む。取り込んだ後、`complete <Archon が作ったブランチ>` で、作業ツリーとブランチを片付ける（Archon の文書 `reference/cli.md`）。
+`--no-worktree` を付けずに、Archon が作るワークツリーで動かすとき、作業中のブランチに変更を加えたいなら、`workflow try --workflow <名前> --project <プロジェクト> --from <ブランチ>` で、そのブランチを起点にする。`<プロジェクト>` は、`project list` に出る、対象のリポジトリの本体（`KIND` が `repo`）の名前である（無ければ、本体で `project add --path .` を打って登録する）。結果は、Archon が作ったブランチから、元のブランチに fast-forward で取り込む。取り込んだ後、`isolation complete --branch <Archon が作ったブランチ>` で、作業ツリーとブランチを片付ける（Archon の文書 `reference/cli.md`）。
 
 ## 実行を再生する
 
