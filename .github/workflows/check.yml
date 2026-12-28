@@ -57,7 +57,7 @@ jobs:
       - run: bun run --cwd dev workflow-test
 
   # PR で Linux だけを動かし、macOS と Windows を main に入った後に動かす分け方は、Archon の CI にならう（Archon は、関わる所を触った PR では動かす）:
-  # https://github.com/coleam00/Archon/blob/v0.19.0/.github/workflows/test.yml
+  # https://github.com/coleam00/Archon/blob/v0.20.2/.github/workflows/test.yml
   # ここで確かめるのは、arsenal の自前のスクリプトである。Archon が各 OS で動く事は、Archon の CI が見ている。PR で動かさないので、ci の needs には足さない（気づいたときの扱いは docs/design.md の「CI」）。
   other-os:
     if: github.event_name != 'pull_request'

@@ -29,8 +29,8 @@ function collect(cwd = repo, base = "main", given = "") {
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "collect.ts")], { cwd, env: { ...env(), BASE_BRANCH: base, INPUTS_AGAINST: given, ARTIFACTS_DIR: work } });
   return { code: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
 }
-const diff = (cwd = repo, given = "") => {
-  const r = collect(cwd, "main", given);
+const diff = (cwd = repo, given = "", base = "main") => {
+  const r = collect(cwd, base, given);
   expect(r.code).toBe(0);
   expect(JSON.parse(r.stdout)).toEqual({ diff_path: slashed(join(work, "collect", "change.diff")) });
   return readFileSync(join(work, "collect", "change.diff"), "utf8");
@@ -175,12 +175,31 @@ test("変更が無いと、レビューする変更が無いと言って失敗�
   expect(given.stderr).toContain("Check that the given branch to compare against main is the branch the current branch was cut from.");
 });
 
-test("Archon がベースブランチを渡さないと、訳と直し方を言って失敗し、何も返さない", () => {
+test("Archon がベースブランチを渡さないと、.archon/config.yaml の worktree.baseBranch、origin の HEAD の指す先の順に、自分で引く", () => {
+  git("branch", "trunk");
+  git("checkout", "-qb", "develop");
+  write("develop.txt", "on develop\n");
+  git("add", "-A");
+  git("commit", "-qm", "develop");
+  git("clone", "-q", "--bare", repo, join(work, "origin.git"));
+  git("--git-dir", join(work, "origin.git"), "symbolic-ref", "HEAD", "refs/heads/trunk");
+  git("remote", "add", "origin", join(work, "origin.git"));
+  write("mine.txt", "mine\n");
+  const text = () => diff(repo, "", "");
+  expect(text()).toContain("forked off trunk,");
+  expect(text()).toContain("+on develop");
+  mkdirSync(join(repo, ".archon"));
+  write(".archon/config.yaml", "worktree:\n  baseBranch: develop\n");
+  expect(text()).toContain("forked off develop,");
+  expect(text()).not.toContain("+on develop");
+});
+
+test("ベースブランチがどこからも決まらないと、訳と直し方を言って失敗し、何も返さない", () => {
   write("new.md", "new line\n");
   const r = collect(repo, "");
   expect(r.code).not.toBe(0);
   expect(r.stdout).toBe("");
-  expect(r.stderr).toContain("collect: BASE_BRANCH is not set. Archon could not find the base branch");
+  expect(r.stderr).toContain("collect: BASE_BRANCH is not set. No base branch was found");
   expect(r.stderr).toContain("Fix: ");
 });
 

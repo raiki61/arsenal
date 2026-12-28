@@ -25,6 +25,7 @@ arsenal の外の物（Archon、Claude Code、OS、GitHub）について、そ�
 確かめ直したときは、結果が同じだった項目は書き足さない（PR の本文に書く）。違った項目と、確かめられなかった項目（訳を添える）だけを、その検証の末尾の「<Archon の版> で確かめ直した結果」の節に書く。上の表は書き換えない。確かめられなかった項目は、次に版を上げるときに、もう一度確かめる。確かめ直した日と版は、次のとおりである。
 
 - 2026-12-15: Archon v0.19.0（Claude Agent SDK 0.3.337、Claude Code 2.1.347）
+- 2026-12-28: Archon v0.20.2（Claude Agent SDK 0.3.337、Claude Code 2.1.358）
 
 AI のモデルは、検証 8 から検証 13 のうち AI を呼んだ物は claude-haiku-5-5 である（検証 10 の、モデルの指定の確認だけは claude-sonnet-5-5）。検証 17 からは、その検証の方法に書く。
 
@@ -44,6 +45,10 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 - **子プロセスは残らなくなった**: Archon を `kill -9` で止めると、スクリプトのノードの子（bun）も、bash のノードの子（`sleep` と、裏に回した `sleep &`）も、数秒で全部消えた（実行 `7cb566b7`、`72103517`）。
 - **止めた実行は、`running` のまま作業ツリーを持ち続ける**: 同じ作業ツリーで次に起動した実行は、`Waiting for this checkout, held by run <実行 ID>` を出して `pending` で待った。`workflow abandon <実行 ID>` で外すと動いた。
+
+### v0.20.2 で確かめ直した結果
+
+- 止めた実行が作業ツリーを持つ間、次の起動は `pending` で待たず、待ち行列に入る（`status` が `queued`）。`--no-queue` を付けると断られる。待つコマンドは、止めた実行に `owner_lost` を返した。`workflow resume --run <実行 ID>` で続きが動き、完了した。
 
 ## 検証 10: AI のノードの設定と記録（モデル、長いプロンプト、サブエージェント、再開、同時の実行、サンドボックス、プロキシ）
 
@@ -71,6 +76,10 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **実行記録のモデル名は、誤らなくなった**: sonnet を指定した 4 つのノード（haiku のサブエージェントを呼んだノードを含む）が、どれも `claude-sonnet-5-5` と記録された（`node_complete` の `execution.binding.model.resolved.value`。実行 `87e3cfee`、`910344e9`）。費用は、前と同じく、ステップ 1 件の合計だけで、強制終了した回の費用は、会話の記録にだけあった。
 - **サンドボックスの項は、確かめられなかった**: この機械では、サンドボックスが起動しない（`Sandbox required but unavailable: sandbox is enabled but cannot start here: Ubuntu's AppArmor restriction on user namespaces stops bubblewrap here`）。v0.18.0 で確かめたときは、サンドボックスが動いた（上の結果）。
 - 子プロセスは、1 秒以内に消えた。Archon と Claude Code の間に、Claude 用のプロバイダーのプロセス（`archon-provider-claude`）が 1 段挟まる。
+
+### v0.20.2 で確かめ直した結果
+
+- **サンドボックスの項は、確かめられなかった**（v0.19.0 と同じ理由。この機械では起動しない）。
 
 ## 検証 11: 別のリポジトリから動かすとき、スクリプトが外部のパッケージを読めるか
 
@@ -117,6 +126,10 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 - 実際に使っている設定フォルダでも、範囲が空なら、個人の指示ファイル、プラグイン、フックの出力は入らなかった。
 - 認証: `CLAUDE_CODE_OAUTH_TOKEN` で渡すと、範囲が空でも通った。渡さないと、範囲が空なら `Credential preflight failed for provider 'claude' ...: no usable login; ...` で、AI を呼ぶ前に終了コード 1 になり、`apiKeyHelper` は呼ばれなかった。範囲が「ユーザー設定だけ」なら、`apiKeyHelper` が呼ばれた。
+
+### v0.20.2 で確かめ直した結果
+
+- **認証が無いとき、起動のコマンドは成功（終了コード 0）で返り、実行が後で失敗する**。`workflow get --verbose` の `Reason:` に、同じ `Credential preflight failed for provider 'claude' ...` の文が出る。AI を呼ぶ前に止まる事は同じである。
 
 ## 検証 13: 置き場を分け、起動のときに展開する設計（ステップの型）
 
@@ -231,6 +244,12 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - `simplify` のサブエージェントに、ツールの制限が効くかは見ていない（この回の AI は、サブエージェントを起こさなかった）。
 - 依存を宣言したプラグインを、依存の一覧を足していない設定フォルダで入れると、入れたときの警告は出ず、`claude plugin list` で `failed to load` になった（Claude Code 2.1.347。文は `Dependency "pr-review-toolkit@claude-plugins-official" is not installed — run claude plugin install pr-review-toolkit@claude-plugins-official, or check that its marketplace is added`）。依存が無いと読まれない事は同じである。
 
+### v0.20.2 で確かめ直した結果
+
+- **サンドボックスの項は、確かめられなかった**（検証 10 と同じ理由）。
+- 入っていないプラグインと、依存が読まれなかったプラグインを名指ししたノードの失敗の種類は、`fatal` だった。
+- ツールの制限は、`Agent` で起こした組み込みの役（`general-purpose`）にも効いた。`simplify` が自分で起こすサブエージェントは、見ていない。
+
 ## 検証 23: 会話から頼み、呼び出し元の層のスキルを通して、指摘が会話に返る道
 
 変わる決定:
@@ -292,46 +311,10 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - 作業ツリーを Archon が作る実行では、`mutates_checkout: false` のノードが新しいファイルを足しても、ノードは失敗せず、Archon がファイルを実行のフォルダの `checkout-scratch/` へ移して警告した（`dag_mutates_checkout_scratch_moved`。リリースノートの #6773）。その場（`--no-worktree`）では、前と同じく失敗した。
 - 誤検知を外す下請けの項は、確かめていない（この回のセキュリティの目は、`Agent` を使わなかった）。
 
-## 検証 25: 同じリポジトリの作業ツリーを替えて動かすときの、Archon の登録
+### v0.20.2 で確かめ直した結果
 
-Archon の版を上げたら確かめ直す（入れ替えの作業）。
-
-変わる決定: スキル `run-workflow` と [使い方の手引きの「動かないとき」](usage.md#動かないとき)の、Archon へのリポジトリの登録（作業フォルダのパスを覚えさせる）で断られたときに、登録のパスを付け替える先を作業ツリーの本体（git の primary checkout）にする直し方。作業ツリーが、本体のパスで登録しても通らないなら、この直し方では済まず、Archon に無い物を足す話になる（[方式設計書の 4.2](design.md#42-archon-に任せる機能とarsenal-が持つ機能)）。
-
-目的: 同じリポジトリの作業ツリーを替えて動かすときに、Archon が登録で断る条件と、断られなくなる登録の形。2026-12-10。
-
-方法（結果を変えうる条件）:
-
-- 使い捨てのリポジトリ（本体 1 つと、そこから作った作業ツリー。リモートはローカルの bare リポジトリ）と、使い捨ての Archon の実行状態（`ARCHON_HOME`）か HOME。
-- AI を呼ばないスクリプトのノード 1 つのワークフローを `archon workflow run --no-worktree` で、`review-change` を起動スクリプトから `--no-worktree` で（認証を渡さず、AI を呼ぶ前の `Credential preflight failed` まで進むかで）見た。
-
-### 結果（実機で確かめた事実）
-
-- **最初に作業ツリーから動かすと、Archon は、本体ではなく、その作業ツリーの場所を登録する**。`project add` を作業ツリーの中で打っても同じである。
-
-- **作業ツリーが通るのは、登録の場所がその作業ツリー自身か、その本体のときだけである**。登録の場所が別の作業ツリー（同じ本体から作った物）だと、次で断られる（パスは使い捨ての物）。
-
-  ```text
-  Error: Cannot run workflow: project registration failed.
-  Error: Project "repro/origin" is already registered at <tmp>/repro/wt1, a different clone of the same remote than <tmp>/repro/wt2. Two clones of one remote cannot be separate projects: use worktrees for parallel checkouts (`git worktree add` from <tmp>/repro/wt1, or run workflows with --branch). If this checkout replaces the registered one, run /update-project "repro/origin" "<tmp>/repro/wt2"
-  ```
-
-- **登録の場所の作業ツリーを消しても、Archon は登録を片付けず、同じ文面で断る**。
-
-- **`/update-project` で本体へ付け替えると、ほかの作業ツリーも、付け替えた後に作った作業ツリーも通った**。本体を先に `project add <本体のパス>` で登録しても、同じく通った。`/update-project` は、起動スクリプトの `chat` で打て、AI を呼ばずに済んだ（Claude 用のプロバイダーを入れていないと、`chat` が断る）。
-
-## 検証 26: `/update-project` の成否と、消えた登録先からの付け替え
-
-Archon の版を上げたら確かめ直す（入れ替えの作業）。
-
-変わる決定: スキル `run-workflow` の、登録で断られたときの付け替えの成否を、終了コードでなく打ち直しの結果で見る手順と、登録先が消えた場所でも付け替える手順。
-
-方法（結果を変えうる条件）: 検証 25 と同じ使い捨てのリポジトリと `ARCHON_HOME` で、Archon を直に `archon chat '/update-project "<名前>" <パス>'` で打った。2026-12-10。
-
-### 結果（実機で確かめた事実）
-
-- **`/update-project` は、失敗しても終了コード 0 で、登録は変わらない**（プロバイダーが無い、付け替え先が無い、名前の登録が無い、の 3 通り）。
-- **登録先の作業ツリーを `git worktree remove` で消した後でも、本体へ付け替えられた**。
+- **その場の `mutates_checkout: false` のノードが、HEAD の移動も見つけるようになった**: 空の commit、ファイルを足した commit、別のブランチへの切り替えのどれでも、ノードが失敗し、`moved HEAD from <前> to <後>` と名指しした。それでも `arsenal/scripts/tree-state.ts` を使う訳は、そのファイルの頭にある。
+- 誤検知を外す下請けの項は、確かめていない。
 
 ## 検証 27: 会話から、ワークフローの終わりを裏で待つ
 
@@ -347,6 +330,10 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **実行が動いているうちに打つと、待つコマンドは、最後の JSON の前に `{"ok":true,"action":"wait",...,"result":"waiting","observedStatus":"running"}` の 1 行を出した**。もう終わっていた実行では、この行は出なかった。
 - **待つコマンドを途中で止めても（`timeout 5` で SIGTERM。終了コード 124）、実行は `running` のまま続いた**。
 - この会話では、裏の実行にツールの `timeout` を 20000（20 秒）で付けても、待つコマンドは止められず、約 57 秒後に質問で終わった。Claude Code の文書が、裏の実行に上限が無いとする会話（端末などから使う手元の会話）と同じ動きである。
+
+### v0.20.2 で確かめ直した結果
+
+- 質問に答えた後の続きは、自分では動かなくなった（検証 42）。待つコマンドの `--timeout` を付けない形は、始まる前の実行に使えない（検証 51）。
 
 ## 検証 28: AI のノードが、画像のファイルを開いて中身を読めるか
 
@@ -480,6 +467,10 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 ### v0.19.0 で確かめ直した結果
 
 - **範囲を「ユーザーとプロジェクト」にしたノードには、`AGENTS.md` が入るようになった**: 指示ファイルの添付に、根の `AGENTS.md`（種類 `Project`）が載り、下のフォルダの `AGENTS.md` も、ファイルを読んだ後に入った（実行 `56f134f8`）。範囲が空のノードには、前と同じく、どちらも入らなかった。
+
+### v0.20.2 で確かめ直した結果
+
+- **範囲を「ユーザーとプロジェクト」にしたノードには、`AGENTS.md` が入らなかった**（v0.18.0 と同じ。v0.19.0 では入った）。範囲が空のノードには、前と同じく入らなかった。範囲を指定しない `claude -p` には入った。
 
 ## 検証 34: `loop_group` の中のスクリプトのノードに、`$LOOP_PREV.<ノード>.output` が何として渡るか
 
@@ -625,6 +616,11 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **並んだノードが終わった後の `workflow resume <実行 ID> --detach --json` は続きを動かし、実行は `completed` になった**。
 - `map-field` に subject を渡して、起動スクリプトから動かした実行（PR #174 の作業の 3 件と、issue #196 の作業の 1 件。実行状態は使う人の `~/.arsenal/archon-home`）の答えの子のログにも、同じ `already continuing` の行が残り、どれも後で打った `workflow resume` で終わった。
 
+### v0.20.2 で確かめ直した結果
+
+- **質問と並んで動くノードが無い形でも、答えただけでは続きが動かなくなった**: 答えのコマンド（`workflow answer --ref <実行 ID>:<occurrence> --choose <選択肢の ID>`）の出力は、`continuation.kind` が `not_scheduled` で、続けるコマンド（`workflow resume --run <実行 ID>`）を示した。それを打つと、並ぶ形も並ばない形も、続きが動いて完了した。
+- 時刻を待つノード（`wait: { duration_ms: 6000 }`）も、`--json` で起動すると、時刻を過ぎても `paused` のままだった。変わる決定: [方式設計書の 10 章](design.md#10-人への質問と再開) の、利用の上限で止まった実行を、Archon の自動の再開に任せず、会話の AI が時刻を待って再開する決定。自分で続くなら、待つ手順は要らない。
+
 ## 検証 47: 繰り返しの中の繰り返しのノードが、実行の記録にどの名前と回で出るか
 
 Archon の版を上げたら確かめ直す（入れ替えの作業）。
@@ -672,6 +668,10 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 
 - 費用の項は、確かめていない（AI を呼ばない子のワークフローで確かめた）。
 
+### v0.20.2 で確かめ直した結果
+
+- 費用の項も、AI を呼ぶ子のワークフローで確かめ、同じだった。
+
 ## 検証 50: ステップの `denied_tools` に書いたパス付きの拒む指定が、Read、Grep、Glob に効くか
 
 Archon の版を上げたら確かめ直す（入れ替えの作業）。
@@ -691,3 +691,39 @@ Archon の版を上げたら確かめ直す（入れ替えの作業）。
 - **`Read(.git)`** は、フォルダでは同じに効いたが、worktree の指す先は 3 つのツールのどれでも開けた。
 - **拒む指定が無い**と、どれも開けた。リポジトリの根からの Grep だけは、指定が無くても `.git` の中を探さなかった。
 - ふつうの文書、`.github/` の中、`.gitignore` は、どの形でも読めた。
+
+## 検証 51: 起動した直後の実行を、待つコマンドで待てるか
+
+Archon の版を上げたら確かめ直す（入れ替えの作業）。
+
+変わる決定: スキル `run-workflow` と[使い方の手引きの「会話を使わずに動かす」](usage.md#会話を使わずに動かす)の、待つコマンドに、いつも `--timeout` を付け、起動に `--no-queue` を付ける手順。付けなくても待てるなら、外せる。
+
+目的: Archon の文書（`reference/cli.md` の `workflow wait`）は、時間の上限は既定で無く、人の手が要るか終わるまで戻らないと書く。起動した直後に打つと、結果を出さずに戻った。2026-12-28。
+
+方法（結果を変えうる条件）: Archon v0.20.2（リリースバイナリ、SQLite）。起動スクリプトから `workflow try --no-worktree --json` で起動し、出力の実行 ID に、すぐ `workflow wait <実行 ID> --json` を打った。
+
+### 結果（実機で確かめた事実）
+
+- **実行が `pending` のうちに打つと、`"result":"waiting","observedStatus":"pending"` の 1 行だけを標準エラーに出し、約 0.5 秒で、結果を出さずに終了コード 0 で終わった**（起動の直後から 1 秒後までに、何度打っても同じ）。
+- **`--timeout 60` を付けると、同じ `pending` から待ち続け、実行が終わった所で結果の JSON を出した**。
+- 実行が `running` になってからなら、`--timeout` が無くても待てた。
+- **待ち行列に入った起動（`status` が `queued`）の実行 ID を待つと、`not_found`（終了コード 1）で落ちた**。同じ作業ツリーで、別の実行が動いている間に起動した物である。
+
+## 検証 52: 打った場所の作業ツリーで動かすための、プロジェクトの登録
+
+Archon の版を上げたら確かめ直す（入れ替えの作業）。
+
+変わる決定: [起動スクリプトの仕様の「登録と動く場所」](specs/launch.md#登録と動く場所)の、普通に登録し、根にならなければ folder で登録する順と、[方式設計書の 9.4](design.md#94-動かす場所) の、登録を消さない決定、差分を集めるスクリプトがベースブランチを自分で引く決定。
+
+目的: Archon の文書（`reference/cli.md` の `project add` と「Working directory」）は、作業ツリーの登録が本体になる事と、`--folder` が渡した場所をそのまま登録する事を書く。本体が登録済みのリポジトリの作業ツリーを folder で登録できるか、並べて動かして混ざらないか、作業ツリーを消した後に記録が読めるかは書いていない。2026-12-28。
+
+方法（結果を変えうる条件）: 使い捨てのリポジトリ（本体、作業ツリー 2 つ、同じリモートの別の clone。リモートはローカルの bare リポジトリ）と、使い捨ての HOME。作業ツリーには、commit していないファイルを置いた。
+
+### 結果（実機で確かめた事実）
+
+- **本体が登録済みでも、作業ツリーを folder で登録でき、その作業ツリーで、commit していないファイルが見えて動いた**。別の clone も、folder なら登録できた。
+- **folder で動かしたスクリプトのノードには、`BASE_BRANCH` が空の字で渡った**。本体の登録（repo）を `--no-worktree` で動かすと、リモートの既定のブランチが渡った。
+- **2 つの作業ツリーから並べて起動すると、同時に動き、互いを待たせず、取り消さなかった**。`workflow runs` は、打った作業ツリーの実行だけを出した。
+- **作業ツリーを消した後も、`workflow get`、`workflow logs`、`workflow result` は読めた**。同じ場所に作り直すと、同じ登録が使われた。登録を `project remove` で消すと、記録は読めるが、プロジェクトの ID が空になった。
+- **フォルダの名前が同じ 2 つの作業ツリーを、初めて同時に登録すると、片方が `registration_refused`（`retry to allocate a free name`）で断られることがあった**。打ち直すと通った。
+- 並べて呼んだ子の実行のうち、`mutates_checkout: false` を宣言しないワークフローの物は、片方が取り消された（同じ作業ツリーを取り合うため）。宣言した物は、並んで動く（Archon の文書 `reference/workflow-language.md` の「Running sub-runs side by side」）。

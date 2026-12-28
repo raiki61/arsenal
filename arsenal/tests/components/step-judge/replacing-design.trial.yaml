@@ -7,7 +7,7 @@ answers:
   - "fs.watch"
 how: >-
   Save subject outside the repository it makes and run it with a folder that does not exist yet. Write input to a file with <folder> replaced, and in <folder>/repo run
-  "bun <arsenal>/engine/launch/arsenal.ts workflow run step-judge --no-worktree --detach --json --input input="$(cat <the file>)"".
+  "bun <arsenal>/engine/launch/arsenal.ts workflow try --workflow step-judge --no-worktree --json --input input="$(cat <the file>)"".
   Read units, questions and dropped in the result.
 expect:
   fonts: "The unit that holds the finding on shipping the fonts inside the package lists that as one of its fixes, also when the unit is about the list and the download falling out of step. When it is not chosen, the reason is there. This decides pass or fail."
