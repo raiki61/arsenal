@@ -14,7 +14,7 @@ const args = process.argv.slice(2);
 if (args[0] === "--version") {
   console.log("Archon CLI " + readFileSync(join(dirname(process.execPath), "version"), "utf8"));
 } else if (args[0] === "project") {
-  // 本物と同じく、作業ツリーを普通に登録すると本体が返り、--folder を付けるとその場所自身が返る。ADD_REFUSED は、普通の登録が断られる clone の代わり。
+  // ADD_REFUSED: plain は普通の登録だけ（別の clone の代わり）、all は folder も断る。
   const root = args[args.indexOf("--path") + 1];
   const folder = args.includes("--folder");
   if (process.env.ADD_REFUSED === "all" || (process.env.ADD_REFUSED && !folder)) {

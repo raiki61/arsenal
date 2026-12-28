@@ -13,13 +13,13 @@ description: arsenal のワークフローを会話から動かす共通の手�
 
 # - --project を書かせない: その場で動かす先は、起動スクリプトが、打った場所から決めて足す（起動スクリプトの仕様の「登録と動く場所」）。
 
-# - --no-queue: 付けないと、同じ作業ツリーで別の実行が動いている間は、待ち行列に入るだけで実行の行が無く（Archon の文書 reference/database.md の「One run at a time works in a checkout」）、待つコマンドが not_found で落ちる。
+# - --no-queue: 付けないと、同じ作業ツリーで別の実行が動いている間は、待ち行列に入るだけで実行の行が無く（Archon の文書 reference/database.md の「One run at a time works in a checkout」）、待つコマンドが not_found で落ちる（検証 51）。
 
 # - 待つツールの timeout: 裏の実行に時間の上限がある会話（-p で開いた会話など）で、上限を上げられる最大にする。上限の無い会話では効かない（Claude Code の文書 tools-reference の「Time limit for background commands」）。
 
-# - 待つコマンドの --timeout: 付けないと、始まる前の実行を待つときに、結果を出さずに終わる（検証 51）。長い値にするのは、待つ時間に上限を置くためではないため。waiting の行と、時間の上限で止まった待つコマンドの扱いは、検証 27。
+# - 待つコマンドの --timeout: 付けないと、始まる前の実行を待つときに、結果を出さずに終わる（検証 51）。上限を置くためではないので、長い値にする。waiting の行と、時間の上限で止まった待つコマンドの扱いは、検証 27。
 
-# - 利用の上限の後の再開: --json で起動した実行は、時刻の来た実行を起こす Archon の命令（workflow wake）を打つ物が無いと、時刻を過ぎても止まったままになる（Archon の文書 reference/cli.md の workflow run の「Without following」）。
+# - 利用の上限の後の再開: --json で起動した実行は、workflow wake か archon serve が動いていないと、時刻を過ぎても続かない（Archon の文書 reference/cli.md の workflow run の「Without following」）。
 
 # - 結果の status で判定する: ワークフローが失敗しても終了コードは 0 になる（Archon の文書 reference/cli.md）。
 

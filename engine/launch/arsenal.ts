@@ -31,8 +31,8 @@ try {
 if (installed !== pinned) fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but ${archon} is ${installed ?? "unknown"}${why}${install}`);
 
 // その場（--no-worktree）で動かす先の、Archon のプロジェクトの ID。Archon は、打った場所でなく、プロジェクトに登録した場所で動く。
-// 作業ツリーを普通に登録すると本体の登録が返り、同じリモートの別の clone は断られるので、登録の場所が打った場所の根でなければ、その根を folder（その場で動かす種類）で登録する。
-// どちらも、登録済みなら何も変えない（Archon の文書 reference/cli.md の project add）。Archon が、打った場所で動かす指定を持ったら外せる。
+// 作業ツリーを普通に登録すると本体の登録が返り、同じリモートの別の clone は断られるので、folder でも登録を試す。
+// Archon が、打った場所で動かす指定を持ったら外せる。
 function projectHere(): string {
   let said = "";
   try {
@@ -53,7 +53,7 @@ function projectHere(): string {
 
 // 呼び出し元の引数の後ろ（`--` があれば、その前）に足す。Archon は、重なったオプションの後ろの値を使い、`--` の後ろはオプションとして読まない。
 // 渡すのは、リポジトリではなく、動かす直前に作った展開先と、展開がその中に作った設定である（docs/specs/launch.md の「環境変数、向け直す場所、展開」）。
-// workflow run にも足すのは、断らせるため。run は対象のリポジトリの側の定義を動かす口で、--source を受けないので、設定を切り離さずに動く道が残らない。
+// workflow run にも足すのは、--source を受けない run を Archon に断らせ、設定を切り離さずに動かさせないため。
 const args = process.argv.slice(2);
 if (args[0] === "workflow" && (args[1] === "try" || args[1] === "run")) {
   let source: string;

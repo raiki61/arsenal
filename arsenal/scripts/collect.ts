@@ -1,7 +1,6 @@
 // 差分を集める。対象のリポジトリの作業ツリーで動く。差分のファイルの置き場と出力の形は、change-diff.ts の頭のコメントにある。
 // 比べる先のブランチは、INPUTS_AGAINST が空でなければその名前のブランチ、空なら Archon が渡す BASE_BRANCH である。
-// BASE_BRANCH も空なら、Archon と同じ順（.archon/config.yaml の worktree.baseBranch、origin の HEAD の指す先。Archon の文書 reference/cli.md の「Base branch precedence」）で、自分で引く。
-//   - folder で登録したプロジェクト（git の作業ツリーをその場で動かす形）には、Archon がベースブランチを渡さないため（Archon の文書 reference/variables.md の「$BASE_BRANCH Fail-Fast」）。渡すようになったら外す。
+// BASE_BRANCH も空なら、自分で引く。folder で登録したプロジェクトには、Archon がベースブランチを渡さないため（検証 52）。順は、Archon の文書 reference/cli.md の「Base branch precedence」のうち、ここで読める物に合わせる。渡すようになったら外す。
 // INPUTS_AGAINST を受け取る訳と外す条件は、方式設計書の「動かす場所」にある。
 //   - ブランチの名前にならない字と、どこにも無い名前は、失敗させる（黙って BASE_BRANCH や別の物と比べないため。方式設計書の「設計の考え方」の 3）。
 // 変更が書き換えたか消したファイルの、分かれた所の版を、ARTIFACTS_DIR/collect/before/ の下に書く。読む側が、決まりの文書を変更の前の版で読むためである。変更の中で決まりの文書を書き換えると、作業ツリーの版を読むレビューは、変更が自分に許した違反を指摘しない（issue #146）。
