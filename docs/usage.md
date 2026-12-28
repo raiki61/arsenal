@@ -56,20 +56,21 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 
 ## arsenal の版を上げる
 
-`claude plugin update arsenal@raiki61` を打つ（自動では上がらない）。Archon の版が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で新しい版を入れる。前の版の Archon は残り、プラグインを読み直していない会話は、前の版のまま動く。入れた後の起動が `archon provider add` を打てと言ったら、Claude 用のプロバイダーを入れ直す（「[動かないとき](#動かないとき)」の 1 つ目）。前に `arsenal@arsenal`（このリポジトリを直に指す一覧）から入れたなら、`claude plugin uninstall arsenal@arsenal` で外す（両方あると、同じ名前のプラグインが 2 つ読まれる）。
+`claude plugin update arsenal@raiki61` を打つ（自動では上がらない）。Archon の版が変わっていれば、起動が `launch: version-mismatch` で止まるので、出た 1 行で新しい版を入れる。前の版の Archon は残り、プラグインを読み直していない会話は、前の版のまま動く。Archon の版が変わると、Archon のホームも別になる（訳は[方式設計書の 6.1](design.md#61-バージョンの固定)）ので、最初の起動が言うとおりに Claude 用のプロバイダーを入れる（「[動かないとき](#動かないとき)」の 1 つ目）。前の版で起動した実行の記録、再生、再開は、前の版の arsenal からだけ見られる。前の版で動いている実行は、前の版のまま終わらせる。前に `arsenal@arsenal`（このリポジトリを直に指す一覧）から入れたなら、`claude plugin uninstall arsenal@arsenal` で外す（両方あると、同じ名前のプラグインが 2 つ読まれる）。
 
 ### 古い版の Archon を片付ける
 
 古い版の Archon は、入れるスクリプトも起動スクリプトも消さない（訳は[方式設計書の 6.1](design.md#61-バージョンの固定)）。`~/.local/bin/archon`（Archon を `~/.local/bin` に置く版の arsenal の写しが使う物）も、誰が置いた物でも触らない。消すときは、手で消す。
 
 - 消してよいのは、どの arsenal の写しも固定していない版である。写しが固定した版は、写しの `ARCHON_VERSION` の 1 行目にある。プラグインの写しは `head -1 ~/.claude/plugins/cache/raiki61/arsenal/*/ARCHON_VERSION` で見られ、ここに無い版は、開いている会話のどれも使っていない（Claude Code は、使っている会話のある写しを消さない。Claude Code の文書 plugins/loading の「Cleanup of previous versions」）。このコマンドが見るのは、既定の設定フォルダ（`~/.claude/`）のプラグインの写しだけである。別の設定フォルダと、clone して使う写しは、手で見る。
-- `~/.arsenal/bin/` の Archon は、そのファイルを消す（例: `rm ~/.arsenal/bin/archon-v0.19.0`。Windows は末尾に `.exe` が付く）。
+- `~/.arsenal/bin/` の Archon は、そのファイルを消す（例: `rm ~/.arsenal/bin/archon-v0.20.2`。Windows は末尾に `.exe` が付く）。
+- その版の Archon のホーム（`~/.arsenal/archon-home-<タグ>/`。v0.19.0 までの物は `~/.arsenal/archon-home/`）も消してよい。消すと、その版で動かした実行の記録が無くなる。書き込めないファイルが入っているので、先に権限を足す（例: `chmod -R u+w ~/.arsenal/archon-home-v0.20.2 && rm -rf ~/.arsenal/archon-home-v0.20.2`）。
 - `~/.local/bin/archon` は、それを使う写しが残っていなければ消してよい。プラグインの写しは、`grep -lF .local/bin ~/.claude/plugins/cache/raiki61/arsenal/*/engine/launch/install-archon.ts` が何も出さなければ残っていない（上と同じく、ほかの設定フォルダと clone は手で見る）。arsenal のほかに `archon` を直に打つ使い方があれば、残す。
 - 消し過ぎても壊れない。要る版が無ければ、起動が `launch: version-mismatch` で止まって入れる 1 行を出すので、それを打てば戻る。
 
 ## 会話を使わずに動かす
 
-端末から起動スクリプトを直に打つ（`archon` は直には打たない）。`<arsenal>` は arsenal の場所である（「[必要なもの](#必要なもの)」の Archon）。初めて使う前に 1 回だけ、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）を入れる。会話の AI がこれを打ったことがあれば、済んでいる（どの写しの起動スクリプトも、同じ Archon のホーム〔`~/.arsenal/archon-home/`〕を使う）。
+端末から起動スクリプトを直に打つ（`archon` は直には打たない）。`<arsenal>` は arsenal の場所である（「[必要なもの](#必要なもの)」の Archon）。Archon の版ごとに、初めて使う前に 1 回だけ、Claude 用のプロバイダー（Archon が Claude を呼ぶための設定）を入れる。会話の AI がこれを打ったことがあれば、済んでいる（同じ版の Archon を固定した写しは、同じ Archon のホーム〔`~/.arsenal/archon-home-<タグ>/`〕を使う）。
 
 ```sh
 bun <arsenal>/engine/launch/arsenal.ts provider add claude
@@ -77,16 +78,16 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
 
 対象のリポジトリの中で、次を順に打つ。足すオプション（`--input` など）と返す物は、そのワークフローの定義（`arsenal/weapons/<名前>.yaml`）の `description` にある。
 
-1. 起動する。裏で動き、出力の JSON に実行 ID が出る。`--no-worktree` は、いまの作業ツリーをそのまま読む指定である。
+1. 起動する。裏で動き、出力の JSON に実行 ID が出る。`--no-worktree` は、いまの作業ツリーをそのまま読む指定、`--no-queue` は、同じ作業ツリーで別の実行が動いていたら、待ち行列に入れずに断らせる指定である。
 
    ```sh
-   bun <arsenal>/engine/launch/arsenal.ts workflow run deep-review --no-worktree --detach --json
+   bun <arsenal>/engine/launch/arsenal.ts workflow try --workflow deep-review --no-worktree --no-queue --json
    ```
 
-2. 実行が終わるか、人の手が要る状態になるまで待つ。
+2. 実行が終わるか、人の手が要る状態になるまで待つ。`--timeout`（秒）を付けないと、始まる前の実行を待つときに、結果を出さずに終わる（検証 51）。
 
    ```sh
-   bun <arsenal>/engine/launch/arsenal.ts workflow wait <実行 ID> --json
+   bun <arsenal>/engine/launch/arsenal.ts workflow wait <実行 ID> --json --timeout 86400
    ```
 
 3. 結果を JSON で取る。同じ実行 ID を 2 か所に渡す（`--project-of` を付けないと失敗する）。
@@ -98,7 +99,7 @@ bun <arsenal>/engine/launch/arsenal.ts provider add claude
    - 成否は `status` で見る（成功は `completed`、失敗は `failed`）。終了コードは、失敗でも 0 になる。失敗の理由は「[動かないとき](#動かないとき)」の「起動した後に失敗する」で見る。
    - ワークフローが返した値は、`result.value` にある。形は、定義の `returns:` が指すノードの `output_format` にある。
 
-`--no-worktree` を付けずに、Archon が作るワークツリーで動かすとき、作業中のブランチに変更を加えたいなら、`workflow run <名前> --from <ブランチ>` で、そのブランチを起点にする。結果は、Archon が作ったブランチから、元のブランチに fast-forward で取り込む。取り込んだ後、`complete <Archon が作ったブランチ>` で、作業ツリーとブランチを片付ける（Archon の文書 `reference/cli.md`）。
+`--no-worktree` を付けずに、Archon が作るワークツリーで動かすとき、作業中のブランチに変更を加えたいなら、`workflow try --workflow <名前> --project <プロジェクト> --from <ブランチ>` で、そのブランチを起点にする。`<プロジェクト>` は、`project list` に出る、対象のリポジトリの本体（`KIND` が `repo`）の名前である（無ければ、本体で `project add --path .` を打って登録する）。結果は、Archon が作ったブランチから、元のブランチに fast-forward で取り込む。取り込んだ後、`complete <Archon が作ったブランチ>` で、作業ツリーとブランチを片付ける（Archon の文書 `reference/cli.md`）。
 
 ## 実行を再生する
 
@@ -129,37 +130,30 @@ AI の呼び出しの失敗で止まった実行は、続きから動かせる�
 起動したリポジトリの中で、次を打つ。
 
 ```sh
-bun <arsenal>/engine/launch/arsenal.ts workflow resume <実行 ID> --detach --json
+bun <arsenal>/engine/launch/arsenal.ts workflow resume --run <実行 ID> --json
 ```
 
 - 出力の `ok` が `true` なら、同じ実行 ID で、「[会話を使わずに動かす](#会話を使わずに動かす)」の 2 と 3 で結果を取る。`false` なら、`workflow get <実行 ID>` で状態を見る（動き始めていることがある）。
 - 起動した実行が呼んだ別の実行（`doc-lenses` など）の中で失敗したときも、起動した実行の ID で再開する。呼ばれた側の済んだノードも使い回される。
 - `--input purpose=` などで渡した文書は、起動のときのパスから読み直されるので、再開した実行が終わるまで消さない。
-- AI の利用の上限に当たった実行は、普通は失敗せずに止まり、上限が空く時刻に自分で続く。失敗で終わっていたら、上限が空いてから再開する。
+- AI の利用の上限に当たった実行は、普通は失敗せずに止まる。自分では続かないので、上限が空いてから再開する（会話から動かした実行は、会話の AI が、時刻を待って再開する）。
 - 再開できる条件の全部は、Archon の文書 `reference/cli.md` の `workflow resume` にある。
 
 ## 動かないとき
 
 まず、出力の文を読む。理由の後に直し方が続いていれば、それに従う。下のコマンドの `<arsenal>` は arsenal の場所である（「[必要なもの](#必要なもの)」の Archon）。
 
-- 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。直に打つと、Archon のホーム（`~/.arsenal/archon-home/`）ではなく `~/.archon/` に入る。
+- 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。直に打つと、Archon のホーム（`~/.arsenal/archon-home-<タグ>/`）ではなく `~/.archon/` に入る。
 
 - `launch: version-mismatch` か `launch: expand-failed` で止まる: 版の Archon が無いか違うなら、出た 1 行で入れる。ほかは、[起動スクリプトの仕様の 7 章](specs/launch.md#7-エラー)（エラーの種類）。
 
-- `Credential preflight failed` で止まる: 起動スクリプトに認証が届いていない。ログインしていないときも、同じ文になる。届かない形と手当ては、「[必要なもの](#必要なもの)」の Claude の認証にある。
+- 起動した後に、`Credential preflight failed` で失敗する: 起動スクリプトに認証が届いていない。ログインしていないときも、同じ文になる。届かない形と手当ては、「[必要なもの](#必要なもの)」の Claude の認証にある。
 
-- `Project "<名前>" is already registered at <パス>, a different clone of the same remote` で止まる:
-  - Archon は、リポジトリごとに作業場所を 1 つ登録し、作業ツリー（git worktree）は、その本体が登録されているときだけ通す（[検証記録](trials.md) の検証 25）。本体は、`git worktree list` の 1 行目のパスである。出力が勧める `/update-project` は、いまの作業ツリーへの付け替えになるので使わない。
-  - `git worktree list` を打ち、`<パス>` が次のどれに当たるかで分ける。
-    1. 一覧の 2 行目より下に出る（本体でない作業ツリー）: 下のコマンドで、本体へ付け替える。
-    2. 一覧に出ず、`<パス>` がもう無い（消えた場所）: 1 と同じく、本体へ付け替える。
-    3. 一覧に出ず、`<パス>` が在る（別の clone）: 付け替えない。付け替えると、そちらから動かせなくなる。両方を使い続けるなら、登録されている clone の作業ツリー（`git worktree add`）で動かす。登録されている clone を使わないなら、1 と同じコマンドで、こちらの本体へ付け替えてよい。
-  - 付け替えのコマンドは、失敗しても終了コードが 0 になる（検証 26）。付け替えた後に、断られた `workflow run` を打ち直し、通るかで確かめる。
-  - 会話から動かしたときは、1 と 2 なら会話の AI が問わずに付け替えて打ち直す（[スキルの「起動する」](../skills/run-workflow/SKILL.md#2-起動する)）。会話の AI が付け替えずにこの断りを見せて止まったなら、3 である。付け替えて打ち直しても断られたときは、両方の出力を見せて止まる。
+- `launch: no-project` で止まる: `--no-worktree` は、打った場所の git のリポジトリで動く。リポジトリの外で打ったか、Archon がその場所の登録を断った（後に続く Archon の文に、訳がある）。
 
-  ```sh
-  bun <arsenal>/engine/launch/arsenal.ts chat '/update-project "<名前>" <本体のパス>'
-  ```
+- `--no-queue refuses to queue it` で断られる: 同じ作業ツリーで、別の実行が終わっていない。`workflow runs --json` の一覧で探し（`working_path` が作業ツリーの場所である）、終わりを待つか、要らない実行なら `workflow abandon --run <実行 ID>` で外してから、打ち直す。
+
+- 対象のリポジトリの `.archon/config.yaml` で `container.enabled` を `true` にしていると、本体でない作業ツリーでは、コンテナで動かそうとして断られるか、コンテナの中で動く（Archon の文書 `guides/container-isolation.md`）。
 
 - 起動した後に失敗する: 失敗の理由は、結果の JSON には出ず、実行の記録にだけある。起動したリポジトリの中で、次を打つと、どのノードがなぜ失敗したかが出る（`workflow logs` は記録をそのまま出す）。
 
@@ -179,4 +173,4 @@ bun <arsenal>/engine/launch/arsenal.ts workflow resume <実行 ID> --detach --js
   - `tree-state:` で始まる: 目が見ている間に、対象の作業ツリー（HEAD を含む）が変わった。再開せずに起動し直し、結果が返るまで作業ツリーを変えない（「[使うときに知っておく事](#使うときに知っておく事)」）。
   - `pick-fixes:` で始まる: 指摘を束ねる AI が、指摘を落とすか、2 つのまとまりに入れるか、無い指摘を指した（検証 30）。実行し直す。
 
-- 実行中に端末かプロセスが落ちた: 実行は実行中のまま残り、作業ツリー（`--no-worktree` なら、いまの作業ツリー）を持ち続けるので、同じ作業ツリーで後から起動した実行は、それが終わるまで待つ（Archon の文書 `reference/cli.md` の `workflow run` の `--no-wait`）。実行 ID を控えていなければ、`bun <arsenal>/engine/launch/arsenal.ts workflow runs --json` の一覧で探す。続けるなら「[失敗した実行を再開する](#失敗した実行を再開する)」のコマンドで再開する。続けないなら `bun <arsenal>/engine/launch/arsenal.ts workflow abandon <実行 ID>` で外す。再開すると、途中だったノードは最初からやり直される（検証 10）。
+- 実行中に端末かプロセスが落ちた: 実行は実行中のまま残り、作業ツリー（`--no-worktree` なら、いまの作業ツリー）を持ち続けるので、同じ作業ツリーで後から起動した実行は、断られる（上の `--no-queue` の項）。実行 ID を控えていなければ、`bun <arsenal>/engine/launch/arsenal.ts workflow runs --json` の一覧で探す。続けるなら「[失敗した実行を再開する](#失敗した実行を再開する)」のコマンドで再開する。続けないなら `bun <arsenal>/engine/launch/arsenal.ts workflow abandon --run <実行 ID>` で外す。再開すると、途中だったノードは最初からやり直される（検証 10）。

@@ -1,7 +1,8 @@
 // 対象の作業ツリーの状態を、1 つのハッシュにして返す（state）。見る物と見ない物は、tree-hash.ts の頭のコメントにある。
 // INPUTS_BEFORE が空でなければ、今の状態と比べ、違えば失敗させる。書き換えたのに、黙って続けないため。
 // stash に積まれた変更は、作業ツリーから消えるので、status と差分の変化として見つかる。
-// Archon のノードの欄 mutates_checkout: false は HEAD の移動（commit、ブランチの切り替え）を見ないので、自前で持つ（検証 24。開発ルールの「Archon に無い機能を、自作で補わない」の 4）。https://github.com/coleam00/Archon/issues/7381 が直ったら、外してその欄に替える。
+// Archon のノードの欄 mutates_checkout: false に替えない訳: 宣言したノードと、していないノードか workflow: のノードが同じ層に並ぶと、Archon は層のノードを 1 つずつ動かす（Archon の文書 reference/workflow-language.md のノードの mutates_checkout）。
+// 並べて見る目の間に置くと、時間が目の数だけ伸びる。前と後の 2 回だけ比べれば、並べたまま、間の変化を見つけられる。宣言したノードをほかのノードと並べて動かせるようになったら、外してその欄に替える（開発ルールの「Archon に無い機能を、自作で補わない」の 4）。
 import { repoRoot, treeHash } from "./tree-hash";
 
 const state = (() => {

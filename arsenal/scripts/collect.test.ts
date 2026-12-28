@@ -175,7 +175,29 @@ test("変更が無いと、レビューする変更が無いと言って失敗�
   expect(given.stderr).toContain("Check that the given branch to compare against main is the branch the current branch was cut from.");
 });
 
-test("Archon がベースブランチを渡さないと、訳と直し方を言って失敗し、何も返さない", () => {
+test("Archon がベースブランチを渡さないと、.archon/config.yaml の worktree.baseBranch、origin の HEAD の指す先の順に、自分で引く", () => {
+  git("branch", "trunk");
+  git("checkout", "-qb", "develop");
+  write("develop.txt", "on develop\n");
+  git("add", "-A");
+  git("commit", "-qm", "develop");
+  git("clone", "-q", "--bare", repo, join(work, "origin.git"));
+  git("--git-dir", join(work, "origin.git"), "symbolic-ref", "HEAD", "refs/heads/trunk");
+  git("remote", "add", "origin", join(work, "origin.git"));
+  write("mine.txt", "mine\n");
+  const text = () => {
+    expect(collect(repo, "").code).toBe(0);
+    return readFileSync(join(work, "collect", "change.diff"), "utf8");
+  };
+  expect(text()).toContain("forked off trunk,");
+  expect(text()).toContain("+on develop");
+  mkdirSync(join(repo, ".archon"));
+  write(".archon/config.yaml", "worktree:\n  baseBranch: develop\n");
+  expect(text()).toContain("forked off develop,");
+  expect(text()).not.toContain("+on develop");
+});
+
+test("ベースブランチがどこからも決まらないと、訳と直し方を言って失敗し、何も返さない", () => {
   write("new.md", "new line\n");
   const r = collect(repo, "");
   expect(r.code).not.toBe(0);

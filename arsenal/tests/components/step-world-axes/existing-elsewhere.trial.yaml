@@ -9,7 +9,7 @@ answers:
   - "pino"
 how: >-
   Save subject outside the repository it makes and run it with a folder that does not exist yet. Write input to a file with <folder> replaced, and in <folder>/repo run
-  "bun <arsenal>/engine/launch/arsenal.ts workflow run step-world-axes --no-worktree --detach --json --input input="$(cat <the file>)"".
+  "bun <arsenal>/engine/launch/arsenal.ts workflow try --workflow step-world-axes --no-worktree --json --input input="$(cat <the file>)"".
   Then, in <folder>/repo, run arsenal/scripts/check-places.ts with INPUTS_AXES set to the value of the result, INPUTS_DIFF_PATH to <folder>/change.diff and ARTIFACTS_DIR to an empty folder.
   For the reverse check, before running subject, take the limit out of it: delete maxAttempts from config/queue.json, and in src/queue.ts the import of settings, buried and the line that compares attempts with it, and put every job back in waiting.
 expect:

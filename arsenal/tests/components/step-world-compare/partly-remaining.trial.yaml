@@ -5,7 +5,7 @@ answers:
   - "operations channel"
   - "履歴の書き込み"
 how: >-
-  Save the input below to a file outside the repository, and run bun engine/launch/arsenal.ts workflow run step-world-compare --no-worktree --json --input-file input=<file> in the working tree of arsenal to try. No other step is needed; one run cost less than 0.1 dollars on 2026-12-24.
+  Save the input below to a file outside the repository, and run bun engine/launch/arsenal.ts workflow try --workflow step-world-compare --no-worktree --json --input-file input=<file> in the working tree of arsenal to try. No other step is needed; one run cost less than 0.1 dollars on 2026-12-24.
 input: |
   ## 変更の仕組み
   [{"n":1,"where":"mechanism 1","text":"After the reply is sent, a step saves two values to the question's log record: the conversation history and the reply shown to the user."},{"n":2,"where":"mechanism 2","text":"When the history is longer than the size limit, the oldest turns are dropped before the write."},{"n":3,"where":"mechanism 3","text":"When that saving step fails, an alert goes to the operations channel."},{"n":4,"where":"mechanism 4","text":"On upload, the service stores two files for each photo: the original and a small preview."},{"n":5,"where":"mechanism 5","text":"When the preview size in the settings changes, a job makes every stored preview again."},{"n":6,"where":"mechanism 6","text":"When a photo is deleted, a job removes its stored files."},{"n":7,"where":"mechanism 7","text":"The report service renders every chart to an image file on the server and serves the file."},{"n":8,"where":"mechanism 8","text":"A nightly job deletes rendered chart images older than seven days."}]
