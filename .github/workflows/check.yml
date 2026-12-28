@@ -1,14 +1,12 @@
 name: check
 
-# マージ前の検査。ジョブは 4 つ: lint（dev/ の check と test）、workflow-test（フィクスチャ）、core-changes（観点の部品の変更の一覧）、ci（結果のまとめ）。
-# main に入った後と、手で動かしたときは、other-os（macOS と Windows）も動かす。
 # テストは、手元では全部を実行せず、ここで実行する（理由は docs/rules.md の冒頭）。
 # パスでは絞らない。絞ると、走らなかったときに必須チェックが待ちのまま残り、マージが止まる。
 on:
   pull_request:
   push:
     branches: [main]
-  # 手で動かす口。PR の途中で other-os を動かすために使う（gh workflow run check.yml --ref <ブランチ>）。
+  # PR の途中で other-os を動かすために使う（gh workflow run check.yml --ref <ブランチ>）。
   workflow_dispatch:
 
 # 権限は空を既定にし、ジョブごとに要るものだけを足す。
@@ -39,7 +37,6 @@ jobs:
       - run: bun run --cwd dev test
 
   # フィクスチャ（arsenal/tests/）で、ワークフローとステップの配線を、AI を呼ばずに確かめる。
-  # AI を呼ばないので、シークレットもプロバイダーの設定も要らない。
   workflow-test:
     # ARCHON_VERSION の linux-arm64 の行の成果物を使うため、arm64 のランナーで動かす。版の付いた名前で固定する。
     runs-on: ubuntu-24.04-arm
@@ -59,12 +56,9 @@ jobs:
         run: bun engine/launch/install-archon.ts
       - run: bun run --cwd dev workflow-test
 
-  # macOS と Windows で、入れるスクリプトからフィクスチャまでと、コードのテストを動かす。
-  # OS ごとの確かめの分け方は、Archon の CI にならう。Archon は、PR では Linux のジョブを動かし、Windows と macOS のジョブは
-  # Archon の main と dev のブランチへの push で動かす（PR が、そのジョブの確かめる所か、全部のジョブを壊しうる所を触ったときを除く）:
+  # PR で Linux だけを動かし、macOS と Windows を main に入った後に動かす分け方は、Archon の CI にならう（Archon は、関わる所を触った PR では動かす）:
   # https://github.com/coleam00/Archon/blob/v0.19.0/.github/workflows/test.yml
-  # 確かめる対象は、arsenal の自前のスクリプト（入れる、起動する、展開する）である。Archon が各 OS で動く事は、Archon の CI が見ている。
-  # PR では動かさない（気づいたときの扱いは docs/design.md の「CI」）。ci の needs には足さない。
+  # ここで確かめるのは、arsenal の自前のスクリプトである。Archon が各 OS で動く事は、Archon の CI が見ている。PR で動かさないので、ci の needs には足さない（気づいたときの扱いは docs/design.md の「CI」）。
   other-os:
     if: github.event_name != 'pull_request'
     strategy:
@@ -95,7 +89,7 @@ jobs:
 
   # 観点の部品（arsenal/prompts/core/。芯の資産。docs/design.md の「置き場と依存の向き」の決定）を足す・直す・消す PR で、その一覧を、ジョブの要約と、ファイルごとの注記に出す。
   # 大きい PR に、観点の削除が埋もれないようにするため（issue #183）。止めはしない（観点を変える PR は、普通にある）。
-  # 出来合いの action は使わず、git の差分と GitHub の組み込みの出し方（$GITHUB_STEP_SUMMARY と ::notice）で書く。外の action を 1 つ増やさずに済むため。
+  # 出来合いの action を使わないのは、外の action を 1 つ増やさずに済むため。
   # PR へのコメントにしないのは、コメントには pull-requests: write の権限が要るため（読むだけの権限で足りる出し方を採る）。
   # 比べる範囲は、取り出した merge commit と、その 1 つ目の親（HEAD^1。取り込み先）の差にする。PR が入れる変更だけが出る。PR のイベントの値を読まずに済み、履歴も 2 段だけで足りる。
   # 外す条件: GitHub が、PR の中で変えたパスごとの一覧を、権限なしで目立たせる機能を持ったら、それに替える。
