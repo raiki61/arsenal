@@ -1,6 +1,4 @@
-// リポジトリの検査。定義は、下の rules の配列だけに書く。
-// 例外は、検査そのものが調べられない場合の報告（調べる場所が git の管理下にない、ファイルを読めない）で、
-// これは定義ではないので、末尾の check と、check が呼ぶ関数に直接書いてある。
+// リポジトリの検査。定義は、下の rules の配列だけに書く。例外は、検査そのものが調べられない場合の報告（調べる場所が git の管理下にない、ファイルを読めない）で、末尾の check と、check が呼ぶ関数に書いてある。
 // 使い方: bun engine/lint/rules.ts（どこから実行しても、このリポジトリのルートを調べる）。手元では bun run --cwd dev check が呼ぶ。
 // 読むのは、tests/ を除く置き場（arsenal/）と、engine/ である。tests/ からは、試しの答えの語（下の「部品の写しと、試しの答えの語」）と、ワークフローのフィクスチャの、ワークフローを呼ぶ段の差し替えの値（stubs-have-returned-fields）だけを読む。置き場のフォルダの名前は、展開（engine/expand/expand.ts の ARSENAL と PLACE）から引く。
 // ここのステップの型（stepForm）を読むのは、ひな形（engine/scaffold/new-step.ts）だけである。
@@ -16,13 +14,13 @@
 //   allow    そのディレクトリに置いてよいファイルの形を決め、それ以外を失敗させる
 //   forbid   ファイルの全文に、その語が出たら失敗させる（語は、検査のたびに、git が管理するファイルから作ってもよい）
 //   maxLines 行数の上限（per: "dir" は合計、"file" は 1 本ごと）
-//   yaml     YAML を Bun.YAML で解釈した後の構造を調べ、違いを 1 つずつ返す（docs/rules.md の「検査の書き方」）
+//   yaml     YAML を解釈した後の構造を調べ、違いを 1 つずつ返す（docs/rules.md の「検査の書き方」）
 // forbid が全文を見るのは、構文の種類（識別子、文字列、コメントなど）を並べて見る形だと、
 // 並べ忘れた種類の書き方がすり抜けるためである。構文を見る道具を使っていたときに、実際に起きた。
 import { lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isObj } from "../common/json";
-import { ARSENAL, PLACE } from "../expand/expand"; // 置き場のフォルダの名前
+import { ARSENAL, PLACE } from "../expand/expand";
 
 type Meta = { id: string; message: string; note: string; fact: string; premise: string; added: string };
 type Read = (file: string) => string | undefined; // 読めないファイルは、cannot-check を出して undefined を返す
@@ -40,9 +38,8 @@ export type Rule = Meta & { dir: string } & Shape;
 
 const added = "2026-12-06";
 const addedForLayout = "2026-12-08"; // 置き場を分けたとき（issue #23）
-const inPlace = (path: string) => `${ARSENAL}/${path}`; // 置き場の中の物の、根からのパス（検査は、根からのパスで調べる）
+const inPlace = (path: string) => `${ARSENAL}/${path}`;
 const ALIASES = inPlace("aliases.yaml");
-// 複数の定義が、同じ直し方を使う。
 const notSplit = "ファイルを分けても、合計で数える。行を詰めて通さない。";
 const SOURCE = /(?<!\.test)\.ts$/; // 行数は、テストを除いて数える
 
@@ -61,8 +58,8 @@ const configDir = (dir: string): Rule => ({
 
 // script: から呼ぶコードの置き場。組み立てのコード（engine/assemble/）と、スクリプト（arsenal/scripts/）。
 // どちらも、展開で同じ所（.shared/scripts/）へ写るので、同じ検査をかける。
-// 検査の名前の script-node は、Archon のスクリプトのノード（script:）が動かすコードを指す。組み立てのコードとスクリプトの両方である。
-// テスト（*.test.ts）も、コードの隣に置き、展開で一緒に写る。Archon が動かすのは script: に書いた物だけなので、
+// 検査の名前の script-node は、Archon のスクリプトのノード（script:）が動かすコードを指す。
+// テスト（*.test.ts）も、展開で一緒に写るが、Archon が動かすのは script: に書いた物だけなので、
 // 行数と外部のパッケージの検査は、テストを数えない（SOURCE）。テストは bun:test を読み込む。
 const SCRIPT_DIRS = ["engine/assemble", inPlace("scripts")];
 
@@ -91,10 +88,10 @@ const noPackages = (dir: string): Rule => ({
   added: addedForLayout,
 });
 
-// 行数の上限は、置き場ごとに分ける。組み立てのコードは 40 行、スクリプトは 120 行（2026-12-11 に分けた。オーナーの判断で、PR #95 の中で上げた）。
+// 行数の上限は、置き場ごとに分ける。組み立てのコードは 40 行、スクリプトは 120 行（オーナーの判断。PR #95）。
 // 40 の元にした事実（issue #23）は、組み立てのコードが判断を持って育った物である。スクリプトは、判断を置く場所（docs/rules.md の「ワークフローと、仕組みのコードには、つなぐ処理だけを置く」）で、
-// 40 行のままでは、読み手が 1 つしかない共有のファイルが増えた（PR #95 で 13 本のうち 5 本）。関数の大きさは、Biome の関数ごとの検査（長さ 50 行、認知の複雑さ 15）が守るので、
-// スクリプトの上限は、1 本に役目を 2 つ詰めるのを止める天井として残す。120 は、分けた時点のいちばん長いスクリプト（98 行）に余裕を足した値。
+// 40 行のままでは、読み手が 1 つしかない共有のファイルが増えた。関数の大きさは、Biome の関数ごとの検査が守るので、
+// スクリプトの上限は、1 本に役目を 2 つ詰めるのを止める天井として残す。120 は、分けた時点のいちばん長いスクリプトに余裕を足した値。
 // 見直す時: 役目が 1 つのままで 120 を超えるスクリプトが要ったとき、または、120 の下で役目を 2 つ持つスクリプトが見つかったとき（そのときは、形で守る検査を考える）。
 const thin: Record<string, { lines: number; why: string; fix: string; fact: string; added: string }> = {
   "engine/assemble": {
@@ -132,7 +129,7 @@ const staysThin = (dir: string): Rule => {
 
 // ---- YAML の構造を見る検査 ----
 // 決まった形は、許す形を書き、それと違う所を 1 つずつ返す。対応表のキーは、過不足を両方とも違いにする。
-// 関数は、その値を調べて違いを返す。並びは、同じ長さで、順に比べる。それ以外の値は、同じ値かを比べる。
+// 関数は、その値を調べて違いを返す。並びは、同じ長さで、順に比べる。
 // 関数の所は、人が書く所である。ひな形（engine/scaffold/new-step.ts）が置く仮の値を、関数の .blank に持たせる（byHand で作る）。
 // 書かなくてよいキーは、関数を optional で包む。無くても違いにせず、ひな形にも置かない。
 type Check = ((value: unknown, at: string) => string[]) & { blank: unknown; optional?: true };
@@ -162,7 +159,7 @@ const strings = byHand([], (value, at) => (Array.isArray(value) ? value.flatMap(
 const map = byHand({ type: "object", properties: {} }, (value, at) => (isObj(value) ? [] : [`${at}: キーと値の対応表でない（${show(value)}）`]));
 const alias = byHand("@TODO", (value, at) => (typeof value === "string" && value.startsWith("@") ? [] : [`${at}: モデルの別名（@ で始まる）でない（${show(value)}）`]));
 
-// ひな形。型の、決まった値の所はその値を、関数の所は blank を置く。fill は、関数の所（人が書く所）の場所の並びで、違いと同じ書き方にする。
+// fill は、関数の所（人が書く所）の場所の並びで、違いと同じ書き方にする。
 export function blank(form: unknown, at = "", fill: string[] = []): { value: unknown; fill: string[] } {
   const place = (name: string) => (at === "" ? name : `${at}.${name}`);
   if (typeof form === "function") {
@@ -196,7 +193,7 @@ function sameOutput(doc: unknown, load: (path: string) => unknown): string[] {
   return Bun.deepEquals(run.output_format, types[run.output_type], true) ? [] : [`${at}: ${OUTPUT_TYPES} の ${show(run.output_type)} の形と同じでない`];
 }
 
-// ワークフローかステップ（どちらも nodes と returns を持つ）が返す値の欄。required は必ずある欄、declared は形が決めた欄の全部（properties と required）。
+// 返す値の欄。required は必ずある欄、declared は形が決めた欄の全部。
 // 返す段が include: の段なら、取り込むステップの定義から読む。定義が無ければ null（無い呼び出しは、流れの図の検査が止める）。形が無ければ undefined。
 type Returned = { required: string[]; declared: string[] } | null | undefined;
 function returnedFields(path: string, load: (path: string) => unknown): Returned {
@@ -297,7 +294,7 @@ export const stepForm = (file: string, has: (path: string) => boolean, doc?: unk
         output_format: { type: "object", properties: assembled, required: fields },
       },
       runForm,
-      // 続きの問い。run の会話を分岐して続ける。問いの文のほかは、run と同じ値にする。違うと、要求の頭（道具の定義とシステムプロンプト）が変わり、run の会話をキャッシュから読めない（出力の形だけを替えた実行で、約 21 万トークンを読み直した。docs/trials.md の検証 29）。
+      // 続きの問い。run の会話を分岐して続ける。問いの文のほかは、run と同じ値にする。違うと、要求の頭（道具の定義とシステムプロンプト）が変わり、run の会話をキャッシュから読めない（docs/trials.md の検証 29）。
       ...(follows
         ? [
             {
@@ -374,7 +371,7 @@ const structural: Rule[] = [
 // 呼び出し元（arsenal の外）の名前は見ない。名前の一覧を arsenal に置くと、それ自体が呼び出し元を名指しすることになるため（方式設計書の「呼び出し元の層と arsenal の層」の境界の文で守る）。
 type Kind = "workflow" | "step" | "material" | "script" | "alias";
 const KIND_JA: Record<Kind, string> = { workflow: "ワークフロー", step: "ステップ", material: "部品", script: "スクリプト", alias: "モデルの別名" };
-const DIR: Record<Exclude<Kind, "alias">, string> = { ...PLACE, script: "scripts" }; // 物の種類ごとの置き場のフォルダ（arsenal/ の中）
+const DIR: Record<Exclude<Kind, "alias">, string> = { ...PLACE, script: "scripts" };
 const NAMED: Record<Exclude<Kind, "alias">, RegExp> = {
   workflow: new RegExp(`^${ARSENAL}/${DIR.workflow}/([^/]+)\\.yaml$`),
   step: new RegExp(`^${ARSENAL}/${DIR.step}/([^/]+)\\.yaml$`),
@@ -426,7 +423,7 @@ const naming = (dir: string, kinds: Kind[]): Rule => ({
 
 // ---- 部品の写しと、試しの答えの語 ----
 // 部品の文は、コメントを除いて「。」と改行で区切り、行の頭の印（箇条の - と番号、見出しの #）を除いて比べる。
-// jscpd などの写しの道具は、語の切れ目を空白で決めるので、空白の無い日本語の文の写しを拾えない（issue #177 で、部品のフォルダにかけて 0 件だった）。
+// jscpd などの写しの道具は、語の切れ目を空白で決めるので、空白の無い日本語の文の写しを拾えない（issue #177）。
 // 22 字は、2026-12-13 の main の部品で測った値。その時に 21 字以下で同じ文だったのは、役の部品が自分の道具の範囲を言う決まり文句
 // （「渡された文が、あなたに渡る物のすべてである」〔21 字〕、「読むだけで、ファイルは書き換えない」〔17 字〕など）で、写した決まりではなかった。
 // 見直す時: 22 字以上の決まり文句が当たったとき、または、21 字以下の写しがレビューで見つかったとき。
@@ -439,7 +436,6 @@ const sentencesOf = (text: string) =>
     .map((line) => line.replace(/^\s*(?:[-*]|\d+\.|#+)\s+/, "").trim())
     .filter((line) => line.length >= SENTENCE);
 const inMaterials = (file: string) => file.startsWith(`${inPlace(PLACE.material)}/`);
-// 2 つ以上の部品に出る文を、語にする。
 const copiedSentences = (files: string[], read: Read) => {
   const owners = new Map<string, Set<string>>();
   for (const file of files.filter(inMaterials)) {
@@ -549,7 +545,6 @@ const countLines = (text: string) => (text === "" ? 0 : text.replace(/\n$/, "").
 
 // 調べるのは、git が管理するファイルだけである。管理に入れていないファイルまで拾うと、
 // OS やエディターが作るファイル（.DS_Store、.swp など）で、手元だけ失敗する。新しいファイルは、git add してから調べる。
-// 失敗したときは、git のエラーの文を返す。
 function tracked(root: string): { files: string[] } | { error: string } {
   const git = Bun.spawnSync(["git", "-C", root, "ls-files", "-z"]);
   if (git.exitCode !== 0) return { error: git.stderr.toString().trim() };
@@ -565,12 +560,11 @@ function tracked(root: string): { files: string[] } | { error: string } {
   return { files: [...new Set(git.stdout.toString().split("\0").filter(Boolean))].filter(onDisk) };
 }
 
-// 検査そのものが調べられない場合の報告の文。
 const unchecked = (where: string, what: string, note: string) => `${where}: error[cannot-check]: ${what}。理由: 調べないまま通すと、違反を見逃す。\n = 直し方: ${note}`;
-type Text = { file: string; text: string }; // 調べるファイルと、その中身
-type Report = (where: string) => void; // 定義 1 件の違反を、場所を付けて報告する
+type Text = { file: string; text: string };
+type Report = (where: string) => void;
 
-// yaml の定義 1 件で、ファイルを 1 本ずつ調べる。YAML として読めないファイルは、調べられないと報告する。
+// YAML として読めないファイルは、調べられないと報告する。
 function checkYaml(yaml: NonNullable<Rule["yaml"]>, texts: Text[], has: (path: string) => boolean, load: (path: string) => unknown, report: Report, errors: Set<string>) {
   for (const { file, text } of texts) {
     let doc: unknown;
@@ -583,7 +577,7 @@ function checkYaml(yaml: NonNullable<Rule["yaml"]>, texts: Text[], has: (path: s
     for (const difference of yaml(doc, file, has, load)) report(`${file}（${difference}）`);
   }
 }
-// forbid の定義 1 件で、ファイルを 1 本ずつ調べる。語を作れなければ、調べられないと報告する。dir は、定義の dir。
+// 語を作れなければ、調べられないと報告する。dir は、定義の dir。
 function checkForbid(rule: NonNullable<Rule["forbid"]>, dir: string, texts: Text[], files: string[], read: Read, report: Report, errors: Set<string>) {
   let forbid: RegExp | undefined;
   try {
@@ -595,10 +589,9 @@ function checkForbid(rule: NonNullable<Rule["forbid"]>, dir: string, texts: Text
   if (forbid === undefined) return;
   for (const { file, text } of texts) {
     const at = text.search(forbid); // search は、g の付いた正規表現でも、前の検索の位置を引き継がない
-    if (at >= 0) report(`${file}:${text.slice(0, at).split("\n").length}（${text.slice(at).match(forbid)?.[0]}）`); // 当たった語を添える
+    if (at >= 0) report(`${file}:${text.slice(0, at).split("\n").length}（${text.slice(at).match(forbid)?.[0]}）`);
   }
 }
-// maxLines の定義 1 件で、行数を数える（per: "dir" は合計、"file" は 1 本ごと）。
 function checkLines(rule: { dir: string; maxLines: number; per: "dir" | "file" }, texts: Text[], report: Report) {
   const sizes = texts.map(({ file, text }) => ({ where: file, lines: countLines(text) }));
   const targets = rule.per === "file" ? sizes : [{ where: rule.dir, lines: sizes.reduce((sum, size) => sum + size.lines, 0) }];
