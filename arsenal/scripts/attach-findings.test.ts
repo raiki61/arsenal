@@ -6,10 +6,10 @@ import { join } from "node:path";
 const finding = (problem: string) => ({ path: "src/a.ts", problem, reason: `Why ${problem}: "quotes", $VAR and 日本語 stay.` });
 const lenses = { defects: { findings: [finding("one"), finding("two")] }, security: { findings: [finding("three")] } };
 const ref = (lens: string, index: number) => ({ lens, index });
-function run(units: [string, object[]][], dropped: object[]) {
+function run(units: [string, object[]][], dropped: object[], questions: object[] = []) {
   const path = join(mkdtempSync(join(tmpdir(), "attach-findings-")), "lenses.json");
   writeFileSync(path, JSON.stringify(lenses));
-  const judged = { strain: "s", units: units.map(([key, findings]) => ({ key, label: "nit", findings })), dropped };
+  const judged = { strain: "s", units: units.map(([key, findings]) => ({ key, label: "nit", findings })), questions, dropped };
   const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "attach-findings.ts")], {
     env: { PATH: process.env.PATH ?? "", INPUTS_JUDGED: JSON.stringify(judged), INPUTS_LENSES: path },
   });
@@ -31,9 +31,16 @@ test("束ねた指摘と落とした指摘を、元の全文に戻し、ほか�
         ],
       },
     ],
+    questions: [],
     dropped: [{ lens: "defects", finding: lenses.defects.findings[0], why: "w" }],
     misplaced: { missing: [], repeated: [], unknown: [] },
   });
+});
+
+test("問いに束ねた指摘も、元の全文に戻し、使った物に数える", () => {
+  const out = run([["u", [ref("defects", 0), ref("defects", 1)]]], [], [{ kind: "worth", question: "q", findings: [ref("security", 0)] }]);
+  expect(out.questions).toEqual([{ kind: "worth", question: "q", findings: [{ lens: "security", finding: lenses.security.findings[0] }] }]);
+  expect(out.misplaced).toEqual({ missing: [], repeated: [], unknown: [] });
 });
 
 test("どこにも無い指摘は、全文を missing に返す", () => {
