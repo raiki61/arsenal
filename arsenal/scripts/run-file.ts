@@ -10,6 +10,9 @@ import { dirname, join, sep } from "node:path";
 // 返すパスの区切りは、どの OS でも / にする。返すパスは後のノードに渡る文に入るので、Windows の区切り（\）のままだと、同じ実行でも渡る文が OS で変わる（issue #218）。Windows でも、Node と git は / の区切りを読む。
 export const slashed = (path: string): string => path.split(sep).join("/");
 
+// 人や AI が書いたパスは、先頭の ./ を落としてから、ほかのパスと比べる。
+export const withoutDotSlash = (path: string): string => path.replace(/^(\.\/)+/, "");
+
 // ARTIFACTS_DIR が無いときに投げるのは、空のまま進むと、作業ツリーの中に書いたり消したりするため。
 export function runDir(dir: string): string {
   const artifacts = process.env.ARTIFACTS_DIR;

@@ -1,6 +1,5 @@
 # ステップ「原因を深く問う: 知りすぎと置き場所」。
-# 印を付けた会話とは別の会話で、実物に当てて確かめる（開発ルールの「ステップを分ける理由は 5 つに限る」の 2 と 4）。印と原因の文は、確かめる対象そのものなので渡す。
-# 部品には、広く知られた考えの名前を挙げる物が入る。並べた前と後の比べ（組み立ての仕様の「部品」）は、していない。比べて答えが変わらなければ、その部品を外す。
+# 印と原因の文は、確かめる対象そのものなので渡す（開発ルールの「見直しのステップには、実物だけを渡す」の例外）。
 name: step-probe-owns
 description: One step that checks, against the code, the causes behind marks left in a change that are about who knows and decides what, and where it sits, and returns the problems that stand and the causes dropped with why. Reads only; changes no file.
 inputs:

@@ -1,7 +1,7 @@
 // 伝える文のまとまり（INPUTS_ATTACHED。JSON の字。指摘は全文に戻してある）を重い順に並べ、戻した原因を全文にし、歩いた結果を最後まで追った記録を付けて返す。
-// 受け取るファイルのパス: 種類ごとの指摘（INPUTS_LENSES）、原因（INPUTS_CAUSES。印が 0 件で束ねる段が動かなければ空）、どの道も立ち止まらなかった行（INPUTS_UNWALKED）。
-// 記録（record_path のファイル。原因 1 つに 1 行）は、後から実行をまたいで、どの道とどの観点の指摘が残ったかを数えるための物である。数だけの表は counts で返す。使った量は、Archon が段ごとに記録するので、ここには写さない。
-// 答えの無い原因を unanswered に入れて返すのは、深く問う段が落とした原因を、問題の無い原因と読ませないため。
+// 受け取るファイルのパス: 種類ごとの指摘（INPUTS_LENSES）、原因（INPUTS_CAUSES。原因が無ければ空の字）、どの道も立ち止まらなかった行（INPUTS_UNWALKED）。
+// 記録（record_path のファイル。原因 1 つに 1 行）は、後から実行をまたいで、どの道とどの観点の指摘が残ったかを数えるための物である。
+// 答えの無い原因を unanswered に入れて返すのは、問題の無い原因と読ませないため。
 import { readRunFile, writeRunReadable } from "./run-file";
 import { type Cause, split, walksOf } from "./split-causes";
 
@@ -25,7 +25,6 @@ export function tally(attached: Attached, probes: Record<string, Probe>, { cause
     const end = kept.has(id) ? "kept" : mine.length > 0 ? "dropped-late" : out ? "dropped" : "unanswered";
     return { id, kind, cause, marks: marks.map((mark) => mark.id), walks: walksOf(marks), viewpoints: [...new Set(mine.map(({ viewpoint }) => viewpoint))], end, why: out?.why ?? "" };
   });
-  // 1 つの原因に、いくつもの道と観点が当たるので、表の数を足しても、原因の数にはならない。
   const count = (names: (row: (typeof record)[number]) => string[]) => {
     const table: Record<string, Record<string, number>> = {};
     for (const row of record) {

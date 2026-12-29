@@ -1,10 +1,9 @@
 # ワークフロー「変更の中を歩くレビュー」。読むだけで、対象のリポジトリを書き換えない。
-# 6 本の道を並べて歩いて印を付け、同じ場所の印をスクリプトがまとめ、同じ原因の印を 1 人が束ね、原因の種類ごとに深く問い、最後に一歩引いて伝える文にする。
-# 歩く段と深く問う段を分けるのは、掘り始めると残りの場所を見ずに終わるため。道と種類の数だけ並べるのは、互いに独立なため（開発ルールの「ステップを分ける理由は 5 つに限る」の 3 と 4）。
-# 指摘の数に上限を置かず、小さいという訳で外さない（オーナーの判断。小さい物の集まりは、分け方を疑うきっかけになる）。
-# 道、観点、種類ごとに、指摘が残ったかを記録に残す。観点は先に絞らず、記録がたまってから減らす（オーナーの判断）。
+# 歩く段と深く問う段を分けるのは、掘り始めると残りの場所を見ずに終わるため。
+# 指摘の数に上限を置かない（オーナーの判断）。
+# 観点は先に絞らず、記録がたまってから減らす（オーナーの判断）。
 # どの役も読むツールしか持たないので、作業ツリーが変わらないかの確かめは置かない。
-# 確かめていない事: 道の結果、原因の束ね、伝える文が、環境変数 1 つの上限（検証 36）を超えないか。超えると、受け取るスクリプトが起動できない（方式設計書の「決めていない事項」）。
+# 確かめていない事: AI の出力が、環境変数 1 つの上限（検証 36）を超えないか。超えると、受け取るスクリプトが起動できない（方式設計書の「決めていない事項」）。
 name: walk-review
 description: >-
   Walks through the change on the current branch along six paths (its caller, its values, its failures, its lifetime, an attacker, the next person to edit it) and questions deeply only the places where something snagged.
@@ -289,7 +288,6 @@ nodes:
       properties: { units: { type: array }, dropped: { type: array }, misplaced: { type: object } }
       required: [units, dropped, misplaced]
 
-  # 返す欄の意味は、上の description と、スクリプトの頭にある。
   - id: tally
     script: tally-walk
     runtime: bun

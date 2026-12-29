@@ -1,11 +1,11 @@
 // 道ごとの歩いた結果（stops と marks）を、作業ツリーと変更（INPUTS_DIFF_PATH の差分）に当て、同じ場所の印をまとめて番号を付け、どの道も立ち止まらなかった変更の行を出す。
 // 受け取る物: 道の名前の並び（INPUTS_NAMES。JSON の字）と、道ごとの結果（INPUTS_<名前>。JSON の字）。道ごとに分けて受け取るのは、環境変数 1 つの上限（検証 36）を、合計が超えるため。
 // 印の行は、写した 1 行を含む行のうち、AI の言う行にいちばん近い行にする。AI の数えた行がずれても、同じ所の印を別の場所に分けないため。写しが見つからない印も落とさず、AI の言う行のまま located: false で残す。
-// 立ち止まらなかった行は、AI に言わせずに、立ち止まった範囲を変更の足した行から引いて出す。1 つの道が見落とした所を、その道の AI は言えないため。空の行は数えない。
+// 立ち止まらなかった行は、AI に言わせずに、立ち止まった範囲を変更の足した行から引いて出す。1 つの道が見落とした所を、その道の AI は言えないため。
 import { readFileSync, realpathSync } from "node:fs";
 import { addedLines, changedPaths } from "./change-diff";
 import { locator } from "./check-places";
-import { writeRunReadable } from "./run-file";
+import { withoutDotSlash, writeRunReadable } from "./run-file";
 import { repoRoot } from "./tree-hash";
 
 export type Stop = { path: string; from: number; to: number; does: string };
@@ -15,8 +15,6 @@ export type Placed = { id: string; path: string; line: number; excerpt: string; 
 function fail(why: string): never {
   throw new Error(`merge-marks: ${why}`);
 }
-const clean = (path: string) => path.replace(/^(\.\/)+/, "");
-// 間が空の行だけなら、つなげて 1 つの範囲にする。
 const ranges = (lines: number[], blank: (line: number) => boolean) => {
   const out: [number, number][] = [];
   for (const n of lines) {
@@ -33,7 +31,7 @@ export function merge(walks: [string, Walk][], root: string, diff: string) {
   const placed = new Map<string, Omit<Placed, "id">>();
   for (const [walk, { marks }] of walks) {
     for (const { path, line, excerpt, question, snag, look } of marks) {
-      const file = clean(path);
+      const file = withoutDotSlash(path);
       const { lines } = locate({ file, quote: excerpt });
       const near = lines.length === 0 ? line : lines.reduce((a, b) => (Math.abs(b - line) < Math.abs(a - line) ? b : a));
       const key = JSON.stringify([file, near]);
@@ -45,7 +43,7 @@ export function merge(walks: [string, Walk][], root: string, diff: string) {
     }
   }
   const marks: Placed[] = [...placed.values()].sort((a, b) => (a.path === b.path ? a.line - b.line : a.path < b.path ? -1 : 1)).map((place, i) => ({ id: `m${i + 1}`, ...place }));
-  const stops = walks.flatMap(([, walk]) => walk.stops.map((stop) => ({ ...stop, path: clean(stop.path) })));
+  const stops = walks.flatMap(([, walk]) => walk.stops.map((stop) => ({ ...stop, path: withoutDotSlash(stop.path) })));
   const added = addedLines(diff);
   const unwalked = [...changedPaths(diff)].flatMap((path) => {
     const here = stops.filter((stop) => stop.path === path);

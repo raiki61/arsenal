@@ -1,6 +1,5 @@
 // 印を束ねた原因（INPUTS_CAUSES。JSON の字。印は番号で指す）に番号を付け、番号を印の全文（INPUTS_MARKS のパスのファイル）に戻して、種類（INPUTS_KINDS。JSON の字）ごとのファイルに分ける。固まり（どこに、いくつの道と印が集まったか）も数える。
-// どの印も、ちょうど 1 つの原因に入ったかを確かめる。合わない印があっても失敗させず、misplaced で返す。後の段に、歩いた結果の全部が届かなくなるため。黙って通さない役は、misplaced が持つ。
-// 数を AI に数えさせずにここで出すのは、数え違いを、固まりと取り違えないため。
+// どの印も、ちょうど 1 つの原因に入ったかを確かめる。合わない印があっても失敗させず、misplaced で返す。失敗させると、合った印の結果まで失うため。
 import type { Placed } from "./merge-marks";
 import { readRunFile, writeRunReadable } from "./run-file";
 

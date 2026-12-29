@@ -1,6 +1,5 @@
 # ステップ「印を原因で束ねる」。
-# 当否と重さは決めず、印を外させない。外す判断を、コードを確かめる段の 1 か所に寄せ、束ねながら黙って落とせなくするため。
-# 同じ場所の束ね（指摘を束ねるステップ）と分けるのは、離れた場所の印を、コードを読んで同じ直しで消えるかで束ね、種類も付けるためで、ツールが要る。
+# 当否と重さは決めず、印を外させない。束ねながら黙って落とせなくするため。
 name: step-mark-causes
 description: One step that groups marks left in a change by the cause they share, wherever they are, and names the kind of each cause. Does not judge or drop them. Reads only; changes no file.
 inputs:

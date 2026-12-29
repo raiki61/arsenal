@@ -1,7 +1,6 @@
 # ステップ「一歩引いて、伝える文にする」。
-# 指摘を出した会話とは別の会話で、並べて見させる（開発ルールの「ステップを分ける理由は 5 つに限る」の 2）。指摘、外した物と訳、固まりの数は、見直す対象そのものなので渡し、当否は実物で確かめさせる。
-# 指摘を判定するステップ（step-judge）を使わない訳: 外した物を戻すことと、印の固まりから分け方を疑うことが、そのステップに無い。足すと、そのステップを使うほかのレビューの動きが変わる。
-# 指摘は写させず、番号で指させる。写させると、指摘が多いときに、写しが縮むか抜けても、成功で終わった（issue #281）。
+# 指摘、外した物と訳、固まりの数は、見直す対象そのものなので渡す（開発ルールの「見直しのステップには、実物だけを渡す」の例外）。
+# 指摘は番号で指させる。写させると、縮むか抜けても成功で終わるため。
 name: step-overview
 description: One step that steps back over checked findings, the causes dropped and where marks cluster, doubts the split itself, merges findings of the same problem and writes what to tell the author. Reads only; changes no file.
 inputs:

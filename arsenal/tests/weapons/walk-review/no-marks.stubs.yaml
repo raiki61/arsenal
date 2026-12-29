@@ -1,4 +1,4 @@
-# 印が 1 つも無ければ、束ねる段、深く問う段、一歩引く段は動かず（差し替えを置かないので、動けば止まる）、問題が無かったことと、立ち止まらなかった行を返して完了する。
+# 印が 1 つも無ければ、束ねる段、深く問う段、一歩引く段は動かず（差し替えを置かないので、動けば止まる）、完了する。
 # 試しの作業ツリーにある展開した物を、変更のファイルに見立てる。スクリプトの間の渡し方を、実際に動かして見る。
 walk-user__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 walk-user__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
