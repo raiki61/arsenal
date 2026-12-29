@@ -1,10 +1,12 @@
-# 指摘を、直し方で伝えるか、問いで伝えるか
+# 指摘を、書いた側にどう伝えるか
 
-どちらで伝えるかは、直し方がどこまで決まっているかで選ぶ。指摘の重さや、言い方の柔らかさでは選ばない。
+直し方で伝えるか、問いで伝えるかは、直し方がどこまで決まっているかで選ぶ。指摘の重さや、言い方の柔らかさでは選ばない。
 
 - 直し方をそのまま言う: 直す所がその行の周りで閉じ、良い形が 1 つに決まるとき。直し方と訳を書く。答えの決まった事を問いにすると、相手に当てさせるだけになる。
 - 事情を問う: 変更を書いた側だけが知っている事があり、答えによっては指摘が消えるとき。何が分かれば指摘を下げるかも書く。納得できる訳が返ったら、下げる。
 - 問いを上げる: その行をどう直しても、同じ違和感が残るとき。決める場所か、部品どうしの頼み方が合っていない。行の直し方でなく、「これは誰が決める事か」「理想の頼み方はどんな形か」を問う。
+
+どの指摘も、コードと、それが起こす事について書く。書いた人の力や態度には触れない。
 
 ## 問いを上げるときに添える物
 
@@ -23,8 +25,6 @@
 
 枠を問う大きい指摘を先に出し、行で閉じる小さい指摘と分ける。小さい指摘は、直し方を短く言い、直さなくてもよい物なら、そう書く。
 
-どの指摘も、コードと、それが起こす事について書く。書いた人の力や態度には触れない。
-
 ## 例
 
 - 直し方: 「このテストは、途中の 5/12 が 2 進で割り切れないのに、丸めでたまたま 13 になって通っている。辺を 3、4、5 にすれば、途中の値も正確になる。」
@@ -33,5 +33,5 @@
 - 問いを上げる: 「ノードの変更を追う仕組みが要る訳が、まだ分からない。使っているのは、同期の時に読むラベルだけである。ラベルの表と鍵 1 つで足りるように見える。それで動かない所はあるか。無ければ、追う仕組みは丸ごと要らないはずである。」
 - 問いを上げる: 「画像を変換する関数に、配り方の引数が増えた。配り方は URL を作る時に決まる事で、変換には要らない。変換の結果に URL を聞く時に渡す形はどうか。別の形でもよいが、変換の関数は、配り方を知らずに済むはずである。」
 
-<!-- 出所: python/cpython の PR 8474（<https://github.com/python/cpython/pull/8474#discussion_r205562023>）、Linux の persistent_ram の変更（<https://lkml.iu.edu/hypermail/linux/kernel/1203.1/00248.html>）、kubernetes/kubernetes の PR 72046 の 1 度目（<https://github.com/kubernetes/kubernetes/pull/72046#discussion_r314046709>）と 2 度目（<https://github.com/kubernetes/kubernetes/pull/72046#discussion_r315372609>）、rails/rails の PR 34477（<https://github.com/rails/rails/pull/34477#discussion_r335628013>）、rust-lang/rust の PR 45047（<https://github.com/rust-lang/rust/pull/45047#discussion_r144963205>）、kubernetes/kubernetes の PR 48574（<https://github.com/kubernetes/kubernetes/pull/48574#discussion_r127856711>）、python/cpython の PR 17421（<https://github.com/python/cpython/pull/17421#pullrequestreview-324968512>）。初めの 5 つは、例の元で、並びも例と同じである。例は短く作り直した物で、訳文ではない。元には無い「直ったと言える状態」や「下げる条件」を足した例があり、1 度目の指摘にあった案は、例から落とした。残りの 3 つは、直ったと言える状態、「ここではない」だけの指摘、確かめた事と推測の分け方の元である。 -->
+<!-- 出所: 直し方の例の python/cpython の PR 8474（<https://github.com/python/cpython/pull/8474#discussion_r205562023>）、事情を問う例の Linux の persistent_ram の変更（<https://lkml.iu.edu/hypermail/linux/kernel/1203.1/00248.html>）、惜しい例の kubernetes/kubernetes の PR 72046 の 1 度目（<https://github.com/kubernetes/kubernetes/pull/72046#discussion_r314046709>）、ノードの問いを上げる例の同じ PR の 2 度目（<https://github.com/kubernetes/kubernetes/pull/72046#discussion_r315372609>）、画像の問いを上げる例の rails/rails の PR 34477（<https://github.com/rails/rails/pull/34477#discussion_r335628013>）、直ったと言える状態の rust-lang/rust の PR 45047（<https://github.com/rust-lang/rust/pull/45047#discussion_r144963205>）、「ここではない」だけの指摘の kubernetes/kubernetes の PR 48574（<https://github.com/kubernetes/kubernetes/pull/48574#discussion_r127856711>）、確かめた事と推測の分け方の python/cpython の PR 17421（<https://github.com/python/cpython/pull/17421#pullrequestreview-324968512>）。例は短く作り直した物で、訳文ではない。元には無い「直ったと言える状態」や「下げる条件」を足した例があり、1 度目の指摘にあった案は、例から落とした。 -->
 <!-- 確かめていない事: 添える 4 つで、直しが良くなるか。作り物の変更 1 つの試しでは、指摘の書き方は変わったが、問いだけを渡しても枠から直り、直しに差は出なかった。 -->
