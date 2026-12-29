@@ -52,6 +52,7 @@ test("どの道も立ち止まらなかった、変更の足した行を返す�
     { path: "a.ts", lines: [{ from: 4, to: 4 }] },
     { path: "gone.ts", lines: [] },
   ]);
+  expect(out(walk([], [[1, 1]]))[0]).toEqual({ path: "a.ts", lines: [{ from: 2, to: 5 }] });
   const all = walk([], [[1, 5]]);
   expect(out({ ...all, stops: [...all.stops, { path: "gone.ts", from: 1, to: 1, does: "d" }] })).toEqual([]);
 });

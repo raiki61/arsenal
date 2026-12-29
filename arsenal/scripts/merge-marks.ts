@@ -16,11 +16,14 @@ function fail(why: string): never {
   throw new Error(`merge-marks: ${why}`);
 }
 const clean = (path: string) => path.replace(/^(\.\/)+/, "");
-const ranges = (lines: number[]) => {
+// 間が空の行だけなら、つなげて 1 つの範囲にする。
+const ranges = (lines: number[], blank: (line: number) => boolean) => {
   const out: [number, number][] = [];
   for (const n of lines) {
     const last = out.at(-1);
-    if (last && last[1] === n - 1) last[1] = n;
+    let next = last ? last[1] + 1 : n;
+    while (next < n && blank(next)) next++;
+    if (last && next === n) last[1] = n;
     else out.push([n, n]);
   }
   return out.map(([from, to]) => ({ from, to }));
@@ -45,8 +48,9 @@ export function merge(walks: [string, Walk][], root: string, diff: string) {
     const lines = [...(added.get(path) ?? [])];
     if (lines.length === 0) return here.length > 0 ? [] : [{ path, lines: [] }]; // 行を足していないファイル（消した、名前を替えたなど）は、立ち止まったかだけを見る
     const text = readFileSync(`${root}/${path}`, "utf8").split("\n");
-    const missed = lines.filter((n) => (text[n - 1] ?? "").trim() !== "" && !here.some(({ from, to }) => from <= n && n <= to));
-    return missed.length > 0 ? [{ path, lines: ranges(missed) }] : [];
+    const blank = (n: number) => (text[n - 1] ?? "").trim() === "";
+    const missed = lines.filter((n) => !blank(n) && !here.some(({ from, to }) => from <= n && n <= to));
+    return missed.length > 0 ? [{ path, lines: ranges(missed, blank) }] : [];
   });
   return { marks, unwalked };
 }
