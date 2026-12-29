@@ -22,7 +22,7 @@ diff --git a/gone.ts b/gone.ts
 -old();
 `;
 const mark = (line: number, excerpt: string, rest: Partial<Mark> = {}): Mark => ({ path: "a.ts", line, excerpt, question: "knows", snag: "s", look: [], ...rest });
-const walk = (marks: Mark[], stops: [number, number][] = [[1, 5]]): Walk => ({ marks, stops: stops.map(([from, to]) => ({ path: "./a.ts", from, to, does: "d" })) });
+const walk = (marks: Mark[], stops: [number, number][] = [[1, 5]]): Walk => ({ status: "done", reason: "", marks, stops: stops.map(([from, to]) => ({ path: "./a.ts", from, to, does: "d" })) });
 
 test("同じ場所の印は、行の数え違いがあっても 1 つにまとめ、どの道の印かを残す。写しの無い印も落とさない", () => {
   const { marks } = merge(

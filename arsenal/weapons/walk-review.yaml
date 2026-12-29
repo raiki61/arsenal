@@ -6,15 +6,15 @@
 # 確かめていない事: AI の出力が、環境変数 1 つの上限（検証 36）を超えないか。超えると、受け取るスクリプトが起動できない（方式設計書の「決めていない事項」）。
 name: walk-review
 description: >-
-  Walks through the change on the current branch along six paths (its caller, its values, its failures, its lifetime, an attacker, the next person to edit it) and questions deeply only the places where something snagged.
+  Walks through the change on the current branch along seven paths (the programmer calling it, the person using the product, its values, its failures, its lifetime, an attacker, the next person to edit it) and questions deeply only the places where something snagged.
   It finds problems of who knows and decides what, half-done states, misleading names and needless parts, and writes what to tell the author, stepping back to doubt the split itself. It can also take given files or folders in place of a change.
   Use it when asked with arsenal to walk through a change (for example 「arsenal で、この変更の中を歩いて見て」), or when walk-review is named.
 
   Changes no file and runs no code; every AI reads only. It does not check the repository's own rules, tests or documents one by one; deep-review does.
-  Runs up to twelve AI steps: six walks, one that groups the marks, up to four that question the causes (one per kind of cause) and one that steps back. When nothing snags, only the six walks run.
+  Runs up to thirteen AI steps: seven walks, one that groups the marks, up to four that question the causes (one per kind of cause) and one that steps back. When nothing snags, only the seven walks run.
   Returns JSON: whole (what stepping back shows), units (what to tell the author, heaviest first: message, weight must, should or could, how it is told, the findings in full, and causes brought back in restored), dropped (findings dropped at the end) and dropped_early (causes dropped when questioned), each with why,
-  unanswered (causes nobody answered about), unwalked (changed lines at which no walk stopped, by file; no lines means a file whose change adds no line), misplaced (marks, findings or causes that were left out, used twice or do not exist), counts (what became of the causes, by walk, by viewpoint and by kind) and record_path (a file with one row per cause).
-  Report whole first, then every unit in the order given, small ones too; then dropped, dropped_early, unanswered, unwalked and misplaced. Do not leave out units because there are many.
+  unanswered (causes nobody answered about), not_walked (paths that do not apply to the change, with why), unwalked (changed lines at which no walk stopped, by file; no lines means a file whose change adds no line), misplaced (marks, findings or causes that were left out, used twice or do not exist), counts (what became of the causes, by walk, by viewpoint and by kind) and record_path (a file with one row per cause).
+  Report whole first, then every unit in the order given, small ones too; then dropped, dropped_early, unanswered, not_walked, unwalked and misplaced. Do not leave out units because there are many.
   Run it with --no-worktree or --from <branch>.
   When the current branch sits on another branch not yet merged, pass that branch's plain name (without origin/) with --input against=<branch> to leave its changes out; it cannot be combined with paths.
   Take the branch from the user's request; when the request does not name it and the user says the branch sits on another one, ask for it; do not guess it.
@@ -50,13 +50,24 @@ nodes:
     with: { paths: $INPUTS.paths, against: $INPUTS.against, change: { from: $collect.output.diff_path, if_skipped: "" } }
     output_format: *diff
 
+  - id: walk-caller
+    include: step-walk
+    depends_on: [pick-change]
+    with:
+      input: |
+        ## 歩く道
+        呼ぶプログラマの道
+
+        ## 変更
+        $pick-change.output
+
   - id: walk-user
     include: step-walk
     depends_on: [pick-change]
     with:
       input: |
         ## 歩く道
-        使う人の道
+        製品を使う人の道
 
         ## 変更
         $pick-change.output
@@ -119,9 +130,10 @@ nodes:
   - id: merge
     script: merge-marks
     runtime: bun
-    depends_on: [pick-change, walk-user, walk-value, walk-failure, walk-time, walk-hostile, walk-next]
+    depends_on: [pick-change, walk-caller, walk-user, walk-value, walk-failure, walk-time, walk-hostile, walk-next]
     with:
-      names: [user, value, failure, time, hostile, next]
+      names: [caller, user, value, failure, time, hostile, next]
+      caller: $walk-caller.output
       user: $walk-user.output
       value: $walk-value.output
       failure: $walk-failure.output
@@ -131,8 +143,12 @@ nodes:
       diff_path: $pick-change.output.diff_path
     output_format:
       type: object
-      properties: { any: { type: boolean }, marks_path: { type: string }, unwalked_path: { type: string } }
-      required: [any, marks_path, unwalked_path]
+      properties:
+        any: { type: boolean }
+        marks_path: { type: string }
+        unwalked_path: { type: string }
+        not_walked: { type: array, items: { type: object, properties: { walk: { type: string }, why: { type: string } }, required: [walk, why] } }
+      required: [any, marks_path, unwalked_path, not_walked]
 
   - id: group
     include: step-mark-causes
@@ -298,6 +314,7 @@ nodes:
       lenses: $number.output.path
       causes: { from: $split.output.causes_path, if_skipped: "" }
       unwalked: $merge.output.unwalked_path
+      not_walked: $merge.output.not_walked
     output_format:
       type: object
       properties:
@@ -306,8 +323,9 @@ nodes:
         dropped: { type: array }
         dropped_early: { type: array }
         unanswered: { type: array }
+        not_walked: { type: array }
         unwalked: { type: array }
         misplaced: { type: object }
         counts: { type: object }
         record_path: { type: string }
-      required: [whole, units, dropped, dropped_early, unanswered, unwalked, misplaced, counts, record_path]
+      required: [whole, units, dropped, dropped_early, unanswered, not_walked, unwalked, misplaced, counts, record_path]

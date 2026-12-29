@@ -33,6 +33,8 @@ nodes:
     output_format:
       type: object
       properties:
+        status: { type: string, enum: [done, not-applicable], description: "done when the path was walked; not-applicable when the change holds nothing the path is about." }
+        reason: { type: string, pattern: "^[^\\n]*$", description: "Why the path does not apply, in one English line. Empty for done." }
         stops:
           type: array
           description: "Every place stopped at on the walk, in the order walked, whether or not anything snagged there."
@@ -53,11 +55,11 @@ nodes:
               path: { type: string, description: "Path of the file with the snag, relative to the repository root." }
               line: { type: integer, minimum: 1, description: "Line of the snag in the file as it is in the working tree." }
               excerpt: { type: string, pattern: "^[^\\n]*$", description: "That line, copied as is from the file." }
-              question: { type: string, enum: [knows, fails, name], description: "The question it snagged on: knows for 知っている事, fails for 失敗, name for 名前." }
+              question: { type: string, enum: [knows, fails, name, act], description: "The question it snagged on: knows for 知っている事, fails for 失敗, name for 名前, act for 次の一手." }
               snag: { type: string, pattern: "^[^\\n]*$", description: "What snagged, in one or two English sentences on one line." }
               look:
                 type: array
                 description: "Places to read to check it, each as path:line."
                 items: { type: string, pattern: "^[^\\n]*$" }
             required: [path, line, excerpt, question, snag, look]
-      required: [stops, marks]
+      required: [status, reason, stops, marks]

@@ -1,5 +1,5 @@
 // 伝える文のまとまり（INPUTS_ATTACHED。JSON の字。指摘は全文に戻してある）を重い順に並べ、戻した原因を全文にし、歩いた結果を最後まで追った記録を付けて返す。
-// 受け取るファイルのパス: 種類ごとの指摘（INPUTS_LENSES）、原因（INPUTS_CAUSES。原因が無ければ空の字）、どの道も立ち止まらなかった行（INPUTS_UNWALKED）。
+// 受け取るファイルのパス: 種類ごとの指摘（INPUTS_LENSES）、原因（INPUTS_CAUSES。原因が無ければ空の字）、どの道も立ち止まらなかった行（INPUTS_UNWALKED）。変更に当てはまらなかった道（INPUTS_NOT_WALKED。JSON の字）は、そのまま返す。
 // 記録（record_path のファイル。原因 1 つに 1 行）は、後から実行をまたいで、どの道とどの観点の指摘が残ったかを数えるための物である。
 // 答えの無い原因を unanswered に入れて返すのは、問題の無い原因と読ませないため。
 import { readRunFile, writeRunReadable } from "./run-file";
@@ -54,5 +54,5 @@ if (import.meta.main) {
   const { record, ...result } = tally(JSON.parse(env("INPUTS_ATTACHED")), readRunFile<Record<string, Probe>>(env("INPUTS_LENSES")), causes);
   const record_path = writeRunReadable("tally-walk", "record.json", record);
   // process.exit を呼ばない（訳は run-file.ts の頭）
-  process.stdout.write(JSON.stringify({ ...result, unwalked: readRunFile(env("INPUTS_UNWALKED")), record_path }));
+  process.stdout.write(JSON.stringify({ ...result, not_walked: JSON.parse(env("INPUTS_NOT_WALKED")), unwalked: readRunFile(env("INPUTS_UNWALKED")), record_path }));
 }

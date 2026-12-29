@@ -10,7 +10,7 @@ import { repoRoot } from "./tree-hash";
 
 export type Stop = { path: string; from: number; to: number; does: string };
 export type Mark = { path: string; line: number; excerpt: string; question: string; snag: string; look: string[] };
-export type Walk = { stops: Stop[]; marks: Mark[] };
+export type Walk = { status: "done" | "not-applicable"; reason: string; stops: Stop[]; marks: Mark[] };
 export type Placed = { id: string; path: string; line: number; excerpt: string; located: boolean; snags: { walk: string; question: string; snag: string }[]; look: string[] };
 function fail(why: string): never {
   throw new Error(`merge-marks: ${why}`);
@@ -61,13 +61,14 @@ if (import.meta.main) {
   const names: string[] = JSON.parse(process.env.INPUTS_NAMES || fail("INPUTS_NAMES is not set."));
   const walks = names.map((name): [string, Walk] => {
     const walk = JSON.parse(process.env[`INPUTS_${name.toUpperCase()}`] || fail(`the output of the walk ${name} is not set.`));
-    // 1 か所も立ち止まらなかった道は、印が無い道と見分けが付かないので、失敗させる。
-    if (!Array.isArray(walk?.stops) || walk.stops.length === 0) fail(`the walk ${name} stopped nowhere, so nothing was looked at on it.`);
+    // 当てはまらないと言わずに 1 か所も立ち止まらなかった道は、印が無い道と見分けが付かないので、失敗させる。
+    if (walk?.status !== "not-applicable" && !walk?.stops?.length) fail(`the walk ${name} stopped nowhere, so nothing was looked at on it.`);
     return [name, walk];
   });
   const diff = readFileSync(process.env.INPUTS_DIFF_PATH || fail("INPUTS_DIFF_PATH is not set."), "utf8");
+  const not_walked = walks.filter(([, { status }]) => status === "not-applicable").map(([walk, { reason }]) => ({ walk, why: reason }));
   const { marks, unwalked } = merge(walks, realpathSync(repoRoot()), diff);
   const write = (name: string, value: unknown) => writeRunReadable("merge-marks", name, value);
   // process.exit を呼ばない（訳は run-file.ts の頭）
-  process.stdout.write(JSON.stringify({ any: marks.length > 0, marks_path: write("marks.json", marks), unwalked_path: write("unwalked.json", unwalked) }));
+  process.stdout.write(JSON.stringify({ any: marks.length > 0, marks_path: write("marks.json", marks), unwalked_path: write("unwalked.json", unwalked), not_walked }));
 }
