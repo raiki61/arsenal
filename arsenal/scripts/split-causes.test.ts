@@ -52,3 +52,22 @@ test("同じ 1 人が、たどった時と続きの問いで付けた印は、�
   expect(clusters.places).toEqual([]);
   expect(clusters.files[0]?.walks).toEqual(["change"]);
 });
+
+test("見せた相手の呼び名が違っても同じファイルなら 1 つにまとめ、変更が入れた物と前からの物を分け、場所の多い順に返す", () => {
+  const seen = (id: string, line: number, from: string, why: "open" | "whole", before: boolean): Placed => ({
+    ...mark(id, line),
+    snags: [{ walk: "user", question: "sees", snag: "s", seen: { from, why, before } }],
+  });
+  const { clusters } = split(
+    [],
+    [seen("m1", 1, "Old (o.ts:1)", "open", true), seen("m2", 2, "X (x.ts:1)", "open", false), seen("m3", 3, "Repo (r.ts:4)", "whole", false), seen("m4", 4, "r.ts:9 の Repo", "open", false)],
+    [],
+  );
+  expect(clusters.shown).toEqual({
+    by_change: [
+      { from: "r.ts", names: ["Repo (r.ts:4)", "r.ts:9 の Repo"], places: ["a.ts:3", "a.ts:4"], whys: { whole: 1, open: 1 } },
+      { from: "x.ts", names: ["X (x.ts:1)"], places: ["a.ts:2"], whys: { open: 1 } },
+    ],
+    before: [{ from: "o.ts", names: ["Old (o.ts:1)"], places: ["a.ts:1"], whys: { open: 1 } }],
+  });
+});
