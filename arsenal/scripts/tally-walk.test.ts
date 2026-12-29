@@ -14,7 +14,7 @@ const found = (id: string) => ({ cause: id, viewpoint: "V" });
 const unit = (key: string, weight: string, ids: string[], restored: string[] = []) => ({ key, weight, findings: ids.map((id) => ({ lens: "owns", finding: found(id) })), restored });
 const clean = { missing: [], repeated: [], unknown: [] };
 
-test("まとまりを重い順に並べ、戻した原因を全文にし、原因の行き先を、道と観点と種類ごとに数える", () => {
+test("まとまりを重い順に並べ、戻した原因を全文にし、原因の行き先を、シナリオと観点と種類ごとに数える", () => {
   const out = tally(
     { units: [unit("b", "could", ["c1"]), unit("a", "must", [], ["c3"])], questions: [], dropped: [], misplaced: clean },
     { owns: { findings: [found("c1"), found("c2")], dropped: [] }, fails: { findings: [], dropped: ["c3", "c4"].map((id) => ({ cause: id, why: "w" })) }, promise: { findings: [] } },
@@ -46,7 +46,7 @@ test("無い原因の番号は、失敗させずに、misplaced に入れて返�
   expect(out.units[0]?.restored).toEqual([]);
 });
 
-test("印が無く、物ごとの答えだけから出た原因は、道の表に answers-only で数える", () => {
+test("印が無く、物ごとの答えだけから出た原因は、シナリオの表に answers-only で数える", () => {
   const told = { id: "a1", thing: "t", path: "a.ts", line: 1, cause: "c", decides: "d", gone: "g", change: "h" };
   const out = tally(
     { units: [unit("a", "must", ["c1"])], questions: [], dropped: [], misplaced: clean },

@@ -1,0 +1,1 @@
+{ "look": { "command": "bun", "args": ["@PACK@/.shared/scripts/look.ts"] } }

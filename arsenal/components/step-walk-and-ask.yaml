@@ -1,4 +1,4 @@
-# ステップ「変更の中を歩き、聞き返す」。
+# ステップ「変更をシナリオごとにたどり、聞き返す」。
 # 続きの答えは、足した分だけを返す。1 回目の答えは、札 walk で集めて読む。1 回目の印を写させると、縮むか抜けても、成功で終わるため。
 name: step-walk-and-ask
 description: One step that walks through a change along the named paths, marking each snag, and is then asked, in the same conversation, four questions about every single thing the change adds or alters. Does not judge or fix. Reads only; changes no file.
@@ -24,7 +24,7 @@ nodes:
     context: fresh
     model: "@review"
     allowed_tools: [Read, Grep, Glob]
-    mcp: { path: .config/look.json, optional: true }
+    mcp: { path: "@PACK@/mcp/look.json", optional: true }
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
@@ -66,6 +66,17 @@ nodes:
                 type: array
                 description: "Places to read to check it, each as path:line."
                 items: { type: string, pattern: "^[^\\n]*$" }
+              seen:
+                type: object
+                description: "Only when the snag is that a place knows, sees or decides something of another part. Omit otherwise."
+                properties:
+                  from: { type: string, pattern: "^[^\\n]*$", description: "The part that shows it, and where it does so, as path:line." }
+                  why:
+                    type: string
+                    enum: [needed, unhidden, whole, misplaced, open]
+                    description: "Why it is visible here. needed: the job needs it, or the other part made it to be asked with; unhidden: the other part does not hide its inside; whole: handed over whole though a piece would do; misplaced: this job belongs elsewhere; open: it sits where anyone can take it."
+                  before: { type: boolean, description: "true when it was so before the change; false when the change brought it in." }
+                required: [from, why, before]
             required: [path, line, excerpt, question, snag, look]
         answers:
           type: array
@@ -88,7 +99,7 @@ nodes:
     context: { resume: run }
     model: "@review"
     allowed_tools: [Read, Grep, Glob]
-    mcp: { path: .config/look.json, optional: true }
+    mcp: { path: "@PACK@/mcp/look.json", optional: true }
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.followup

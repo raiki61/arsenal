@@ -24,7 +24,7 @@ diff --git a/gone.ts b/gone.ts
 const mark = (line: number, excerpt: string, rest: Partial<Mark> = {}): Mark => ({ path: "a.ts", line, excerpt, question: "knows", snag: "s", look: [], ...rest });
 const walk = (marks: Mark[], stops: [number, number][] = [[1, 5]]): Walk => ({ status: "done", reason: "", marks, stops: stops.map(([from, to]) => ({ path: "./a.ts", from, to, does: "d" })) });
 
-test("同じ場所の印は、行の数え違いがあっても 1 つにまとめ、どの道の印かを残す。写しの無い印も落とさない", () => {
+test("同じ場所の印は、行の数え違いがあっても 1 つにまとめ、どのシナリオの印かを残す。写しの無い印も落とさない", () => {
   const { marks } = merge(
     [
       ["user", walk([mark(6, "same();", { look: ["b.ts:1"] })])],
@@ -41,7 +41,7 @@ test("同じ場所の印は、行の数え違いがあっても 1 つにまと�
   expect(marks[1]?.look).toEqual(["b.ts:1", "c.ts:2"]);
 });
 
-test("どの道も立ち止まらなかった、変更の足した行を返す。空の行は数えず、行を足していないファイルは、立ち止まったかだけを見る", () => {
+test("どのシナリオも立ち止まらなかった、変更の足した行を返す。空の行は数えず、行を足していないファイルは、立ち止まったかだけを見る", () => {
   const out = (...walks: Walk[]) =>
     merge(
       walks.map((w, i) => [`w${i}`, w]),
@@ -57,7 +57,7 @@ test("どの道も立ち止まらなかった、変更の足した行を返す�
   expect(out({ ...all, stops: [...all.stops, { path: "gone.ts", from: 1, to: 1, does: "d" }] })).toEqual([]);
 });
 
-test("聞き返す道は、1 回目と続きの答えの両方を、段ごとに 1 件だけ並べる。どちらかが無いか、答えが 1 つも無ければ失敗する", () => {
+test("聞き返すシナリオは、1 回目と続きの答えの両方を、段ごとに 1 件だけ並べる。どちらかが無いか、答えが 1 つも無ければ失敗する", () => {
   const answer = { thing: "t", path: "a.ts", line: 1, cause: "c", decides: "d", gone: "g", change: "h" };
   const run = { node: "w__run", value: { ...walk([mark(1, "one();")]), answers: [] } };
   const followup = { node: "w__followup", value: { ...walk([]), answers: [answer] } };

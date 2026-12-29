@@ -76,6 +76,17 @@ nodes:
                   enum: [must, should, could, ask],
                   description: "must: 直さないとだめ; should: 直すとよい; could: できれば; ask: 人への問い (who should know or decide), with no weight.",
                 }
+              seen:
+                type: object
+                description: "Only when the snag is that a place knows, sees or decides something of another part. Omit otherwise."
+                properties:
+                  from: { type: string, pattern: "^[^\\n]*$", description: "The part that shows it, and where it does so, as path:line." }
+                  why:
+                    type: string
+                    enum: [needed, unhidden, whole, misplaced, open]
+                    description: "Why it is visible here. needed: the job needs it, or the other part made it to be asked with; unhidden: the other part does not hide its inside; whole: handed over whole though a piece would do; misplaced: this job belongs elsewhere; open: it sits where anyone can take it."
+                  before: { type: boolean, description: "true when it was so before the change; false when the change brought it in." }
+                required: [from, why, before]
             required: [cause, viewpoint, path, excerpt, also, trouble, problem, fix, weight]
         dropped:
           type: array

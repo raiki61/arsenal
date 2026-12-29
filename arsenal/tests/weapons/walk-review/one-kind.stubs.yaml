@@ -76,7 +76,7 @@ fixture:
       tally,
     ]
   resolved-text-contains:
-    walk-change__run: "## 歩く道\n値の道、次に直す人の道\n\n## 変更\n{\"diff_path\":"
+    walk-change__run: "## シナリオ\nデータの流れ、後からコードを変更する開発者\n\n## 変更\n{\"diff_path\":"
     group__run: "merge-marks/answers.json"
     owns__run: "split-causes/owns.json"
     overview__run: "Nothing on the walks led to a cause of this kind."

@@ -5,5 +5,5 @@ fixture:
   reached: [assemble, run]
   inputs: { input: "stub input: /artifacts/collect/change.diff" }
   resolved-text-contains:
-    run: "# 変更の中を歩く流れ"
+    run: "# 変更をシナリオごとにたどる流れ"
 exec-code: true

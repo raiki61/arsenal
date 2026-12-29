@@ -1,4 +1,4 @@
-// 印を束ねた原因（INPUTS_CAUSES。JSON の字。印と、物ごとの答えは番号で指す）に番号を付け、番号を全文（INPUTS_MARKS と INPUTS_ANSWERS のパスのファイル）に戻して、種類（INPUTS_KINDS。JSON の字）ごとのファイルに分ける。固まり（どこに、いくつの道と印が集まったか）も数える。
+// 印を束ねた原因（INPUTS_CAUSES。JSON の字。印と、物ごとの答えは番号で指す）に番号を付け、番号を全文（INPUTS_MARKS と INPUTS_ANSWERS のパスのファイル）に戻して、種類（INPUTS_KINDS。JSON の字）ごとのファイルに分ける。固まり（どこに、いくつのシナリオと印が集まったか。見せた相手ごとに、見えている場所と訳がいくつ集まったか）も数える。
 // どの印も、ちょうど 1 つの原因に入ったかを確かめる。答えは、困る事の無い物が多いので、使われなくても数えない。合わない物があっても失敗させず、misplaced で返す。失敗させると、合った印の結果まで失うため。
 import type { Answer, Placed } from "./merge-marks";
 import { readRunFile, writeRunReadable } from "./run-file";
@@ -9,9 +9,23 @@ export type Cause = { id: string; kind: string; cause: string; marks: Placed[]; 
 function fail(why: string): never {
   throw new Error(`split-causes: ${why}`);
 }
-// 続きの問いで付けた印（asked）は、歩いた時（change）と同じ 1 人の物なので、固まりを数えるときは 1 本にする。
+// 続きの問いで付けた印（asked）は、たどった時（change）と同じ 1 人の物なので、固まりを数えるときは 1 つにする。
 const walkers = (marks: Placed[]) => [...new Set(walksOf(marks).map((walk) => (walk === "asked" ? "change" : walk)))];
 export const walksOf = (marks: Placed[]) => [...new Set(marks.flatMap((mark) => mark.snags.map(({ walk }) => walk)))];
+// 見せた相手は、AI の呼び名が揺れるので、見せているファイルでまとめる。前からの物は、変更が入れた物と分けて数える。
+function shown(marks: Placed[]) {
+  const all = marks.flatMap(({ path, line, snags }) => snags.flatMap(({ seen }) => (seen ? [{ ...seen, at: `${path}:${line}`, file: seen.from.match(/[^\s(`'"]+(?=:\d+)/)?.[0] ?? seen.from }] : [])));
+  const group = (rows: typeof all) =>
+    [...Map.groupBy(rows, ({ file }) => file)]
+      .map(([from, here]) => ({
+        from,
+        names: [...new Set(here.map((row) => row.from))],
+        places: [...new Set(here.map(({ at }) => at))],
+        whys: Object.fromEntries([...Map.groupBy(here, ({ why }) => why)].map(([why, rows]) => [why, new Set(rows.map(({ at }) => at)).size])),
+      }))
+      .sort((a, b) => b.places.length - a.places.length);
+  return { by_change: group(all.filter(({ before }) => !before)), before: group(all.filter(({ before }) => before)) };
+}
 export function split(named: Named[], marks: Placed[], answers: Told[]) {
   const told = new Map(answers.map((answer) => [answer.id, answer]));
   const byId = new Map(marks.map((mark) => [mark.id, mark]));
@@ -33,6 +47,7 @@ export function split(named: Named[], marks: Placed[], answers: Told[]) {
   const row = <T extends object>(at: T, here: Placed[]) => ({ ...at, marks: here.reduce((n, { snags }) => n + snags.length, 0), walks: walkers(here), kinds: kindsOf(here.map(({ id }) => id)) });
   const files = [...new Set(marks.map(({ path }) => path))];
   const clusters = {
+    shown: shown(marks),
     places: marks
       .map((mark) => row({ path: mark.path, line: mark.line }, [mark]))
       .filter(({ walks }) => walks.length > 1)

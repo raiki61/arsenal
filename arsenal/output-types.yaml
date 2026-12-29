@@ -114,6 +114,17 @@ probe:
           fix: { type: string, pattern: "^[^\\n]*$", description: "The way to fix it when there is only one; otherwise what has to be decided and one tentative way. In English on one line." }
           weight:
             { type: string, enum: [must, should, could, ask], description: "must: 直さないとだめ; should: 直すとよい; could: できれば; ask: 人への問い (who should know or decide), with no weight." }
+          seen:
+            type: object
+            description: "Only when the snag is that a place knows, sees or decides something of another part. Omit otherwise."
+            properties:
+              from: { type: string, pattern: "^[^\\n]*$", description: "The part that shows it, and where it does so, as path:line." }
+              why:
+                type: string
+                enum: [needed, unhidden, whole, misplaced, open]
+                description: "Why it is visible here. needed: the job needs it, or the other part made it to be asked with; unhidden: the other part does not hide its inside; whole: handed over whole though a piece would do; misplaced: this job belongs elsewhere; open: it sits where anyone can take it."
+              before: { type: boolean, description: "true when it was so before the change; false when the change brought it in." }
+            required: [from, why, before]
         required: [cause, viewpoint, path, excerpt, also, trouble, problem, fix, weight]
     dropped:
       type: array
@@ -125,7 +136,7 @@ probe:
           why: { type: string, pattern: "^[^\\n]*$", description: "Why it does not stand, in English on one line, with the path of what was read." }
         required: [cause, why]
   required: [status, reason, scope, findings, dropped]
-# 変更の中を歩いた答えか、その続きの問いの答え。
+# 変更をたどった答えか、その続きの問いの答え。
 walk:
   type: object
   properties:
@@ -160,6 +171,17 @@ walk:
             type: array
             description: "Places to read to check it, each as path:line."
             items: { type: string, pattern: "^[^\\n]*$" }
+          seen:
+            type: object
+            description: "Only when the snag is that a place knows, sees or decides something of another part. Omit otherwise."
+            properties:
+              from: { type: string, pattern: "^[^\\n]*$", description: "The part that shows it, and where it does so, as path:line." }
+              why:
+                type: string
+                enum: [needed, unhidden, whole, misplaced, open]
+                description: "Why it is visible here. needed: the job needs it, or the other part made it to be asked with; unhidden: the other part does not hide its inside; whole: handed over whole though a piece would do; misplaced: this job belongs elsewhere; open: it sits where anyone can take it."
+              before: { type: boolean, description: "true when it was so before the change; false when the change brought it in." }
+            required: [from, why, before]
         required: [path, line, excerpt, question, snag, look]
     answers:
       type: array
@@ -176,7 +198,7 @@ walk:
           change: { type: string, pattern: "^[^\\n]*$", description: "The answer to 変わる日, in English on one line." }
         required: [thing, path, line, cause, decides, gone, change]
   required: [stops, marks, answers]
-# 道を 1 本だけ歩いた答え。walk と別の札にするのは、札 walk で集める所に、ほかの道の答えを混ぜないため。
+# シナリオを 1 つだけたどった答え。walk と別の札にするのは、札 walk で集める所に、ほかのシナリオの答えを混ぜないため。
 walk-path:
   type: object
   properties:

@@ -1,8 +1,8 @@
-// 道ごとの歩いた結果（stops と marks）を、作業ツリーと変更（INPUTS_DIFF_PATH の差分）に当て、同じ場所の印をまとめて番号を付け、どの道も立ち止まらなかった変更の行を出す。
-// 受け取る物: 道の名前の並び（INPUTS_NAMES。JSON の字）と、道ごとの結果（INPUTS_<名前>。JSON の字）。道ごとに分けて受け取るのは、環境変数 1 つの上限（検証 36）を、合計が超えるため。
-// 続きの問いをする道の結果は、1 回目と続きの答えの両方を、札で集めた配列（INPUTS_ASKED。Archon の文書 reference/workflow-language.md の「Binding every output of a type」）で受け取る。
+// シナリオごとの、たどった結果（stops と marks）を、作業ツリーと変更（INPUTS_DIFF_PATH の差分）に当て、同じ場所の印をまとめて番号を付け、どのシナリオも立ち止まらなかった変更の行を出す。
+// 受け取る物: シナリオの名前の並び（INPUTS_NAMES。JSON の字）と、シナリオごとの結果（INPUTS_<名前>。JSON の字）。シナリオごとに分けて受け取るのは、環境変数 1 つの上限（検証 36）を、合計が超えるため。
+// 続きの問いをするシナリオの結果は、1 回目と続きの答えの両方を、札で集めた配列（INPUTS_ASKED。Archon の文書 reference/workflow-language.md の「Binding every output of a type」）で受け取る。
 // 印の行は、写した 1 行を含む行のうち、AI の言う行にいちばん近い行にする。AI の数えた行がずれても、同じ所の印を別の場所に分けないため。写しが見つからない印も落とさず、AI の言う行のまま located: false で残す。
-// 立ち止まらなかった行は、AI に言わせずに、立ち止まった範囲を変更の足した行から引いて出す。1 つの道が見落とした所を、その道の AI は言えないため。
+// 立ち止まらなかった行は、AI に言わせずに、立ち止まった範囲を変更の足した行から引いて出す。1 つのシナリオが見落とした所を、そのシナリオの AI は言えないため。
 import { readFileSync, realpathSync } from "node:fs";
 import { addedLines, changedPaths } from "./change-diff";
 import { locator } from "./check-places";
@@ -10,12 +10,13 @@ import { withoutDotSlash, writeRunReadable } from "./run-file";
 import { repoRoot } from "./tree-hash";
 
 export type Stop = { path: string; from: number; to: number; does: string };
-export type Mark = { path: string; line: number; excerpt: string; question: string; snag: string; look: string[] };
+export type Seen = { from: string; why: string; before: boolean };
+export type Mark = { path: string; line: number; excerpt: string; question: string; snag: string; look: string[]; seen?: Seen };
 export type Answer = { thing: string; path: string; line: number; cause: string; decides: string; gone: string; change: string };
 export type Walk = { status: "done" | "not-applicable"; reason: string; stops: Stop[]; marks: Mark[] };
 type Walked = Pick<Walk, "stops" | "marks">;
 type Asked = { node: string; value: Walked & { answers: Answer[] } };
-export type Placed = { id: string; path: string; line: number; excerpt: string; located: boolean; snags: { walk: string; question: string; snag: string }[]; look: string[] };
+export type Placed = { id: string; path: string; line: number; excerpt: string; located: boolean; snags: { walk: string; question: string; snag: string; seen?: Seen }[]; look: string[] };
 function fail(why: string): never {
   throw new Error(`merge-marks: ${why}`);
 }
@@ -44,7 +45,7 @@ export function asked(records: Asked[]): { walks: [[string, Walked], [string, Wa
     answers: more.answers,
   };
 }
-// 当てはまらないと言わずに 1 か所も立ち止まらなかった道は、印が無い道と見分けが付かないので、失敗させる。
+// 当てはまらないと言わずに 1 か所も立ち止まらなかったシナリオは、印が無いシナリオと見分けが付かないので、失敗させる。
 function mustHaveStopped(stops: Stop[] | undefined, walk: string) {
   if (!stops?.length) fail(`${walk} stopped nowhere, so nothing was looked at on it.`);
 }
@@ -52,14 +53,14 @@ export function merge(walks: [string, Walked][], root: string, diff: string) {
   const locate = locator(root, diff);
   const placed = new Map<string, Omit<Placed, "id">>();
   for (const [walk, { marks }] of walks) {
-    for (const { path, line, excerpt, question, snag, look } of marks) {
+    for (const { path, line, excerpt, question, snag, look, seen } of marks) {
       const file = withoutDotSlash(path);
       const { lines } = locate({ file, quote: excerpt });
       const near = lines.length === 0 ? line : lines.reduce((a, b) => (Math.abs(b - line) < Math.abs(a - line) ? b : a));
       const key = JSON.stringify([file, near]);
       const place = placed.get(key) ?? { path: file, line: near, excerpt, located: false, snags: [], look: [] };
       place.located ||= lines.length > 0;
-      place.snags.push({ walk, question, snag });
+      place.snags.push({ walk, question, snag, ...(seen && { seen }) });
       place.look = [...new Set([...place.look, ...look])];
       placed.set(key, place);
     }

@@ -40,14 +40,14 @@ test("原因に番号を付け、印を全文に戻し、入らなかった印�
   });
 });
 
-test("2 本以上の道が止まった場所と、ファイルと種類ごとの数を、固まりとして返す", () => {
+test("2 つ以上のシナリオが止まった場所と、ファイルと種類ごとの数を、固まりとして返す", () => {
   const { clusters } = split([{ kind: "owns", cause: "a", marks: ["m1", "m2", "m3"], answers: [] }], marks, told);
   expect(clusters.places).toEqual([{ path: "a.ts", line: 2, marks: 3, walks: ["user", "value"], kinds: ["owns"] }]);
   expect(clusters.files).toEqual([{ path: "a.ts", marks: 5, walks: ["user", "value", "time"], kinds: ["owns"] }]);
   expect(clusters.kinds).toEqual([{ kind: "owns", causes: 1, places: 3 }]);
 });
 
-test("同じ 1 人が、歩いた時と続きの問いで付けた印は、固まりを数えるとき 1 本にする", () => {
+test("同じ 1 人が、たどった時と続きの問いで付けた印は、固まりを数えるとき 1 つにする", () => {
   const { clusters } = split([{ kind: "owns", cause: "a", marks: ["m1"], answers: [] }], [mark("m1", 1, "change", "asked")], []);
   expect(clusters.places).toEqual([]);
   expect(clusters.files[0]?.walks).toEqual(["change"]);

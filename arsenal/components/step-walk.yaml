@@ -1,5 +1,5 @@
-# ステップ「変更の中を歩く」。
-# 道の見方は、1 つの部品に全部を並べ、入力の名前で AI が 1 本を選ぶ。部品を入力で選んで並べる形は採らない（組み立てのコードに条件分岐を置かない。方式設計書の「決めたこと」の 3）。
+# ステップ「変更をシナリオごとにたどる」。
+# シナリオの見方は、1 つの部品に全部を並べ、入力の名前で AI が 1 つを選ぶ。部品を入力で選んで並べる形は採らない（組み立てのコードに条件分岐を置かない。方式設計書の「決めたこと」の 3）。
 name: step-walk
 description: One step that walks through a change along one named path, stopping at each place to ask the same questions, and returns every stop and a mark for each snag. Does not judge or fix. Reads only; changes no file.
 inputs:
@@ -23,7 +23,7 @@ nodes:
     context: fresh
     model: "@review"
     allowed_tools: [Read, Grep, Glob]
-    mcp: { path: .config/look.json, optional: true }
+    mcp: { path: "@PACK@/mcp/look.json", optional: true }
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt
@@ -67,5 +67,16 @@ nodes:
                 type: array
                 description: "Places to read to check it, each as path:line."
                 items: { type: string, pattern: "^[^\\n]*$" }
+              seen:
+                type: object
+                description: "Only when the snag is that a place knows, sees or decides something of another part. Omit otherwise."
+                properties:
+                  from: { type: string, pattern: "^[^\\n]*$", description: "The part that shows it, and where it does so, as path:line." }
+                  why:
+                    type: string
+                    enum: [needed, unhidden, whole, misplaced, open]
+                    description: "Why it is visible here. needed: the job needs it, or the other part made it to be asked with; unhidden: the other part does not hide its inside; whole: handed over whole though a piece would do; misplaced: this job belongs elsewhere; open: it sits where anyone can take it."
+                  before: { type: boolean, description: "true when it was so before the change; false when the change brought it in." }
+                required: [from, why, before]
             required: [path, line, excerpt, question, snag, look]
       required: [status, reason, stops, marks]
