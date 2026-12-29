@@ -8,7 +8,7 @@ import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 // ok は、失敗に数えない終了コード（git grep の 1「当たり無し」など）。who は、エラーの頭に付ける、呼んだスクリプトの名前。
 export const git = (args: string[], ok: number[] = [0], who = ""): Buffer => {
   const run = Bun.spawnSync(["git", ...args]);
-  if (!ok.includes(run.exitCode)) throw new Error(`${who === "" ? "" : `${who}: `}git ${args.join(" ")}: ${run.stderr.toString().trim()}`);
+  if (run.exitCode === null || !ok.includes(run.exitCode)) throw new Error(`${who === "" ? "" : `${who}: `}git ${args.join(" ")}: ${run.stderr.toString().trim()}`);
   return run.stdout;
 };
 export const repoRoot = () => git(["rev-parse", "--show-toplevel"]).toString().trim();
