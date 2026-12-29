@@ -45,5 +45,5 @@ fixture:
   inputs: { paths: ".archon/workflows/arsenal/doc-lenses" }
   resolved-text-contains:
     errands__run: /pick-change/change.diff
-    first-read__run: "## 差分のファイル\n/"
+    first-read__run: "/pick-change/change.diff"
 exec-code: true

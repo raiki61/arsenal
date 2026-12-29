@@ -76,6 +76,6 @@ fixture:
     ]
   resolved-text-contains:
     review__run: /pick-change/change.diff
-    prune__run: "## 差分のファイル\n/"
+    prune__run: "/pick-change/change.diff"
     judge__run: '"conventions":{"status":"not-applicable","reason":"stub reason","scope":"stub conventions scope"},"claims":{"status":"not-applicable","reason":"stub reason","scope":"stub claims scope"},"style":{"status":"not-applicable","reason":"stub reason","scope":"stub style scope"},"selection":{"status":"not-applicable","reason":"stub reason","scope":"stub selection scope"}'
 exec-code: true

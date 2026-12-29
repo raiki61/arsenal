@@ -54,7 +54,7 @@ nodes:
 - `name:` は、ファイル名と同じ `step-<名前>` にする。ワークフローは、この名前で取り込み（`include:`）、展開先のフォルダも同じ名前になる（[起動スクリプトの仕様の 3 章](launch.md#3-環境変数向け直す場所展開)）。`step-` で始める訳は、[方式設計書の「置き場と依存の向き」](../design.md#5-置き場と依存の向き)にある。
 - `assemble` に `system` と `prompt` の `output_format` を書くのは、`run` が `$assemble.output.system` を読むためである。
 - `assemble` の `with:` の `input` を空にするのは、ステップへの入力を、組み立てのコードに渡さないためである。Archon は、取り込んだステップの入力を、そのステップのスクリプトのノードにも環境変数（`INPUTS_INPUT`）で渡し、ノードの `with:` に同じ名前があれば、そちらを渡す（Archon の文書 `reference/workflow-language.md` の「Binding Values into Command and Script Nodes」）。組み立てのコードは入力を使わないが、入力は変更の大きさにつれて育つ。環境変数 1 つの上限（[検証 36](../trials.md#検証-36-大きな-with-の値を受け取るスクリプトのノードがlinux-で起動できるか)）を超えると、組み立てのノードが起動できず、ステップが落ちる。`run` の `$INPUTS.input` には、入力がそのまま入る（フィクスチャ `arsenal/tests/components/step-world-axes/large-input.stubs.yaml` が確かめる）。
-- 入力は `input` の 1 つである。2 つ以上を渡すときは、ワークフローの `with:` の `input` に、見出しを付けて 1 つの文にまとめる。書くのは見出しと値だけで、AI にさせる事は書かない（する事の流れは流れのファイルが、見方と判断は観点の部品が持つ）。決めたことは、[方式設計書の 7.2](../design.md#72-決めたこと) の 2 にある。見出しは、渡す物の名前だけを言う（差分を書いたファイルのパスなら「差分のファイル」）。「見る範囲」のように、どこまで見るかを言う見出しを差分に付けると、AI が差分の外を見なくてよいと読むおそれがある。
+- 入力は `input` の 1 つである（[方式設計書の 7.2](../design.md#72-決めたこと) の 2）。ワークフローからの渡し方は、[5 章](#5-ワークフローからの使い方)にある。
 - `run` を `context: fresh` にするのは、新しい会話で始めるためである。取り込んだステップの `context: fresh` のノードが、取り込んだ側のワークフローの前のノードの会話を引き継がないことは、実機で確かめた（検証 13）。
 - 続きの問い（[開発ルール 3.6](../rules.md#36-同じ-ai-への続きの問いはステップの中で同じ会話に出す)）を出すステップは、3 つ目のノード `followup` を置く。`depends_on: [run]`、`context: { resume: run }` で `run` の会話を分岐して続け、`prompt` は `$assemble.output.followup` だけにする。ほかの値（`model`、`allowed_tools`、`systemPrompt`、`output_format` など）は、`run` と同じにする。違うと、要求の頭（道具の定義とシステムプロンプト）が変わり、`run` の会話をプロンプトのキャッシュから読めない（検証 29）。`output_format` は、YAML の参照（`&` と `*`）で 1 つを 2 か所から引く。`assemble` の `with:` と `output_format` に `followup` の欄を足し、`returns:` を `followup` にする。どれも検査が見る。新しいステップなら、`bun run --cwd dev new-step step-<名前> --followup` で、この形のひな形から作れる（`output_format` は参照で置かれ、`run` の 1 か所を埋めれば済む）。
 - `systemPrompt` に入る物、モデルを別名で書いて effort を書かない訳、出力の書き方の文の置き場は、[方式設計書の 7.2](../design.md#72-決めたこと) の 4 と 7、[8.3](../design.md#83-モデルと-effort) にある。
@@ -113,6 +113,9 @@ nodes:
 ワークフローに書ける物は、[開発ルール 4.2](../rules.md#42-ワークフローと仕組みのコードにはつなぐ処理だけを置く) にある。繰り返し、分岐、並列は、ワークフローに Archon の書き方で書く。例は `arsenal/weapons/` の実物で、ノードのつながりは、その流れの図（`docs/flows/<名前>.svg`。`bun run --cwd dev fix` で作る）で見る。
 
 - 置き場所は `arsenal/weapons/<名前>.yaml` とする。AI を呼ばないスクリプト（`script:` で呼ぶ物）は、`arsenal/scripts/` に置く（`<名前>.ts`。展開で、組み立てのコードと同じ所に写るので、`assemble` という名前は使えない）。スクリプトは、ノードの `with:` の値を、環境変数 `INPUTS_<名前>` で受け取る（Archon の文書の `guides/script-nodes.md`）。取り込むステップとスクリプトが無いと、Archon が読み込みで止める（`bun run --cwd dev workflow-test` が失敗する）。
+- ステップへの入力は、`with:` の `input` に書く。2 つ以上を渡すときは、見出しを付けて 1 つの文にまとめる。
+  - 書くのは見出しと値だけで、AI にさせる事は書かない（する事の流れは流れのファイルが、見方と判断は観点の部品が持つ）。
+  - 見出しは、渡す物の名前だけを言う。差分のファイルのパスは、それだけを渡すときも、見出しを「差分のファイル」にする。「見る範囲」のように、どこまで見るかを言うと、AI が差分の外を見なくてよいと読むおそれがある（実際に読み違えるかは確かめていない）。
 - `returns:` には、ワークフローの結果として返すノードの id を書く（流れの図では、`returns:` の札へ線が出る段）。無い id を書くと、Archon が読み込みで止める（`bun run --cwd dev workflow-test` が失敗する）。
 - ワークフローのフィクスチャの置き先は、[起動スクリプトの仕様の 3 章](launch.md#3-環境変数向け直す場所展開)にある。書き方は [6 章](#6-テスト項目)にある。
 
@@ -135,7 +138,7 @@ AI のノード（ステップの例では `run`、ワークフローの例で�
 
 - ステップの例で、`assemble` に代わりの値を書かずに `exec-code: true` にすると、組み立てのコードが動くので、`prompt:` に並べた部品の見出しを書けば、部品が AI のノードに届いたかを確かめられる（ひな形のコマンドが作る例は、この形である）。`system:` に並べた部品は、AI のノードの `systemPrompt` に入り、届く文には入らないので、見出しを書いても落ちる（`workflow-test` で確かめた）。
 - `<id>__assemble` に代わりの値を書いた例（ワークフローの例の多く）では、部品の文の代わりにその値が入るので、確かめられるのは、入力の配線だけである。
-- 入力が前のノードの JSON の値（オブジェクトか配列）なら、空白の無い JSON の字で入る。例は `arsenal/tests/weapons/doc-lenses/change.stubs.yaml` の `resolved-text-contains` にある。
+- 入力が前のノードの JSON の値（オブジェクトか配列）なら、空白の無い JSON の字で入る。文字列の値（パスなど）は、引用符を付けずにそのまま入る。例は `arsenal/tests/weapons/doc-lenses/change.stubs.yaml` の `resolved-text-contains` にある。
 
 ## 7. 決めていない事項
 

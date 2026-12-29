@@ -17,5 +17,5 @@ fixture:
   reached: [pick-change, lenses, number, judge__assemble, judge__run, judge__followup, attach]
   inputs: { paths: ".archon/workflows/arsenal/review-docs" }
   resolved-text-contains:
-    judge__run: "## 差分のファイル\n/"
+    judge__run: "/pick-change/change.diff"
 exec-code: true

@@ -21,6 +21,7 @@ import { lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isObj } from "../common/json";
 import { ARSENAL, PLACE } from "../expand/expand";
+import { layers } from "../figure/spans";
 
 type Meta = { id: string; message: string; note: string; fact: string; premise: string; added: string };
 type Read = (file: string) => string | undefined; // 読めないファイルは、cannot-check を出して undefined を返す
@@ -232,9 +233,8 @@ function readsAllFields(doc: unknown, load: (path: string) => unknown): string[]
   });
 }
 
-// ステップを取り込む段（include:）に渡す値は、AI への頼みの文にそのまま入る。
-// スクリプトを呼ぶ段は、スクリプトが欄を選んで読むので見ない。ワークフローを呼ぶ段は、受け取った値が AI に届くかが、呼ばれる側をたどらないと分からないので見ない。
-const WHOLE_OUTPUT = /\$(?:LOOP_PREV\.)?[\w-]+\.output(?!\.?\w)/g;
+// ステップを取り込むノード（include:）に渡す値は、AI への頼みの文にそのまま入る。
+// スクリプトとワークフローを呼ぶノードは、渡した値が AI に届くかが、呼ばれる側をたどらないと分からないので見ない。
 function wholeOutputs(nodes: unknown, at = "nodes"): string[] {
   if (!Array.isArray(nodes)) return [];
   return nodes.flatMap((node, index) => {
@@ -242,8 +242,9 @@ function wholeOutputs(nodes: unknown, at = "nodes"): string[] {
     const here = `${at}.${index}`;
     if (isObj(node.loop_group)) return wholeOutputs(node.loop_group.nodes, `${here}.loop_group.nodes`);
     if (typeof node.include !== "string") return [];
-    const given = JSON.stringify([node.with, node.fan_out]);
-    return [...given.matchAll(WHOLE_OUTPUT)].map((match) => `${here}: 段 ${show(node.id)} に ${match[0]} を丸ごと渡している`);
+    return layers(JSON.stringify(node.with ?? {}), () => undefined).flatMap((layer) =>
+      layer.from === "input" && "node" in layer.at && layer.at.path.length === 0 ? [`${here}: ノード ${show(node.id)} に ${layer.text} を丸ごと渡している`] : [],
+    );
   });
 }
 
@@ -360,7 +361,7 @@ const structural: Rule[] = [
     yaml: (doc, _file, _has, load) => readsAllFields(doc, load),
     message:
       "ワークフローを呼ぶ段の出力から読む欄が、呼んだワークフローの返す欄（返す段の output_format）とそろっていない。理由: 必ず返す欄を読み忘れるか、返す形に無い欄を読むと、その値が、失敗せずに黙って後へ届かない。",
-    note: "直し方: 括弧の中の欄を、呼ぶ側で読む（判定の入力の見出しの下に置くなど）か、呼ばれる側の output_format から外す。出力の全体をスクリプトにも渡す段と、fan_out の段は、この検査が見ないので、そう書いてよい。欄の名前を検査に書いて通さない。",
+    note: "直し方: 括弧の中の欄を、呼ぶ側で読む（判定の入力の見出しの下に置くなど）か、呼ばれる側の output_format から外す。出力の全体をスクリプトにも渡す段は読み忘れを見ず、fan_out の段は何も見ないので、そう書いてよい。欄の名前を検査に書いて通さない。",
     fact: "PR #239 で文書の目を 1 つ足したとき、返す欄を、呼ばれる側と、それを呼ぶ 2 つのワークフローと、フィクスチャに手でつないだ。呼ぶ側の 1 つから、その欄を読む行を消しても、返さない欄を読む行に替えても、bun run --cwd dev workflow-test は、判定の入力の字を確かめない例で通った（Archon v0.19.0）。入れるのはオーナーの判断（PR #239）。",
     premise: "Archon が、呼ぶ側の読む欄と呼ばれる側の返す欄の食い違いを、読み込みか workflow test のときに止めるようになったら外せる。",
     added: "2026-12-16",
@@ -371,8 +372,8 @@ const structural: Rule[] = [
     files: /./,
     yaml: (doc) => wholeOutputs(isObj(doc) ? doc.nodes : undefined),
     message:
-      "ステップに渡す値に、前の段の出力が、欄を選ばずに丸ごと入っている。理由: 段の間の受け渡しのための欄の名前まで AI に届き、前の段が欄を足すと、要らない物も黙って届く（開発ルールの「ステップが受け取る値は、必要なものだけにする」）。",
-    note: "直し方: AI が使う欄を選んで書く（$<段>.output.<欄>）。欄が 2 つ以上要るなら、欄ごとに見出しを付ける。スクリプトに渡す値は、丸ごとでよい。",
+      "ステップを取り込むノード（include:）に渡す値に、前のノードの出力が、欄を選ばずに丸ごと入っている。理由: ノードの間の受け渡しのための欄の名前まで AI に届き、前のノードが欄を足すと、要らない物も黙って届く（開発ルールの「ステップが受け取る値は、必要なものだけにする」）。",
+    note: "直し方: AI が使う欄を選んで書く（$<ノード>.output.<欄>）。欄が 2 つ以上要るなら、欄ごとに見出しを付ける。スクリプトに渡す値は、この検査が見ないので、丸ごとでよい。",
     fact: "2026-12-29 の main で、27 か所が丸ごと渡していた。新しいワークフローを足すたびに写されて増え、PR #297 でも 14 か所書かれて、マージの前にレビューで直した（issue #301）。",
     premise: "Archon が、AI のノードに渡す値に欄の指定を求めるようになったら外せる。",
     added: "2026-12-29",
