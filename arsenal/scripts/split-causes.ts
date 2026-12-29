@@ -1,5 +1,5 @@
 // 印を束ねた原因（INPUTS_CAUSES。JSON の字。印と、物ごとの答えは番号で指す）に番号を付け、番号を全文（INPUTS_MARKS と INPUTS_ANSWERS のパスのファイル）に戻して、種類（INPUTS_KINDS。JSON の字）ごとのファイルに分ける。固まり（どこに、いくつの道と印が集まったか）も数える。
-// どの印も、ちょうど 1 つの原因に入ったかを確かめる。答えは、困る事の無い物が多いので、使われなくても数えない。印も答えも無い原因は ungrounded に入れる。合わない印があっても失敗させず、misplaced で返す。失敗させると、合った印の結果まで失うため。
+// どの印も、ちょうど 1 つの原因に入ったかを確かめる。答えは、困る事の無い物が多いので、使われなくても数えない。合わない物があっても失敗させず、misplaced で返す。失敗させると、合った印の結果まで失うため。
 import type { Answer, Placed } from "./merge-marks";
 import { readRunFile, writeRunReadable } from "./run-file";
 
@@ -9,6 +9,8 @@ export type Cause = { id: string; kind: string; cause: string; marks: Placed[]; 
 function fail(why: string): never {
   throw new Error(`split-causes: ${why}`);
 }
+// 続きの問いで付けた印（asked）は、歩いた時（change）と同じ 1 人の物なので、固まりを数えるときは 1 本にする。
+const walkers = (marks: Placed[]) => [...new Set(walksOf(marks).map((walk) => (walk === "asked" ? "change" : walk)))];
 export const walksOf = (marks: Placed[]) => [...new Set(marks.flatMap((mark) => mark.snags.map(({ walk }) => walk)))];
 export function split(named: Named[], marks: Placed[], answers: Told[]) {
   const told = new Map(answers.map((answer) => [answer.id, answer]));
@@ -28,7 +30,7 @@ export function split(named: Named[], marks: Placed[], answers: Told[]) {
     ungrounded: causes.filter((cause) => cause.marks.length === 0 && cause.answers.length === 0).map(({ id }) => id),
   };
   const kindsOf = (ids: string[]) => [...new Set(causes.filter((cause) => cause.marks.some(({ id }) => ids.includes(id))).map(({ kind }) => kind))];
-  const row = <T extends object>(at: T, here: Placed[]) => ({ ...at, marks: here.reduce((n, { snags }) => n + snags.length, 0), walks: walksOf(here), kinds: kindsOf(here.map(({ id }) => id)) });
+  const row = <T extends object>(at: T, here: Placed[]) => ({ ...at, marks: here.reduce((n, { snags }) => n + snags.length, 0), walks: walkers(here), kinds: kindsOf(here.map(({ id }) => id)) });
   const files = [...new Set(marks.map(({ path }) => path))];
   const clusters = {
     places: marks

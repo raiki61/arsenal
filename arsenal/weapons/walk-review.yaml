@@ -11,7 +11,7 @@ description: >-
   Use it when asked with arsenal to walk through a change (for example 「arsenal で、この変更の中を歩いて見て」), or when walk-review is named.
 
   Changes no file and runs no code; every AI reads only. It does not check the repository's own rules or documents one by one (deep-review does), nor every test of the change (audit-tests does): it looks only at tests a walk stopped at.
-  Runs up to thirteen AI steps: six walks (the one on the values and the next person to edit is then asked, in the same conversation, four questions about every single thing the change adds), one that groups the marks and those answers, up to five that question the causes (one per kind of cause) and one that steps back. When nothing snags, only the walks and the grouping run.
+  Runs up to thirteen AI steps: six walks (the one on the values and the next person to edit is then asked, in the same conversation, four questions about every single thing the change adds), one that groups the marks and those answers, up to five that question the causes (one per kind of cause) and one that steps back. When no cause is found, only the walks and the grouping run.
   Returns JSON: whole (what stepping back shows), units (what to tell the author, heaviest first: message, weight must, should or could, how it is told, the findings in full, and causes brought back in restored), dropped (findings dropped at the end) and dropped_early (causes dropped when questioned), each with why,
   unanswered (causes nobody answered about), not_walked (paths that do not apply to the change, with why), unwalked (changed lines at which no walk stopped, by file; no lines means a file whose change adds no line), misplaced (marks, findings or causes that were left out, used twice or do not exist), counts (what became of the causes, by walk, by viewpoint and by kind) and record_path (a file with one row per cause).
   Report whole first, then every unit in the order given, small ones too; then dropped, dropped_early, unanswered, not_walked, unwalked and misplaced. Do not leave out units because there are many.
@@ -105,7 +105,7 @@ nodes:
         ## 変更
         $pick-change.output
 
-  # 値の道と次に直す人の道だけを、1 人が続けて歩き、歩いた後に聞き返す。聞き返しは、変更が足した物の全部を並べさせるので、道ごとにすると、同じ答えが道の数だけ返る。
+  # 聞き返しは、変更が足した物の全部を並べさせるので、道ごとにすると、同じ答えが道の数だけ返る。
   - id: walk-change
     include: step-walk-and-ask
     depends_on: [pick-change]

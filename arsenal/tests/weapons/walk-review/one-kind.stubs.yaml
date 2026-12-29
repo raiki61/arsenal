@@ -1,4 +1,4 @@
-# 印が付くと、束ねる段へ、聞き返した答えのファイルも渡り、原因のあった種類だけが深く問われ、一歩引く段に、動かなかった種類の訳が入り、完了する。
+# 束ねる段へ、聞き返した答えのファイルが渡り、原因のあった種類だけが深く問われ、一歩引く段に、動かなかった種類の訳が入り、完了する。
 # 原因の無い種類（差し替えを置かない）は動かない。
 walk-change__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
 walk-change__run:

@@ -46,3 +46,9 @@ test("2 本以上の道が止まった場所と、ファイルと種類ごとの
   expect(clusters.files).toEqual([{ path: "a.ts", marks: 5, walks: ["user", "value", "time"], kinds: ["owns"] }]);
   expect(clusters.kinds).toEqual([{ kind: "owns", causes: 1, places: 3 }]);
 });
+
+test("同じ 1 人が、歩いた時と続きの問いで付けた印は、固まりを数えるとき 1 本にする", () => {
+  const { clusters } = split([{ kind: "owns", cause: "a", marks: ["m1"], answers: [] }], [mark("m1", 1, "change", "asked")], []);
+  expect(clusters.places).toEqual([]);
+  expect(clusters.files[0]?.walks).toEqual(["change"]);
+});

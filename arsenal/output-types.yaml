@@ -119,7 +119,7 @@ probe:
           why: { type: string, pattern: "^[^\\n]*$", description: "Why it does not stand, in English on one line, with the path of what was read." }
         required: [cause, why]
   required: [status, reason, scope, findings, dropped]
-# 変更の中を歩いた 1 回分。札で集めて読む物で、書くステップは 1 つ（1 回目と、続きの問いの答え）。
+# 変更の中を歩いた答えか、その続きの問いの答え。
 walk:
   type: object
   properties:

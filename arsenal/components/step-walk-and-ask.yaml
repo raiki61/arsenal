@@ -1,6 +1,5 @@
 # ステップ「変更の中を歩き、聞き返す」。
-# 聞き返す 4 つは固定で、1 回目の印の数からは選ばない。ステップの型に、AI の 2 回の間へスクリプトを挟む形が無く、選ばせると AI に数えさせることになるため。
-# 続きの答えは、足した分だけを返す。1 回目の答えと合わせるのは、札（walk）で両方を集めるスクリプトである。1 回目の印を写させると、縮むか抜けても、成功で終わるため。
+# 続きの答えは、足した分だけを返す。1 回目の答えは、札 walk で集めて読む。1 回目の印を写させると、縮むか抜けても、成功で終わるため。
 name: step-walk-and-ask
 description: One step that walks through a change along the named paths, marking each snag, and is then asked, in the same conversation, four questions about every single thing the change adds or alters. Does not judge or fix. Reads only; changes no file.
 inputs:
