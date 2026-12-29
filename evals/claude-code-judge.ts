@@ -1,5 +1,5 @@
 // ReviewBench の採点のコードが使う AI の部品（@earendil-works/pi-coding-agent）の代わり。問いを、手元の Claude Code（claude -p）に渡す。
-// 形は、outside-bench.md の手順 1 の版の scripts/eval/matcher.ts と scripts/classifier/classify.ts が呼ぶ物だけである。再試行と圧縮の指定は無視し、Claude Code の既定に任せる。道具を使った出来事は送らない。
+// 形は、outside-bench.md で取る版の scripts/eval/matcher.ts と scripts/classifier/classify.ts が呼ぶ物だけである。再試行と圧縮の指定は無視し、Claude Code の既定に任せる。道具を使った出来事は送らない。
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
@@ -91,7 +91,7 @@ export class DefaultResourceLoader {
   }
   async reload() {}
 }
-// 名前が在るかは確かめない。無い名前は、claude が最初の問いで断る。
+// 無い名前は、claude が最初の問いで断る。
 const models = () => [{ provider: "claude-code", id: process.argv[process.argv.indexOf("--model") + 1], name: "", cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }];
 export const ModelRegistry = { create: () => ({ getAvailable: models, getAll: models }) };
 export const AuthStorage = { create: () => ({}) };

@@ -1,4 +1,4 @@
-// walk-review の結果を、ReviewBench の採点が受け取る形（docs/JUDGING_INPUT.md）に直して標準出力に書く。渡せない物と、場所の見つからない物は、標準エラーに書く。
+// walk-review の結果を、ReviewBench の採点が受け取る形（docs/JUDGING_INPUT.md）に直して標準出力に書く。
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { withoutDotSlash } from "../arsenal/scripts/run-file";
@@ -18,8 +18,8 @@ const { units, questions, unanswered, misplaced } = run.result.value;
 const copy = join(folder, "repo");
 if (!existsSync(copy)) throw new Error(`walk-review-to-findings: no reviewed copy at ${copy}.`);
 
-// 戻した原因の場所は、番号を持つので、それを使う。番号も抜き書きも無い指摘（足りない物）と、変更で消えた行は、1 行目にする。行は採点の AI が読む手がかりで、照合の条件ではない。
-// 抜き書きは行をまるごと写した物なので、行の全体で比べる。一部で比べると、前にある似た行に当たる。
+// 行は採点の AI が読む手がかりで、照合の条件ではない。
+// 抜き書きは行をまるごと写した物である。一部で比べると、前にある似た行に当たる。
 function lineOf(file: string, excerpt = ""): number {
   let line = 0;
   try {
