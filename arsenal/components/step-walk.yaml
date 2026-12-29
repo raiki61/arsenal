@@ -29,6 +29,7 @@ nodes:
 
       # 入力
       $INPUTS.input
+    output_type: walk-path
     output_format:
       type: object
       properties:

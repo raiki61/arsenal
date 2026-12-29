@@ -61,10 +61,12 @@ test("聞き返す道は、1 回目と続きの答えの両方を、段ごとに
   const answer = { thing: "t", path: "a.ts", line: 1, cause: "c", decides: "d", gone: "g", change: "h" };
   const run = { node: "w__run", value: { ...walk([mark(1, "one();")]), answers: [] } };
   const followup = { node: "w__followup", value: { ...walk([]), answers: [answer] } };
-  expect(asked([run, followup, run]).map(([name, { marks, answers }]) => [name, marks.length, answers?.length])).toEqual([
-    ["change", 1, 0],
-    ["asked", 0, 1],
+  const { walks, answers } = asked([run, followup, run]);
+  expect(walks.map(([name, { marks }]) => [name, marks.length])).toEqual([
+    ["change", 1],
+    ["asked", 0],
   ]);
+  expect(answers).toEqual([answer]);
   expect(() => asked([run])).toThrow("gave 1 outputs");
   expect(() => asked([run, { ...followup, value: run.value }])).toThrow("answered about nothing");
 });

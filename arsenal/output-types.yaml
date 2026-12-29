@@ -123,7 +123,7 @@ probe:
 walk:
   type: object
   properties:
-    stops:
+    stops: &stops
       type: array
       description: "Every place stopped at on the walk, in the order walked, whether or not anything snagged there."
       items:
@@ -134,7 +134,7 @@ walk:
           to: { type: integer, minimum: 1, description: "Last line of the place." }
           does: { type: string, pattern: "^[^\\n]*$", description: "What the place does, in a few English words on one line." }
         required: [path, from, to, does]
-    marks:
+    marks: &marks
       type: array
       description: "One entry per snag. An empty array when nothing snagged."
       items:
@@ -170,3 +170,12 @@ walk:
           change: { type: string, pattern: "^[^\\n]*$", description: "The answer to 変わる日, in English on one line." }
         required: [thing, path, line, cause, decides, gone, change]
   required: [stops, marks, answers]
+# 道を 1 本だけ歩いた答え。walk と別の札にするのは、札 walk で集める所に、ほかの道の答えを混ぜないため。
+walk-path:
+  type: object
+  properties:
+    status: { type: string, enum: [done, not-applicable], description: "done when the path was walked; not-applicable when the change holds nothing the path is about." }
+    reason: { type: string, pattern: "^[^\\n]*$", description: "Why the path does not apply, in one English line. Empty for done." }
+    stops: *stops
+    marks: *marks
+  required: [status, reason, stops, marks]

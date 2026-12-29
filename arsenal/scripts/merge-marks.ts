@@ -12,8 +12,9 @@ import { repoRoot } from "./tree-hash";
 export type Stop = { path: string; from: number; to: number; does: string };
 export type Mark = { path: string; line: number; excerpt: string; question: string; snag: string; look: string[] };
 export type Answer = { thing: string; path: string; line: number; cause: string; decides: string; gone: string; change: string };
-export type Walk = { status: "done" | "not-applicable"; reason: string; stops: Stop[]; marks: Mark[]; answers?: Answer[] };
-type Asked = { node: string; value: Pick<Walk, "stops" | "marks"> & { answers: Answer[] } };
+export type Walk = { status: "done" | "not-applicable"; reason: string; stops: Stop[]; marks: Mark[] };
+type Walked = Pick<Walk, "stops" | "marks">;
+type Asked = { node: string; value: Walked & { answers: Answer[] } };
 export type Placed = { id: string; path: string; line: number; excerpt: string; located: boolean; snags: { walk: string; question: string; snag: string }[]; look: string[] };
 function fail(why: string): never {
   throw new Error(`merge-marks: ${why}`);
@@ -30,13 +31,24 @@ const ranges = (lines: number[], blank: (line: number) => boolean) => {
   return out.map(([from, to]) => ({ from, to }));
 };
 // 再開した実行では、済んだ段の出力がもう一度記録されるので、段ごとに 1 件にする。
-export function asked(records: Asked[]): [string, Walk][] {
+export function asked(records: Asked[]): { walks: [[string, Walked], [string, Walked]]; answers: Answer[] } {
   const once = [...new Map(records.map((record) => [record.node, record.value])).values()];
-  if (once.length !== 2) fail(`the walk that is asked again gave ${once.length} outputs, not the walk and its answers.`);
-  if (once[1]?.answers.length === 0) fail("the walk that is asked again answered about nothing the change adds.");
-  return once.map((value, i) => [i === 0 ? "change" : "asked", { status: "done", reason: "", ...value }]);
+  const [first, more] = once;
+  if (once.length !== 2 || !first || !more) fail(`the walk that is asked again gave ${once.length} outputs, not the walk and its answers.`);
+  if (more.answers.length === 0) fail("the walk that is asked again answered about nothing the change adds.");
+  return {
+    walks: [
+      ["change", first],
+      ["asked", more],
+    ],
+    answers: more.answers,
+  };
 }
-export function merge(walks: [string, Walk][], root: string, diff: string) {
+// 当てはまらないと言わずに 1 か所も立ち止まらなかった道は、印が無い道と見分けが付かないので、失敗させる。
+function mustHaveStopped(stops: Stop[] | undefined, walk: string) {
+  if (!stops?.length) fail(`${walk} stopped nowhere, so nothing was looked at on it.`);
+}
+export function merge(walks: [string, Walked][], root: string, diff: string) {
   const locate = locator(root, diff);
   const placed = new Map<string, Omit<Placed, "id">>();
   for (const [walk, { marks }] of walks) {
@@ -71,17 +83,15 @@ if (import.meta.main) {
   const names: string[] = JSON.parse(process.env.INPUTS_NAMES || fail("INPUTS_NAMES is not set."));
   const alone = names.map((name): [string, Walk] => {
     const walk = JSON.parse(process.env[`INPUTS_${name.toUpperCase()}`] || fail(`the output of the walk ${name} is not set.`));
-    // 当てはまらないと言わずに 1 か所も立ち止まらなかった道は、印が無い道と見分けが付かないので、失敗させる。
-    if (walk?.status !== "not-applicable" && !walk?.stops?.length) fail(`the walk ${name} stopped nowhere, so nothing was looked at on it.`);
+    if (walk?.status !== "not-applicable") mustHaveStopped(walk?.stops, `the walk ${name}`);
     return [name, walk];
   });
-  const [first, more] = asked(JSON.parse(process.env.INPUTS_ASKED || fail("INPUTS_ASKED is not set.")));
-  if (first?.[1].stops.length === 0) fail("the walk that is asked again stopped nowhere, so nothing was looked at on it.");
-  const walks = [...alone, ...[first, more].filter((walk) => walk !== undefined)];
-  const answers = (more?.[1].answers ?? []).map((answer, i) => ({ id: `a${i + 1}`, ...answer, path: withoutDotSlash(answer.path) }));
+  const again = asked(JSON.parse(process.env.INPUTS_ASKED || fail("INPUTS_ASKED is not set.")));
+  mustHaveStopped(again.walks[0][1].stops, "the walk that is asked again");
+  const answers = again.answers.map((answer, i) => ({ id: `a${i + 1}`, ...answer, path: withoutDotSlash(answer.path) }));
   const diff = readFileSync(process.env.INPUTS_DIFF_PATH || fail("INPUTS_DIFF_PATH is not set."), "utf8");
-  const not_walked = walks.filter(([, { status }]) => status === "not-applicable").map(([walk, { reason }]) => ({ walk, why: reason }));
-  const { marks, unwalked } = merge(walks, realpathSync(repoRoot()), diff);
+  const not_walked = alone.filter(([, { status }]) => status === "not-applicable").map(([walk, { reason }]) => ({ walk, why: reason }));
+  const { marks, unwalked } = merge([...alone, ...again.walks], realpathSync(repoRoot()), diff);
   const write = (name: string, value: unknown) => writeRunReadable("merge-marks", name, value);
   // process.exit を呼ばない（訳は run-file.ts の頭）
   process.stdout.write(JSON.stringify({ marks_path: write("marks.json", marks), answers_path: write("answers.json", answers), unwalked_path: write("unwalked.json", unwalked), not_walked }));
