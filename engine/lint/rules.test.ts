@@ -209,7 +209,7 @@ nodes:
       text: 'name: callstep\nnodes:\n  - id: v\n    workflow: viastep\n  - id: j\n    script: s\n    with: { x: "$v.output.q" }\n',
       errors: ['arsenal/weapons/callstep.yaml（nodes.0: viastep が必ず返す欄 "p" を読んでいない）: error[reads-all-returned-fields]'],
     },
-    // ステップを取り込む段に、前の段の出力を丸ごと渡す: 見出しの下、繰り返しの中、前の回の出力、if_skipped の付いた形。欄を選んだ所は当たらない。
+    // ステップを取り込む段に、前の段の出力を丸ごと渡す: 見出しの下、繰り返しの中、前の回の出力、if_skipped の付いた形。
     {
       file: "arsenal/weapons/asks.yaml",
       text: `name: asks
