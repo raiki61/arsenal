@@ -56,7 +56,7 @@ PR を出す前に、次を手元で通す（決まりと訳は、[開発ルー�
    1. リポジトリの根で、次を打つ（git が知っている物だけを拾うので、足した部品は先に `git add` する）。
 
       ```sh
-      bun engine/launch/arsenal.ts workflow run read-alone --no-worktree --detach --json \
+      bun engine/launch/arsenal.ts workflow try --workflow read-alone --no-worktree --json \
         --input paths="$(git diff --name-only --diff-filter=AMR "$(git merge-base origin/main HEAD)" -- arsenal/prompts | tr '\n' ' ')"
       ```
 

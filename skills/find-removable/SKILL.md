@@ -42,24 +42,16 @@ bun "${CLAUDE_PLUGIN_ROOT}/arsenal/scripts/tree-state.ts"
 ```
 
 ```sh
-bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-worktree <description に書いてある、ほかのオプション> --detach --json
+bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow try --workflow <名前> --no-worktree <description に書いてある、ほかのオプション> --no-queue --json
 ```
 
-出力の JSON から、実行 ID を取る。
+出力の JSON の `ok` が `true` なら、`runId` が実行 ID である。
 
-起動が失敗したときは、出力の文が示す直し方に従う。
+`ok` が `false` のときと、JSON が出ないときは、起動に失敗している。出力の文が示す直し方に従い、上と同じコマンドで起動し直す（文が `archon workflow run` で起動し直せと言っても、使わない）。
 
 - 出力が `archon ...` を打てと言うとき（例: `archon provider add claude`）は、`archon` を起動スクリプトに置き換えて打ち、起動し直す。
 - 道具を入れる、ログインする、など使う人の環境を変える直しは、使う人に頼む。代わりにしない。`launch: version-mismatch` のときは、出力の末尾の入れる 1 行（`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/install-archon.ts"`）を、使う人に打ってもらう。
-- 出力が `Credential preflight failed` を含むときは、代わりに直さず、出力の全文と、`${CLAUDE_PLUGIN_ROOT}/docs/usage.md` の「動かないとき」の、この断りの項（訳と、そこから指す手当て）を伝えて止まる。
-- 出力が `Project "<名前>" is already registered at <パス>, a different clone of the same remote` を含むときは、出力が勧める `/update-project` は、そのままでは打たず、`git worktree list` を打ち、`<パス>` が次のどちらに当たるかで分ける。
-  - `<パス>` が一覧に出る、または `test -e <パス>` で存在しないとき（作業ツリーの跡か、消えた場所）: 問わずに次を打ち（`<本体のパス>` は一覧の 1 行目）、断られた `workflow run` を 1 回だけ打ち直す。付け替えの成否は、終了コードでなく、打ち直しの結果で見る。また断られたら、両方の出力を見せて止まる。付け替えた事は、結果と一緒に 1 行で伝える。
-
-    ```sh
-    bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" chat '/update-project "<名前>" <本体のパス>'
-    ```
-
-  - 一覧に出ず、`<パス>` も存在するとき（別の clone）: 打たずに、出力の全文と `${CLAUDE_PLUGIN_ROOT}/docs/usage.md` の「動かないとき」の、この断りの項を伝えて止まる。
+- 出力が `--no-queue refuses to queue it` を含むときは、この作業ツリーで、別の実行がまだ終わっていない。`workflow runs --json` の一覧から、`working_path` がいまの作業ツリーで、`status` が `pending`、`running`、`paused` のどれかの実行を探し、その実行を使う人に伝え、3 の待つコマンドで終わりを待ってから起動し直す。待つコマンドが、終わり（`attention.kind` が `terminal`）のほかで戻ったら、その実行は待っても終わらないので、起動し直さず、続けるか外すか（`workflow abandon --run <実行 ID>`）を使う人に聞く。
 - 直し方が分からないときと、直しても同じ失敗になるときは、出力をそのまま使う人に見せて止まる。
 
 ## 3. 待つ
@@ -67,18 +59,17 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow run <名前> --no-
 次のコマンドを、Bash のツールの裏の実行（`run_in_background` を `true`）で打つ。ツールの `timeout` は 7200000（2 時間）にする。
 
 ```sh
-bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow wait <実行 ID> --json
+bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow wait <実行 ID> --json --timeout 86400
 ```
 
 - 打った直後に、実行 ID と、裏で終わりを待っている事を、使う人に伝え、ほかの頼みを受ける。実行が終わるか、人の手が要る状態になると、裏の実行が終わった知らせが会話に来る。来るまで、出力のファイルを読みに行かない。
 - 結果を返すまで（止まった実行の再開を待つ間も）、いまの作業ツリーを変えない（ファイルの編集、commit、ブランチの切り替え、stash）。使う人にも、上の知らせと一緒にそう伝える。変える事が要る頼みが来たら、いま変えると実行が無駄になりうる事を伝え、終わってからするか、使う人が望めば別の作業ツリーでする。
-- 待つコマンドに `--timeout` は付けない。
 
 知らせが来たら、出力の最後の JSON で見分ける。`result` が `waiting` の行は、見分けに使わない。
 
 - 実行が終わった（`result` が `attention`、`attention.kind` が `terminal`）: 4 に進む。
-- 知らせが、裏の実行の時間の上限で止めたと言う（`was stopped after reaching its background time limit`）: 実行は続いているので、同じコマンドを、同じく裏でもう一度打つ。
-- 利用の上限で止まっている（`attention.kind` が `usage_limit`）: 実行は、`attention.resumeAt` の時刻に自分で続く。その時刻と、それまでも作業ツリーを変えない事を使う人に伝えて止まる。続いた後に結果を頼まれたら、3 の待つコマンドから続ける。使う人が、早く続けたいと言えば「[失敗した実行を再開する](#失敗した実行を再開する)」のコマンドを、やめたいと言えば `workflow abandon <実行 ID>` を打つ。
+- 知らせが、裏の実行の時間の上限で止めたと言う（`was stopped after reaching its background time limit`）か、待つコマンドの時間が切れた（`result` が `deadline`）: 実行は続いているので、同じコマンドを、同じく裏でもう一度打つ。
+- 利用の上限で止まっている（`attention.kind` が `usage_limit`）: 実行は、上限が空いても自分では続かない。`attention.resumeAt` の時刻と、それまでも作業ツリーを変えない事を使う人に伝え、その時刻まで裏の実行で `sleep` する（ツールの `timeout` は、待つコマンドと同じ）。時刻より前に止められたら、残りをもう一度 `sleep` する。時刻を過ぎたら、作業ツリーが起動の前と同じかを見て、「[失敗した実行を再開する](#失敗した実行を再開する)」のコマンドで再開し、3 に戻って待つ。使う人が、早く続けたいと言えばすぐに再開し、やめたいと言えば `workflow abandon --run <実行 ID>` を打つ。
 - それ以外（実行が止まった、見つからない、など）: 出力をそのまま使う人に見せて止まる。
 
 ## 4. 結果を取る
@@ -89,7 +80,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow result <実行 ID>
 
 - 実行 ID は、2 か所に同じ値で渡す。
 - 成否は、JSON の `status` で判定する。成功なら `completed`、失敗なら `failed` である。終了コードでは判定しない。
-- 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取る。下の「[失敗した実行を再開する](#失敗した実行を再開する)」に当たれば再開し、当たらなければ、理由を使う人に見せて止まる。理由が `BASE_BRANCH is not set` で始まるときは、その文に続く直し方（リモートを足し、その `HEAD` をベースブランチに向けて、`git ls-remote --symref origin HEAD` で確かめる）を、そのまま使う人に伝える。代わりに直さない。理由が `Claude plugin not installed` を含むときは、どのノードが、どのプラグインが無くて止まったかを伝え、`${CLAUDE_PLUGIN_ROOT}/README.md` の「入れる」の入れ方を使う人に案内する。代わりに入れない。
+- 失敗の理由は、結果の JSON には出ない。`bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow get <実行 ID> --verbose` で、失敗したノードと理由を取る。下の「[失敗した実行を再開する](#失敗した実行を再開する)」に当たれば再開し、当たらなければ、理由を使う人に見せて止まる。理由が `Credential preflight failed` で始まるときは、代わりに直さず、理由の全文と、`${CLAUDE_PLUGIN_ROOT}/docs/usage.md` の「動かないとき」の、この断りの項（理由と、そこから指す手当て）を伝えて止まる。理由が `BASE_BRANCH is not set` で始まるときは、その文に続く直し方を、そのまま使う人に伝える。代わりに直さない。理由が `Claude plugin not installed` を含むときは、どのノードが、どのプラグインが無くて止まったかを伝え、`${CLAUDE_PLUGIN_ROOT}/README.md` の「入れる」の入れ方を使う人に案内する。代わりに入れない。
 - 起動の前に作った一時のファイルは、結果を返した後に消す。失敗で止まるときは、再開できる実行なら消さずに場所を伝え、再開できないか、再開しないなら消す。
 - ワークフローの返した値は、`result.value` にある。
 - 結果の JSON の中身を、使う人に分かる形にまとめて返す。指摘の一覧を返すワークフローなら、指摘ごとに、ワークフローが返した欄（場所、問題、理由など）を省かずに返す。
@@ -116,11 +107,11 @@ INPUTS_BEFORE=<控えた state> bun "${CLAUDE_PLUGIN_ROOT}/arsenal/scripts/tree-
 再開は、次を打つ。
 
 ```sh
-bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow resume <実行 ID> --detach --json
+bun "${CLAUDE_PLUGIN_ROOT}/engine/launch/arsenal.ts" workflow resume --run <実行 ID> --json
 ```
 
 - 出力の `ok` が `true` なら、再開した事を使う人に 1 行で伝え、同じ実行 ID で 3 に戻って待つ。
-- `ok` が `false` なら、`workflow get <実行 ID>` で状態を見る。`running` なら 3 に戻って待ち、ほかなら出力を使う人に見せて止まる。
+- `ok` が `false` なら、起動し直さずに、`workflow get <実行 ID>` で状態を見る。`running` なら 3 に戻って待ち、ほかなら出力を使う人に見せて止まる。
 
 自分から再開した実行がまた失敗したら、理由を使う人に見せて止まる。
 

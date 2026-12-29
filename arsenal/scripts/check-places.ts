@@ -9,13 +9,13 @@ import { squash } from "./check-ours";
 import { slashed, writeRunFile } from "./run-file";
 import { repoRoot } from "./tree-hash";
 
-type Place = { file: string; quote: string };
+export type Place = { file: string; quote: string };
 export type Checked = Place & { state: "matched" | "unmatched"; lines: number[]; by_change: number[]; why: string };
 function fail(why: string): never {
   throw new Error(`check-places: ${why}`);
 }
 // root は、リンクを解いた絶対パスで渡す（外を指すかを、リンクを解いた先のパスと比べるため）。
-export function check<A extends { places: Place[] }>(axes: A[], root: string, diff: string): (Omit<A, "places"> & { places: Checked[] })[] {
+export function locator(root: string, diff: string): <P extends Place>(place: P) => P & Omit<Checked, keyof Place> {
   const added = addedLines(diff);
   const outside = (path: string) => {
     const rel = relative(root, path);
@@ -41,7 +41,11 @@ export function check<A extends { places: Place[] }>(axes: A[], root: string, di
       return unmatched(`the file cannot be read (${(e as NodeJS.ErrnoException).code ?? e})`);
     }
   };
-  return axes.map((a) => ({ ...a, places: a.places.map((p) => ({ ...p, ...look(p) })) }));
+  return (place) => ({ ...place, ...look(place) });
+}
+export function check<A extends { places: Place[] }>(axes: A[], root: string, diff: string): (Omit<A, "places"> & { places: Checked[] })[] {
+  const locate = locator(root, diff);
+  return axes.map((a) => ({ ...a, places: a.places.map(locate) }));
 }
 
 if (import.meta.main) {

@@ -22,7 +22,7 @@ arsenal の文書、コード、コメントで使う語の意味を、ここで
 - **スキル**: 会話の AI が従う手順書（Claude Code の skill。`skills/`）。arsenal では、ワークフローを会話から動かす入口で、ワークフローごとに定義から作る（[方式設計書の 9.3](design.md#93-会話からの入口プラグインとスキル)）。AI のノードに渡すスキル（Archon の `skills` のキー）とは別の物で、そちらの置き先は決めていない。
 - **呼び出し元**: 起動スクリプトを打つ側。人の端末、Claude Code の会話、その会話を起こしたツールを、まとめてこう呼ぶ。呼び出し元の層と arsenal の層の分け方は、[方式設計書の 4.1](design.md#41-呼び出し元の層と-arsenal-の層)にある。
 - **起動スクリプト**: Archon を起動する、ただ 1 つの入口（`engine/launch/`）。
-- **Archon のホーム**: Archon が実行の状態を置くフォルダ（Archon の `ARCHON_HOME`）。起動スクリプトは、これを arsenal 専用の場所に向ける（[起動スクリプトの仕様 3 章](specs/launch.md#3-環境変数向け直す場所展開)）。
+- **Archon のホーム**: Archon が実行の状態を置くフォルダ（Archon の `ARCHON_HOME`）。起動スクリプトは、これを、arsenal 専用で Archon の版ごとに別の場所に向ける（[起動スクリプトの仕様 3 章](specs/launch.md#3-環境変数向け直す場所展開)）。
 - **ワークツリー**: Archon が実行ごとに作る、git の worktree。呼び出し元の作業ツリーとは別の場所にできる。
 - **その場**: ワークツリーを作らずに、呼び出し元の作業ツリーでそのまま動かすこと（Archon の文書の in place）。
 - **ベースブランチ**: Archon が、ワークツリーの起点に既定で使うブランチ（Archon の文書 `reference/cli.md` の Base branch precedence）。arsenal は定義を展開先から渡すので、定義の読み込みには使わない。

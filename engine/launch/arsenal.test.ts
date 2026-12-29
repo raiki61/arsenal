@@ -13,6 +13,16 @@ import { dirname, join } from "node:path";
 const args = process.argv.slice(2);
 if (args[0] === "--version") {
   console.log("Archon CLI " + readFileSync(join(dirname(process.execPath), "version"), "utf8"));
+} else if (args[0] === "project") {
+  // ADD_REFUSED: plain は普通の登録だけ（別の clone の代わり）、all は folder も断る。
+  const root = args[args.indexOf("--path") + 1];
+  const folder = args.includes("--folder");
+  if (process.env.ADD_REFUSED === "all" || (process.env.ADD_REFUSED && !folder)) {
+    console.log(JSON.stringify({ ok: false, refusal: { message: "refused by Archon" } }));
+    process.exit(2);
+  }
+  const path = folder ? root : (process.env.PRIMARY ?? root);
+  console.log(JSON.stringify({ ok: true, project: { id: (folder ? "folder:" : "repo:") + path, path } }));
 } else {
   for (const a of args) console.log("arg=" + a);
   console.log("CLAUDE_CONFIG_DIR=" + (process.env.CLAUDE_CONFIG_DIR ?? ""));
@@ -54,10 +64,10 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(tmp, { recursive: true }));
 
-async function launch(args: string[], extra: Record<string, string> = {}) {
+async function launch(args: string[], extra: Record<string, string> = {}, cwd = tmp) {
   // Windows は、ホームを HOME ではなく USERPROFILE から取る。
   const env: Record<string, string> = { PATH: process.env.PATH ?? "", HOME: home, USERPROFILE: home, CLAUDE_CODE_OAUTH_TOKEN: TOKEN, ...extra };
-  const child = Bun.spawn([process.execPath, join(repo, "engine/launch/arsenal.ts"), ...args], { env, stdout: "pipe", stderr: "pipe" });
+  const child = Bun.spawn([process.execPath, join(repo, "engine/launch/arsenal.ts"), ...args], { cwd, env, stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
   const pick = (prefix: string) =>
     stdout
@@ -67,14 +77,14 @@ async function launch(args: string[], extra: Record<string, string> = {}) {
   return { stdout, stderr, code, pick };
 }
 
-test("Archon のホームだけが arsenal 専用の場所を指し、呼び出し元の環境変数は、設定フォルダと認証を含めて、そのまま渡る", async () => {
+test("Archon のホームだけが、固定した版の arsenal 専用の場所を指し、呼び出し元の環境変数は、設定フォルダと認証を含めて、そのまま渡る", async () => {
   const r = await launch(["status"], { CLAUDE_CONFIG_DIR: "/elsewhere", ARCHON_HOME: "/callers", ANTHROPIC_API_KEY: "k", HTTPS_PROXY: "http://p" });
-  expect(r.pick("ARCHON_HOME=")).toEqual([join(home, ".arsenal/archon-home")]);
+  expect(r.pick("ARCHON_HOME=")).toEqual([join(home, `.arsenal/archon-home-${PINNED}`)]);
   expect(r.pick("CLAUDE_CONFIG_DIR=")).toEqual(["/elsewhere"]);
   for (const name of ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "HTTPS_PROXY"]) expect(r.pick("name=")).toContain(name);
 });
 
-test("workflow run 以外では、引数が変わらずに渡る", async () => {
+test("workflow try と run 以外では、引数が変わらずに渡る", async () => {
   for (const args of [
     ["status", "--foo", "a b"],
     ["workflow", "list"],
@@ -114,25 +124,55 @@ test("~/.arsenal/bin/archon-<タグ> が動いても版が読めないと、vers
   expect(r.stderr).toContain("install it with");
 });
 
-test("workflow run のとき、展開先と設定の 2 つが足され、ほかは変わらない", async () => {
+test("workflow try と run のとき、展開先と設定の 2 つが足され、ほかは変わらない", async () => {
   for (const [args, before, after] of [
-    [["workflow", "run", "foo", "--input", "x"], ["workflow", "run", "foo", "--input", "x"], []],
+    [["workflow", "try", "--workflow", "foo", "--project", "p"], ["workflow", "try", "--workflow", "foo", "--project", "p"], []],
+    [["workflow", "run", "foo"], ["workflow", "run", "foo"], []],
     [
-      ["workflow", "run", "foo", "--", "text"],
-      ["workflow", "run", "foo"],
-      ["--", "text"],
+      ["workflow", "try", "--", "--no-worktree"],
+      ["workflow", "try"],
+      ["--", "--no-worktree"],
     ],
   ] as [string[], string[], string[]][]) {
     const got = (await launch(args)).pick("arg=");
     const source = got[before.length + 1] as string;
-    expect(got).toEqual([...before, "--workflow-source", source, "--config", join(source, ".config/run-config.yaml"), ...after]);
+    expect(got).toEqual([...before, "--source", source, "--config", join(source, ".config/run-config.yaml"), ...after]);
     // 展開先は、ホームの ~/.arsenal/packs/ の下にあり、パックの宣言がある。名前と数は、展開のテストが見る。
     expect(dirname(source)).toBe(join(home, ".arsenal/packs"));
     for (const file of ["archon-plugin.json", ".config/run-config.yaml"]) expect(existsSync(join(source, file))).toBe(true);
   }
 });
 
-test("workflow run 以外では、展開しない", async () => {
+test("--no-worktree のとき、打った場所のリポジトリの根のプロジェクトで動かす。登録が本体を返すか断られたら、根そのものを folder で登録する", async () => {
+  const root = join(tmp, "target");
+  mkdirSync(join(root, "sub"), { recursive: true });
+  Bun.spawnSync(["git", "init", "-q", root]);
+  for (const [extra, id] of [
+    [{}, `repo:${root}`],
+    [{ PRIMARY: tmp }, `folder:${root}`],
+    [{ ADD_REFUSED: "plain" }, `folder:${root}`],
+  ] as [Record<string, string>, string][]) {
+    const got = (await launch(["workflow", "try", "--project", "callers", "--no-worktree"], extra, join(root, "sub"))).pick("arg=");
+    expect(got.slice(-2)).toEqual(["--project", id]);
+  }
+});
+
+test("--no-worktree で、登録がどれも断られるか、git のリポジトリの外なら、no-project で訳を出して終了し、起動しない", async () => {
+  const root = join(tmp, "target");
+  Bun.spawnSync(["git", "init", "-q", root]);
+  for (const [cwd, says] of [
+    [root, "refused by Archon"],
+    [tmp, "not a git repository"],
+  ] as [string, string][]) {
+    const r = await launch(["workflow", "try", "--no-worktree"], { ADD_REFUSED: "all", GIT_CEILING_DIRECTORIES: dirname(tmp) }, cwd);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toStartWith("launch: no-project: ");
+    expect(r.stderr).toContain(says);
+    expect(r.stdout).toBe("");
+  }
+});
+
+test("workflow try と run 以外では、展開しない", async () => {
   await launch(["workflow", "list"]);
   expect(existsSync(join(home, ".arsenal/packs"))).toBe(false);
 });

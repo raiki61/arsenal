@@ -38,7 +38,8 @@ test("名前を挙げていない目の出力を受け取ったら、その名�
   const lens = { status: "done", scope: "s", findings: [] };
   const unlisted = run(["a"], { INPUTS_A: lens, INPUTS_FIRST_READ: lens, INPUTS_B: { ...lens, findings: [{ p: 1 }] } });
   expect(unlisted.exitCode).not.toBe(0);
-  expect(unlisted.stderr.toString()).toContain("INPUTS_FIRST_READ, INPUTS_B");
+  expect(unlisted.stderr.toString()).toContain("INPUTS_FIRST_READ");
+  expect(unlisted.stderr.toString()).toContain("INPUTS_B");
   // Archon は、ワークフローの入力（パスの字、空の字など）も INPUTS_ で始まる名前で渡す。
   const others = { INPUTS_PURPOSE: "/work/purpose.md", INPUTS_PATHS: "", INPUTS_AGAINST: 'feat/"x', INPUTS_LIMIT: "null", INPUTS_SCENES: '{"scenes": []}' };
   expect(run(["a"], { INPUTS_A: lens }, others).exitCode).toBe(0);

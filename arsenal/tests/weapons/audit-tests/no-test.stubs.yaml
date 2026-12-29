@@ -1,0 +1,10 @@
+# 点検するテストが 1 件も無ければ、点検するステップを動かす前に失敗し、問題が無かったと読まれない。
+pick-change: { diff_path: /artifacts/collect/change.diff }
+collect: { diff_path: /artifacts/collect/change.diff }
+pick-purpose: { path: "" }
+list__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+list__run: { files: [] }
+fixture:
+  expect: failed
+  fail-node: pick-tests
+exec-code: true
