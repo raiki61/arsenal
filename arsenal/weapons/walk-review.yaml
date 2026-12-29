@@ -1,0 +1,397 @@
+# ワークフロー「変更をシナリオごとにたどるレビュー」。読むだけで、対象のリポジトリを書き換えない。
+# たどる段と深く問う段を分けるのは、掘り始めると残りの場所を見ずに終わるため。
+# 指摘の数に上限を置かない（オーナーの判断）。
+# 観点は先に絞らず、記録がたまってから減らす（オーナーの判断）。
+# どの役も読むツールしか持たないので、作業ツリーが変わらないかの確かめは置かない。
+# 確かめていない事: AI の出力が、環境変数 1 つの上限（検証 36）を超えないか。超えると、受け取るスクリプトが起動できない（方式設計書の「決めていない事項」）。
+name: walk-review
+description: >-
+  Walks through the change on the current branch along seven scenarios (the programmer calling it, the person using the product, its values, its failures, its lifetime, an attacker, the next person to edit it) and from inside the changed functions, and questions deeply only the places where something snagged; given the purpose of the change, it also decides from the purpose alone what must be protected and looks for whole parts nothing needs, parts that protect the same thing twice, large parts that may not be worth their size, and what nothing protects.
+  It finds problems of who knows and decides what, half-done states, misleading names, needless parts, comments and tests that are not needed or are missing, and writes what to tell the author, stepping back to doubt the split itself. It can also take given files or folders in place of a change.
+  Use it when asked with arsenal to walk through a change (for example 「arsenal で、この変更をシナリオごとにたどって見て」), or when walk-review is named.
+
+  Changes no file and runs no code; every AI reads only. It does not check the repository's own rules or documents one by one (deep-review does), nor every test of the change (audit-tests does): it looks only at tests a walk stopped at.
+  Runs up to fifteen AI steps: six walks (the one on the values and the next person to edit is then asked, in the same conversation, four questions about every single thing the change adds), one that stands inside at most twelve of the changed functions, one that looks from the purpose (beside the walks, without their marks), one that groups the marks and those answers, up to five that question the causes (one per kind of cause) and one that steps back. When no cause is found and no purpose is given, only the walks, the look from inside and the grouping run.
+  Returns JSON: whole (what stepping back shows), units (what to tell the author, heaviest first: message, weight must, should or could, how it is told, the findings in full, and causes brought back in restored), questions (what only a person can decide, with no weight: kind worth, whether a large part is worth its size, gap, something the purpose needs protected that nothing protects, or owner, who should know or decide something, with the places that have to be edited together on the day it changes; each with its findings, and with options except for owner), prune (what the look from the purpose covered; status not-run when no purpose was given, so nothing was looked at from it), probes (for each kind of cause, whether every cause was checked, and why not when it was cut short), dropped (findings dropped at the end) and dropped_early (causes dropped when questioned), each with why,
+  unanswered (causes nobody answered about; probes says why when one was cut short), not_walked (scenarios that do not apply to the change or on which nothing was looked at, with why; caller is the programmer calling it, user the person using the product, failure its failures, time its lifetime, hostile an attacker, change its values and the next person to edit it, and asked the questions put to that same walk afterwards, and inside the look from inside the changed functions), unwalked (changed lines at which no walk stopped, by file; no lines means a file whose change adds no line), not_stood (functions the change adds or alters that were not looked at from inside), stood_path (a file with the job of each function looked at from inside and everything questioned there, with those found needed), misplaced (marks, findings or causes that were left out, used twice or do not exist), counts (what became of the causes, by walk, by viewpoint and by kind) and record_path (a file with one row per cause).
+  Report whole first, then every unit in the order given, small ones too; then every question with all its options, without answering it for the user; then what prune did not look at, dropped, dropped_early, unanswered, not_walked, unwalked, not_stood and misplaced. Do not leave out units because there are many.
+  Run it with --no-worktree or --from <branch>.
+  Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>, taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
+  When the current branch sits on another branch not yet merged, pass that branch's plain name (without origin/) with --input against=<branch> to leave its changes out; it cannot be combined with paths.
+  Take the branch from the user's request; when the request does not name it and the user says the branch sits on another one, ask for it; do not guess it.
+  To look at what already exists instead of a change, pass --input paths="<path> <path> ..." (relative to the repository root). Keep the paths narrow: everything under them is read as one change.
+inputs:
+  paths:
+    default: ""
+    description: "Paths to walk through as if added whole, separated by spaces, relative to the repository root. Empty to look at the change on the current branch."
+  against:
+    # Archon の --base でなく入力で替える訳は、方式設計書の「動かす場所」にある。
+    default: ""
+    description: "Plain name of the branch to take the change against in place of the base branch, such as feature/y (without origin/). Empty to use the base branch."
+  purpose:
+    default: ""
+    description: "Absolute path of a document that states the purpose of the change, such as the pull request description or the plan. Empty when there is none."
+returns: tally
+nodes:
+  - id: collect
+    # パスの指定があれば動かさない。変更の無いブランチで指定したときに、変更が無いと言って失敗しないため。
+    when: "$INPUTS.paths == ''"
+    script: collect
+    runtime: bun
+    with: { against: $INPUTS.against }
+    output_format: &diff
+      type: object
+      properties:
+        diff_path: { type: string, description: "Absolute path of the file holding the change as a unified diff. The file starts with lines that say what it covers." }
+      required: [diff_path]
+
+  - id: pick-change
+    # 集める所が飛ばされたときにも動くよう、all_done で待つ。集める所が失敗したときは、その値を読む所で失敗する（Archon の文書 reference/workflow-language.md の「Reading across a skipped branch」）。
+    script: pick-change
+    runtime: bun
+    depends_on: [collect]
+    trigger_rule: all_done
+    with: { paths: $INPUTS.paths, against: $INPUTS.against, change: { from: $collect.output.diff_path, if_skipped: "" } }
+    output_format: *diff
+
+  # 変更の目的は対象の文書からは読めないので、渡された物だけを見る（fallback は空）。渡された文書が読めなければ、たどる前に失敗する。
+  - id: pick-purpose
+    script: pick-purpose
+    runtime: bun
+    with: { given: $INPUTS.purpose, fallback: "" }
+    output_format: { type: object, properties: { path: { type: string } }, required: [path] }
+
+  # 守りたい事を、変更を見る前に目的だけから決めさせるので、たどった印は渡さない。
+  - id: prune
+    include: step-prune
+    depends_on: [pick-change, pick-purpose]
+    when: "$pick-purpose.output.path != ''"
+    with:
+      input: |
+        ## 目的
+        $pick-purpose.output.path
+
+        ## 差分のファイル
+        $pick-change.output.diff_path
+  - id: prune-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [pick-purpose, prune]
+    trigger_rule: none_failed_min_one_success
+    with: { output: { from: $prune.output, if_skipped: null }, why: "No purpose was given, and what must be protected cannot be decided without one." }
+    output_format: &note { type: object, properties: { text: { type: string } }, required: [text] }
+
+  # シナリオをたどる段には、目的を渡さない。渡すと見つかる物が増えるかは、試していない。
+  - id: walk-caller
+    include: step-walk
+    depends_on: [pick-change, pick-purpose]
+    with:
+      input: |
+        ## シナリオ
+        API を呼び出す開発者
+
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+  - id: walk-user
+    include: step-walk
+    depends_on: [pick-change, pick-purpose]
+    with:
+      input: |
+        ## シナリオ
+        製品を使うユーザー
+
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+  - id: walk-failure
+    include: step-walk
+    depends_on: [pick-change, pick-purpose]
+    with:
+      input: |
+        ## シナリオ
+        障害が起きたとき
+
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+  - id: walk-time
+    include: step-walk
+    depends_on: [pick-change, pick-purpose]
+    with:
+      input: |
+        ## シナリオ
+        作成から削除まで
+
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+  - id: walk-hostile
+    include: step-walk
+    depends_on: [pick-change, pick-purpose]
+    with:
+      input: |
+        ## シナリオ
+        攻撃者
+
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+  - id: stand
+    include: step-stand-inside
+    depends_on: [pick-change, pick-purpose]
+    with:
+      input: |
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+  # 聞き返しは、変更が足した物の全部を並べさせるので、シナリオごとにすると、同じ答えがシナリオの数だけ返る。
+  - id: walk-change
+    include: step-walk-and-ask
+    depends_on: [pick-change, pick-purpose]
+    with:
+      input: |
+        ## シナリオ
+        データの流れ、後からコードを変更する開発者
+
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+  - id: mark-stood
+    script: mark-stood
+    runtime: bun
+    depends_on: [stand]
+    with: { stood: $stand.output }
+    output_format:
+      type: object
+      properties:
+        inside_path: { type: string }
+        stood_path: { type: string }
+      required: [inside_path, stood_path]
+
+  - id: merge
+    script: merge-marks
+    runtime: bun
+    depends_on: [pick-change, walk-caller, walk-user, walk-failure, walk-time, walk-hostile, walk-change, mark-stood]
+    with:
+      names: [caller, user, failure, time, hostile]
+      caller: $walk-caller.output
+      user: $walk-user.output
+      failure: $walk-failure.output
+      time: $walk-time.output
+      hostile: $walk-hostile.output
+      asked: { outputs: walk }
+      inside_path: $mark-stood.output.inside_path
+      diff_path: $pick-change.output.diff_path
+    output_format:
+      type: object
+      properties:
+        marks_path: { type: string }
+        answers_path: { type: string }
+        unwalked_path: { type: string }
+        not_walked: { type: array, items: { type: object, properties: { walk: { type: string }, why: { type: string } }, required: [walk, why] } }
+      required: [marks_path, answers_path, unwalked_path, not_walked]
+
+  - id: group
+    include: step-mark-causes
+    depends_on: [pick-change, merge]
+    with:
+      input: |
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+        ## 印
+        $merge.output.marks_path
+
+        ## 物ごとの答え
+        $merge.output.answers_path
+
+  - id: split
+    script: split-causes
+    runtime: bun
+    depends_on: [merge, group]
+    with: { causes: $group.output, marks: $merge.output.marks_path, answers: $merge.output.answers_path, kinds: [owns, fails, promise, needless, tests] }
+    output_format:
+      type: object
+      properties:
+        any: { type: boolean }
+        paths:
+          type: object
+          properties: { owns: { type: string }, fails: { type: string }, promise: { type: string }, needless: { type: string }, tests: { type: string } }
+          required: [owns, fails, promise, needless, tests]
+        clusters_path: { type: string }
+        causes_path: { type: string }
+      required: [any, paths, clusters_path, causes_path]
+
+  - id: owns
+    include: step-probe-owns
+    depends_on: [pick-change, split]
+    when: "$split.output.paths.owns != ''"
+    with:
+      input: |
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+        ## 原因
+        $split.output.paths.owns
+  - id: fails
+    include: step-probe-fails
+    depends_on: [pick-change, split]
+    when: "$split.output.paths.fails != ''"
+    with:
+      input: |
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+        ## 原因
+        $split.output.paths.fails
+  - id: promise
+    include: step-probe-promise
+    depends_on: [pick-change, split]
+    when: "$split.output.paths.promise != ''"
+    with:
+      input: |
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+        ## 原因
+        $split.output.paths.promise
+  # 丸ごと外せる物とテストの重なりは、目的から見る段も挙げるので、先に挙がった物を渡し、同じ物を 2 回判断させない。
+  - id: needless
+    include: step-probe-needless
+    depends_on: [pick-change, split, prune-note]
+    when: "$split.output.paths.needless != ''"
+    with:
+      input: |
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+        ## 原因
+        $split.output.paths.needless
+
+        ## もう挙がった指摘
+        $prune-note.output.text
+  - id: tests
+    include: step-probe-tests
+    depends_on: [pick-change, split, prune-note]
+    when: "$split.output.paths.tests != ''"
+    with:
+      input: |
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+        ## 原因
+        $split.output.paths.tests
+
+        ## もう挙がった指摘
+        $prune-note.output.text
+
+  # 飛ばされた段だけに頼ると、この段も飛ぶので、原因を分けた段も待つ。
+  - id: owns-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [split, owns]
+    trigger_rule: none_failed_min_one_success
+    with: { output: { from: $owns.output, if_skipped: null }, why: &no-cause "Nothing on the walks led to a cause of this kind." }
+    output_format: *note
+  - id: fails-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [split, fails]
+    trigger_rule: none_failed_min_one_success
+    with: { output: { from: $fails.output, if_skipped: null }, why: *no-cause }
+    output_format: *note
+  - id: promise-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [split, promise]
+    trigger_rule: none_failed_min_one_success
+    with: { output: { from: $promise.output, if_skipped: null }, why: *no-cause }
+    output_format: *note
+  - id: needless-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [split, needless]
+    trigger_rule: none_failed_min_one_success
+    with: { output: { from: $needless.output, if_skipped: null }, why: *no-cause }
+    output_format: *note
+  - id: tests-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [split, tests]
+    trigger_rule: none_failed_min_one_success
+    with: { output: { from: $tests.output, if_skipped: null }, why: *no-cause }
+    output_format: *note
+
+  - id: number
+    script: number-findings
+    runtime: bun
+    depends_on: [prune-note, owns-note, fails-note, promise-note, needless-note, tests-note]
+    with:
+      names: [prune, owns, fails, promise, needless, tests]
+      prune: $prune-note.output.text
+      owns: $owns-note.output.text
+      fails: $fails-note.output.text
+      promise: $promise-note.output.text
+      needless: $needless-note.output.text
+      tests: $tests-note.output.text
+    output_format:
+      type: object
+      properties:
+        findings: { type: array, items: { type: object, properties: { lens: { type: string }, index: { type: integer, minimum: 0 } }, required: [lens, index] } }
+        lenses: { type: object }
+        path: { type: string }
+      required: [findings, lenses, path]
+
+  - id: overview
+    include: step-overview
+    depends_on: [pick-change, pick-purpose, split, number]
+    when: "$split.output.any == 'true' || $pick-purpose.output.path != ''"
+    with:
+      input: |
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+        ## 種類ごとの、見た範囲と外した物
+        $number.output.lenses
+
+        ## 原因と、付いた印
+        $split.output.causes_path
+
+        ## 印の固まり
+        $split.output.clusters_path
+
+        ## 指摘
+        $number.output.findings
+
+  - id: tally
+    script: tally-walk
+    runtime: bun
+    depends_on: [mark-stood, merge, split, number, overview]
+    trigger_rule: none_failed_min_one_success
+    with:
+      judged: { from: $overview.output, if_skipped: { whole: "No walk led to a cause to question.", units: [], questions: [], dropped: [] } }
+      lenses: $number.output.path
+      causes: $split.output.causes_path
+      unwalked: $merge.output.unwalked_path
+      stood: $mark-stood.output.stood_path
+      not_walked: $merge.output.not_walked
+    output_format:
+      type: object
+      properties:
+        whole: { type: string }
+        units: { type: array }
+        questions: { type: array }
+        prune: { type: object }
+        probes: { type: object }
+        dropped: { type: array }
+        dropped_early: { type: array }
+        unanswered: { type: array }
+        not_walked: { type: array }
+        unwalked: { type: array }
+        not_stood: { type: array }
+        stood_path: { type: string }
+        misplaced: { type: object }
+        counts: { type: object }
+        record_path: { type: string }
+      required: [whole, units, questions, prune, probes, dropped, dropped_early, unanswered, not_walked, unwalked, not_stood, stood_path, misplaced, counts, record_path]

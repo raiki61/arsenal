@@ -1,0 +1,120 @@
+# ステップ「一歩引いて、伝える文にする」。
+# 指摘、外した物と訳、固まりの数は、見直す対象そのものなので渡す（開発ルールの「見直しのステップには、実物だけを渡す」の例外）。
+# 指摘は番号で指させる。写させると、縮むか抜けても成功で終わるため。
+name: step-overview
+description: One step that steps back over checked findings, the causes dropped and where marks cluster, doubts the split itself, merges findings of the same problem and writes what to tell the author. Reads only; changes no file.
+inputs:
+  input: { description: "The change, what each kind looked at and dropped, the numbered findings, and where the marks cluster, each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/judge]
+      prompt:
+        [
+          core/design/wrong-split,
+          core/delivery/one-purpose-change,
+          core/review/same-problem,
+          core/review/change-authored-text,
+          core/review/worth-raising,
+          core/review/fix-or-question,
+          flows/numbered-findings,
+          flows/step-overview,
+        ]
+      input: ""
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@judge"
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        whole:
+          type: string
+          description: "What stepping back shows, in English: where the findings and marks cluster, and whether one split or way of asking, if changed, would remove many at once. Says so when nothing like that shows."
+        units:
+          type: array
+          description: "One entry per problem to tell the author. An empty array when there is none."
+          items:
+            type: object
+            properties:
+              key: { type: string, pattern: "^[^\\n]*$", description: "A short name of the problem: where and what, in English on one line." }
+              weight: { type: string, enum: [must, should, could], description: "must: 直さないとだめ; should: 直すとよい; could: できれば." }
+              how: { type: string, enum: [fix, ask, frame], description: "fix: 直し方をそのまま言う; ask: 事情を問う; frame: 問いを上げる." }
+              message:
+                {
+                  type: string,
+                  description: "What to tell the author, in English, with the use that goes wrong, or, for something not needed, what does its job instead. For ask, what would withdraw it. For frame, the sign, what exists now, one tentative way and the test that it is fixed.",
+                }
+              findings:
+                type: array
+                description: "The findings in this unit."
+                items:
+                  type: object
+                  properties:
+                    lens: &lens { type: string, description: "The name of the viewpoint given with the finding." }
+                    index: &index { type: integer, minimum: 0, description: "The index given with the finding." }
+                  required: [lens, index]
+              restored:
+                {
+                  type: array,
+                  description: "The ids of dropped causes brought back into this unit because the reason for dropping them is wrong; the message says why. Empty when none.",
+                  items: { type: string },
+                }
+            required: [key, weight, how, message, findings, restored]
+        questions:
+          type: array
+          description: "What only a person can decide. An empty array when there is none."
+          items:
+            type: object
+            properties:
+              kind: { type: string, enum: [worth, gap, owner], description: "worth: 大きさに見合うか; gap: 抜け; owner: 誰が知るべきか、誰が決めるべきか." }
+              question: { type: string, pattern: "^[^\\n]*$", description: "In English on one line, answerable without reading anything else." }
+              options:
+                type: array
+                description: "Two or more choices, such as keeping or removing, adding or accepting the gap. Empty for owner, which shows where to think and leaves the answer open."
+                items:
+                  type: object
+                  properties: { choice: { type: string, pattern: "^[^\\n]*$" }, consequence: { type: string, pattern: "^[^\\n]*$", description: "What happens when it is chosen." } }
+                  required: [choice, consequence]
+              reason:
+                {
+                  type: string,
+                  pattern: "^[^\\n]*$",
+                  description: "Why a person must decide it: for worth, the size and the gap left without it; for gap, what would break with nobody noticing; for owner, what changes some day and the places, as path:line, that have to be edited together then.",
+                }
+              findings:
+                type: array
+                description: "The findings that ask this."
+                items:
+                  type: object
+                  properties:
+                    lens: *lens
+                    index: *index
+                  required: [lens, index]
+            required: [kind, question, options, reason, findings]
+        dropped:
+          type: array
+          description: "The findings that do not stand."
+          items:
+            type: object
+            properties:
+              lens: *lens
+              index: *index
+              why: { type: string, pattern: "^[^\\n]*$", description: "Why it does not stand, in English on one line, with the path of what was read." }
+            required: [lens, index, why]
+      required: [whole, units, questions, dropped]

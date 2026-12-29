@@ -1,0 +1,96 @@
+# ステップ「原因を深く問う: 知りすぎと置き場所」。
+# 印と原因の文は、確かめる対象そのものなので渡す（開発ルールの「見直しのステップには、実物だけを渡す」の例外）。
+name: step-probe-owns
+description: One step that checks, against the code, the causes behind marks left in a change that are about who knows and decides what, and where it sits, and returns the problems that stand and the causes dropped with why. Reads only; changes no file.
+inputs:
+  input: { description: "The change and the causes with their marks, each as the path of a file, each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/reviewer]
+      prompt:
+        [
+          core/design/who-decides,
+          core/design/what-it-sees,
+          core/design/orthogonality,
+          core/review/repo-search,
+          core/review/single-source,
+          core/review/change-authored-text,
+          core/review/worth-raising,
+          core/review/absence-claims,
+          flows/step-probe,
+        ]
+      input: ""
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@review"
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_type: probe
+    output_format:
+      type: object
+      properties:
+        status: { type: string, enum: [done, cut-short], description: "done when every cause was checked; cut-short when some were not, for time or amount." }
+        reason: { type: string, pattern: "^[^\\n]*$", description: "Which causes were not checked and why, in one English line. Empty for done." }
+        scope: { type: string, pattern: "^[^\\n]*$", description: "What was read to check the causes and what was not, in one English line." }
+        findings:
+          type: array
+          description: "The problems that stand, one entry per problem. An empty array when none does."
+          items:
+            type: object
+            properties:
+              cause: { type: string, description: "The id of the cause it comes from." }
+              viewpoint: { type: string, pattern: "^[^\\n]*$", description: "The heading, copied as is, of the viewpoint whose question names the problem. Empty when none fits." }
+              path: { type: string, description: "Path of the file with the problem, relative to the repository root." }
+              excerpt: { type: string, pattern: "^[^\\n]*$", description: "One line copied as is from the file at path, to find the place by search. Empty for something missing, such as a test." }
+              also: { type: array, description: "Other places of the same problem, each as path:line.", items: { type: string, pattern: "^[^\\n]*$" } }
+              trouble:
+                {
+                  type: string,
+                  pattern: "^[^\\n]*$",
+                  description: "One use that goes wrong: who does what, with which input or order, and what happens. For something not needed: where was looked for anyone its absence would trouble, and what does its job instead. For a question of who should know or decide: what changes some day, and the places, as path:line, that have to be edited together then. In English on one line.",
+                }
+              problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
+              fix: { type: string, pattern: "^[^\\n]*$", description: "The way to fix it when there is only one; otherwise what has to be decided and one tentative way. In English on one line." }
+              weight:
+                {
+                  type: string,
+                  enum: [must, should, could, ask],
+                  description: "must: 直さないとだめ; should: 直すとよい; could: できれば; ask: 人への問い (who should know or decide), with no weight.",
+                }
+              seen:
+                type: object
+                description: "Only when the snag is that a place knows, sees or decides something of another part. Omit otherwise."
+                properties:
+                  from: { type: string, pattern: "^[^\\n]*$", description: "The part that shows it, and where it does so, as path:line." }
+                  why:
+                    type: string
+                    enum: [needed, unhidden, whole, misplaced, open]
+                    description: "Why it is visible here. needed: the job needs it, or the other part made it to be asked with; unhidden: the other part does not hide its inside; whole: handed over whole though a piece would do; misplaced: this job belongs elsewhere; open: it sits where anyone can take it."
+                  before: { type: boolean, description: "true when it was so before the change; false when the change brought it in." }
+                required: [from, why, before]
+            required: [cause, viewpoint, path, excerpt, also, trouble, problem, fix, weight]
+        dropped:
+          type: array
+          description: "The causes that do not stand."
+          items:
+            type: object
+            properties:
+              cause: { type: string, description: "The id of the cause." }
+              why: { type: string, pattern: "^[^\\n]*$", description: "Why it does not stand, in English on one line, with the path of what was read." }
+            required: [cause, why]
+      required: [status, reason, scope, findings, dropped]

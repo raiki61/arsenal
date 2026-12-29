@@ -1,0 +1,72 @@
+# ステップ「変更されたコードの中に立って、見える物を問う」。
+# 重さは返させない。重い物を選ばせると、直した後の良い形でも同じ所を選んだため。
+name: step-stand-inside
+description: One step that stands inside the functions at the center of a change, says the job of each without naming its tools, and asks of each thing visible there that the job does not need why it is visible. Does not judge or fix. Reads only; changes no file.
+inputs:
+  input: { description: "The change, as the path of a file holding it as a unified diff, under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/reviewer]
+      prompt: [core/design/what-it-sees, core/review/change-authored-text, flows/step-stand-inside]
+      input: ""
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@review"
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        status: { type: string, enum: [done, not-applicable], description: "done when at least one function was stood in; not-applicable when the change holds no function." }
+        reason: { type: string, pattern: "^[^\\n]*$", description: "Why it does not apply, in one English line. Empty for done." }
+        stood:
+          type: array
+          description: "One entry per function stood in."
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Path of the file, relative to the repository root." }
+              line: { type: integer, minimum: 1, description: "First line of the function in the file as it is in the working tree." }
+              job: { type: string, pattern: "^[^\\n]*$", description: "What the one asking wants done, in one English sentence on one line, in their words, naming no part, format or tool in use." }
+              sees:
+                type: array
+                description: "Every visible thing that was questioned, with those found to be needed. An empty array when none was."
+                items:
+                  type: object
+                  properties:
+                    line: { type: integer, minimum: 1, description: "Line in the same file where it is visible or used." }
+                    excerpt: { type: string, pattern: "^[^\\n]*$", description: "That line, copied as is from the file." }
+                    what: { type: string, pattern: "^[^\\n]*$", description: "What is visible, and how much of it the job uses, in English on one line." }
+                    seen:
+                      type: object
+                      properties:
+                        from: { type: string, pattern: "^[^\\n]*$", description: "The part that shows it, and where it does so, as path:line." }
+                        why:
+                          type: string
+                          enum: [needed, unhidden, whole, misplaced, open]
+                          description: "Why it is visible here. needed: the job needs it, or the other part made it to be asked with; unhidden: the other part does not hide its inside; whole: handed over whole though a piece would do; misplaced: this job belongs elsewhere; open: it sits where anyone can take it."
+                        before: { type: boolean, description: "true when it was so before the change; false when the change brought it in." }
+                      required: [from, why, before]
+                    reason: { type: string, pattern: "^[^\\n]*$", description: "Why that is the reason, with the evidence as path:line, in English on one line." }
+                  required: [line, excerpt, what, seen, reason]
+            required: [path, line, job, sees]
+        not_stood:
+          type: array
+          description: "Every function the change adds or alters that was not stood in, each as path:line and its name."
+          items: { type: string, pattern: "^[^\\n]*$" }
+      required: [status, reason, stood, not_stood]

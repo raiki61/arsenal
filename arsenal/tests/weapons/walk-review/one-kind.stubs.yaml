@@ -1,0 +1,92 @@
+# 束ねる段へ、聞き返した答えのファイルが渡り、原因のあった種類だけが深く問われ（ほかの種類は、差し替えを置かないので、動けば止まる）、一歩引く段に、動かなかった種類の訳が入り、完了する。
+walk-change__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+walk-change__run:
+  {
+    stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }],
+    marks: [{ path: .archon/workflows/arsenal/archon-plugin.json, line: 9, excerpt: "{", question: decides, snag: stub, look: [] }],
+    answers: [],
+  }
+walk-change__followup: { stops: [], marks: [], answers: [{ thing: stub, path: .archon/workflows/arsenal/archon-plugin.json, line: 1, cause: stub, decides: stub, gone: stub, change: stub }] }
+walk-caller__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-caller__run:
+  {
+    status: done,
+    reason: "",
+    stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }],
+    marks: [{ path: .archon/workflows/arsenal/archon-plugin.json, line: 9, excerpt: "{", question: decides, snag: stub, look: [] }],
+  }
+walk-user__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-user__run: { status: not-applicable, reason: "stub reason", stops: [], marks: [] }
+walk-failure__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-failure__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+walk-time__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-time__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+walk-hostile__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-hostile__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+stand__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+stand__run:
+  {
+    status: done,
+    reason: "",
+    stood: [{ path: .archon/workflows/arsenal/archon-plugin.json, line: 1, job: stub, sees: [{ line: 9, excerpt: "{", what: stub, seen: { from: stub, why: whole, before: false }, reason: stub }] }],
+    not_stood: [],
+  }
+group__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+group__run: { causes: [{ kind: owns, cause: stub cause, marks: [m1], answers: [a1] }] }
+owns__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+owns__run:
+  {
+    status: done,
+    reason: "",
+    scope: "stub scope",
+    findings: [{ cause: c1, viewpoint: stub, path: .archon/workflows/arsenal/archon-plugin.json, excerpt: "{", also: [], trouble: stub, problem: stub, fix: stub, weight: should }],
+    dropped: [],
+  }
+overview__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+overview__run: { whole: "stub", units: [{ key: stub, weight: should, how: fix, message: stub, findings: [{ lens: owns, index: 0 }], restored: [] }], questions: [], dropped: [] }
+fixture:
+  expect: completed
+  inputs: { paths: .archon/workflows/arsenal/archon-plugin.json }
+  reached:
+    [
+      pick-change,
+      pick-purpose,
+      prune-note,
+      walk-change__assemble,
+      walk-change__run,
+      walk-change__followup,
+      walk-caller__assemble,
+      walk-caller__run,
+      walk-user__assemble,
+      walk-user__run,
+      walk-failure__assemble,
+      walk-failure__run,
+      walk-time__assemble,
+      walk-time__run,
+      walk-hostile__assemble,
+      walk-hostile__run,
+      stand__assemble,
+      stand__run,
+      mark-stood,
+      merge,
+      group__assemble,
+      group__run,
+      split,
+      owns__assemble,
+      owns__run,
+      owns-note,
+      fails-note,
+      promise-note,
+      needless-note,
+      tests-note,
+      number,
+      overview__assemble,
+      overview__run,
+      tally,
+    ]
+  resolved-text-contains:
+    walk-change__run: "## シナリオ\nデータの流れ、後からコードを変更する開発者\n\n## 差分のファイル\n/"
+    group__run: "merge-marks/answers.json"
+    owns__run: "split-causes/owns.json"
+    overview__run: "Nothing on the walks led to a cause of this kind."
+exec-code: true

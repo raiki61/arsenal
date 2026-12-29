@@ -6,7 +6,7 @@ import { readFileSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { changedPaths } from "./change-diff";
 import { locator } from "./check-places";
-import { writeRunText } from "./run-file";
+import { writeRunReadable } from "./run-file";
 import { repoRoot } from "./tree-hash";
 
 type Listed = { path: string; tests: { name: string; line: string; near: boolean }[] };
@@ -42,8 +42,7 @@ if (import.meta.main) {
   const { files }: { files: Listed[] } = JSON.parse(process.env.INPUTS_LISTED || fail("INPUTS_LISTED is not set."));
   const diff = readFileSync(process.env.INPUTS_DIFF_PATH || fail("INPUTS_DIFF_PATH is not set."), "utf8");
   const { tests, left } = pick(files, realpathSync(repoRoot()), diff);
-  // 字下げを付けて書くのは、AI が Read で読むので、長い 1 行にしないため。
-  const write = (name: string, value: unknown) => writeRunText("pick-tests", name, JSON.stringify(value, null, 2));
+  const write = (name: string, value: unknown) => writeRunReadable("pick-tests", name, value);
   // process.exit を呼ばない（訳は run-file.ts の頭）
   process.stdout.write(JSON.stringify({ tests_path: write("tests.json", tests), left_path: write("left.json", left) }));
 }

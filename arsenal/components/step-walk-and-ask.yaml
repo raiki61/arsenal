@@ -1,0 +1,105 @@
+# ステップ「変更をシナリオごとにたどり、聞き返す」。
+# 続きの答えは、足した分だけを返す。1 回目の答えは、札 walk で集めて読む。1 回目の印を写させると、縮むか抜けても、成功で終わるため。
+name: step-walk-and-ask
+description: One step that walks through a change along the named paths, marking each snag, and is then asked, in the same conversation, four questions about every single thing the change adds or alters. Does not judge or fix. Reads only; changes no file.
+inputs:
+  input: { description: "The names of the paths to walk and the change, as the path of a file holding it as a unified diff, each under a heading." }
+returns: followup
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/reviewer]
+      prompt: [core/review/walk-stops, core/review/walk-paths, core/review/change-authored-text, flows/step-walk]
+      followup: [core/review/ask-each, flows/step-walk-and-ask-followup]
+      input: ""
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string }, followup: { type: string } }
+      required: [system, prompt, followup]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@review"
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_type: walk
+    output_format: &walked
+      type: object
+      properties:
+        stops:
+          type: array
+          description: "Every place stopped at on the walk, in the order walked, whether or not anything snagged there."
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Path of the file, relative to the repository root." }
+              from: { type: integer, minimum: 1, description: "First line of the place in the file as it is in the working tree." }
+              to: { type: integer, minimum: 1, description: "Last line of the place." }
+              does: { type: string, pattern: "^[^\\n]*$", description: "What the place does, in a few English words on one line." }
+            required: [path, from, to, does]
+        marks:
+          type: array
+          description: "One entry per snag. An empty array when nothing snagged."
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Path of the file with the snag, relative to the repository root." }
+              line: { type: integer, minimum: 1, description: "Line of the snag in the file as it is in the working tree." }
+              excerpt: { type: string, pattern: "^[^\\n]*$", description: "That line, copied as is from the file." }
+              question:
+                {
+                  type: string,
+                  enum: [decides, source, distinct, proof, cause, gone, change],
+                  description: "The question it snagged on: decides for 決める者, source for 正本, distinct for 見分け, proof for 確かめ, cause for 直す所, gone for 無くなったら, change for 変わる日.",
+                }
+              snag: { type: string, pattern: "^[^\\n]*$", description: "What snagged, in one or two English sentences on one line." }
+              look:
+                type: array
+                description: "Places to read to check it, each as path:line."
+                items: { type: string, pattern: "^[^\\n]*$" }
+              seen:
+                type: object
+                description: "Only when the snag is that a place knows, sees or decides something of another part. Omit otherwise."
+                properties:
+                  from: { type: string, pattern: "^[^\\n]*$", description: "The part that shows it, and where it does so, as path:line." }
+                  why:
+                    type: string
+                    enum: [needed, unhidden, whole, misplaced, open]
+                    description: "Why it is visible here. needed: the job needs it, or the other part made it to be asked with; unhidden: the other part does not hide its inside; whole: handed over whole though a piece would do; misplaced: this job belongs elsewhere; open: it sits where anyone can take it."
+                  before: { type: boolean, description: "true when it was so before the change; false when the change brought it in." }
+                required: [from, why, before]
+            required: [path, line, excerpt, question, snag, look]
+        answers:
+          type: array
+          description: "Filled only when asked after the walk; empty otherwise. One entry per thing the change adds or alters, whether or not anything snagged."
+          items:
+            type: object
+            properties:
+              thing: { type: string, pattern: "^[^\\n]*$", description: "What was added or altered, in English on one line." }
+              path: { type: string, description: "Path of the file it is in, relative to the repository root." }
+              line: { type: integer, minimum: 1, description: "Its line in the file as it is in the working tree; for something removed, the line where it was." }
+              cause: { type: string, pattern: "^[^\\n]*$", description: "The answer to 直す所, in English on one line." }
+              decides: { type: string, pattern: "^[^\\n]*$", description: "The answer to 決める者, in English on one line." }
+              gone: { type: string, pattern: "^[^\\n]*$", description: "The answer to 無くなったら, in English on one line." }
+              change: { type: string, pattern: "^[^\\n]*$", description: "The answer to 変わる日, in English on one line." }
+            required: [thing, path, line, cause, decides, gone, change]
+      required: [stops, marks, answers]
+
+  - id: followup
+    depends_on: [run]
+    context: { resume: run }
+    model: "@review"
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.followup
+    output_type: walk
+    output_format: *walked

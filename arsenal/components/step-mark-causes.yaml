@@ -1,0 +1,52 @@
+# ステップ「印を原因で束ねる」。
+# 当否と重さは決めず、印を外させない。束ねながら黙って落とせなくするため。
+name: step-mark-causes
+description: One step that groups marks left in a change by the cause they share, wherever they are, and names the kind of each cause. Does not judge or drop them. Reads only; changes no file.
+inputs:
+  input: { description: "The change, the numbered marks and the numbered answers about each thing the change adds, each as the path of a file, each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/merger]
+      prompt: [core/review/mark-kinds, flows/step-mark-causes]
+      input: ""
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@merge"
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        causes:
+          type: array
+          description: "One entry per cause."
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum: [owns, fails, promise, needless, tests]
+                description: "owns: 知りすぎ・置き場所; fails: 失敗と後始末; promise: 約束と名前; needless: 要るか・重なり; tests: テスト."
+              cause: { type: string, pattern: "^[^\\n]*$", description: "The cause the marks share, in one English sentence on one line." }
+              marks:
+                type: array
+                description: "The ids of the marks that share the cause. Empty when it shows only in an answer."
+                items: { type: string }
+              answers: { type: array, description: "The ids of the answers that tell of the cause. Empty when none does.", items: { type: string } }
+            required: [kind, cause, marks, answers]
+      required: [causes]
