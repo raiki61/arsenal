@@ -30,6 +30,7 @@ description: >-
   Changes no file; one lens can run commands, and the run fails if the working tree changes while the lenses look.
   Needs the pr-review-toolkit plugin.
   Returns, first, where the change strains, whether the judged units are many for the change's size and purpose and, when they are, why they are many (the change's design, the review, or the change's scope), ahead of the judged units (label, ways to fix, questions), the roots above them (each checked against the repository's rules, growth and how others solve it) and the dropped findings as JSON.
+  A question of the kind worth belongs to no unit and carries its own findings (questions[].findings): give it to the user with both outcomes, and do not answer it for them.
   misplaced then names the findings the judging left out (missing, with their full text), used more than once (repeated) or pointed to though they do not exist (unknown): report every one of them; when all three are empty, every finding was used exactly once.
   Run it with --no-worktree or --from <branch>.
   In a unit's fixes, a way that would replace the design is listed even when it is not chosen: report every way with why it is or is not taken, not only the chosen one.
