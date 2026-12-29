@@ -40,8 +40,8 @@ nodes:
             properties:
               kind:
                 type: string
-                enum: [owns, fails, promise, needless]
-                description: "owns: 知りすぎ・置き場所; fails: 失敗と後始末; promise: 約束と名前; needless: 要るか・重なり."
+                enum: [owns, fails, promise, needless, tests]
+                description: "owns: 知りすぎ・置き場所; fails: 失敗と後始末; promise: 約束と名前; needless: 要るか・重なり; tests: テスト."
               cause: { type: string, pattern: "^[^\\n]*$", description: "The cause the marks share, in one English sentence on one line." }
               marks:
                 type: array

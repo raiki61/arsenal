@@ -69,6 +69,7 @@ fixture:
       fails-note,
       promise-note,
       needless-note,
+      tests-note,
       number,
       overview__assemble,
       overview__run,

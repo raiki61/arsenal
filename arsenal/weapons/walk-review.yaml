@@ -7,11 +7,11 @@
 name: walk-review
 description: >-
   Walks through the change on the current branch along seven paths (the programmer calling it, the person using the product, its values, its failures, its lifetime, an attacker, the next person to edit it) and questions deeply only the places where something snagged.
-  It finds problems of who knows and decides what, half-done states, misleading names and needless parts, and writes what to tell the author, stepping back to doubt the split itself. It can also take given files or folders in place of a change.
+  It finds problems of who knows and decides what, half-done states, misleading names, needless parts, comments and tests that are not needed or are missing, and writes what to tell the author, stepping back to doubt the split itself. It can also take given files or folders in place of a change.
   Use it when asked with arsenal to walk through a change (for example 「arsenal で、この変更の中を歩いて見て」), or when walk-review is named.
 
-  Changes no file and runs no code; every AI reads only. It does not check the repository's own rules, tests or documents one by one; deep-review does.
-  Runs up to thirteen AI steps: seven walks, one that groups the marks, up to four that question the causes (one per kind of cause) and one that steps back. When nothing snags, only the seven walks run.
+  Changes no file and runs no code; every AI reads only. It does not check the repository's own rules or documents one by one (deep-review does), nor every test of the change (audit-tests does): it looks only at tests a walk stopped at.
+  Runs up to fourteen AI steps: seven walks, one that groups the marks, up to five that question the causes (one per kind of cause) and one that steps back. When nothing snags, only the seven walks run.
   Returns JSON: whole (what stepping back shows), units (what to tell the author, heaviest first: message, weight must, should or could, how it is told, the findings in full, and causes brought back in restored), dropped (findings dropped at the end) and dropped_early (causes dropped when questioned), each with why,
   unanswered (causes nobody answered about), not_walked (paths that do not apply to the change, with why), unwalked (changed lines at which no walk stopped, by file; no lines means a file whose change adds no line), misplaced (marks, findings or causes that were left out, used twice or do not exist), counts (what became of the causes, by walk, by viewpoint and by kind) and record_path (a file with one row per cause).
   Report whole first, then every unit in the order given, small ones too; then dropped, dropped_early, unanswered, not_walked, unwalked and misplaced. Do not leave out units because there are many.
@@ -166,14 +166,14 @@ nodes:
     script: split-causes
     runtime: bun
     depends_on: [merge, group]
-    with: { causes: $group.output, marks: $merge.output.marks_path, kinds: [owns, fails, promise, needless] }
+    with: { causes: $group.output, marks: $merge.output.marks_path, kinds: [owns, fails, promise, needless, tests] }
     output_format:
       type: object
       properties:
         paths:
           type: object
-          properties: { owns: { type: string }, fails: { type: string }, promise: { type: string }, needless: { type: string } }
-          required: [owns, fails, promise, needless]
+          properties: { owns: { type: string }, fails: { type: string }, promise: { type: string }, needless: { type: string }, tests: { type: string } }
+          required: [owns, fails, promise, needless, tests]
         clusters_path: { type: string }
         causes_path: { type: string }
       required: [paths, clusters_path, causes_path]
@@ -222,6 +222,17 @@ nodes:
 
         ## 原因
         $split.output.paths.needless
+  - id: tests
+    include: step-probe-tests
+    depends_on: [pick-change, split]
+    when: "$split.output.paths.tests != ''"
+    with:
+      input: |
+        ## 変更
+        $pick-change.output
+
+        ## 原因
+        $split.output.paths.tests
 
   # 飛ばされた段だけに頼ると、この段も飛ぶので、印をまとめた段も待つ。
   - id: owns-note
@@ -252,17 +263,25 @@ nodes:
     trigger_rule: none_failed_min_one_success
     with: { output: { from: $needless.output, if_skipped: null }, why: "No mark led to a cause of this kind." }
     output_format: { type: object, properties: { text: { type: string } }, required: [text] }
+  - id: tests-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [merge, tests]
+    trigger_rule: none_failed_min_one_success
+    with: { output: { from: $tests.output, if_skipped: null }, why: "No mark led to a cause of this kind." }
+    output_format: { type: object, properties: { text: { type: string } }, required: [text] }
 
   - id: number
     script: number-findings
     runtime: bun
-    depends_on: [owns-note, fails-note, promise-note, needless-note]
+    depends_on: [owns-note, fails-note, promise-note, needless-note, tests-note]
     with:
-      names: [owns, fails, promise, needless]
+      names: [owns, fails, promise, needless, tests]
       owns: $owns-note.output.text
       fails: $fails-note.output.text
       promise: $promise-note.output.text
       needless: $needless-note.output.text
+      tests: $tests-note.output.text
     output_format:
       type: object
       properties:

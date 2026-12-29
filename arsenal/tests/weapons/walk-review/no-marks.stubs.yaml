@@ -40,6 +40,7 @@ fixture:
       fails-note,
       promise-note,
       needless-note,
+      tests-note,
       number,
       attach,
       tally,

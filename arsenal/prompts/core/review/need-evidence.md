@@ -13,6 +13,5 @@ YAGNI が指すのは、先回りの機能だけである。変えやすくす�
 例:
 
 - 検索の道具の種類の一覧に、珍しい拡張子を足す変更に、「本物のプロジェクトで使われているのを見たい」と聞く。2 つの実例が示され、足すことになった。
-- 使い道の分からない関数を消す変更は、「使い道が見つかったら、また足せばよい」として取り込まれた。
 
-<!-- 出所: Yagni（<https://martinfowler.com/bliki/Yagni.html>）、You're NOT gonna need it!（<https://ronjeffries.com/xprog/articles/practices/pracnotneed/>）、Speculative Generality（<https://refactoring.guru/smells/speculative-generality>。原典の書籍 Refactoring は開けていない）、The XY Problem（<https://xyproblem.info/>）、BurntSushi/ripgrep の PR 2263（<https://github.com/BurntSushi/ripgrep/pull/2263#discussion_r923283824>）、rust-lang/rust の PR 86439（<https://github.com/rust-lang/rust/pull/86439#issuecomment-890542115>）。例は、上から PR 2263 と PR 86439 の話を短く作り直した。 -->
+<!-- 出所: Yagni（<https://martinfowler.com/bliki/Yagni.html>）、You're NOT gonna need it!（<https://ronjeffries.com/xprog/articles/practices/pracnotneed/>）、Speculative Generality（<https://refactoring.guru/smells/speculative-generality>。原典の書籍 Refactoring は開けていない）、The XY Problem（<https://xyproblem.info/>）、BurntSushi/ripgrep の PR 2263（<https://github.com/BurntSushi/ripgrep/pull/2263#discussion_r923283824>）。例は、PR 2263 の話を短く作り直した。 -->
