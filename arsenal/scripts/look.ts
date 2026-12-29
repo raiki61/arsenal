@@ -45,7 +45,7 @@ async function outliner(): Promise<string> {
 }
 let ready: Promise<string> | undefined;
 
-export async function look(root: string, path: string, what: string): Promise<string> {
+async function look(root: string, path: string, what: string): Promise<string> {
   const full = resolve(root, path);
   if (!existsSync(full)) return `no such path: ${path}`;
   const inside = relative(root, realpathSync(full));

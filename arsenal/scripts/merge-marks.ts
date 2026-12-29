@@ -9,8 +9,8 @@ import { locator } from "./check-places";
 import { withoutDotSlash, writeRunReadable } from "./run-file";
 import { repoRoot } from "./tree-hash";
 
-export type Stop = { path: string; from: number; to: number; does: string };
-export type Seen = { from: string; why: string; before: boolean };
+type Stop = { path: string; from: number; to: number; does: string };
+type Seen = { from: string; why: string; before: boolean };
 export type Mark = { path: string; line: number; excerpt: string; question: string; snag: string; look: string[]; seen?: Seen };
 export type Answer = { thing: string; path: string; line: number; cause: string; decides: string; gone: string; change: string };
 export type Walk = { status: "done" | "not-applicable"; reason: string; stops: Stop[]; marks: Mark[] };
@@ -21,15 +21,15 @@ function fail(why: string): never {
   throw new Error(`merge-marks: ${why}`);
 }
 const ranges = (lines: number[], blank: (line: number) => boolean) => {
-  const out: [number, number][] = [];
+  const out: { from: number; to: number }[] = [];
   for (const n of lines) {
     const last = out.at(-1);
-    let next = last ? last[1] + 1 : n;
+    let next = last ? last.to + 1 : n;
     while (next < n && blank(next)) next++;
-    if (last && next === n) last[1] = n;
-    else out.push([n, n]);
+    if (last && next === n) last.to = n;
+    else out.push({ from: n, to: n });
   }
-  return out.map(([from, to]) => ({ from, to }));
+  return out;
 };
 // 再開した実行では、済んだ段の出力がもう一度記録されるので、段ごとに 1 件にする。
 export function asked(records: Asked[]): { walks: [[string, Walked], [string, Walked]]; answers: Answer[] } {

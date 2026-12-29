@@ -4,7 +4,7 @@ import type { Answer, Placed } from "./merge-marks";
 import { readRunFile, writeRunReadable } from "./run-file";
 
 export type Told = Answer & { id: string };
-export type Named = { kind: string; cause: string; marks: string[]; answers: string[] };
+type Named = { kind: string; cause: string; marks: string[]; answers: string[] };
 export type Cause = { id: string; kind: string; cause: string; marks: Placed[]; answers: Told[] };
 function fail(why: string): never {
   throw new Error(`split-causes: ${why}`);
@@ -45,25 +45,14 @@ export function split(named: Named[], marks: Placed[], answers: Told[]) {
   };
   const kindsOf = (ids: string[]) => [...new Set(causes.filter((cause) => cause.marks.some(({ id }) => ids.includes(id))).map(({ kind }) => kind))];
   const row = <T extends object>(at: T, here: Placed[]) => ({ ...at, marks: here.reduce((n, { snags }) => n + snags.length, 0), walks: walkers(here), kinds: kindsOf(here.map(({ id }) => id)) });
-  const files = [...new Set(marks.map(({ path }) => path))];
   const clusters = {
     shown: shown(marks),
     places: marks
       .map((mark) => row({ path: mark.path, line: mark.line }, [mark]))
       .filter(({ walks }) => walks.length > 1)
       .sort((a, b) => b.walks.length - a.walks.length || b.marks - a.marks),
-    files: files
-      .map((path) =>
-        row(
-          { path },
-          marks.filter((mark) => mark.path === path),
-        ),
-      )
-      .sort((a, b) => b.marks - a.marks),
-    kinds: [...new Set(causes.map(({ kind }) => kind))].map((kind) => {
-      const mine = causes.filter((cause) => cause.kind === kind);
-      return { kind, causes: mine.length, places: new Set(mine.flatMap(({ marks }) => marks.map(({ id }) => id))).size };
-    }),
+    files: [...Map.groupBy(marks, ({ path }) => path)].map(([path, here]) => row({ path }, here)).sort((a, b) => b.marks - a.marks),
+    kinds: [...Map.groupBy(causes, ({ kind }) => kind)].map(([kind, mine]) => ({ kind, causes: mine.length, places: new Set(mine.flatMap(({ marks }) => marks.map(({ id }) => id))).size })),
   };
   return { causes, misplaced, clusters };
 }

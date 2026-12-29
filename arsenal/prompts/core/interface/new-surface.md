@@ -13,7 +13,7 @@ API の設計では「迷ったら入れない（When in doubt, leave it out）�
 
 例:
 
-- だめ: Go の `context`（取り消しを、親から子へ伝える物）で、親が使う側の自作の型だと余分な処理が動く。その困りごとに、親を返す公開のメソッドを足す。良い: 内側に対応表を持って親を引く。使う側は何も変えずに直る。
+- だめ: Go の `context`（取り消しを、親から子へ伝える物）で、親が使う側の自作の型だと余分な処理が動く。その困りごとに、親を返す公開のメソッドを足す。良い: 親を見つけるための対応表を、パッケージの内側に持つ。公開のメソッドは増えず、使う側は何も変えずに直る。
 - だめ: データベースで、計算で求める列を、保存するか毎回計算するかの既定を、設定で選べるようにする。良い: 既定を 1 つに決める。
 
 <!-- 出所: How to Design a Good API and Why it Matters（<https://static.googleusercontent.com/media/research.google.com/en//pubs/archive/32713.pdf>）、Choosing our Preferences（<https://ometer.com/preferences.html>。設定を増やすコスト）、CS 190 の講義の資料（<https://web.stanford.edu/~ouster/cgi-bin/cs190-winter18/lecture.php?topic=modularDesign>）、Redis Manifesto（<https://raw.githubusercontent.com/redis/redis/6.0/MANIFESTO>）、golang/go の issue 32088（<https://github.com/golang/go/issues/32088#issuecomment-494208991>。全体に効く切り替え）、golang/go の issue 28728（<https://github.com/golang/go/issues/28728#issuecomment-533289894>）、PostgreSQL のレビュー（<https://www.postgresql.org/message-id/CA%2BTgmobe2CiJ3xHuaGgvv43nZVyR3oyQ6tx_r3nSYsdZMirzMQ%40mail.gmail.com>）。例は、上から issue 28728 と PostgreSQL の指摘と結末を短く作り直した。 -->
