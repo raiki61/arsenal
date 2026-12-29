@@ -8,7 +8,7 @@
 import { readRunFile } from "./run-file";
 
 type Ref = { lens: string; index: number };
-type Judged = { units: { key: string; findings: Ref[] }[]; questions: { question: string; findings: Ref[] }[]; dropped: (Ref & { why: string })[] };
+type Judged = { units: { key: string; findings: Ref[] }[]; questions?: { question: string; findings: Ref[] }[]; dropped: (Ref & { why: string })[] };
 const fail = (why: string): never => {
   throw new Error(`attach-findings: ${why}`);
 };
@@ -27,7 +27,7 @@ const attach = ({ lens, index, ...rest }: Ref, place: string) => {
   return [{ lens, finding: found.finding, ...rest }];
 };
 const units = judged.units.map((unit) => ({ ...unit, findings: unit.findings.flatMap((ref) => attach(ref, `unit ${unit.key}`)) }));
-const questions = judged.questions.map((question) => ({ ...question, findings: question.findings.flatMap((ref) => attach(ref, `question ${question.question}`)) }));
+const questions = (judged.questions ?? []).map((question) => ({ ...question, findings: question.findings.flatMap((ref) => attach(ref, `question ${question.question}`)) }));
 const dropped = judged.dropped.flatMap((ref) => attach(ref, "dropped"));
 const missing = [...all.values()].filter(({ places }) => places.length === 0).map(({ lens, finding }) => ({ lens, finding }));
 const repeated = [...all.values()].filter(({ places }) => places.length > 1);
