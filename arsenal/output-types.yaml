@@ -86,3 +86,36 @@ screen-lens:
             }
         required: [severity, scene, where, problem, change]
   required: [status, reason, scope, findings]
+# 変更に付いた引っかかりの原因を、深く問うた結果。
+probe:
+  type: object
+  properties:
+    status: { type: string, enum: [done, cut-short], description: "done when every cause was checked; cut-short when some were not, for time or amount." }
+    reason: { type: string, pattern: "^[^\\n]*$", description: "Which causes were not checked and why, in one English line. Empty for done." }
+    scope: { type: string, pattern: "^[^\\n]*$", description: "What was read to check the causes and what was not, in one English line." }
+    findings:
+      type: array
+      description: "The problems that stand, one entry per problem. An empty array when none does."
+      items:
+        type: object
+        properties:
+          cause: { type: string, description: "The id of the cause it comes from." }
+          viewpoint: { type: string, pattern: "^[^\\n]*$", description: "The heading, copied as is, of the viewpoint whose question names the problem. Empty when none fits." }
+          path: { type: string, description: "Path of the file with the problem, relative to the repository root." }
+          excerpt: { type: string, pattern: "^[^\\n]*$", description: "One line copied as is from the file at path, to find the place by search. Empty for something missing, such as a test." }
+          also: { type: array, description: "Other places of the same problem, each as path:line.", items: { type: string, pattern: "^[^\\n]*$" } }
+          trouble: { type: string, pattern: "^[^\\n]*$", description: "One use that goes wrong: who does what, with which input or order, and what happens. In English on one line." }
+          problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
+          fix: { type: string, pattern: "^[^\\n]*$", description: "The way to fix it when there is only one; otherwise what has to be decided and one tentative way. In English on one line." }
+          weight: { type: string, enum: [must, should, could], description: "must: 直さないとだめ; should: 直すとよい; could: できれば." }
+        required: [cause, viewpoint, path, excerpt, also, trouble, problem, fix, weight]
+    dropped:
+      type: array
+      description: "The causes that do not stand."
+      items:
+        type: object
+        properties:
+          cause: { type: string, description: "The id of the cause." }
+          why: { type: string, pattern: "^[^\\n]*$", description: "Why it does not stand, in English on one line, with the path of what was read." }
+        required: [cause, why]
+  required: [status, reason, scope, findings, dropped]

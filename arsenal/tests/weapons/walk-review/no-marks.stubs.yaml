@@ -1,0 +1,42 @@
+# 印が 1 つも無ければ、束ねる段、深く問う段、一歩引く段は動かず（差し替えを置かないので、動けば止まる）、問題が無かったことと、立ち止まらなかった行を返して完了する。
+# 試しの作業ツリーにある展開した物を、変更のファイルに見立てる。スクリプトの間の渡し方を、実際に動かして見る。
+walk-user__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-user__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+walk-value__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-value__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+walk-failure__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-failure__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+walk-time__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-time__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+walk-hostile__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-hostile__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+walk-next__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-next__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+fixture:
+  expect: completed
+  inputs: { paths: .archon/workflows/arsenal/archon-plugin.json }
+  reached:
+    [
+      pick-change,
+      walk-user__assemble,
+      walk-user__run,
+      walk-value__assemble,
+      walk-value__run,
+      walk-failure__assemble,
+      walk-failure__run,
+      walk-time__assemble,
+      walk-time__run,
+      walk-hostile__assemble,
+      walk-hostile__run,
+      walk-next__assemble,
+      walk-next__run,
+      merge,
+      owns-note,
+      fails-note,
+      promise-note,
+      needless-note,
+      number,
+      attach,
+      tally,
+    ]
+exec-code: true

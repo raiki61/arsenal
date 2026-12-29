@@ -1,0 +1,75 @@
+# 印が付くと、束ねる段へ印のファイルが渡り、原因のあった種類だけが深く問われ、一歩引く段に、動かなかった種類の訳、指摘、固まりのファイルが入り、番号で返した指摘を全文に戻して完了する。
+# 原因の無い種類（差し替えを置かない）は動かない。2 本の道が同じ所に付けた印は、1 つの番号（m1）になる。
+walk-user__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-user__run:
+  {
+    stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }],
+    marks: [{ path: .archon/workflows/arsenal/archon-plugin.json, line: 9, excerpt: "{", question: knows, snag: stub, look: [] }],
+  }
+walk-value__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-value__run:
+  {
+    stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }],
+    marks: [{ path: .archon/workflows/arsenal/archon-plugin.json, line: 9, excerpt: "{", question: knows, snag: stub, look: [] }],
+  }
+walk-failure__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-failure__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+walk-time__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-time__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+walk-hostile__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-hostile__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+walk-next__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-next__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+group__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+group__run: { causes: [{ kind: owns, cause: stub cause, marks: [m1] }] }
+owns__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+owns__run:
+  {
+    status: done,
+    reason: "",
+    scope: "stub scope",
+    findings: [{ cause: c1, viewpoint: stub, path: .archon/workflows/arsenal/archon-plugin.json, excerpt: "{", also: [], trouble: stub, problem: stub, fix: stub, weight: should }],
+    dropped: [],
+  }
+overview__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+overview__run: { whole: "stub", units: [{ key: stub, weight: should, how: fix, message: stub, findings: [{ lens: owns, index: 0 }], restored: [] }], dropped: [] }
+fixture:
+  expect: completed
+  inputs: { paths: .archon/workflows/arsenal/archon-plugin.json }
+  reached:
+    [
+      pick-change,
+      walk-user__assemble,
+      walk-user__run,
+      walk-value__assemble,
+      walk-value__run,
+      walk-failure__assemble,
+      walk-failure__run,
+      walk-time__assemble,
+      walk-time__run,
+      walk-hostile__assemble,
+      walk-hostile__run,
+      walk-next__assemble,
+      walk-next__run,
+      merge,
+      group__assemble,
+      group__run,
+      split,
+      owns__assemble,
+      owns__run,
+      owns-note,
+      fails-note,
+      promise-note,
+      needless-note,
+      number,
+      overview__assemble,
+      overview__run,
+      attach,
+      tally,
+    ]
+  resolved-text-contains:
+    walk-value__run: "## 歩く道\n値の道\n\n## 変更\n{\"diff_path\":"
+    group__run: "merge-marks/marks.json"
+    owns__run: "split-causes/owns.json"
+    overview__run: "No mark led to a cause of this kind."
+exec-code: true

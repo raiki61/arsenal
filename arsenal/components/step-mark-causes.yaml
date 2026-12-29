@@ -1,0 +1,53 @@
+# ステップ「印を原因で束ねる」。
+# 当否と重さは決めず、印を外させない。外す判断を、コードを確かめる段の 1 か所に寄せ、束ねながら黙って落とせなくするため。
+# 同じ場所の束ね（指摘を束ねるステップ）と分けるのは、離れた場所の印を、コードを読んで同じ直しで消えるかで束ね、種類も付けるためで、ツールが要る。
+name: step-mark-causes
+description: One step that groups marks left in a change by the cause they share, wherever they are, and names the kind of each cause. Does not judge or drop them. Reads only; changes no file.
+inputs:
+  input: { description: "The change and the numbered marks, each as the path of a file, each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/merger]
+      prompt: [core/review/mark-kinds, flows/step-mark-causes]
+      input: ""
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@merge"
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        causes:
+          type: array
+          description: "One entry per cause."
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum: [owns, fails, promise, needless]
+                description: "owns: 知りすぎ・置き場所; fails: 失敗と後始末; promise: 約束と名前; needless: 要るか・重なり."
+              cause: { type: string, pattern: "^[^\\n]*$", description: "The cause the marks share, in one English sentence on one line." }
+              marks:
+                type: array
+                minItems: 1
+                description: "The ids of the marks that share the cause."
+                items: { type: string }
+            required: [kind, cause, marks]
+      required: [causes]

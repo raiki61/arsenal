@@ -1,0 +1,9 @@
+# 組み立てた部品の文が AI のノードに届く。確かめる見出しは、このステップにだけ並ぶ部品の物にする（ほかのステップと並びを取り違えたら落ちるように）。
+run: { stops: [], marks: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input: /artifacts/collect/change.diff" }
+  resolved-text-contains:
+    run: "# 変更の中を歩く流れ"
+exec-code: true

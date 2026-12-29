@@ -1,0 +1,90 @@
+# ステップ「一歩引いて、伝える文にする」。
+# 指摘を出した会話とは別の会話で、並べて見させる（開発ルールの「ステップを分ける理由は 5 つに限る」の 2）。指摘、外した物と訳、固まりの数は、見直す対象そのものなので渡し、当否は実物で確かめさせる。
+# 指摘を判定するステップ（step-judge）を使わない訳: 外した物を戻すことと、印の固まりから分け方を疑うことが、そのステップに無い。足すと、そのステップを使うほかのレビューの動きが変わる。
+# 指摘は写させず、番号で指させる。写させると、指摘が多いときに、写しが縮むか抜けても、成功で終わった（issue #281）。
+name: step-overview
+description: One step that steps back over checked findings, the causes dropped and where marks cluster, doubts the split itself, merges findings of the same problem and writes what to tell the author. Reads only; changes no file.
+inputs:
+  input: { description: "The change, what each kind looked at and dropped, the numbered findings, and where the marks cluster, each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/judge]
+      prompt:
+        [
+          core/review/clusters,
+          core/design/wrong-split,
+          core/delivery/one-purpose-change,
+          core/review/same-problem,
+          core/review/worth-raising,
+          core/review/fix-or-question,
+          flows/numbered-findings,
+          flows/step-overview,
+        ]
+      input: ""
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@judge"
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        whole:
+          type: string
+          description: "What stepping back shows, in English: where the findings and marks cluster, and whether one split or way of asking, if changed, would remove many at once. Says so when nothing like that shows."
+        units:
+          type: array
+          description: "One entry per problem to tell the author. An empty array when there is none."
+          items:
+            type: object
+            properties:
+              key: { type: string, pattern: "^[^\\n]*$", description: "A short name of the problem: where and what, in English on one line." }
+              weight: { type: string, enum: [must, should, could], description: "must: 直さないとだめ; should: 直すとよい; could: できれば." }
+              how: { type: string, enum: [fix, ask, frame], description: "fix: 直し方をそのまま言う; ask: 事情を問う; frame: 問いを上げる." }
+              message:
+                {
+                  type: string,
+                  description: "What to tell the author, in English, with the use that goes wrong. For ask, what would withdraw it. For frame, the sign, what exists now, one tentative way and the test that it is fixed.",
+                }
+              findings:
+                type: array
+                description: "The findings in this unit."
+                items:
+                  type: object
+                  properties:
+                    lens: { type: string, description: "The name of the viewpoint given with the finding." }
+                    index: { type: integer, minimum: 0, description: "The index given with the finding." }
+                  required: [lens, index]
+              restored:
+                {
+                  type: array,
+                  description: "The ids of dropped causes brought back into this unit because the reason for dropping them is wrong; the message says why. Empty when none.",
+                  items: { type: string },
+                }
+            required: [key, weight, how, message, findings, restored]
+        dropped:
+          type: array
+          description: "The findings that do not stand."
+          items:
+            type: object
+            properties:
+              lens: { type: string, description: "The name of the viewpoint given with the finding." }
+              index: { type: integer, minimum: 0, description: "The index given with the finding." }
+              why: { type: string, pattern: "^[^\\n]*$", description: "Why it does not stand, in English on one line, with the path of what was read." }
+            required: [lens, index, why]
+      required: [whole, units, dropped]

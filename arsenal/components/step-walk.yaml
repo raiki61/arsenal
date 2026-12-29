@@ -1,0 +1,65 @@
+# ステップ「変更の中を歩く」。1 人が 1 本の道を歩き、立ち止まった場所と、引っかかりの印を返す。
+# 道の見方は、1 つの部品に全部を並べ、入力の名前で AI が 1 本を選ぶ。部品を入力で選んで並べる形は採らない（組み立てのコードに条件分岐を置かない。方式設計書の「決めたこと」の 3）。
+# 道ごとに会話を分けるのは、互いに独立で、並べて動かせるため（開発ルールの「ステップを分ける理由は 5 つに限る」の 4）。
+# 掘らせずに印だけを返させるのは、掘り始めると、残りの場所を見ずに終わるため。当否は、別の会話が実物で確かめる。
+# 使う側が相手の決める事を決めていないかの観点（core/design/who-decides）も並べる訳: 「何を知っているか」と問うだけでは、相手のデータの形を扱っている所に印が付かなかった。
+name: step-walk
+description: One step that walks through a change along one named path, stopping at each place to ask the same questions, and returns every stop and a mark for each snag. Does not judge or fix. Reads only; changes no file.
+inputs:
+  input: { description: "The name of the path to walk and the change, as the path of a file holding it as a unified diff, each under a heading." }
+returns: run
+nodes:
+  - id: assemble
+    script: assemble
+    runtime: bun
+    with:
+      system: [adapters/personas/reviewer]
+      prompt: [core/design/who-decides, core/review/walk-stops, core/review/walk-paths, flows/step-walk]
+      input: ""
+    output_format:
+      type: object
+      properties: { system: { type: string }, prompt: { type: string } }
+      required: [system, prompt]
+
+  - id: run
+    depends_on: [assemble]
+    context: fresh
+    model: "@review"
+    allowed_tools: [Read, Grep, Glob]
+    systemPrompt: $assemble.output.system
+    prompt: |
+      $assemble.output.prompt
+
+      # 入力
+      $INPUTS.input
+    output_format:
+      type: object
+      properties:
+        stops:
+          type: array
+          description: "Every place stopped at on the walk, in the order walked, whether or not anything snagged there."
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Path of the file, relative to the repository root." }
+              from: { type: integer, minimum: 1, description: "First line of the place in the file as it is in the working tree." }
+              to: { type: integer, minimum: 1, description: "Last line of the place." }
+              does: { type: string, pattern: "^[^\\n]*$", description: "What the place does, in a few English words on one line." }
+            required: [path, from, to, does]
+        marks:
+          type: array
+          description: "One entry per snag. An empty array when nothing snagged."
+          items:
+            type: object
+            properties:
+              path: { type: string, description: "Path of the file with the snag, relative to the repository root." }
+              line: { type: integer, minimum: 1, description: "Line of the snag in the file as it is in the working tree." }
+              excerpt: { type: string, pattern: "^[^\\n]*$", description: "That line, copied as is from the file." }
+              question: { type: string, enum: [knows, fails, name], description: "The question it snagged on: knows for 知っている事, fails for 失敗, name for 名前." }
+              snag: { type: string, pattern: "^[^\\n]*$", description: "What snagged, in one or two English sentences on one line." }
+              look:
+                type: array
+                description: "Places to read to check it, each as path:line."
+                items: { type: string, pattern: "^[^\\n]*$" }
+            required: [path, line, excerpt, question, snag, look]
+      required: [stops, marks]
