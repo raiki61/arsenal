@@ -1,5 +1,5 @@
 # 組み立てた部品の文が AI のノードに届く。確かめる見出しは、このステップにだけ並ぶ部品の物にする（ほかのステップと並びを取り違えたら落ちるように）。
-run: { whole: "", units: [], dropped: [] }
+run: { whole: "", units: [], questions: [], dropped: [] }
 fixture:
   expect: completed
   reached: [assemble, run]

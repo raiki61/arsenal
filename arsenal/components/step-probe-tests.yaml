@@ -3,7 +3,7 @@
 name: step-probe-tests
 description: One step that checks, against the code, the causes behind marks left in a change that are about tests that catch nothing, repeat others, guard a wrong behavior or are missing, and returns the problems that stand and the causes dropped with why. Reads only; changes no file.
 inputs:
-  input: { description: "The change and the causes with their marks, each as the path of a file, each under a heading." }
+  input: { description: "The change and the causes with their marks, each as the path of a file, and the findings already raised from the purpose, each under a heading." }
 returns: run
 nodes:
   - id: assemble
@@ -20,6 +20,7 @@ nodes:
           core/testing/change-detector-tests,
           core/review/worth-raising,
           core/review/absence-claims,
+          flows/already-raised,
           flows/step-probe,
         ]
       input: ""

@@ -36,13 +36,15 @@ owns__run:
     dropped: [],
   }
 overview__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-overview__run: { whole: "stub", units: [{ key: stub, weight: should, how: fix, message: stub, findings: [{ lens: owns, index: 0 }], restored: [] }], dropped: [] }
+overview__run: { whole: "stub", units: [{ key: stub, weight: should, how: fix, message: stub, findings: [{ lens: owns, index: 0 }], restored: [] }], questions: [], dropped: [] }
 fixture:
   expect: completed
   inputs: { paths: .archon/workflows/arsenal/archon-plugin.json }
   reached:
     [
       pick-change,
+      pick-purpose,
+      prune-note,
       walk-change__assemble,
       walk-change__run,
       walk-change__followup,

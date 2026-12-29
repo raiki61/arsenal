@@ -1,0 +1,61 @@
+# 印が無くても、目的を渡せば、目的から見た指摘が一歩引く段へ届き、人への問いが、問いのまま返る。
+walk-change__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+walk-change__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [], answers: [] }
+walk-change__followup: { stops: [], marks: [], answers: [{ thing: stub, path: .archon/workflows/arsenal/archon-plugin.json, line: 1, cause: stub, decides: stub, gone: stub, change: stub }] }
+walk-caller__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-caller__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+walk-user__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-user__run: { status: not-applicable, reason: "stub reason", stops: [], marks: [] }
+walk-failure__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-failure__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+walk-time__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-time__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+walk-hostile__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-hostile__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+group__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+group__run: { causes: [] }
+prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+prune__run: { status: done, reason: "", scope: "stub scope", findings: [{ path: .archon/workflows/arsenal/archon-plugin.json, problem: stub, reason: stub }] }
+overview__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+overview__run: { whole: "stub", units: [], questions: [{ kind: worth, question: stub, options: [], reason: stub, findings: [{ lens: prune, index: 0 }] }], dropped: [] }
+fixture:
+  expect: completed
+  inputs: { paths: .archon/workflows/arsenal/archon-plugin.json, purpose: .archon/workflows/arsenal/archon-plugin.json }
+  reached:
+    [
+      pick-change,
+      pick-purpose,
+      prune__assemble,
+      prune__run,
+      prune-note,
+      walk-change__assemble,
+      walk-change__run,
+      walk-change__followup,
+      walk-caller__assemble,
+      walk-caller__run,
+      walk-user__assemble,
+      walk-user__run,
+      walk-failure__assemble,
+      walk-failure__run,
+      walk-time__assemble,
+      walk-time__run,
+      walk-hostile__assemble,
+      walk-hostile__run,
+      merge,
+      group__assemble,
+      group__run,
+      split,
+      owns-note,
+      fails-note,
+      promise-note,
+      needless-note,
+      tests-note,
+      number,
+      overview__assemble,
+      overview__run,
+      attach,
+      tally,
+    ]
+  resolved-text-contains:
+    overview__run: '"lens":"prune"'
+exec-code: true

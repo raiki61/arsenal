@@ -6,16 +6,17 @@
 # 確かめていない事: AI の出力が、環境変数 1 つの上限（検証 36）を超えないか。超えると、受け取るスクリプトが起動できない（方式設計書の「決めていない事項」）。
 name: walk-review
 description: >-
-  Walks through the change on the current branch along seven paths (the programmer calling it, the person using the product, its values, its failures, its lifetime, an attacker, the next person to edit it) and questions deeply only the places where something snagged.
+  Walks through the change on the current branch along seven paths (the programmer calling it, the person using the product, its values, its failures, its lifetime, an attacker, the next person to edit it) and questions deeply only the places where something snagged; given the purpose of the change, it also decides from the purpose alone what must be protected and looks for whole parts nothing needs, parts that protect the same thing twice, large parts that may not be worth their size, and what nothing protects.
   It finds problems of who knows and decides what, half-done states, misleading names, needless parts, comments and tests that are not needed or are missing, and writes what to tell the author, stepping back to doubt the split itself. It can also take given files or folders in place of a change.
   Use it when asked with arsenal to walk through a change (for example 「arsenal で、この変更の中を歩いて見て」), or when walk-review is named.
 
   Changes no file and runs no code; every AI reads only. It does not check the repository's own rules or documents one by one (deep-review does), nor every test of the change (audit-tests does): it looks only at tests a walk stopped at.
-  Runs up to thirteen AI steps: six walks (the one on the values and the next person to edit is then asked, in the same conversation, four questions about every single thing the change adds), one that groups the marks and those answers, up to five that question the causes (one per kind of cause) and one that steps back. When no cause is found, only the walks and the grouping run.
-  Returns JSON: whole (what stepping back shows), units (what to tell the author, heaviest first: message, weight must, should or could, how it is told, the findings in full, and causes brought back in restored), dropped (findings dropped at the end) and dropped_early (causes dropped when questioned), each with why,
+  Runs up to fourteen AI steps: six walks (the one on the values and the next person to edit is then asked, in the same conversation, four questions about every single thing the change adds), one that looks from the purpose (beside the walks, without their marks), one that groups the marks and those answers, up to five that question the causes (one per kind of cause) and one that steps back. When no cause is found and no purpose is given, only the walks and the grouping run.
+  Returns JSON: whole (what stepping back shows), units (what to tell the author, heaviest first: message, weight must, should or could, how it is told, the findings in full, and causes brought back in restored), questions (what only a person can decide, with no weight: kind worth, whether a large part is worth its size, or gap, something the purpose needs protected that nothing protects; each with options and its findings), prune (what the look from the purpose covered; status not-run when no purpose was given, so nothing was looked at from it), dropped (findings dropped at the end) and dropped_early (causes dropped when questioned), each with why,
   unanswered (causes nobody answered about), not_walked (paths that do not apply to the change, with why), unwalked (changed lines at which no walk stopped, by file; no lines means a file whose change adds no line), misplaced (marks, findings or causes that were left out, used twice or do not exist), counts (what became of the causes, by walk, by viewpoint and by kind) and record_path (a file with one row per cause).
-  Report whole first, then every unit in the order given, small ones too; then dropped, dropped_early, unanswered, not_walked, unwalked and misplaced. Do not leave out units because there are many.
+  Report whole first, then every unit in the order given, small ones too; then every question with all its options, without answering it for the user; then what prune did not look at, dropped, dropped_early, unanswered, not_walked, unwalked and misplaced. Do not leave out units because there are many.
   Run it with --no-worktree or --from <branch>.
+  Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>, taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
   When the current branch sits on another branch not yet merged, pass that branch's plain name (without origin/) with --input against=<branch> to leave its changes out; it cannot be combined with paths.
   Take the branch from the user's request; when the request does not name it and the user says the branch sits on another one, ask for it; do not guess it.
   To look at what already exists instead of a change, pass --input paths="<path> <path> ..." (relative to the repository root). Keep the paths narrow: everything under them is read as one change.
@@ -27,6 +28,9 @@ inputs:
     # Archon の --base でなく入力で替える訳は、方式設計書の「動かす場所」にある。
     default: ""
     description: "Plain name of the branch to take the change against in place of the base branch, such as feature/y (without origin/). Empty to use the base branch."
+  purpose:
+    default: ""
+    description: "Absolute path of a document that states the purpose of the change, such as the pull request description or the plan. Empty when there is none."
 returns: tally
 nodes:
   - id: collect
@@ -50,6 +54,34 @@ nodes:
     with: { paths: $INPUTS.paths, against: $INPUTS.against, change: { from: $collect.output.diff_path, if_skipped: "" } }
     output_format: *diff
 
+  # 変更の目的は変更からは読めないので、渡された物だけを見る（fallback は空）。渡された文書が読めなければ、歩く前に失敗する。
+  - id: pick-purpose
+    script: pick-purpose
+    runtime: bun
+    with: { given: $INPUTS.purpose, fallback: "" }
+    output_format: { type: object, properties: { path: { type: string } }, required: [path] }
+
+  # 守りたい事を、変更を見る前に目的だけから決めさせるので、歩いた印は渡さない。
+  - id: prune
+    include: step-prune
+    depends_on: [pick-change, pick-purpose]
+    when: "$pick-purpose.output.path != ''"
+    with:
+      input: |
+        ## 目的
+        $pick-purpose.output.path
+
+        ## 見る範囲
+        $pick-change.output
+  - id: prune-note
+    script: note-skipped
+    runtime: bun
+    depends_on: [pick-purpose, prune]
+    trigger_rule: none_failed_min_one_success
+    with: { output: { from: $prune.output, if_skipped: null }, why: "No purpose was given, and what must be protected cannot be decided without one." }
+    output_format: { type: object, properties: { text: { type: string } }, required: [text] }
+
+  # 歩く人には、目的を渡さない。渡すと見つかる物が増えるかは、試していない。
   - id: walk-caller
     include: step-walk
     depends_on: [pick-change]
@@ -203,9 +235,10 @@ nodes:
 
         ## 原因
         $split.output.paths.promise
+  # 丸ごと外せる物とテストの重なりは、目的から見る段も挙げるので、先に挙がった物を渡し、同じ物を 2 回判断させない。目的が無ければ、この 2 つの段が全部を見る。
   - id: needless
     include: step-probe-needless
-    depends_on: [pick-change, split]
+    depends_on: [pick-change, split, prune-note]
     when: "$split.output.paths.needless != ''"
     with:
       input: |
@@ -214,9 +247,12 @@ nodes:
 
         ## 原因
         $split.output.paths.needless
+
+        ## もう挙がった指摘
+        $prune-note.output.text
   - id: tests
     include: step-probe-tests
-    depends_on: [pick-change, split]
+    depends_on: [pick-change, split, prune-note]
     when: "$split.output.paths.tests != ''"
     with:
       input: |
@@ -225,6 +261,9 @@ nodes:
 
         ## 原因
         $split.output.paths.tests
+
+        ## もう挙がった指摘
+        $prune-note.output.text
 
   # 飛ばされた段だけに頼ると、この段も飛ぶので、原因を分けた段も待つ。
   - id: owns-note
@@ -266,9 +305,10 @@ nodes:
   - id: number
     script: number-findings
     runtime: bun
-    depends_on: [owns-note, fails-note, promise-note, needless-note, tests-note]
+    depends_on: [prune-note, owns-note, fails-note, promise-note, needless-note, tests-note]
     with:
-      names: [owns, fails, promise, needless, tests]
+      names: [prune, owns, fails, promise, needless, tests]
+      prune: $prune-note.output.text
       owns: $owns-note.output.text
       fails: $fails-note.output.text
       promise: $promise-note.output.text
@@ -284,8 +324,8 @@ nodes:
 
   - id: overview
     include: step-overview
-    depends_on: [pick-change, merge, split, number]
-    when: "$split.output.any == 'true'"
+    depends_on: [pick-change, pick-purpose, merge, split, number]
+    when: "$split.output.any == 'true' || $pick-purpose.output.path != ''"
     with:
       input: |
         ## 変更
@@ -309,12 +349,12 @@ nodes:
     depends_on: [number, overview]
     trigger_rule: none_failed_min_one_success
     with:
-      judged: { from: $overview.output, if_skipped: { whole: "No walk led to a cause to question.", units: [], dropped: [] } }
+      judged: { from: $overview.output, if_skipped: { whole: "No walk led to a cause to question.", units: [], questions: [], dropped: [] } }
       lenses: $number.output.path
     output_format:
       type: object
-      properties: { units: { type: array }, dropped: { type: array }, misplaced: { type: object } }
-      required: [units, dropped, misplaced]
+      properties: { units: { type: array }, questions: { type: array }, dropped: { type: array }, misplaced: { type: object } }
+      required: [units, questions, dropped, misplaced]
 
   - id: tally
     script: tally-walk
@@ -332,6 +372,8 @@ nodes:
       properties:
         whole: { type: string }
         units: { type: array }
+        questions: { type: array }
+        prune: { type: object }
         dropped: { type: array }
         dropped_early: { type: array }
         unanswered: { type: array }
@@ -340,4 +382,4 @@ nodes:
         misplaced: { type: object }
         counts: { type: object }
         record_path: { type: string }
-      required: [whole, units, dropped, dropped_early, unanswered, not_walked, unwalked, misplaced, counts, record_path]
+      required: [whole, units, questions, prune, dropped, dropped_early, unanswered, not_walked, unwalked, misplaced, counts, record_path]

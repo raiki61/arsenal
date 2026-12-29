@@ -3,7 +3,7 @@
 name: step-probe-needless
 description: One step that checks, against the code, the causes behind marks left in a change that are about whether it is needed, repeats something or costs more than it gives, and returns the problems that stand and the causes dropped with why. Reads only; changes no file.
 inputs:
-  input: { description: "The change and the causes with their marks, each as the path of a file, each under a heading." }
+  input: { description: "The change and the causes with their marks, each as the path of a file, and the findings already raised from the purpose, each under a heading." }
 returns: run
 nodes:
   - id: assemble
@@ -15,7 +15,6 @@ nodes:
         [
           core/review/need-evidence,
           core/interface/new-surface,
-          core/design/accidental-complexity,
           core/design/zero-overhead,
           core/design/dependency-outlook,
           core/design/stated-rule,
@@ -25,6 +24,7 @@ nodes:
           core/review/copied-example,
           core/review/worth-raising,
           core/review/absence-claims,
+          flows/already-raised,
           flows/step-probe,
         ]
       input: ""

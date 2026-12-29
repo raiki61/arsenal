@@ -1,13 +1,18 @@
 // 伝える文のまとまり（INPUTS_ATTACHED。JSON の字。指摘は全文に戻してある）を重い順に並べ、戻した原因を全文にし、歩いた結果を最後まで追った記録を付けて返す。
 // 受け取るファイルのパス: 種類ごとの指摘（INPUTS_LENSES）、原因（INPUTS_CAUSES）、どの道も立ち止まらなかった行（INPUTS_UNWALKED）。変更に当てはまらなかった道（INPUTS_NOT_WALKED。JSON の字）は、そのまま返す。
 // 記録（record_path のファイル。原因 1 つに 1 行）は、後から実行をまたいで、どの道とどの観点の指摘が残ったかを数えるための物である。
+// 目的から見た結果（prune）は、歩いた印から出ず、原因を持たないので、記録に数えず、見た範囲だけを返す。
 // 答えの無い原因を unanswered に入れて返すのは、問題の無い原因と読ませないため。
 import { readRunFile, writeRunReadable } from "./run-file";
 import { type Cause, walksOf } from "./split-causes";
 
 type Found = { cause: string; viewpoint: string };
 type Probe = { findings: Found[]; dropped?: { cause: string; why: string }[] };
-type Attached = { units: { key: string; weight: string; findings: { lens: string; finding: Found }[]; restored: string[] }[]; dropped: { finding: Found; why: string }[]; misplaced: unknown };
+type Attached = {
+  units: { key: string; weight: string; findings: { lens: string; finding: Partial<Found> }[]; restored: string[] }[];
+  dropped: { finding: Partial<Found>; why: string }[];
+  misplaced: unknown;
+};
 type Causes = { causes: Cause[]; misplaced: unknown };
 const WEIGHTS = ["must", "should", "could"];
 function fail(why: string): never {
@@ -63,8 +68,10 @@ export function tally(attached: Attached, probes: Record<string, Probe>, { cause
 
 if (import.meta.main) {
   const env = (name: string) => process.env[name] || fail(`${name} is not set.`);
-  const { record, ...result } = tally(JSON.parse(env("INPUTS_ATTACHED")), readRunFile<Record<string, Probe>>(env("INPUTS_LENSES")), readRunFile<Causes>(env("INPUTS_CAUSES")));
+  const { prune, ...probes } = readRunFile<Record<string, Probe>>(env("INPUTS_LENSES"));
+  const { findings: _, ...looked } = prune ?? fail("the lens outputs have no prune.");
+  const { record, ...result } = tally(JSON.parse(env("INPUTS_ATTACHED")), probes, readRunFile<Causes>(env("INPUTS_CAUSES")));
   const record_path = writeRunReadable("tally-walk", "record.json", record);
   // process.exit を呼ばない（訳は run-file.ts の頭）
-  process.stdout.write(JSON.stringify({ ...result, not_walked: JSON.parse(env("INPUTS_NOT_WALKED")), unwalked: readRunFile(env("INPUTS_UNWALKED")), record_path }));
+  process.stdout.write(JSON.stringify({ ...result, prune: looked, not_walked: JSON.parse(env("INPUTS_NOT_WALKED")), unwalked: readRunFile(env("INPUTS_UNWALKED")), record_path }));
 }

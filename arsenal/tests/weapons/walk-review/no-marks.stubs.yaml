@@ -22,6 +22,8 @@ fixture:
   reached:
     [
       pick-change,
+      pick-purpose,
+      prune-note,
       walk-change__assemble,
       walk-change__run,
       walk-change__followup,

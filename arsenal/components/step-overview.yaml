@@ -67,6 +67,33 @@ nodes:
                   items: { type: string },
                 }
             required: [key, weight, how, message, findings, restored]
+        questions:
+          type: array
+          description: "What only a person can decide. An empty array when there is none."
+          items:
+            type: object
+            properties:
+              kind: { type: string, enum: [worth, gap], description: "worth: 大きさに見合うか; gap: 抜け." }
+              question: { type: string, pattern: "^[^\\n]*$", description: "In English on one line, answerable without reading anything else." }
+              options:
+                type: array
+                description: "Two or more choices, such as keeping or removing, adding or accepting the gap."
+                items:
+                  type: object
+                  properties: { choice: { type: string, pattern: "^[^\\n]*$" }, consequence: { type: string, pattern: "^[^\\n]*$", description: "What happens when it is chosen." } }
+                  required: [choice, consequence]
+              reason:
+                { type: string, pattern: "^[^\\n]*$", description: "Why a person must decide it: for worth, the size and the gap left without it; for gap, what would break with nobody noticing." }
+              findings:
+                type: array
+                description: "The findings that ask this."
+                items:
+                  type: object
+                  properties:
+                    lens: { type: string, description: "The name of the viewpoint given with the finding." }
+                    index: { type: integer, minimum: 0, description: "The index given with the finding." }
+                  required: [lens, index]
+            required: [kind, question, options, reason, findings]
         dropped:
           type: array
           description: "The findings that do not stand."
@@ -77,4 +104,4 @@ nodes:
               index: { type: integer, minimum: 0, description: "The index given with the finding." }
               why: { type: string, pattern: "^[^\\n]*$", description: "Why it does not stand, in English on one line, with the path of what was read." }
             required: [lens, index, why]
-      required: [whole, units, dropped]
+      required: [whole, units, questions, dropped]
