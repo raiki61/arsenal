@@ -10,12 +10,12 @@
 
 ## 問いを上げるときに添える物
 
-問いだけだと、相手は、近い所を少し直して答えたことにする場合がある。「ここではない」だけだと、どこへ動かせばよいかが伝わらない。次の 4 つを添える。
+問いだけだと、相手は、近い所を少し直して答えたことにする場合がある。「ここでなく、あちらに置く物だ」だけだと、何をどう動かせばよいかが伝わらない。次の 4 つを添える。
 
 - 印: 変更のどの行が、枠の合っていない事を示しているか。
 - 今ある物: 今ある頼み方や、同じ問題を解いている前例と、それでは何が足りないか。
 - 仮の案: 1 つでよい。仮だと書き、ほかの形も受ける。
-- 直ったと言える状態: どの案を採っても成り立つはずの事を 1 文で書く。形だけの直しと、枠からの直しを、これで見分ける。
+- 直ったと言う基準: どの案を採っても成り立つはずの事を 1 文で書く。形だけの直しと、枠からの直しを、これで見分ける。
 
 ## 自信が無いとき
 
@@ -33,5 +33,5 @@
 - 問いを上げる: 「ノードの変更を追う仕組みが要る訳が、まだ分からない。使っているのは、同期の時に読むラベルだけである。ラベルの表と鍵 1 つで足りるように見える。それで動かない所はあるか。無ければ、追う仕組みは丸ごと要らないはずである。」
 - 問いを上げる: 「画像を変換する関数に、配り方の引数が増えた。配り方は URL を作る時に決まる事で、変換には要らない。変換の結果に URL を聞く時に渡す形はどうか。別の形でもよいが、変換の関数は、配り方を知らずに済むはずである。」
 
-<!-- 出所: 直し方の例の python/cpython の PR 8474（<https://github.com/python/cpython/pull/8474#discussion_r205562023>）、事情を問う例の Linux の persistent_ram の変更（<https://lkml.iu.edu/hypermail/linux/kernel/1203.1/00248.html>）、惜しい例の kubernetes/kubernetes の PR 72046 の 1 度目（<https://github.com/kubernetes/kubernetes/pull/72046#discussion_r314046709>）、ノードの問いを上げる例の同じ PR の 2 度目（<https://github.com/kubernetes/kubernetes/pull/72046#discussion_r315372609>）、画像の問いを上げる例の rails/rails の PR 34477（<https://github.com/rails/rails/pull/34477#discussion_r335628013>）、直ったと言える状態の rust-lang/rust の PR 45047（<https://github.com/rust-lang/rust/pull/45047#discussion_r144963205>）、「ここではない」だけの指摘の kubernetes/kubernetes の PR 48574（<https://github.com/kubernetes/kubernetes/pull/48574#discussion_r127856711>）、確かめた事と推測の分け方の python/cpython の PR 17421（<https://github.com/python/cpython/pull/17421#pullrequestreview-324968512>）。例は短く作り直した物で、訳文ではない。元には無い「直ったと言える状態」や「下げる条件」を足した例があり、1 度目の指摘にあった案は、例から落とした。 -->
-<!-- 確かめていない事: 添える 4 つで、直しが良くなるか。作り物の変更 1 つの試しでは、指摘の書き方は変わったが、問いだけを渡しても枠から直り、直しに差は出なかった。 -->
+<!-- 出所: python/cpython の PR 8474（<https://github.com/python/cpython/pull/8474#discussion_r205562023>）、Linux の persistent_ram の変更（<https://lkml.iu.edu/hypermail/linux/kernel/1203.1/00248.html>）、kubernetes/kubernetes の PR 72046 の 1 度目の指摘（<https://github.com/kubernetes/kubernetes/pull/72046#discussion_r314046709>）、同じ PR の 2 度目の指摘（<https://github.com/kubernetes/kubernetes/pull/72046#discussion_r315372609>）、rails/rails の PR 34477（<https://github.com/rails/rails/pull/34477#discussion_r335628013>）、rust-lang/rust の PR 45047（<https://github.com/rust-lang/rust/pull/45047#discussion_r144963205>）、kubernetes/kubernetes の PR 48574（<https://github.com/kubernetes/kubernetes/pull/48574#discussion_r127856711>）、python/cpython の PR 17421（<https://github.com/python/cpython/pull/17421#pullrequestreview-324968512>）。例は短く作り直した物で、訳文ではない。1 度目の指摘にあった案は、例から落とした。 -->
+<!-- 確かめていない事: 添える 4 つで、直しが良くなるか。 -->
