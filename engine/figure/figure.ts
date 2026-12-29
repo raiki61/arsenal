@@ -16,7 +16,7 @@
 // 根拠の事実: ステップに続きの問いを足した PR #88 を、控えを入れたブランチに取り込んだとき、ステップの YAML だけが変わり、git に入れた控えの 1 本で、そのステップのカードの幅と高さが、YAML から組む物と合わなくなった（取り込みの commit 94e5a71 で作り直した）。入れた日: 2026-12-10。外す条件: 控えから位置を読む物が無くなったとき。
 // 外す条件: 図を描いて書く所（SVG と HTML）は、Archon が、1 本のワークフローの中の段を図にして出せるようになったら（いまの archon pack graph は、ワークフロー同士のつながりだけを出す）。組んだ図を外へ出す所（Figure、toStage と、load.ts）は、控えから図を組む物が無くなったとき。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { ElkExtendedEdge, ElkNode } from "../../dev/node_modules/elkjs/lib/elk-api";
 import { FIELDS, parts } from "../assemble/assemble";
 import { onePage } from "../common/one-page";
@@ -72,7 +72,7 @@ const gateOf = (node: Node) => valueLines(GATE, node);
 // 繰り返し（loop_group:）のキー。nodes のほかは、枠の見出しの下に出す。ほかのキーが来たら止める。
 const LOOP = ["until_bash", "until", "max_iterations", "on_exhausted", "fresh_context"];
 // ステップの AI のノードで、図にするキー（と、図にしないと決めたキー）。ほかのキーが来たら、同じく止める（skills: と plugins: を黙って落とし、渡した道具が図から読めなかった。issue #56）。
-const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools", "denied_tools", "skills", "plugins", "systemPrompt", "prompt", "output_type", "output_format"]);
+const KNOWN_AI = new Set(["id", "depends_on", "context", "model", "allowed_tools", "denied_tools", "skills", "plugins", "mcp", "systemPrompt", "prompt", "output_type", "output_format"]);
 
 // ---- カードの色と中身 ----
 // tint は札と範囲の薄い地の元の色、deep はその地の上で読める字の色。
@@ -99,7 +99,17 @@ function loopSpec(at: string, value: unknown): { nodes: Node[]; lines: string[] 
 const cardOf = (face: Face, dialog?: Card["dialog"]): Card => ({ face, ...measure(face), ...(dialog === undefined ? {} : { dialog }) });
 
 // Assemble の with: の input は、ステップへの入力を空にする欄。
-type Ai = Node & { prompt: string; model: string; systemPrompt?: string; allowed_tools?: string[]; denied_tools?: string[]; context?: unknown; skills?: string[]; plugins?: string[] };
+type Ai = Node & {
+  prompt: string;
+  model: string;
+  systemPrompt?: string;
+  allowed_tools?: string[];
+  denied_tools?: string[];
+  context?: unknown;
+  skills?: string[];
+  plugins?: string[];
+  mcp?: { path: string };
+};
 type Field = (typeof FIELDS)[number];
 type Assemble = Node & { script: string; with: Partial<Record<Field, string[]>> & { input?: string } };
 function stepNodes(step: string, doc: Doc): { ai: Ai; follow: Ai | undefined; assemble: Assemble } {
@@ -171,6 +181,7 @@ function stepCard(id: string, step: string, doc: Doc, aliases: Aliases, repo: st
   const allowed = ai.allowed_tools ?? [];
   const tools = [
     ...(allowed.length === 0 ? [] : [{ label: "allowed_tools", name: allowed.join(" / ") }]),
+    ...(ai.mcp === undefined ? [] : [{ label: "mcp", name: basename(ai.mcp.path, ".json") }]),
     ...(ai.denied_tools ?? []).map((name) => ({ label: "denied_tools", name })),
     ...(ai.skills ?? []).map((name) => ({ label: "skills", name })),
     ...(ai.plugins ?? []).map((name) => ({ label: "plugins", name })),

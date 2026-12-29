@@ -23,6 +23,7 @@ nodes:
     context: fresh
     model: "@review"
     allowed_tools: [Read, Grep, Glob]
+    mcp: { path: .config/look.json, optional: true }
     systemPrompt: $assemble.output.system
     prompt: |
       $assemble.output.prompt

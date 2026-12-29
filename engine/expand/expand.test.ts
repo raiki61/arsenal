@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, sep } from "node:path";
-import { expand } from "./expand";
+import { expand, LOOK } from "./expand";
 
 let tmp: string;
 let repo: string;
@@ -60,6 +60,7 @@ test("対応の表どおりに、中身を変えずに写り、入口は arsenal
     entrypoints: { hello: "hello/hello.yaml" },
   });
   delete out["archon-plugin.json"];
+  delete out[".config/look.json"];
   expect(out).toEqual({
     "hello/hello.yaml": SOURCE["arsenal/weapons/hello.yaml"],
     "step-greet/step-greet.yaml": SOURCE["arsenal/components/step-greet.yaml"],
@@ -72,6 +73,15 @@ test("対応の表どおりに、中身を変えずに写り、入口は arsenal
     // Archon に渡す設定は、別名の後ろに仕組みの設定をつなげて作る（同じキーがあると、後ろが勝つ）。
     ".config/run-config.yaml": `${SOURCE["arsenal/aliases.yaml"]}\n${SOURCE["engine/launch/archon-config.yaml"]}`,
   });
+});
+
+test("道具 look を書いたステップだけ、設定のパスが展開先の絶対パスに替わり、設定は展開先の look.ts を指す", () => {
+  const step = `name: step-greet\nmcp: { path: ${LOOK}, optional: true }\n`;
+  put(repo, { "arsenal/components/step-greet.yaml": step });
+  const target = expand(repo, parent);
+  const out = tree(target);
+  expect(Bun.YAML.parse(out["step-greet/step-greet.yaml"] as string)).toEqual({ name: "step-greet", mcp: { path: join(target, LOOK), optional: true } });
+  expect(JSON.parse(out[LOOK] as string)).toEqual({ look: { command: "bun", args: [join(target, ".shared/scripts/look.ts")] } });
 });
 
 test("同じ中身なら同じ展開先を使い、中身を変えると別の名前の展開先ができる", () => {

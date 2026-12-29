@@ -20,6 +20,9 @@ const walk = (dir: string) => readdirSync(dir, { recursive: true, encoding: "utf
 const files = (dir: string): string[] => (existsSync(dir) ? walk(dir).filter((file) => !ignored(file) && statSync(join(dir, file)).isFile()) : []);
 
 export const SCRIPTS = ".shared/scripts"; // 展開先で、script: の名前のコードが置かれる所（Archon の文書の guides/script-nodes.md）
+// 道具 look（arsenal/scripts/look.ts）を起動する MCP の設定。ステップの mcp: は、この名前で書く。
+// Archon は、相対パスを対象のリポジトリの中でしか探さないので、写すときに、展開先の絶対パスに替える（Archon の文書 guides/mcp-servers.md の「Optional Servers」）。Archon が、パックの中の設定を相対パスで読むようになったら、替えなくてよい。
+export const LOOK = ".config/look.json";
 export const STEP = "step-"; // ステップの名前の頭に要る字。ひな形（engine/scaffold/）も使う
 // ステップの名前の頭（prefix）を求めるのは、ファイル名、name:、include:、展開先を 1 つの名前にするため。
 const yamls = (repo: string, dir: string, prefix = "") =>
@@ -81,8 +84,10 @@ export function expand(repo: string, parent: string): string {
   // 時刻を残した後に在るかを見る。別の起動が、残す前の時刻を見て消していたら、作り直す。
   if (!existsSync(target)) {
     const tmp = aside("tmp");
+    const server = { look: { command: "bun", args: [join(target, SCRIPTS, "look.ts")] } };
+    const placed = tree.map(([path, body]): Entry => [path, path.startsWith(STEP) ? Buffer.from(body.toString().replaceAll(`path: ${LOOK}`, `path: ${JSON.stringify(join(target, LOOK))}`)) : body]);
     try {
-      for (const [path, body] of tree) {
+      for (const [path, body] of [...placed, [LOOK, Buffer.from(JSON.stringify(server))] as Entry]) {
         mkdirSync(dirname(join(tmp, path)), { recursive: true });
         writeFileSync(join(tmp, path), body);
       }

@@ -20,7 +20,7 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { isObj } from "../common/json";
-import { ARSENAL, PLACE } from "../expand/expand";
+import { ARSENAL, LOOK, PLACE } from "../expand/expand";
 
 type Meta = { id: string; message: string; note: string; fact: string; premise: string; added: string };
 type Read = (file: string) => string | undefined; // 読めないファイルは、cannot-check を出して undefined を返す
@@ -264,6 +264,8 @@ const runForm = {
   // スキルとプラグインは、ほかの人の道具に乗るステップだけが書く。
   skills: optional(strings),
   plugins: optional(strings),
+  // 場所を見渡す道具 look（arsenal/scripts/look.ts）を渡すステップだけが書く。設定が無い所でも動くよう、任意にする。
+  mcp: optional(byHand({ path: LOOK, optional: true }, (value, at) => differ({ path: LOOK, optional: true }, value, at))),
   systemPrompt: "$assemble.output.system",
   prompt: "$assemble.output.prompt\n\n# 入力\n$INPUTS.input\n",
   output_format: map,
