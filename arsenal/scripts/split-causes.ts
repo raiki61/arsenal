@@ -2,7 +2,7 @@
 // どの印も、ちょうど 1 つの原因に入ったかを確かめる。合わない印があっても失敗させず、misplaced で返す。後の段に、歩いた結果の全部が届かなくなるため。黙って通さない役は、misplaced が持つ。
 // 数を AI に数えさせずにここで出すのは、数え違いを、固まりと取り違えないため。
 import type { Placed } from "./merge-marks";
-import { readRunFile, writeRunText } from "./run-file";
+import { readRunFile, writeRunReadable } from "./run-file";
 
 export type Named = { kind: string; cause: string; marks: string[] };
 export type Cause = { id: string; kind: string; cause: string; marks: Placed[] };
@@ -50,7 +50,7 @@ if (import.meta.main) {
   const other = named.filter(({ kind }) => !kinds.includes(kind));
   if (other.length > 0) fail(`causes of a kind nobody looks at: ${other.map(({ kind }) => kind).join(", ")}.`);
   const { causes, misplaced, clusters } = split(named, readRunFile<Placed[]>(env("INPUTS_MARKS")));
-  const write = (name: string, value: unknown) => writeRunText("split-causes", name, JSON.stringify(value, null, 2));
+  const write = (name: string, value: unknown) => writeRunReadable("split-causes", name, value);
   const paths = Object.fromEntries(
     kinds.map((kind) => {
       const mine = causes.filter((cause) => cause.kind === kind);

@@ -15,6 +15,7 @@ nodes:
       prompt:
         [
           core/robustness/edge-inputs,
+          core/robustness/caller-context,
           core/robustness/check-then-use,
           core/robustness/partial-failure,
           core/robustness/cleanup-owner,

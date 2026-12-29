@@ -5,7 +5,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { addedLines, changedPaths } from "./change-diff";
 import { locator } from "./check-places";
-import { writeRunText } from "./run-file";
+import { writeRunReadable } from "./run-file";
 import { repoRoot } from "./tree-hash";
 
 export type Stop = { path: string; from: number; to: number; does: string };
@@ -33,11 +33,15 @@ export function merge(walks: [string, Walk][], root: string, diff: string) {
   const placed = new Map<string, Omit<Placed, "id">>();
   for (const [walk, { marks }] of walks) {
     for (const { path, line, excerpt, question, snag, look } of marks) {
-      const { lines } = locate({ file: clean(path), quote: excerpt });
+      const file = clean(path);
+      const { lines } = locate({ file, quote: excerpt });
       const near = lines.length === 0 ? line : lines.reduce((a, b) => (Math.abs(b - line) < Math.abs(a - line) ? b : a));
-      const key = JSON.stringify([clean(path), near]);
-      const place = placed.get(key) ?? { path: clean(path), line: near, excerpt, located: lines.length > 0, snags: [], look: [] };
-      placed.set(key, { ...place, located: place.located || lines.length > 0, snags: [...place.snags, { walk, question, snag }], look: [...new Set([...place.look, ...look])] });
+      const key = JSON.stringify([file, near]);
+      const place = placed.get(key) ?? { path: file, line: near, excerpt, located: false, snags: [], look: [] };
+      place.located ||= lines.length > 0;
+      place.snags.push({ walk, question, snag });
+      place.look = [...new Set([...place.look, ...look])];
+      placed.set(key, place);
     }
   }
   const marks: Placed[] = [...placed.values()].sort((a, b) => (a.path === b.path ? a.line - b.line : a.path < b.path ? -1 : 1)).map((place, i) => ({ id: `m${i + 1}`, ...place }));
@@ -65,8 +69,7 @@ if (import.meta.main) {
   });
   const diff = readFileSync(process.env.INPUTS_DIFF_PATH || fail("INPUTS_DIFF_PATH is not set."), "utf8");
   const { marks, unwalked } = merge(walks, realpathSync(repoRoot()), diff);
-  // 字下げを付けて書くのは、AI が Read で読むので、長い 1 行にしないため。
-  const write = (name: string, value: unknown) => writeRunText("merge-marks", name, JSON.stringify(value, null, 2));
+  const write = (name: string, value: unknown) => writeRunReadable("merge-marks", name, value);
   // process.exit を呼ばない（訳は run-file.ts の頭）
   process.stdout.write(JSON.stringify({ any: marks.length > 0, marks_path: write("marks.json", marks), unwalked_path: write("unwalked.json", unwalked) }));
 }

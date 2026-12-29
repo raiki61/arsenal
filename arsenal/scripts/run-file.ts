@@ -27,6 +27,9 @@ export function writeRunText(dir: string, name: string, text: string | Uint8Arra
 
 export const writeRunFile = (dir: string, name: string, value: unknown): string => writeRunText(dir, name, JSON.stringify(value));
 
+// AI が Read で読むファイルは、長い 1 行にしないように、字下げを付けて書く。
+export const writeRunReadable = (dir: string, name: string, value: unknown): string => writeRunText(dir, name, JSON.stringify(value, null, 2));
+
 export function readRunFile<T>(path: string): T {
   return JSON.parse(readFileSync(path, "utf8")) as T;
 }

@@ -2,8 +2,8 @@
 // 受け取るファイルのパス: 種類ごとの指摘（INPUTS_LENSES）、原因（INPUTS_CAUSES。印が 0 件で束ねる段が動かなければ空）、どの道も立ち止まらなかった行（INPUTS_UNWALKED）。
 // 記録（record_path のファイル。原因 1 つに 1 行）は、後から実行をまたいで、どの道とどの観点の指摘が残ったかを数えるための物である。数だけの表は counts で返す。使った量は、Archon が段ごとに記録するので、ここには写さない。
 // 答えの無い原因を unanswered に入れて返すのは、深く問う段が落とした原因を、問題の無い原因と読ませないため。
-import { readRunFile, writeRunText } from "./run-file";
-import { type Cause, walksOf } from "./split-causes";
+import { readRunFile, writeRunReadable } from "./run-file";
+import { type Cause, split, walksOf } from "./split-causes";
 
 type Found = { cause: string; viewpoint: string };
 type Probe = { findings: Found[]; dropped?: { cause: string; why: string }[] };
@@ -51,9 +51,9 @@ export function tally(attached: Attached, probes: Record<string, Probe>, { cause
 if (import.meta.main) {
   const env = (name: string) => process.env[name] || fail(`${name} is not set.`);
   const causesPath = process.env.INPUTS_CAUSES ?? "";
-  const causes = causesPath === "" ? { causes: [], misplaced: { missing: [], repeated: [], unknown: [] } } : readRunFile<Causes>(causesPath);
+  const causes = causesPath === "" ? split([], []) : readRunFile<Causes>(causesPath);
   const { record, ...result } = tally(JSON.parse(env("INPUTS_ATTACHED")), readRunFile<Record<string, Probe>>(env("INPUTS_LENSES")), causes);
-  const record_path = writeRunText("tally-walk", "record.json", JSON.stringify(record, null, 2));
+  const record_path = writeRunReadable("tally-walk", "record.json", record);
   // process.exit を呼ばない（訳は run-file.ts の頭）
   process.stdout.write(JSON.stringify({ ...result, unwalked: readRunFile(env("INPUTS_UNWALKED")), record_path }));
 }

@@ -15,6 +15,7 @@ nodes:
       prompt:
         [
           core/interface/observable-promises,
+          core/interface/silent-meaning-change,
           core/interface/narrow-start,
           core/interface/least-astonishment,
           core/interface/call-site,
