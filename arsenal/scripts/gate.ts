@@ -5,7 +5,7 @@ import { repoRoot } from "./tree-hash";
 // 20 行では、出力の頭が切れて原因を読めない失敗があった（issue #204）。検査の出力が長くて読み手が困ったら見直す。
 const TAIL_LINES = 100;
 
-// 返り値の null は、command が空で、動かさなかったこと。呼ぶ側が、自分の名前で失敗させる。
+// 返り値の null は、呼ぶ側が、自分の名前で失敗させる。
 export function runChecks(command: string): { code: number | null; tail: string } | null {
   if (command.trim() === "") return null;
   const run = Bun.spawnSync(["sh", "-c", `exec 2>&1\n${command}`], { cwd: repoRoot(), stdout: "pipe" });
