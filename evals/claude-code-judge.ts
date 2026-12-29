@@ -1,6 +1,5 @@
 // ReviewBench の採点のコードが使う AI の部品（@earendil-works/pi-coding-agent）の代わり。問いを、手元の Claude Code（claude -p）に渡す。
-// 採点のコードを書き換えず、API キーも使わずに採点するため、このファイルを、その部品の名前で node_modules に置く。置き方は outside-bench.md。
-// 持つのは、採点のコードが呼ぶ形だけである。ReviewBench の版を替えて、無い物を呼ばれたら、読み込みか呼び出しで失敗する。
+// 持つのは、採点のコードが呼ぶ形だけである。知らない指定と、読まれない出来事は、黙って無視する。
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
@@ -37,7 +36,7 @@ class Session {
   private readonly listeners: ((event: TurnEnd) => void)[] = [];
   private readonly child;
   private readonly lines;
-  private spent = 0; // Claude Code が返す費用は、会話の始めからの合計なので、差を取る
+  private spent = 0; // Claude Code が返す費用は、会話の始めからの合計
 
   constructor(options: Options) {
     // 使う人の設定、フック、対象のリポジトリの指示を外す。採点の指示だけで判定させるため。
@@ -88,7 +87,7 @@ export class DefaultResourceLoader {
   }
   async reload() {}
 }
-// 採点のコマンドに渡したモデルを、そのまま在る物として答える。無い名前は、claude が最初の問いで断る。
+// 名前が在るかは確かめない。無い名前は、claude が最初の問いで断る。
 const models = () => [{ provider: "claude-code", id: process.argv[process.argv.indexOf("--model") + 1], name: "", cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }];
 export const ModelRegistry = { create: () => ({ getAvailable: models, getAll: models }) };
 export const AuthStorage = { create: () => ({}) };
