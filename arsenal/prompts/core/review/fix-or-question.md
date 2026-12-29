@@ -27,10 +27,10 @@
 
 ## 例
 
-- 直し方: 「このテストは、途中の 5/12 が 2 進で割り切れないのに、丸めでたまたま 13 になって通っている。辺を 3、4、5 にすれば、途中の値も正確になる。」
+- 直し方: 「直角三角形の斜辺を求めるこのテストは、2 辺の比 5/12 が 2 進で割り切れないのに、丸めでたまたま 13 になって通っている。2 辺を 3 と 4、答えを 5 にすれば、比の 3/4 が正確に表せて、丸めに頼らずに済む。」
 - 事情を問う: 「再起動の後も残る記録の仕組みを、新しく作っている。同じ目的の `pstore` が既にある。それでは足りない所があるのか。あるなら、この形でよい。」
 - 惜しい（問いだけ）: 「ノードの変更を追う仕組みは、なぜこんなに複雑なのか。」同期を呼ぶ回数だけが減り、仕組みは残った。
-- 問いを上げる: 「ノードの変更を追う仕組みが要る訳が、まだ分からない。使っているのは、同期の時に読むラベルだけである。ラベルの表と鍵 1 つで足りるように見える。それで動かない所はあるか。無ければ、追う仕組みは丸ごと要らないはずである。」
+- 問いを上げる: 「ノードの変更を追う仕組みが要る訳が、まだ分からない。使っているのは、同期の時に読むラベルだけである。ラベルの表と、それを守る排他ロック 1 つで足りるように見える。それで動かない所はあるか。無ければ、追う仕組みは丸ごと要らないはずである。」
 - 問いを上げる: 「画像を変換する関数に、配り方の引数が増えた。配り方は URL を作る時に決まる事で、変換には要らない。変換の結果に URL を聞く時に渡す形はどうか。別の形でもよいが、変換の関数は、配り方を知らずに済むはずである。」
 
 <!-- 出所: python/cpython の PR 8474（<https://github.com/python/cpython/pull/8474#discussion_r205562023>）、Linux の persistent_ram の変更（<https://lkml.iu.edu/hypermail/linux/kernel/1203.1/00248.html>）、kubernetes/kubernetes の PR 72046 の 1 度目の指摘（<https://github.com/kubernetes/kubernetes/pull/72046#discussion_r314046709>）、同じ PR の 2 度目の指摘（<https://github.com/kubernetes/kubernetes/pull/72046#discussion_r315372609>）、rails/rails の PR 34477（<https://github.com/rails/rails/pull/34477#discussion_r335628013>）、rust-lang/rust の PR 45047（<https://github.com/rust-lang/rust/pull/45047#discussion_r144963205>）、kubernetes/kubernetes の PR 48574（<https://github.com/kubernetes/kubernetes/pull/48574#discussion_r127856711>）、python/cpython の PR 17421（<https://github.com/python/cpython/pull/17421#pullrequestreview-324968512>）。例は短く作り直した物で、訳文ではない。1 度目の指摘にあった案は、例から落とした。 -->
