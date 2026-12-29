@@ -57,8 +57,8 @@ nodes:
                 items:
                   type: object
                   properties:
-                    lens: { type: string, description: "The name of the viewpoint given with the finding." }
-                    index: { type: integer, minimum: 0, description: "The index given with the finding." }
+                    lens: &lens { type: string, description: "The name of the viewpoint given with the finding." }
+                    index: &index { type: integer, minimum: 0, description: "The index given with the finding." }
                   required: [lens, index]
               restored:
                 {
@@ -90,8 +90,8 @@ nodes:
                 items:
                   type: object
                   properties:
-                    lens: { type: string, description: "The name of the viewpoint given with the finding." }
-                    index: { type: integer, minimum: 0, description: "The index given with the finding." }
+                    lens: *lens
+                    index: *index
                   required: [lens, index]
             required: [kind, question, options, reason, findings]
         dropped:
@@ -100,8 +100,8 @@ nodes:
           items:
             type: object
             properties:
-              lens: { type: string, description: "The name of the viewpoint given with the finding." }
-              index: { type: integer, minimum: 0, description: "The index given with the finding." }
+              lens: *lens
+              index: *index
               why: { type: string, pattern: "^[^\\n]*$", description: "Why it does not stand, in English on one line, with the path of what was read." }
             required: [lens, index, why]
       required: [whole, units, questions, dropped]
