@@ -1,20 +1,24 @@
-// 伝える文のまとまり（INPUTS_ATTACHED。JSON の文字列。指摘は全文に戻してある）を重い順に並べ、戻した原因を全文にし、たどった結果を最後まで追った記録を付けて返す。
+// 一歩引く段の答え（INPUTS_JUDGED。JSON の文字列）の番号を全文の指摘に戻し、伝える文のまとまりを重い順に並べ、戻した原因を全文にし、たどった結果を最後まで追った記録を付けて返す。
 // 記録（record_path のファイル。原因 1 つに 1 件）は、後から実行をまたいで、どのシナリオとどの観点の指摘が残ったかを数えるための物である。
 // 目的から見た結果（prune）は、原因を持たないので、記録に数えず、見た範囲だけを返す。
+// 全文に戻すのを別の段にしないのは、戻した全部を渡すと、環境変数 1 つの上限（検証 36）を超えるため。
 // 答えの無い原因を unanswered に入れて返すのは、問題の無い原因と読ませないため。
+import { attach, type Judged as Refs } from "./attach-findings";
 import { readRunFile, writeRunReadable } from "./run-file";
 import { type Cause, walksOf } from "./split-causes";
 
 type Found = { cause: string; viewpoint: string };
-type Probe = { findings: Found[]; dropped?: { cause: string; why: string }[] };
+type Probe = { status?: string; reason?: string; scope?: string; findings: Found[]; dropped?: { cause: string; why: string }[] };
 type Placed = { lens: string; finding: Partial<Found> };
+type Judged = Refs & { whole: string; units: { weight: string; restored: string[] }[] };
 type Attached = {
+  whole: string;
   units: { key: string; weight: string; findings: Placed[]; restored: string[] }[];
   questions: { findings: Placed[] }[];
   dropped: { finding: Partial<Found>; why: string }[];
   misplaced: unknown;
 };
-type Causes = { causes: Cause[]; misplaced: unknown };
+type Causes = { causes: Cause[]; misplaced: { missing: unknown[] } };
 const WEIGHTS = ["must", "should", "could"];
 function fail(why: string): never {
   throw new Error(`tally-walk: ${why}`);
@@ -24,12 +28,13 @@ export function tally(attached: Attached, probes: Record<string, Probe>, { cause
   const found = Object.values(probes).flatMap((probe) => probe.findings);
   const dropped = Object.values(probes).flatMap((probe) => probe.dropped ?? []);
   const placed = [...attached.units, ...attached.questions].flatMap(({ findings }) => findings.map(({ finding }) => finding.cause));
+  const late = new Set(attached.dropped.map(({ finding }) => finding.cause));
   const kept = new Set([...placed, ...attached.units.flatMap((unit) => unit.restored)]);
   const named = [...found, ...dropped].map(({ cause }) => cause).concat(attached.units.flatMap((unit) => unit.restored));
   const record = causes.map(({ id, kind, cause, marks, answers }) => {
     const mine = found.filter((finding) => finding.cause === id);
     const out = dropped.find((drop) => drop.cause === id);
-    const end = kept.has(id) ? "kept" : mine.length > 0 ? "dropped-late" : out ? "dropped" : "unanswered";
+    const end = kept.has(id) ? "kept" : late.has(id) ? "dropped-late" : mine.length > 0 ? "unplaced" : out ? "dropped" : "unanswered";
     return {
       id,
       kind,
@@ -53,8 +58,11 @@ export function tally(attached: Attached, probes: Record<string, Probe>, { cause
     }
     return table;
   };
+  const lost = causes.length === 0 ? misplaced.missing.length : 0;
   return {
     ...attached,
+    whole: lost > 0 ? `The walks left ${lost} marks, but none was put in a cause, so nobody questioned them; they are in misplaced.marks.missing. ${attached.whole}` : attached.whole,
+    probes: Object.fromEntries(Object.entries(probes).map(([kind, { findings: _, dropped: __, ...looked }]) => [kind, looked])),
     units: attached.units.map((unit) => ({ ...unit, restored: unit.restored.flatMap((id) => byId.get(id) ?? []) })).sort((a, b) => WEIGHTS.indexOf(a.weight) - WEIGHTS.indexOf(b.weight)),
     dropped_early: record.filter(({ end }) => end === "dropped").map(({ id, kind, cause, why }) => ({ id, kind, cause, why })),
     unanswered: record.filter(({ end }) => end === "unanswered").map(({ id, kind, cause }) => ({ id, kind, cause })),
@@ -70,9 +78,10 @@ export function tally(attached: Attached, probes: Record<string, Probe>, { cause
 
 if (import.meta.main) {
   const env = (name: string) => process.env[name] || fail(`${name} is not set.`);
-  const { prune, ...probes } = readRunFile<Record<string, Probe>>(env("INPUTS_LENSES"));
+  const lenses = readRunFile<Record<string, Probe>>(env("INPUTS_LENSES"));
+  const { prune, ...probes } = lenses;
   const { findings: _, ...looked } = prune ?? fail("the lens outputs have no prune.");
-  const { record, ...result } = tally(JSON.parse(env("INPUTS_ATTACHED")), probes, readRunFile<Causes>(env("INPUTS_CAUSES")));
+  const { record, ...result } = tally(attach(JSON.parse(env("INPUTS_JUDGED")) as Judged, lenses), probes, readRunFile<Causes>(env("INPUTS_CAUSES")));
   const record_path = writeRunReadable("tally-walk", "record.json", record);
   // process.exit を呼ばない（訳は run-file.ts の頭）
   process.stdout.write(JSON.stringify({ ...result, prune: looked, not_walked: JSON.parse(env("INPUTS_NOT_WALKED")), unwalked: readRunFile(env("INPUTS_UNWALKED")), record_path }));

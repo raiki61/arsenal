@@ -47,7 +47,6 @@ fixture:
       needless-note,
       tests-note,
       number,
-      attach,
       tally,
     ]
 exec-code: true

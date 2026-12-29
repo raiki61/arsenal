@@ -23,6 +23,7 @@ nodes:
           core/docs/code-comments,
           core/docs/doc-drift,
           core/review/reader-load,
+          core/review/change-authored-text,
           core/review/worth-raising,
           core/review/absence-claims,
           flows/step-probe,

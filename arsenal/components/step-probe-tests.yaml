@@ -18,6 +18,7 @@ nodes:
           core/testing/removal-evidence,
           core/testing/lowest-layer,
           core/testing/change-detector-tests,
+          core/review/change-authored-text,
           core/review/worth-raising,
           core/review/absence-claims,
           flows/already-raised,

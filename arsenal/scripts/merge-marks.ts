@@ -1,11 +1,11 @@
 // シナリオごとの、たどった結果（stops と marks）を、作業ツリーと変更（INPUTS_DIFF_PATH の差分）に当て、同じ場所の印をまとめて番号を付け、どのシナリオも立ち止まらなかった変更の行を出す。
-// シナリオごとに分けて受け取るのは、環境変数 1 つの上限（検証 36）を、合計が超えるため。
 // INPUTS_ASKED の形は、Archon が決める（文書 reference/workflow-language.md の「Binding every output of a type」）。
 // 印の行は、写した 1 行を含む行のうち、AI の言う行にいちばん近い行にする。AI の数えた行がずれても、同じ所の印を別の場所に分けないため。写しが見つからない印も落とさず、AI の言う行のまま located: false で残す。
 // 立ち止まらなかった行は、AI に言わせずに、立ち止まった範囲を変更の足した行から引いて出す。1 つのシナリオが見落とした所を、そのシナリオの AI は言えないため。
-import { readFileSync, realpathSync } from "node:fs";
+import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { addedLines, changedPaths } from "./change-diff";
 import { locator } from "./check-places";
+import { namedInputs } from "./named-inputs";
 import { withoutDotSlash, writeRunReadable } from "./run-file";
 import { repoRoot } from "./tree-hash";
 
@@ -31,23 +31,30 @@ const ranges = (lines: number[], blank: (line: number) => boolean) => {
   }
   return out;
 };
+// 続きの問いの印を付けたのは、たどった AI と同じ 1 つの AI である。
+export const CHANGE = "change";
+export const ASKED = "asked";
 // 再開した実行では、済んだ段の出力がもう一度記録されるので、段ごとに 1 件にする。
 export function asked(records: Asked[]): { walks: [[string, Walked], [string, Walked]]; answers: Answer[] } {
   const once = [...new Map(records.map((record) => [record.node, record.value])).values()];
   const [first, more] = once;
   if (once.length !== 2 || !first || !more) fail(`the walk that is asked again gave ${once.length} outputs, not the walk and its answers.`);
-  if (more.answers.length === 0) fail("the walk that is asked again answered about nothing the change adds.");
   return {
     walks: [
-      ["change", first],
-      ["asked", more],
+      [CHANGE, first],
+      [ASKED, more],
     ],
     answers: more.answers,
   };
 }
-// 当てはまらないと言わずに 1 か所も立ち止まらなかったシナリオは、印が無いシナリオと見分けが付かないので、失敗させる。
-function mustHaveStopped(stops: Stop[] | undefined, walk: string) {
-  if (!stops?.length) fail(`${walk} stopped nowhere, so nothing was looked at on it.`);
+// 当てはまらないと言わずに 1 か所も立ち止まらなかったシナリオと、1 つも答えなかった続きの問いは、問題が無かった物と読ませないように、見ていない物に入れる。失敗させると、済んだ AI の出力は再開しても変わらず、ほかのシナリオの印まで失う。
+export function notWalked(alone: [string, Walk][], [change]: [[string, Walked], [string, Walked]], answers: Answer[]) {
+  const nowhere = (walk: string, { stops }: Walked) => (stops.length === 0 ? [{ walk, why: "It stopped nowhere, so nothing was looked at on it." }] : []);
+  return [
+    ...alone.flatMap(([walk, it]) => (it.status === "not-applicable" ? [{ walk, why: it.reason }] : nowhere(walk, it))),
+    ...nowhere(...change),
+    ...(answers.length === 0 ? [{ walk: ASKED, why: "It answered about nothing the change adds, so the four questions about each added thing were not asked." }] : []),
+  ];
 }
 export function merge(walks: [string, Walked][], root: string, diff: string) {
   const locate = locator(root, diff);
@@ -72,8 +79,9 @@ export function merge(walks: [string, Walked][], root: string, diff: string) {
     const here = stops.filter((stop) => stop.path === path);
     const lines = [...(added.get(path) ?? [])];
     if (lines.length === 0) return here.length > 0 ? [] : [{ path, lines: [] }]; // 行を足していないファイル（消した、名前を替えたなど）は、立ち止まったかだけを見る
-    const text = readFileSync(`${root}/${path}`, "utf8").split("\n");
-    const blank = (n: number) => (text[n - 1] ?? "").trim() === "";
+    // リンクとサブモジュールの差分も行を足すが、中は変更ではなく、開けないか、リポジトリの外を開く。
+    const text = lstatSync(`${root}/${path}`, { throwIfNoEntry: false })?.isFile() ? readFileSync(`${root}/${path}`, "utf8").split("\n") : [];
+    const blank = (n: number) => text[n - 1]?.trim() === "";
     const missed = lines.filter((n) => !blank(n) && !here.some(({ from, to }) => from <= n && n <= to));
     return missed.length > 0 ? [{ path, lines: ranges(missed, blank) }] : [];
   });
@@ -81,17 +89,11 @@ export function merge(walks: [string, Walked][], root: string, diff: string) {
 }
 
 if (import.meta.main) {
-  const names: string[] = JSON.parse(process.env.INPUTS_NAMES || fail("INPUTS_NAMES is not set."));
-  const alone = names.map((name): [string, Walk] => {
-    const walk = JSON.parse(process.env[`INPUTS_${name.toUpperCase()}`] || fail(`the output of the walk ${name} is not set.`));
-    if (walk?.status !== "not-applicable") mustHaveStopped(walk?.stops, `the walk ${name}`);
-    return [name, walk];
-  });
+  const alone = namedInputs("merge-marks", (value): value is Walk => Array.isArray((value as Walk | null)?.stops) && Array.isArray((value as Walk).marks));
   const again = asked(JSON.parse(process.env.INPUTS_ASKED || fail("INPUTS_ASKED is not set.")));
-  mustHaveStopped(again.walks[0][1].stops, "the walk that is asked again");
   const answers = again.answers.map((answer, i) => ({ id: `a${i + 1}`, ...answer, path: withoutDotSlash(answer.path) }));
   const diff = readFileSync(process.env.INPUTS_DIFF_PATH || fail("INPUTS_DIFF_PATH is not set."), "utf8");
-  const not_walked = alone.filter(([, { status }]) => status === "not-applicable").map(([walk, { reason }]) => ({ walk, why: reason }));
+  const not_walked = notWalked(alone, again.walks, again.answers);
   const { marks, unwalked } = merge([...alone, ...again.walks], realpathSync(repoRoot()), diff);
   const write = (name: string, value: unknown) => writeRunReadable("merge-marks", name, value);
   // process.exit を呼ばない（訳は run-file.ts の頭）

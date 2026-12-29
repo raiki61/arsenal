@@ -15,6 +15,7 @@ const SOURCE: Record<string, string> = {
   "arsenal/components/step-greet.yaml": "name: step-greet\n",
   "arsenal/prompts/adapters/friend.md": "# 友人\n\n$INPUTS.input は変数ではなく文である。\n",
   "arsenal/prompts/core/greet.md": "挨拶する。\n",
+  "arsenal/mcp/tool.json": `{ "args": ["${PACK}/.shared/scripts/hello.ts"] }\n`,
   "engine/assemble/assemble.ts": "export {};\n",
   "arsenal/scripts/hello.ts": "export {};\n",
   "arsenal/aliases.yaml": 'aliases:\n  "@greet": { provider: claude, model: haiku }\n',
@@ -52,7 +53,8 @@ beforeEach(() => {
 afterEach(() => rmSync(tmp, { recursive: true }));
 
 test("対応の表どおりに、中身を変えずに写り、入口は arsenal/weapons/ の一覧から作られる", () => {
-  const out = tree(expand(repo, parent));
+  const target = expand(repo, parent);
+  const out = tree(target);
   expect(JSON.parse(out["archon-plugin.json"] as string)).toEqual({
     schemaVersion: 1,
     kind: "workflow-pack",
@@ -66,6 +68,7 @@ test("対応の表どおりに、中身を変えずに写り、入口は arsenal
     "step-greet/step-greet.yaml": SOURCE["arsenal/components/step-greet.yaml"],
     "hello/fixtures/ok.stubs.yaml": SOURCE["arsenal/tests/weapons/hello/ok.stubs.yaml"],
     "step-greet/fixtures/ok.stubs.yaml": SOURCE["arsenal/tests/components/step-greet/ok.stubs.yaml"],
+    "mcp/tool.json": `{ "args": ["${target.replaceAll(sep, "/")}/.shared/scripts/hello.ts"] }\n`,
     "prompts/adapters/friend.md": SOURCE["arsenal/prompts/adapters/friend.md"],
     "prompts/core/greet.md": SOURCE["arsenal/prompts/core/greet.md"],
     ".shared/scripts/assemble.ts": SOURCE["engine/assemble/assemble.ts"],

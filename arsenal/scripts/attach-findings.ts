@@ -8,27 +8,33 @@
 import { readRunFile } from "./run-file";
 
 type Ref = { lens: string; index: number };
-type Judged = { units: { key: string; findings: Ref[] }[]; questions: { question: string; findings: Ref[] }[]; dropped: (Ref & { why: string })[] };
-const fail = (why: string): never => {
+export type Judged = { units: { key: string; findings: Ref[] }[]; questions: { question: string; findings: Ref[] }[]; dropped: (Ref & { why: string })[] };
+export type Placed<F extends object> = { lens: string; finding: F };
+function fail(why: string): never {
   throw new Error(`attach-findings: ${why}`);
-};
-const judged: Judged = JSON.parse(process.env.INPUTS_JUDGED || fail("INPUTS_JUDGED is not set."));
-const lenses = Object.entries(readRunFile<Record<string, { findings: object[] }>>(process.env.INPUTS_LENSES || fail("INPUTS_LENSES is not set.")));
-const name = ({ lens, index }: Ref) => `${lens}#${index}`;
-const all = new Map(lenses.flatMap(([lens, { findings }]) => findings.map((finding, index) => [name({ lens, index }), { lens, finding, places: [] as string[] }] as const)));
-const unknown: (Ref & { place: string })[] = [];
-const attach = ({ lens, index, ...rest }: Ref, place: string) => {
-  const found = all.get(name({ lens, index }));
-  if (!found) {
-    unknown.push({ lens, index, place, ...rest });
-    return [];
-  }
-  found.places.push(place);
-  return [{ lens, finding: found.finding, ...rest }];
-};
-const units = judged.units.map((unit) => ({ ...unit, findings: unit.findings.flatMap((ref) => attach(ref, `unit ${unit.key}`)) }));
-const questions = judged.questions.map((question) => ({ ...question, findings: question.findings.flatMap((ref) => attach(ref, `question ${question.question}`)) }));
-const dropped = judged.dropped.flatMap((ref) => attach(ref, "dropped"));
-const missing = [...all.values()].filter(({ places }) => places.length === 0).map(({ lens, finding }) => ({ lens, finding }));
-const repeated = [...all.values()].filter(({ places }) => places.length > 1);
-process.stdout.write(JSON.stringify({ ...judged, units, questions, dropped, misplaced: { missing, repeated, unknown } }));
+}
+export function attach<F extends object, J extends Judged>(judged: J, lenses: Record<string, { findings: F[] }>) {
+  const name = ({ lens, index }: Ref) => `${lens}#${index}`;
+  const all = new Map(Object.entries(lenses).flatMap(([lens, { findings }]) => findings.map((finding, index) => [name({ lens, index }), { lens, finding, places: [] as string[] }] as const)));
+  const unknown: (Ref & { place: string })[] = [];
+  const put = <R extends Ref>({ lens, index, ...rest }: R, place: string): (Placed<F> & Omit<R, keyof Ref>)[] => {
+    const found = all.get(name({ lens, index }));
+    if (!found) {
+      unknown.push({ lens, index, place, ...rest });
+      return [];
+    }
+    found.places.push(place);
+    return [{ lens, finding: found.finding, ...rest }];
+  };
+  const units = (judged.units as J["units"][number][]).map((unit) => ({ ...unit, findings: unit.findings.flatMap((ref) => put(ref, `unit ${unit.key}`)) }));
+  const questions = (judged.questions as J["questions"][number][]).map((question) => ({ ...question, findings: question.findings.flatMap((ref) => put(ref, `question ${question.question}`)) }));
+  const dropped = judged.dropped.flatMap((ref) => put(ref, "dropped"));
+  const missing = [...all.values()].filter(({ places }) => places.length === 0).map(({ lens, finding }) => ({ lens, finding }));
+  const repeated = [...all.values()].filter(({ places }) => places.length > 1);
+  return { ...judged, units, questions, dropped, misplaced: { missing, repeated, unknown } };
+}
+
+if (import.meta.main) {
+  const judged: Judged = JSON.parse(process.env.INPUTS_JUDGED || fail("INPUTS_JUDGED is not set."));
+  process.stdout.write(JSON.stringify(attach(judged, readRunFile(process.env.INPUTS_LENSES || fail("INPUTS_LENSES is not set.")))));
+}

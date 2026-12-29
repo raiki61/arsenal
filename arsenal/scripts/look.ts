@@ -3,10 +3,11 @@
 // 外す条件: 渡しても、見つかる物が、渡さないときと変わらないと分かったとき。
 import { existsSync, mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
+import { isOutside } from "./check-places";
 
-const VERSION = "0.51.4";
+export const VERSION = "0.51.4";
 const SUMS: Record<string, string> = {
   "linux-x64-gnu": "dWRpL4D0prxUsI8EeIl6UhycdooMkOybGPkOU2FjzSkWBWAJzUwM8zMM4j0HxaJSjsnjDQZpB5yhC2/s++eZZw==",
   "linux-arm64-gnu": "uH7zbywaP/r9/LtDLvvEJHz1oxZcBroUbfVxF3+SNvBekDreaph8huPzabUCbwumzkc5DALOa9dEY7ojVDp61Q==",
@@ -23,8 +24,9 @@ async function outliner(): Promise<string> {
   const bin = join(homedir(), ".arsenal/bin", `ast-grep-${VERSION}${exe}`);
   if (existsSync(bin)) return bin;
   const name = `${process.platform}-${process.arch}${{ linux: "-gnu", win32: "-msvc" }[process.platform as string] ?? ""}`;
-  const registry = process.env.LOOK_REGISTRY ?? "https://registry.npmjs.org"; // テストが、つながらない置き場を指すため
-  const res = await fetch(`${registry}/@ast-grep/cli-${name}/-/cli-${name}-${VERSION}.tgz`, { signal: AbortSignal.timeout(60_000) });
+  if (!SUMS[name]) throw new Error(`no ast-grep is pinned for ${name}`);
+  const res = await fetch(`https://registry.npmjs.org/@ast-grep/cli-${name}/-/cli-${name}-${VERSION}.tgz`, { signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) throw new Error(`npm answered ${res.status} for ast-grep ${VERSION}`);
   const body = await res.bytes();
   if (new Bun.CryptoHasher("sha512").update(body).digest("base64") !== SUMS[name]) throw new Error(`SHA-512 of ast-grep ${VERSION} for ${name} does not match`);
   const file = (await new Bun.Archive(body).files()).get(`package/ast-grep${exe}`);
@@ -40,17 +42,20 @@ async function outliner(): Promise<string> {
   }
   return bin;
 }
+let ready: Promise<string> | undefined; // 取れなかった事も覚える。つながらない所で、呼ばれるたびに待たせないため
 
 async function look(root: string, path: string, what: string): Promise<string> {
   const full = resolve(root, path);
   if (!existsSync(full)) return `no such path: ${path}`;
-  const inside = relative(root, realpathSync(full));
-  if (inside.startsWith("..") || isAbsolute(inside)) return `outside the repository: ${path}`;
+  if (isOutside(root, realpathSync(full))) return `outside the repository: ${path}`;
   try {
-    const run = Bun.spawn([await outliner(), "outline", full, "--items", what], { cwd: root, stdout: "pipe", stderr: "ignore", timeout: 20_000 });
-    const out = (await new Response(run.stdout).text()).replaceAll(`${root}/`, "").trim();
+    ready ??= outliner();
+    const run = Bun.spawn([await ready, "outline", full, "--items", what], { cwd: root, stdout: "pipe", stderr: "pipe", timeout: 20_000 });
+    const [text, problem] = await Promise.all([new Response(run.stdout).text(), new Response(run.stderr).text(), run.exited]);
+    if (run.exitCode !== 0) return `the outline stopped before the end (${run.signalCode ? "it took too long" : problem.trim().split("\n")[0]}). Point at a smaller folder, or read the file instead.`;
+    const out = text.replaceAll(`${root}/`, "").trim();
     if (out === "") return NOTHING;
-    return out.length > LIMIT ? `${out.slice(0, LIMIT)}\n... cut. Point at a smaller place.` : out;
+    return out.length > LIMIT ? `${out.slice(0, LIMIT)}\n... cut: the first ${LIMIT} of ${out.length} characters. Point at a smaller folder, or read the file itself.` : out;
   } catch (error) {
     return `${NOTHING} (${error instanceof Error ? error.message : String(error)})`;
   }
@@ -58,8 +63,7 @@ async function look(root: string, path: string, what: string): Promise<string> {
 
 const tool = {
   name: "look",
-  description:
-    "Point at a file or a folder in the repository and see its outline without opening it: what it takes in, or what it shows to the outside, with the members of each type. Point at what you see to go one step further.",
+  description: "Point at a file or a folder in the repository and see its outline without opening it, with the members of each type. A file or a folder named in the outline can be pointed at next.",
   inputSchema: {
     type: "object",
     required: ["path", "what"],

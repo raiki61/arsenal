@@ -53,7 +53,6 @@ fixture:
       number,
       overview__assemble,
       overview__run,
-      attach,
       tally,
     ]
   resolved-text-contains:

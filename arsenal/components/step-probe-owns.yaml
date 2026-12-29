@@ -18,6 +18,7 @@ nodes:
           core/design/orthogonality,
           core/review/repo-search,
           core/review/single-source,
+          core/review/change-authored-text,
           core/review/worth-raising,
           core/review/absence-claims,
           flows/step-probe,

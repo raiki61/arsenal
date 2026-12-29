@@ -25,6 +25,7 @@ nodes:
           core/review/abuse-case,
           core/review/cause-or-odds,
           core/review/sibling-defects,
+          core/review/change-authored-text,
           core/review/worth-raising,
           core/review/absence-claims,
           flows/step-probe,

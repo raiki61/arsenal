@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { asked, type Mark, merge, type Walk } from "./merge-marks";
+import { asked, type Mark, merge, notWalked, type Walk } from "./merge-marks";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "merge-marks-")));
 writeFileSync(join(root, "a.ts"), "one();\nsame();\n\nfour();\nsame();\n");
@@ -21,24 +21,26 @@ diff --git a/gone.ts b/gone.ts
 @@ -1,1 +0,0 @@
 -old();
 `;
-const mark = (line: number, excerpt: string, rest: Partial<Mark> = {}): Mark => ({ path: "a.ts", line, excerpt, question: "knows", snag: "s", look: [], ...rest });
+const mark = (line: number, excerpt: string, rest: Partial<Mark> = {}): Mark => ({ path: "a.ts", line, excerpt, question: "decides", snag: "s", look: [], ...rest });
 const walk = (marks: Mark[], stops: [number, number][] = [[1, 5]]): Walk => ({ status: "done", reason: "", marks, stops: stops.map(([from, to]) => ({ path: "./a.ts", from, to, does: "d" })) });
 
 test("同じ場所の印は、行の数え違いがあっても 1 つにまとめ、どのシナリオの印かを残す。写しの無い印も落とさない", () => {
+  const seen = { from: "b.ts:1", why: "open", before: false };
   const { marks } = merge(
     [
-      ["user", walk([mark(6, "same();", { look: ["b.ts:1"] })])],
-      ["value", walk([mark(4, "same();", { path: "./a.ts", question: "name", look: ["b.ts:1", "c.ts:2"] }), mark(1, "same();"), mark(9, "none();")])],
+      ["user", walk([mark(6, "same();", { look: ["b.ts:1"], seen })])],
+      ["caller", walk([mark(4, "same();", { path: "./a.ts", question: "source", look: ["b.ts:1", "c.ts:2"] }), mark(1, "same();"), mark(9, "none();")])],
     ],
     root,
     diff,
   );
   expect(marks.map(({ id, line, located, snags }) => [id, line, located, snags.map((s) => s.walk)])).toEqual([
-    ["m1", 2, true, ["value"]],
-    ["m2", 5, true, ["user", "value"]],
-    ["m3", 9, false, ["value"]],
+    ["m1", 2, true, ["caller"]],
+    ["m2", 5, true, ["user", "caller"]],
+    ["m3", 9, false, ["caller"]],
   ]);
   expect(marks[1]?.look).toEqual(["b.ts:1", "c.ts:2"]);
+  expect(marks[1]?.snags.map((s) => s.seen)).toEqual([seen, undefined]);
 });
 
 test("どのシナリオも立ち止まらなかった、変更の足した行を返す。空の行は数えず、行を足していないファイルは、立ち止まったかだけを見る", () => {
@@ -57,7 +59,7 @@ test("どのシナリオも立ち止まらなかった、変更の足した行�
   expect(out({ ...all, stops: [...all.stops, { path: "gone.ts", from: 1, to: 1, does: "d" }] })).toEqual([]);
 });
 
-test("聞き返すシナリオは、1 回目と続きの答えの両方を、段ごとに 1 件だけ並べる。どちらかが無いか、答えが 1 つも無ければ失敗する", () => {
+test("聞き返すシナリオは、1 回目と続きの答えの両方を、段ごとに 1 件だけ並べる。どちらかが無ければ失敗する", () => {
   const answer = { thing: "t", path: "a.ts", line: 1, cause: "c", decides: "d", gone: "g", change: "h" };
   const run = { node: "w__run", value: { ...walk([mark(1, "one();")]), answers: [] } };
   const followup = { node: "w__followup", value: { ...walk([]), answers: [answer] } };
@@ -68,5 +70,33 @@ test("聞き返すシナリオは、1 回目と続きの答えの両方を、段
   ]);
   expect(answers).toEqual([answer]);
   expect(() => asked([run])).toThrow("gave 1 outputs");
-  expect(() => asked([run, { ...followup, value: run.value }])).toThrow("answered about nothing");
+});
+
+test("フォルダや、無い先を指すリンクと、サブモジュールの差分でも、止まらずに、立ち止まらなかった行を返す", () => {
+  symlinkSync(root, join(root, "folder"));
+  symlinkSync("nowhere", join(root, "broken"));
+  const added = (path: string, mode: string) => `diff --git a/${path} b/${path}\nnew file mode ${mode}\n--- /dev/null\n+++ b/${path}\n@@ -0,0 +1 @@\n+x\n`;
+  const { unwalked } = merge([], root, added("folder", "120000") + added("broken", "120000") + added("module", "160000"));
+  expect(unwalked).toEqual(["folder", "broken", "module"].map((path) => ({ path, lines: [{ from: 1, to: 1 }] })));
+});
+
+test("何も見なかったシナリオと、答えの無い続きの問いは、当てはまらないシナリオと並べて、訳を付けて返す", () => {
+  const nowhere = walk([], []);
+  const out = notWalked(
+    [
+      ["user", { ...nowhere, status: "not-applicable", reason: "r" }],
+      ["time", nowhere],
+      ["caller", walk([])],
+    ],
+    [
+      ["change", walk([])],
+      ["asked", nowhere],
+    ],
+    [],
+  );
+  expect(out).toEqual([
+    { walk: "user", why: "r" },
+    { walk: "time", why: expect.stringContaining("stopped nowhere") },
+    { walk: "asked", why: expect.stringContaining("answered about nothing") },
+  ]);
 });

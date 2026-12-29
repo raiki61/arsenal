@@ -11,7 +11,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/reviewer]
-      prompt: [core/review/walk-stops, core/review/walk-paths, flows/step-walk]
+      prompt: [core/review/walk-stops, core/review/walk-paths, core/review/change-authored-text, flows/step-walk]
       input: ""
     output_format:
       type: object

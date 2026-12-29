@@ -15,12 +15,13 @@ function fail(why: string): never {
   throw new Error(`check-places: ${why}`);
 }
 // root は、リンクを解いた絶対パスで渡す（外を指すかを、リンクを解いた先のパスと比べるため）。
+export const isOutside = (root: string, path: string) => {
+  const rel = relative(root, path);
+  return rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel);
+};
 export function locator(root: string, diff: string): <P extends Place>(place: P) => P & Omit<Checked, keyof Place> {
   const added = addedLines(diff);
-  const outside = (path: string) => {
-    const rel = relative(root, path);
-    return rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel);
-  };
+  const outside = (path: string) => isOutside(root, path);
   const look = ({ file, quote }: Place): Omit<Checked, keyof Place> => {
     const unmatched = (why: string) => ({ state: "unmatched" as const, lines: [], by_change: [], why });
     const needle = squash(quote);

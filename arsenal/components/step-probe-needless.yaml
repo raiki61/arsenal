@@ -22,6 +22,7 @@ nodes:
           core/review/chestertons-fence,
           core/review/performance-claims,
           core/review/copied-example,
+          core/review/change-authored-text,
           core/review/worth-raising,
           core/review/absence-claims,
           flows/already-raised,

@@ -6,17 +6,17 @@ const cause = (id: string, kind: string, ...walks: string[]): Cause => ({
   id,
   kind,
   cause: id,
-  marks: [{ id: `m-${id}`, path: "a.ts", line: 1, excerpt: "x", located: true, snags: walks.map((walk) => ({ walk, question: "knows", snag: "s" })), look: [] }],
+  marks: [{ id: `m-${id}`, path: "a.ts", line: 1, excerpt: "x", located: true, snags: walks.map((walk) => ({ walk, question: "decides", snag: "s" })), look: [] }],
   answers: [],
 });
-const causes = [cause("c1", "owns", "user", "value"), cause("c2", "owns", "user"), cause("c3", "fails", "time"), cause("c4", "fails", "time"), cause("c5", "fails", "next")];
+const causes = [cause("c1", "owns", "user", "caller"), cause("c2", "owns", "user"), cause("c3", "fails", "time"), cause("c4", "fails", "time"), cause("c5", "fails", "failure")];
 const found = (id: string) => ({ cause: id, viewpoint: "V" });
 const unit = (key: string, weight: string, ids: string[], restored: string[] = []) => ({ key, weight, findings: ids.map((id) => ({ lens: "owns", finding: found(id) })), restored });
 const clean = { missing: [], repeated: [], unknown: [] };
 
 test("まとまりを重い順に並べ、戻した原因を全文にし、原因の行き先を、シナリオと観点と種類ごとに数える", () => {
   const out = tally(
-    { units: [unit("b", "could", ["c1"]), unit("a", "must", [], ["c3"])], questions: [], dropped: [], misplaced: clean },
+    { whole: "w", units: [unit("b", "could", ["c1"]), unit("a", "must", [], ["c3"])], questions: [], dropped: [{ finding: found("c2"), why: "w" }], misplaced: clean },
     { owns: { findings: [found("c1"), found("c2")], dropped: [] }, fails: { findings: [], dropped: ["c3", "c4"].map((id) => ({ cause: id, why: "w" })) }, promise: { findings: [] } },
     { causes, misplaced: clean },
   );
@@ -34,14 +34,14 @@ test("まとまりを重い順に並べ、戻した原因を全文にし、原�
   expect(out.dropped_early).toEqual([{ id: "c4", kind: "fails", cause: "c4", why: "w" }]);
   expect(out.unanswered).toEqual([{ id: "c5", kind: "fails", cause: "c5" }]);
   expect(out.counts).toEqual({
-    walks: { user: { kept: 1, "dropped-late": 1 }, value: { kept: 1 }, time: { kept: 1, dropped: 1 }, next: { unanswered: 1 } },
+    walks: { user: { kept: 1, "dropped-late": 1 }, caller: { kept: 1 }, time: { kept: 1, dropped: 1 }, failure: { unanswered: 1 } },
     viewpoints: { V: { kept: 1, "dropped-late": 1 } },
     kinds: { owns: { kept: 1, "dropped-late": 1 }, fails: { kept: 1, dropped: 1, unanswered: 1 } },
   });
 });
 
 test("無い原因の番号は、失敗させずに、misplaced に入れて返す", () => {
-  const out = tally({ units: [unit("a", "must", [], ["c9"])], questions: [], dropped: [], misplaced: clean }, { owns: { findings: [found("c8")] } }, { causes, misplaced: clean });
+  const out = tally({ whole: "w", units: [unit("a", "must", [], ["c9"])], questions: [], dropped: [], misplaced: clean }, { owns: { findings: [found("c8")] } }, { causes, misplaced: clean });
   expect(out.misplaced.causes).toEqual(["c8", "c9"]);
   expect(out.units[0]?.restored).toEqual([]);
 });
@@ -49,7 +49,7 @@ test("無い原因の番号は、失敗させずに、misplaced に入れて返�
 test("印が無く、物ごとの答えだけから出た原因は、シナリオの表に answers-only で数える", () => {
   const told = { id: "a1", thing: "t", path: "a.ts", line: 1, cause: "c", decides: "d", gone: "g", change: "h" };
   const out = tally(
-    { units: [unit("a", "must", ["c1"])], questions: [], dropped: [], misplaced: clean },
+    { whole: "w", units: [unit("a", "must", ["c1"])], questions: [], dropped: [], misplaced: clean },
     { owns: { findings: [found("c1")] } },
     { causes: [{ ...cause("c1", "owns"), marks: [], answers: [told] }], misplaced: clean },
   );
@@ -58,9 +58,25 @@ test("印が無く、物ごとの答えだけから出た原因は、シナリ�
 
 test("人への問いに入った指摘の原因も、残った物に数える", () => {
   const out = tally(
-    { units: [], questions: [{ findings: [{ lens: "owns", finding: found("c1") }] }], dropped: [], misplaced: clean },
+    { whole: "w", units: [], questions: [{ findings: [{ lens: "owns", finding: found("c1") }] }], dropped: [], misplaced: clean },
     { owns: { findings: [found("c1")] } },
     { causes: causes.slice(0, 1), misplaced: clean },
   );
   expect(out.record.map(({ end }) => end)).toEqual(["kept"]);
+});
+
+test("まとめる段が置き忘れた指摘の原因を、外した物と分けて数える", () => {
+  const out = tally({ whole: "w", units: [], questions: [], dropped: [], misplaced: clean }, { owns: { findings: [found("c1")] } }, { causes: causes.slice(0, 1), misplaced: clean });
+  expect(out.record.map(({ end }) => end)).toEqual(["unplaced"]);
+});
+
+test("深く問う段が何を見たかを、指摘を除いて返す", () => {
+  const looked = { status: "cut-short", reason: "c5 was not checked", scope: "s" };
+  const out = tally({ whole: "w", units: [], questions: [], dropped: [], misplaced: clean }, { fails: { ...looked, findings: [], dropped: [] } }, { causes, misplaced: clean });
+  expect(out.probes).toEqual({ fails: looked });
+});
+
+test("印が在るのに原因が 1 つも無ければ、全体の文の頭で、誰も確かめていないと言う", () => {
+  const out = tally({ whole: "w", units: [], questions: [], dropped: [], misplaced: clean }, {}, { causes: [], misplaced: { ...clean, missing: [{}, {}] } });
+  expect(out.whole).toStartWith("The walks left 2 marks");
 });

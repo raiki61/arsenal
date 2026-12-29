@@ -13,7 +13,16 @@ nodes:
     with:
       system: [adapters/personas/judge]
       prompt:
-        [core/design/wrong-split, core/delivery/one-purpose-change, core/review/same-problem, core/review/worth-raising, core/review/fix-or-question, flows/numbered-findings, flows/step-overview]
+        [
+          core/design/wrong-split,
+          core/delivery/one-purpose-change,
+          core/review/same-problem,
+          core/review/change-authored-text,
+          core/review/worth-raising,
+          core/review/fix-or-question,
+          flows/numbered-findings,
+          flows/step-overview,
+        ]
       input: ""
     output_format:
       type: object
