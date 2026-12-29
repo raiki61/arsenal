@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { withoutDotSlash } from "../arsenal/scripts/run-file";
 import type { Cause } from "../arsenal/scripts/split-causes";
 
-type Place = { path: string; excerpt?: string };
+type Place = { path: string; excerpt?: string; line?: number };
 type Told = { findings: { finding: Place }[]; restored?: Cause[] };
 type Value = { units: (Told & { message: string })[]; questions: (Told & { question: string; reason: string })[]; unanswered: unknown[]; misplaced: { findings: { missing: unknown[] } } };
 
@@ -18,7 +18,7 @@ const { units, questions, unanswered, misplaced } = run.result.value;
 const copy = join(folder, "repo");
 if (!existsSync(copy)) throw new Error(`walk-review-to-findings: no reviewed copy at ${copy}.`);
 
-// 抜き書きが無い指摘（足りない物）と、変更で消えた行は、1 行目にする。行は採点の AI が読む手がかりで、照合の条件ではない。
+// 戻した原因の場所は、番号を持つので、それを使う。番号も抜き書きも無い指摘（足りない物）と、変更で消えた行は、1 行目にする。行は採点の AI が読む手がかりで、照合の条件ではない。
 // 抜き書きは行をまるごと写した物なので、行の全体で比べる。一部で比べると、前にある似た行に当たる。
 function lineOf(file: string, excerpt = ""): number {
   let line = 0;
@@ -34,7 +34,7 @@ function perFile(message: string, { findings, restored = [] }: Told) {
   const places: Place[] = [...findings.map(({ finding }) => finding), ...restored.flatMap(({ marks, answers }) => [...marks, ...answers])];
   if (places.length === 0) console.error(`not passed on, because it names no file: ${message}`);
   return [...Map.groupBy(places, ({ path }) => withoutDotSlash(path))].map(([file, group]) => {
-    const line = lineOf(file, group.find(({ excerpt }) => excerpt)?.excerpt);
+    const line = group.find(({ line }) => line)?.line ?? lineOf(file, group.find(({ excerpt }) => excerpt)?.excerpt);
     return { producer: "walk-review", file, start_line: line, end_line: line, message };
   });
 }
