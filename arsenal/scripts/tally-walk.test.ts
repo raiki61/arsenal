@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Cause } from "./split-causes";
 import { tally } from "./tally-walk";
 
@@ -79,4 +82,26 @@ test("深く問う段が何を見たかを、指摘を除いて返す", () => {
 test("印が在るのに原因が 1 つも無ければ、全体の文の頭で、誰も確かめていないと言う", () => {
   const out = tally({ whole: "w", units: [], questions: [], dropped: [], misplaced: clean }, {}, { causes: [], misplaced: { ...clean, missing: [{}, {}] } });
   expect(out.whole).toStartWith("The walks left 2 marks");
+});
+
+test("指摘の全文が環境変数 1 つの上限（検証 36）を超えても、落ちずに全文を返す", () => {
+  const dir = mkdtempSync(join(tmpdir(), "tally-walk-"));
+  const file = (name: string, value: unknown) => {
+    writeFileSync(join(dir, name), JSON.stringify(value));
+    return join(dir, name);
+  };
+  const problem = "x".repeat(200_000);
+  const run = Bun.spawnSync([process.execPath, join(import.meta.dir, "tally-walk.ts")], {
+    env: {
+      ...process.env,
+      ARTIFACTS_DIR: dir,
+      INPUTS_JUDGED: JSON.stringify({ whole: "w", units: [{ key: "a", weight: "must", findings: [{ lens: "owns", index: 0 }], restored: [] }], questions: [], dropped: [] }),
+      INPUTS_LENSES: file("lenses.json", { prune: { findings: [] }, owns: { findings: [{ ...found("c1"), problem }], dropped: [] } }),
+      INPUTS_CAUSES: file("causes.json", { causes: causes.slice(0, 1), misplaced: clean }),
+      INPUTS_UNWALKED: file("unwalked.json", []),
+      INPUTS_NOT_WALKED: "[]",
+    },
+  });
+  expect(run.stderr.toString()).toBe("");
+  expect(JSON.parse(run.stdout.toString()).units[0].findings[0].finding.problem).toBe(problem);
 });
