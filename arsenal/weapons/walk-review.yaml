@@ -54,7 +54,7 @@ nodes:
     with: { paths: $INPUTS.paths, against: $INPUTS.against, change: { from: $collect.output.diff_path, if_skipped: "" } }
     output_format: *diff
 
-  # 変更の目的は変更からは読めないので、渡された物だけを見る（fallback は空）。渡された文書が読めなければ、歩く前に失敗する。
+  # 変更の目的は対象の文書からは読めないので、渡された物だけを見る（fallback は空）。渡された文書が読めなければ、歩く前に失敗する。
   - id: pick-purpose
     script: pick-purpose
     runtime: bun
@@ -84,7 +84,7 @@ nodes:
   # 歩く人には、目的を渡さない。渡すと見つかる物が増えるかは、試していない。
   - id: walk-caller
     include: step-walk
-    depends_on: [pick-change]
+    depends_on: [pick-change, pick-purpose]
     with:
       input: |
         ## 歩く道
@@ -95,7 +95,7 @@ nodes:
 
   - id: walk-user
     include: step-walk
-    depends_on: [pick-change]
+    depends_on: [pick-change, pick-purpose]
     with:
       input: |
         ## 歩く道
@@ -106,7 +106,7 @@ nodes:
 
   - id: walk-failure
     include: step-walk
-    depends_on: [pick-change]
+    depends_on: [pick-change, pick-purpose]
     with:
       input: |
         ## 歩く道
@@ -117,7 +117,7 @@ nodes:
 
   - id: walk-time
     include: step-walk
-    depends_on: [pick-change]
+    depends_on: [pick-change, pick-purpose]
     with:
       input: |
         ## 歩く道
@@ -128,7 +128,7 @@ nodes:
 
   - id: walk-hostile
     include: step-walk
-    depends_on: [pick-change]
+    depends_on: [pick-change, pick-purpose]
     with:
       input: |
         ## 歩く道
@@ -140,7 +140,7 @@ nodes:
   # 聞き返しは、変更が足した物の全部を並べさせるので、道ごとにすると、同じ答えが道の数だけ返る。
   - id: walk-change
     include: step-walk-and-ask
-    depends_on: [pick-change]
+    depends_on: [pick-change, pick-purpose]
     with:
       input: |
         ## 歩く道
@@ -235,7 +235,7 @@ nodes:
 
         ## 原因
         $split.output.paths.promise
-  # 丸ごと外せる物とテストの重なりは、目的から見る段も挙げるので、先に挙がった物を渡し、同じ物を 2 回判断させない。目的が無ければ、この 2 つの段が全部を見る。
+  # 丸ごと外せる物とテストの重なりは、目的から見る段も挙げるので、先に挙がった物を渡し、同じ物を 2 回判断させない。
   - id: needless
     include: step-probe-needless
     depends_on: [pick-change, split, prune-note]

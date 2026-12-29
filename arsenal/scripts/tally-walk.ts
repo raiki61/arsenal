@@ -1,7 +1,7 @@
 // 伝える文のまとまり（INPUTS_ATTACHED。JSON の字。指摘は全文に戻してある）を重い順に並べ、戻した原因を全文にし、歩いた結果を最後まで追った記録を付けて返す。
 // 受け取るファイルのパス: 種類ごとの指摘（INPUTS_LENSES）、原因（INPUTS_CAUSES）、どの道も立ち止まらなかった行（INPUTS_UNWALKED）。変更に当てはまらなかった道（INPUTS_NOT_WALKED。JSON の字）は、そのまま返す。
 // 記録（record_path のファイル。原因 1 つに 1 行）は、後から実行をまたいで、どの道とどの観点の指摘が残ったかを数えるための物である。
-// 目的から見た結果（prune）は、歩いた印から出ず、原因を持たないので、記録に数えず、見た範囲だけを返す。
+// 目的から見た結果（prune）は、原因を持たないので、記録に数えず、見た範囲だけを返す。
 // 答えの無い原因を unanswered に入れて返すのは、問題の無い原因と読ませないため。
 import { readRunFile, writeRunReadable } from "./run-file";
 import { type Cause, walksOf } from "./split-causes";

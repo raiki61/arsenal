@@ -1,4 +1,4 @@
-# 印が無くても、目的を渡せば、目的から見た指摘が一歩引く段へ届き、人への問いが、問いのまま返る。
+# 印が無くても、目的を渡せば、目的から見た指摘が一歩引く段へ届く。
 walk-change__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
 walk-change__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [], answers: [] }
 walk-change__followup: { stops: [], marks: [], answers: [{ thing: stub, path: .archon/workflows/arsenal/archon-plugin.json, line: 1, cause: stub, decides: stub, gone: stub, change: stub }] }
