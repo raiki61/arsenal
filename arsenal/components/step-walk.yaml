@@ -1,6 +1,5 @@
 # ステップ「変更の中を歩く」。
 # 道の見方は、1 つの部品に全部を並べ、入力の名前で AI が 1 本を選ぶ。部品を入力で選んで並べる形は採らない（組み立てのコードに条件分岐を置かない。方式設計書の「決めたこと」の 3）。
-# 使う側が相手の決める事を決めていないかの観点（core/design/who-decides）も並べる訳: 「何を知っているか」と問うだけでは、相手のデータの形を扱う所に印が付かないため。効き目は確かめ切れていない。
 name: step-walk
 description: One step that walks through a change along one named path, stopping at each place to ask the same questions, and returns every stop and a mark for each snag. Does not judge or fix. Reads only; changes no file.
 inputs:
@@ -12,7 +11,7 @@ nodes:
     runtime: bun
     with:
       system: [adapters/personas/reviewer]
-      prompt: [core/design/who-decides, core/review/walk-stops, core/review/walk-paths, flows/step-walk]
+      prompt: [core/review/walk-stops, core/review/walk-paths, flows/step-walk]
       input: ""
     output_format:
       type: object
@@ -55,7 +54,12 @@ nodes:
               path: { type: string, description: "Path of the file with the snag, relative to the repository root." }
               line: { type: integer, minimum: 1, description: "Line of the snag in the file as it is in the working tree." }
               excerpt: { type: string, pattern: "^[^\\n]*$", description: "That line, copied as is from the file." }
-              question: { type: string, enum: [knows, fails, name, act], description: "The question it snagged on: knows for 知っている事, fails for 失敗, name for 名前, act for 次の一手." }
+              question:
+                {
+                  type: string,
+                  enum: [decides, source, distinct, proof, cause, gone, change],
+                  description: "The question it snagged on: decides for 決める者, source for 正しい元, distinct for 見分け, proof for 確かめ, cause for 直す所, gone for 無くなったら, change for 変わる日.",
+                }
               snag: { type: string, pattern: "^[^\\n]*$", description: "What snagged, in one or two English sentences on one line." }
               look:
                 type: array

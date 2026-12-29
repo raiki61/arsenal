@@ -1,9 +1,9 @@
 // 伝える文のまとまり（INPUTS_ATTACHED。JSON の字。指摘は全文に戻してある）を重い順に並べ、戻した原因を全文にし、歩いた結果を最後まで追った記録を付けて返す。
-// 受け取るファイルのパス: 種類ごとの指摘（INPUTS_LENSES）、原因（INPUTS_CAUSES。原因が無ければ空の字）、どの道も立ち止まらなかった行（INPUTS_UNWALKED）。変更に当てはまらなかった道（INPUTS_NOT_WALKED。JSON の字）は、そのまま返す。
+// 受け取るファイルのパス: 種類ごとの指摘（INPUTS_LENSES）、原因（INPUTS_CAUSES）、どの道も立ち止まらなかった行（INPUTS_UNWALKED）。変更に当てはまらなかった道（INPUTS_NOT_WALKED。JSON の字）は、そのまま返す。
 // 記録（record_path のファイル。原因 1 つに 1 行）は、後から実行をまたいで、どの道とどの観点の指摘が残ったかを数えるための物である。
 // 答えの無い原因を unanswered に入れて返すのは、問題の無い原因と読ませないため。
 import { readRunFile, writeRunReadable } from "./run-file";
-import { type Cause, split, walksOf } from "./split-causes";
+import { type Cause, walksOf } from "./split-causes";
 
 type Found = { cause: string; viewpoint: string };
 type Probe = { findings: Found[]; dropped?: { cause: string; why: string }[] };
@@ -19,11 +19,21 @@ export function tally(attached: Attached, probes: Record<string, Probe>, { cause
   const dropped = Object.values(probes).flatMap((probe) => probe.dropped ?? []);
   const kept = new Set(attached.units.flatMap((unit) => [...unit.findings.map(({ finding }) => finding.cause), ...unit.restored]));
   const named = [...found, ...dropped].map(({ cause }) => cause).concat(attached.units.flatMap((unit) => unit.restored));
-  const record = causes.map(({ id, kind, cause, marks }) => {
+  const record = causes.map(({ id, kind, cause, marks, answers }) => {
     const mine = found.filter((finding) => finding.cause === id);
     const out = dropped.find((drop) => drop.cause === id);
     const end = kept.has(id) ? "kept" : mine.length > 0 ? "dropped-late" : out ? "dropped" : "unanswered";
-    return { id, kind, cause, marks: marks.map((mark) => mark.id), walks: walksOf(marks), viewpoints: [...new Set(mine.map(({ viewpoint }) => viewpoint))], end, why: out?.why ?? "" };
+    return {
+      id,
+      kind,
+      cause,
+      marks: marks.map((mark) => mark.id),
+      answers: answers.map((answer) => answer.id),
+      walks: walksOf(marks),
+      viewpoints: [...new Set(mine.map(({ viewpoint }) => viewpoint))],
+      end,
+      why: out?.why ?? "",
+    };
   });
   const count = (names: (row: (typeof record)[number]) => string[]) => {
     const table: Record<string, Record<string, number>> = {};
@@ -42,16 +52,18 @@ export function tally(attached: Attached, probes: Record<string, Probe>, { cause
     dropped_early: record.filter(({ end }) => end === "dropped").map(({ id, kind, cause, why }) => ({ id, kind, cause, why })),
     unanswered: record.filter(({ end }) => end === "unanswered").map(({ id, kind, cause }) => ({ id, kind, cause })),
     misplaced: { findings: attached.misplaced, marks: misplaced, causes: named.filter((id) => !byId.has(id)) },
-    counts: { walks: count(({ walks }) => walks), viewpoints: count(({ viewpoints }) => viewpoints), kinds: count(({ kind }) => [kind]) },
+    counts: {
+      walks: count(({ walks, marks, answers }) => (marks.length === 0 && answers.length > 0 ? ["answers-only"] : walks)),
+      viewpoints: count(({ viewpoints }) => viewpoints),
+      kinds: count(({ kind }) => [kind]),
+    },
     record,
   };
 }
 
 if (import.meta.main) {
   const env = (name: string) => process.env[name] || fail(`${name} is not set.`);
-  const causesPath = process.env.INPUTS_CAUSES ?? "";
-  const causes = causesPath === "" ? split([], []) : readRunFile<Causes>(causesPath);
-  const { record, ...result } = tally(JSON.parse(env("INPUTS_ATTACHED")), readRunFile<Record<string, Probe>>(env("INPUTS_LENSES")), causes);
+  const { record, ...result } = tally(JSON.parse(env("INPUTS_ATTACHED")), readRunFile<Record<string, Probe>>(env("INPUTS_LENSES")), readRunFile<Causes>(env("INPUTS_CAUSES")));
   const record_path = writeRunReadable("tally-walk", "record.json", record);
   // process.exit を呼ばない（訳は run-file.ts の頭）
   process.stdout.write(JSON.stringify({ ...result, not_walked: JSON.parse(env("INPUTS_NOT_WALKED")), unwalked: readRunFile(env("INPUTS_UNWALKED")), record_path }));

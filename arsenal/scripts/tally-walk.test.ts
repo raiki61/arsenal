@@ -7,6 +7,7 @@ const cause = (id: string, kind: string, ...walks: string[]): Cause => ({
   kind,
   cause: id,
   marks: [{ id: `m-${id}`, path: "a.ts", line: 1, excerpt: "x", located: true, snags: walks.map((walk) => ({ walk, question: "knows", snag: "s" })), look: [] }],
+  answers: [],
 });
 const causes = [cause("c1", "owns", "user", "value"), cause("c2", "owns", "user"), cause("c3", "fails", "time"), cause("c4", "fails", "time"), cause("c5", "fails", "next")];
 const found = (id: string) => ({ cause: id, viewpoint: "V" });
@@ -43,4 +44,14 @@ test("無い原因の番号は、失敗させずに、misplaced に入れて返�
   const out = tally({ units: [unit("a", "must", [], ["c9"])], dropped: [], misplaced: clean }, { owns: { findings: [found("c8")] } }, { causes, misplaced: clean });
   expect(out.misplaced.causes).toEqual(["c8", "c9"]);
   expect(out.units[0]?.restored).toEqual([]);
+});
+
+test("印が無く、物ごとの答えだけから出た原因は、道の表に answers-only で数える", () => {
+  const told = { id: "a1", thing: "t", path: "a.ts", line: 1, cause: "c", decides: "d", gone: "g", change: "h" };
+  const out = tally(
+    { units: [unit("a", "must", ["c1"])], dropped: [], misplaced: clean },
+    { owns: { findings: [found("c1")] } },
+    { causes: [{ ...cause("c1", "owns"), marks: [], answers: [told] }], misplaced: clean },
+  );
+  expect(out.counts.walks).toEqual({ "answers-only": { kept: 1 } });
 });

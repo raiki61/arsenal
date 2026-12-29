@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Mark, merge, type Walk } from "./merge-marks";
+import { asked, type Mark, merge, type Walk } from "./merge-marks";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "merge-marks-")));
 writeFileSync(join(root, "a.ts"), "one();\nsame();\n\nfour();\nsame();\n");
@@ -55,4 +55,16 @@ test("どの道も立ち止まらなかった、変更の足した行を返す�
   expect(out(walk([], [[1, 1]]))[0]).toEqual({ path: "a.ts", lines: [{ from: 2, to: 5 }] });
   const all = walk([], [[1, 5]]);
   expect(out({ ...all, stops: [...all.stops, { path: "gone.ts", from: 1, to: 1, does: "d" }] })).toEqual([]);
+});
+
+test("聞き返す道は、1 回目と続きの答えの両方を、段ごとに 1 件だけ並べる。どちらかが無いか、答えが 1 つも無ければ失敗する", () => {
+  const answer = { thing: "t", path: "a.ts", line: 1, cause: "c", decides: "d", gone: "g", change: "h" };
+  const run = { node: "w__run", value: { ...walk([mark(1, "one();")]), answers: [] } };
+  const followup = { node: "w__followup", value: { ...walk([]), answers: [answer] } };
+  expect(asked([run, followup, run]).map(([name, { marks, answers }]) => [name, marks.length, answers?.length])).toEqual([
+    ["change", 1, 0],
+    ["asked", 0, 1],
+  ]);
+  expect(() => asked([run])).toThrow("gave 1 outputs");
+  expect(() => asked([run, { ...followup, value: run.value }])).toThrow("answered about nothing");
 });

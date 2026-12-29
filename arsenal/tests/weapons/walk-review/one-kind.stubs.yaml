@@ -1,33 +1,31 @@
-# 印が付くと、束ねる段へ印のファイルが渡り、原因のあった種類だけが深く問われ、一歩引く段に、動かなかった種類の訳が入り、完了する。
+# 印が付くと、束ねる段へ、聞き返した答えのファイルも渡り、原因のあった種類だけが深く問われ、一歩引く段に、動かなかった種類の訳が入り、完了する。
 # 原因の無い種類（差し替えを置かない）は動かない。
+walk-change__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+walk-change__run:
+  {
+    stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }],
+    marks: [{ path: .archon/workflows/arsenal/archon-plugin.json, line: 9, excerpt: "{", question: decides, snag: stub, look: [] }],
+    answers: [],
+  }
+walk-change__followup: { stops: [], marks: [], answers: [{ thing: stub, path: .archon/workflows/arsenal/archon-plugin.json, line: 1, cause: stub, decides: stub, gone: stub, change: stub }] }
 walk-caller__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 walk-caller__run:
   {
     status: done,
     reason: "",
     stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }],
-    marks: [{ path: .archon/workflows/arsenal/archon-plugin.json, line: 9, excerpt: "{", question: knows, snag: stub, look: [] }],
+    marks: [{ path: .archon/workflows/arsenal/archon-plugin.json, line: 9, excerpt: "{", question: decides, snag: stub, look: [] }],
   }
 walk-user__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 walk-user__run: { status: not-applicable, reason: "stub reason", stops: [], marks: [] }
-walk-value__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-walk-value__run:
-  {
-    status: done,
-    reason: "",
-    stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }],
-    marks: [{ path: .archon/workflows/arsenal/archon-plugin.json, line: 9, excerpt: "{", question: knows, snag: stub, look: [] }],
-  }
 walk-failure__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 walk-failure__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
 walk-time__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 walk-time__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
 walk-hostile__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 walk-hostile__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
-walk-next__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-walk-next__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
 group__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
-group__run: { causes: [{ kind: owns, cause: stub cause, marks: [m1] }] }
+group__run: { causes: [{ kind: owns, cause: stub cause, marks: [m1], answers: [a1] }] }
 owns__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 owns__run:
   {
@@ -45,20 +43,19 @@ fixture:
   reached:
     [
       pick-change,
+      walk-change__assemble,
+      walk-change__run,
+      walk-change__followup,
       walk-caller__assemble,
       walk-caller__run,
       walk-user__assemble,
       walk-user__run,
-      walk-value__assemble,
-      walk-value__run,
       walk-failure__assemble,
       walk-failure__run,
       walk-time__assemble,
       walk-time__run,
       walk-hostile__assemble,
       walk-hostile__run,
-      walk-next__assemble,
-      walk-next__run,
       merge,
       group__assemble,
       group__run,
@@ -77,8 +74,8 @@ fixture:
       tally,
     ]
   resolved-text-contains:
-    walk-value__run: "## 歩く道\n値の道\n\n## 変更\n{\"diff_path\":"
-    group__run: "merge-marks/marks.json"
+    walk-change__run: "## 歩く道\n値の道、次に直す人の道\n\n## 変更\n{\"diff_path\":"
+    group__run: "merge-marks/answers.json"
     owns__run: "split-causes/owns.json"
-    overview__run: "No mark led to a cause of this kind."
+    overview__run: "Nothing on the walks led to a cause of this kind."
 exec-code: true

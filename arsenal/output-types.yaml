@@ -119,3 +119,54 @@ probe:
           why: { type: string, pattern: "^[^\\n]*$", description: "Why it does not stand, in English on one line, with the path of what was read." }
         required: [cause, why]
   required: [status, reason, scope, findings, dropped]
+# 変更の中を歩いた 1 回分。札で集めて読む物で、書くステップは 1 つ（1 回目と、続きの問いの答え）。
+walk:
+  type: object
+  properties:
+    stops:
+      type: array
+      description: "Every place stopped at on the walk, in the order walked, whether or not anything snagged there."
+      items:
+        type: object
+        properties:
+          path: { type: string, description: "Path of the file, relative to the repository root." }
+          from: { type: integer, minimum: 1, description: "First line of the place in the file as it is in the working tree." }
+          to: { type: integer, minimum: 1, description: "Last line of the place." }
+          does: { type: string, pattern: "^[^\\n]*$", description: "What the place does, in a few English words on one line." }
+        required: [path, from, to, does]
+    marks:
+      type: array
+      description: "One entry per snag. An empty array when nothing snagged."
+      items:
+        type: object
+        properties:
+          path: { type: string, description: "Path of the file with the snag, relative to the repository root." }
+          line: { type: integer, minimum: 1, description: "Line of the snag in the file as it is in the working tree." }
+          excerpt: { type: string, pattern: "^[^\\n]*$", description: "That line, copied as is from the file." }
+          question:
+            {
+              type: string,
+              enum: [decides, source, distinct, proof, cause, gone, change],
+              description: "The question it snagged on: decides for 決める者, source for 正しい元, distinct for 見分け, proof for 確かめ, cause for 直す所, gone for 無くなったら, change for 変わる日.",
+            }
+          snag: { type: string, pattern: "^[^\\n]*$", description: "What snagged, in one or two English sentences on one line." }
+          look:
+            type: array
+            description: "Places to read to check it, each as path:line."
+            items: { type: string, pattern: "^[^\\n]*$" }
+        required: [path, line, excerpt, question, snag, look]
+    answers:
+      type: array
+      description: "Filled only when asked after the walk; empty otherwise. One entry per thing the change adds or alters, whether or not anything snagged."
+      items:
+        type: object
+        properties:
+          thing: { type: string, pattern: "^[^\\n]*$", description: "What was added or altered, in English on one line." }
+          path: { type: string, description: "Path of the file it is in, relative to the repository root." }
+          line: { type: integer, minimum: 1, description: "Its line in the file as it is in the working tree; for something removed, the line where it was." }
+          cause: { type: string, pattern: "^[^\\n]*$", description: "The answer to 直す所, in English on one line." }
+          decides: { type: string, pattern: "^[^\\n]*$", description: "The answer to 決める者, in English on one line." }
+          gone: { type: string, pattern: "^[^\\n]*$", description: "The answer to 無くなったら, in English on one line." }
+          change: { type: string, pattern: "^[^\\n]*$", description: "The answer to 変わる日, in English on one line." }
+        required: [thing, path, line, cause, decides, gone, change]
+  required: [stops, marks, answers]

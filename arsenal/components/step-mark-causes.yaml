@@ -3,7 +3,7 @@
 name: step-mark-causes
 description: One step that groups marks left in a change by the cause they share, wherever they are, and names the kind of each cause. Does not judge or drop them. Reads only; changes no file.
 inputs:
-  input: { description: "The change and the numbered marks, each as the path of a file, each under a heading." }
+  input: { description: "The change, the numbered marks and the numbered answers about each thing the change adds, each as the path of a file, each under a heading." }
 returns: run
 nodes:
   - id: assemble
@@ -45,8 +45,8 @@ nodes:
               cause: { type: string, pattern: "^[^\\n]*$", description: "The cause the marks share, in one English sentence on one line." }
               marks:
                 type: array
-                minItems: 1
-                description: "The ids of the marks that share the cause."
+                description: "The ids of the marks that share the cause. Empty when it shows only in an answer."
                 items: { type: string }
-            required: [kind, cause, marks]
+              answers: { type: array, description: "The ids of the answers that tell of the cause. Empty when none does.", items: { type: string } }
+            required: [kind, cause, marks, answers]
       required: [causes]

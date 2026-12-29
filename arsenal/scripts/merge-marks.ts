@@ -1,5 +1,6 @@
 // 道ごとの歩いた結果（stops と marks）を、作業ツリーと変更（INPUTS_DIFF_PATH の差分）に当て、同じ場所の印をまとめて番号を付け、どの道も立ち止まらなかった変更の行を出す。
 // 受け取る物: 道の名前の並び（INPUTS_NAMES。JSON の字）と、道ごとの結果（INPUTS_<名前>。JSON の字）。道ごとに分けて受け取るのは、環境変数 1 つの上限（検証 36）を、合計が超えるため。
+// 続きの問いをする道の結果は、1 回目と続きの答えの両方を、札で集めた配列（INPUTS_ASKED。Archon の文書 reference/workflow-language.md の「Binding every output of a type」）で受け取り、1 回目を change、続きを asked の名で並べる。物ごとの答えは、番号を付けて、印と別のファイルに書く。
 // 印の行は、写した 1 行を含む行のうち、AI の言う行にいちばん近い行にする。AI の数えた行がずれても、同じ所の印を別の場所に分けないため。写しが見つからない印も落とさず、AI の言う行のまま located: false で残す。
 // 立ち止まらなかった行は、AI に言わせずに、立ち止まった範囲を変更の足した行から引いて出す。1 つの道が見落とした所を、その道の AI は言えないため。
 import { readFileSync, realpathSync } from "node:fs";
@@ -10,7 +11,9 @@ import { repoRoot } from "./tree-hash";
 
 export type Stop = { path: string; from: number; to: number; does: string };
 export type Mark = { path: string; line: number; excerpt: string; question: string; snag: string; look: string[] };
-export type Walk = { status: "done" | "not-applicable"; reason: string; stops: Stop[]; marks: Mark[] };
+export type Answer = { thing: string; path: string; line: number; cause: string; decides: string; gone: string; change: string };
+export type Walk = { status: "done" | "not-applicable"; reason: string; stops: Stop[]; marks: Mark[]; answers?: Answer[] };
+type Asked = { node: string; value: Pick<Walk, "stops" | "marks"> & { answers: Answer[] } };
 export type Placed = { id: string; path: string; line: number; excerpt: string; located: boolean; snags: { walk: string; question: string; snag: string }[]; look: string[] };
 function fail(why: string): never {
   throw new Error(`merge-marks: ${why}`);
@@ -26,6 +29,13 @@ const ranges = (lines: number[], blank: (line: number) => boolean) => {
   }
   return out.map(([from, to]) => ({ from, to }));
 };
+// 再開した実行では、済んだ段の出力がもう一度記録されるので、段ごとに 1 件にする。
+export function asked(records: Asked[]): [string, Walk][] {
+  const once = [...new Map(records.map((record) => [record.node, record.value])).values()];
+  if (once.length !== 2) fail(`the walk that is asked again gave ${once.length} outputs, not the walk and its answers.`);
+  if (once[1]?.answers.length === 0) fail("the walk that is asked again answered about nothing the change adds.");
+  return once.map((value, i) => [i === 0 ? "change" : "asked", { status: "done", reason: "", ...value }]);
+}
 export function merge(walks: [string, Walk][], root: string, diff: string) {
   const locate = locator(root, diff);
   const placed = new Map<string, Omit<Placed, "id">>();
@@ -59,16 +69,20 @@ export function merge(walks: [string, Walk][], root: string, diff: string) {
 
 if (import.meta.main) {
   const names: string[] = JSON.parse(process.env.INPUTS_NAMES || fail("INPUTS_NAMES is not set."));
-  const walks = names.map((name): [string, Walk] => {
+  const alone = names.map((name): [string, Walk] => {
     const walk = JSON.parse(process.env[`INPUTS_${name.toUpperCase()}`] || fail(`the output of the walk ${name} is not set.`));
     // 当てはまらないと言わずに 1 か所も立ち止まらなかった道は、印が無い道と見分けが付かないので、失敗させる。
     if (walk?.status !== "not-applicable" && !walk?.stops?.length) fail(`the walk ${name} stopped nowhere, so nothing was looked at on it.`);
     return [name, walk];
   });
+  const [first, more] = asked(JSON.parse(process.env.INPUTS_ASKED || fail("INPUTS_ASKED is not set.")));
+  if (first?.[1].stops.length === 0) fail("the walk that is asked again stopped nowhere, so nothing was looked at on it.");
+  const walks = [...alone, ...[first, more].filter((walk) => walk !== undefined)];
+  const answers = (more?.[1].answers ?? []).map((answer, i) => ({ id: `a${i + 1}`, ...answer, path: withoutDotSlash(answer.path) }));
   const diff = readFileSync(process.env.INPUTS_DIFF_PATH || fail("INPUTS_DIFF_PATH is not set."), "utf8");
   const not_walked = walks.filter(([, { status }]) => status === "not-applicable").map(([walk, { reason }]) => ({ walk, why: reason }));
   const { marks, unwalked } = merge(walks, realpathSync(repoRoot()), diff);
   const write = (name: string, value: unknown) => writeRunReadable("merge-marks", name, value);
   // process.exit を呼ばない（訳は run-file.ts の頭）
-  process.stdout.write(JSON.stringify({ any: marks.length > 0, marks_path: write("marks.json", marks), unwalked_path: write("unwalked.json", unwalked), not_walked }));
+  process.stdout.write(JSON.stringify({ marks_path: write("marks.json", marks), answers_path: write("answers.json", answers), unwalked_path: write("unwalked.json", unwalked), not_walked }));
 }

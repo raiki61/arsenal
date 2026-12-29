@@ -11,7 +11,7 @@ description: >-
   Use it when asked with arsenal to walk through a change (for example 「arsenal で、この変更の中を歩いて見て」), or when walk-review is named.
 
   Changes no file and runs no code; every AI reads only. It does not check the repository's own rules or documents one by one (deep-review does), nor every test of the change (audit-tests does): it looks only at tests a walk stopped at.
-  Runs up to fourteen AI steps: seven walks, one that groups the marks, up to five that question the causes (one per kind of cause) and one that steps back. When nothing snags, only the seven walks run.
+  Runs up to thirteen AI steps: six walks (the one on the values and the next person to edit is then asked, in the same conversation, four questions about every single thing the change adds), one that groups the marks and those answers, up to five that question the causes (one per kind of cause) and one that steps back. When nothing snags, only the walks and the grouping run.
   Returns JSON: whole (what stepping back shows), units (what to tell the author, heaviest first: message, weight must, should or could, how it is told, the findings in full, and causes brought back in restored), dropped (findings dropped at the end) and dropped_early (causes dropped when questioned), each with why,
   unanswered (causes nobody answered about), not_walked (paths that do not apply to the change, with why), unwalked (changed lines at which no walk stopped, by file; no lines means a file whose change adds no line), misplaced (marks, findings or causes that were left out, used twice or do not exist), counts (what became of the causes, by walk, by viewpoint and by kind) and record_path (a file with one row per cause).
   Report whole first, then every unit in the order given, small ones too; then dropped, dropped_early, unanswered, not_walked, unwalked and misplaced. Do not leave out units because there are many.
@@ -72,17 +72,6 @@ nodes:
         ## 変更
         $pick-change.output
 
-  - id: walk-value
-    include: step-walk
-    depends_on: [pick-change]
-    with:
-      input: |
-        ## 歩く道
-        値の道
-
-        ## 変更
-        $pick-change.output
-
   - id: walk-failure
     include: step-walk
     depends_on: [pick-change]
@@ -116,13 +105,14 @@ nodes:
         ## 変更
         $pick-change.output
 
-  - id: walk-next
-    include: step-walk
+  # 値の道と次に直す人の道だけを、1 人が続けて歩き、歩いた後に聞き返す。聞き返しは、変更が足した物の全部を並べさせるので、道ごとにすると、同じ答えが道の数だけ返る。
+  - id: walk-change
+    include: step-walk-and-ask
     depends_on: [pick-change]
     with:
       input: |
         ## 歩く道
-        次に直す人の道
+        値の道、次に直す人の道
 
         ## 変更
         $pick-change.output
@@ -130,30 +120,28 @@ nodes:
   - id: merge
     script: merge-marks
     runtime: bun
-    depends_on: [pick-change, walk-caller, walk-user, walk-value, walk-failure, walk-time, walk-hostile, walk-next]
+    depends_on: [pick-change, walk-caller, walk-user, walk-failure, walk-time, walk-hostile, walk-change]
     with:
-      names: [caller, user, value, failure, time, hostile, next]
+      names: [caller, user, failure, time, hostile]
       caller: $walk-caller.output
       user: $walk-user.output
-      value: $walk-value.output
       failure: $walk-failure.output
       time: $walk-time.output
       hostile: $walk-hostile.output
-      next: $walk-next.output
+      asked: { outputs: walk }
       diff_path: $pick-change.output.diff_path
     output_format:
       type: object
       properties:
-        any: { type: boolean }
         marks_path: { type: string }
+        answers_path: { type: string }
         unwalked_path: { type: string }
         not_walked: { type: array, items: { type: object, properties: { walk: { type: string }, why: { type: string } }, required: [walk, why] } }
-      required: [any, marks_path, unwalked_path, not_walked]
+      required: [marks_path, answers_path, unwalked_path, not_walked]
 
   - id: group
     include: step-mark-causes
     depends_on: [pick-change, merge]
-    when: "$merge.output.any == 'true'"
     with:
       input: |
         ## 変更
@@ -162,21 +150,25 @@ nodes:
         ## 印
         $merge.output.marks_path
 
+        ## 物ごとの答え
+        $merge.output.answers_path
+
   - id: split
     script: split-causes
     runtime: bun
     depends_on: [merge, group]
-    with: { causes: $group.output, marks: $merge.output.marks_path, kinds: [owns, fails, promise, needless, tests] }
+    with: { causes: $group.output, marks: $merge.output.marks_path, answers: $merge.output.answers_path, kinds: [owns, fails, promise, needless, tests] }
     output_format:
       type: object
       properties:
+        any: { type: boolean }
         paths:
           type: object
           properties: { owns: { type: string }, fails: { type: string }, promise: { type: string }, needless: { type: string }, tests: { type: string } }
           required: [owns, fails, promise, needless, tests]
         clusters_path: { type: string }
         causes_path: { type: string }
-      required: [paths, clusters_path, causes_path]
+      required: [any, paths, clusters_path, causes_path]
 
   - id: owns
     include: step-probe-owns
@@ -234,41 +226,41 @@ nodes:
         ## 原因
         $split.output.paths.tests
 
-  # 飛ばされた段だけに頼ると、この段も飛ぶので、印をまとめた段も待つ。
+  # 飛ばされた段だけに頼ると、この段も飛ぶので、原因を分けた段も待つ。
   - id: owns-note
     script: note-skipped
     runtime: bun
-    depends_on: [merge, owns]
+    depends_on: [split, owns]
     trigger_rule: none_failed_min_one_success
-    with: { output: { from: $owns.output, if_skipped: null }, why: "No mark led to a cause of this kind." }
+    with: { output: { from: $owns.output, if_skipped: null }, why: "Nothing on the walks led to a cause of this kind." }
     output_format: { type: object, properties: { text: { type: string } }, required: [text] }
   - id: fails-note
     script: note-skipped
     runtime: bun
-    depends_on: [merge, fails]
+    depends_on: [split, fails]
     trigger_rule: none_failed_min_one_success
-    with: { output: { from: $fails.output, if_skipped: null }, why: "No mark led to a cause of this kind." }
+    with: { output: { from: $fails.output, if_skipped: null }, why: "Nothing on the walks led to a cause of this kind." }
     output_format: { type: object, properties: { text: { type: string } }, required: [text] }
   - id: promise-note
     script: note-skipped
     runtime: bun
-    depends_on: [merge, promise]
+    depends_on: [split, promise]
     trigger_rule: none_failed_min_one_success
-    with: { output: { from: $promise.output, if_skipped: null }, why: "No mark led to a cause of this kind." }
+    with: { output: { from: $promise.output, if_skipped: null }, why: "Nothing on the walks led to a cause of this kind." }
     output_format: { type: object, properties: { text: { type: string } }, required: [text] }
   - id: needless-note
     script: note-skipped
     runtime: bun
-    depends_on: [merge, needless]
+    depends_on: [split, needless]
     trigger_rule: none_failed_min_one_success
-    with: { output: { from: $needless.output, if_skipped: null }, why: "No mark led to a cause of this kind." }
+    with: { output: { from: $needless.output, if_skipped: null }, why: "Nothing on the walks led to a cause of this kind." }
     output_format: { type: object, properties: { text: { type: string } }, required: [text] }
   - id: tests-note
     script: note-skipped
     runtime: bun
-    depends_on: [merge, tests]
+    depends_on: [split, tests]
     trigger_rule: none_failed_min_one_success
-    with: { output: { from: $tests.output, if_skipped: null }, why: "No mark led to a cause of this kind." }
+    with: { output: { from: $tests.output, if_skipped: null }, why: "Nothing on the walks led to a cause of this kind." }
     output_format: { type: object, properties: { text: { type: string } }, required: [text] }
 
   - id: number
@@ -293,6 +285,7 @@ nodes:
   - id: overview
     include: step-overview
     depends_on: [pick-change, merge, split, number]
+    when: "$split.output.any == 'true'"
     with:
       input: |
         ## 変更
@@ -316,7 +309,7 @@ nodes:
     depends_on: [number, overview]
     trigger_rule: none_failed_min_one_success
     with:
-      judged: { from: $overview.output, if_skipped: { whole: "No mark was left on any walk.", units: [], dropped: [] } }
+      judged: { from: $overview.output, if_skipped: { whole: "No walk led to a cause to question.", units: [], dropped: [] } }
       lenses: $number.output.path
     output_format:
       type: object
@@ -331,7 +324,7 @@ nodes:
     with:
       attached: $attach.output
       lenses: $number.output.path
-      causes: { from: $split.output.causes_path, if_skipped: "" }
+      causes: $split.output.causes_path
       unwalked: $merge.output.unwalked_path
       not_walked: $merge.output.not_walked
     output_format:
