@@ -13,4 +13,4 @@ TOCTOU（time-of-check to time-of-use）: 状態を確かめてから使うま�
 
 - だめ: 並行して動くワーカーが「自分のほかは全員が待っている」を見て、終わりと決める。仕事を受け取ったワーカーが自分の「待ち」の印を外す前に、ほかのワーカーが見ると、仕事が残ったまま全員が止まる。良い: 残りの仕事を数える。仕事を渡す前に 1 つ増やし、終えてから 1 つ減らし、0 になったら終わる。
 
-<!-- 出所: CWE-367（<https://cwe.mitre.org/data/definitions/367.html>）、Linux の io_uring のレビュー（<https://lore.kernel.org/r/20200507192903.GG23230@ZenIV.linux.org.uk>。番号を 2 回引く事。ページは自動アクセスを拒否するので開かず、配られているメールの写しで確かめた）、BurntSushi/ripgrep の PR 1337（<https://github.com/BurntSushi/ripgrep/pull/1337#discussion_r381577777>）。例は、PR 1337 の指摘と、その後の直しを短く作り直した。 -->
+<!-- 出所: CWE-367（<https://cwe.mitre.org/data/definitions/367.html>）、Linux の io_uring のレビュー（<https://lore.kernel.org/r/20200507192903.GG23230@ZenIV.linux.org.uk>。番号を 2 回引く事。ページは自動取得を拒否するので開かず、配られているメールの写しで確かめた）、BurntSushi/ripgrep の PR 1337（<https://github.com/BurntSushi/ripgrep/pull/1337#discussion_r381577777>）。例は、PR 1337 の指摘と、その後の直しを短く作り直した。 -->

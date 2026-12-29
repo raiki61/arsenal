@@ -1,6 +1,6 @@
 // シナリオごとの、たどった結果（stops と marks）を、作業ツリーと変更（INPUTS_DIFF_PATH の差分）に当て、同じ場所の印をまとめて番号を付け、どのシナリオも立ち止まらなかった変更の行を出す。
-// 受け取る物: シナリオの名前の並び（INPUTS_NAMES。JSON の文字列）と、シナリオごとの結果（INPUTS_<名前>。JSON の文字列）。シナリオごとに分けて受け取るのは、環境変数 1 つの上限（検証 36）を、合計が超えるため。
-// 続きの問いをするシナリオの結果は、1 回目と続きの答えの両方を、札で集めた配列（INPUTS_ASKED。Archon の文書 reference/workflow-language.md の「Binding every output of a type」）で受け取る。
+// シナリオごとに分けて受け取るのは、環境変数 1 つの上限（検証 36）を、合計が超えるため。
+// INPUTS_ASKED の形は、Archon が決める（文書 reference/workflow-language.md の「Binding every output of a type」）。
 // 印の行は、写した 1 行を含む行のうち、AI の言う行にいちばん近い行にする。AI の数えた行がずれても、同じ所の印を別の場所に分けないため。写しが見つからない印も落とさず、AI の言う行のまま located: false で残す。
 // 立ち止まらなかった行は、AI に言わせずに、立ち止まった範囲を変更の足した行から引いて出す。1 つのシナリオが見落とした所を、そのシナリオの AI は言えないため。
 import { readFileSync, realpathSync } from "node:fs";

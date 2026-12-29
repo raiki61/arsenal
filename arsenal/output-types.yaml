@@ -136,7 +136,6 @@ probe:
           why: { type: string, pattern: "^[^\\n]*$", description: "Why it does not stand, in English on one line, with the path of what was read." }
         required: [cause, why]
   required: [status, reason, scope, findings, dropped]
-# 変更をたどった答えか、その続きの問いの答え。
 walk:
   type: object
   properties:
@@ -198,7 +197,7 @@ walk:
           change: { type: string, pattern: "^[^\\n]*$", description: "The answer to 変わる日, in English on one line." }
         required: [thing, path, line, cause, decides, gone, change]
   required: [stops, marks, answers]
-# シナリオを 1 つだけたどった答え。walk と別の札にするのは、札 walk で集める所に、ほかのシナリオの答えを混ぜないため。
+# walk と別の札にするのは、札 walk で集める所に、ほかのシナリオの答えを混ぜないため。
 walk-path:
   type: object
   properties:

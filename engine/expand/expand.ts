@@ -67,7 +67,8 @@ function layout(repo: string, place = join(repo, ARSENAL)): Entry[] {
 export function expand(repo: string, parent: string): string {
   const tree = layout(repo);
   const hash = createHash("sha256");
-  for (const [path, body] of [...tree, ["", readFileSync(import.meta.path)] as Entry]) hash.update(`${path}\0${body.length}\0`).update(body);
+  const code = [import.meta.path, join(import.meta.dir, "../common/pack-place.ts")].map((file): Entry => ["", readFileSync(file)]);
+  for (const [path, body] of [...tree, ...code]) hash.update(`${path}\0${body.length}\0`).update(body);
   const name = hash.digest("hex").slice(0, 16);
   const target = join(parent, name);
   const aside = (kind: string) => join(parent, `.${kind}-${randomBytes(8).toString("hex")}`);
@@ -95,7 +96,7 @@ export function expand(repo: string, parent: string): string {
   }
   const removeStale = (entry: string) => {
     const stat = statSync(join(parent, entry), { throwIfNoEntry: false }); // 別の起動が、同時に消していることがある
-    if (entry === name || stat === undefined || now.getTime() - stat.mtimeMs <= 24 * 60 * 60 * 1000) return; // 消すのは、使われずに 1 日が過ぎた展開先だけ
+    if (entry === name || stat === undefined || now.getTime() - stat.mtimeMs <= 24 * 60 * 60 * 1000) return;
     try {
       const trash = aside("del");
       renameSync(join(parent, entry), trash);

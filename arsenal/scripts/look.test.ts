@@ -13,7 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(root, { recursive: true }));
 
-// 道具の本体を取る先を、つながらない置き場に向け、置き場のフォルダも空にする（ネットに出ず、~/.arsenal にも書かない）。
+// ネットに出ず、~/.arsenal にも書かないため。
 const ask = (...calls: object[]) => {
   const input = calls.map((call, i) => JSON.stringify({ jsonrpc: "2.0", id: i + 1, ...call })).join("\n");
   const run = Bun.spawnSync([process.execPath, join(import.meta.dir, "look.ts")], {

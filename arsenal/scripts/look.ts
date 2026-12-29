@@ -1,9 +1,6 @@
-// 場所（ファイルかフォルダ）を指すと、開かずに、そこが取り込んでいる物か、外へ見せている物を返す道具 look の、MCP のサーバー。対象のリポジトリの中を読むだけである。
-// Archon が script: で呼ぶ物ではない。MCP の設定（arsenal/mcp/look.json）を通して、`mcp:` を書いたステップの AI のノードが起動する。
-// 読み取りは ast-grep の outline に任せる。版と SHA-512 をここに固定し、無ければ取って、Archon と同じ置き場（~/.arsenal/bin/）に置く。
-// 取れなくても、知らない言語でも、失敗させずに、ファイルを読めと答える。つながらない MCP のサーバーは、Archon がノードごと失敗させるため。
-// 足した訳: オーナーの判断。無くて困った事実はまだ無い。試した 2 件では 2〜3 回しか使われず、費用も指摘の大筋も変わらなかった。
-// 外す条件: 使う回数か、見つかる物が、渡さないときと変わらないと、別の題材でも分かったとき。
+// 場所（ファイルかフォルダ）を指すと、開かずに、そこが取り込んでいる物か、外へ見せている物を返す道具 look の、MCP のサーバー。
+// 失敗も答えとして返す。つながらない MCP のサーバーは、Archon がノードごと失敗させるため。
+// 外す条件: 渡しても、見つかる物が、渡さないときと変わらないと分かったとき。
 import { existsSync, mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
@@ -32,7 +29,7 @@ async function outliner(): Promise<string> {
   if (new Bun.CryptoHasher("sha512").update(body).digest("base64") !== SUMS[name]) throw new Error(`SHA-512 of ast-grep ${VERSION} for ${name} does not match`);
   const file = (await new Bun.Archive(body).files()).get(`package/ast-grep${exe}`);
   if (!file) throw new Error(`no ast-grep in the package for ${name}`);
-  // 並んで動くステップが同時に取るので、別の一時の名前で書いてから付け替える。
+  // 並んで動くステップが、同時に取ることがあるため。
   const tmp = `${bin}.${process.pid}.tmp`;
   try {
     mkdirSync(join(bin, ".."), { recursive: true });
@@ -43,7 +40,6 @@ async function outliner(): Promise<string> {
   }
   return bin;
 }
-let ready: Promise<string> | undefined;
 
 async function look(root: string, path: string, what: string): Promise<string> {
   const full = resolve(root, path);
@@ -51,13 +47,11 @@ async function look(root: string, path: string, what: string): Promise<string> {
   const inside = relative(root, realpathSync(full));
   if (inside.startsWith("..") || isAbsolute(inside)) return `outside the repository: ${path}`;
   try {
-    ready ??= outliner();
-    const run = Bun.spawn([await ready, "outline", full, "--items", what], { cwd: root, stdout: "pipe", stderr: "ignore", timeout: 20_000 });
+    const run = Bun.spawn([await outliner(), "outline", full, "--items", what], { cwd: root, stdout: "pipe", stderr: "ignore", timeout: 20_000 });
     const out = (await new Response(run.stdout).text()).replaceAll(`${root}/`, "").trim();
     if (out === "") return NOTHING;
     return out.length > LIMIT ? `${out.slice(0, LIMIT)}\n... cut. Point at a smaller place.` : out;
   } catch (error) {
-    ready = undefined;
     return `${NOTHING} (${error instanceof Error ? error.message : String(error)})`;
   }
 }

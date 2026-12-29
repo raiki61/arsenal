@@ -1,5 +1,5 @@
 # ステップ「変更をシナリオごとにたどる」。
-# シナリオの見方は、1 つの部品に全部を並べ、入力の名前で AI が 1 つを選ぶ。部品を入力で選んで並べる形は採らない（組み立てのコードに条件分岐を置かない。方式設計書の「決めたこと」の 3）。
+# 部品を入力で選んで並べる形は採らない（組み立てのコードに条件分岐を置かない。方式設計書の「決めたこと」）。
 name: step-walk
 description: One step that walks through a change along one named path, stopping at each place to ask the same questions, and returns every stop and a mark for each snag. Does not judge or fix. Reads only; changes no file.
 inputs:

@@ -11,4 +11,4 @@
 
 呼ぶ所が 1 つで、すぐ隣にあり、状況が読めば分かるなら、書いていなくても挙げない。引数の値の境目は、この観点の外である。
 
-<!-- 出所: Introduction to Design by Contract（<https://www.eiffel.com/values/design-by-contract/introduction/>）、Linux の pstore のレビュー（<https://lore.kernel.org/r/YMeS780YarlA30E0@zeniv-ca.linux.org.uk>。呼ばれる時のロックの状況）、Linux の perf のレビュー（<https://lore.kernel.org/r/YqdLhrJnJUqONjim@hirez.programming.kicks-ass.net>。待ってはいけない所での待ち）。例を載せないのは、集めた指摘の中に、直しが入ったと確かめられた物が無かったため。lore.kernel.org のページは自動アクセスを拒否するので開かず、配られているメールの写しで確かめた。 -->
+<!-- 出所: Introduction to Design by Contract（<https://www.eiffel.com/values/design-by-contract/introduction/>）、Linux の pstore のレビュー（<https://lore.kernel.org/r/YMeS780YarlA30E0@zeniv-ca.linux.org.uk>。呼ばれる時のロックの状況）、Linux の perf のレビュー（<https://lore.kernel.org/r/YqdLhrJnJUqONjim@hirez.programming.kicks-ass.net>。待ってはいけない所での待ち）。例を載せないのは、集めた指摘の中に、直しが入ったと確かめられた物が無かったため。lore.kernel.org のページは自動取得を拒否するので開かず、配られているメールの写しで確かめた。 -->
