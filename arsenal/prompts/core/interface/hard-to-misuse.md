@@ -13,7 +13,7 @@
 
 例:
 
-- だめ: テストの入口で、結果を渡して終了する呼び出しを使う人に書かせる。忘れると、失敗したテストが成功に見える。良い: 枠の側が結果を覚え、書き忘れても正しく終わる。
-- だめ: 合言葉を伏せた URL を、URL の型で返す。通信にそのまま使えてしまう。良い: 文字列で返し、表示のための物だと分かるようにする。
+- だめ: テストの入口で、結果を渡して終了する呼び出しを使う人に書かせる。忘れると、失敗したテストが成功に見える。良い: フレームワークの側が結果を覚え、書き忘れても正しく終わる。
+- だめ: パスワードを伏せた URL を、URL の型で返す。通信にそのまま使えてしまう。良い: 文字列で返し、表示のための物だと分かるようにする。
 
 <!-- 出所: The Pit of Success（<https://learn.microsoft.com/en-us/archive/blogs/brada/the-pit-of-success>）、Mistake Proofing（<https://asq.org/quality-resources/mistake-proofing>）、How Do I Make This Hard to Misuse?（<https://ozlabs.org/~rusty/index.cgi/tech/2008-03-30.html>）、golang/go の issue 34129（<https://github.com/golang/go/issues/34129#issuecomment-531011027>）、golang/go の issue 34855（<https://github.com/golang/go/issues/34855#issuecomment-544712101>）。例は、上から issue 34129 と issue 34855 の指摘と直しを短く作り直した。 -->

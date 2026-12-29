@@ -1,4 +1,4 @@
-// 印を束ねた原因（INPUTS_CAUSES。JSON の字。印と、物ごとの答えは番号で指す）に番号を付け、番号を全文（INPUTS_MARKS と INPUTS_ANSWERS のパスのファイル）に戻して、種類（INPUTS_KINDS。JSON の字）ごとのファイルに分ける。固まり（どこに、いくつのシナリオと印が集まったか。見せた相手ごとに、見えている場所と訳がいくつ集まったか）も数える。
+// 印を束ねた原因（INPUTS_CAUSES。JSON の文字列。印と、物ごとの答えは番号で指す）に番号を付け、番号を全文（INPUTS_MARKS と INPUTS_ANSWERS のパスのファイル）に戻して、種類（INPUTS_KINDS。JSON の文字列）ごとのファイルに分ける。固まり（どこに、いくつのシナリオと印が集まったか。見せた相手ごとに、見えている場所と訳がいくつ集まったか）も数える。
 // どの印も、ちょうど 1 つの原因に入ったかを確かめる。答えは、困る事の無い物が多いので、使われなくても数えない。合わない物があっても失敗させず、misplaced で返す。失敗させると、合った印の結果まで失うため。
 import type { Answer, Placed } from "./merge-marks";
 import { readRunFile, writeRunReadable } from "./run-file";
@@ -9,7 +9,7 @@ export type Cause = { id: string; kind: string; cause: string; marks: Placed[]; 
 function fail(why: string): never {
   throw new Error(`split-causes: ${why}`);
 }
-// 続きの問いで付けた印（asked）は、たどった時（change）と同じ 1 人の物なので、固まりを数えるときは 1 つにする。
+// 続きの問いで付けた印（asked）は、たどった時（change）と同じ 1 つの AI の物なので、固まりを数えるときは 1 つにする。
 const walkers = (marks: Placed[]) => [...new Set(walksOf(marks).map((walk) => (walk === "asked" ? "change" : walk)))];
 export const walksOf = (marks: Placed[]) => [...new Set(marks.flatMap((mark) => mark.snags.map(({ walk }) => walk)))];
 // 見せた相手は、AI の呼び名が揺れるので、見せているファイルでまとめる。前からの物は、変更が入れた物と分けて数える。

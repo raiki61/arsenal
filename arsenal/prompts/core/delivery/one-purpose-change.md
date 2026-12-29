@@ -11,6 +11,6 @@
 
 例:
 
-- だめ: 名前の表を毎回作り直さない速さの直しに、公開の型の形を変える変更を混ぜる。型の変更は互換を壊すので、直しまで次の大きな版を待つことになる。良い: 型を変えずに済む形で、速さの直しだけを先に入れる。
+- だめ: 名前の表を毎回作り直さない高速化に、公開している型の定義を変える変更を混ぜる。型の変更は互換を壊すので、直しまで次のメジャーバージョンを待つことになる。良い: 型を変えずに済む形で、高速化だけを先に入れる。
 
 <!-- 出所: Google の Small CLs（<https://google.github.io/eng-practices/review/developer/small-cls.html>）、Git のレビュー（<https://public-inbox.org/git/20200328131553.GA643242%40coredump.intra.peff.net/>。前からの問題）、rust-lang/regex の PR 158（<https://github.com/rust-lang/regex/pull/158#discussion_r53265329>）。例は、PR 158 の指摘と、取り込まれた差分を短く作り直した。 -->

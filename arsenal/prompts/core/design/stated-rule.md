@@ -13,4 +13,4 @@
 
 - だめ: 古い相手のサーバーで動かない構文を、「もう古いから」と、その一件のために支える範囲を狭めて使う。良い: 公開の文書に書いた支える範囲を決まりとし、その範囲の古い版では別の構文を使う。範囲を動かすなら、別の話として決める。
 
-<!-- 出所: PostgreSQL のレビュー（<https://www.postgresql.org/message-id/14749.1550679857%40sss.pgh.pa.us>。言葉にできる方針）、Linux のレビュー（<https://lore.kernel.org/r/20200610123226.GC2497@hirez.programming.kicks-ass.net>。1 つだけの特別扱い。頁は機械の読み取りを断るので開かず、配られているメールの写しで確かめた）、PostgreSQL のレビュー（<https://www.postgresql.org/message-id/2082308.1644602761%40sss.pgh.pa.us>）。例は、PostgreSQL の 2 つ目の指摘と結末を短く作り直した。 -->
+<!-- 出所: PostgreSQL のレビュー（<https://www.postgresql.org/message-id/14749.1550679857%40sss.pgh.pa.us>。言葉にできる方針）、Linux のレビュー（<https://lore.kernel.org/r/20200610123226.GC2497@hirez.programming.kicks-ass.net>。1 つだけの特別扱い。ページは自動取得を拒否するので開かず、配られているメールの写しで確かめた）、PostgreSQL のレビュー（<https://www.postgresql.org/message-id/2082308.1644602761%40sss.pgh.pa.us>）。例は、PostgreSQL の 2 つ目の指摘と結末を短く作り直した。 -->

@@ -2,15 +2,15 @@
 
 手元で動いたことは、手元の OS、CPU、設定、版でだけ動いた証拠である。相手がいるなら、版のずれ（version skew）、つまり、片方だけが新しい間も見る。
 
-- 支えると決めた範囲を先に探す（文書、CI の表、依存の下限）。範囲の外は挙げない。
-- 手元では同じに見えて、よそで違う物に頼っていないか。文字の符号、パスの区切り、既定の文字コード、入っている道具など。
-- 使う機能は、支えるいちばん古い版にも在るか。
+- サポートすると決めた範囲を先に探す（文書、CI のマトリックス、依存の下限）。範囲の外は挙げない。
+- 手元では同じに見えて、よそで違う物に頼っていないか。文字型の符号の有無、パスの区切り、既定の文字コード、入っている道具など。
+- 使う機能は、サポートするいちばん古い版にも在るか。
 - 片方だけを新しくした日に、つながるか。無い機能は、相手に聞いてから使うか、断られても続けられるか。
 - 確かめた物と、使う人に渡る物は同じか。
 
 例:
 
 - だめ: C の `char` を `i8` と書く。符号の付かない環境では違う型になる。良い: 環境ごとに決まる `c_char` を使う。
-- だめ: 別のサーバーから標本を取り寄せるとき、いつも新しい構文で頼む。良い: 相手の版を見て、支える範囲の古い版には別の頼み方をする。
+- だめ: 別のサーバーからサンプルを取り寄せるとき、いつも新しい構文で問い合わせる。良い: 相手の版を見て、サポートする範囲の古い版には別の構文で問い合わせる。
 
-<!-- 出所: Kubernetes の Version Skew Policy（<https://kubernetes.io/releases/version-skew-policy/>。支えるずれの範囲を先に決める例）、rust-lang/rust の PR 95088（<https://github.com/rust-lang/rust/pull/95088#discussion_r830330183>）、PostgreSQL のレビュー（<https://www.postgresql.org/message-id/2080021.1644601183%40sss.pgh.pa.us>）。例は、上から PR 95088 と PostgreSQL の指摘と直しを短く作り直した。 -->
+<!-- 出所: Kubernetes の Version Skew Policy（<https://kubernetes.io/releases/version-skew-policy/>。サポートするずれの範囲を先に決める例）、rust-lang/rust の PR 95088（<https://github.com/rust-lang/rust/pull/95088#discussion_r830330183>）、PostgreSQL のレビュー（<https://www.postgresql.org/message-id/2080021.1644601183%40sss.pgh.pa.us>）。例は、上から PR 95088 と PostgreSQL の指摘と直しを短く作り直した。 -->

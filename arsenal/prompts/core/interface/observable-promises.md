@@ -13,6 +13,6 @@
 例:
 
 - だめ: ハッシュ関数の説明に「標準ライブラリの既定である」と書く。既定を替えられなくなる。良い: 「いまの既定である」と書く。
-- だめ: 特定のテストだけに使う切り替えを、公開のビルドの選択肢に足す。良い: 環境変数にして、公開の面から外す。
+- だめ: 特定のテストだけに使う切り替えを、公開のビルドの選択肢に足す。良い: 環境変数にして、公開 API から外す。
 
 <!-- 出所: Hyrum's Law（<https://www.hyrumslaw.com/>）、Software Engineering at Google の 1 章（<https://abseil.io/resources/swe-book/html/ch01.html>）、rust-lang/rust の PR 32091（<https://github.com/rust-lang/rust/pull/32091#discussion_r55239955>）、rust-lang/regex の PR 472（<https://github.com/rust-lang/regex/pull/472#discussion_r184893003>）。例は、上から PR 32091 と PR 472 の指摘と直しを短く作り直した。 -->

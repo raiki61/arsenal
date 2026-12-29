@@ -5,13 +5,13 @@
 変更が意味を変えた物（戻り値、引数の特別な値、既定、単位、副作用、位置や状態の進め方）を並べ、1 つずつ見る。
 
 - 今までの意味で使っている所を、全部挙げたか。1 つずつ、新しい意味で正しいかを確かめたか。
-- 別のブランチで作業中の人や、よその使い手が古い意味で書いたコードは、ビルドかテストで止まるか。黙って通るか。
+- 別のブランチで作業中の人や、外部の利用者が古い意味で書いたコードは、ビルドかテストで止まるか。黙って通るか。
 - 黙って通るなら、名前か型を替えて、古い使い方を止められないか。
 
 使う所が同じファイルの中だけで、全部を一緒に直したなら、名前を替えなくてよい。新しく見せる動きを約束にしてよいかは、この観点の外である。
 
 例:
 
-- だめ: いつも読み取り専用でファイルを作っていた関数を、渡された許可のまま作る形に、名前を変えずに直す。書ける許可を渡していた所が、黙って書けるファイルになる。良い: 呼ぶ所を全部調べる。おかしい許可を渡していた 1 か所が見つかり、そこを直してから変えた。
+- だめ: いつも読み取り専用でファイルを作っていた関数を、渡されたパーミッションのまま作る形に、名前を変えずに直す。書き込み可のパーミッションを渡していた所が、黙って書けるファイルになる。良い: 呼ぶ所を全部調べる。おかしいパーミッションを渡していた 1 か所が見つかり、そこを直してから変えた。
 
-<!-- 出所: SemanticConflict（<https://martinfowler.com/bliki/SemanticConflict.html>）、Git のレビュー（<https://public-inbox.org/git/YqEwa37mNBqT7M%2BX@coredump.intra.peff.net/>。名前も引数も同じままの意味の変更。同じファイルの中なので可とした）、Linux の debugfs のレビュー（<https://lore.kernel.org/r/2023061334-surplus-eclair-197a@gregkh>）、変わった後の fs/debugfs/file.c（<https://github.com/torvalds/linux/blob/v6.6/fs/debugfs/file.c>）。例は、debugfs の指摘と結末を短く作り直した。lore.kernel.org の頁は機械の読み取りを断るので開かず、配られているメールの写しで確かめた。 -->
+<!-- 出所: SemanticConflict（<https://martinfowler.com/bliki/SemanticConflict.html>）、Git のレビュー（<https://public-inbox.org/git/YqEwa37mNBqT7M%2BX@coredump.intra.peff.net/>。名前も引数も同じままの意味の変更。同じファイルの中なので可とした）、Linux の debugfs のレビュー（<https://lore.kernel.org/r/2023061334-surplus-eclair-197a@gregkh>）、変わった後の fs/debugfs/file.c（<https://github.com/torvalds/linux/blob/v6.6/fs/debugfs/file.c>）。例は、debugfs の指摘と結末を短く作り直した。lore.kernel.org のページは自動取得を拒否するので開かず、配られているメールの写しで確かめた。 -->

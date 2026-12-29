@@ -5,5 +5,5 @@ fixture:
   reached: [assemble, run]
   inputs: { input: "stub input: /artifacts/collect/change.diff" }
   resolved-text-contains:
-    run: "# 本当に要るのか、困っている実物があるか"
+    run: "# 本当に要るのか、困っている実例があるか"
 exec-code: true

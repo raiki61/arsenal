@@ -60,7 +60,7 @@ nodes:
                 {
                   type: string,
                   enum: [decides, source, distinct, proof, cause, gone, change],
-                  description: "The question it snagged on: decides for 決める者, source for 正しい元, distinct for 見分け, proof for 確かめ, cause for 直す所, gone for 無くなったら, change for 変わる日.",
+                  description: "The question it snagged on: decides for 決める者, source for 正本, distinct for 見分け, proof for 確かめ, cause for 直す所, gone for 無くなったら, change for 変わる日.",
                 }
               snag: { type: string, pattern: "^[^\\n]*$", description: "What snagged, in one or two English sentences on one line." }
               look:
