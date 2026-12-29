@@ -49,10 +49,9 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
   - 起動スクリプトが書くのは `~/.arsenal/` の下だけである。ワークフローは、push、PR の作成、コメントの投稿をしない。
   - 対象のファイルを書き換えるのは、定義の `description` に書き換えると書いた物だけで、commit せずに残す。取り込むかは、使う人が決める。
 
-- 読むだけでない所（守られない物、外へ出る物の一覧と訳は、[方式設計書の 8.2](design.md#82-書き込みとコマンドの守り) と、`design-review`、`walk-review`、`compare-world`、`compare-world` が呼ぶ `map-field` の各定義〔[`arsenal/weapons/design-review.yaml`](../arsenal/weapons/design-review.yaml)、[`arsenal/weapons/walk-review.yaml`](../arsenal/weapons/walk-review.yaml)、[`arsenal/weapons/compare-world.yaml`](../arsenal/weapons/compare-world.yaml)、[`arsenal/weapons/map-field.yaml`](../arsenal/weapons/map-field.yaml)〕の頭）:
+- 読むだけでない所（守られない物、外へ出る物の一覧と訳は、[方式設計書の 8.2](design.md#82-書き込みとコマンドの守り) と、`design-review`、`compare-world`、`compare-world` が呼ぶ `map-field` の各定義〔[`arsenal/weapons/design-review.yaml`](../arsenal/weapons/design-review.yaml)、[`arsenal/weapons/compare-world.yaml`](../arsenal/weapons/compare-world.yaml)、[`arsenal/weapons/map-field.yaml`](../arsenal/weapons/map-field.yaml)〕の頭）:
   - `deep-review` のセキュリティの目は、手元の機械でコマンドを打てる。書き込みを止める囲いは無く、対象の作業ツリーが変わったら失敗して気づく。
   - `design-review` では、UX の役が書いた操作（押す、キーを送るなど）が、渡したページの上で実際に動く。ページの通信は止めないので、押すとデータが変わるページは渡さない。信用できないページは、中の字が AI を操り、手元のファイルを読ませてページから外へ送らせうるので、渡すかは使う人が決める。
-  - `walk-review` は、初めて使うときに、npm から ast-grep を取って `~/.arsenal/bin/` に置き、手元で動かす。
   - `compare-world` は、外のサービスに問い合わせる。届く物は、定義の頭にある。公開していないリポジトリにかけるかは、使う人が決める。
 
 ## arsenal の版を上げる
@@ -67,7 +66,6 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 - `~/.arsenal/bin/` の Archon は、そのファイルを消す（例: `rm ~/.arsenal/bin/archon-v0.20.2`。Windows は末尾に `.exe` が付く）。
 - その版の Archon のホーム（`~/.arsenal/archon-home-<タグ>/`。v0.19.0 までの物は `~/.arsenal/archon-home/`）も消してよい。消すと、その版で動かした実行の記録が無くなる。書き込めないファイルが入っているので、先に権限を足す（例: `chmod -R u+w ~/.arsenal/archon-home-v0.20.2 && rm -rf ~/.arsenal/archon-home-v0.20.2`）。
 - `~/.local/bin/archon` は、それを使う写しが残っていなければ消してよい。プラグインの写しは、`grep -lF .local/bin ~/.claude/plugins/cache/raiki61/arsenal/*/engine/launch/install-archon.ts` が何も出さなければ残っていない（上と同じく、ほかの設定フォルダと clone は手で見る）。arsenal のほかに `archon` を直に打つ使い方があれば、残す。
-- `~/.arsenal/bin/` の `ast-grep-` で始まるファイルは、`walk-review` の道具が取った物で、いつ消してもよい。要る版は、また取る。
 - 消し過ぎても壊れない。要る版が無ければ、起動が `launch: version-mismatch` で止まって入れる 1 行を出すので、それを打てば戻る。
 
 ## 会話を使わずに動かす

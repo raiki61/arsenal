@@ -45,7 +45,7 @@ nodes:
     output_format: { ... }
 ```
 
-この形は、検査が正本である（`engine/lint/rules.ts` の `step-has-the-shape`）。外れると、`bun run --cwd dev check` が、違う場所と直し方を出す。人が書くのは、`name:` の `<名前>`（ファイル名と同じ `step-<名前>`）、`inputs.input.description` の文、`with:` に並べる部品、`run` の `model`、`allowed_tools`、`output_format`、それと `description` の文だけである。新しいステップは、`bun run --cwd dev new-step step-<名前>` で、この型のひな形から作る。人が書く所は、仮の値（`TODO`、`@TODO`、空の並び、項目の無い `output_format`）で埋まっていて、ファイルの 1 行目に場所が並ぶ。作った直後のファイルは、検査をそのまま通る（`engine/scaffold/new-step.test.ts` が確かめる）。任意の欄として、出力の札（`output_type`。札の形は`arsenal/output-types.yaml` で、同じかは検査 `output-matches-its-type` が見る）、止める道具（`denied_tools`。`Read(<パス>)` の形で、読ませないパスも書ける。検証 50）、スキルの名指し（`skills`）、プラグインの名指し（`plugins`）、外の道具の設定（`mcp`。`arsenal/mcp/` のファイルを、任意として書く。[起動スクリプトの仕様の 4 章](launch.md#4-呼び出し元の設定を入れない方法)）を書ける。札は、同じ形を返すステップと、出力を札で集めて読まれるステップだけが書き（[方式設計書の「置き場と依存の向き」](../design.md#5-置き場と依存の向き)の出力の形の決定）、`denied_tools` は、渡した道具の一部を止めるステップだけが、スキルとプラグインは、ほかの人の道具に乗るステップだけが書く。ひな形には置かない（例は `arsenal/components/` の目のステップ）。型に無いキー（`sandbox` など。[方式設計書の 8.1](../design.md#81-実行時の設定) の表と、その下の箇条書き）が要るステップを作るときは、検査の型（`engine/lint/rules.ts` の `stepForm`。人が書く所には、ひな形に置く仮の値も書く）と、この例を一緒に広げる。流れの図も、AI のノードに描き方を決めていないキーがあると作る所で止まるので（黙って落とすと、渡した物が図から読めない）、図にするか、図にしないと決めて、`engine/figure/figure.ts` の `KNOWN_AI` に足す。
+この形は、検査が正本である（`engine/lint/rules.ts` の `step-has-the-shape`）。外れると、`bun run --cwd dev check` が、違う場所と直し方を出す。人が書くのは、`name:` の `<名前>`（ファイル名と同じ `step-<名前>`）、`inputs.input.description` の文、`with:` に並べる部品、`run` の `model`、`allowed_tools`、`output_format`、それと `description` の文だけである。新しいステップは、`bun run --cwd dev new-step step-<名前>` で、この型のひな形から作る。人が書く所は、仮の値（`TODO`、`@TODO`、空の並び、項目の無い `output_format`）で埋まっていて、ファイルの 1 行目に場所が並ぶ。作った直後のファイルは、検査をそのまま通る（`engine/scaffold/new-step.test.ts` が確かめる）。任意の欄として、出力の札（`output_type`。札の形は`arsenal/output-types.yaml` で、同じかは検査 `output-matches-its-type` が見る）、止める道具（`denied_tools`。`Read(<パス>)` の形で、読ませないパスも書ける。検証 50）、スキルの名指し（`skills`）、プラグインの名指し（`plugins`）を書ける。札は、同じ形を返すステップと、出力を札で集めて読まれるステップだけが書き（[方式設計書の「置き場と依存の向き」](../design.md#5-置き場と依存の向き)の出力の形の決定）、`denied_tools` は、渡した道具の一部を止めるステップだけが、スキルとプラグインは、ほかの人の道具に乗るステップだけが書く。ひな形には置かない（例は `arsenal/components/` の目のステップ）。型に無いキー（`sandbox` など。[方式設計書の 8.1](../design.md#81-実行時の設定) の表と、その下の箇条書き）が要るステップを作るときは、検査の型（`engine/lint/rules.ts` の `stepForm`。人が書く所には、ひな形に置く仮の値も書く）と、この例を一緒に広げる。流れの図も、AI のノードに描き方を決めていないキーがあると作る所で止まるので（黙って落とすと、渡した物が図から読めない）、図にするか、図にしないと決めて、`engine/figure/figure.ts` の `KNOWN_AI` に足す。
 
 `output_format` の項目は、短い値（数、真偽、ID、1 行の文字列）なら、型を付けてそのまま返させる。1 行に縛る `pattern` は、この短い値にだけ付ける。複数行の文章は、`output_format` の文字列で返させ、`pattern` を付けない（ファイルにして渡す決まりは、[開発ルール 2.2](../rules.md#22-値の渡し方は型を付けた-json-とファイルの-2-通りにする)）。AI にファイルを書かせるために、`allowed_tools` に書くツールを足さない。
 
@@ -99,7 +99,7 @@ nodes:
   10. 文書の受け持ちか、書き方か、置き場か → `docs`
   11. 世の中のやり方の調べ方か、変更のやり方との比べ方か → `compare`
   12. 画面と操作のアクセシビリティの基準か → `accessibility`
-  13. 使う側に見せる口（関数、型、設定、コマンド、出力）の約束か、形か → `interface`
+  13. 使う側が触れるインターフェース（関数、型、設定、コマンド、出力）の約束か、形か → `interface`
   14. 途中の失敗、同時の実行、後始末、環境の違い、時間の経過、ふつうと違う入力、起きないはずの状態で、動きが崩れないか → `robustness`
 - 主題のフォルダは、次の決まりで作り、畳む。主題を何で分けるかを仕組み（`engine/`）に持たせず、`core/`、`adapters/`、`flows/` を 1 段目に残すのは、流れの図（`engine/figure/figure.ts`）が、部品の名前の 1 段目を置き場として読むためである（[設計の考え方](../design.md#3-設計の考え方)の 1）。
   - 作る: 上の問いのどれにもよく当たらず、同じ主題になる部品が 3 本そろったら、フォルダを作って移し、問いの末尾に 1 行足す。空のフォルダと 1 本だけのフォルダを、先に作らない（[設計の考え方](../design.md#3-設計の考え方)の 4）。

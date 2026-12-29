@@ -264,8 +264,6 @@ const runForm = {
   // スキルとプラグインは、ほかの人の道具に乗るステップだけが書く。
   skills: optional(strings),
   plugins: optional(strings),
-  // optional: true は、MCP を読めない提供元でもノードを動かすため。つながらないサーバーは救わない。
-  mcp: optional(byHand({}, (value, at) => differ({ path: string, optional: true }, value, at))),
   systemPrompt: "$assemble.output.system",
   prompt: "$assemble.output.prompt\n\n# 入力\n$INPUTS.input\n",
   output_format: map,

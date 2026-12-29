@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, sep } from "node:path";
-import { PACK } from "../common/pack-place";
 import { expand } from "./expand";
 
 let tmp: string;
@@ -15,7 +14,6 @@ const SOURCE: Record<string, string> = {
   "arsenal/components/step-greet.yaml": "name: step-greet\n",
   "arsenal/prompts/adapters/friend.md": "# 友人\n\n$INPUTS.input は変数ではなく文である。\n",
   "arsenal/prompts/core/greet.md": "挨拶する。\n",
-  "arsenal/mcp/tool.json": `{ "args": ["${PACK}/.shared/scripts/hello.ts"] }\n`,
   "engine/assemble/assemble.ts": "export {};\n",
   "arsenal/scripts/hello.ts": "export {};\n",
   "arsenal/aliases.yaml": 'aliases:\n  "@greet": { provider: claude, model: haiku }\n',
@@ -53,8 +51,7 @@ beforeEach(() => {
 afterEach(() => rmSync(tmp, { recursive: true }));
 
 test("対応の表どおりに、中身を変えずに写り、入口は arsenal/weapons/ の一覧から作られる", () => {
-  const target = expand(repo, parent);
-  const out = tree(target);
+  const out = tree(expand(repo, parent));
   expect(JSON.parse(out["archon-plugin.json"] as string)).toEqual({
     schemaVersion: 1,
     kind: "workflow-pack",
@@ -68,7 +65,6 @@ test("対応の表どおりに、中身を変えずに写り、入口は arsenal
     "step-greet/step-greet.yaml": SOURCE["arsenal/components/step-greet.yaml"],
     "hello/fixtures/ok.stubs.yaml": SOURCE["arsenal/tests/weapons/hello/ok.stubs.yaml"],
     "step-greet/fixtures/ok.stubs.yaml": SOURCE["arsenal/tests/components/step-greet/ok.stubs.yaml"],
-    "mcp/tool.json": `{ "args": ["${target.replaceAll(sep, "/")}/.shared/scripts/hello.ts"] }\n`,
     "prompts/adapters/friend.md": SOURCE["arsenal/prompts/adapters/friend.md"],
     "prompts/core/greet.md": SOURCE["arsenal/prompts/core/greet.md"],
     ".shared/scripts/assemble.ts": SOURCE["engine/assemble/assemble.ts"],
@@ -76,14 +72,6 @@ test("対応の表どおりに、中身を変えずに写り、入口は arsenal
     // Archon に渡す設定は、別名の後ろに仕組みの設定をつなげて作る（同じキーがあると、後ろが勝つ）。
     ".config/run-config.yaml": `${SOURCE["arsenal/aliases.yaml"]}\n${SOURCE["engine/launch/archon-config.yaml"]}`,
   });
-});
-
-test("展開先の場所の印は、展開先の絶対パスに替わり、印の無いファイルは変わらない", () => {
-  put(repo, { "arsenal/components/step-greet.yaml": `name: step-greet\nmcp: "${PACK}/a.json"\n` });
-  const target = expand(repo, parent);
-  const out = tree(target);
-  expect(out["step-greet/step-greet.yaml"]).toBe(`name: step-greet\nmcp: "${target.replaceAll(sep, "/")}/a.json"\n`);
-  expect(out["prompts/core/greet.md"]).toBe(SOURCE["arsenal/prompts/core/greet.md"] as string);
 });
 
 test("同じ中身なら同じ展開先を使い、中身を変えると別の名前の展開先ができる", () => {

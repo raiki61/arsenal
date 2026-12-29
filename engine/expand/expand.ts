@@ -3,8 +3,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
-import { placed } from "../common/pack-place";
 
+const KEEP_MS = 24 * 60 * 60 * 1000; // 使われずにこの時間が過ぎた展開先を消す
 type Entry = [path: string, body: Buffer];
 const byPath = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : 1);
 export const ARSENAL = "arsenal"; // 置き場の全部を入れる根のフォルダ。下の PLACE（ワークフロー、ステップ、部品の置き場のフォルダの名前。tests/ の下のフィクスチャのフォルダも同じ名前）は、どれもこの中。検査、ひな形、流れの図、入口のスキルもここから引く。
@@ -48,12 +48,12 @@ function layout(repo: string, place = join(repo, ARSENAL)): Entry[] {
   const entrypoints = Object.fromEntries(workflows.map(([name]) => [name, yamlIn(name)]));
   const manifest = { schemaVersion: 1, kind: "workflow-pack", name: "arsenal", description: "arsenal workflows", entrypoints };
   const all: Entry[] = [
-    ...[...workflows, ...steps].map(([name, body]): Entry => [yamlIn(name), body]),
+    ...workflows.map(([name, body]): Entry => [yamlIn(name), body]),
+    ...steps.map(([name, body]): Entry => [yamlIn(name), body]),
     ...fixtures(place, { [PLACE.workflow]: workflows.map(([name]) => name), [PLACE.step]: steps.map(([name]) => name) }),
     ...copy(`${ARSENAL}/${PLACE.material}`, PLACE.material),
     ...copy("engine/assemble", SCRIPTS),
     ...copy(`${ARSENAL}/scripts`, SCRIPTS),
-    ...copy(`${ARSENAL}/mcp`, "mcp"),
     ["archon-plugin.json", Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)],
     [".config/run-config.yaml", Buffer.from([`${ARSENAL}/aliases.yaml`, "engine/launch/archon-config.yaml"].map((file) => readFileSync(join(repo, file), "utf8")).join("\n"))],
   ];
@@ -67,8 +67,7 @@ function layout(repo: string, place = join(repo, ARSENAL)): Entry[] {
 export function expand(repo: string, parent: string): string {
   const tree = layout(repo);
   const hash = createHash("sha256");
-  const code = [import.meta.path, join(import.meta.dir, "../common/pack-place.ts")].map((file): Entry => ["", readFileSync(file)]);
-  for (const [path, body] of [...tree, ...code]) hash.update(`${path}\0${body.length}\0`).update(body);
+  for (const [path, body] of [...tree, ["", readFileSync(import.meta.path)] as Entry]) hash.update(`${path}\0${body.length}\0`).update(body);
   const name = hash.digest("hex").slice(0, 16);
   const target = join(parent, name);
   const aside = (kind: string) => join(parent, `.${kind}-${randomBytes(8).toString("hex")}`);
@@ -85,7 +84,7 @@ export function expand(repo: string, parent: string): string {
     try {
       for (const [path, body] of tree) {
         mkdirSync(dirname(join(tmp, path)), { recursive: true });
-        writeFileSync(join(tmp, path), placed(body, target));
+        writeFileSync(join(tmp, path), body);
       }
       renameSync(tmp, target);
     } catch (error) {
@@ -96,7 +95,7 @@ export function expand(repo: string, parent: string): string {
   }
   const removeStale = (entry: string) => {
     const stat = statSync(join(parent, entry), { throwIfNoEntry: false }); // 別の起動が、同時に消していることがある
-    if (entry === name || stat === undefined || now.getTime() - stat.mtimeMs <= 24 * 60 * 60 * 1000) return;
+    if (entry === name || stat === undefined || now.getTime() - stat.mtimeMs <= KEEP_MS) return;
     try {
       const trash = aside("del");
       renameSync(join(parent, entry), trash);
