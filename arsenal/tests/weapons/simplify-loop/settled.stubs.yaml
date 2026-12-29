@@ -8,5 +8,5 @@ fixture:
   inputs: { gate: "true" }
   reached: [guard-before, collect, pick-change, fix__assemble, fix__run, count, check, guard, report]
   resolved-text-contains:
-    fix__run: /artifacts/collect/change.diff"}
+    fix__run: "## 差分のファイル\n/artifacts/collect/change.diff"
 exec-code: true

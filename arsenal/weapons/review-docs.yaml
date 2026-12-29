@@ -90,8 +90,8 @@ nodes:
     depends_on: [pick-change, number]
     with:
       input: |
-        ## 変更
-        $pick-change.output
+        ## 差分のファイル
+        $pick-change.output.diff_path
 
         ## 観点ごとの、見た範囲
         $number.output.lenses

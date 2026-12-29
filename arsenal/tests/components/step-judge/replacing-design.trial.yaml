@@ -140,8 +140,8 @@ input: |
   ## 目的
   <folder>/purpose.md
 
-  ## 変更
-  {"diff_path":"<folder>/change.diff"}
+  ## 差分のファイル
+  <folder>/change.diff
 
   ## 観点ごとの、見た範囲
   {"review":{"status":"done","reason":"","scope":"Looked at the whole change against AGENTS.md."},"defects":{"status":"done","reason":"","scope":"Looked at the script and the list; the script was not run."},"simplify":{"status":"done","reason":"","scope":"Looked at the whole change."},"silent-failures":{"status":"done","reason":"","scope":"Looked at the script and at src/printer.ts."},"architecture":{"status":"done","reason":"","scope":"Looked at how the labels reach the printer."},"selection":{"status":"done","reason":"","scope":"Looked at the two entries added to docs/known-limits.md and at what a reader who knows the defaults would ask."}}

@@ -232,6 +232,21 @@ function readsAllFields(doc: unknown, load: (path: string) => unknown): string[]
   });
 }
 
+// ステップを取り込む段（include:）に渡す値は、AI への頼みの文にそのまま入る。その中の、欄を選ばない前の段の出力（$<段>.output）を挙げる。
+// スクリプトを呼ぶ段は、スクリプトが欄を選んで読むので見ない。ワークフローを呼ぶ段は、受け取った値が AI に届くかを、ここから読めないので見ない。
+const WHOLE_OUTPUT = /\$(?:LOOP_PREV\.)?[\w-]+\.output(?!\.?\w)/g;
+function wholeOutputs(nodes: unknown, at = "nodes"): string[] {
+  if (!Array.isArray(nodes)) return [];
+  return nodes.flatMap((node, index) => {
+    if (!isObj(node)) return [];
+    const here = `${at}.${index}`;
+    if (isObj(node.loop_group)) return wholeOutputs(node.loop_group.nodes, `${here}.loop_group.nodes`);
+    if (typeof node.include !== "string") return [];
+    const given = JSON.stringify([node.with, node.fan_out]);
+    return [...given.matchAll(WHOLE_OUTPUT)].map((match) => `${here}: 段 ${show(node.id)} に ${match[0]} を丸ごと渡している`);
+  });
+}
+
 // フィクスチャ（arsenal/tests/<ワークフローの置き場>/<名前>/）が、ワークフローを呼ぶ段に差し替えの値（対応表）を置くなら、呼んだワークフローが必ず返す欄を全部持ち、返す形に無い欄を持たないかを見る。
 // 欠けた欄は、Archon の workflow test では失敗せずに空になり、つなぎの誤りを見逃すため。差し替えを置かない段（失敗させる例）と、fan_out の段は見ない。
 function stubsHaveReturnedFields(doc: unknown, file: string, load: (path: string) => unknown): string[] {
@@ -349,6 +364,18 @@ const structural: Rule[] = [
     fact: "PR #239 で文書の目を 1 つ足したとき、返す欄を、呼ばれる側と、それを呼ぶ 2 つのワークフローと、フィクスチャに手でつないだ。呼ぶ側の 1 つから、その欄を読む行を消しても、返さない欄を読む行に替えても、bun run --cwd dev workflow-test は、判定の入力の字を確かめない例で通った（Archon v0.19.0）。入れるのはオーナーの判断（PR #239）。",
     premise: "Archon が、呼ぶ側の読む欄と呼ばれる側の返す欄の食い違いを、読み込みか workflow test のときに止めるようになったら外せる。",
     added: "2026-12-16",
+  },
+  {
+    id: "step-input-picks-fields",
+    dir: inPlace(PLACE.workflow),
+    files: /./,
+    yaml: (doc) => wholeOutputs(isObj(doc) ? doc.nodes : undefined),
+    message:
+      "ステップに渡す値に、前の段の出力が、欄を選ばずに丸ごと入っている。理由: 段の間の受け渡しのための欄の名前まで AI に届き、前の段が欄を足すと、要らない物も黙って届く（開発ルールの「ステップが受け取る値は、必要なものだけにする」）。",
+    note: "直し方: AI が使う欄を選んで書く（$<段>.output.<欄>）。欄が 2 つ以上要るなら、欄ごとに見出しを付ける。スクリプトに渡す値は、丸ごとでよい。",
+    fact: "2026-12-29 の main で、27 か所が丸ごと渡していた。新しいワークフローを足すたびに写されて増え、PR #297 でも 14 か所増えて、人がレビューで見つけた（issue #301）。",
+    premise: "Archon が、AI のノードに渡す値に欄の指定を求めるようになったら外せる。",
+    added: "2026-12-29",
   },
   {
     id: "stubs-have-returned-fields",

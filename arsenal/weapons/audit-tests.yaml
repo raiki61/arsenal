@@ -65,7 +65,10 @@ nodes:
   - id: list
     include: step-list-tests
     depends_on: [pick-change, pick-purpose]
-    with: { input: $pick-change.output }
+    with:
+      input: |
+        ## 差分のファイル
+        $pick-change.output.diff_path
 
   - id: pick-tests
     script: pick-tests
@@ -82,8 +85,8 @@ nodes:
         ## 目的
         $pick-purpose.output.path
 
-        ## 変更
-        $pick-change.output
+        ## 差分のファイル
+        $pick-change.output.diff_path
 
         ## テストの一覧
         $pick-tests.output.tests_path

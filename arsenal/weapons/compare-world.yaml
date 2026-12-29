@@ -172,8 +172,8 @@ nodes:
         ## 目的
         $pick-purpose.output.path
 
-        ## 変更
-        $pick-change.output
+        ## 差分のファイル
+        $pick-change.output.diff_path
 
   - id: list-deps
     script: list-deps
@@ -260,7 +260,7 @@ nodes:
           with:
             input: |
               ## 言い直し
-              $restated.output
+              $restated.output.classes
         - id: check
           script: check-restate
           runtime: bun
@@ -609,8 +609,8 @@ nodes:
         ## 変更が手を付けていない原因
         $outline.output.causes
 
-        ## 変更
-        $pick-change.output
+        ## 差分のファイル
+        $pick-change.output.diff_path
 
         ## 違い
         $tally.output.differs

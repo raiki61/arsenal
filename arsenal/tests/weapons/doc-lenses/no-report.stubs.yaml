@@ -42,10 +42,10 @@ fixture:
       lenses,
     ]
   resolved-text-contains:
-    docs__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
-    conventions__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
-    claims__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
-    style__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
-    selection__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
-    errands__run: "# 入力\n{\"diff_path\":\"/artifacts/collect/change.diff\"}"
+    docs__run: "# 入力\n## 差分のファイル\n/artifacts/collect/change.diff"
+    conventions__run: "# 入力\n## 差分のファイル\n/artifacts/collect/change.diff"
+    claims__run: "# 入力\n## 差分のファイル\n/artifacts/collect/change.diff"
+    style__run: "# 入力\n## 差分のファイル\n/artifacts/collect/change.diff"
+    selection__run: "# 入力\n## 差分のファイル\n/artifacts/collect/change.diff"
+    errands__run: "# 入力\n## 差分のファイル\n/artifacts/collect/change.diff"
 exec-code: true

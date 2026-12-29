@@ -7,5 +7,5 @@ fixture:
   inputs: { gate: "true", paths: ".archon/workflows/arsenal/simplify-loop .archon/workflows/arsenal/archon-plugin.json" }
   reached: [guard-before, pick-change, fix__assemble, fix__run, count, check, guard, report]
   resolved-text-contains:
-    fix__run: /pick-change/change.diff"}
+    fix__run: /pick-change/change.diff
 exec-code: true
