@@ -1,8 +1,7 @@
 # ステップ「丸ごと消す目」。
 # 変更のレビューの中でも、変更の無いリポジトリを探すときも、この 1 本を使うので、役と知識の文は、対象を変更に限らない。
 # 目的は、ほかの目と違って入力で受け取る（任意）。目的が無いと、要る所を決められないため。どの文書を目的にするかは、呼ぶ側が決めて渡す。
-# 4 つの種類（要らない、重なり、人に問う、抜け）は、形に欄を足さず、問題の文で伝える。種類ごとに扱いを変えるのは、文を読む AI と人だけのため。
-# 足した訳: 簡素化の目は、12 回の実行で、丸ごと消す提案を 1 件も出さなかった。オーナーが別のリポジトリでレビューの後に同じ問いを手で出すと、新しいスクリプトごと消す提案などが出て、必須の指摘も一緒に消えた。簡素化の目が丸ごと消す提案を出すようになったら外す。
+# 足した訳: 簡素化の目は、12 回の実行で、丸ごと消す提案を 1 件も出さなかった。オーナーが別のリポジトリでレビューの後に同じ問いを手で出すと、新しいスクリプトごと消す提案などが出て、必須の指摘も一緒に消えた。簡素化の目が、丸ごと消す提案も、重なりと大きすぎる物の指摘も出すようになったら外す。
 name: step-prune
 description: One lens for removal. Decides from the purpose alone what must be protected, ties every part of what it looks at (a change, some paths or the whole repository) to it, and returns the whole parts (files, mechanisms, options, tests, sections) nothing needs, the parts that protect the same thing twice, a question for a person where a large part may not be worth its size, and what nothing protects. Reads only.
 inputs:
