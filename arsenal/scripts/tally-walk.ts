@@ -8,8 +8,10 @@ import { type Cause, walksOf } from "./split-causes";
 
 type Found = { cause: string; viewpoint: string };
 type Probe = { findings: Found[]; dropped?: { cause: string; why: string }[] };
+type Placed = { lens: string; finding: Partial<Found> };
 type Attached = {
-  units: { key: string; weight: string; findings: { lens: string; finding: Partial<Found> }[]; restored: string[] }[];
+  units: { key: string; weight: string; findings: Placed[]; restored: string[] }[];
+  questions: { findings: Placed[] }[];
   dropped: { finding: Partial<Found>; why: string }[];
   misplaced: unknown;
 };
@@ -22,7 +24,8 @@ export function tally(attached: Attached, probes: Record<string, Probe>, { cause
   const byId = new Map(causes.map((cause) => [cause.id, cause]));
   const found = Object.values(probes).flatMap((probe) => probe.findings);
   const dropped = Object.values(probes).flatMap((probe) => probe.dropped ?? []);
-  const kept = new Set(attached.units.flatMap((unit) => [...unit.findings.map(({ finding }) => finding.cause), ...unit.restored]));
+  const placed = [...attached.units, ...attached.questions].flatMap(({ findings }) => findings.map(({ finding }) => finding.cause));
+  const kept = new Set([...placed, ...attached.units.flatMap((unit) => unit.restored)]);
   const named = [...found, ...dropped].map(({ cause }) => cause).concat(attached.units.flatMap((unit) => unit.restored));
   const record = causes.map(({ id, kind, cause, marks, answers }) => {
     const mine = found.filter((finding) => finding.cause === id);

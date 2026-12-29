@@ -16,7 +16,7 @@ const clean = { missing: [], repeated: [], unknown: [] };
 
 test("まとまりを重い順に並べ、戻した原因を全文にし、原因の行き先を、道と観点と種類ごとに数える", () => {
   const out = tally(
-    { units: [unit("b", "could", ["c1"]), unit("a", "must", [], ["c3"])], dropped: [], misplaced: clean },
+    { units: [unit("b", "could", ["c1"]), unit("a", "must", [], ["c3"])], questions: [], dropped: [], misplaced: clean },
     { owns: { findings: [found("c1"), found("c2")], dropped: [] }, fails: { findings: [], dropped: ["c3", "c4"].map((id) => ({ cause: id, why: "w" })) }, promise: { findings: [] } },
     { causes, misplaced: clean },
   );
@@ -41,7 +41,7 @@ test("まとまりを重い順に並べ、戻した原因を全文にし、原�
 });
 
 test("無い原因の番号は、失敗させずに、misplaced に入れて返す", () => {
-  const out = tally({ units: [unit("a", "must", [], ["c9"])], dropped: [], misplaced: clean }, { owns: { findings: [found("c8")] } }, { causes, misplaced: clean });
+  const out = tally({ units: [unit("a", "must", [], ["c9"])], questions: [], dropped: [], misplaced: clean }, { owns: { findings: [found("c8")] } }, { causes, misplaced: clean });
   expect(out.misplaced.causes).toEqual(["c8", "c9"]);
   expect(out.units[0]?.restored).toEqual([]);
 });
@@ -49,9 +49,18 @@ test("無い原因の番号は、失敗させずに、misplaced に入れて返�
 test("印が無く、物ごとの答えだけから出た原因は、道の表に answers-only で数える", () => {
   const told = { id: "a1", thing: "t", path: "a.ts", line: 1, cause: "c", decides: "d", gone: "g", change: "h" };
   const out = tally(
-    { units: [unit("a", "must", ["c1"])], dropped: [], misplaced: clean },
+    { units: [unit("a", "must", ["c1"])], questions: [], dropped: [], misplaced: clean },
     { owns: { findings: [found("c1")] } },
     { causes: [{ ...cause("c1", "owns"), marks: [], answers: [told] }], misplaced: clean },
   );
   expect(out.counts.walks).toEqual({ "answers-only": { kept: 1 } });
+});
+
+test("人への問いに入った指摘の原因も、残った物に数える", () => {
+  const out = tally(
+    { units: [], questions: [{ findings: [{ lens: "owns", finding: found("c1") }] }], dropped: [], misplaced: clean },
+    { owns: { findings: [found("c1")] } },
+    { causes: causes.slice(0, 1), misplaced: clean },
+  );
+  expect(out.record.map(({ end }) => end)).toEqual(["kept"]);
 });
