@@ -1,6 +1,6 @@
 // 関数の中に立って見えた物（INPUTS_STOOD。JSON の文字列）を、印に替える。全文はファイルに残す。
 // 仕事に要ると分かった物は、引っかかりではないので、印にしない。
-import type { Mark, Unlooked } from "./merge-marks";
+import { INSIDE, type Mark, type Unlooked } from "./merge-marks";
 import { writeRunReadable } from "./run-file";
 
 type Sight = Pick<Mark, "line" | "excerpt"> & Required<Pick<Mark, "seen">> & { what: string; reason: string };
@@ -10,7 +10,7 @@ export function markStood({ status, reason, stood }: Stood): { marks: Mark[]; no
     sees.filter(({ seen }) => seen.why !== "needed").map(({ line, excerpt, what, seen, reason }) => ({ path, line, excerpt, question: "visible", snag: `${what} ${reason}`, look: [], seen, job })),
   );
   const why = status === "not-applicable" ? reason : "It stood in no function, so nothing visible was questioned.";
-  return { marks, not_walked: stood.length === 0 ? [{ walk: "inside", why }] : [] };
+  return { marks, not_walked: stood.length === 0 ? [{ walk: INSIDE, why }] : [] };
 }
 
 if (import.meta.main) {

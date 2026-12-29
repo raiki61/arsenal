@@ -23,7 +23,7 @@ export type Placed = {
   line: number;
   excerpt: string;
   located: boolean;
-  snags: { walk: string; question: string; snag: string; seen?: Seen; job?: string }[];
+  snags: ({ walk: string } & Pick<Mark, "question" | "snag" | "seen" | "job">)[];
   look: string[];
 };
 function fail(why: string): never {
@@ -43,6 +43,7 @@ const ranges = (lines: number[], blank: (line: number) => boolean) => {
 // 続きの問いの印を付けたのは、たどった AI と同じ 1 つの AI である。
 export const CHANGE = "change";
 export const ASKED = "asked";
+export const INSIDE = "inside";
 // 再開した実行では、済んだ段の出力がもう一度記録されるので、段ごとに 1 件にする。
 export function asked(records: Asked[]): { walks: [[string, Walked], [string, Walked]]; answers: Answer[] } {
   const once = [...new Map(records.map((record) => [record.node, record.value])).values()];
@@ -105,7 +106,7 @@ if (import.meta.main) {
   const answers = again.answers.map((answer, i) => ({ id: `a${i + 1}`, ...answer, path: withoutDotSlash(answer.path) }));
   const diff = readFileSync(process.env.INPUTS_DIFF_PATH || fail("INPUTS_DIFF_PATH is not set."), "utf8");
   const not_walked = [...notWalked(alone, again.walks, again.answers), ...inside.not_walked];
-  const { marks, unwalked } = merge([...alone, ...again.walks, ["inside", { stops: [], marks: inside.marks }]], realpathSync(repoRoot()), diff);
+  const { marks, unwalked } = merge([...alone, ...again.walks, [INSIDE, { stops: [], marks: inside.marks }]], realpathSync(repoRoot()), diff);
   const write = (name: string, value: unknown) => writeRunReadable("merge-marks", name, value);
   // process.exit を呼ばない（訳は run-file.ts の頭）
   process.stdout.write(
