@@ -1,10 +1,10 @@
 // ReviewBench の採点のコードが使う AI の部品（@earendil-works/pi-coding-agent）の代わり。問いを、手元の Claude Code（claude -p）に渡す。
-// 持つのは、採点のコードが呼ぶ形だけである。知らない指定と、読まれない出来事は、黙って無視する。
+// 形は、outside-bench.md の手順 1 の版の scripts/eval/matcher.ts と scripts/classifier/classify.ts が呼ぶ物だけである。再試行と圧縮の指定は無視し、Claude Code の既定に任せる。道具を使った出来事は送らない。
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 
-type Message = { role: "user" | "assistant"; content: { type: "text"; text: string }[]; errorMessage?: string };
+type Message = { role: "user" | "assistant"; content: { type: "text"; text: string }[] };
 type Usage = { input: number; output: number; cacheRead: number; cacheWrite: number; cost: { total: number } };
 type TurnEnd = { type: "turn_end"; message: { usage: Usage } };
 type Result = {
@@ -32,11 +32,11 @@ const toolList = ({ tools = [] }: Options) =>
 
 class Session {
   readonly messages: Message[] = [];
-  readonly sessionFile = undefined;
   private readonly listeners: ((event: TurnEnd) => void)[] = [];
   private readonly child;
   private readonly lines;
-  private spent = 0; // Claude Code が返す費用は、会話の始めからの合計
+  private readonly broken: Promise<never>;
+  private spent = 0; // Claude Code が返す費用は、会話の始めからの合計（トークンの数は、問いごと）
 
   constructor(options: Options) {
     // 使う人の設定、フック、対象のリポジトリの指示を外す。採点の指示だけで判定させるため。
@@ -45,6 +45,11 @@ class Session {
     const judge = ["--model", options.model.id, "--effort", options.thinkingLevel, "--system-prompt", options.resourceLoader.systemPrompt, "--tools", toolList(options)];
     this.child = spawn("claude", ["-p", ...judge, ...alone, ...stream], { cwd: options.cwd, stdio: ["pipe", "pipe", "inherit"] });
     this.lines = createInterface({ input: this.child.stdout })[Symbol.asyncIterator]();
+    // 起動できないと、出力が閉じず、答えを待ったまま返らない。
+    this.broken = new Promise((_, reject) => {
+      for (const source of [this.child, this.child.stdin]) source.on("error", reject);
+    });
+    this.broken.catch(() => {});
   }
   subscribe(listener: (event: TurnEnd) => void) {
     this.listeners.push(listener);
@@ -53,8 +58,8 @@ class Session {
     const message: Message = { role: "user", content: [{ type: "text", text }] };
     this.messages.push(message);
     this.child.stdin.write(`${JSON.stringify({ type: "user", message })}\n`);
-    const { is_error, result = "", subtype, usage, total_cost_usd } = await this.result();
-    this.messages.push({ role: "assistant", content: [{ type: "text", text: result }], ...(is_error ? { errorMessage: result || subtype } : {}) });
+    const { is_error, result = "", subtype, usage, total_cost_usd } = await Promise.race([this.result(), this.broken]);
+    this.messages.push({ role: "assistant", content: [{ type: "text", text: result }] });
     const cost = { total: total_cost_usd - this.spent };
     this.spent = total_cost_usd;
     const counts = { input: usage.input_tokens, output: usage.output_tokens, cacheRead: usage.cache_read_input_tokens, cacheWrite: usage.cache_creation_input_tokens };
@@ -66,12 +71,11 @@ class Session {
       const event = JSON.parse(line.value) as Result;
       if (event.type === "result") return event;
     }
-    throw new Error(`claude-code-judge: claude ended without an answer (exit ${this.child.exitCode})`);
+    if (this.child.exitCode === null && this.child.signalCode === null) await once(this.child, "exit");
+    throw new Error(`claude-code-judge: claude ended without an answer (${this.child.exitCode ?? this.child.signalCode})`);
   }
-  async abort() {
-    if (this.child.exitCode !== null || this.child.signalCode !== null) return;
-    this.child.kill();
-    await once(this.child, "exit");
+  abort() {
+    this.child.kill("SIGKILL");
   }
   dispose() {
     console.log(`  judge cost: $${this.spent.toFixed(2)}`);
