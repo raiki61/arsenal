@@ -33,7 +33,12 @@ function lineOf(file: string, excerpt = ""): number {
 function perFile(message: string, { findings, restored = [] }: Told) {
   const main: Place[] = [...findings.map(({ finding }) => finding), ...restored.flatMap(({ marks, answers }) => [...marks, ...answers])];
   const named = new Set(main.map(({ path }) => withoutDotSlash(path)));
-  const also: Place[] = findings.flatMap(({ finding }) => finding.also ?? []).map((place) => ({ path: place.replace(/:\d+$/, ""), line: Number(place.match(/:(\d+)$/)?.[1]) }));
+  const also: Place[] = findings
+    .flatMap(({ finding }) => finding.also ?? [])
+    .map((place) => {
+      const [, path = place, line] = place.match(/^(.*):(\d+)$/s) ?? [];
+      return { path, line: Number(line) };
+    });
   const places = [...main, ...also.filter(({ path }) => !named.has(withoutDotSlash(path)))];
   if (places.length === 0) console.error(`not passed on, because it names no file: ${message}`);
   return [...Map.groupBy(places, ({ path }) => withoutDotSlash(path))].map(([file, group]) => {
