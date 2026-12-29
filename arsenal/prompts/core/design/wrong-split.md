@@ -16,4 +16,4 @@
 例: 出荷の決まりは、注文の物とも、倉庫の物とも言えない。出荷を 1 つの物（`Shipment`）にすると、注文と倉庫は、互いの中を知らずに済む。コードが小さいうちは、`Shipment` を足さなくてよいこともある。
 
 <!-- 出所: Parnas の On the Criteria To Be Used in Decomposing Systems into Modules（<https://www.win.tue.nl/~wstomv/edu/2ip30/references/criteria_for_modularization.pdf>。分け方は、難しい決定か変わりそうな決定を 1 つずつ隠すように選ぶ）、Evans の Domain-Driven Design Reference の Services（<https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf>。どの物の自然な責務でもない処理を、無理に持たせない）、Fowler の CodeSmell（<https://martinfowler.com/bliki/CodeSmell.html>。印は、問題そのものとは限らない）。考えだけを借りた。4 つの印と例は、ここで作った。 -->
-<!-- 足した訳: この観点が無くて困った、という実際の出来事はまだ無い。リポジトリの持ち主（オーナー）の判断で、この部品を足した。確かめていない事: この部品の問いは、AI に渡して試していない。 -->
+<!-- 足した訳: この観点が無くて困った、という実際の出来事はまだ無い。リポジトリの持ち主（オーナー）の判断で、この部品を足した。確かめていない事: この部品の問いは、who-decides、what-it-sees と 3 本まとめて AI に渡して試した。単独では試していない。 -->
