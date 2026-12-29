@@ -4,6 +4,7 @@
 // 全文に戻すのを別の段にしないのは、戻した全部を渡すと、環境変数 1 つの上限（検証 36）を超えるため。
 // 答えの無い原因を unanswered に入れて返すのは、問題の無い原因と読ませないため。
 import { attach, type Judged, type Placed } from "./attach-findings";
+import type { Stood } from "./mark-stood";
 import { readRunFile, writeRunReadable } from "./run-file";
 import { type Cause, walksOf } from "./split-causes";
 
@@ -84,5 +85,15 @@ if (import.meta.main) {
   const { record, ...result } = tally(attach(JSON.parse(env("INPUTS_JUDGED")) as StepBack, lenses), probes, readRunFile<Causes>(env("INPUTS_CAUSES")));
   const record_path = writeRunReadable("tally-walk", "record.json", record);
   // process.exit を呼ばない（訳は run-file.ts の頭）
-  process.stdout.write(JSON.stringify({ ...result, prune: looked, not_walked: JSON.parse(env("INPUTS_NOT_WALKED")), unwalked: readRunFile(env("INPUTS_UNWALKED")), record_path }));
+  process.stdout.write(
+    JSON.stringify({
+      ...result,
+      prune: looked,
+      not_walked: JSON.parse(env("INPUTS_NOT_WALKED")),
+      unwalked: readRunFile(env("INPUTS_UNWALKED")),
+      not_stood: readRunFile<Stood>(env("INPUTS_STOOD")).not_stood,
+      stood_path: env("INPUTS_STOOD"),
+      record_path,
+    }),
+  );
 }

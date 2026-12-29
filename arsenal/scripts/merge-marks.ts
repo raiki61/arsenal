@@ -11,12 +11,21 @@ import { repoRoot } from "./tree-hash";
 
 type Stop = { path: string; from: number; to: number; does: string };
 type Seen = { from: string; why: string; before: boolean };
-export type Mark = { path: string; line: number; excerpt: string; question: string; snag: string; look: string[]; seen?: Seen };
+export type Mark = { path: string; line: number; excerpt: string; question: string; snag: string; look: string[]; seen?: Seen; job?: string };
 export type Answer = { thing: string; path: string; line: number; cause: string; decides: string; gone: string; change: string };
 export type Walk = { status: "done" | "not-applicable"; reason: string; stops: Stop[]; marks: Mark[] };
+export type Unlooked = { walk: string; why: string };
 type Walked = Pick<Walk, "stops" | "marks">;
 type Asked = { node: string; value: Walked & { answers: Answer[] } };
-export type Placed = { id: string; path: string; line: number; excerpt: string; located: boolean; snags: { walk: string; question: string; snag: string; seen?: Seen }[]; look: string[] };
+export type Placed = {
+  id: string;
+  path: string;
+  line: number;
+  excerpt: string;
+  located: boolean;
+  snags: { walk: string; question: string; snag: string; seen?: Seen; job?: string }[];
+  look: string[];
+};
 function fail(why: string): never {
   throw new Error(`merge-marks: ${why}`);
 }
@@ -60,14 +69,14 @@ export function merge(walks: [string, Walked][], root: string, diff: string) {
   const locate = locator(root, diff);
   const placed = new Map<string, Omit<Placed, "id">>();
   for (const [walk, { marks }] of walks) {
-    for (const { path, line, excerpt, question, snag, look, seen } of marks) {
+    for (const { path, line, excerpt, question, snag, look, seen, job } of marks) {
       const file = withoutDotSlash(path);
       const { lines } = locate({ file, quote: excerpt });
       const near = lines.length === 0 ? line : lines.reduce((a, b) => (Math.abs(b - line) < Math.abs(a - line) ? b : a));
       const key = JSON.stringify([file, near]);
       const place = placed.get(key) ?? { path: file, line: near, excerpt, located: false, snags: [], look: [] };
       place.located ||= lines.length > 0;
-      place.snags.push({ walk, question, snag, ...(seen && { seen }) });
+      place.snags.push({ walk, question, snag, ...(seen && { seen }), ...(job && { job }) });
       place.look = [...new Set([...place.look, ...look])];
       placed.set(key, place);
     }
@@ -91,11 +100,20 @@ export function merge(walks: [string, Walked][], root: string, diff: string) {
 if (import.meta.main) {
   const alone = namedInputs("merge-marks", (value): value is Walk => Array.isArray((value as Walk | null)?.stops) && Array.isArray((value as Walk).marks));
   const again = asked(JSON.parse(process.env.INPUTS_ASKED || fail("INPUTS_ASKED is not set.")));
+  // 中に立って見えた物の印は、立ち止まった場所を持たない。シナリオの問いを当てた場所ではないため。
+  const inside: Pick<Walk, "marks"> & { not_walked: Unlooked[] } = JSON.parse(process.env.INPUTS_INSIDE || fail("INPUTS_INSIDE is not set."));
   const answers = again.answers.map((answer, i) => ({ id: `a${i + 1}`, ...answer, path: withoutDotSlash(answer.path) }));
   const diff = readFileSync(process.env.INPUTS_DIFF_PATH || fail("INPUTS_DIFF_PATH is not set."), "utf8");
-  const not_walked = notWalked(alone, again.walks, again.answers);
-  const { marks, unwalked } = merge([...alone, ...again.walks], realpathSync(repoRoot()), diff);
+  const not_walked = [...notWalked(alone, again.walks, again.answers), ...inside.not_walked];
+  const { marks, unwalked } = merge([...alone, ...again.walks, ["inside", { stops: [], marks: inside.marks }]], realpathSync(repoRoot()), diff);
   const write = (name: string, value: unknown) => writeRunReadable("merge-marks", name, value);
   // process.exit を呼ばない（訳は run-file.ts の頭）
-  process.stdout.write(JSON.stringify({ marks_path: write("marks.json", marks), answers_path: write("answers.json", answers), unwalked_path: write("unwalked.json", unwalked), not_walked }));
+  process.stdout.write(
+    JSON.stringify({
+      marks_path: write("marks.json", marks),
+      answers_path: write("answers.json", answers),
+      unwalked_path: write("unwalked.json", unwalked),
+      not_walked,
+    }),
+  );
 }

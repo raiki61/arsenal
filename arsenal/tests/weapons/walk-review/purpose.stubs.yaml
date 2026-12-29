@@ -12,6 +12,14 @@ walk-time__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 walk-time__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
 walk-hostile__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 walk-hostile__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+stand__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+stand__run:
+  {
+    status: done,
+    reason: "",
+    stood: [{ path: .archon/workflows/arsenal/archon-plugin.json, line: 1, job: stub, sees: [{ line: 9, excerpt: "{", what: stub, seen: { from: stub, why: needed, before: false }, reason: stub }] }],
+    not_stood: [],
+  }
 group__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 group__run: { causes: [] }
 prune__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -41,6 +49,9 @@ fixture:
       walk-time__run,
       walk-hostile__assemble,
       walk-hostile__run,
+      stand__assemble,
+      stand__run,
+      mark-stood,
       merge,
       group__assemble,
       group__run,

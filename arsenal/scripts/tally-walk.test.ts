@@ -99,9 +99,12 @@ test("指摘の全文が環境変数 1 つの上限（検証 36）を超えて�
       INPUTS_LENSES: file("lenses.json", { prune: { findings: [] }, owns: { findings: [{ ...found("c1"), problem }], dropped: [] } }),
       INPUTS_CAUSES: file("causes.json", { causes: causes.slice(0, 1), misplaced: clean }),
       INPUTS_UNWALKED: file("unwalked.json", []),
+      INPUTS_STOOD: file("stood.json", { status: "done", reason: "", stood: [], not_stood: ["a.ts:1 f"] }),
       INPUTS_NOT_WALKED: "[]",
     },
   });
   expect(run.stderr.toString()).toBe("");
-  expect(JSON.parse(run.stdout.toString()).units[0].findings[0].finding.problem).toBe(problem);
+  const out = JSON.parse(run.stdout.toString());
+  expect(out.units[0].findings[0].finding.problem).toBe(problem);
+  expect(out.not_stood).toEqual(["a.ts:1 f"]);
 });

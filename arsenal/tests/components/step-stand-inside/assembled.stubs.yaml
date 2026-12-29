@@ -1,0 +1,9 @@
+# 組み立てた部品の文が AI のノードに届く。
+run: { status: done, reason: "", stood: [], not_stood: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input: /artifacts/collect/change.diff" }
+  resolved-text-contains:
+    run: "# 変更されたコードの中に立って、見える物を問う流れ"
+exec-code: true

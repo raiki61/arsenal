@@ -6,15 +6,15 @@
 # 確かめていない事: AI の出力が、環境変数 1 つの上限（検証 36）を超えないか。超えると、受け取るスクリプトが起動できない（方式設計書の「決めていない事項」）。
 name: walk-review
 description: >-
-  Walks through the change on the current branch along seven scenarios (the programmer calling it, the person using the product, its values, its failures, its lifetime, an attacker, the next person to edit it) and questions deeply only the places where something snagged; given the purpose of the change, it also decides from the purpose alone what must be protected and looks for whole parts nothing needs, parts that protect the same thing twice, large parts that may not be worth their size, and what nothing protects.
+  Walks through the change on the current branch along seven scenarios (the programmer calling it, the person using the product, its values, its failures, its lifetime, an attacker, the next person to edit it) and from inside the changed functions, and questions deeply only the places where something snagged; given the purpose of the change, it also decides from the purpose alone what must be protected and looks for whole parts nothing needs, parts that protect the same thing twice, large parts that may not be worth their size, and what nothing protects.
   It finds problems of who knows and decides what, half-done states, misleading names, needless parts, comments and tests that are not needed or are missing, and writes what to tell the author, stepping back to doubt the split itself. It can also take given files or folders in place of a change.
   Use it when asked with arsenal to walk through a change (for example 「arsenal で、この変更をシナリオごとにたどって見て」), or when walk-review is named.
 
   Changes no file and runs no code; every AI reads only. It does not check the repository's own rules or documents one by one (deep-review does), nor every test of the change (audit-tests does): it looks only at tests a walk stopped at.
-  Runs up to fourteen AI steps: six walks (the one on the values and the next person to edit is then asked, in the same conversation, four questions about every single thing the change adds), one that looks from the purpose (beside the walks, without their marks), one that groups the marks and those answers, up to five that question the causes (one per kind of cause) and one that steps back. When no cause is found and no purpose is given, only the walks and the grouping run.
+  Runs up to fifteen AI steps: six walks (the one on the values and the next person to edit is then asked, in the same conversation, four questions about every single thing the change adds), one that stands inside at most twelve of the changed functions, one that looks from the purpose (beside the walks, without their marks), one that groups the marks and those answers, up to five that question the causes (one per kind of cause) and one that steps back. When no cause is found and no purpose is given, only the walks, the look from inside and the grouping run.
   Returns JSON: whole (what stepping back shows), units (what to tell the author, heaviest first: message, weight must, should or could, how it is told, the findings in full, and causes brought back in restored), questions (what only a person can decide, with no weight: kind worth, whether a large part is worth its size, gap, something the purpose needs protected that nothing protects, or owner, who should know or decide something, with the places that have to be edited together on the day it changes; each with its findings, and with options except for owner), prune (what the look from the purpose covered; status not-run when no purpose was given, so nothing was looked at from it), probes (for each kind of cause, whether every cause was checked, and why not when it was cut short), dropped (findings dropped at the end) and dropped_early (causes dropped when questioned), each with why,
-  unanswered (causes nobody answered about; probes says why when one was cut short), not_walked (scenarios that do not apply to the change or on which nothing was looked at, with why; caller is the programmer calling it, user the person using the product, failure its failures, time its lifetime, hostile an attacker, change its values and the next person to edit it, and asked the questions put to that same walk afterwards), unwalked (changed lines at which no walk stopped, by file; no lines means a file whose change adds no line), misplaced (marks, findings or causes that were left out, used twice or do not exist), counts (what became of the causes, by walk, by viewpoint and by kind) and record_path (a file with one row per cause).
-  Report whole first, then every unit in the order given, small ones too; then every question with all its options, without answering it for the user; then what prune did not look at, dropped, dropped_early, unanswered, not_walked, unwalked and misplaced. Do not leave out units because there are many.
+  unanswered (causes nobody answered about; probes says why when one was cut short), not_walked (scenarios that do not apply to the change or on which nothing was looked at, with why; caller is the programmer calling it, user the person using the product, failure its failures, time its lifetime, hostile an attacker, change its values and the next person to edit it, and asked the questions put to that same walk afterwards, and inside the look from inside the changed functions), unwalked (changed lines at which no walk stopped, by file; no lines means a file whose change adds no line), not_stood (functions the change adds or alters that were not looked at from inside), stood_path (a file with the job of each function looked at from inside and everything questioned there, with those found needed), misplaced (marks, findings or causes that were left out, used twice or do not exist), counts (what became of the causes, by walk, by viewpoint and by kind) and record_path (a file with one row per cause).
+  Report whole first, then every unit in the order given, small ones too; then every question with all its options, without answering it for the user; then what prune did not look at, dropped, dropped_early, unanswered, not_walked, unwalked, not_stood and misplaced. Do not leave out units because there are many.
   Run it with --no-worktree or --from <branch>.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>, taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
   When the current branch sits on another branch not yet merged, pass that branch's plain name (without origin/) with --input against=<branch> to leave its changes out; it cannot be combined with paths.
@@ -137,6 +137,14 @@ nodes:
         ## 差分のファイル
         $pick-change.output.diff_path
 
+  - id: stand
+    include: step-stand-inside
+    depends_on: [pick-change, pick-purpose]
+    with:
+      input: |
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
   # 聞き返しは、変更が足した物の全部を並べさせるので、シナリオごとにすると、同じ答えがシナリオの数だけ返る。
   - id: walk-change
     include: step-walk-and-ask
@@ -149,10 +157,23 @@ nodes:
         ## 差分のファイル
         $pick-change.output.diff_path
 
+  - id: mark-stood
+    script: mark-stood
+    runtime: bun
+    depends_on: [stand]
+    with: { stood: $stand.output }
+    output_format:
+      type: object
+      properties:
+        marks: { type: array }
+        not_walked: &not-walked { type: array, items: { type: object, properties: { walk: { type: string }, why: { type: string } }, required: [walk, why] } }
+        stood_path: { type: string }
+      required: [marks, not_walked, stood_path]
+
   - id: merge
     script: merge-marks
     runtime: bun
-    depends_on: [pick-change, walk-caller, walk-user, walk-failure, walk-time, walk-hostile, walk-change]
+    depends_on: [pick-change, walk-caller, walk-user, walk-failure, walk-time, walk-hostile, walk-change, mark-stood]
     with:
       names: [caller, user, failure, time, hostile]
       caller: $walk-caller.output
@@ -161,6 +182,7 @@ nodes:
       time: $walk-time.output
       hostile: $walk-hostile.output
       asked: { outputs: walk }
+      inside: $mark-stood.output
       diff_path: $pick-change.output.diff_path
     output_format:
       type: object
@@ -168,7 +190,7 @@ nodes:
         marks_path: { type: string }
         answers_path: { type: string }
         unwalked_path: { type: string }
-        not_walked: { type: array, items: { type: object, properties: { walk: { type: string }, why: { type: string } }, required: [walk, why] } }
+        not_walked: *not-walked
       required: [marks_path, answers_path, unwalked_path, not_walked]
 
   - id: group
@@ -346,13 +368,14 @@ nodes:
   - id: tally
     script: tally-walk
     runtime: bun
-    depends_on: [merge, split, number, overview]
+    depends_on: [mark-stood, merge, split, number, overview]
     trigger_rule: none_failed_min_one_success
     with:
       judged: { from: $overview.output, if_skipped: { whole: "No walk led to a cause to question.", units: [], questions: [], dropped: [] } }
       lenses: $number.output.path
       causes: $split.output.causes_path
       unwalked: $merge.output.unwalked_path
+      stood: $mark-stood.output.stood_path
       not_walked: $merge.output.not_walked
     output_format:
       type: object
@@ -367,7 +390,9 @@ nodes:
         unanswered: { type: array }
         not_walked: { type: array }
         unwalked: { type: array }
+        not_stood: { type: array }
+        stood_path: { type: string }
         misplaced: { type: object }
         counts: { type: object }
         record_path: { type: string }
-      required: [whole, units, questions, prune, probes, dropped, dropped_early, unanswered, not_walked, unwalked, misplaced, counts, record_path]
+      required: [whole, units, questions, prune, probes, dropped, dropped_early, unanswered, not_walked, unwalked, not_stood, stood_path, misplaced, counts, record_path]

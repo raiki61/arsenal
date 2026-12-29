@@ -28,7 +28,7 @@ test("同じ場所の印は、行の数え違いがあっても 1 つにまと�
   const seen = { from: "b.ts:1", why: "open", before: false };
   const { marks } = merge(
     [
-      ["user", walk([mark(6, "same();", { look: ["b.ts:1"], seen })])],
+      ["user", walk([mark(6, "same();", { look: ["b.ts:1"], seen, job: "j" })])],
       ["caller", walk([mark(4, "same();", { path: "./a.ts", question: "source", look: ["b.ts:1", "c.ts:2"] }), mark(1, "same();"), mark(9, "none();")])],
     ],
     root,
@@ -40,7 +40,10 @@ test("同じ場所の印は、行の数え違いがあっても 1 つにまと�
     ["m3", 9, false, ["caller"]],
   ]);
   expect(marks[1]?.look).toEqual(["b.ts:1", "c.ts:2"]);
-  expect(marks[1]?.snags.map((s) => s.seen)).toEqual([seen, undefined]);
+  expect(marks[1]?.snags.map((s) => [s.seen, s.job])).toEqual([
+    [seen, "j"],
+    [undefined, undefined],
+  ]);
 });
 
 test("どのシナリオも立ち止まらなかった、変更の足した行を返す。空の行は数えず、行を足していないファイルは、立ち止まったかだけを見る", () => {
