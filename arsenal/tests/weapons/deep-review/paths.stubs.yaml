@@ -75,7 +75,7 @@ fixture:
       attach,
     ]
   resolved-text-contains:
-    review__run: /pick-change/change.diff"}
-    prune__run: "## 見る範囲\n{\"diff_path\":\""
+    review__run: /pick-change/change.diff
+    prune__run: "/pick-change/change.diff"
     judge__run: '"conventions":{"status":"not-applicable","reason":"stub reason","scope":"stub conventions scope"},"claims":{"status":"not-applicable","reason":"stub reason","scope":"stub claims scope"},"style":{"status":"not-applicable","reason":"stub reason","scope":"stub style scope"},"selection":{"status":"not-applicable","reason":"stub reason","scope":"stub selection scope"}'
 exec-code: true

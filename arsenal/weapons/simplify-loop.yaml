@@ -105,7 +105,10 @@ nodes:
         - id: fix
           include: step-simplify-fix
           depends_on: [pick-change]
-          with: { input: $pick-change.output }
+          with:
+            input: |
+              ## 差分のファイル
+              $pick-change.output.diff_path
         # AI に 1 回直させる訳は、このファイルの頭。
         - id: check
           script: run-checks
@@ -122,8 +125,8 @@ nodes:
               ## 検査の出力
               $check.output.output_path
 
-              ## 変更
-              $pick-change.output
+              ## 差分のファイル
+              $pick-change.output.diff_path
         # 直す段が飛ばされた回（検査が通った回）は、既定の all_success で、これも飛ぶ。
         - id: gate
           script: gate

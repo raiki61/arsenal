@@ -96,27 +96,30 @@ nodes:
   - id: review
     include: step-review
     depends_on: [pick-change, tree-before]
-    with: { input: $pick-change.output }
+    with: &diff-input
+      input: |
+        ## 差分のファイル
+        $pick-change.output.diff_path
   - id: defects
     include: step-defects
     depends_on: [pick-change, tree-before]
-    with: { input: $pick-change.output }
+    with: *diff-input
   - id: simplify
     include: step-simplify
     depends_on: [pick-change, tree-before]
-    with: { input: $pick-change.output }
+    with: *diff-input
   - id: security
     include: step-security
     depends_on: [pick-change, tree-before]
-    with: { input: $pick-change.output }
+    with: *diff-input
   - id: silent-failures
     include: step-silent-failures
     depends_on: [pick-change, tree-before]
-    with: { input: $pick-change.output }
+    with: *diff-input
   - id: type-design
     include: step-type-design
     depends_on: [pick-change, tree-before]
-    with: { input: $pick-change.output }
+    with: *diff-input
   # 写さずに呼ぶ決めは、方式設計書の「ほかのワークフローを呼ぶ」。返る欄の名前は、doc-lenses の returns の段の output_format にある。
   # 変更が文書に関わるときだけ動かす（オーナーの判断、issue #222。読み役 2 人の分の費用と時間を、文書に関わらない変更にかけない。文書に関わるかは kinds が決める。文書の置き場はリポジトリごとに違い、字で決めるスクリプトでは決められないため）。
   - id: documents
@@ -133,8 +136,8 @@ nodes:
         ## 目的
         $pick-purpose.output.path
 
-        ## 見る範囲
-        $pick-change.output
+        ## 差分のファイル
+        $pick-change.output.diff_path
 
   # CI の定義を触ったかは字で決まるので find-ci が、残りは kinds が、変更を読んで決める。
   - id: find-ci
@@ -149,17 +152,17 @@ nodes:
   - id: kinds
     include: step-decision-kinds
     depends_on: [pick-change]
-    with: { input: $pick-change.output }
+    with: *diff-input
   - id: architecture
     include: step-architecture
     depends_on: [pick-change, tree-before, kinds]
     when: "$kinds.output.architecture == 'true'"
-    with: { input: $pick-change.output }
+    with: *diff-input
   - id: delivery
     include: step-delivery
     depends_on: [pick-change, tree-before, kinds, find-ci]
     when: "$find-ci.output.touched == 'true' || $kinds.output.delivery == 'true'"
-    with: { input: $pick-change.output }
+    with: *diff-input
   - id: architecture-note
     script: note-skipped
     runtime: bun
@@ -297,8 +300,8 @@ nodes:
         ## 目的
         $pick-purpose.output.path
 
-        ## 変更
-        $pick-change.output
+        ## 差分のファイル
+        $pick-change.output.diff_path
 
         ## 観点ごとの、見た範囲
         $number.output.lenses

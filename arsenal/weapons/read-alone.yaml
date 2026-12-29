@@ -45,4 +45,4 @@ nodes:
     with:
       input: |
         ## 読み取り
-        $read.output
+        $read.output.texts

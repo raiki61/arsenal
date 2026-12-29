@@ -114,5 +114,5 @@ fixture:
       fold,
     ]
   resolved-text-contains:
-    outline__run: '/pick-change/change.diff"}'
+    outline__run: "/pick-change/change.diff"
 exec-code: true

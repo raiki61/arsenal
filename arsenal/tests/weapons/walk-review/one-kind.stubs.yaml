@@ -85,7 +85,7 @@ fixture:
       tally,
     ]
   resolved-text-contains:
-    walk-change__run: "## シナリオ\nデータの流れ、後からコードを変更する開発者\n\n## 差分のファイル\n/"
+    walk-change__run: "## シナリオ\nデータの流れ、後からコードを変更する開発者\n\n## 差分のファイル\n"
     group__run: "merge-marks/answers.json"
     owns__run: "split-causes/owns.json"
     overview__run: "Nothing on the walks led to a cause of this kind."

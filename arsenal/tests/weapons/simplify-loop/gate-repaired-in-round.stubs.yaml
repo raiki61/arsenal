@@ -11,5 +11,5 @@ fixture:
   inputs: { gate: "if [ -e .gate-repaired ]; then exit 0; fi; touch .gate-repaired; echo stub-check-failure; exit 1" }
   reached: [check, repair__assemble, repair__run, gate, guard, report]
   resolved-text-contains:
-    repair__run: /run-checks/output.txt
+    repair__run: "/run-checks/output.txt\n\n## 差分のファイル\n/artifacts/collect/change.diff"
 exec-code: true

@@ -85,4 +85,4 @@ fixture:
       attach,
     ]
   resolved-text-contains:
-    judge__run: "## 目的\n\n\n## 変更\n"
+    judge__run: "## 目的\n\n\n## 差分のファイル\n"

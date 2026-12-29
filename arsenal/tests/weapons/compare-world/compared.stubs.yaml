@@ -104,9 +104,10 @@ fixture:
       fold,
     ]
   resolved-text-contains:
-    outline__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\".archon/workflows/arsenal/archon-plugin.json\"}"
+    outline__run: "## 目的\n/work/purpose.md\n\n## 差分のファイル\n.archon/workflows/arsenal/archon-plugin.json"
+    leak__run: "## 言い直し\n[{\"n\":1,"
     search__run: "## 抜き書きの数の上限\n"
     compare__run: '"world_column":"product"'
     match__run: "## 基準にする断面（世界の断面）\n/work/map.json"
-    axes__run: "## 変更の方針\nDelivery is made reliable in the sender, not in the transport.\n\n## 変更が手を付けていない原因\n[{\"cause\":\"The sender never learns that a message was lost.\",\"needed_at\":\"sender.ts send\",\"held_at\":\"queue.ts lost\"}]\n\n## 変更\n{\"diff_path\":\".archon/workflows/arsenal/archon-plugin.json\"}\n\n## 違い\n"
+    axes__run: "## 変更の方針\nDelivery is made reliable in the sender, not in the transport.\n\n## 変更が手を付けていない原因\n[{\"cause\":\"The sender never learns that a message was lost.\",\"needed_at\":\"sender.ts send\",\"held_at\":\"queue.ts lost\"}]\n\n## 差分のファイル\n.archon/workflows/arsenal/archon-plugin.json\n\n## 違い\n"
 exec-code: true

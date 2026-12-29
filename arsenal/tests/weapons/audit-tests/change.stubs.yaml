@@ -13,5 +13,5 @@ fixture:
   inputs: { purpose: /work/purpose.md }
   reached: [collect, pick-change, pick-purpose, list__assemble, list__run, pick-tests, audit__assemble, audit__run, tally]
   resolved-text-contains:
-    list__run: "/artifacts/collect/change.diff"
-    audit__run: "## 目的\n/work/purpose.md\n\n## 変更\n{\"diff_path\":\"/artifacts/collect/change.diff\"}\n\n## テストの一覧\n/artifacts/pick-tests/tests.json"
+    list__run: "## 差分のファイル\n/artifacts/collect/change.diff"
+    audit__run: "## 目的\n/work/purpose.md\n\n## 差分のファイル\n/artifacts/collect/change.diff\n\n## テストの一覧\n/artifacts/pick-tests/tests.json"

@@ -152,7 +152,7 @@ const trees: Example[][] = [
     },
   ],
   // ワークフローを呼ぶ段: 必ず返す欄の 1 つを読み忘れ、返す形に無い欄を読む段は止まる。返す段が include: の段なら、取り込むステップの形で比べる。
-  // 通る例（直し方で約束した物）: 出力の全体も渡す段（読み忘れを見ない）と、fan_out の段と、差し替えを置かない段。
+  // 通る例（直し方で約束した物）: 出力の全体をスクリプトにも渡す段（読み忘れを見ない）と、fan_out の段と、差し替えを置かない段。
   [
     {
       file: "arsenal/weapons/inner.yaml",
@@ -208,6 +208,36 @@ nodes:
       file: "arsenal/weapons/callstep.yaml",
       text: 'name: callstep\nnodes:\n  - id: v\n    workflow: viastep\n  - id: j\n    script: s\n    with: { x: "$v.output.q" }\n',
       errors: ['arsenal/weapons/callstep.yaml（nodes.0: viastep が必ず返す欄 "p" を読んでいない）: error[reads-all-returned-fields]'],
+    },
+    // ステップを取り込むノードに、前のノードの出力を丸ごと渡す: 見出しの下、繰り返しの中、前の回の出力、if_skipped の付いた形。
+    {
+      file: "arsenal/weapons/asks.yaml",
+      text: `name: asks
+nodes:
+  - id: a
+    include: step-out
+    with:
+      input: |
+        ## 差分のファイル
+        $the-change.output
+
+        ## 目的
+        $purpose.output.path
+  - id: rounds
+    loop_group:
+      nodes:
+        - id: b
+          include: step-out
+          with: { input: "$LOOP_PREV.check.output $LOOP_PREV.check.output.why" }
+  - id: d
+    include: step-out
+    with: { input: { from: $a.output, if_skipped: "" } }
+`,
+      errors: [
+        'arsenal/weapons/asks.yaml（nodes.0: ノード "a" に $the-change.output を丸ごと渡している）: error[step-input-picks-fields]',
+        'arsenal/weapons/asks.yaml（nodes.1.loop_group.nodes.0: ノード "b" に $LOOP_PREV.check.output を丸ごと渡している）: error[step-input-picks-fields]',
+        'arsenal/weapons/asks.yaml（nodes.2: ノード "d" に $a.output を丸ごと渡している）: error[step-input-picks-fields]',
+      ],
     },
     // フィクスチャの差し替えの値: 返す欄が欠け、返さない欄がある値は止まる。差し替えを置かない段は見ない。
     {

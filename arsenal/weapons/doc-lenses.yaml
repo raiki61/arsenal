@@ -68,7 +68,10 @@ nodes:
   - id: errands
     include: step-errands
     depends_on: [pick-change]
-    with: { input: $pick-change.output }
+    with: &diff-input
+      input: |
+        ## 差分のファイル
+        $pick-change.output.diff_path
   # 読み役に用事の文だけを渡す訳は、ステップ step-first-read の頭のコメント。
   # join: all_done にして、読み役が落ちても、この段を成功させる。落ちた位置には失敗の印が入り、分ける段（reports）が読む（Archon の文書 reference/workflow-language.md の fan_out の「Join semantics」）。
   - id: readers
@@ -96,8 +99,8 @@ nodes:
     when: "$reports.output.any == 'true'"
     with:
       input: |
-        ## 変更
-        $pick-change.output
+        ## 差分のファイル
+        $pick-change.output.diff_path
 
         ## 用事
         $errands.output.errands
@@ -132,27 +135,27 @@ nodes:
   - id: docs
     include: step-docs
     depends_on: [pick-change]
-    with: { input: $pick-change.output }
+    with: *diff-input
 
   - id: conventions
     include: step-doc-conventions
     depends_on: [pick-change]
-    with: { input: $pick-change.output }
+    with: *diff-input
 
   - id: claims
     include: step-doc-claims
     depends_on: [pick-change]
-    with: { input: $pick-change.output }
+    with: *diff-input
 
   - id: style
     include: step-doc-style
     depends_on: [pick-change]
-    with: { input: $pick-change.output }
+    with: *diff-input
 
   - id: selection
     include: step-doc-selection
     depends_on: [pick-change]
-    with: { input: $pick-change.output }
+    with: *diff-input
 
   - id: lenses
     script: bundle-lenses
