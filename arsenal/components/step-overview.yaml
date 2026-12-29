@@ -49,7 +49,7 @@ nodes:
               message:
                 {
                   type: string,
-                  description: "What to tell the author, in English, with the use that goes wrong. For ask, what would withdraw it. For frame, the sign, what exists now, one tentative way and the test that it is fixed.",
+                  description: "What to tell the author, in English, with the use that goes wrong, or, for something not needed, what does its job instead. For ask, what would withdraw it. For frame, the sign, what exists now, one tentative way and the test that it is fixed.",
                 }
               findings:
                 type: array
