@@ -195,9 +195,9 @@ nodes:
             properties:
               kind:
                 type: string
-                enum: [fork, split, purpose, field]
-                description: "fork: 設計の岐路; split: この変更の外に回すかの申請; purpose: 目的が無くて決まらない; field: 実地で確かめるまで決まらない."
-              from_unit: { type: string, pattern: "^[^\\n]*$", description: "The key of the unit the question comes from." }
+                enum: [fork, split, purpose, field, worth]
+                description: "fork: 設計の岐路; split: この変更の外に回すかの申請; purpose: 目的が無くて決まらない; field: 実地で確かめるまで決まらない; worth: 大きさに見合うか."
+              from_unit: { type: string, pattern: "^[^\\n]*$", description: "The key of the unit the question comes from. Empty for worth." }
               depends:
                 type: array
                 description: Keys of the units that wait for the answer.
@@ -205,7 +205,7 @@ nodes:
               question: { type: string, pattern: "^[^\\n]*$" }
               options:
                 type: array
-                description: "For fork: two or more choices, each with what happens when it is chosen. Empty for the other kinds."
+                description: "For fork and worth: two or more choices, each with what happens when it is chosen. Empty for the other kinds."
                 items:
                   type: object
                   properties:
@@ -216,9 +216,16 @@ nodes:
                 {
                   type: string,
                   pattern: "^[^\\n]*$",
-                  description: "Why a person must decide it; for fork, why the zero fix does not work; for split, why it is outside the purpose and that it was there before the change.",
+                  description: "Why a person must decide it; for fork, why the zero fix does not work; for split, why it is outside the purpose and that it was there before the change; for worth, the size and the gap left without it.",
                 }
-            required: [kind, from_unit, depends, question, options, reason]
+              findings:
+                type: array
+                description: "For worth: the findings that ask this. Empty for the other kinds, whose findings are in the unit."
+                items:
+                  type: object
+                  properties: { lens: *lens, index: *index }
+                  required: [lens, index]
+            required: [kind, from_unit, depends, question, options, reason, findings]
         dropped:
           type: array
           description: "落とした指摘 (findings shown to be wrong), each with why."

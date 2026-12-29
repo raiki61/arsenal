@@ -5,5 +5,5 @@ fixture:
   reached: [assemble, run]
   inputs: { input: "stub input: /artifacts/collect/change.diff" }
   resolved-text-contains:
-    run: "# 丸ごと消せる物を探す流れ"
+    run: "# 要らない物と重すぎる物を探す流れ"
 exec-code: true
