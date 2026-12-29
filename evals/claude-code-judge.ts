@@ -16,9 +16,10 @@ type Result = {
   total_cost_usd: number;
   usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number };
 };
-type Options = { cwd: string; model: { id: string }; thinkingLevel: string; resourceLoader: DefaultResourceLoader; tools?: string[]; noTools?: "all" };
+type Options = { cwd: string; model: { id: string }; thinkingLevel: string; resourceLoader: DefaultResourceLoader; tools?: string[] };
 
 const TOOLS: Record<string, string> = { read: "Read", grep: "Grep", find: "Glob", ls: "Glob" };
+// 道具を使わせない呼び出しは、tools を渡さない。
 const toolList = ({ tools = [] }: Options) =>
   [
     ...new Set(

@@ -29,11 +29,13 @@
    ```sh
    arsenal=<arsenal>
    work=$(mktemp -d) && cd "$work"
-   git clone --depth 1 --no-checkout https://github.com/review-bench/ReviewBench bench.git
-   mkdir bench findings && git -C bench.git archive HEAD package.json scripts corpus/manifest.json corpus/test/test.json | tar -x -C bench
+   git init -q bench.git && git -C bench.git fetch -q --depth 1 https://github.com/review-bench/ReviewBench 5ad59ee61bcf2030fe0318090d27d31cd2d466d4
+   mkdir bench findings && git -C bench.git archive FETCH_HEAD package.json scripts corpus/manifest.json corpus/test/test.json | tar -x -C bench
    judge=bench/node_modules/@earendil-works/pi-coding-agent
    mkdir -p "$judge" && cp "$arsenal/evals/claude-code-judge.ts" "$judge/index.ts"
    ```
+
+   - この版（2026-12-28）で最後まで通した。版を替えると、正解と採点の仕方が変わり、前の点と比べられない。採点のコードが使う AI の部品の形が変わっていたら、`evals/claude-code-judge.ts` も直す。
 
 2. かける PR を選ぶ。選び方を、結果を見る前に書いておく。正解の文は読まない。次は、試験用の一覧の `<番号>`（0 から数える）を 1 件取り出し、変更の目的の文書（題名と本文）を作る。
 
@@ -73,7 +75,7 @@
 6. 全部の PR のレビューが済んだら、正解を取り出して採点する。
 
    ```sh
-   git -C bench.git archive HEAD golden | tar -x -C bench
+   git -C bench.git archive FETCH_HEAD golden | tar -x -C bench
    (cd bench && bun scripts/eval/eval.ts --candidate ../findings --provider claude-code --model claude-sonnet-5 --repo-dir ../judge-repos --output ../scoring/results.json)
    ```
 
@@ -83,7 +85,8 @@
 
 - 順位に使うのは、重大度「高」だけの grounded の F1 である（適合率は `by_severity.high.grounded_precision`、再現率は `grounded_recall`。F1 は、その 2 つの調和平均で、結果のファイルには出ない）。全部の重大度の点（`overall`）も並べて出す。平均は、`macro` が PR ごと、`micro` が指摘ごとである。
 - `walk-review` の重さ（`must`、`should`、`could`）を、ベンチの重大度へ当てる所は無い。指摘の重大度は、当たった正解の重大度か、正解に無ければ採点の AI の判断で決まる。
-- grounded は、正解の表に無い指摘を数えない。表には外れ（`fp`）の印の指摘も在り、それに当たると適合率が下がる。augmented は、表に無い指摘を採点の AI が当たりか外れかに分けて数える。Code Review Bench と AACR-Bench では、正解に無い指摘がそのまま外れになり、良い問いが増えると点が下がり得る。
+- grounded は、正解の表に無い指摘を数えない。表には外れ（`fp`）の印の指摘も在り、それに当たると適合率が下がる。augmented は、表に無い指摘を採点の AI が当たりか外れかに分けて数える。
+- 照合は、同じファイルの指摘どうしだけでする。同じ問題を挙げても、正解と違うファイルに付けると、逃した事になる。逃した正解は、ほかのファイルの指摘に同じ物が無いかを読んで確かめる。
 - 点だけで、直しの採否を決めない。正解に無い指摘は、`results.details.json` の `novel_tp` と `novel_fp` を、コードと突き合わせて本物かを見る。
 - 公開の題材なので、モデルが答えを覚えている恐れが在る。正解の多くは AI が挙げた指摘で、同じ作り手のモデルを使う道具は、当たりやすいかもしれない。
 - 採点の AI を順位表と替えたら、順位表の点とそのまま比べられない。同じモデルでも、この手順は Claude Code を通すので、順位表の点とは目安の比べに留める。
@@ -101,6 +104,7 @@
 | brexhq/CrabTrap 15             |      233 | 10.94 |  8:37 |
 
 - 10:51 の実行は、機械のメモリが足りない間に動いた。
+- 採点の AI の費用は、ReviewBench の 2 件で 2.63 ドルだった（指摘 60 件）。レビューの費用に足す。
 - レビューの費用の見込みは、次のとおりである。手元の過去の 81 回の実行から変更行数と費用の関係を取り、上の 4 件に合わせて引き上げた。219 件の真ん中は 562 行で、測った 4 件より大きいので、外れやすい。
   - ReviewBench の試験用 25 件を 1 回: 約 320〜400 ドル。
   - ReviewBench の 219 件を 1 回: 約 3,000〜3,800 ドル。1 件ずつなら、約 37〜50 時間。

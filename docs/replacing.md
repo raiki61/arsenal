@@ -21,6 +21,7 @@ Claude Code への依存（AI のアダプター）を閉じ込めた場所は�
 - ステップに書く、使えるツールとスキルの指定
 - モデルの名前（別名の先）
 - 実行の再生が、AI のツールの出来事から、サブエージェントへの頼み、スキルの呼び出し、構造化した答え、ツールの引数を読む所（`engine/replay/claude.ts`。知らない名前のツールの扱いは、その頭のコメント）
+- 公開のベンチの採点の AI の代わり（`evals/claude-code-judge.ts`。使う手順は `evals/outside-bench.md`）
 - 続きの問い（[開発ルール 3.6](rules.md#36-同じ-ai-への続きの問いはステップの中で同じ会話に出す)）。ステップの 3 つ目のノード `followup` の形は、[組み立ての仕様の 2 章](specs/prompt-assembly.md#2-ステップの型)にある。替えた先の AI のツールで、次の 2 つを確かめる。
   - `followup` の `context: { resume: run }` で、Archon が `run` の会話を分岐して続けられること
   - `followup` が問い（`prompt`）のほかの値を `run` とそろえる形（検査 `step-has-the-shape` が強いる）で、`run` の会話をプロンプトのキャッシュから読めること
