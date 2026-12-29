@@ -73,17 +73,21 @@ nodes:
           items:
             type: object
             properties:
-              kind: { type: string, enum: [worth, gap], description: "worth: 大きさに見合うか; gap: 抜け." }
+              kind: { type: string, enum: [worth, gap, owner], description: "worth: 大きさに見合うか; gap: 抜け; owner: 誰が知るべきか、誰が決めるべきか." }
               question: { type: string, pattern: "^[^\\n]*$", description: "In English on one line, answerable without reading anything else." }
               options:
                 type: array
-                description: "Two or more choices, such as keeping or removing, adding or accepting the gap."
+                description: "Two or more choices, such as keeping or removing, adding or accepting the gap. Empty for owner, which shows where to think and leaves the answer open."
                 items:
                   type: object
                   properties: { choice: { type: string, pattern: "^[^\\n]*$" }, consequence: { type: string, pattern: "^[^\\n]*$", description: "What happens when it is chosen." } }
                   required: [choice, consequence]
               reason:
-                { type: string, pattern: "^[^\\n]*$", description: "Why a person must decide it: for worth, the size and the gap left without it; for gap, what would break with nobody noticing." }
+                {
+                  type: string,
+                  pattern: "^[^\\n]*$",
+                  description: "Why a person must decide it: for worth, the size and the gap left without it; for gap, what would break with nobody noticing; for owner, what changes some day and the places, as path:line, that have to be edited together then.",
+                }
               findings:
                 type: array
                 description: "The findings that ask this."

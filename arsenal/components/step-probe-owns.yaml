@@ -61,11 +61,16 @@ nodes:
                 {
                   type: string,
                   pattern: "^[^\\n]*$",
-                  description: "One use that goes wrong: who does what, with which input or order, and what happens. For something not needed: where was looked for anyone its absence would trouble, and what does its job instead. In English on one line.",
+                  description: "One use that goes wrong: who does what, with which input or order, and what happens. For something not needed: where was looked for anyone its absence would trouble, and what does its job instead. For a question of who should know or decide: what changes some day, and the places, as path:line, that have to be edited together then. In English on one line.",
                 }
               problem: { type: string, pattern: "^[^\\n]*$", description: "What is wrong, in one English sentence on one line." }
               fix: { type: string, pattern: "^[^\\n]*$", description: "The way to fix it when there is only one; otherwise what has to be decided and one tentative way. In English on one line." }
-              weight: { type: string, enum: [must, should, could], description: "must: 直さないとだめ; should: 直すとよい; could: できれば." }
+              weight:
+                {
+                  type: string,
+                  enum: [must, should, could, ask],
+                  description: "must: 直さないとだめ; should: 直すとよい; could: できれば; ask: 人への問い (who should know or decide), with no weight.",
+                }
             required: [cause, viewpoint, path, excerpt, also, trouble, problem, fix, weight]
         dropped:
           type: array
