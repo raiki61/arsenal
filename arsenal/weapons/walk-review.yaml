@@ -165,10 +165,9 @@ nodes:
     output_format:
       type: object
       properties:
-        marks: { type: array }
-        not_walked: &not-walked { type: array, items: { type: object, properties: { walk: { type: string }, why: { type: string } }, required: [walk, why] } }
+        inside_path: { type: string }
         stood_path: { type: string }
-      required: [marks, not_walked, stood_path]
+      required: [inside_path, stood_path]
 
   - id: merge
     script: merge-marks
@@ -182,7 +181,7 @@ nodes:
       time: $walk-time.output
       hostile: $walk-hostile.output
       asked: { outputs: walk }
-      inside: $mark-stood.output
+      inside_path: $mark-stood.output.inside_path
       diff_path: $pick-change.output.diff_path
     output_format:
       type: object
@@ -190,7 +189,7 @@ nodes:
         marks_path: { type: string }
         answers_path: { type: string }
         unwalked_path: { type: string }
-        not_walked: *not-walked
+        not_walked: { type: array, items: { type: object, properties: { walk: { type: string }, why: { type: string } }, required: [walk, why] } }
       required: [marks_path, answers_path, unwalked_path, not_walked]
 
   - id: group

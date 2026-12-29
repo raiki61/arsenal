@@ -6,7 +6,7 @@ import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { addedLines, changedPaths } from "./change-diff";
 import { locator } from "./check-places";
 import { namedInputs } from "./named-inputs";
-import { withoutDotSlash, writeRunReadable } from "./run-file";
+import { readRunFile, withoutDotSlash, writeRunReadable } from "./run-file";
 import { repoRoot } from "./tree-hash";
 
 type Stop = { path: string; from: number; to: number; does: string };
@@ -40,7 +40,7 @@ const ranges = (lines: number[], blank: (line: number) => boolean) => {
   }
   return out;
 };
-// 続きの問いの印を付けたのは、たどった AI と同じ 1 つの AI である。
+// ASKED の印を付けたのは、CHANGE をたどった AI と同じ 1 つの AI である。
 export const CHANGE = "change";
 export const ASKED = "asked";
 export const INSIDE = "inside";
@@ -101,11 +101,11 @@ export function merge(walks: [string, Walked][], root: string, diff: string) {
 if (import.meta.main) {
   const alone = namedInputs("merge-marks", (value): value is Walk => Array.isArray((value as Walk | null)?.stops) && Array.isArray((value as Walk).marks));
   const again = asked(JSON.parse(process.env.INPUTS_ASKED || fail("INPUTS_ASKED is not set.")));
-  // 中に立って見えた物の印は、立ち止まった場所を持たない。シナリオの問いを当てた場所ではないため。
-  const inside: Pick<Walk, "marks"> & { not_walked: Unlooked[] } = JSON.parse(process.env.INPUTS_INSIDE || fail("INPUTS_INSIDE is not set."));
+  const inside = readRunFile<Pick<Walk, "marks"> & { not_walked: Unlooked[] }>(process.env.INPUTS_INSIDE_PATH || fail("INPUTS_INSIDE_PATH is not set."));
   const answers = again.answers.map((answer, i) => ({ id: `a${i + 1}`, ...answer, path: withoutDotSlash(answer.path) }));
   const diff = readFileSync(process.env.INPUTS_DIFF_PATH || fail("INPUTS_DIFF_PATH is not set."), "utf8");
   const not_walked = [...notWalked(alone, again.walks, again.answers), ...inside.not_walked];
+  // 中に立った関数は、シナリオの問いを当てた場所ではないので、stops に数えない。
   const { marks, unwalked } = merge([...alone, ...again.walks, [INSIDE, { stops: [], marks: inside.marks }]], realpathSync(repoRoot()), diff);
   const write = (name: string, value: unknown) => writeRunReadable("merge-marks", name, value);
   // process.exit を呼ばない（訳は run-file.ts の頭）

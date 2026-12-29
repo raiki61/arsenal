@@ -5,5 +5,5 @@ fixture:
   reached: [assemble, run]
   inputs: { input: "stub input: /artifacts/collect/change.diff" }
   resolved-text-contains:
-    run: "# コードの中に立つと、仕事に要らない物まで見えないか"
+    run: "# 使う側が、相手の決める事を代わりに決めていないか"
 exec-code: true

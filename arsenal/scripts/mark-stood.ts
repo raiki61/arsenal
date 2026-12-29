@@ -1,7 +1,6 @@
-// 関数の中に立って見えた物（INPUTS_STOOD。JSON の文字列）を、印に替える。全文はファイルに残す。
-// 仕事に要ると分かった物は、引っかかりではないので、印にしない。
+// 関数の中に立って見えた物（INPUTS_STOOD。JSON の文字列）を、印に替える。
 import { INSIDE, type Mark, type Unlooked } from "./merge-marks";
-import { writeRunReadable } from "./run-file";
+import { writeRunFile, writeRunReadable } from "./run-file";
 
 type Sight = Pick<Mark, "line" | "excerpt"> & Required<Pick<Mark, "seen">> & { what: string; reason: string };
 export type Stood = { status: "done" | "not-applicable"; reason: string; stood: { path: string; line: number; job: string; sees: Sight[] }[]; not_stood: string[] };
@@ -18,5 +17,5 @@ if (import.meta.main) {
   if (!text) throw new Error("mark-stood: INPUTS_STOOD is not set.");
   const stood: Stood = JSON.parse(text);
   // process.exit を呼ばない（訳は run-file.ts の頭）
-  process.stdout.write(JSON.stringify({ ...markStood(stood), stood_path: writeRunReadable("mark-stood", "stood.json", stood) }));
+  process.stdout.write(JSON.stringify({ inside_path: writeRunFile("mark-stood", "inside.json", markStood(stood)), stood_path: writeRunReadable("mark-stood", "stood.json", stood) }));
 }

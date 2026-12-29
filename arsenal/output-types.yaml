@@ -86,7 +86,6 @@ screen-lens:
             }
         required: [severity, scene, where, problem, change]
   required: [status, reason, scope, findings]
-# 変更に付いた引っかかりの原因を、深く問うた結果。
 probe:
   type: object
   properties:

@@ -1,5 +1,5 @@
 # ステップ「変更されたコードの中に立って、見える物を問う」。
-# 重さと直し方は返させない。重い物を選ばせると、直した後の良い形でも同じ所を選んだため。
+# 重さは返させない。重い物を選ばせると、直した後の良い形でも同じ所を選んだため。
 name: step-stand-inside
 description: One step that stands inside the functions at the center of a change, says the job of each without naming its tools, and asks of each thing visible there that the job does not need why it is visible. Does not judge or fix. Reads only; changes no file.
 inputs:
