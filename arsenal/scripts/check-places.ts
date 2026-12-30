@@ -43,6 +43,8 @@ export function locator(root: string, diff: string): <P extends Place>(place: P)
   };
   return (place) => ({ ...place, ...look(place) });
 }
+// 写しが何行にも在るときに、AI の言う行にいちばん近い行を選ぶ。
+export const nearest = (lines: number[], line: number): number | undefined => (lines.length === 0 ? undefined : lines.reduce((a, b) => (Math.abs(b - line) < Math.abs(a - line) ? b : a)));
 export function check<A extends { places: Place[] }>(axes: A[], root: string, diff: string): (Omit<A, "places"> & { places: Checked[] })[] {
   const locate = locator(root, diff);
   return axes.map((a) => ({ ...a, places: a.places.map(locate) }));

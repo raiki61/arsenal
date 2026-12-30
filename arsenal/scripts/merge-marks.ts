@@ -3,7 +3,7 @@
 // 立ち止まらなかった行は、AI に言わせずに、立ち止まった範囲を変更の足した行から引いて出す。1 つのシナリオが見落とした所を、そのシナリオの AI は言えないため。
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { addedLines, changedPaths } from "./change-diff";
-import { locator } from "./check-places";
+import { locator, nearest } from "./check-places";
 import { namedInputs } from "./named-inputs";
 import { readRunFile, withoutDotSlash, writeRunReadable } from "./run-file";
 import { repoRoot } from "./tree-hash";
@@ -57,7 +57,7 @@ export function merge(walks: [string, Walked][], root: string, diff: string) {
     for (const { path, line, excerpt, question, snag, look, seen, job } of marks) {
       const file = withoutDotSlash(path);
       const { lines } = locate({ file, quote: excerpt });
-      const near = lines.length === 0 ? line : lines.reduce((a, b) => (Math.abs(b - line) < Math.abs(a - line) ? b : a));
+      const near = nearest(lines, line) ?? line;
       const key = JSON.stringify([file, near]);
       const place = placed.get(key) ?? { path: file, line: near, excerpt, located: false, snags: [], look: [] };
       place.located ||= lines.length > 0;

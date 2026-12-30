@@ -57,7 +57,16 @@ nodes:
               viewpoint: { type: string, pattern: "^[^\\n]*$", description: "The heading, copied as is, of the viewpoint whose question names the problem. Empty when none fits." }
               path: { type: string, description: "Path of the file with the problem, relative to the repository root." }
               excerpt: { type: string, pattern: "^[^\\n]*$", description: "One line copied as is from the file at path, to find the place by search. Empty for something missing, such as a test." }
-              also: { type: array, description: "Other places of the same problem, each as path:line.", items: { type: string, pattern: "^[^\\n]*$" } }
+              also:
+                type: array
+                description: "Other places of the same problem, one entry per place."
+                items:
+                  type: object
+                  properties:
+                    path: { type: string, description: "Path of the file, relative to the repository root." }
+                    line: { type: integer, minimum: 1, description: "Line of the place in the file as it is in the working tree." }
+                    excerpt: { type: string, pattern: "^[^\\n]*$", description: "That line, copied as is from the file." }
+                  required: [path, line, excerpt]
               trouble:
                 {
                   type: string,
