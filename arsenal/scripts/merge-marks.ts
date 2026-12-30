@@ -42,9 +42,11 @@ export const ASKED = "asked";
 export const INSIDE = "inside";
 // 当てはまらないと言わずに 1 か所も立ち止まらなかったシナリオと、1 つも答えなかった、足した物への問いは、問題が無かった物と読ませないように、見ていない物に入れる。失敗させると、済んだ AI の出力は再開しても変わらず、ほかのシナリオの印まで失う。
 export function notWalked(alone: [string, Walk][], answers: Answer[]) {
-  const nowhere = (walk: string, { stops }: Walked) => (stops.length === 0 ? [{ walk, why: "It stopped nowhere, so nothing was looked at on it." }] : []);
   return [
-    ...alone.flatMap(([walk, it]) => (it.status === "not-applicable" ? [{ walk, why: it.reason }] : nowhere(walk, it))),
+    ...alone.flatMap(([walk, { status, reason, stops }]) => {
+      if (status === "not-applicable") return [{ walk, why: reason }];
+      return stops.length === 0 ? [{ walk, why: "It stopped nowhere, so nothing was looked at on it." }] : [];
+    }),
     ...(answers.length === 0 ? [{ walk: ASKED, why: "It answered about nothing the change adds, so the four questions about each added thing were not asked." }] : []),
   ];
 }
