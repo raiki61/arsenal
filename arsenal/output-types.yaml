@@ -102,10 +102,10 @@ probe:
           viewpoint: { type: string, pattern: "^[^\\n]*$", description: "The heading, copied as is, of the viewpoint whose question names the problem. Empty when none fits." }
           path: { type: string, description: "Path of the file with the problem, relative to the repository root." }
           excerpt: { type: string, pattern: "^[^\\n]*$", description: "One line copied as is from the file at path, to find the place by search. Empty for something missing, such as a test." }
-          # 行の番号は、写した 1 行がファイルに 2 つ以上在るときに、どれかを選ぶためにだけ書かせる。場所として返す行は、スクリプトが写しから探す。
+          # 行の番号は、写した 1 行がファイルに 2 つ以上在るときに、どれかを選ぶためにだけ書かせる。
           also:
             type: array
-            description: "Other places of the same problem, one entry per place."
+            description: "Every other place the author has to see for this problem, in the same file or another: where it starts, where it shows, and what has to change with it. One entry per place."
             items:
               type: object
               properties:

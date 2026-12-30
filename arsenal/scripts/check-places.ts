@@ -45,9 +45,8 @@ export function locator(root: string, diff: string): <P extends Place>(place: P)
   };
   return (place) => ({ ...place, ...look(place) });
 }
-// 写しが何行にも在るときに、AI の言う行にいちばん近い行を選ぶ。
 export const nearest = (lines: number[], line: number): number | undefined => (lines.length === 0 ? undefined : lines.reduce((a, b) => (Math.abs(b - line) < Math.abs(a - line) ? b : a)));
-// 挙がった場所を、重なりを除いて並べる。写しが見つからないか、どの行か決められない場所には、行を付けない。AI の書いた行番号で埋めると、確かめた行と見分けられないため。
+// 写しが見つからないか、どの行か決められない場所には、行を付けない。AI の書いた行番号で埋めると、確かめた行と見分けられないため。
 export function spotter(root: string): (cited: Cited[]) => Spot[] {
   const locate = locator(root, "");
   return (cited) => {

@@ -60,7 +60,7 @@ nodes:
               excerpt: { type: string, pattern: "^[^\\n]*$", description: "One line copied as is from the file at path, to find the place by search. Empty for something missing, such as a test." }
               also:
                 type: array
-                description: "Other places of the same problem, one entry per place."
+                description: "Every other place the author has to see for this problem, in the same file or another: where it starts, where it shows, and what has to change with it. One entry per place."
                 items:
                   type: object
                   properties:
