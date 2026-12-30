@@ -38,12 +38,12 @@ const ranges = (lines: number[], blank: (line: number) => boolean) => {
   }
   return out;
 };
-export const ASKED = "asked";
+const ASKED = "asked";
 export const INSIDE = "inside";
 // 当てはまらないと言わずに 1 か所も立ち止まらなかったシナリオと、1 つも答えなかった、足した物への問いは、問題が無かった物と読ませないように、見ていない物に入れる。失敗させると、済んだ AI の出力は再開しても変わらず、ほかのシナリオの印まで失う。
-export function notWalked(alone: [string, Walk][], answers: Answer[]) {
+export function notWalked(walks: [string, Walk][], answers: Answer[]) {
   return [
-    ...alone.flatMap(([walk, { status, reason, stops }]) => {
+    ...walks.flatMap(([walk, { status, reason, stops }]) => {
       if (status === "not-applicable") return [{ walk, why: reason }];
       return stops.length === 0 ? [{ walk, why: "It stopped nowhere, so nothing was looked at on it." }] : [];
     }),
@@ -83,14 +83,14 @@ export function merge(walks: [string, Walked][], root: string, diff: string) {
 }
 
 if (import.meta.main) {
-  const alone = namedInputs("merge-marks", (value): value is Walk => Array.isArray((value as Walk | null)?.stops) && Array.isArray((value as Walk).marks));
+  const walks = namedInputs("merge-marks", (value): value is Walk => Array.isArray((value as Walk | null)?.stops) && Array.isArray((value as Walk).marks));
   const asked: Pick<Walk, "marks"> & { answers: Answer[] } = JSON.parse(process.env.INPUTS_ASKED || fail("INPUTS_ASKED is not set."));
   const inside = readRunFile<Pick<Walk, "marks"> & { not_walked: Unlooked[] }>(process.env.INPUTS_INSIDE_PATH || fail("INPUTS_INSIDE_PATH is not set."));
   const answers = asked.answers.map((answer, i) => ({ id: `a${i + 1}`, ...answer, path: withoutDotSlash(answer.path) }));
   const diff = readFileSync(process.env.INPUTS_DIFF_PATH || fail("INPUTS_DIFF_PATH is not set."), "utf8");
-  const not_walked = [...notWalked(alone, asked.answers), ...inside.not_walked];
+  const not_walked = [...notWalked(walks, asked.answers), ...inside.not_walked];
   // 中に立った関数と、足した物への問いは、シナリオの問いを当てた場所ではないので、stops に数えない。
-  const { marks, unwalked } = merge([...alone, [ASKED, { stops: [], marks: asked.marks }], [INSIDE, { stops: [], marks: inside.marks }]], realpathSync(repoRoot()), diff);
+  const { marks, unwalked } = merge([...walks, [ASKED, { stops: [], marks: asked.marks }], [INSIDE, { stops: [], marks: inside.marks }]], realpathSync(repoRoot()), diff);
   const write = (name: string, value: unknown) => writeRunReadable("merge-marks", name, value);
   // process.exit を呼ばない（訳は run-file.ts の頭）
   process.stdout.write(
