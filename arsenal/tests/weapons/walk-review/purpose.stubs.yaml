@@ -1,7 +1,8 @@
 # 印が無くても、目的を渡せば、目的から見た指摘が一歩引く段へ届く。
-walk-change__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
-walk-change__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [], answers: [] }
-walk-change__followup: { stops: [], marks: [], answers: [{ thing: stub, path: .archon/workflows/arsenal/archon-plugin.json, line: 1, cause: stub, decides: stub, gone: stub, change: stub }] }
+walk-change__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-change__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+ask-each__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+ask-each__run: { marks: [], answers: [{ thing: stub, path: .archon/workflows/arsenal/archon-plugin.json, line: 1, cause: stub, decides: stub, gone: stub, change: stub }] }
 walk-caller__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 walk-caller__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
 walk-user__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -38,7 +39,8 @@ fixture:
       prune-note,
       walk-change__assemble,
       walk-change__run,
-      walk-change__followup,
+      ask-each__assemble,
+      ask-each__run,
       walk-caller__assemble,
       walk-caller__run,
       walk-user__assemble,

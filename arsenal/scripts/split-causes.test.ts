@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ASKED, CHANGE, type Placed } from "./merge-marks";
+import type { Placed } from "./merge-marks";
 import { split, type Told } from "./split-causes";
 
 const mark = (id: string, line: number, ...walks: string[]): Placed => ({
@@ -45,12 +45,6 @@ test("2 つ以上のシナリオが止まった場所と、ファイルと種類
   expect(clusters.places).toEqual([{ path: "a.ts", line: 2, marks: 3, walks: ["user", "caller"], kinds: ["owns"] }]);
   expect(clusters.files).toEqual([{ path: "a.ts", marks: 5, walks: ["user", "caller", "time"], kinds: ["owns"] }]);
   expect(clusters.kinds).toEqual([{ kind: "owns", causes: 1, places: 3 }]);
-});
-
-test("同じ 1 人が、たどった時と続きの問いで付けた印は、固まりを数えるとき 1 つにする", () => {
-  const { clusters } = split([{ kind: "owns", cause: "a", marks: ["m1"], answers: [] }], [mark("m1", 1, CHANGE, ASKED)], []);
-  expect(clusters.places).toEqual([]);
-  expect(clusters.files[0]?.walks).toEqual([CHANGE]);
 });
 
 test("見せた相手の呼び名が違っても同じファイルなら 1 つにまとめ、変更が入れた物と前からの物を分け、場所の多い順に返す", () => {

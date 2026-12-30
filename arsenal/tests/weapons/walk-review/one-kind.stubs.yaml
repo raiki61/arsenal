@@ -1,12 +1,14 @@
-# 束ねる段へ、聞き返した答えのファイルが渡り、原因のあった種類だけが深く問われ（ほかの種類は、差し替えを置かないので、動けば止まる）、一歩引く段に、動かなかった種類の訳が入り、完了する。
-walk-change__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
+# 束ねる段へ、足した物への答えのファイルが渡り、原因のあった種類だけが深く問われ（ほかの種類は、差し替えを置かないので、動けば止まる）、一歩引く段に、動かなかった種類の訳が入り、完了する。
+walk-change__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 walk-change__run:
   {
+    status: done,
+    reason: "",
     stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }],
     marks: [{ path: .archon/workflows/arsenal/archon-plugin.json, line: 9, excerpt: "{", question: decides, snag: stub, look: [] }],
-    answers: [],
   }
-walk-change__followup: { stops: [], marks: [], answers: [{ thing: stub, path: .archon/workflows/arsenal/archon-plugin.json, line: 1, cause: stub, decides: stub, gone: stub, change: stub }] }
+ask-each__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+ask-each__run: { marks: [], answers: [{ thing: stub, path: .archon/workflows/arsenal/archon-plugin.json, line: 1, cause: stub, decides: stub, gone: stub, change: stub }] }
 walk-caller__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 walk-caller__run:
   {
@@ -54,7 +56,8 @@ fixture:
       prune-note,
       walk-change__assemble,
       walk-change__run,
-      walk-change__followup,
+      ask-each__assemble,
+      ask-each__run,
       walk-caller__assemble,
       walk-caller__run,
       walk-user__assemble,

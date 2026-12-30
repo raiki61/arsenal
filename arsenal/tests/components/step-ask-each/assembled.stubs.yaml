@@ -1,0 +1,9 @@
+# 見出しは、このステップにだけ並ぶ部品の物にする（ほかのステップと並びを取り違えたら落ちるように）。
+run: { marks: [], answers: [] }
+fixture:
+  expect: completed
+  reached: [assemble, run]
+  inputs: { input: "stub input: /artifacts/collect/change.diff" }
+  resolved-text-contains:
+    run: "# 変更が足した物の 1 つずつに答える流れ"
+exec-code: true
