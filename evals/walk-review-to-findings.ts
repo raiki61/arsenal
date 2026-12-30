@@ -1,7 +1,7 @@
 // walk-review の結果を、ReviewBench の採点が受け取る形（docs/JUDGING_INPUT.md）に直して標準出力に書く。
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Spot } from "../arsenal/scripts/tally-walk";
+import type { Spot } from "../arsenal/scripts/check-places";
 
 type Value = {
   units: { message: string; places: Spot[] }[];
