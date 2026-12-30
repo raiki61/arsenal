@@ -22,9 +22,10 @@ const { units, questions, unanswered, misplaced } = run.result.value;
 function perFile(message: string, places: Spot[]) {
   if (places.length === 0) console.error(`not passed on, because it names no file: ${message}`);
   return [...Map.groupBy(places, ({ path }) => path)].map(([file, group]) => {
-    const { start_line = 1, end_line = 1 } = group.find((place) => place.start_line !== undefined) ?? {};
+    const lined = group.find((place) => place.start_line !== undefined);
     // 採点の形には行が要る。行は採点の AI が読む手がかりで、照合の条件ではないので、無い所は 1 にする。
-    if (group.every((place) => place.start_line === undefined)) console.error(`line 1 is used for ${file}: the review found no line for it`);
+    if (lined === undefined) console.error(`line 1 is used for ${file}: the review found no line for it`);
+    const { start_line = 1, end_line = 1 } = lined ?? {};
     return { producer: "walk-review", file, start_line, end_line, message };
   });
 }

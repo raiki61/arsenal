@@ -54,7 +54,7 @@ export function spotter(root: string): (cited: Cited[]) => Spot[] {
     const spots = cited.map(({ path, line, excerpt = "" }): Spot => {
       const file = withoutDotSlash(path);
       const { lines } = locate({ file, quote: excerpt });
-      const at = line === undefined && lines.length > 1 ? undefined : nearest(lines, line ?? 0);
+      const at = line === undefined ? (lines.length === 1 ? lines[0] : undefined) : nearest(lines, line);
       return at === undefined ? { path: file } : { path: file, start_line: at, end_line: at };
     });
     return [...new Map(spots.map((spot) => [`${spot.path}:${spot.start_line}`, spot])).values()];
