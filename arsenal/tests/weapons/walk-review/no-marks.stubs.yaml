@@ -1,9 +1,10 @@
 # 印が 1 つも無く、答えからも原因が出ず、目的も渡さなければ、深く問う段と一歩引く段は動かず（差し替えを置かないので、動けば止まる）、完了する。
 # 変更に当てはまらないシナリオ（製品を使うユーザー）が、立ち止まらずに終えても失敗しない。
 # 試しの作業ツリーにある展開した物を、変更のファイルに見立てる。スクリプトの間の渡し方を、実際に動かして見る。
-walk-change__assemble: { system: "stub persona", prompt: "stub assembled prompt", followup: "stub followup" }
-walk-change__run: { stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [], answers: [] }
-walk-change__followup: { stops: [], marks: [], answers: [{ thing: stub, path: .archon/workflows/arsenal/archon-plugin.json, line: 1, cause: stub, decides: stub, gone: stub, change: stub }] }
+walk-change__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+walk-change__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
+ask-each__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
+ask-each__run: { marks: [], answers: [{ thing: stub, path: .archon/workflows/arsenal/archon-plugin.json, line: 1, cause: stub, decides: stub, gone: stub, change: stub }] }
 walk-caller__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
 walk-caller__run: { status: done, reason: "", stops: [{ path: .archon/workflows/arsenal/archon-plugin.json, from: 1, to: 1, does: stub }], marks: [] }
 walk-user__assemble: { system: "stub persona", prompt: "stub assembled prompt" }
@@ -34,7 +35,8 @@ fixture:
       prune-note,
       walk-change__assemble,
       walk-change__run,
-      walk-change__followup,
+      ask-each__assemble,
+      ask-each__run,
       walk-caller__assemble,
       walk-caller__run,
       walk-user__assemble,

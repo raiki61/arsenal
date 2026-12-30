@@ -1,6 +1,6 @@
 // 印を束ねた原因（INPUTS_CAUSES。JSON の文字列。印と、物ごとの答えは番号で指す）に番号を付け、番号を全文（INPUTS_MARKS と INPUTS_ANSWERS のパスのファイル）に戻して、種類（INPUTS_KINDS。JSON の文字列）ごとのファイルに分ける。固まりも数える。
 // どの印も、ちょうど 1 つの原因に入ったかを確かめる。答えは、困る事の無い物が多いので、使われなくても数えない。合わない物があっても失敗させず、misplaced で返す。失敗させると、合った印の結果まで失うため。
-import { type Answer, ASKED, CHANGE, type Placed } from "./merge-marks";
+import type { Answer, Placed } from "./merge-marks";
 import { readRunFile, writeRunReadable } from "./run-file";
 
 export type Told = Answer & { id: string };
@@ -9,7 +9,6 @@ export type Cause = { id: string; kind: string; cause: string; marks: Placed[]; 
 function fail(why: string): never {
   throw new Error(`split-causes: ${why}`);
 }
-const walkers = (marks: Placed[]) => [...new Set(walksOf(marks).map((walk) => (walk === ASKED ? CHANGE : walk)))];
 export const walksOf = (marks: Placed[]) => [...new Set(marks.flatMap((mark) => mark.snags.map(({ walk }) => walk)))];
 // 見せた相手は、AI の呼び名が揺れるので、見せているファイルでまとめる。
 function shown(marks: Placed[]) {
@@ -43,11 +42,11 @@ export function split(named: Named[], marks: Placed[], answers: Told[]) {
     ungrounded: causes.filter((cause) => cause.marks.length === 0 && cause.answers.length === 0).map(({ id }) => id),
   };
   const kindsOf = (ids: string[]) => [...new Set(causes.filter((cause) => cause.marks.some(({ id }) => ids.includes(id))).map(({ kind }) => kind))];
-  const row = <T extends object>(at: T, here: Placed[]) => ({ ...at, marks: here.reduce((n, { snags }) => n + snags.length, 0), walks: walkers(here), kinds: kindsOf(here.map(({ id }) => id)) });
+  const row = <T extends object>(at: T, here: Placed[]) => ({ ...at, marks: here.reduce((n, { snags }) => n + snags.length, 0), walks: walksOf(here), kinds: kindsOf(here.map(({ id }) => id)) });
   const clusters = {
     shown: shown(marks),
     places: marks
-      .filter((mark) => walkers([mark]).length > 1)
+      .filter((mark) => walksOf([mark]).length > 1)
       .map((mark) => row({ path: mark.path, line: mark.line }, [mark]))
       .sort((a, b) => b.walks.length - a.walks.length || b.marks - a.marks),
     files: [...Map.groupBy(marks, ({ path }) => path)].map(([path, here]) => row({ path }, here)).sort((a, b) => b.marks - a.marks),

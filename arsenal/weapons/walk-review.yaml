@@ -11,9 +11,9 @@ description: >-
   Use it when asked with arsenal to walk through a change (for example 「arsenal で、この変更をシナリオごとにたどって見て」), or when walk-review is named.
 
   Changes no file and runs no code; every AI reads only. It does not check the repository's own rules or documents one by one (deep-review does), nor every test of the change (audit-tests does): it looks only at tests a walk stopped at.
-  Runs up to fifteen AI steps: six walks (the one on the values and the next person to edit is then asked, in the same conversation, four questions about every single thing the change adds), one that stands inside at most twelve of the changed functions, one that looks from the purpose (beside the walks, without their marks), one that groups the marks and those answers, up to five that question the causes (one per kind of cause) and one that steps back. When no cause is found and no purpose is given, only the walks, the look from inside and the grouping run.
+  Runs up to sixteen AI steps: six walks, one that asks four questions about every single thing the change adds or alters, one that stands inside at most twelve of the changed functions, one that looks from the purpose (beside the walks, without their marks), one that groups the marks and those answers, up to five that question the causes (one per kind of cause) and one that steps back. When no cause is found and no purpose is given, only the walks, the four questions, the look from inside and the grouping run.
   Returns JSON: whole (what stepping back shows), units (what to tell the author, heaviest first: message, weight must, should or could, how it is told, the findings in full, and causes brought back in restored), questions (what only a person can decide, with no weight: kind worth, whether a large part is worth its size, gap, something the purpose needs protected that nothing protects, or owner, who should know or decide something, with the places that have to be edited together on the day it changes; each with its findings, and with options except for owner), prune (what the look from the purpose covered; status not-run when no purpose was given, so nothing was looked at from it), probes (for each kind of cause, whether every cause was checked, and why not when it was cut short), dropped (findings dropped at the end) and dropped_early (causes dropped when questioned), each with why,
-  unanswered (causes nobody answered about; probes says why when one was cut short), not_walked (scenarios that do not apply to the change or on which nothing was looked at, with why; caller is the programmer calling it, user the person using the product, failure its failures, time its lifetime, hostile an attacker, change its values and the next person to edit it, and asked the questions put to that same walk afterwards, and inside the look from inside the changed functions), unwalked (changed lines at which no walk stopped, by file; no lines means a file whose change adds no line), not_stood (functions the change adds or alters that were not looked at from inside), stood_path (a file with the job of each function looked at from inside and everything questioned there, with those found needed), misplaced (marks, findings or causes that were left out, used twice or do not exist), counts (what became of the causes, by walk, by viewpoint and by kind) and record_path (a file with one row per cause).
+  unanswered (causes nobody answered about; probes says why when one was cut short), not_walked (scenarios that do not apply to the change or on which nothing was looked at, with why; caller is the programmer calling it, user the person using the product, failure its failures, time its lifetime, hostile an attacker, change its values and the next person to edit it, and asked the four questions about every single thing the change adds or alters, and inside the look from inside the changed functions), unwalked (changed lines at which no walk stopped, by file; no lines means a file whose change adds no line), not_stood (functions the change adds or alters that were not looked at from inside), stood_path (a file with the job of each function looked at from inside and everything questioned there, with those found needed), misplaced (marks, findings or causes that were left out, used twice or do not exist), counts (what became of the causes, by walk, by viewpoint and by kind) and record_path (a file with one row per cause).
   Report whole first, then every unit in the order given, small ones too; then every question with all its options, without answering it for the user; then what prune did not look at, dropped, dropped_early, unanswered, not_walked, unwalked, not_stood and misplaced. Do not leave out units because there are many.
   Run it with --no-worktree or --from <branch>.
   Pass the purpose with --input purpose=<absolute path of a document stating the purpose of the change>, taken from the user's own words, the pull request description or the plan, not from a summary written by the AI that made the change.
@@ -145,15 +145,23 @@ nodes:
         ## 差分のファイル
         $pick-change.output.diff_path
 
-  # 聞き返しは、変更が足した物の全部を並べさせるので、シナリオごとにすると、同じ答えがシナリオの数だけ返る。
   - id: walk-change
-    include: step-walk-and-ask
+    include: step-walk
     depends_on: [pick-change, pick-purpose]
     with:
       input: |
         ## シナリオ
         データの流れ、後からコードを変更する開発者
 
+        ## 差分のファイル
+        $pick-change.output.diff_path
+
+  # 足した物の全部を並べさせるので、シナリオごとにすると、同じ答えがシナリオの数だけ返る。
+  - id: ask-each
+    include: step-ask-each
+    depends_on: [pick-change, pick-purpose]
+    with:
+      input: |
         ## 差分のファイル
         $pick-change.output.diff_path
 
@@ -172,15 +180,16 @@ nodes:
   - id: merge
     script: merge-marks
     runtime: bun
-    depends_on: [pick-change, walk-caller, walk-user, walk-failure, walk-time, walk-hostile, walk-change, mark-stood]
+    depends_on: [pick-change, walk-caller, walk-user, walk-failure, walk-time, walk-hostile, walk-change, ask-each, mark-stood]
     with:
-      names: [caller, user, failure, time, hostile]
+      names: [caller, user, failure, time, hostile, change]
       caller: $walk-caller.output
       user: $walk-user.output
       failure: $walk-failure.output
       time: $walk-time.output
       hostile: $walk-hostile.output
-      asked: { outputs: walk }
+      change: $walk-change.output
+      asked: $ask-each.output
       inside_path: $mark-stood.output.inside_path
       diff_path: $pick-change.output.diff_path
     output_format:

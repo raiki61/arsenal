@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { asked, type Mark, merge, notWalked, type Walk } from "./merge-marks";
+import { type Mark, merge, notWalked, type Walk } from "./merge-marks";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "merge-marks-")));
 writeFileSync(join(root, "a.ts"), "one();\nsame();\n\nfour();\nsame();\n");
@@ -62,19 +62,6 @@ test("どのシナリオも立ち止まらなかった、変更の足した行�
   expect(out({ ...all, stops: [...all.stops, { path: "gone.ts", from: 1, to: 1, does: "d" }] })).toEqual([]);
 });
 
-test("聞き返すシナリオは、1 回目と続きの答えの両方を、段ごとに 1 件だけ並べる。どちらかが無ければ失敗する", () => {
-  const answer = { thing: "t", path: "a.ts", line: 1, cause: "c", decides: "d", gone: "g", change: "h" };
-  const run = { node: "w__run", value: { ...walk([mark(1, "one();")]), answers: [] } };
-  const followup = { node: "w__followup", value: { ...walk([]), answers: [answer] } };
-  const { walks, answers } = asked([run, followup, run]);
-  expect(walks.map(([name, { marks }]) => [name, marks.length])).toEqual([
-    ["change", 1],
-    ["asked", 0],
-  ]);
-  expect(answers).toEqual([answer]);
-  expect(() => asked([run])).toThrow("gave 1 outputs");
-});
-
 test("フォルダや、無い先を指すリンクと、サブモジュールの差分でも、止まらずに、立ち止まらなかった行を返す", () => {
   symlinkSync(root, join(root, "folder"));
   symlinkSync("nowhere", join(root, "broken"));
@@ -83,23 +70,26 @@ test("フォルダや、無い先を指すリンクと、サブモジュール�
   expect(unwalked).toEqual(["folder", "broken", "module"].map((path) => ({ path, lines: [{ from: 1, to: 1 }] })));
 });
 
-test("何も見なかったシナリオと、答えの無い続きの問いは、当てはまらないシナリオと並べて、訳を付けて返す", () => {
+test("何も見なかったシナリオと、答えの無い、足した物への問いは、当てはまらないシナリオと並べて、訳を付けて返す", () => {
   const nowhere = walk([], []);
   const out = notWalked(
     [
       ["user", { ...nowhere, status: "not-applicable", reason: "r" }],
       ["time", nowhere],
       ["caller", walk([])],
-    ],
-    [
-      ["change", walk([])],
-      ["asked", nowhere],
+      ["change", nowhere],
     ],
     [],
   );
   expect(out).toEqual([
     { walk: "user", why: "r" },
     { walk: "time", why: expect.stringContaining("stopped nowhere") },
+    { walk: "change", why: expect.stringContaining("stopped nowhere") },
     { walk: "asked", why: expect.stringContaining("answered about nothing") },
   ]);
+});
+
+test("足した物への答えが 1 つでもあれば、asked は見ていない物に入れない", () => {
+  const answer = { thing: "t", path: "a.ts", line: 1, cause: "c", decides: "d", gone: "g", change: "h" };
+  expect(notWalked([["user", walk([], [[1, 1]])]], [answer])).toEqual([]);
 });

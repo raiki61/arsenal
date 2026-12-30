@@ -1,5 +1,4 @@
 // シナリオごとの、たどった結果（stops と marks）を、作業ツリーと変更（INPUTS_DIFF_PATH の差分）に当て、同じ場所の印をまとめて番号を付け、どのシナリオも立ち止まらなかった変更の行を出す。
-// INPUTS_ASKED の形は、Archon が決める（文書 reference/workflow-language.md の「Binding every output of a type」）。
 // 印の行は、写した 1 行を含む行のうち、AI の言う行にいちばん近い行にする。AI の数えた行がずれても、同じ所の印を別の場所に分けないため。写しが見つからない印も落とさず、AI の言う行のまま located: false で残す。
 // 立ち止まらなかった行は、AI に言わせずに、立ち止まった範囲を変更の足した行から引いて出す。1 つのシナリオが見落とした所を、そのシナリオの AI は言えないため。
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
@@ -16,7 +15,6 @@ export type Answer = { thing: string; path: string; line: number; cause: string;
 export type Walk = { status: "done" | "not-applicable"; reason: string; stops: Stop[]; marks: Mark[] };
 export type Unlooked = { walk: string; why: string };
 type Walked = Pick<Walk, "stops" | "marks">;
-type Asked = { node: string; value: Walked & { answers: Answer[] } };
 export type Placed = {
   id: string;
   path: string;
@@ -40,29 +38,13 @@ const ranges = (lines: number[], blank: (line: number) => boolean) => {
   }
   return out;
 };
-// ASKED の印を付けたのは、CHANGE をたどった AI と同じ 1 つの AI である。
-export const CHANGE = "change";
 export const ASKED = "asked";
 export const INSIDE = "inside";
-// 再開した実行では、済んだ段の出力がもう一度記録されるので、段ごとに 1 件にする。
-export function asked(records: Asked[]): { walks: [[string, Walked], [string, Walked]]; answers: Answer[] } {
-  const once = [...new Map(records.map((record) => [record.node, record.value])).values()];
-  const [first, more] = once;
-  if (once.length !== 2 || !first || !more) fail(`the walk that is asked again gave ${once.length} outputs, not the walk and its answers.`);
-  return {
-    walks: [
-      [CHANGE, first],
-      [ASKED, more],
-    ],
-    answers: more.answers,
-  };
-}
-// 当てはまらないと言わずに 1 か所も立ち止まらなかったシナリオと、1 つも答えなかった続きの問いは、問題が無かった物と読ませないように、見ていない物に入れる。失敗させると、済んだ AI の出力は再開しても変わらず、ほかのシナリオの印まで失う。
-export function notWalked(alone: [string, Walk][], [change]: [[string, Walked], [string, Walked]], answers: Answer[]) {
+// 当てはまらないと言わずに 1 か所も立ち止まらなかったシナリオと、1 つも答えなかった、足した物への問いは、問題が無かった物と読ませないように、見ていない物に入れる。失敗させると、済んだ AI の出力は再開しても変わらず、ほかのシナリオの印まで失う。
+export function notWalked(alone: [string, Walk][], answers: Answer[]) {
   const nowhere = (walk: string, { stops }: Walked) => (stops.length === 0 ? [{ walk, why: "It stopped nowhere, so nothing was looked at on it." }] : []);
   return [
     ...alone.flatMap(([walk, it]) => (it.status === "not-applicable" ? [{ walk, why: it.reason }] : nowhere(walk, it))),
-    ...nowhere(...change),
     ...(answers.length === 0 ? [{ walk: ASKED, why: "It answered about nothing the change adds, so the four questions about each added thing were not asked." }] : []),
   ];
 }
@@ -100,13 +82,13 @@ export function merge(walks: [string, Walked][], root: string, diff: string) {
 
 if (import.meta.main) {
   const alone = namedInputs("merge-marks", (value): value is Walk => Array.isArray((value as Walk | null)?.stops) && Array.isArray((value as Walk).marks));
-  const again = asked(JSON.parse(process.env.INPUTS_ASKED || fail("INPUTS_ASKED is not set.")));
+  const asked: Pick<Walk, "marks"> & { answers: Answer[] } = JSON.parse(process.env.INPUTS_ASKED || fail("INPUTS_ASKED is not set."));
   const inside = readRunFile<Pick<Walk, "marks"> & { not_walked: Unlooked[] }>(process.env.INPUTS_INSIDE_PATH || fail("INPUTS_INSIDE_PATH is not set."));
-  const answers = again.answers.map((answer, i) => ({ id: `a${i + 1}`, ...answer, path: withoutDotSlash(answer.path) }));
+  const answers = asked.answers.map((answer, i) => ({ id: `a${i + 1}`, ...answer, path: withoutDotSlash(answer.path) }));
   const diff = readFileSync(process.env.INPUTS_DIFF_PATH || fail("INPUTS_DIFF_PATH is not set."), "utf8");
-  const not_walked = [...notWalked(alone, again.walks, again.answers), ...inside.not_walked];
-  // 中に立った関数は、シナリオの問いを当てた場所ではないので、stops に数えない。
-  const { marks, unwalked } = merge([...alone, ...again.walks, [INSIDE, { stops: [], marks: inside.marks }]], realpathSync(repoRoot()), diff);
+  const not_walked = [...notWalked(alone, asked.answers), ...inside.not_walked];
+  // 中に立った関数と、足した物への問いは、シナリオの問いを当てた場所ではないので、stops に数えない。
+  const { marks, unwalked } = merge([...alone, [ASKED, { stops: [], marks: asked.marks }], [INSIDE, { stops: [], marks: inside.marks }]], realpathSync(repoRoot()), diff);
   const write = (name: string, value: unknown) => writeRunReadable("merge-marks", name, value);
   // process.exit を呼ばない（訳は run-file.ts の頭）
   process.stdout.write(
