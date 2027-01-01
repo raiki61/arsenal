@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
-import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 
@@ -59,6 +59,8 @@ beforeEach(() => {
   // 起動スクリプトは、自分の置かれたリポジトリから展開する。テスト用の小さい置き場を持つ写しから起動する。
   repo = join(tmp, "repo");
   for (const path of ["ARCHON_VERSION", "arsenal/aliases.yaml", "engine"]) cpSync(join(source, path), join(repo, path), { recursive: true });
+  // 動かしている OS と CPU の行を足す。本物の ARCHON_VERSION に行の無い機械でも、同じ結果にするため。
+  appendFileSync(join(repo, "ARCHON_VERSION"), `${"0".repeat(64)}  archon-${process.platform.replace("win32", "windows")}-${process.arch}${EXE}\n`);
   mkdirSync(join(repo, "arsenal/weapons"));
   writeFileSync(join(repo, "arsenal/weapons/hello.yaml"), "name: hello\n");
 });
