@@ -41,9 +41,13 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
 | ---------------------- | --------------- | ---------------- |
 | [bun](https://bun.sh/) | いつも          | `.bun-version`   |
 | Archon                 | いつも          | `ARCHON_VERSION` |
+| 対応する OS と CPU     | いつも          | `ARCHON_VERSION` |
 | Claude の認証          | いつも          | —                |
 | pr-review-toolkit      | `deep-review`   | —                |
 | Chrome 系のブラウザ    | `design-review` | —                |
+
+- ワークフローの中で動く AI は、会話の Claude とは別に起動する Claude Code である。会話の Claude が動いていても、その Claude Code から使える認証が無ければ、ワークフローは動かない（クラウドの会話では、コンテナの中の Claude Code がログインしていないことがある。`claude auth status` で確かめられる）。
+- Archon を入れられる OS と CPU は、`ARCHON_VERSION` の 3 行目からに名前（`archon-<OS>-<CPU>`）がある物だけである。
 
 1. arsenal を入れる。端末で次の 2 行を打つ。1 行目でプラグインの一覧 [raiki61/claude-plugins](https://github.com/raiki61/claude-plugins) を足し、2 行目で入れる。
 

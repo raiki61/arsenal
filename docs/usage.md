@@ -145,7 +145,7 @@ bun <arsenal>/engine/launch/arsenal.ts workflow resume --run <実行 ID> --json
 
 - 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。直に打つと、Archon のホーム（`~/.arsenal/archon-home-<タグ>/`）ではなく `~/.archon/` に入る。
 
-- `launch: version-mismatch` か `launch: expand-failed` で止まる: 版の Archon が無いか違うなら、出た 1 行で入れる。ほかは、[起動スクリプトの仕様の 7 章](specs/launch.md#7-エラー)（エラーの種類）。
+- `launch: version-mismatch` か `launch: expand-failed` で止まる: 版の Archon が無いか違うなら、出た 1 行で入れる。`it cannot be installed on this machine` と出たら、その OS と CPU には入れられないので、出た名前のどれかに合う機械で動かす。ほかは、[起動スクリプトの仕様の 7 章](specs/launch.md#7-エラー)（エラーの種類）。
 
 - 起動した後に、`Credential preflight failed` で失敗する: 起動スクリプトに認証が届いていない。ログインしていないときも、同じ文になる。届かない形と手当ては、「[必要なもの](#必要なもの)」の Claude の認証にある。
 

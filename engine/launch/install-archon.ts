@@ -8,13 +8,15 @@ const exe = process.platform === "win32" ? ".exe" : ""; // Archon は Windows �
 const [tag = "", , ...sums] = readFileSync(join(import.meta.dir, "../../ARCHON_VERSION"), "utf8").split("\n");
 export const pinned = tag;
 export const archon = join(homedir(), ".arsenal/bin", `archon-${tag}${exe}`);
+const name = `archon-${process.platform.replace("win32", "windows")}-${process.arch}${exe}`;
+const want = sums.find((line) => line.endsWith(`  ${name}`))?.split(" ")[0];
+// この OS と CPU に入れられない訳。入れられるなら空。
+export const unsupported = want ? "" : `ARCHON_VERSION has no SHA-256 for ${name} (it has: ${sums.flatMap((line) => line.split("  ")[1] ?? []).join(", ")})`;
 
 if (import.meta.main) {
-  const name = `archon-${process.platform.replace("win32", "windows")}-${process.arch}${exe}`;
   const tmp = join(dirname(archon), `.archon.${process.pid}.tmp`); // 実行ごとに別の一時の名前で書いてから付け替える。途中で止まっても、同時に打っても、照合していない物を置かない。
   try {
-    const want = sums.find((line) => line.endsWith(`  ${name}`))?.split(" ")[0];
-    if (!want) throw new Error(`ARCHON_VERSION has no SHA-256 for ${name}`);
+    if (unsupported) throw new Error(unsupported);
     const res = await fetch(`https://github.com/coleam00/Archon/releases/download/${tag}/${name}`, { signal: AbortSignal.timeout(300_000) });
     if (!res.ok) throw new Error(`download of ${name} ${tag} failed: HTTP ${res.status}`);
     const body = await res.bytes();

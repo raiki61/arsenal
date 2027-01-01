@@ -116,6 +116,17 @@ test("~/.arsenal/bin/archon-<タグ> が無いと、PATH に archon があって
   expect(r.stdout).toBe("");
 });
 
+test("この OS と CPU の照合の値が ARCHON_VERSION に無いと、入れる 1 行を出さずに、入れられない訳と、入れられる成果物を出す", async () => {
+  rmSync(placed);
+  writeFileSync(join(repo, "ARCHON_VERSION"), `${PINNED}\n0000\n${"0".repeat(64)}  archon-other-cpu\n`);
+  const r = await launch(["status"]);
+  expect(r.code).toBe(1);
+  expect(r.stderr).toStartWith("launch: version-mismatch: ");
+  expect(r.stderr).toContain("it cannot be installed on this machine: ARCHON_VERSION has no SHA-256 for archon-");
+  expect(r.stderr).toContain("(it has: archon-other-cpu)");
+  expect(r.stderr).not.toContain("install it with");
+});
+
 test("~/.arsenal/bin/archon-<タグ> が動いても版が読めないと、version-mismatch で終了コードと標準エラーの頭を出す", async () => {
   writeFileSync(join(dirname(placed), "version"), "garbage");
   const r = await launch(["status"]);

@@ -156,7 +156,7 @@ Archon は、打った場所ではなく、`--project` で指したプロジェ�
 
 - 終了コード 1 で終了する。
 - 標準エラーに、`launch: <エラーの種類>: <詳細>` の形式で 1 行を出す。
-- エラーの種類: `version-mismatch`（固定した版の Archon を動かせないか、版が違う）、`no-project`（`--no-worktree` で、打った場所が git のリポジトリの中でないか、Archon がその場所を登録しない。Archon の出力を添える）、`expand-failed`（展開できない。置き場に決まりの外のファイルがある、ワークフローが無い、設定のファイルが無い、など）。`version-mismatch` で、Archon を動かせなかった（ファイルが無いなど）ときは、その理由の文を出す。動いたが版が読めなかったときは、`--version` の終了コードと標準エラーの頭を出す。`version-mismatch` には、Archon を入れる 1 行（`bun "<arsenal>/engine/launch/install-archon.ts"`。`<arsenal>` は、起動スクリプトのある arsenal の場所を埋める）を足す。起動スクリプト自身は、入れない（理由は、[方式設計書の 6.1](../design.md#61-バージョンの固定)）。
+- エラーの種類: `version-mismatch`（固定した版の Archon を動かせないか、版が違う）、`no-project`（`--no-worktree` で、打った場所が git のリポジトリの中でないか、Archon がその場所を登録しない。Archon の出力を添える）、`expand-failed`（展開できない。置き場に決まりの外のファイルがある、ワークフローが無い、設定のファイルが無い、など）。`version-mismatch` で、Archon を動かせなかった（ファイルが無いなど）ときは、その理由の文を出す。動いたが版が読めなかったときは、`--version` の終了コードと標準エラーの頭を出す。`version-mismatch` には、Archon を入れる 1 行（`bun "<arsenal>/engine/launch/install-archon.ts"`。`<arsenal>` は、起動スクリプトのある arsenal の場所を埋める）を足す。`ARCHON_VERSION` に、動かしている OS と CPU の成果物の行が無いときは、この 1 行の代わりに、入れられない訳と、行のある成果物の名前を足す。起動スクリプト自身は、入れない（理由は、[方式設計書の 6.1](../design.md#61-バージョンの固定)）。
 - Archon を起動した後は、Archon の終了コードと出力を、そのまま返す。
 
 ## 8. テスト項目

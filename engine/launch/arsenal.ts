@@ -4,7 +4,7 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { expand } from "../expand/expand";
-import { archon, pinned } from "./install-archon";
+import { archon, pinned, unsupported } from "./install-archon";
 
 const repo = join(import.meta.dir, "../..");
 // 環境変数は、呼び出し元の値をそのまま渡す。認証と Claude Code の設定フォルダは、呼び出し元が決めた物だからである（docs/specs/launch.md の「環境変数、向け直す場所、展開」）。
@@ -17,7 +17,9 @@ function fail(kind: string, detail: string): never {
   process.exit(1);
 }
 
-const install = `; install it with: bun "${join(import.meta.dir, "install-archon.ts")}"`;
+const install = unsupported
+  ? `; it cannot be installed on this machine: ${unsupported}. Run arsenal on a machine with one of these`
+  : `; install it with: bun "${join(import.meta.dir, "install-archon.ts")}"`;
 let installed: string | undefined;
 let why = "";
 try {
