@@ -12,9 +12,10 @@ Archon（ワークフロー実行ツール）は、次の 1 行で入れる。�
 bun "<arsenal>/engine/launch/install-archon.ts"
 ```
 
-- `<arsenal>` は arsenal の場所である（clone して使うなら、clone の根）。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/raiki61/arsenal/<commit の先頭 12 桁>/` に入る（`ls ~/.claude/plugins/cache/raiki61/arsenal/` で見られる）。探さなくても、Archon が無いか版が違えば、起動がパスを埋めたこの 1 行を出す。
-- 入れられる OS と CPU、失敗したときの動きは、[起動スクリプトの仕様の 6 章](specs/launch.md#6-版の確認)にある。
-- AI を呼ぶ所まで確かめたのは、Linux の arm64 だけである。macOS と Windows は、CI がフィクスチャ（AI を呼ばない）まで確かめている（[起動スクリプトの仕様の 9 章](specs/launch.md#9-決めていない事項)）。
+- `<arsenal>` は arsenal の場所である（clone して使うなら、clone の根）。プラグインは、Claude Code の設定フォルダ（既定は `~/.claude/`）の `plugins/cache/raiki61/arsenal/<commit の先頭 12 桁>/` に入る（`ls ~/.claude/plugins/cache/raiki61/arsenal/` で見られる）。探さなくても、入れられる OS と CPU なら、Archon が無いか版が違うときに、起動がパスを埋めたこの 1 行を出す。
+- 入れられる OS と CPU は、[`ARCHON_VERSION`](../ARCHON_VERSION) に `archon-<OS>-<CPU>` の名前がある物だけである。`darwin` は macOS、`x64` は Intel と AMD、`arm64` は ARM（Apple シリコンなど）を指す。
+- 失敗したときの動きは、[起動スクリプトの仕様の 6 章](specs/launch.md#6-版の確認)にある。
+- AI を呼ぶ所まで確かめたのは、Linux の arm64 だけである。macOS と Windows は、CI がフィクスチャ（AI を呼ばない）まで確かめている。Linux の x64 は、CI では確かめていない（[起動スクリプトの仕様の 9 章](specs/launch.md#9-決めていない事項)）。
 
 ### Claude の認証
 
@@ -22,6 +23,7 @@ arsenal は認証を決めず、呼び出し元の物をそのまま使う。ワ
 
 - 環境変数 `CLAUDE_CODE_OAUTH_TOKEN` だけの認証は、会話から打つコマンドに届かない（`.bashrc` での `export` も同じ）。普通のログイン（`claude` でログインした状態）で会話から届くかは、確かめていない。
 - 会話から認証を届ける仕組みの例に、[launch-auth@raiki61](https://github.com/raiki61/claude-plugins/tree/main/launch-auth) がある（`claude plugin install launch-auth@raiki61`。ほかの仕組みでもよい）。無ければ、端末で `export CLAUDE_CODE_OAUTH_TOKEN=<トークン>` を打ち、同じ端末で「[会話を使わずに動かす](#会話を使わずに動かす)」で動かす（端末から打つ起動スクリプトには届く。検証 12）。
+- クラウドの会話のコンテナでは、会話の Claude が動いていても、コンテナの中の Claude Code がログインしていないことがある。そのコンテナで AI のステップまで動かす方法は、確かめていない。手元の機械で動かす。
 - どの形なら届くかは、[起動スクリプトの仕様の 5 章](specs/launch.md#5-認証)にある。
 
 ### ブラウザ
@@ -145,7 +147,7 @@ bun <arsenal>/engine/launch/arsenal.ts workflow resume --run <実行 ID> --json
 
 - 起動の出力が `archon …` を打てと言う（例: `archon provider add claude`）: `archon` を、起動スクリプト（`bun <arsenal>/engine/launch/arsenal.ts`）に置き換えて打つ。直に打つと、Archon のホーム（`~/.arsenal/archon-home-<タグ>/`）ではなく `~/.archon/` に入る。
 
-- `launch: version-mismatch` か `launch: expand-failed` で止まる: 版の Archon が無いか違うなら、出た 1 行で入れる。`it cannot be installed on this machine` と出たら、その OS と CPU には入れられないので、出た名前のどれかに合う機械で動かす。ほかは、[起動スクリプトの仕様の 7 章](specs/launch.md#7-エラー)（エラーの種類）。
+- `launch: version-mismatch`、`launch: no-build`、`launch: expand-failed` で止まる: `version-mismatch` なら、出た 1 行で Archon を入れる。ほかは、[起動スクリプトの仕様の 7 章](specs/launch.md#7-エラー)（エラーの種類）。
 
 - 起動した後に、`Credential preflight failed` で失敗する: 起動スクリプトに認証が届いていない。ログインしていないときも、同じ文になる。届かない形と手当ては、「[必要なもの](#必要なもの)」の Claude の認証にある。
 

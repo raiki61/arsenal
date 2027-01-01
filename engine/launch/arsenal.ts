@@ -4,7 +4,7 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { expand } from "../expand/expand";
-import { archon, pinned, unsupported } from "./install-archon";
+import { archon, listed, pinned, remedy } from "./install-archon";
 
 const repo = join(import.meta.dir, "../..");
 // 環境変数は、呼び出し元の値をそのまま渡す。認証と Claude Code の設定フォルダは、呼び出し元が決めた物だからである（docs/specs/launch.md の「環境変数、向け直す場所、展開」）。
@@ -17,20 +17,17 @@ function fail(kind: string, detail: string): never {
   process.exit(1);
 }
 
-const install = unsupported
-  ? `; it cannot be installed on this machine: ${unsupported}. Run arsenal on a machine with one of these`
-  : `; install it with: bun "${join(import.meta.dir, "install-archon.ts")}"`;
-let installed: string | undefined;
-let why = "";
+const kind = listed ? "version-mismatch" : "no-build"; // 入れれば直る物と、入れる物が無い物は、使う人のすることが違うので、種類で分ける。
+let wrong = "";
 try {
   const version = Bun.spawnSync([archon, "--version"], { env, stdout: "pipe", stderr: "pipe" });
-  installed = version.stdout.toString().match(/^Archon CLI (v\S+)/m)?.[1];
+  const installed = version.stdout.toString().match(/^Archon CLI (v\S+)/m)?.[1];
   // 版が読めないだけでは直せないので、Archon が失敗した理由も出す。
-  if (installed === undefined) why = ` (exit ${version.exitCode}: ${version.stderr.toString().split("\n")[0]})`;
+  if (installed !== pinned) wrong = `is ${installed ?? `unknown (exit ${version.exitCode}: ${version.stderr.toString().split("\n")[0]})`}`;
 } catch (error) {
-  fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but ${archon} cannot run: ${error instanceof Error ? error.message : String(error)}${install}`);
+  wrong = `cannot run: ${error instanceof Error ? error.message : String(error)}`;
 }
-if (installed !== pinned) fail("version-mismatch", `ARCHON_VERSION pins ${pinned}, but ${archon} is ${installed ?? "unknown"}${why}${install}`);
+if (wrong) fail(kind, `ARCHON_VERSION pins ${pinned}, but ${archon} ${wrong}; ${remedy}`);
 
 // その場（--no-worktree）で動かす先の、Archon のプロジェクトの ID。Archon は、打った場所でなく、プロジェクトに登録した場所で動く。
 // 作業ツリーを普通に登録すると本体の登録が返り、同じリモートの別の clone は断られるので、folder でも登録を試す。

@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:te
 import { appendFileSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
+import { asset } from "./install-archon";
 
 const source = join(import.meta.dir, "../..");
 const TOKEN = "test-token-0000";
@@ -60,7 +61,7 @@ beforeEach(() => {
   repo = join(tmp, "repo");
   for (const path of ["ARCHON_VERSION", "arsenal/aliases.yaml", "engine"]) cpSync(join(source, path), join(repo, path), { recursive: true });
   // 動かしている OS と CPU の行を足す。本物の ARCHON_VERSION に行の無い機械でも、同じ結果にするため。
-  appendFileSync(join(repo, "ARCHON_VERSION"), `${"0".repeat(64)}  archon-${process.platform.replace("win32", "windows")}-${process.arch}${EXE}\n`);
+  appendFileSync(join(repo, "ARCHON_VERSION"), `${"0".repeat(64)}  ${asset}\n`);
   mkdirSync(join(repo, "arsenal/weapons"));
   writeFileSync(join(repo, "arsenal/weapons/hello.yaml"), "name: hello\n");
 });
@@ -118,14 +119,14 @@ test("~/.arsenal/bin/archon-<タグ> が無いと、PATH に archon があって
   expect(r.stdout).toBe("");
 });
 
-test("この OS と CPU の照合の値が ARCHON_VERSION に無いと、入れる 1 行を出さずに、入れられない訳と、入れられる成果物を出す", async () => {
+test("この OS と CPU の照合の値が ARCHON_VERSION に無いと、no-build で、入れる 1 行を出さずに、固定した成果物の名前を出す", async () => {
   rmSync(placed);
   writeFileSync(join(repo, "ARCHON_VERSION"), `${PINNED}\n0000\n${"0".repeat(64)}  archon-other-cpu\n`);
   const r = await launch(["status"]);
   expect(r.code).toBe(1);
-  expect(r.stderr).toStartWith("launch: version-mismatch: ");
-  expect(r.stderr).toContain("it cannot be installed on this machine: ARCHON_VERSION has no SHA-256 for archon-");
-  expect(r.stderr).toContain("(it has: archon-other-cpu)");
+  expect(r.stderr).toStartWith("launch: no-build: ");
+  expect(r.stderr).toContain(asset);
+  expect(r.stderr).toContain("archon-other-cpu");
   expect(r.stderr).not.toContain("install it with");
 });
 
