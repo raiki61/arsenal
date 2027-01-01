@@ -45,6 +45,8 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
 | pr-review-toolkit      | `deep-review`   | —                |
 | Chrome 系のブラウザ    | `design-review` | —                |
 
+Archon を入れられる OS と CPU は限られる。自分の機械が当たるかは、[使い方の手引きの「Archon」](docs/usage.md#archon)で確かめる。
+
 1. arsenal を入れる。端末で次の 2 行を打つ。1 行目でプラグインの一覧 [raiki61/claude-plugins](https://github.com/raiki61/claude-plugins) を足し、2 行目で入れる。
 
    ```sh
@@ -59,7 +61,7 @@ Claude Code の会話で、「arsenal で、この変更をレビューして」
    claude plugin install pr-review-toolkit@claude-plugins-official
    ```
 
-3. Claude Code にログインしておく。認証が会話から起動スクリプトに届かないときの手当ては、[使い方の手引きの「Claude の認証」](docs/usage.md#claude-の認証)にある。
+3. Claude Code にログインしておく。ワークフローの中で動く AI は、会話の Claude とは別に起動する Claude Code なので、会話の Claude が動いていても、認証が別に要る。認証が会話から起動スクリプトに届かないときの手当ては、[使い方の手引きの「Claude の認証」](docs/usage.md#claude-の認証)にある。
 
 4. Archon を入れる。arsenal を入れた後に初めて頼むと、起動が `launch: version-mismatch` で止まり、Archon を入れる 1 行（arsenal の場所を埋めた物）を出す。それを端末でそのまま打ち、もう一度頼む。先に入れるなら、[使い方の手引きの「Archon」](docs/usage.md#archon)の 1 行を打つ。
 

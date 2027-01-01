@@ -1,7 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
-import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
+import { asset } from "./install-archon";
 
 const source = join(import.meta.dir, "../..");
 const TOKEN = "test-token-0000";
@@ -59,6 +60,8 @@ beforeEach(() => {
   // 起動スクリプトは、自分の置かれたリポジトリから展開する。テスト用の小さい置き場を持つ写しから起動する。
   repo = join(tmp, "repo");
   for (const path of ["ARCHON_VERSION", "arsenal/aliases.yaml", "engine"]) cpSync(join(source, path), join(repo, path), { recursive: true });
+  // 動かしている OS と CPU の行を足す。本物の ARCHON_VERSION に行の無い機械でも、同じ結果にするため。
+  appendFileSync(join(repo, "ARCHON_VERSION"), `${"0".repeat(64)}  ${asset}\n`);
   mkdirSync(join(repo, "arsenal/weapons"));
   writeFileSync(join(repo, "arsenal/weapons/hello.yaml"), "name: hello\n");
 });
@@ -114,6 +117,17 @@ test("~/.arsenal/bin/archon-<タグ> が無いと、PATH に archon があって
   expect(r.stderr).toStartWith(`launch: version-mismatch: ARCHON_VERSION pins ${PINNED}, but ${placed} cannot run: `);
   expect(r.stderr).toContain("install it with");
   expect(r.stdout).toBe("");
+});
+
+test("この OS と CPU の照合の値が ARCHON_VERSION に無いと、no-build で、入れる 1 行を出さずに、固定した成果物の名前を出す", async () => {
+  rmSync(placed);
+  writeFileSync(join(repo, "ARCHON_VERSION"), `${PINNED}\n0000\n${"0".repeat(64)}  archon-other-cpu\n`);
+  const r = await launch(["status"]);
+  expect(r.code).toBe(1);
+  expect(r.stderr).toStartWith("launch: no-build: ");
+  expect(r.stderr).toContain(asset);
+  expect(r.stderr).toContain("archon-other-cpu");
+  expect(r.stderr).not.toContain("install it with");
 });
 
 test("~/.arsenal/bin/archon-<タグ> が動いても版が読めないと、version-mismatch で終了コードと標準エラーの頭を出す", async () => {
