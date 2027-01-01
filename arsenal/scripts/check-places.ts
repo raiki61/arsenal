@@ -6,10 +6,12 @@ import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { addedLines } from "./change-diff";
 import { squash } from "./check-ours";
-import { slashed, writeRunFile } from "./run-file";
+import { slashed, withoutDotSlash, writeRunFile } from "./run-file";
 import { repoRoot } from "./tree-hash";
 
 export type Place = { file: string; quote: string };
+export type Cited = { path: string; line?: number; excerpt?: string };
+export type Spot = { path: string; start_line?: number; end_line?: number };
 export type Checked = Place & { state: "matched" | "unmatched"; lines: number[]; by_change: number[]; why: string };
 function fail(why: string): never {
   throw new Error(`check-places: ${why}`);
@@ -42,6 +44,20 @@ export function locator(root: string, diff: string): <P extends Place>(place: P)
     }
   };
   return (place) => ({ ...place, ...look(place) });
+}
+export const nearest = (lines: number[], line: number): number | undefined => (lines.length === 0 ? undefined : lines.reduce((a, b) => (Math.abs(b - line) < Math.abs(a - line) ? b : a)));
+// 写しが見つからないか、どの行か決められない場所には、行を付けない。AI の書いた行番号で埋めると、確かめた行と見分けられないため。
+export function spotter(root: string): (cited: Cited[]) => Spot[] {
+  const locate = locator(root, "");
+  return (cited) => {
+    const spots = cited.map(({ path, line, excerpt = "" }): Spot => {
+      const file = withoutDotSlash(path);
+      const { lines } = locate({ file, quote: excerpt });
+      const at = line === undefined ? (lines.length === 1 ? lines[0] : undefined) : nearest(lines, line);
+      return at === undefined ? { path: file } : { path: file, start_line: at, end_line: at };
+    });
+    return [...new Map(spots.map((spot) => [`${spot.path}:${spot.start_line}`, spot])).values()];
+  };
 }
 export function check<A extends { places: Place[] }>(axes: A[], root: string, diff: string): (Omit<A, "places"> & { places: Checked[] })[] {
   const locate = locator(root, diff);
